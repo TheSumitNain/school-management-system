@@ -387,24 +387,36 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       {validMonth && monthly.isError && <div className="staff-attendance-message error" role="alert">Unable to load monthly register. <button type="button" onClick={() => void monthly.refetch()}>Try again</button></div>}
       {validMonth && monthly.isSuccess && monthly.data.data.length === 0 && <p className="staff-attendance-message">No active staff profiles are available for this school.</p>}
       {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <div className="staff-attendance-monthly-legend" aria-label="Attendance status legend">
-        <span><strong>P</strong> Present</span><span><strong>A</strong> Absent</span><span><strong>L</strong> Late</span><span><strong>HP</strong> Half day</span><span><strong>—</strong> Not recorded</span>
+        <span><strong>P</strong> Present</span><span><strong>A</strong> Absent</span><span><strong>L</strong> Late</span><span><strong>HP</strong> Half day</span><span><strong>H</strong> School holiday</span><span><strong>S</strong> Sunday</span><span><strong>—</strong> Not recorded</span><span className="staff-attendance-monthly-percent-note">Percentages are of recorded attendance days</span>
       </div>}
       {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <div className="staff-attendance-table-wrap staff-attendance-monthly-table-wrap"><table className="staff-attendance-table staff-attendance-monthly-table"><thead>
         <tr><th rowSpan={2} className="staff-attendance-monthly-employee-heading">Employee</th><th colSpan={daysInMonth} className="staff-attendance-monthly-group-heading">Calendar days</th><th colSpan={5} className="staff-attendance-monthly-group-heading">Monthly totals</th></tr>
-        <tr>{Array.from({ length: daysInMonth }, (_, index) => <th key={index + 1} className="staff-attendance-monthly-day-heading" scope="col">{index + 1}</th>)}<th>Present</th><th>Absent</th><th>Late</th><th>Half day</th><th>Recorded</th></tr>
+        <tr>{Array.from({ length: daysInMonth }, (_, index) => <th key={index + 1} className="staff-attendance-monthly-day-heading" scope="col">{index + 1}</th>)}<th>Present<small>Count · %</small></th><th>Absent<small>Count · %</small></th><th>Late<small>Count · %</small></th><th>Half day<small>Count · %</small></th><th>Recorded<small>Total days</small></th></tr>
       </thead><tbody>
         {monthly.data.data.map(item => {
           const recordsByDay = new Map(item.records.map(record => [Number(record.date.slice(8, 10)), record]));
+          const holidayByDate = new Map((monthHolidays.data?.data ?? []).map(holiday => [holiday.holiday_date, holiday.name]));
+          const recordedDays = item.present_days + item.absent_days + item.late_days + item.half_days;
+          const percent = (count: number) => recordedDays > 0 ? `${Math.round((count / recordedDays) * 100)}%` : "—";
           return <tr key={item.staff_principal_id}>
-            <td className="staff-attendance-monthly-employee"><strong>{item.full_name}</strong><small>{item.employee_code} · {item.designation}</small><details><summary>View daily entries ({item.records.length})</summary><ul>{item.records.map(record => <li key={record.id}>{record.date}: {statuses.find(status => status.value === record.status)?.label ?? record.status}{record.remarks ? ` — ${record.remarks}` : ""}</li>)}</ul></details></td>
+            <td className="staff-attendance-monthly-employee"><strong>{item.full_name}</strong><small>{item.employee_code} · {item.designation}</small></td>
             {Array.from({ length: daysInMonth }, (_, index) => {
               const day = index + 1;
+              const dateValue = `${month}-${String(day).padStart(2, "0")}`;
               const record = recordsByDay.get(day);
-              const statusLabel = record ? statuses.find(status => status.value === record.status)?.label ?? record.status : "Not recorded";
-              const shortStatus = record ? ({ present: "P", absent: "A", late: "L", half_day: "HP" } as const)[record.status] : "—";
-              return <td key={day} className="staff-attendance-monthly-day-cell"><span className={record ? `staff-attendance-monthly-status status-${record.status}` : "staff-attendance-monthly-status is-unmarked"} title={`${month}-${String(day).padStart(2, "0")}: ${statusLabel}`} aria-label={`${month}-${String(day).padStart(2, "0")}: ${statusLabel}`}>{shortStatus}</span></td>;
+              const holidayName = holidayByDate.get(dateValue);
+              const isSunday = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, day)).getUTCDay() === 0;
+              const calendarLabel = holidayName ? `School holiday: ${holidayName}${isSunday ? " · Sunday" : ""}` : isSunday ? "Sunday" : "";
+              const statusLabel = calendarLabel || (record ? statuses.find(status => status.value === record.status)?.label ?? record.status : "Not recorded");
+              const shortStatus = holidayName ? "H" : isSunday && !record ? "S" : record ? ({ present: "P", absent: "A", late: "L", half_day: "HP" } as const)[record.status] : "—";
+              const statusClass = holidayName ? "is-holiday" : isSunday && !record ? "is-sunday" : record ? `status-${record.status}` : "is-unmarked";
+              return <td key={day} className="staff-attendance-monthly-day-cell"><span className={`staff-attendance-monthly-status ${statusClass}`} title={`${dateValue}: ${statusLabel}`} aria-label={`${dateValue}: ${statusLabel}`}>{shortStatus}</span></td>;
             })}
-            <td>{item.present_days}</td><td>{item.absent_days}</td><td>{item.late_days}</td><td>{item.half_days}</td><td>{item.present_days + item.absent_days + item.late_days + item.half_days}</td>
+            <td className="staff-attendance-monthly-total-cell"><strong>{item.present_days}</strong><small>{percent(item.present_days)}</small></td>
+            <td className="staff-attendance-monthly-total-cell"><strong>{item.absent_days}</strong><small>{percent(item.absent_days)}</small></td>
+            <td className="staff-attendance-monthly-total-cell"><strong>{item.late_days}</strong><small>{percent(item.late_days)}</small></td>
+            <td className="staff-attendance-monthly-total-cell"><strong>{item.half_days}</strong><small>{percent(item.half_days)}</small></td>
+            <td className="staff-attendance-monthly-total-cell"><strong>{recordedDays}</strong><small>100% of records</small></td>
           </tr>;
         })}
       </tbody></table></div>}
