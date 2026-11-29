@@ -3670,9 +3670,9 @@ test("staff attendance updates existing records, retries failed writes, and conf
   await expect.poll(() => patchCalls).toBe(2);
   releaseSameDay?.();
   await expect(page.getByText("Staff attendance updated.")).toBeVisible();
-  const statusSelect = row.getByLabel("Attendance status for Lifecycle Teacher");
+  const statusSelect = row.getByRole("group", { name: "Attendance status for Lifecycle Teacher" });
   await expect(statusSelect).toContainText("Absent");
-  await expect(row.getByRole("button", { name: "Change attendance status for Lifecycle Teacher" })).toBeEnabled(); // Mutation settlement waits for query invalidation before releasing the shared write lock.
+  await expect(row.getByRole("button", { name: "Absent for Lifecycle Teacher" })).toBeEnabled(); // Mutation settlement waits for query invalidation before releasing the shared write lock.
 
   // Move to a past date, then verify the explicit correction confirmation and duplicate guard.
   await page.getByLabel("Staff attendance date").click();
@@ -3923,7 +3923,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
     await calendar.getByRole("button", { name: "Previous month" }).click();
   }
   await calendar.getByRole("button", { name: previousLabel }).click();
-  await expect(page.getByLabel("Attendance status for Date Draft Teacher")).toHaveText("Not marked");
+  await expect(page.getByRole("group", { name: "Attendance status for Date Draft Teacher" })).toContainText("Not marked");
   await page.getByLabel("Staff attendance date").click();
   const returnCalendar = page.getByRole("dialog", { name: "Choose staff attendance date" });
   if (previousDate.getMonth() !== month - 1 || previousDate.getFullYear() !== year) {
@@ -5531,7 +5531,7 @@ test("staff attendance workspace remains usable on mobile, tablet and desktop", 
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(workspace.getByLabel("Search staff attendance")).toBeVisible();
     await expect(workspace.getByLabel("Filter staff attendance status")).toBeVisible();
-    await expect(workspace.getByLabel("Attendance status for Responsive Attendance Teacher")).toBeVisible();
+    await expect(workspace.getByRole("group", { name: "Attendance status for Responsive Attendance Teacher" })).toBeVisible();
     if (viewport.width <= 768) {
       await expect.poll(() => tableWrap.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
     } else {
@@ -5780,10 +5780,10 @@ test("attendance read-only permission cannot mark, update or bulk-save records",
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Change attendance status for Read Only Teacher" })).toBeDisabled();
+  for (const status of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `${status} for Read Only Teacher` })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add remark for Read Only Teacher" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Mark", exact: true }).last()).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Change attendance status for Already Marked Teacher" })).toBeDisabled();
+  for (const status of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `${status} for Already Marked Teacher` })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add remark for Already Marked Teacher" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
   for (const label of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `Bulk status ${label}` })).toBeDisabled();
