@@ -160,20 +160,26 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
 		VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,schoolID,yearID,sectionID,subjectID,teacherID,actorID).Scan(&assignmentID);err!=nil{t.Fatalf("create workload assignment: %v",err)}
 	if _,err=tx.Exec(ctx,`INSERT INTO timetable_entries(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,updated_by_principal_id)
-		VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$8)`,schoolID,yearID,sectionID,subjectID,teacherID,assignmentID,periodID,actorID);err!=nil{t.Fatalf("create workload timetable entry: %v",err)}
+		VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$8)`,schoolID,yearID,sectionID,subjectID,teacherID,assignmentID,periodID,actorID);err!=nil{t.Fatalf("create Monday workload timetable entry: %v",err)}
+	if _,err=tx.Exec(ctx,`INSERT INTO timetable_entries(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,updated_by_principal_id)
+		VALUES($1,$2,$3,$4,$5,$6,$7,3,$8,$8)`,schoolID,yearID,sectionID,subjectID,teacherID,assignmentID,periodID,actorID);err!=nil{t.Fatalf("create Wednesday workload timetable entry: %v",err)}
 
 	report,err:=NewAcademicRepository(tx).ListTeacherWorkloadReport(ctx,actorID,schoolID,yearID)
 	if err!=nil{t.Fatalf("list School Admin workload report: %v",err)}
-	if len(report)!=5{t.Fatalf("School Admin should see all five same-school staff profiles, including Non-teaching, Unclassified and inactive employees, got %d: %+v",len(report),report)}
-	var teacherRow *TeacherWorkloadReportRow
-	for i:=range report{if report[i].TeacherPrincipalID==teacherID{teacherRow=&report[i]}}
-	if teacherRow==nil||teacherRow.TeacherName!="Workload Teacher"||teacherRow.DayOfWeek!=1||teacherRow.ScheduledPeriods!=1||teacherRow.DistinctSections!=1||teacherRow.DistinctSubjects!=1||teacherRow.FirstPeriod==nil||*teacherRow.FirstPeriod!=1||teacherRow.LastPeriod==nil||*teacherRow.LastPeriod!=1{
-		t.Fatalf("unexpected workload report row: %+v",teacherRow)
+	if len(report)!=6{t.Fatalf("School Admin should see all five same-school staff profiles, with the scheduled teacher represented once per weekday and including Non-teaching, Unclassified and inactive employees, got %d: %+v",len(report),report)}
+	teacherRows:=make(map[int]TeacherWorkloadReportRow)
+	for i:=range report{if report[i].TeacherPrincipalID==teacherID{teacherRows[report[i].DayOfWeek]=report[i]}}
+	for _,day:=range []int{1,3}{
+		row,ok:=teacherRows[day]
+		if !ok||row.TeacherName!="Workload Teacher"||row.ScheduledPeriods!=1||row.DistinctSections!=1||row.DistinctSubjects!=1||row.FirstPeriod==nil||*row.FirstPeriod!=1||row.LastPeriod==nil||*row.LastPeriod!=1{
+			t.Fatalf("unexpected workload report row for day %d: %+v",day,row)
+		}
 	}
+	if len(teacherRows)!=2{t.Fatalf("expected separate Monday and Wednesday workload rows, got %+v",teacherRows)}
 	teacherReport,err:=NewAcademicRepository(tx).ListTeacherWorkloadReport(ctx,teacherID,schoolID,yearID)
 	if err!=nil{t.Fatalf("list Teacher self-only workload report: %v",err)}
-	if len(teacherReport)!=1||teacherReport[0].TeacherPrincipalID!=teacherID{
-		t.Fatalf("Teacher workload report exposed peer profiles: %+v",teacherReport)
+	if len(teacherReport)!=2||teacherReport[0].TeacherPrincipalID!=teacherID||teacherReport[1].TeacherPrincipalID!=teacherID||teacherReport[0].DayOfWeek!=1||teacherReport[1].DayOfWeek!=3{
+		t.Fatalf("Teacher workload report should return only own Monday and Wednesday rows: %+v",teacherReport)
 	}
 
 	// A valid School Admin must not reuse their actor identity with a forged
