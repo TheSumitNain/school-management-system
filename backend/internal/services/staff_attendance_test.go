@@ -177,8 +177,13 @@ func TestStaffAttendanceServiceRejectsInvalidBulkStatusAndRemarks(t *testing.T) 
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := service.MarkBulk(context.Background(), tc.actor, tc.school, []int64{3}, day, tc.status, tc.remarks); !errors.Is(err, ErrInvalidStaffAttendance) {
-				t.Fatalf("error=%v want ErrInvalidStaffAttendance", err)
+			_, err := service.MarkBulk(context.Background(), tc.actor, tc.school, []int64{3}, day, tc.status, tc.remarks)
+			want := ErrInvalidStaffAttendance
+			if tc.name == "oversized remarks" {
+				want = repository.ErrStaffAttendanceRemarkTooLong
+			}
+			if !errors.Is(err, want) {
+				t.Fatalf("error=%v want %v", err, want)
 			}
 		})
 	}
