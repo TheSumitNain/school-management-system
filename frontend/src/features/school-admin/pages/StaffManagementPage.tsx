@@ -752,18 +752,7 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
         <div><span className="eyebrow">PEOPLE & LEARNING</span><h1>{workloadOnlyView ? "My Workload" : "Staff Management"}</h1><p>{workloadOnlyView ? "Review your scheduled teaching periods and weekly workload." : "Manage your school's employees, access and academic responsibilities."}</p></div>
         {canCreate && <button className="primary staff-create-button" type="button" onClick={() => openAction("create")}><Plus size={16}/> Add staff</button>}
       </div>
-      <nav className="staff-workspace-tabs" aria-label="Staff management sections">
-        {(canReadStaff || canCreate) && <button type="button" className={activeTab === "overview" ? "active" : ""} aria-current={activeTab === "overview" ? "page" : undefined} onClick={() => selectStaffSection("overview")}><LayoutDashboard size={16}/> Overview</button>}
-        {canReadStaff && <button type="button" className={activeTab === "directory" ? "active" : ""} aria-current={activeTab === "directory" ? "page" : undefined} onClick={() => selectStaffSection("directory")}><Search size={16}/> Staff Directory</button>}
-        {(permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read")) && <button type="button" className={activeTab === "assignments" ? "active" : ""} aria-current={activeTab === "assignments" ? "page" : undefined} onClick={() => selectStaffSection("assignments")}><BookOpen size={16}/> Academic Assignments</button>}
-        {permissions.includes("staff.attendance.read") && <button type="button" className={activeTab === "attendance" ? "active" : ""} aria-current={activeTab === "attendance" ? "page" : undefined} onClick={() => selectStaffSection("attendance")}><CalendarDays size={16}/> Attendance</button>}
-        {(permissions.includes("staff.leave.read") || permissions.includes("staff.holidays.read") || permissions.includes("staff.holidays.manage")) && <button type="button" className={activeTab === "leave" ? "active" : ""} aria-current={activeTab === "leave" ? "page" : undefined} onClick={() => selectStaffSection("leave")}><CalendarDays size={16}/> Leave & Holidays</button>}
-        {hasSubstitutionWorkspace && <button type="button" className={activeTab === "substitutions" ? "active" : ""} aria-current={activeTab === "substitutions" ? "page" : undefined} onClick={() => selectStaffSection("substitutions")}><CalendarDays size={16}/> Substitutions</button>}
-        {permissions.includes("timetable.read") && <button type="button" className={activeTab === "workloadReport" ? "active" : ""} aria-current={activeTab === "workloadReport" ? "page" : undefined} onClick={() => selectStaffSection("workloadReport")}><BarChart3 size={16}/> {workloadOnlyView ? "My Workload" : "Workload Report"}</button>}
-        {!(permissions.includes("staff.leave.read") || permissions.includes("staff.holidays.read") || permissions.includes("staff.holidays.manage")) && <button type="button" className="upcoming" disabled title="Leave read permission required to open this workspace"><CalendarDays size={16}/> Leave <span>Restricted</span></button>}
-        {canReadOperationalReports && <button type="button" className={activeTab === "reports" ? "active" : ""} aria-current={activeTab === "reports" ? "page" : undefined} onClick={() => selectStaffSection("reports")}><FileText size={16}/> Reports</button>}
-        {permissions.includes("users.read") && <button type="button" className={activeTab === "idCards" ? "active" : ""} aria-current={activeTab === "idCards" ? "page" : undefined} onClick={() => selectStaffSection("idCards")}><FileText size={16}/> ID Cards</button>}
-      </nav>
+      
 
       {feedback && (action === null || feedback.kind === "success") && <div className={`staff-feedback ${feedback.kind}`} role="status">{feedback.message}</div>}
 
