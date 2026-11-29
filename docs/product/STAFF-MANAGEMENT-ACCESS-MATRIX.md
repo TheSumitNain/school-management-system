@@ -685,3 +685,10 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - End-to-end forced-change test: staff signed in with the temporary password and was routed to **Update your password** rather than the dashboard; after setting a new password, the user returned to login, signed in again and reached the Teacher dashboard as `test.rahul27`. No password values were shared in chat.
 - Manual acceptance: account disable, disabled-filter visibility, employment/login status separation, enable, reset, forced password change and successful re-login **PASS**.
 - This does not yet close Account & Access. Remaining close-out gates: verify effective-permission refresh after role/override changes (including a fresh protected request/session as appropriate), reconcile whether credential handoff/share needs separate manual acceptance under the approved scope, and complete final responsive/permission matrix review. Do not mark 100% until these are explicitly resolved. No production code or permission policy changed in this manual test. `work` only; `main` untouched; document upload remains deferred/excluded.
+
+### 2026-11-29 — Live effective-permission refresh manual acceptance
+
+- School Admin removed Teacher from `test.rahul27`; History & Activity recorded **Role removed**, actor `abcadmin`, outcome Successful (10:30 IST).
+- Without logging Rahul out, the existing Incognito session was refreshed. Its workspace list changed from Dashboard, My Workload, Students, Attendance and Timetable to Dashboard and Settings only, and the page stated no additional workspaces were assigned.
+- Result: existing-session effective-permission refresh after role removal **MANUALLY VERIFIED**. This supports the per-protected-request permission reload documented in the backend source review.
+- This closes the role-removal live-refresh check only; credential handoff/share and final page-wide responsive/permission review remain open. No policy widening. `main` untouched; document upload deferred/excluded.
