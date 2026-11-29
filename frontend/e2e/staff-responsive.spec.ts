@@ -77,9 +77,9 @@ test("Staff Management sidebar navigation remains usable without page overflow o
   await page.getByRole("button", { name: "Staff Management", exact: true }).click();
   await expect(page.getByRole("link", { name: "Overview", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Staff Directory", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Attendance", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Leave & Holidays", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Daily register", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Leave requests", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Daily register", exact: true }).click();
   await expect(page).toHaveURL(/\/staff\/attendance$/);
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
 
@@ -123,10 +123,10 @@ test("Staff Management sidebar navigation remains usable without page overflow o
   await expect(page.getByRole("heading", { name: "All staff" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Search staff by name, code, designation, mobile or username" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Daily register", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("link", { name: "Leave requests", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Leave & Holidays" })).toBeVisible();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   const holidayRow = page.locator(".staff-leave-holiday-row");
