@@ -109,8 +109,8 @@ test("Staff Management sidebar navigation remains usable without page overflow o
   }
 
   for (const navigationCase of [
-    { width: 390, link: "Leave & Holidays", heading: "Leave & Holidays" },
-    { width: 768, link: "Attendance", heading: "Staff attendance" },
+    { width: 390, group: "Leave & Holidays", link: "Leave requests", heading: "Leave & Holidays" },
+    { width: 768, group: "Attendance", link: "Daily register", heading: "Staff attendance" },
   ]) {
     await page.setViewportSize({ width: navigationCase.width, height: 900 });
     const openNavigation = page.getByRole("button", { name: "Open navigation" });
