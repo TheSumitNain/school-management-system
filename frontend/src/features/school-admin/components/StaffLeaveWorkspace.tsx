@@ -166,7 +166,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,initialPane=
  return <section className="staff-leave-workspace">
   <div className="staff-leave-heading"><div><h2>Leave & Holidays</h2><p>Manage staff leave applications, approval decisions and the school holiday calendar.</p></div></div>
   <div className="staff-leave-subtabs" role="group" aria-label="Leave and holiday views">
-   {panes.map(item=><button key={item.id} type="button" className={activePane===item.id?"active":""} aria-pressed={activePane===item.id} onClick={()=>setPane(item.id)}>{item.label}</button>)}
+   {panes.map(item=><button key={item.id} type="button" className={activePane===item.id?"active":""} aria-pressed={activePane===item.id} onClick={()=>{setPane(item.id);window.dispatchEvent(new CustomEvent("sms:staff-section-change",{detail:item.id==="types"?"leaveTypes":item.id==="holidays"?"leaveHolidays":"leave"}));}}>{item.label}</button>)}
   </div>
 
   {activePane==="requests"&&<div className="staff-leave-grid">
