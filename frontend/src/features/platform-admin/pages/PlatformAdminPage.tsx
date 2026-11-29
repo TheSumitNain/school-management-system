@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { notifyToast } from "../../../shared/notifications";
-import { Building2, Eye, EyeOff, KeyRound, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { Building2, Eye, EyeOff, KeyRound, ShieldCheck, UserPlus } from "lucide-react";
 import {
   useCreatePlatformAdminMutation,
   useDeactivatePlatformAdminMutation,
