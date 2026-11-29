@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Staff Management sidebar navigation remains usable without page overflow on mobile, tablet, desktop and landscape", async ({ page }) => {
+test("Staff Management tabs remain usable without page overflow on mobile, tablet, desktop and landscape", async ({ page }) => {
   const permissions = [
     "users.read",
     "staff.attendance.read",
@@ -78,7 +78,7 @@ test("Staff Management sidebar navigation remains usable without page overflow o
   const firstMobileMenu = page.getByRole("button", { name: "Open navigation" });
   await firstMobileMenu.click();
   await expect(firstMobileMenu).toHaveAttribute("aria-expanded", "true");
-  await page.getByLabel("Staff Management").click();
+  await page.getByRole("button", { name: "Staff", exact: true }).click();
   await expect(firstMobileMenu).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".staff-workspace-tabs")).toBeVisible();
 
