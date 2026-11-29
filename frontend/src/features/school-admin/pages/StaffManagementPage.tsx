@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { notifyToast } from "../../../shared/notifications";
-import { BarChart3, BookOpen, CalendarDays, Download, Eye, FileText, KeyRound, LayoutDashboard, LockKeyhole, Pencil, Plus, Search, Shield, ShieldCheck, UserCheck, UserMinus } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, Download, Eye, FileText, KeyRound, LayoutDashboard, LockKeyhole, Pencil, Plus, Search, Shield, UserCheck, UserMinus } from "lucide-react";
 import { StaffDirectoryActionsMenu, type StaffDirectoryMenuItem } from "../components/StaffDirectoryActionsMenu";
 import { StaffRoleAssignments } from "../components/StaffRoleAssignments";
 import { StaffPermissionOverrides } from "../components/StaffPermissionOverrides";
