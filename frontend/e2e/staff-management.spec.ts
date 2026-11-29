@@ -3666,7 +3666,7 @@ test("staff attendance updates existing records, retries failed writes, and conf
     await route.fulfill({ status: 404, json: { message: "Unmocked staff attendance request" } });
   });
 
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   const row = page.getByRole("row").filter({ hasText: "Lifecycle Teacher" });
   await expect(row).toBeVisible();
   await chooseStaffStatus(row, "Lifecycle Teacher", "Absent");
@@ -3810,7 +3810,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
     }
     await route.fulfill({ status: 404, json: { message: "Unmocked staff attendance request" } });
   });
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
   // Search is substring-based, so use the unique designation to isolate this employee.
   await page.getByLabel("Search staff attendance").fill("Science Teacher");
@@ -3927,7 +3927,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
       full_name: "Date Draft Teacher", designation: "Teacher", attendance_date: requestedDate, status: null, remarks: "",
     }] } });
   });
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   const status = page.getByRole("group", { name: "Attendance status for Date Draft Teacher" });
   await chooseStaffStatus(page, "Date Draft Teacher", "Late");
   const selectedDate = schoolDateValue();
@@ -4705,7 +4705,7 @@ test("school-wide workload report shows scheduled periods without inferring avai
     },
   ];
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "timetable.read"]);
-  await page.getByRole("button", { name: "Workload Report" }).click();
+  await page.getByRole("link", { name: "Workload Reports", exact: true }).click();
   await expect(page.getByRole("heading", { name: "School-wide Workload Report" })).toBeVisible();
   const row = page.locator(".staff-workload-report-row").filter({ hasText: "Original Teacher" });
   await expect(row).toContainText("6");
@@ -5033,7 +5033,7 @@ test("staff directory CSV export is filtered, UTF-8 compatible and safe from spr
     },
   ];
   await signInAndOpenStaff(page, rows, undefined, ["users.read"]);
-  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
   await page.getByRole("button", { name: "Filter by staff type" }).click();
   await page.getByRole("option", { name: "Teaching", exact: true }).click();
   await page.getByLabel("Search staff by name, code, designation, mobile or username").fill("Teacher");
@@ -5064,7 +5064,7 @@ test("staff directory export refuses a changed total instead of downloading part
     must_change_password: false,
   }));
   await signInAndOpenStaff(page, rows, undefined, ["users.read"]);
-  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
   await expect(page.getByText("Directory Teacher 1", { exact: true })).toBeVisible();
   await page.route("**/api/school/staff?**", async route => {
     const url = new URL(route.request().url());
@@ -5392,8 +5392,8 @@ test("attendance-only staff access does not request or expose the staff director
   });
 
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Staff management sections" }).getByRole("button", { name: "Overview" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Staff management sections" }).getByRole("button", { name: "Staff Directory" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Overview", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Staff Directory", exact: true })).toHaveCount(0);
   expect(staffListRequests).toEqual([]);
 });
 
@@ -5411,8 +5411,8 @@ test("leave-only staff access opens leave applications without requesting the st
   await expect(workspace.getByRole("heading", { name: "Leave & Holidays" })).toBeVisible();
   await expect(workspace.getByRole("heading", { name: "Applications" })).toBeVisible();
   await expect(workspace.getByText("Leave Teacher")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Staff management sections" }).getByRole("button", { name: "Overview" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Staff management sections" }).getByRole("button", { name: "Staff Directory" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Overview", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Staff Directory", exact: true })).toHaveCount(0);
   expect(staffListRequests).toEqual([]);
 });
 
@@ -5500,7 +5500,7 @@ test("staff daily attendance search and status filters apply across the full ros
     const offset = Number(url.searchParams.get("offset") ?? 0);
     await route.fulfill({ json: { date: url.searchParams.get("date"), data: filtered.slice(offset, offset + limit), pagination: { limit, offset, total: filtered.length } } });
   });
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   await expect(page.getByText("Showing 1–50 of 121 staff matching filters")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("Attendance Staff 120");
   await expect(page.getByRole("row").filter({ hasText: "Attendance Staff 120" })).toBeVisible();
@@ -5534,7 +5534,7 @@ test("staff attendance workspace remains usable on mobile, tablet and desktop", 
     const offset = Number(url.searchParams.get("offset") ?? 0);
     await route.fulfill({ json: { date: url.searchParams.get("date"), data: filtered.slice(offset, offset + limit), pagination: { limit, offset, total: filtered.length } } });
   });
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   const workspace = page.locator(".staff-attendance-panel");
   await expect(workspace.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
   const tableWrap = workspace.locator(".staff-attendance-table-wrap");
@@ -5580,7 +5580,7 @@ test("staff monthly attendance summary remains contained and readable across vie
     }];
     await route.fulfill({ json: { month: url.searchParams.get("month"), data: data.slice(offset, offset + limit), pagination: { limit, offset, total: data.length } } });
   });
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   const workspace = page.locator(".staff-attendance-panel");
   await page.getByRole("button", { name: "Monthly summary" }).click();
   await expect(workspace.getByRole("cell", { name: "Monthly Responsive Teacher" })).toBeVisible();
@@ -5624,7 +5624,7 @@ test("staff attendance monthly summary does not request data for an invalid mont
     }];
     await route.fulfill({ json: { month: url.searchParams.get("month"), data: data.slice(offset, offset + limit), pagination: { limit, offset, total: data.length } } });
   });
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   const workspace = page.locator(".staff-attendance-panel");
   await workspace.getByRole("button", { name: "Monthly summary" }).click();
   await expect(workspace.getByRole("cell", { name: "Invalid Month Teacher" })).toBeVisible();
@@ -5666,7 +5666,7 @@ test("staff attendance monthly context uses correct dates for years below 100", 
     }
     await route.fulfill({ json: { data: [] } });
   });
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary" }).click();
   const month = page.getByLabel("Attendance month");
   await month.fill("0001-02");
@@ -5798,7 +5798,7 @@ test("attendance read-only permission cannot mark, update or bulk-save records",
       { id: 52, school_id: 10, staff_principal_id: 515, employee_code: "EMP-ATT-READ-02", full_name: "Already Marked Teacher", designation: "Teacher", attendance_date: date, status: "present" },
     ] } });
   });
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
   for (const status of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `${status} for Read Only Teacher` })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add remark for Read Only Teacher" })).toBeDisabled();
@@ -5833,7 +5833,7 @@ test("staff-create-only access can start onboarding without loading or revealing
   await expect(page.getByText("Total staff")).toHaveCount(0);
   await expect(page.locator(".staff-overview-cards")).toHaveCount(0);
   await expect(page.locator(".staff-readiness-list")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Staff Directory", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Staff Directory", exact: true })).toHaveCount(0);
   expect(staffListRequests).toEqual([]);
 });
 
@@ -5853,7 +5853,7 @@ test("workload report explains missing current academic year without requesting 
     workloadRequests += 1;
     return route.fulfill({ json: { workloads: [] } });
   });
-  await page.locator(".staff-workspace-tabs").getByRole("button", { name: "Workload Report" }).click();
+  await page.getByRole("link", { name: "Workload Reports", exact: true }).click();
   await expect(page.getByRole("heading", { name: "School-wide Workload Report" })).toBeVisible();
   await expect(page.locator(".staff-workload-report-empty")).toContainText("No current academic year is configured");
   await expect(page.locator(".staff-workload-report-summary")).toHaveCount(0);
@@ -6322,7 +6322,7 @@ test("staff attendance daily register remains fully paginated beyond 1,000 emplo
     });
   });
 
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   await expect(page.getByText("Showing 1–50 of 1001 staff matching filters")).toBeVisible();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByText("Showing 51–100 of 1001 staff matching filters")).toBeVisible();
@@ -6371,7 +6371,7 @@ test("staff monthly attendance CSV export verifies every page for more than 1,00
     });
   });
 
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
   await expect(page.getByText("Showing 1–50 of 1001 staff")).toBeVisible();
   const month = await page.getByLabel("Attendance month").inputValue();
@@ -6414,7 +6414,7 @@ test("refreshing the daily attendance register discards unsaved drafts in favor 
     } });
   });
 
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   const status = page.getByRole("group", { name: "Attendance status for Refresh Teacher" });
   await expect(status.getByRole("button", { name: "Present for Refresh Teacher" })).toHaveAttribute("aria-pressed", "true");
   await chooseStaffStatus(page, "Refresh Teacher", "Late");
@@ -6437,7 +6437,7 @@ test("staff directory shows a compact four-column list and an accessible View pr
     must_change_password: false, protected_school_admin: false,
   }];
   await signInAndOpenStaff(page, rows, undefined, ["users.read"]);
-  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
 
   const table = page.locator(".staff-directory-table");
   await expect(table.locator("thead th")).toHaveCount(4);
@@ -6480,7 +6480,7 @@ test("editing a directory employee fetches the complete profile before pre-filli
     protected_school_admin: false,
   }];
   await signInAndOpenStaff(page, rows);
-  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
   const row = page.locator(".staff-directory-table tbody tr").filter({ hasText: "Edit Detail Teacher" });
   const detailRequest = page.waitForRequest(request => request.method() === "GET" && new URL(request.url()).pathname.endsWith("/school/staff/992"));
   await row.getByRole("button", { name: "Edit employee profile for edit.detail.teacher" }).click();
@@ -6512,7 +6512,7 @@ test("staff profile detail errors show a retry action and recover without openin
     }
     await route.fulfill({ json: { staff: rows[0] } });
   });
-  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
   const row = page.locator(".staff-directory-table tbody tr").filter({ hasText: "Retry Detail Teacher" });
   await row.getByRole("button", { name: "View profile for retry.detail.teacher" }).click();
   const errorDialog = page.getByRole("dialog", { name: "Unable to load staff profile" });
@@ -6533,7 +6533,7 @@ test("adding qualifications, certifications and experience scrolls to and focuse
     status: "active", must_change_password: false,
   }];
   await signInAndOpenStaff(page, rows);
-  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
   const row = page.locator(".staff-directory-table tbody tr").filter({ hasText: "Record Focus Teacher" });
   await row.getByRole("button", { name: "View profile for teacher.record-focus" }).click();
 
