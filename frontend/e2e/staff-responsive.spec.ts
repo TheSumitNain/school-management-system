@@ -143,12 +143,12 @@ test("Staff Management sidebar navigation remains usable without page overflow o
 
   await page.setViewportSize({ width: 844, height: 390 });
   for (const section of [
-    { button: "Overview", heading: "People at a glance" },
-    { button: "Staff Directory", heading: "All staff" },
-    { button: "Attendance", heading: "Staff attendance" },
-    { button: "Leave & Holidays", heading: "Leave & Holidays" },
+    { link: "Overview", heading: "People at a glance" },
+    { link: "Staff Directory", heading: "All staff" },
+    { link: "Daily register", heading: "Staff attendance" },
+    { link: "Leave requests", heading: "Leave & Holidays" },
   ]) {
-    await page.getByRole("button", { name: section.button, exact: true }).click();
+    await page.getByRole("link", { name: section.link, exact: true }).click();
     await expect(page.getByRole("heading", { name: section.heading })).toBeVisible();
     await expect.poll(
       () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
