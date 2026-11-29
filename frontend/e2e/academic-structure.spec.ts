@@ -121,8 +121,8 @@ test("section curriculum validates optional groups, edits in place, and confirms
   await page.getByLabel("Username").fill("e2e-academic-admin");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
-  await page.getByRole("tab", { name: "Subjects" }).click();
+  await page.getByLabel("Academics").click();
+  await page.getByRole("link", { name: "Subjects" }).click();
   await page.getByRole("button", { name: "Add subject" }).click();
   const subjectDialog = page.getByRole("dialog", { name: "Add subject" });
   await subjectDialog.getByLabel("Name").fill("a");
@@ -147,10 +147,10 @@ test("section curriculum validates optional groups, edits in place, and confirms
   expect(subjectWriteCount).toBe(0);
   await editSubjectDialog.getByRole("button", { name: "Cancel" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("tab", { name: "Class curriculum" }).click();
+  await page.getByRole("link", { name: "Class curriculum" }).click();
   const academicTabs = page.getByRole("tablist", { name: "Academic structure" });
   await expect.poll(() => academicTabs.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
-  await expect(page.getByRole("tab", { name: "Class curriculum" })).toBeInViewport();
+  await expect(page.getByRole("link", { name: "Class curriculum" })).toBeInViewport();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   const yearSelect = page.getByLabel("Academic year");
@@ -342,7 +342,7 @@ test("all academic structure tabs remain navigable across responsive viewports",
   await page.getByLabel("Username").fill("e2e-academic-responsive");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByLabel("Academics").click();
   await expect(page.getByRole("heading", { level: 1, name: "Academic structure" })).toBeVisible();
 
   const tabNames = ["Academic years", "Classes", "Sections", "Subjects", "Class curriculum", "Teacher assignments"];
@@ -351,7 +351,7 @@ test("all academic structure tabs remain navigable across responsive viewports",
     for (const name of tabNames) {
       const tab = page.getByRole("tab", { name });
       await tab.click();
-      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await expect(tab).toHaveAttribute("aria-current", "page");
       await expect(tab).toBeInViewport();
       await expect.poll(
         () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -364,7 +364,7 @@ test("all academic structure tabs remain navigable across responsive viewports",
   for (const name of tabNames) {
     const tab = page.getByRole("tab", { name });
     await tab.click();
-    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toHaveAttribute("aria-current", "page");
     await expect(tab).toBeInViewport();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
