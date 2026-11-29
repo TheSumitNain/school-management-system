@@ -712,3 +712,14 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - Added Playwright assertions that an override-authorized user without `roles.read` can load the override panel without requesting the role-assignment endpoint, and that protected School Admin targets remain read-only using the profile's protected-account flag.
 - ACCESS-16/17 remain permission-model constraints, not auto-changed: `roles.assign` and `permissions.override` are non-delegable School Admin capabilities in the current policy; no new permission keys or delegation rights are introduced.
 - Verification pending: local typecheck/build, focused Account & Access Playwright tests, full Staff Management suite and responsive suite. Do not close Account & Access until those pass and responsive/manual matrix review is complete.
+
+
+### Local verification — 2026-11-29
+
+- User pulled through `9024db6b`; working tree clean (no `git status --short` output).
+- Design-token check and TypeScript typecheck PASS; production Vite build PASS.
+- Focused Account & Access permission tests: 3/3 PASS, including role assignment read-only without delegation, protected peer School Admin read-only, and override lifecycle/delegation/reason/removal confirmation.
+- Full Staff Management Playwright suite: 150/150 PASS.
+- Staff responsive Playwright suite: 1/1 PASS (mobile, tablet, desktop and landscape coverage).
+- The new no-`roles.read` override-panel regression passed in the full suite. No backend source or migration changed in this batch.
+- This verifies the frontend fix and current automated responsive coverage. Account & Access remains open pending final permission-matrix/manual responsive review; do not mark the whole page complete yet.
