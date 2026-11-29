@@ -105,13 +105,13 @@ test("Staff Management sidebar navigation remains usable without page overflow o
     await openNavigation.click();
     await expect(openNavigation).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("button", { name: "Staff Management", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Staff Management", exact: true }).click();
-    await expect(openNavigation).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("link", { name: "Overview", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Staff Management", exact: true }).click();
     await expect(openNavigation).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("link", { name: "Overview", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Staff Management", exact: true }).click();
+    await expect(openNavigation).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("link", { name: "Overview", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: navigationCase.link, exact: true })).toBeVisible();
     await page.getByRole("link", { name: navigationCase.link, exact: true }).click();
     await expect(page.getByRole("heading", { name: navigationCase.heading })).toBeVisible();
