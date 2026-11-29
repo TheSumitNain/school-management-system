@@ -1499,7 +1499,8 @@ test("disabling a staff account requires explicit confirmation and refreshes its
   await expect(page.getByRole("button", { name: "Disable disable.teacher" })).toHaveCount(0);
 });
 
-test("staff password reset validates a strong temporary password and requires next sign-in change", async ({ page }) => {
+test("staff password reset validates a strong temporary password and offers a one-time credential handoff", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 517, school_id: 10, username: "reset.teacher",
     employee_code: "EMP-RESET-01", full_name: "Reset Teacher", designation: "Teacher",
@@ -1531,6 +1532,15 @@ test("staff password reset validates a strong temporary password and requires ne
   await expect(page.getByText("Password reset. The staff member must change it at next sign-in.")).toBeVisible();
   expect(resetCalls).toBe(1);
   expect(submittedPayload).toEqual({ new_password: "StrongTempPass!2026" });
+  await expect(resetDialog).toHaveCount(0);
+  const handoff = page.getByRole("dialog", { name: "Share staff login credentials" });
+  await expect(handoff).toBeVisible();
+  await expect(handoff.getByText("Reset Teacher")).toBeVisible();
+  await expect(handoff.getByText("reset.teacher")).toBeVisible();
+  await expect(handoff.getByText("StrongTempPass!2026")).toBeVisible();
+  await handoff.getByRole("button", { name: "Copy credentials" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("Temporary password: StrongTempPass!2026");
+  await expect(handoff).toHaveCount(0);
 });
 
 test("staff password reset ignores a second submit while the request is pending", async ({ page }) => {
@@ -1569,6 +1579,10 @@ test("staff password reset ignores a second submit while the request is pending"
   releaseReset();
   await expect(page.getByText("Password reset. The staff member must change it at next sign-in.")).toBeVisible();
   expect(resetCalls).toBe(1);
+  const handoff = page.getByRole("dialog", { name: "Share staff login credentials" });
+  await expect(handoff).toBeVisible();
+  await handoff.getByRole("button", { name: "Do this later" }).click();
+  await expect(handoff).toHaveCount(0);
 });
 
 test("enabling a disabled staff account validates a temporary password and enforces next sign-in change", async ({ page }) => {
