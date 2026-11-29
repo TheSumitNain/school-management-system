@@ -675,3 +675,13 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - User-run focused test after pulling `9b9226e8d787492a53fcd53699490c1e9ba5537a`: **1/1 PASS (14.2s)**.
 - Test-title-only change; production behavior and authorization policy are unchanged.
 - Account & Access remains open pending reconciliation of account enable/disable, password reset/credential sharing, effective-permission refresh and responsive acceptance.
+
+
+## 2026-11-29 — Account & Access manual account lifecycle acceptance
+
+- Authenticated School Admin disabled `test.rahul27`. Directory `Login account = Disabled` filter returned exactly that staff member; Employment Details correctly retained `Employment status = active` while showing `Login status = Disabled`. History & Activity recorded **Account disabled** by `abcadmin` with Successful outcome.
+- The same School Admin re-enabled the account using a locally entered temporary password. UI showed Login Enabled; success feedback stated **Staff account enabled. A password change is required at next sign-in.** History & Activity recorded **Account enabled** by `abcadmin` with Successful outcome.
+- School Admin reset the staff password. Success feedback stated **Password reset. The staff member must change it at next sign-in.** History & Activity recorded **Password reset** by `abcadmin` with Successful outcome.
+- End-to-end forced-change test: staff signed in with the temporary password and was routed to **Update your password** rather than the dashboard; after setting a new password, the user returned to login, signed in again and reached the Teacher dashboard as `test.rahul27`. No password values were shared in chat.
+- Manual acceptance: account disable, disabled-filter visibility, employment/login status separation, enable, reset, forced password change and successful re-login **PASS**.
+- This does not yet close Account & Access. Remaining close-out gates: verify effective-permission refresh after role/override changes (including a fresh protected request/session as appropriate), reconcile whether credential handoff/share needs separate manual acceptance under the approved scope, and complete final responsive/permission matrix review. Do not mark 100% until these are explicitly resolved. No production code or permission policy changed in this manual test. `work` only; `main` untouched; document upload remains deferred/excluded.
