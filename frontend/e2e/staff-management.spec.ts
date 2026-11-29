@@ -16,6 +16,20 @@ function schoolDateLabel(date: Date) {
   });
 }
 
+async function chooseCalendarDate(calendar: Locator, date: Date) {
+  const targetMonth = date.getFullYear() * 12 + date.getMonth();
+  while (true) {
+    const monthLabel = await calendar.getByRole("button", { name: "Choose month" }).innerText();
+    const yearLabel = Number(await calendar.getByRole("button", { name: "Choose year" }).innerText());
+    const visibleMonth = yearLabel * 12 + new Date(`${monthLabel} 1, ${yearLabel}`).getMonth();
+    if (visibleMonth === targetMonth) break;
+    await calendar.getByRole("button", { name: visibleMonth < targetMonth ? "Next month" : "Previous month" }).click();
+  }
+  const day = calendar.getByRole("button", { name: schoolDateLabel(date) });
+  await expect(day).toBeVisible();
+  await day.click();
+}
+
 async function chooseDatePickerValue(scope: Locator, ariaLabel: string, value: string) {
   const [year, month, day] = value.split("-").map(Number);
   await scope.getByRole("button", { name: ariaLabel }).click();
@@ -3911,20 +3925,20 @@ test("staff leave request field errors clear as each required field is corrected
   const tomorrow = schoolDateOffset(1);
   const dayAfterTomorrow = schoolDateOffset(2);
   await page.getByLabel("Leave start date").click();
-  await page.getByRole("dialog", { name: "Choose leave start date" }).getByRole("button", { name: schoolDateLabel(tomorrow) }).click();
+  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave start date" }), tomorrow);
   await expect(page.getByText("Select a start date.")).toHaveCount(0);
   await page.getByLabel("Leave end date").click();
-  await page.getByRole("dialog", { name: "Choose leave end date" }).getByRole("button", { name: schoolDateLabel(tomorrow) }).click();
+  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave end date" }), tomorrow);
   await expect(page.getByText("Select an end date.")).toHaveCount(0);
 
   await page.getByLabel("Leave start date").click();
-  await page.getByRole("dialog", { name: "Choose leave start date" }).getByRole("button", { name: schoolDateLabel(dayAfterTomorrow) }).click();
+  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave start date" }), dayAfterTomorrow);
   await page.getByRole("button", { name: "Submit leave request" }).click();
   await expect(page.getByText("End date must be on or after the start date.")).toBeVisible();
   await expect(page.getByLabel("Leave end date")).toHaveAttribute("aria-describedby", "leave-end-date-error");
 
   await page.getByLabel("Leave start date").click();
-  await page.getByRole("dialog", { name: "Choose leave start date" }).getByRole("button", { name: schoolDateLabel(today) }).click();
+  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave start date" }), today);
   await expect(page.getByText("End date must be on or after the start date.")).toHaveCount(0);
 
   await page.getByLabel("Leave duration").click();
@@ -3934,7 +3948,7 @@ test("staff leave request field errors clear as each required field is corrected
   await expect(page.getByLabel("Leave duration")).toHaveAttribute("aria-describedby", "leave-duration-error");
 
   await page.getByLabel("Leave end date").click();
-  await page.getByRole("dialog", { name: "Choose leave end date" }).getByRole("button", { name: schoolDateLabel(today) }).click();
+  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave end date" }), today);
   await expect(page.getByText("Half-day leave must cover one date only.")).toHaveCount(0);
 
   await page.getByLabel("Reason").fill("Personal appointment");
