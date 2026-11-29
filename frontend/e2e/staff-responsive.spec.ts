@@ -128,7 +128,7 @@ test("Staff Management sidebar navigation remains usable without page overflow o
 
   await page.getByRole("link", { name: "Leave requests", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Leave & Holidays" })).toBeVisible();
-  await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
+  await page.getByRole("link", { name: "Holiday calendar", exact: true }).click();
   const holidayRow = page.locator(".staff-leave-holiday-row");
   await expect(holidayRow).toContainText("Annual School Foundation and Community Celebration Day");
   for (const width of [320, 360, 390, 768, 1024, 1440]) {
