@@ -3790,9 +3790,16 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
-  await page.getByLabel("Search staff attendance").fill("Attendance Teacher");
+  // Search is substring-based, so use the unique designation to isolate this employee.
+  await page.getByLabel("Search staff attendance").fill("Science Teacher");
   await expect(page.getByText("Bulk Attendance Teacher")).toHaveCount(0);
+  await expect(page.getByText("Attendance Teacher", { exact: true })).toBeVisible();
+  await page.getByLabel("Search staff attendance").fill("");
+  await expect(page.getByText("Bulk Attendance Teacher")).toBeVisible();
   await page.getByRole("button", { name: "Bulk status Present" }).click();
+  // A bulk default prepares every unmarked row; individual Mark actions remain available.
+  await expect(page.getByRole("button", { name: "Mark attendance for Attendance Teacher" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Mark attendance for Bulk Attendance Teacher" })).toBeEnabled();
   const firstRow = page.getByRole("row").filter({ hasText: "Attendance Teacher" }).first();
   await chooseStaffStatus(firstRow, "Attendance Teacher", "Present");
   await firstRow.getByRole("button", { name: "Add remark for Attendance Teacher" }).click();
