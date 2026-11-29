@@ -19,6 +19,8 @@ var (
     ErrStaffAttendanceNotFound = errors.New("staff attendance record not found")
     ErrStaffAttendanceConflict = errors.New("staff attendance already exists for this employee and date")
     ErrInvalidStaffAttendance = errors.New("invalid staff attendance data")
+    ErrStaffAttendanceFutureDate = errors.New("staff attendance date is in the future")
+    ErrStaffAttendanceRemarkTooLong = errors.New("staff attendance remark exceeds 500 characters")
 )
 
 type StaffAttendanceRecord struct {
@@ -73,7 +75,13 @@ func staffAttendanceWriteError(err error) error {
         switch pgErr.Code {
         case "23505":
             return ErrStaffAttendanceConflict
-        case "23503", "23514", "22001", "22007":
+        case "23503":
+            return ErrStaffAttendanceNotFound
+        case "23514":
+            return ErrStaffAttendanceFutureDate
+        case "22001":
+            return ErrStaffAttendanceRemarkTooLong
+        case "22007":
             return ErrInvalidStaffAttendance
         }
     }
@@ -280,7 +288,7 @@ func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID,
     status = strings.TrimSpace(status)
     if remarks != nil {
         value := strings.TrimSpace(*remarks)
-        if len([]rune(value)) > 500 { return nil, ErrInvalidStaffAttendance }
+        if len([]rune(value)) > 500 { return nil, ErrStaffAttendanceRemarkTooLong }
         if value == "" { remarks = nil } else { remarks = &value }
     }
 
@@ -338,7 +346,7 @@ func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolI
     status = strings.TrimSpace(status)
     if remarks != nil {
         value := strings.TrimSpace(*remarks)
-        if len([]rune(value)) > 500 { return nil, ErrInvalidStaffAttendance }
+        if len([]rune(value)) > 500 { return nil, ErrStaffAttendanceRemarkTooLong }
         if value == "" { remarks = nil } else { remarks = &value }
     }
 
@@ -403,7 +411,7 @@ func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, 
  if err:=authorizeGuardian(ctx,tx,actorID,schoolID,permission);err!=nil{return 0,ErrStaffAttendanceAccessDenied}
  ids:=make([]int64,0,len(entries)); seen:=make(map[int64]struct{},len(entries))
  for i:=range entries { e:=&entries[i]; e.Status=strings.TrimSpace(e.Status); if e.StaffPrincipalID<=0||!validStaffAttendanceStatus(e.Status){return 0,ErrInvalidStaffAttendance}; if _,ok:=seen[e.StaffPrincipalID];ok{return 0,ErrInvalidStaffAttendance};seen[e.StaffPrincipalID]=struct{}{};ids=append(ids,e.StaffPrincipalID);if e.Remarks!=nil{v:=strings.TrimSpace(*e.Remarks);if len([]rune(v))>500{return 0,ErrInvalidStaffAttendance};if v==""{e.Remarks=nil}else{e.Remarks=&v}} }
- if date>today{return 0,ErrInvalidStaffAttendance}
+ if date>today{return 0,ErrStaffAttendanceFutureDate}
  if err:=lockActiveStaffProfiles(ctx,tx,schoolID,ids);err!=nil{return 0,err}
  payload,err:=json.Marshal(entries);if err!=nil{return 0,fmt.Errorf("encode mixed staff attendance batch: %w",err)}
  var created int
@@ -443,7 +451,8 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
     if err := authorizeGuardian(ctx, tx, actorID, schoolID, permission); err != nil {
         return 0, ErrStaffAttendanceAccessDenied
     }
-    if len(staffIDs) == 0 || len(staffIDs) > 1000 || day.Year() < 1 || !validStaffAttendanceStatus(status) || date > today {
+    if date > today { return 0, ErrStaffAttendanceFutureDate }
+    if len(staffIDs) == 0 || len(staffIDs) > 1000 || day.Year() < 1 || !validStaffAttendanceStatus(status) {
         return 0, ErrInvalidStaffAttendance
     }
     seen := make(map[int64]struct{}, len(staffIDs))
@@ -455,7 +464,7 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
     status = strings.TrimSpace(status)
     if remarks != nil {
         value := strings.TrimSpace(*remarks)
-        if len([]rune(value)) > 500 { return 0, ErrInvalidStaffAttendance }
+        if len([]rune(value)) > 500 { return 0, ErrStaffAttendanceRemarkTooLong }
         if value == "" { remarks = nil } else { remarks = &value }
     }
 
