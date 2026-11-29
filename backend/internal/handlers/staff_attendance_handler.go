@@ -23,6 +23,7 @@ type StaffAttendanceManagementService interface {
     ListMonthlyPage(context.Context, int64, int64, time.Time, int, int) ([]repository.StaffAttendanceMonthlySummary, int, error)
     Mark(context.Context, int64, int64, int64, time.Time, string, *string) (*repository.StaffAttendanceRecord, error)
     MarkBulk(context.Context, int64, int64, []int64, time.Time, string, *string) (int, error)
+    MarkBulkMixed(context.Context, int64, int64, []repository.StaffAttendanceBulkEntry, time.Time) (int, error)
     Update(context.Context, int64, int64, int64, string, *string) (*repository.StaffAttendanceRecord, error)
 }
 
@@ -108,6 +109,7 @@ type staffAttendanceMarkRequest struct {
     AttendanceDate string `json:"attendance_date"`
     Status string `json:"status"`
     Remarks *string `json:"remarks"`
+    Entries []repository.StaffAttendanceBulkEntry `json:"entries"`
 }
 
 func (h *StaffAttendanceHandler) Mark(c *gin.Context) {
@@ -144,6 +146,11 @@ func (h *StaffAttendanceHandler) MarkBulk(c *gin.Context) {
     if !valid {
         c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"attendance_date must use YYYY-MM-DD"})
         return
+    }
+    if len(req.Entries)>0 {
+        created,err:=h.service.MarkBulkMixed(c.Request.Context(),actor,school,req.Entries,day)
+        if err!=nil{writeStaffAttendanceError(c,err);return}
+        c.JSON(http.StatusCreated,gin.H{"status":"success","created":created});return
     }
     created, err := h.service.MarkBulk(c.Request.Context(), actor, school, req.StaffPrincipalIDs, day, req.Status, req.Remarks)
     if err != nil { writeStaffAttendanceError(c, err); return }

@@ -47,6 +47,11 @@ type StaffAttendanceMonthlySummary struct {
     Records json.RawMessage `json:"records"`
 }
 
+type StaffAttendanceBulkEntry struct {
+ StaffPrincipalID int64 `json:"staff_principal_id"`
+ Status string `json:"status"`
+ Remarks *string `json:"remarks,omitempty"`
+}
 type StaffAttendanceRepository struct { db repositoryDB }
 
 func NewStaffAttendanceRepository(db repositoryDB) *StaffAttendanceRepository {
@@ -387,6 +392,39 @@ func (r *StaffAttendanceRepository) get(ctx context.Context, schoolID, recordID 
         &item.Designation, &item.AttendanceDate, &item.Status, &item.Remarks, &item.MarkedByUsername, &item.UpdatedAt)
     if err != nil { return nil, staffAttendanceWriteError(err) }
     return &item, nil
+}
+
+func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, schoolID int64, entries []StaffAttendanceBulkEntry, day time.Time) (int, error) {
+ if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || len(entries)==0 || len(entries)>1000 || day.Year()<1 { return 0, ErrInvalidStaffAttendance }
+ date:=day.Format("2006-01-02"); today:=schooltime.TodayDate()
+ tx,err:=r.db.Begin(ctx); if err!=nil{return 0,fmt.Errorf("begin mixed bulk staff attendance mark: %w",err)}
+ defer func(){_=tx.Rollback(ctx)}()
+ permission:="staff.attendance.mark"; if date<today {permission="staff.attendance.correct_past"}
+ if err:=authorizeGuardian(ctx,tx,actorID,schoolID,permission);err!=nil{return 0,ErrStaffAttendanceAccessDenied}
+ ids:=make([]int64,0,len(entries)); seen:=make(map[int64]struct{},len(entries))
+ for i:=range entries { e:=&entries[i]; e.Status=strings.TrimSpace(e.Status); if e.StaffPrincipalID<=0||!validStaffAttendanceStatus(e.Status){return 0,ErrInvalidStaffAttendance}; if _,ok:=seen[e.StaffPrincipalID];ok{return 0,ErrInvalidStaffAttendance};seen[e.StaffPrincipalID]=struct{}{};ids=append(ids,e.StaffPrincipalID);if e.Remarks!=nil{v:=strings.TrimSpace(*e.Remarks);if len([]rune(v))>500{return 0,ErrInvalidStaffAttendance};if v==""{e.Remarks=nil}else{e.Remarks=&v}} }
+ if date>today{return 0,ErrInvalidStaffAttendance}
+ if err:=lockActiveStaffProfiles(ctx,tx,schoolID,ids);err!=nil{return 0,err}
+ payload,err:=json.Marshal(entries);if err!=nil{return 0,fmt.Errorf("encode mixed staff attendance batch: %w",err)}
+ var created int
+ err=tx.QueryRow(ctx,`
+ WITH requested AS (
+  SELECT staff_principal_id,status,remarks FROM jsonb_to_recordset($2::jsonb) AS item(staff_principal_id bigint,status text,remarks text)
+ ), inserted AS (
+  INSERT INTO staff_attendance_records(school_id,staff_principal_id,attendance_date,status,remarks,marked_by_principal_id,updated_by_principal_id)
+  SELECT $1,requested.staff_principal_id,$3::date,requested.status,requested.remarks,$4,$4 FROM requested
+  RETURNING id,staff_principal_id,status
+ ), audited AS (
+  INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+  SELECT $4,$1,'school.staff_attendance.marked','staff_attendance_record',inserted.id::text,'success',
+   jsonb_build_object('staff_principal_id',inserted.staff_principal_id,'attendance_date',$3::date,'status',inserted.status,'bulk',TRUE)
+  FROM inserted RETURNING 1
+ ) SELECT COUNT(*)::integer FROM audited
+ `,schoolID,payload,date,actorID).Scan(&created)
+ if err!=nil{return 0,staffAttendanceWriteError(fmt.Errorf("insert and audit mixed bulk staff attendance: %w",err))}
+ if created!=len(entries){return 0,fmt.Errorf("mixed bulk staff attendance inserted %d of %d records",created,len(entries))}
+ if err:=tx.Commit(ctx);err!=nil{return 0,fmt.Errorf("commit mixed bulk staff attendance: %w",err)}
+ return created,nil
 }
 
 func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoolID int64, staffIDs []int64, day time.Time, status string, remarks *string) (int, error) {

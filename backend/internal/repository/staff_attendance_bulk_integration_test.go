@@ -642,3 +642,14 @@ func TestStaffAttendanceDailyAndMonthlyPaginationAcrossThousandStaffPostgresInte
 		t.Fatalf("monthly pagination returned %d unique staff; want %d", len(monthlySeen), expectedTotal)
 	}
 }
+
+func TestStaffAttendanceMixedBulkMarkIsAtomicAndAuditedPostgresIntegration(t *testing.T){
+ f:=newStaffAttendanceIntegrationFixture(t);day,err:=time.Parse("2006-01-02",schooltime.TodayDate());if err!=nil{t.Fatal(err)}
+ note:="Transport delay";entries:=[]StaffAttendanceBulkEntry{{StaffPrincipalID:f.staffIDs[0],Status:"present"},{StaffPrincipalID:f.staffIDs[1],Status:"late",Remarks:&note}}
+ created,err:=f.repo.MarkBulkMixed(f.ctx,f.actorID,f.schoolID,entries,day);if err!=nil||created!=2{t.Fatalf("created=%d err=%v",created,err)}
+ var present,late,audits int
+ if err:=f.pool.QueryRow(f.ctx,`SELECT COUNT(*) FILTER(WHERE status='present'),COUNT(*) FILTER(WHERE status='late') FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=ANY($2::bigint[]) AND attendance_date=$3::date`,f.schoolID,f.staffIDs,schooltime.TodayDate()).Scan(&present,&late);err!=nil{t.Fatal(err)}
+ if err:=f.pool.QueryRow(f.ctx,`SELECT COUNT(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='school.staff_attendance.marked' AND metadata->>'bulk'='true' AND metadata->>'attendance_date'=$3`,f.schoolID,f.actorID,schooltime.TodayDate()).Scan(&audits);err!=nil{t.Fatal(err)}
+ if present!=1||late!=1||audits!=2{t.Fatalf("present=%d late=%d audits=%d",present,late,audits)}
+ var stored string;if err:=f.pool.QueryRow(f.ctx,`SELECT remarks FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date`,f.schoolID,f.staffIDs[1],schooltime.TodayDate()).Scan(&stored);err!=nil||stored!=note{t.Fatalf("remark=%q err=%v",stored,err)}
+}

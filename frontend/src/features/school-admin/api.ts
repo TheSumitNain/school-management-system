@@ -744,6 +744,9 @@ export function updateStaffAttendance(recordID: number, input: { status: "presen
 export function markStaffAttendanceBulk(input: { staff_principal_ids: number[]; attendance_date: string; status: "present" | "absent" | "late" | "half_day"; remarks?: string }) {
   return api<{ created: number }>("/school/staff-attendance/bulk", { method: "POST", body: JSON.stringify(input) });
 }
+export function markStaffAttendanceBulkMixed(input: { attendance_date: string; entries: Array<{ staff_principal_id: number; status: "present" | "absent" | "late" | "half_day"; remarks?: string }> }) {
+  return api<{ created: number }>("/school/staff-attendance/bulk", { method: "POST", body: JSON.stringify(input) });
+}
 
 export type StaffPageInfo = { page:number; page_size:number; total:number };
 export type StaffLeaveType = { id:number; name:string; is_paid:boolean; requires_approval:boolean; is_active:boolean };

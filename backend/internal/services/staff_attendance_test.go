@@ -20,6 +20,8 @@ type fakeStaffAttendanceRepository struct {
     lastDailyFilter repository.StaffAttendanceDailyFilter
     markCalls int
     updateCalls int
+    mixedCalls int
+    lastMixedEntries []repository.StaffAttendanceBulkEntry
     lastStatus string
 }
 
@@ -49,6 +51,9 @@ func (f *fakeStaffAttendanceRepository) MarkBulk(_ context.Context, _, _ int64, 
     f.markCalls++
     f.lastStatus = status
     return len(staffIDs), nil
+}
+func (f *fakeStaffAttendanceRepository) MarkBulkMixed(_ context.Context, _, _ int64, entries []repository.StaffAttendanceBulkEntry, _ time.Time) (int,error) {
+ f.mixedCalls++; f.lastMixedEntries=append([]repository.StaffAttendanceBulkEntry(nil),entries...); return len(entries),nil
 }
 func (f *fakeStaffAttendanceRepository) Update(_ context.Context, _, _, _ int64, status string, _ *string) (*repository.StaffAttendanceRecord, error) {
     f.updateCalls++
@@ -219,4 +224,15 @@ func TestStaffAttendanceServiceValidatesAndDelegatesDailyFilters(t *testing.T) {
     if fake.listDailyPageCalls != 1 {
         t.Fatalf("invalid filters or offsets reached repository: calls=%d want=1", fake.listDailyPageCalls)
     }
+}
+
+func TestStaffAttendanceServiceValidatesAndDelegatesMixedBulkMark(t *testing.T) {
+ fake:=&fakeStaffAttendanceRepository{};svc:=NewStaffAttendanceService(fake);day:=time.Date(2026,11,22,0,0,0,0,time.UTC)
+ entries:=[]repository.StaffAttendanceBulkEntry{{StaffPrincipalID:11,Status:"present"},{StaffPrincipalID:12,Status:"absent"},{StaffPrincipalID:13,Status:"half_day"}}
+ n,err:=svc.MarkBulkMixed(context.Background(),1,2,entries,day)
+ if err!=nil||n!=3||fake.mixedCalls!=1||len(fake.lastMixedEntries)!=3{t.Fatalf("mixed count=%d calls=%d err=%v",n,fake.mixedCalls,err)}
+ invalid:=[][]repository.StaffAttendanceBulkEntry{nil,{{StaffPrincipalID:11,Status:"present"},{StaffPrincipalID:11,Status:"absent"}},{{StaffPrincipalID:11,Status:"invalid"}},{{StaffPrincipalID:0,Status:"present"}}}
+ for _,batch:=range invalid{if _,err:=svc.MarkBulkMixed(context.Background(),1,2,batch,day);!errors.Is(err,ErrInvalidStaffAttendance){t.Fatalf("invalid mixed batch err=%v",err)}}
+ long:=strings.Repeat("x",501);if _,err:=svc.MarkBulkMixed(context.Background(),1,2,[]repository.StaffAttendanceBulkEntry{{StaffPrincipalID:14,Status:"present",Remarks:&long}},day);!errors.Is(err,ErrInvalidStaffAttendance){t.Fatalf("long remark err=%v",err)}
+ if fake.mixedCalls!=1{t.Fatalf("mixed calls=%d want 1",fake.mixedCalls)}
 }

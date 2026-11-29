@@ -19,6 +19,7 @@ type staffAttendanceRepository interface {
     ListMonthlyPage(context.Context, int64, int64, time.Time, int, int) ([]repository.StaffAttendanceMonthlySummary, int, error)
     Mark(context.Context, int64, int64, int64, time.Time, string, *string) (*repository.StaffAttendanceRecord, error)
     MarkBulk(context.Context, int64, int64, []int64, time.Time, string, *string) (int, error)
+    MarkBulkMixed(context.Context, int64, int64, []repository.StaffAttendanceBulkEntry, time.Time) (int, error)
     Update(context.Context, int64, int64, int64, string, *string) (*repository.StaffAttendanceRecord, error)
 }
 
@@ -96,4 +97,16 @@ func (s *StaffAttendanceService) MarkBulk(ctx context.Context, actor, school int
         seen[staffID] = struct{}{}
     }
     return s.repository.MarkBulk(ctx, actor, school, staffIDs, day, status, remarks)
+}
+
+func (s *StaffAttendanceService) MarkBulkMixed(ctx context.Context, actor, school int64, entries []repository.StaffAttendanceBulkEntry, day time.Time) (int,error) {
+ if s==nil||s.repository==nil||actor<=0||school<=0||len(entries)==0||len(entries)>1000||day.Year()<1{return 0,ErrInvalidStaffAttendance}
+ seen:=make(map[int64]struct{},len(entries))
+ for _,e:=range entries {
+  status:=strings.TrimSpace(e.Status)
+  if e.StaffPrincipalID<=0||(status!="present"&&status!="absent"&&status!="late"&&status!="half_day"){return 0,ErrInvalidStaffAttendance}
+  if _,ok:=seen[e.StaffPrincipalID];ok{return 0,ErrInvalidStaffAttendance};seen[e.StaffPrincipalID]=struct{}{}
+  if e.Remarks!=nil&&len([]rune(strings.TrimSpace(*e.Remarks)))>500{return 0,ErrInvalidStaffAttendance}
+ }
+ return s.repository.MarkBulkMixed(ctx,actor,school,entries,day)
 }
