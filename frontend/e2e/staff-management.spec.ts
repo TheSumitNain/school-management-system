@@ -5664,11 +5664,7 @@ test("staff monthly attendance summary remains contained and readable across vie
     await expect(workspace.getByLabel("Attendance month")).toBeVisible();
     await expect(workspace.getByRole("button", { name: "Download complete monthly report" })).toBeVisible();
     await expect(tableWrap).toBeVisible();
-    if (viewport.width <= 768) {
-      await expect.poll(() => tableWrap.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
-    } else {
-      await expect.poll(() => tableWrap.evaluate(element => element.scrollWidth === element.clientWidth)).toBe(true);
-    }
+    await expect.poll(() => tableWrap.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
   }
 });
 
@@ -5678,7 +5674,12 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
     employee_code: "EMP-MONTH-GRID", full_name: "Monthly Grid Teacher", designation: "Teacher",
     employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
   }];
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.attendance.read"]);
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.attendance.read", "staff.holidays.read"]);
+  await page.route("**/api/school/holidays?*", async route => {
+    const url = new URL(route.request().url());
+    const from = url.searchParams.get("from") ?? "";
+    await route.fulfill({ json: { data: from.endsWith("-11-01") ? [{ id: 91, holiday_date: "2026-11-05", name: "Foundation Day", is_active: true }] : [] } });
+  });
   await page.route("**/api/school/staff-attendance/month?*", async route => {
     const url = new URL(route.request().url());
     const month = url.searchParams.get("month") ?? "2026-11";
@@ -5698,17 +5699,25 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   const workspace = page.locator(".staff-attendance-panel");
   const table = workspace.locator(".staff-attendance-monthly-table");
   await expect(table).toBeVisible();
-  await expect(table.locator("thead tr").first().getByRole("columnheader", { name: "Calendar days" })).toHaveAttribute("colspan", "30");
+  await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "30");
   await expect(table.locator("thead tr").nth(1).getByRole("columnheader")).toHaveCount(35);
   for (const [day, status] of [[1, "P"], [2, "A"], [3, "L"], [4, "HP"]] as const) {
     const cell = table.locator("tbody tr").locator("td").nth(day);
     await expect(cell.locator(".staff-attendance-monthly-status")).toHaveText(status);
   }
-  await expect(table.locator("tbody tr").locator("td").nth(5).locator(".staff-attendance-monthly-status")).toHaveText("—");
+  await expect(table.locator("tbody tr").locator("td").nth(5).locator(".staff-attendance-monthly-status")).toHaveText("H");
+  await expect(table.locator("tbody tr").locator("td").nth(8).locator(".staff-attendance-monthly-status")).toHaveText("S");
+  await expect(table.locator("tbody tr").locator("td").nth(9).locator(".staff-attendance-monthly-status")).toHaveText("—");
   await expect(table.getByText("Monthly Grid Teacher")).toBeVisible();
+  await expect(table.locator("tbody tr").locator("td").nth(31)).toContainText("25%");
+  await expect(table.locator("tbody tr").locator("td").nth(32)).toContainText("25%");
+  await expect(table.locator("tbody tr").locator("td").nth(35)).toContainText("100% of records");
+  await expect(table.locator("tbody tr details")).toHaveCount(0);
+  await expect(workspace.getByLabel("Attendance status legend")).toContainText("School holiday");
+  await expect(workspace.getByLabel("Attendance status legend")).toContainText("Sunday");
 
   await workspace.getByLabel("Attendance month").fill("2026-02");
-  await expect(table.locator("thead tr").first().getByRole("columnheader", { name: "Calendar days" })).toHaveAttribute("colspan", "28");
+  await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "28");
   await expect(table.locator("thead tr").nth(1).getByRole("columnheader")).toHaveCount(33);
 });
 
