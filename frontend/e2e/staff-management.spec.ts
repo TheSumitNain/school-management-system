@@ -3922,7 +3922,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
     await calendar.getByRole("button", { name: "Previous month" }).click();
   }
   await calendar.getByRole("button", { name: previousLabel }).click();
-  await expect(status).toContainText("Not marked");
+  for (const choice of ["Present", "Absent", "Late", "Half day"]) await expect(status.getByRole("button", { name: `${choice} for Date Draft Teacher` })).toHaveAttribute("aria-pressed", "false");
   await page.getByLabel("Staff attendance date").click();
   const returnCalendar = page.getByRole("dialog", { name: "Choose staff attendance date" });
   if (previousDate.getMonth() !== month - 1 || previousDate.getFullYear() !== year) {
