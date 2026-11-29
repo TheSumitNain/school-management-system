@@ -101,6 +101,22 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
     expect(tabsFit, `Staff Management tabs should fit or scroll within ${width}px`).toBe(true);
   }
 
+  for (const navigationCase of [
+    { width: 390, link: "Leave & Holidays", heading: "Leave & Holidays" },
+    { width: 768, link: "Attendance", heading: "Staff attendance" },
+  ]) {
+    await page.setViewportSize({ width: navigationCase.width, height: 900 });
+    const openNavigation = page.getByRole("button", { name: "Open navigation" });
+    await expect(openNavigation).toBeVisible();
+    await openNavigation.click();
+    await expect(openNavigation).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("link", { name: navigationCase.link, exact: true })).toBeVisible();
+    await page.getByRole("link", { name: navigationCase.link, exact: true }).click();
+    await expect(page.getByRole("heading", { name: navigationCase.heading })).toBeVisible();
+    await expect(openNavigation).toHaveAttribute("aria-expanded", "false");
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
   await expect(page.getByRole("heading", { name: "All staff" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Search staff by name, code, designation, mobile or username" })).toBeVisible();
