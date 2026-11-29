@@ -104,9 +104,12 @@
 
 
 /* Staff profile workspace. */
-.staff-profile-tabs{display:flex;gap:5px;overflow-x:auto;padding:0 0 10px;margin:0 0 16px;border-bottom:1px solid var(--color-border);scrollbar-width:thin}
-.staff-profile-tabs button{flex:0 0 auto;min-height:35px;padding:7px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--color-text-muted);font-size:10px;font-weight:600;white-space:nowrap}
+.staff-profile-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;min-width:0;align-items:start}
+.staff-profile-tabs{display:grid;align-content:start;gap:4px;min-width:0;padding:0 10px 0 0;margin:0;border-right:1px solid var(--color-border)}
+.staff-profile-tabs button{width:100%;min-height:36px;padding:8px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--color-text-muted);font-size:10px;font-weight:600;text-align:left;white-space:normal;overflow-wrap:anywhere}
 .staff-profile-tabs button.active{border-color:var(--color-border);background:var(--color-background);color:var(--color-primary)}
+.staff-profile-content{min-width:0;overflow-wrap:anywhere}
+@media(max-width:520px){.staff-profile-layout{grid-template-columns:108px minmax(0,1fr);gap:8px}.staff-profile-tabs{padding-right:6px}.staff-profile-tabs button{min-height:34px;padding:7px 6px;font-size:9px}.staff-profile-content{min-width:0}}
 .staff-profile-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .staff-profile-overview>div,.staff-profile-section dl>div{display:grid;gap:5px;padding:12px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface)}
 .staff-profile-overview span,.staff-profile-section dt{color:var(--color-text-muted);font-size:10px;font-weight:600}
