@@ -1718,3 +1718,10 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Editing credential facts after verification resets the record to Pending and clears verifier metadata transactionally; this prevents stale approvals. Status changes and edits are audited in the same transaction as the data mutation.
 - Do not hard-delete records. Archive/retention policy remains separate. Document upload remains deferred and excluded.
 - Implementation work still pending: migration + down migration, permission allowlist/bundle integration tests, verification endpoints/service/repository transaction tests, UI actions/status/reason handling, Playwright permission/tenant/rollback/responsive tests, and docs/CI/local verification. Do not mark the tab complete until all gates pass.
+
+## 2026-11-29 — Qualifications & Experience credential action polish
+
+- User manually verified Add/Edit/Verify/Reject functionality and approved the current mobile/tablet modal layout.
+- Standardized Verify, Reject, Edit, Confirm rejection and Cancel button typography, height, spacing, alignment, hover, focus and disabled states inside credential cards. Existing modal/responsive layout was intentionally left unchanged.
+- Added E2E layout assertions to ensure Verify, Reject and Edit controls use identical computed typography/height and share the same vertical alignment. Existing permission tests cover both absence and presence of `staff.credentials.verify`.
+- Latest implementation commits are on `work`: `88908673c499d5ec7d87e697e850b993dac770f1` (CSS) and `115a6d9ac381d1c63b37895fe2f3e8e01f6f06f5` (Playwright). Automated local verification/CI remains pending.
