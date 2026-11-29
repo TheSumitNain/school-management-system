@@ -311,8 +311,8 @@ export function StaffAttendanceWorkspace({ permissions, initialView = "daily" }:
       <div><h2>Staff attendance</h2><p>Daily register and monthly summary for this school. Staff attendance is separate from student attendance.</p></div>
     </div>
     <div className="staff-attendance-view-toggle" role="group" aria-label="Staff attendance views">
-      <button type="button" className={view === "daily" ? "active" : ""} aria-pressed={view === "daily"} onClick={() => setView("daily")}>Daily register</button>
-      <button type="button" className={view === "monthly" ? "active" : ""} aria-pressed={view === "monthly"} onClick={() => setView("monthly")}>Monthly summary</button>
+      <button type="button" className={view === "daily" ? "active" : ""} aria-pressed={view === "daily"} onClick={() => { setView("daily"); window.dispatchEvent(new CustomEvent("sms:staff-section-change", { detail: "attendance" })); }}>Daily register</button>
+      <button type="button" className={view === "monthly" ? "active" : ""} aria-pressed={view === "monthly"} onClick={() => { setView("monthly"); window.dispatchEvent(new CustomEvent("sms:staff-section-change", { detail: "attendanceMonthly" })); }}>Monthly summary</button>
     </div>
     {view === "daily" && <>
       <div className="staff-attendance-toolbar">
