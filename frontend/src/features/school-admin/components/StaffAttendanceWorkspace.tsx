@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Pencil, MessageSquareText } from "lucide-react";
 import { notifyToast } from "../../../shared/notifications";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { Select } from "../../../shared/components/Select";
@@ -60,6 +60,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const [bulkRemarks, setBulkRemarks] = useState("");
   const [bulkAttempted, setBulkAttempted] = useState(false);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [statusPickerFor, setStatusPickerFor] = useState<number | null>(null);
+  const [remarkEditorFor, setRemarkEditorFor] = useState<number | null>(null);
   const attendanceWriteInFlight = useRef(false);
   const canRead = permissions.includes("staff.attendance.read");
   const daily = useQuery({
@@ -225,6 +227,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       notifyToast("error", "The complete monthly report could not be verified. No partial export was downloaded; retry after refreshing.");
     } finally { setExportingMonthly(false); }
   };
+  const statusShort = (value: Status) => ({ present: "P", absent: "A", late: "L", half_day: "HD" })[value];
+  const statusLong = (value: Status) => statuses.find(status => status.value === value)?.label ?? value;
   const records = daily.data?.data ?? [];
   const visibleRecords = records;
   const bulkTargets = visibleRecords.filter(item => !item.id);
@@ -308,10 +312,23 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
               {(approvedLeaveByStaff.get(item.staff_principal_id) ?? []).map(leave => <small className="staff-attendance-leave-context" key={leave.id}>Approved leave: {leave.leave_type_name ?? "Leave"}</small>)}
               {item.id && (approvedLeaveByStaff.has(item.staff_principal_id) || schoolHolidayNames.length > 0) && <small className="staff-attendance-context-warning">Existing attendance mark conflicts with calendar context — review manually.</small>}
             </td>
-            <td><Select ariaLabel={`Attendance status for ${item.full_name}`} value={draft.status} placeholder="Select status" options={statuses} disabled={!allowed || busy} invalid={draft.attempted && !draft.status} describedBy={draft.attempted && !draft.status ? `staff-attendance-status-error-${item.staff_principal_id}` : undefined} onChange={value => changeDraft(item.staff_principal_id, { status: value as Status | "" }, item)}/>{draft.attempted && !draft.status && <small id={`staff-attendance-status-error-${item.staff_principal_id}`} className="staff-attendance-field-error">Select an attendance status.</small>}
-              {item.status && <small className="staff-attendance-current">Currently: {statuses.find(status => status.value === item.status)?.label}</small>}
+            <td>
+              <div className="staff-attendance-status-cell">
+                <div className="staff-attendance-current-status" aria-label={`Attendance status for ${item.full_name}`}>
+                  {draft.status ? <span className={`staff-attendance-status-pill status-${draft.status}`}><strong>{statusShort(draft.status)}</strong><span>{statusLong(draft.status)}</span></span> : <span className="staff-attendance-unmarked">Not marked</span>}
+                </div>
+                <button type="button" className="staff-attendance-icon-button" aria-label={`Change attendance status for ${item.full_name}`} title="Change attendance status" disabled={!allowed || busy} onClick={() => setStatusPickerFor(statusPickerFor === item.staff_principal_id ? null : item.staff_principal_id)}><Pencil size={15}/></button>
+              </div>
+              {statusPickerFor === item.staff_principal_id && <div className="staff-attendance-status-options staff-attendance-row-options" role="group" aria-label={`Choose attendance status for ${item.full_name}`}>{statuses.map(status => <button key={status.value} type="button" className="staff-attendance-status-choice" aria-label={`Set ${status.label} for ${item.full_name}`} aria-pressed={draft.status === status.value} onClick={() => { changeDraft(item.staff_principal_id, { status: status.value, attempted: false }, item); setStatusPickerFor(null); }}><strong>{statusShort(status.value)}</strong><small>{status.label}</small></button>)}</div>}
+              {draft.attempted && !draft.status && <small id={`staff-attendance-status-error-${item.staff_principal_id}`} className="staff-attendance-field-error">Choose an attendance status.</small>}
             </td>
-            <td><input aria-label={`Remarks for ${item.full_name}`} maxLength={500} value={draft.remarks} disabled={!allowed || busy} onChange={event => changeDraft(item.staff_principal_id, { remarks: event.target.value }, item)} placeholder="Optional remarks"/></td>
+            <td>
+              <div className="staff-attendance-remark-cell">
+                {draft.remarks.trim() ? <span className="staff-attendance-remark-preview" title={draft.remarks}>{draft.remarks}</span> : <span className="staff-attendance-no-remark">No remark</span>}
+                <button type="button" className="staff-attendance-icon-button" aria-label={`${draft.remarks.trim() ? "Edit" : "Add"} remark for ${item.full_name}`} title={draft.remarks.trim() ? "Edit remark" : "Add remark"} disabled={!allowed || busy} onClick={() => setRemarkEditorFor(remarkEditorFor === item.staff_principal_id ? null : item.staff_principal_id)}><MessageSquareText size={15}/></button>
+              </div>
+              {remarkEditorFor === item.staff_principal_id && <div className="staff-attendance-remark-editor"><textarea aria-label={`Remarks for ${item.full_name}`} maxLength={500} rows={2} value={draft.remarks} disabled={!allowed || busy} onChange={event => changeDraft(item.staff_principal_id, { remarks: event.target.value }, item)} placeholder="Optional context (max 500 characters)"/><small>Optional · up to 500 characters</small></div>}
+            </td>
             <td><button type="button" className="staff-attendance-save" disabled={!allowed || busy || unchanged} onClick={() => save(item)}>{item.id ? "Update" : "Mark"}</button>{!allowed && <small className="staff-attendance-field-error">No permission</small>}</td>
           </tr>;
         })}</tbody>
