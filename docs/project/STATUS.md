@@ -3268,3 +3268,12 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Fixed one no-op UX gap: identical override re-save (same permission, effect, trimmed reason and delegation ID) now emits “No changes to save.” and skips POST/audit duplication. Added E2E regression asserting no extra POST.
 - Code commit 4578b5cb16e79893b6c9a6c534c7d3adb425de39; E2E commit 833fccd1e5080b9ae29a8502464b1e91c292fd50. Local verification and CI pending. Account & Access remains open.
 - `main` untouched; continue on `work` only. No role bundle/delegation policy was widened.
+
+
+## 2026-11-29 — Account & Access batch 1 frontend verification PASS
+
+- User-run local Windows output after pulling `2b279d1d7fbf6a90f0d6391e7976a3789a45b70f`: `npm run typecheck` PASS (including centralized design-token check); `npm run build` PASS; `npx playwright test e2e/staff-management.spec.ts --workers=1` **150/150 PASS**; `npx playwright test e2e/staff-responsive.spec.ts --workers=1` **1/1 PASS**.
+- The full suite confirms the permission-override identical-save no-op regression and all existing Staff Management scenarios remain green. Responsive suite confirms mobile/tablet/desktop/landscape navigation and page containment.
+- No backend source or migration changed after the previously user-reported PostgreSQL-backed `go test -count=1 -p 1 ./...` and `go vet ./...` PASS at `1fd84fad`; commit comparison from that baseline to `2b279d1d` contains only documentation, frontend component and E2E test changes. Existing backend verification remains valid for this batch.
+- GitHub status/workflow lookup for `2b279d1d` returned no status checks or PR-triggered workflow runs; CI is not newly confirmed.
+- Account & Access is NOT closed yet. Remaining: final authenticated School Admin acceptance of the account/role/override flows and close-out review. Do not mark 100% or move to another Staff Profile page until acceptance is recorded. `main` untouched; document upload deferred/excluded.
