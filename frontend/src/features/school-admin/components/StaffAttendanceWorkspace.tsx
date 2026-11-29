@@ -13,7 +13,7 @@ import {
   type StaffAttendanceRecord, type StaffLeaveRequest,
 } from "../api";
 
-type Props = { permissions: string[] };
+type Props = { permissions: string[]; initialView?: "daily" | "monthly" };
 type Status = "present" | "absent" | "late" | "half_day";
 type Draft = { status: Status | ""; remarks: string; attempted: boolean };
 type PendingCorrection = { item: StaffAttendanceRecord; draft: Draft };
@@ -43,10 +43,11 @@ function downloadCSV(filename: string, rows: Array<Array<string | number | null 
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function StaffAttendanceWorkspace({ permissions }: Props) {
+export function StaffAttendanceWorkspace({ permissions, initialView = "daily" }: Props) {
   const queryClient = useQueryClient();
   const today = schoolDateValue();
-  const [view, setView] = useState<"daily" | "monthly">("daily");
+  const [view, setView] = useState<"daily" | "monthly">(initialView);
+  useEffect(() => { setView(initialView); }, [initialView]);
   const [date, setDate] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [dailyOffset, setDailyOffset] = useState(0);
@@ -308,10 +309,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   return <section className="staff-attendance-panel">
     <div className="staff-attendance-heading">
       <div><h2>Staff attendance</h2><p>Daily register and monthly summary for this school. Staff attendance is separate from student attendance.</p></div>
-      <div className="staff-attendance-view-toggle">
-        <button type="button" aria-pressed={view === "daily"} className={view === "daily" ? "active" : ""} onClick={() => setView("daily")}>Daily register</button>
-        <button type="button" aria-pressed={view === "monthly"} className={view === "monthly" ? "active" : ""} onClick={() => setView("monthly")}>Monthly summary</button>
-      </div>
+
     </div>
     {view === "daily" && <>
       <div className="staff-attendance-toolbar">
