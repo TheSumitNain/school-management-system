@@ -349,13 +349,19 @@ test("all academic structure tabs remain navigable across responsive viewports",
   for (const width of [320, 360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     for (const name of tabNames) {
+      if (width <= 520) {
+        const menu = page.getByRole("button", { name: "Open navigation" });
+        if (await menu.getAttribute("aria-expanded") !== "true") await menu.click();
+        await expect(menu).toHaveAttribute("aria-expanded", "true");
+      }
       const tab = page.getByRole("link", { name });
       await tab.click();
       await expect(tab).toHaveAttribute("aria-current", "page");
       await expect(tab).toBeInViewport();
+      if (width <= 520) await expect(page.getByRole("button", { name: "Open navigation" })).toHaveAttribute("aria-expanded", "false");
       await expect.poll(
         () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-        { message: `Academic structure should not cause page-level horizontal overflow at ${width}px on the ${name} tab` },
+        { message: `Academic structure should not cause page-level horizontal overflow at ${width}px on the ${name} section` },
       ).toBe(true);
     }
   }
