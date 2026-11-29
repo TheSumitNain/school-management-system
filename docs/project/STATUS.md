@@ -1,3 +1,17 @@
+## 2026-11-29 — Staff Attendance individual action and recoverable draft batch
+
+- User's local run on 2cac4abc: full Go suite and go vet ./... passed; frontend design-token/typecheck and production build passed; Staff Attendance Playwright 7/8 passed and responsive 1/1 was not reached because the chained command stopped at one Playwright timeout.
+- The one failing E2E timed out waiting for the one-person batch label while the search filter was still transitioning; the test now waits for the filtered roster. This was a UI test synchronization timeout, not a reported backend write failure.
+- On work, added an explicit per-row Mark action for one employee, a Reset control beside the P/A/L/HD default controls, compact Submit button with accessible count label, and row-action disabling while a batch is pending.
+- Batch confirmation already includes exact unmarked employee count and status breakdown; retained and documented.
+- Draft status/remarks now persist in localStorage scoped by the signed-in principal identity. Failed submissions retain drafts; successful single/update/batch writes clear only their matching drafts. Reset clears visible unmarked drafts for the selected date without changing saved records.
+- Playwright now exercises direct individual marking and waits for the filtered result before acting. Docs updated in docs/backend/STAFF-ATTENDANCE.md.
+- Latest code/docs commits: 8b71a502, 29989d10, 6cd88249, 71f7a53b, 960437b5, 9b6770ee, 14bdc3d1 on work. CI status has not yet reported checks for the latest commit; do not claim this batch passes or Attendance is 100%.
+- No migration or persistent school database change. main remains untouched.
+- Next: user pulls latest work, runs backend tests/vet, frontend typecheck/build, Staff Attendance E2E and responsive E2E. If those pass, manually verify one-person Mark, multi-staff mixed batch, Reset, and failed-submit recovery across refresh; then close Attendance only after manual acceptance.
+
+---
+
 ## 2026-11-28 — Qualifications & Experience credential verification implementation in progress
 
 - Continue the current one-page focus: Staff Profile → Qualifications & Experience. Do not switch to another Staff tab until this workflow is verified.
