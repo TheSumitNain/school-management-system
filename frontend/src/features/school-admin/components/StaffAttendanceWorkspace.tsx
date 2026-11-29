@@ -416,7 +416,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             <td className="staff-attendance-monthly-total-cell"><strong>{item.absent_days}</strong><small>{percent(item.absent_days)}</small></td>
             <td className="staff-attendance-monthly-total-cell"><strong>{item.late_days}</strong><small>{percent(item.late_days)}</small></td>
             <td className="staff-attendance-monthly-total-cell"><strong>{item.half_days}</strong><small>{percent(item.half_days)}</small></td>
-            <td className="staff-attendance-monthly-total-cell"><strong>{recordedDays}</strong><small>100% of records</small></td>
+            <td className="staff-attendance-monthly-total-cell"><strong>{recordedDays}</strong></td>
           </tr>;
         })}
       </tbody></table></div>}
