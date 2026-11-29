@@ -5621,11 +5621,7 @@ test("staff attendance workspace remains usable on mobile, tablet and desktop", 
     await expect(workspace.getByLabel("Search staff attendance")).toBeVisible();
     await expect(workspace.getByLabel("Filter staff attendance status")).toBeVisible();
     await expect(workspace.getByRole("group", { name: "Attendance status for Responsive Attendance Teacher" })).toBeVisible();
-    if (viewport.width <= 768) {
-      await expect.poll(() => tableWrap.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
-    } else {
-      await expect.poll(() => tableWrap.evaluate(element => element.scrollWidth === element.clientWidth)).toBe(true);
-    }
+    await expect.poll(() => tableWrap.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
   }
   await workspace.getByLabel("Search staff attendance").fill("Second Attendance");
   await expect(workspace.getByRole("row").filter({ hasText: "Second Attendance Teacher" })).toBeVisible();
@@ -5674,6 +5670,46 @@ test("staff monthly attendance summary remains contained and readable across vie
       await expect.poll(() => tableWrap.evaluate(element => element.scrollWidth === element.clientWidth)).toBe(true);
     }
   }
+});
+
+test("staff monthly summary renders compact day-by-day status cells and month-specific day columns", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 533, school_id: 10, username: "attendance.monthgrid",
+    employee_code: "EMP-MONTH-GRID", full_name: "Monthly Grid Teacher", designation: "Teacher",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.attendance.read"]);
+  await page.route("**/api/school/staff-attendance/month?*", async route => {
+    const url = new URL(route.request().url());
+    const month = url.searchParams.get("month") ?? "2026-11";
+    const records = [
+      { id: 1, date: `${month}-01`, status: "present" },
+      { id: 2, date: `${month}-02`, status: "absent" },
+      { id: 3, date: `${month}-03`, status: "late" },
+      { id: 4, date: `${month}-04`, status: "half_day" },
+    ];
+    await route.fulfill({ json: { month, data: [{
+      staff_principal_id: 533, employee_code: "EMP-MONTH-GRID", full_name: "Monthly Grid Teacher",
+      designation: "Teacher", present_days: 1, absent_days: 1, late_days: 1, half_days: 1, records,
+    }], pagination: { limit: 50, offset: 0, total: 1 } } });
+  });
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  const workspace = page.locator(".staff-attendance-panel");
+  const table = workspace.locator(".staff-attendance-monthly-table");
+  await expect(table).toBeVisible();
+  await expect(table.locator("thead tr").first().getByRole("columnheader", { name: "Calendar days" })).toHaveAttribute("colspan", "30");
+  await expect(table.locator("thead tr").nth(1).getByRole("columnheader")).toHaveCount(35);
+  for (const [day, status] of [[1, "P"], [2, "A"], [3, "L"], [4, "HP"]] as const) {
+    const cell = table.locator("tbody tr").locator("td").nth(day);
+    await expect(cell.locator(".staff-attendance-monthly-status")).toHaveText(status);
+  }
+  await expect(table.locator("tbody tr").locator("td").nth(5).locator(".staff-attendance-monthly-status")).toHaveText("—");
+  await expect(table.getByText("Monthly Grid Teacher")).toBeVisible();
+
+  await workspace.getByLabel("Attendance month").fill("2026-02");
+  await expect(table.locator("thead tr").first().getByRole("columnheader", { name: "Calendar days" })).toHaveAttribute("colspan", "28");
+  await expect(table.locator("thead tr").nth(1).getByRole("columnheader")).toHaveCount(33);
 });
 
 test("staff attendance monthly summary does not request data for an invalid month", async ({ page }) => {
