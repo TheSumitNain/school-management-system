@@ -3606,6 +3606,38 @@ test("staff attendance ignores duplicate individual and bulk submissions while r
   await expect(page.getByText("Attendance marked for 1 staff members.")).toBeVisible();
 });
 
+test("staff attendance bulk default can be overridden per employee and submits one mixed atomic batch", async ({ page }) => {
+ const staffRows: Array<Record<string, unknown>> = [
+  {id:1,principal_id:651,school_id:10,username:"mixed.one",employee_code:"MIX-01",full_name:"Mixed Teacher One",designation:"Teacher",employment_status:"active",profile_complete:true,status:"active",must_change_password:false},
+  {id:2,principal_id:652,school_id:10,username:"mixed.two",employee_code:"MIX-02",full_name:"Mixed Teacher Two",designation:"Teacher",employment_status:"active",profile_complete:true,status:"active",must_change_password:false},
+  {id:3,principal_id:653,school_id:10,username:"mixed.marked",employee_code:"MIX-03",full_name:"Already Marked Teacher",designation:"Teacher",employment_status:"active",profile_complete:true,status:"active",must_change_password:false},
+ ];
+ const records=[
+  {id:null as number|null,school_id:10,staff_principal_id:651,employee_code:"MIX-01",full_name:"Mixed Teacher One",designation:"Teacher",attendance_date:"",status:null as string|null},
+  {id:null as number|null,school_id:10,staff_principal_id:652,employee_code:"MIX-02",full_name:"Mixed Teacher Two",designation:"Teacher",attendance_date:"",status:null as string|null},
+  {id:99 as number|null,school_id:10,staff_principal_id:653,employee_code:"MIX-03",full_name:"Already Marked Teacher",designation:"Teacher",attendance_date:"",status:"late" as string|null},
+ ];
+ let submittedEntries:Array<{staff_principal_id:number;status:string}>=[];
+ await signInAndOpenStaff(page,staffRows,undefined,["users.read","staff.attendance.read","staff.attendance.mark"]);
+ await page.route("**/api/school/staff-attendance**",async route=>{
+  const request=route.request();const url=new URL(request.url());
+  if(request.method()==="GET"){for(const item of records)item.attendance_date=url.searchParams.get("date")??"";await route.fulfill({json:{date:url.searchParams.get("date"),data:records,pagination:{limit:50,offset:0,total:records.length}}});return;}
+  if(request.method()==="POST"&&url.pathname.endsWith("/bulk")){const body=request.postDataJSON() as {entries:Array<{staff_principal_id:number;status:string}>};submittedEntries=body.entries;await route.fulfill({status:201,json:{created:body.entries.length}});return;}
+  await route.fulfill({status:404,json:{message:"Unexpected attendance request"}});
+ });
+ await page.getByRole("button",{name:"Attendance",exact:true}).click();
+ await page.getByRole("button",{name:"Bulk status Present"}).click();
+ const secondRow=page.getByRole("row").filter({hasText:"Mixed Teacher Two"});
+ await chooseStaffStatus(secondRow,"Mixed Teacher Two","Absent");
+ await expect(secondRow.getByRole("button",{name:"Absent for Mixed Teacher Two"})).toHaveAttribute("aria-pressed","true");
+ await page.getByRole("button",{name:"Submit attendance for 2 staff",exact:true}).click();
+ await page.getByRole("dialog",{name:"Confirm bulk staff attendance"}).locator("button.app-modal-confirm").click();
+ await expect.poll(()=>submittedEntries.length).toBe(2);
+ expect(submittedEntries).toEqual([{staff_principal_id:651,status:"present"},{staff_principal_id:652,status:"absent"}]);
+ expect(submittedEntries.some(entry=>entry.staff_principal_id===653)).toBe(false);
+ await expect(page.getByText("Attendance marked for 2 staff members.")).toBeVisible();
+});
+
 test("staff attendance updates existing records, retries failed writes, and confirms historical corrections once", async ({ page }) => {
   const staffRows: Array<Record<string, unknown>> = [
     { id: 1, principal_id: 622, school_id: 10, username: "attendance.lifecycle", employee_code: "EMP-LIFE-01", full_name: "Lifecycle Teacher", designation: "Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },

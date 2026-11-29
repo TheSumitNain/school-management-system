@@ -8,7 +8,7 @@ import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { Modal } from "../../../shared/components/Modal";
 import { schoolDateValue } from "../../../shared/date/schoolDate";
 import {
-  getDailyStaffAttendance, getMonthlyStaffAttendance, getAllMonthlyStaffAttendance, markStaffAttendance, markStaffAttendanceBulk, updateStaffAttendance,
+  getDailyStaffAttendance, getMonthlyStaffAttendance, getAllMonthlyStaffAttendance, markStaffAttendance, updateStaffAttendance,
   getAllStaffLeaveRequests, getSchoolHolidays, markStaffAttendanceBulkMixed,
   type StaffAttendanceRecord, type StaffLeaveRequest,
 } from "../api";
@@ -350,7 +350,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
                 </form>
               </Modal>
             </td>
-            <td>{item.id ? <button type="button" className="staff-attendance-save" disabled={!allowed || busy || unchanged} onClick={() => save(item)}>Update</button> : <small className="staff-attendance-batch-included">Included in batch</small>}{!allowed && <small className="staff-attendance-field-error">No permission</small>}</td>
+            <td><button type="button" className="staff-attendance-save" disabled={!allowed || busy || unchanged} onClick={() => save(item)}>{item.id ? "Update" : "Mark"}</button>{!allowed && <small className="staff-attendance-field-error">No permission</small>}</td>
           </tr>;
         })}</tbody>
       </table></div>}

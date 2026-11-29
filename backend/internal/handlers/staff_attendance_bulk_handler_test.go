@@ -114,12 +114,3 @@ func TestStaffAttendanceBulkHandlerAcceptsMixedStatuses(t *testing.T){
  if rec.Code!=http.StatusCreated||svc.mixedCalls!=1||len(svc.mixedEntries)!=3{t.Fatalf("status=%d mixedCalls=%d entries=%d body=%s",rec.Code,svc.mixedCalls,len(svc.mixedEntries),rec.Body.String())}
  if svc.mixedEntries[0].Status!="present"||svc.mixedEntries[1].Status!="absent"||svc.mixedEntries[1].Remarks==nil||*svc.mixedEntries[1].Remarks!="Sick leave"||svc.mixedEntries[2].Status!="late"{t.Fatalf("mixed entries=%+v",svc.mixedEntries)}
 }
-
-func TestStaffAttendanceBulkHandlerAcceptsMixedStatuses(t *testing.T) {
- gin.SetMode(gin.TestMode);svc:=&captureStaffAttendanceBulkService{};r:=gin.New()
- r.POST("/bulk",func(c *gin.Context){c.Set(middleware.ContextPrincipalIDKey,int64(101));c.Set(middleware.ContextSchoolIDKey,int64(10));NewStaffAttendanceHandler(svc).MarkBulk(c)})
- body:=`{"attendance_date":"2026-11-25","entries":[{"staff_principal_id":201,"status":"present"},{"staff_principal_id":202,"status":"absent","remarks":"Sick leave"},{"staff_principal_id":203,"status":"late"}]}`
- rec:=httptest.NewRecorder();r.ServeHTTP(rec,httptest.NewRequest(http.MethodPost,"/bulk",strings.NewReader(body)))
- if rec.Code!=http.StatusCreated||svc.mixedCalls!=1||len(svc.mixedEntries)!=3{t.Fatalf("status=%d mixedCalls=%d entries=%d body=%s",rec.Code,svc.mixedCalls,len(svc.mixedEntries),rec.Body.String())}
- if svc.mixedEntries[0].Status!="present"||svc.mixedEntries[1].Status!="absent"||svc.mixedEntries[1].Remarks==nil||*svc.mixedEntries[1].Remarks!="Sick leave"||svc.mixedEntries[2].Status!="late"{t.Fatalf("mixed entries=%+v",svc.mixedEntries)}
-}

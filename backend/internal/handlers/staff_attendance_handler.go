@@ -109,7 +109,6 @@ type staffAttendanceMarkRequest struct {
     AttendanceDate string `json:"attendance_date"`
     Status string `json:"status"`
     Remarks *string `json:"remarks"`
-    Entries []repository.StaffAttendanceBulkEntry `json:"entries"`
 }
 
 func (h *StaffAttendanceHandler) Mark(c *gin.Context) {
@@ -131,6 +130,7 @@ type staffAttendanceBulkMarkRequest struct {
     AttendanceDate string `json:"attendance_date"`
     Status string `json:"status"`
     Remarks *string `json:"remarks"`
+    Entries []repository.StaffAttendanceBulkEntry `json:"entries"`
 }
 
 func (h *StaffAttendanceHandler) MarkBulk(c *gin.Context) {

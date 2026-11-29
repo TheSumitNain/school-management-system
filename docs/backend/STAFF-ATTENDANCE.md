@@ -10,6 +10,14 @@
 
 ---
 
+## 2026-11-29 — mixed-status attendance batch
+
+- The Daily register top P/A/L/HD selection sets a default status for unmarked staff on the current page. Each unmarked employee can override that default in their own row.
+- One Submit action sends per-employee status and optional remark entries to the bulk endpoint. Previously marked records are excluded and continue to use the separately permission-gated Update action.
+- Mixed batches validate 1–1,000 unique staff principals, use authenticated school context, lock active staff profiles in stable principal-ID order, and insert every attendance row plus its audit event in one transaction. Any invalid target, duplicate attendance date, or audit failure rolls back the entire batch.
+- Legacy homogeneous bulk payloads remain supported. New UI requests use `entries: [{ staff_principal_id, status, remarks? }]`.
+- Service/handler tests cover mixed payload validation; PostgreSQL tests cover mixed status persistence, per-record audit, remarks and audit-failure rollback. Playwright covers row overrides and exclusion of already-marked staff.
+
 ## 2026-11-26 — employment lifecycle serialization and bounded bulk-write performance
 
 - Single and bulk attendance writes now take shared locks on all target active staff profiles, in ascending principal-ID order, until the attendance rows and audit events commit. Concurrent employment inactivation therefore either completes first (and the attendance write is rejected) or waits until an already-started attendance transaction commits; bulk lock ordering avoids deadlocks between overlapping target sets.
@@ -97,7 +105,7 @@ Every API operation must re-evaluate effective permissions on the server, includ
 - `GET /school/staff-attendance?date=YYYY-MM-DD&limit=50&offset=0`: active staff roster and that day's attendance state. Optional `search` matches name, employee code or designation across the school roster; optional `status` accepts `all`, `unmarked`, `present`, `absent`, `late` or `half_day`. Daily limit is 1–100 (default 50), offset is 0–1,000,000, and totals reflect the active filters.
 - `GET /school/staff-attendance/month?month=YYYY-MM&limit=50&offset=0`: month register with derived per-staff totals and daily entries; pagination is bounded to 1–100 (default 50).
 - `POST /school/staff-attendance`: create one daily record; duplicate staff/date returns conflict, never silently overwrites.
-- `POST /school/staff-attendance/bulk`: atomically create records for 1–1000 unique staff principals; if any target is invalid or any duplicate exists, the entire batch rolls back.
+- `POST /school/staff-attendance/bulk`: atomically create records for 1–1000 unique staff principals. Legacy homogeneous payloads remain supported; mixed payloads use per-employee `entries` with `staff_principal_id`, `status` and optional `remarks`. Invalid targets, duplicate attendance dates or audit failures roll back the entire batch.
 - `PATCH /school/staff-attendance/:recordID`: update status/remarks under same-day or historical permission.
 
 Every list is school-scoped and bounded to one date or one calendar month. Mutations and their audit events are one transaction. Do not return records for another school or disclose whether a cross-school staff principal exists.
@@ -107,7 +115,7 @@ Every list is school-scoped and bounded to one date or one calendar month. Mutat
 Staff Management → Attendance:
 - Date picker defaults to the school-local current date.
 - Roster supports school-wide employee name/code/designation search and status filtering before pagination; filtered totals and pages stay aligned. Shows clear Present/Absent/Late/Half-day/Not marked state.
-- Bulk status entry applies only to visible, unmarked staff and requires explicit count confirmation; all-or-nothing transaction semantics prevent partial batches.
+- The top P/A/L/HD selection sets the default for visible, unmarked staff; each row can override it. One explicit Submit confirmation sends mixed per-employee statuses in an all-or-nothing transaction. Previously marked records are excluded.
 - Marking and edits have field-level validation, pending/disabled states, success/error toasts and explicit correction confirmation.
 - Month view shows derived counts and per-day status without mixing leave or holidays into attendance totals.
 - Responsive desktop/tablet/mobile layouts; loading, empty, error/retry and no-permission states.
