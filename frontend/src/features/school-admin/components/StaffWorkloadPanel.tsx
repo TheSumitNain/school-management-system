@@ -65,7 +65,7 @@ export function StaffWorkloadPanel({ staff }: Props) {
 
   return (
     <section className="staff-workload-panel">
-      <div className="staff-records-heading">
+      <div className="staff-records-heading staff-workload-heading">
         <div><h3>Teaching workload</h3><p>{yearName ? `Scheduled timetable · ${yearName}` : "Scheduled timetable for the current academic year."}</p></div>
         <button className="staff-secondary-button" type="button" onClick={() => void load()} disabled={loading}>Refresh</button>
       </div>
