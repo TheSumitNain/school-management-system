@@ -309,7 +309,10 @@ export function StaffAttendanceWorkspace({ permissions, initialView = "daily" }:
   return <section className="staff-attendance-panel">
     <div className="staff-attendance-heading">
       <div><h2>Staff attendance</h2><p>Daily register and monthly summary for this school. Staff attendance is separate from student attendance.</p></div>
-
+    </div>
+    <div className="staff-attendance-view-toggle" role="group" aria-label="Staff attendance views">
+      <button type="button" className={view === "daily" ? "active" : ""} aria-pressed={view === "daily"} onClick={() => setView("daily")}>Daily register</button>
+      <button type="button" className={view === "monthly" ? "active" : ""} aria-pressed={view === "monthly"} onClick={() => setView("monthly")}>Monthly summary</button>
     </div>
     {view === "daily" && <>
       <div className="staff-attendance-toolbar">
