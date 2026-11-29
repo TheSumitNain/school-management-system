@@ -523,3 +523,30 @@
 /* Keep Reset visually aligned with the compact attendance status chips. */
 .staff-attendance-bulk .staff-attendance-reset{min-height:30px;padding:4px 9px;align-self:center;}
 @media(max-width:640px){.staff-attendance-bulk .staff-attendance-reset{min-height:28px;padding:3px 8px;}}
+
+
+/* Monthly attendance: compact day-by-day register inspired by the calendar grid. */
+.staff-attendance-monthly-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.staff-attendance-monthly-table{width:max-content;min-width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.staff-attendance-monthly-table th,.staff-attendance-monthly-table td{padding:7px 5px;text-align:center;white-space:nowrap}
+.staff-attendance-monthly-table .staff-attendance-monthly-group-heading{background:var(--color-surface-muted);font-size:10px;font-weight:750;text-align:center}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee-heading,.staff-attendance-monthly-table .staff-attendance-monthly-employee{position:sticky;left:0;z-index:2;width:205px;min-width:205px;max-width:205px;text-align:left;background:var(--color-surface)}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee-heading{z-index:3;background:var(--color-surface-muted)}
+.staff-attendance-monthly-table .staff-attendance-monthly-day-heading{width:31px;min-width:31px;padding:7px 2px;font-size:10px;text-align:center}
+.staff-attendance-monthly-table .staff-attendance-monthly-day-cell{width:31px;min-width:31px;padding:5px 2px}
+.staff-attendance-monthly-status{display:inline-flex;width:23px;height:23px;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface-muted);color:var(--color-text);font-size:9px;font-weight:800;line-height:1}
+.staff-attendance-monthly-status.status-present{border-color:var(--color-success);background:color-mix(in srgb,var(--color-success) 10%,var(--color-surface));color:var(--color-success)}
+.staff-attendance-monthly-status.status-absent{border-color:var(--color-danger);background:color-mix(in srgb,var(--color-danger) 10%,var(--color-surface));color:var(--color-danger)}
+.staff-attendance-monthly-status.status-late{border-color:var(--color-warning);background:color-mix(in srgb,var(--color-warning) 12%,var(--color-surface));color:var(--color-warning)}
+.staff-attendance-monthly-status.status-half_day{border-color:var(--color-info);background:color-mix(in srgb,var(--color-info) 10%,var(--color-surface));color:var(--color-info)}
+.staff-attendance-monthly-status.is-unmarked{border-color:transparent;background:transparent;color:var(--color-text-muted);font-weight:500}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee strong{display:block;overflow-wrap:anywhere}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee small{display:block;overflow-wrap:anywhere}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee details{margin-top:5px;font-size:10px}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee details summary{color:var(--color-primary);cursor:pointer}
+@media(max-width:640px){
+ .staff-attendance-monthly-table .staff-attendance-monthly-employee-heading,.staff-attendance-monthly-table .staff-attendance-monthly-employee{width:170px;min-width:170px;max-width:170px}
+ .staff-attendance-monthly-table th,.staff-attendance-monthly-table td{padding:6px 3px}
+ .staff-attendance-monthly-table .staff-attendance-monthly-day-heading,.staff-attendance-monthly-table .staff-attendance-monthly-day-cell{width:29px;min-width:29px}
+ .staff-attendance-monthly-status{width:22px;height:22px;font-size:9px}
+}
