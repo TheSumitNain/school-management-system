@@ -145,7 +145,11 @@
 .staff-record-card>div:first-child{flex:1 1 240px}
 .staff-record-status.is-verified,.staff-record-status.is-rejected,.staff-record-status.is-pending{border:1px solid var(--color-border);white-space:nowrap}
 .staff-record-verification-note,.staff-record-verification-meta{flex:1 1 100%;color:var(--color-text-muted);font-size:12px;overflow-wrap:anywhere}
-.staff-record-verification-actions{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.staff-record-verification-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.staff-record-card .staff-text-button{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-height:34px;padding:0 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-action);font-family:inherit;font-size:12px;font-weight:600;line-height:1;white-space:nowrap}
+.staff-record-card .staff-text-button:hover:not(:disabled){background:var(--color-surface-muted)}
+.staff-record-card .staff-text-button:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);outline-offset:2px}
+.staff-record-card .staff-text-button:disabled{cursor:not-allowed;opacity:.55}
 .staff-record-rejection-form{display:grid;gap:8px;flex:1 1 100%;padding:12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-muted)}
 .staff-record-rejection-form label{display:grid;gap:6px;color:var(--color-text);font-size:12px;font-weight:600}
 .staff-record-rejection-form textarea{width:100%;min-width:0;resize:vertical;padding:9px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:inherit;font:inherit;font-weight:400}
