@@ -2112,6 +2112,23 @@ test("staff qualification and certification verification decisions are audited a
   await dialog.getByRole("button", { name: "Qualifications & Experience" }).click();
 
   const qualification = dialog.locator(".staff-record-card").filter({ hasText: "M.Sc. Physics" });
+  const actionButtons = [
+    qualification.getByRole("button", { name: "Verify" }),
+    qualification.getByRole("button", { name: "Reject" }),
+    qualification.getByRole("button", { name: "Edit" }),
+  ];
+  const actionMetrics = await Promise.all(actionButtons.map(async button => button.evaluate(element => {
+    const style = window.getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    return { height: rect.height, top: rect.top, fontSize: style.fontSize, lineHeight: style.lineHeight, fontWeight: style.fontWeight };
+  })));
+  for (const metrics of actionMetrics.slice(1)) {
+    expect(metrics.height).toBe(actionMetrics[0].height);
+    expect(metrics.top).toBe(actionMetrics[0].top);
+    expect(metrics.fontSize).toBe(actionMetrics[0].fontSize);
+    expect(metrics.lineHeight).toBe(actionMetrics[0].lineHeight);
+    expect(metrics.fontWeight).toBe(actionMetrics[0].fontWeight);
+  }
   await qualification.getByRole("button", { name: "Verify" }).click();
   await expect(qualification.getByText("verified")).toBeVisible();
   await expect(qualification.getByText(/Reviewed by account #9001/)).toBeVisible();
