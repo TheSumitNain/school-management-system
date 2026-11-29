@@ -3914,7 +3914,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Monthly Teacher 51")).toBeVisible();
   monthlyTotal = 50;
   await page.getByRole("button", { name: "Refresh" }).click();
-  await expect(page.getByText("Monthly Teacher 2")).toBeVisible();
+  await expect(page.getByText("Monthly Teacher 2", { exact: true })).toBeVisible();
   await expect(page.locator('[aria-label="Monthly attendance pagination"]')).toHaveCount(0);
   await expect(page.getByText("Monthly Teacher 51")).toHaveCount(0);
   expect(monthlyCSV).not.toContain("PRIVATE_LEAVE_REASON");
