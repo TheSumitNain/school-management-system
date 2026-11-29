@@ -5092,7 +5092,7 @@ test("staff directory filters stay locked while the complete CSV is being prepar
     employment_status:"active",profile_complete:true,status:"active",must_change_password:false,
   }));
   await signInAndOpenStaff(page,rows,undefined,["users.read"]);
-  await page.getByRole("button",{name:"Staff Directory",exact:true}).click();
+  await page.getByRole("link",{name:"Staff Directory",exact:true}).click();
   await page.getByLabel("Filter by employment status").click();
   await page.getByRole("option",{name:"Active",exact:true}).click();
   await page.route("**/api/school/staff?**",async route=>{
