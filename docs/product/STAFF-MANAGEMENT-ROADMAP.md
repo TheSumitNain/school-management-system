@@ -1823,3 +1823,10 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - `staff-responsive.spec.ts`: 1/1 PASS across mobile, tablet, desktop and landscape.
 - Local checkout clean after test run at `9024db6b`; no uncommitted test artifacts reported.
 - The role-read dependency fix is now locally verified. Account & Access still needs final matrix reconciliation/manual responsive acceptance before completion sign-off. `main` untouched; document upload remains deferred/excluded.
+
+
+### 2026-11-29 — Account & Access route and onboarding cross-check
+
+- Reviewed the Staff Management permission gates against API routes: `users.read` for profile/directory; `users.create` for staff creation; `users.disable` for disable; `users.update` for profile update and re-enable; `roles.read` for assigned-role listing; `roles.assign` for role mutation; `permissions.override` for individual override lifecycle.
+- Confirmed Teaching onboarding is a single transaction that checks effective `roles.assign` before creating account/profile/default Teacher role; Non-teaching onboarding receives no default Teacher role. No new mismatch or policy expansion identified.
+- Automated responsive suite is green, but final visual acceptance of Account & Access at narrow phone/tablet widths remains a separate sign-off gate.
