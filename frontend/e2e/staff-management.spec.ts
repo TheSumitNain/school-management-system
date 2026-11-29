@@ -6302,7 +6302,8 @@ test("staff attendance daily register remains fully paginated beyond 1,000 emplo
   }
   await expect(page.getByText("Showing 1001–1001 of 1001 staff matching filters")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Attendance Scale Staff 1001" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Mark 1 unmarked staff", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Bulk status Present" }).click();
+  await expect(page.getByRole("button", { name: "Submit attendance for 1 staff", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Previous", exact: true }).click();
   await expect(page.getByText("Showing 951–1000 of 1001 staff matching filters")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Attendance Scale Staff 0951" })).toBeVisible();
