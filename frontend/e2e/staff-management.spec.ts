@@ -6642,6 +6642,11 @@ test("staff History & Activity paginates bounded events and renders only the saf
   await expect(profile.getByText("Profile updated").first()).toBeVisible();
   await expect(profile.getByText("By abcadmin").first()).toBeVisible();
   await expect(profile.getByText("Successful").first()).toBeVisible();
+  await expect(profile.getByText("Successful").first()).toHaveCSS("font-size", "10px");
+  await expect(profile.locator(".staff-history-heading")).toHaveCSS("display", "flex");
+  const pagination = profile.locator(".staff-history-pagination");
+  await expect(pagination.locator("button").nth(0)).toHaveText("Older events");
+  await expect(pagination.locator("button").nth(1)).toHaveText("Newer events");
   await expect(profile.getByText("DO_NOT_RENDER_SECRET")).toHaveCount(0);
   await expect(profile.getByText("DO_NOT_RENDER_REASON")).toHaveCount(0);
   await expect(profile.getByRole("button", { name: "Older events" })).toBeEnabled();
