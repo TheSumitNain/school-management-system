@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { notifyToast } from "../../../shared/notifications";
 import { DatePicker } from "../../../shared/components/DatePicker";
+import { Select } from "../../../shared/components/Select";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { schoolDateValue } from "../../../shared/date/schoolDate";
 import {
@@ -274,19 +275,15 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     {view === "daily" && <>
       <div className="staff-attendance-toolbar">
         <label><span>Attendance date</span><DatePicker value={date} onChange={value => { setDate(value); setDailyOffset(0); }} ariaLabel="Staff attendance date" max={today}/></label>
-        <label><span>Search all staff</span><input aria-label="Search staff attendance" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setDailyOffset(0); }} placeholder="Name, employee code or designation"/></label>
-        <label><span>Filter by status</span><select aria-label="Filter staff attendance status" value={statusFilter} onChange={event => { setStatusFilter(event.target.value as "all" | "unmarked" | Status); setDailyOffset(0); }}>
-          <option value="all">All statuses</option><option value="unmarked">Not marked</option>{statuses.map(status => <option key={status.value} value={status.value}>{status.label}</option>)}
-        </select></label>
+        <label className="staff-attendance-search-field"><span>Search staff</span><div className="staff-attendance-search-control"><input aria-label="Search staff attendance" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setDailyOffset(0); }} placeholder="Name, employee code or designation"/></div></label>
+        <label className="staff-attendance-filter-field"><span>Filter by status</span><Select ariaLabel="Filter staff attendance status" value={statusFilter} options={[{ value: "all", label: "All statuses" }, { value: "unmarked", label: "Not marked" }, ...statuses]} onChange={value => { setStatusFilter(value as "all" | "unmarked" | Status); setDailyOffset(0); }}/></label>
         <button type="button" className="staff-secondary-button" onClick={() => { setDrafts(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${date}:`)))); void daily.refetch(); }} disabled={daily.isFetching}><RefreshCw size={15}/> Refresh</button>
       </div>
       <div className="staff-attendance-totals" aria-live="polite" aria-label="Attendance totals for current page">
         <span>Current page totals</span><span>Present <strong>{totals.present}</strong></span><span>Absent <strong>{totals.absent}</strong></span><span>Late <strong>{totals.late}</strong></span><span>Half day <strong>{totals.half_day}</strong></span><span>Not marked <strong>{totals.unmarked}</strong></span>
       </div>
       <div className="staff-attendance-bulk">
-        <label><span>Bulk status for unmarked visible staff</span><select aria-label="Bulk attendance status" value={bulkStatus} disabled={!canMark || bulkMark.isPending} aria-invalid={bulkAttempted && !bulkStatus} aria-describedby={bulkAttempted && !bulkStatus ? "staff-attendance-bulk-status-error" : undefined} onChange={event => setBulkStatus(event.target.value as Status | "")}>
-          <option value="">Select status</option>{statuses.map(status => <option key={status.value} value={status.value}>{status.label}</option>)}
-        </select>{bulkAttempted && !bulkStatus && <small id="staff-attendance-bulk-status-error" className="staff-attendance-field-error">Select a bulk attendance status.</small>}</label>
+        <label><span>Bulk status for unmarked visible staff</span><Select ariaLabel="Bulk attendance status" value={bulkStatus} placeholder="Select status" options={statuses} disabled={!canMark || bulkMark.isPending} invalid={bulkAttempted && !bulkStatus} describedBy={bulkAttempted && !bulkStatus ? "staff-attendance-bulk-status-error" : undefined} onChange={value => setBulkStatus(value as Status | "")}/>{bulkAttempted && !bulkStatus && <small id="staff-attendance-bulk-status-error" className="staff-attendance-field-error">Select a bulk attendance status.</small>}</label>
         <label><span>Bulk remarks (optional)</span><input aria-label="Bulk attendance remarks" maxLength={500} value={bulkRemarks} disabled={!canMark || bulkMark.isPending} onChange={event => setBulkRemarks(event.target.value)} placeholder="Optional remarks for selected staff"/></label>
         <div><button type="button" className="staff-attendance-save" disabled={!canMark || bulkMark.isPending || bulkTargets.length === 0} onClick={() => { if (!bulkStatus) { setBulkAttempted(true); return; } setBulkConfirmOpen(true); }}>Mark {bulkTargets.length} unmarked staff</button><small>Only visible, unmarked employees are included. All records save together or none do.</small></div>
       </div>
@@ -311,9 +308,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
               {(approvedLeaveByStaff.get(item.staff_principal_id) ?? []).map(leave => <small className="staff-attendance-leave-context" key={leave.id}>Approved leave: {leave.leave_type_name ?? "Leave"}</small>)}
               {item.id && (approvedLeaveByStaff.has(item.staff_principal_id) || schoolHolidayNames.length > 0) && <small className="staff-attendance-context-warning">Existing attendance mark conflicts with calendar context — review manually.</small>}
             </td>
-            <td><select aria-label={`Attendance status for ${item.full_name}`} value={draft.status} disabled={!allowed || busy} aria-invalid={draft.attempted && !draft.status} aria-describedby={draft.attempted && !draft.status ? `staff-attendance-status-error-${item.staff_principal_id}` : undefined} onChange={event => changeDraft(item.staff_principal_id, { status: event.target.value as Status | "" }, item)}>
-              <option value="">Select status</option>{statuses.map(status => <option key={status.value} value={status.value}>{status.label}</option>)}
-            </select>{draft.attempted && !draft.status && <small id={`staff-attendance-status-error-${item.staff_principal_id}`} className="staff-attendance-field-error">Select an attendance status.</small>}
+            <td><Select ariaLabel={`Attendance status for ${item.full_name}`} value={draft.status} placeholder="Select status" options={statuses} disabled={!allowed || busy} invalid={draft.attempted && !draft.status} describedBy={draft.attempted && !draft.status ? `staff-attendance-status-error-${item.staff_principal_id}` : undefined} onChange={value => changeDraft(item.staff_principal_id, { status: value as Status | "" }, item)}/>{draft.attempted && !draft.status && <small id={`staff-attendance-status-error-${item.staff_principal_id}`} className="staff-attendance-field-error">Select an attendance status.</small>}
               {item.status && <small className="staff-attendance-current">Currently: {statuses.find(status => status.value === item.status)?.label}</small>}
             </td>
             <td><input aria-label={`Remarks for ${item.full_name}`} maxLength={500} value={draft.remarks} disabled={!allowed || busy} onChange={event => changeDraft(item.staff_principal_id, { remarks: event.target.value }, item)} placeholder="Optional remarks"/></td>
