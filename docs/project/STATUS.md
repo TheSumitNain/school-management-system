@@ -3368,3 +3368,12 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Final mobile defect fixed: delegated permission selector text (for example attendance.mark) now wraps to the next line and remains fully visible. User confirmed the full label is visible on mobile; other reviewed layouts were reported correct.
 - Latest user-run local checks after pulling 496ac279: design-token check + TypeScript typecheck PASS; production build PASS; focused permission override test 1/1 PASS; full Staff Management Playwright 150/150 PASS; responsive Playwright 1/1 PASS.
 - Staff Profile → Account & Access is now **100% complete for approved scope**. This does not mean the entire Staff Management page/area is complete. Document upload/storage/download remains deferred and excluded; main untouched.
+
+
+## 2026-11-29 — Staff Profile → History & Activity completed
+
+- Audit history source review: `school.audit.read` permission gate, same-school/employee scoping, newest-first order, bounded 50-event pagination, safe-summary rendering and refresh/loading/empty/retry/profile-switch states checked. Event writer coverage reviewed across account/profile, credential, role/override, qualification/certification/experience, attendance, leave, substitution and academic assignment activities.
+- User-run verification: design-token check + typecheck PASS; production build PASS; targeted History & Activity tests 5/5 PASS; backend `go test ./...` PASS; `go vet ./...` PASS; responsive suite 1/1 PASS.
+- Visual feedback improvements committed on `work`: compact Successful/Failed badges, right-aligned Refresh control, and chronological pagination order **Older events | Page | Newer events**. Added E2E assertions for the status font size and pagination control order.
+- Post-change user-run verification: typecheck/design-token check PASS; production build PASS; focused History & Activity test 1/1 PASS; responsive suite 1/1 PASS. User manually checked desktop, mobile and tablet and confirmed the layout looks correct.
+- **History & Activity page: 100% complete for approved scope.** Account & Access and Qualifications & Experience are also previously signed off; this does not imply every Staff Management page is complete. Document upload/storage/download remains deferred/excluded. `main` untouched.
