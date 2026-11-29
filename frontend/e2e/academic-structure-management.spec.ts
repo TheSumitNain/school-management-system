@@ -71,9 +71,9 @@ test("academic structure create feedback is contextual and failed writes remain 
   await page.getByLabel("Username").fill("e2e-academic-management");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByLabel("Academics").click();
 
-  await page.getByRole("tab", { name: "Classes" }).click();
+  await page.getByRole("link", { name: "Classes" }).click();
   await page.getByRole("button", { name: "Add class" }).click();
   const classDialog = page.getByRole("dialog", { name: "Add class" });
   await classDialog.getByLabel("Name").fill("Class 1");
@@ -85,7 +85,7 @@ test("academic structure create feedback is contextual and failed writes remain 
     body: { name: "Class 1", display_order: 0, is_active: true },
   });
 
-  await page.getByRole("tab", { name: "Subjects" }).click();
+  await page.getByRole("link", { name: "Subjects" }).click();
   await page.getByRole("button", { name: "Add subject" }).click();
   const subjectDialog = page.getByRole("dialog", { name: "Add subject" });
   await subjectDialog.getByLabel("Name").fill("Mathematics");
@@ -147,7 +147,7 @@ test("closing an academic year archives it without exposing a delete action", as
   await page.getByLabel("Username").fill("e2e-academic-year");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByLabel("Academics").click();
   await page.getByRole("button", { name: "Edit 2026–2027" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit academic year" });
   await expect(dialog.getByText("Closed academic years are archived and retained for historical records; they cannot be edited or deleted.")).toBeVisible();
@@ -239,8 +239,8 @@ test("section deactivation shows exact dependency counts and active student list
   await page.getByLabel("Username").fill("e2e-section-impact");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
-  await page.getByRole("tab", { name: "Sections" }).click();
+  await page.getByLabel("Academics").click();
+  await page.getByRole("link", { name: "Sections" }).click();
   await page.getByRole("button", { name: "Edit C" }).click();
   const editDialog = page.getByRole("dialog", { name: "Edit section" });
   const status = editDialog.getByLabel("Section status");
@@ -337,8 +337,8 @@ test("class deactivation requires reviewing sections, enrollments and assignment
   await page.getByLabel("Username").fill("e2e-class-impact");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
-  await page.getByRole("tab", { name: "Classes" }).click();
+  await page.getByLabel("Academics").click();
+  await page.getByRole("link", { name: "Classes" }).click();
   await page.getByRole("button", { name: "Edit Class 4" }).click();
   const editDialog = page.getByRole("dialog", { name: "Edit class" });
   const status = editDialog.getByLabel("Record status");
@@ -422,8 +422,8 @@ test("subject deactivation previews curriculum, assignments and active student c
   await page.getByLabel("Username").fill("e2e-subject-impact");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
-  await page.getByRole("tab", { name: "Subjects" }).click();
+  await page.getByLabel("Academics").click();
+  await page.getByRole("link", { name: "Subjects" }).click();
   await page.getByRole("button", { name: "Edit Mathematics" }).click();
   const editDialog = page.getByRole("dialog", { name: "Edit subject" });
   const status = editDialog.getByLabel("Record status");
