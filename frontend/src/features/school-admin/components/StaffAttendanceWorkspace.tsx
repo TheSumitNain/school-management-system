@@ -128,6 +128,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const monthEndDate = new Date(0);
   if (validMonth) monthEndDate.setUTCFullYear(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0);
   const monthEnd = validMonth ? monthEndDate.toISOString().slice(0, 10) : "";
+  const daysInMonth = validMonth ? monthEndDate.getUTCDate() : 0;
   const approvedMonthLeave = useQuery({
     queryKey: ["staff-leave-report", "approved", month],
     queryFn: ({ signal }) => getAllStaffLeaveRequests({ status: "approved", fromDate: monthStart, toDate: monthEnd }, signal),
@@ -385,8 +386,24 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       {validMonth && monthly.isPending && <p role="status" className="staff-attendance-message">Loading monthly register…</p>}
       {validMonth && monthly.isError && <div className="staff-attendance-message error" role="alert">Unable to load monthly register. <button type="button" onClick={() => void monthly.refetch()}>Try again</button></div>}
       {validMonth && monthly.isSuccess && monthly.data.data.length === 0 && <p className="staff-attendance-message">No active staff profiles are available for this school.</p>}
-      {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <div className="staff-attendance-table-wrap"><table className="staff-attendance-table"><thead><tr><th>Employee</th><th>Present</th><th>Absent</th><th>Late</th><th>Half day</th><th>Recorded days</th></tr></thead><tbody>
-        {monthly.data.data.map(item => <tr key={item.staff_principal_id}><td><strong>{item.full_name}</strong><small>{item.employee_code} · {item.designation}</small><details><summary>View daily entries ({item.records.length})</summary><ul>{item.records.map(record => <li key={record.id}>{record.date}: {statuses.find(status => status.value === record.status)?.label ?? record.status}{record.remarks ? ` — ${record.remarks}` : ""}</li>)}</ul></details></td><td>{item.present_days}</td><td>{item.absent_days}</td><td>{item.late_days}</td><td>{item.half_days}</td><td>{item.present_days + item.absent_days + item.late_days + item.half_days}</td></tr>)}
+      {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <div className="staff-attendance-table-wrap staff-attendance-monthly-table-wrap"><table className="staff-attendance-table staff-attendance-monthly-table"><thead>
+        <tr><th rowSpan={2} className="staff-attendance-monthly-employee-heading">Employee</th><th colSpan={daysInMonth} className="staff-attendance-monthly-group-heading">Calendar days</th><th colSpan={5} className="staff-attendance-monthly-group-heading">Monthly totals</th></tr>
+        <tr>{Array.from({ length: daysInMonth }, (_, index) => <th key={index + 1} className="staff-attendance-monthly-day-heading" scope="col">{index + 1}</th>)}<th>Present</th><th>Absent</th><th>Late</th><th>Half day</th><th>Recorded</th></tr>
+      </thead><tbody>
+        {monthly.data.data.map(item => {
+          const recordsByDay = new Map(item.records.map(record => [Number(record.date.slice(8, 10)), record]));
+          return <tr key={item.staff_principal_id}>
+            <td className="staff-attendance-monthly-employee"><strong>{item.full_name}</strong><small>{item.employee_code} · {item.designation}</small><details><summary>View daily entries ({item.records.length})</summary><ul>{item.records.map(record => <li key={record.id}>{record.date}: {statuses.find(status => status.value === record.status)?.label ?? record.status}{record.remarks ? ` — ${record.remarks}` : ""}</li>)}</ul></details></td>
+            {Array.from({ length: daysInMonth }, (_, index) => {
+              const day = index + 1;
+              const record = recordsByDay.get(day);
+              const statusLabel = record ? statuses.find(status => status.value === record.status)?.label ?? record.status : "Not recorded";
+              const shortStatus = record ? ({ present: "P", absent: "A", late: "L", half_day: "HP" } as const)[record.status] : "—";
+              return <td key={day} className="staff-attendance-monthly-day-cell"><span className={record ? `staff-attendance-monthly-status status-${record.status}` : "staff-attendance-monthly-status is-unmarked"} title={`${month}-${String(day).padStart(2, "0")}: ${statusLabel}`} aria-label={`${month}-${String(day).padStart(2, "0")}: ${statusLabel}`}>{shortStatus}</span></td>;
+            })}
+            <td>{item.present_days}</td><td>{item.absent_days}</td><td>{item.late_days}</td><td>{item.half_days}</td><td>{item.present_days + item.absent_days + item.late_days + item.half_days}</td>
+          </tr>;
+        })}
       </tbody></table></div>}
        {validMonth && monthly.isSuccess && (monthly.data.pagination?.total ?? monthly.data.data.length) > attendancePageSize && <div className="staff-attendance-toolbar" aria-label="Monthly attendance pagination">
          <span>Showing {monthlyOffset + 1}–{monthlyOffset + monthly.data.data.length} of {monthly.data.pagination?.total ?? monthly.data.data.length} staff</span>
