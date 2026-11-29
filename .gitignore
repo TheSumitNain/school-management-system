@@ -31,6 +31,8 @@ Desktop.ini
 # Test artifacts
 /test-results/
 /playwright-report/
+/frontend/test-results/
+/frontend/playwright-report/
 /coverage/
 
 # Local certificates and private keys
