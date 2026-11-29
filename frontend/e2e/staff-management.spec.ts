@@ -24,8 +24,7 @@ async function chooseStaffSelect(scope: Locator, ariaLabel: string, optionLabel:
 }
 
 async function chooseStaffStatus(scope: Locator, staffName: string, statusLabel: string) {
-  await scope.getByRole("button", { name: `Change attendance status for ${staffName}` }).click();
-  await scope.getByRole("button", { name: `Set ${statusLabel} for ${staffName}` }).click();
+  await scope.getByRole("button", { name: `${statusLabel} for ${staffName}` }).click();
 }
 
 async function chooseCalendarDate(calendar: Locator, date: Date) {
@@ -3806,7 +3805,10 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   const firstRow = page.getByRole("row").filter({ hasText: "Attendance Teacher" }).first();
   await chooseStaffStatus(firstRow, "Attendance Teacher", "Present");
   await firstRow.getByRole("button", { name: "Add remark for Attendance Teacher" }).click();
-  await firstRow.getByLabel("Remarks for Attendance Teacher").fill("Reached late due to transport delay");
+  await expect(page.getByRole("dialog", { name: "Add attendance remark" })).toBeVisible();
+  await page.getByLabel("Remark description for Attendance Teacher").fill("Reached late due to transport delay");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(firstRow.getByText("Reached late due to…")).toBeVisible();
   await firstRow.getByRole("button", { name: "Mark", exact: true }).click();
   await expect.poll(() => savedStatus).toBe("present");
   await expect.poll(() => savedRemarks).toBe("Reached late due to transport delay");
@@ -6394,13 +6396,13 @@ test("refreshing the daily attendance register discards unsaved drafts in favor 
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   const status = page.getByLabel("Attendance status for Refresh Teacher");
-  await expect(status).toHaveText("Present");
+  await expect(status).toContainText("Present");
   await chooseStaffStatus(page, "Refresh Teacher", "Late");
   await expect(page.getByRole("button", { name: "Update", exact: true })).toBeEnabled();
 
   serverStatus = "absent";
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect(status).toHaveText("Absent");
+  await expect(status).toContainText("Absent");
   await expect(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
 });
 
