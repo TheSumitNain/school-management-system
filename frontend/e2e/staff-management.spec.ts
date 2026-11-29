@@ -3670,7 +3670,6 @@ test("staff attendance updates existing records, retries failed writes, and conf
   await expect.poll(() => patchCalls).toBe(2);
   releaseSameDay?.();
   await expect(page.getByText("Staff attendance updated.")).toBeVisible();
-  const statusSelect = row.getByRole("group", { name: "Attendance status for Lifecycle Teacher" });
   await expect(row.getByRole("button", { name: "Absent for Lifecycle Teacher" })).toHaveAttribute("aria-pressed", "true");
   await expect(row.getByRole("button", { name: "Absent for Lifecycle Teacher" })).toBeEnabled(); // Mutation settlement waits for query invalidation before releasing the shared write lock.
 
