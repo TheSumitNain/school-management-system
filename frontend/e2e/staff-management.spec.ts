@@ -4251,8 +4251,6 @@ test("school holiday creation suppresses duplicate form submissions while saving
   });
 
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   await chooseDatePickerValue(page, "Holiday date", schoolDateValue());
   await page.getByLabel(/Holiday name/).fill("One-time School Event");
@@ -4333,8 +4331,6 @@ test("read-only holiday permission shows the calendar without edit or inactive c
   });
   await signInAndOpenStaff(page, rows, undefined, permissions);
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
   expect(holidayListURL).toBeDefined();
@@ -4354,8 +4350,6 @@ test("school holiday deactivation and reactivation require explicit confirmation
   }];
   const permissions = ["users.read", "staff.holidays.manage"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
@@ -4434,8 +4428,6 @@ test("holiday save errors clear when the holiday details are corrected", async (
     await route.fallback();
   });
 
-  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   await page.getByRole("button", { name: "Save holiday" }).click();
@@ -5348,7 +5340,7 @@ test("staff ID cards select complete active employees regardless of login status
   await page.getByRole("button",{name:"Print 2 cards"}).click();
   await expect.poll(() => page.evaluate(() => Boolean((window as Window & {__staffPrintCalled?:boolean}).__staffPrintCalled))).toBe(true);
   await page.emulateMedia({media:"print"});
-  await expect(page.locator(".staff-workspace-tabs")).toHaveCount(0);
+  await expect(page.locator(".staff-workspace-tabs")).toHaveCSS("visibility", "hidden");
   await expect(preview).toHaveCSS("visibility","visible");
   await expect(preview).toHaveCSS("display","grid");
   await expect(page.locator(".staff-id-card")).toHaveCount(2);
@@ -5377,7 +5369,6 @@ test("holiday-only leave access does not expose write-only leave request data or
   const permissions = ["users.read", "staff.leave.manage_requests", "staff.holidays.read"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
   const leaveWorkspace = page.locator(".staff-leave-workspace");
   await expect(page.getByRole("button", { name: "Holiday calendar", exact: true })).toBeVisible();
