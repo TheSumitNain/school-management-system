@@ -3834,6 +3834,17 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Attendance Teacher", { exact: true })).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("");
   await expect(page.getByText("Bulk Attendance Teacher")).toBeVisible();
+  const attendanceDateControl = page.locator(".staff-attendance-toolbar .app-date-trigger");
+  const attendanceSearchControl = page.getByLabel("Search staff attendance");
+  const attendanceStatusControl = page.locator(".staff-attendance-filter-field .app-select-trigger");
+  const dateHeight = (await attendanceDateControl.boundingBox())?.height;
+  const searchHeight = (await attendanceSearchControl.boundingBox())?.height;
+  const statusHeight = (await attendanceStatusControl.boundingBox())?.height;
+  expect(dateHeight).toBeDefined();
+  expect(searchHeight).toBeDefined();
+  expect(statusHeight).toBeDefined();
+  expect(Math.abs(dateHeight! - searchHeight!)).toBeLessThanOrEqual(1);
+  expect(Math.abs(dateHeight! - statusHeight!)).toBeLessThanOrEqual(1);
   await page.getByRole("button", { name: "Bulk status Present" }).click();
   // A bulk default prepares every unmarked row; individual Mark actions remain available.
   await expect(page.getByRole("button", { name: "Mark attendance for Attendance Teacher" })).toBeEnabled();
@@ -3852,8 +3863,20 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await page.getByLabel("Search staff attendance").fill("Bulk Attendance");
   await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Bulk status Absent" }).click();
+  const resetAttendanceButton = page.getByRole("button", { name: "Reset" });
+  await resetAttendanceButton.hover();
+  const resetHoverColors = await resetAttendanceButton.evaluate(element => {
+    const style = window.getComputedStyle(element);
+    return { color: style.color, backgroundColor: style.backgroundColor };
+  });
+  expect(resetHoverColors.color).not.toBe(resetHoverColors.backgroundColor);
   await page.getByRole("button", { name: "Submit attendance for 1 staff", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Confirm bulk staff attendance" })).toBeVisible();
+  const bulkConfirmation = page.getByRole("dialog", { name: "Confirm bulk staff attendance" });
+  await expect(bulkConfirmation.getByText("All records are saved together or none are saved.")).toBeVisible();
+  await expect(bulkConfirmation.getByText("1 unmarked employees", { exact: true })).toBeVisible();
+  await expect(bulkConfirmation.locator("strong").filter({ hasText: "1 Absent" })).toBeVisible();
+  await expect(page.getByText("Each row can have a different status. All records save together or none do.")).toHaveCount(0);
   await page.getByRole("button", { name: "Mark 1 staff", exact: true }).click();
   await expect.poll(() => bulkCreated).toBe(1);
   await expect(page.getByText("Attendance marked for 1 staff members.")).toBeVisible();
