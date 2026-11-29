@@ -3680,6 +3680,20 @@ test("student directory pagination resets when search, status or academic-year f
   // scroll inside its own container but must not widen the application page.
   for (const width of [320, 360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    if (width <= 520) {
+      const menu = page.getByRole("button", { name: "Open navigation" });
+      await menu.click();
+      await expect(menu).toHaveAttribute("aria-expanded", "true");
+      await expect(page.getByRole("link", { name: "Student directory", exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Enrollments", exact: true })).toBeVisible();
+      await page.getByLabel("Students").click();
+      await expect(menu).toHaveAttribute("aria-expanded", "true");
+      await expect(page.getByRole("link", { name: "Student directory", exact: true })).toHaveCount(0);
+      await page.getByLabel("Students").click();
+      await expect(page.getByRole("link", { name: "Student directory", exact: true })).toBeVisible();
+      await page.getByRole("link", { name: "Student directory", exact: true }).click();
+      await expect(menu).toHaveAttribute("aria-expanded", "false");
+    }
     await expect.poll(() => page.evaluate(() =>
       document.documentElement.scrollWidth <= window.innerWidth
     ), { message: `Student directory must not overflow the page at ${width}px` }).toBe(true);
