@@ -643,3 +643,12 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - Found a UX consistency gap: re-submitting an identical ALLOW/DENY override with the same reason and same active delegation performed an unnecessary API upsert and duplicate audit event. Fixed on work by comparing the current override tuple (permission, effect, trimmed reason, delegation ID) before mutation; exact no-op now shows an info toast and does not call the API. Changed effect/reason/delegation remains a valid update.
 - Added a Playwright regression assertion for the no-op path. Code commit 4578b5cb16e79893b6c9a6c534c7d3adb425de39; test commit 833fccd1e5080b9ae29a8502464b1e91c292fd50. CI and local verification pending; do not close Account & Access until the focused/full suite and local responsive acceptance pass.
 - Existing product-model limitations ACCESS-16/17 remain documented; no permission delegation policy or default role bundle was widened.
+
+
+## 2026-11-29 — Account & Access unchanged-override regression verified
+
+- User-run local frontend verification after pulling `2b279d1d`: typecheck/design-token check PASS, production build PASS, full Staff Management Playwright **150/150 PASS**, responsive Playwright **1/1 PASS**.
+- The no-op override test verifies that re-saving the exact same permission key, effect, trimmed reason and active delegation does not issue another POST or create a duplicate audit event; it displays the informational “No changes to save.” feedback instead.
+- Existing backend role/override authorization and transactional audit rollback tests remain applicable: no backend files changed since the previously verified PostgreSQL test/vet baseline at `1fd84fad`.
+- No new CI status was available for commit `2b279d1d`; local verification is recorded separately from CI.
+- Account & Access remains open pending final authenticated School Admin acceptance and close-out review. No role bundle or delegation policy changed; ACCESS-16/17 remain unchanged.
