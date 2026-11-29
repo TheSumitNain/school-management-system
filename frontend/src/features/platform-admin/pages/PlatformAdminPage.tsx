@@ -62,6 +62,15 @@ export function PlatformAdminPage({ permissions, initialTab }: Props) {
   const activeSchools = (schoolsQuery.data?.schools ?? []).filter(school => school.status === "active");
 
   useEffect(() => {
+    setFeedback(null);
+    if (activeTab === "audit") setAuditOffset(0);
+    if (activeTab === "delegations" && canDelegate) {
+      void schoolsQuery.refetch();
+      void permissionQuery.refetch();
+    }
+  }, [activeTab, canDelegate]);
+
+  useEffect(() => {
     if (!activeSchools.some(school => school.id === selectedSchoolID)) {
       setSelectedSchoolID(activeSchools[0]?.id ?? null);
     }
