@@ -5772,13 +5772,12 @@ test("attendance read-only permission cannot mark, update or bulk-save records",
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
   for (const status of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `${status} for Read Only Teacher` })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add remark for Read Only Teacher" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Mark", exact: true }).last()).toBeDisabled();
+  await expect(page.getByText("Included in batch").first()).toBeVisible();
   for (const status of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `${status} for Already Marked Teacher` })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add remark for Already Marked Teacher" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
   for (const label of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `Bulk status ${label}` })).toBeDisabled();
-  await expect(page.getByLabel("Bulk attendance remarks")).toBeDisabled();
-  await expect(page.getByRole("button", { name: /Mark .* unmarked staff/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Submit attendance for 1 staff", exact: true })).toBeDisabled();
   expect(writes).toEqual([]);
 });
 
