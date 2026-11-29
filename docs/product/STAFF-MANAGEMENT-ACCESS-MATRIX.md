@@ -692,3 +692,23 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - Without logging Rahul out, the existing Incognito session was refreshed. Its workspace list changed from Dashboard, My Workload, Students, Attendance and Timetable to Dashboard and Settings only, and the page stated no additional workspaces were assigned.
 - Result: existing-session effective-permission refresh after role removal **MANUALLY VERIFIED**. This supports the per-protected-request permission reload documented in the backend source review.
 - This closes the role-removal live-refresh check only; credential handoff/share and final page-wide responsive/permission review remain open. No policy widening. `main` untouched; document upload deferred/excluded.
+
+
+## 2026-11-29 — Account & Access permission-matrix reconciliation batch
+
+### Route-level authority confirmed from current code
+
+| Operation | Frontend panel/action gate | HTTP route permission | Repository authority / scope |
+|---|---|---|---|
+| List staff role assignments | `roles.read` | GET `/school/staff/:principalID/roles` → `roles.read` | Active same-school School Admin with live `roles.read`; target results constrained to the same school and staff role scope. |
+| Assign/revoke staff role | Panel also requires role list visibility; mutation control requires `roles.assign` | POST/DELETE `/school/staff/:principalID/roles/:roleID` → `roles.assign` | Active same-school School Admin with live `roles.assign`; self-target and protected School Admin blocked; target must be active same-school staff; Teacher additionally requires active Teaching employment. Assignment/revocation and audit event are transactional. |
+| List/create/remove individual override | `permissions.override` | GET/POST/DELETE `/school/staff/:principalID/permission-overrides...` → `permissions.override` | Active same-school School Admin with live `permissions.override`; self-target and protected School Admin blocked for mutation; target must be active same-school staff; exact active Platform Admin delegation with `can_override_users=true`, delegable permission and mandatory reason required for save. Mutations and audit event are transactional. |
+| Permission/delegation pickers | `permissions.override` (or `permissions.read` / `permissions.assign` as route permits) | GET `/school/permissions` and `/school/permission-delegations` use `RequireAnyPermission` | Only active delegated permissions with the matching capability are offered; backend revalidates exact delegation on save. |
+
+### Fix in this batch
+
+- The individual override panel was checking whether its target was a protected School Admin by issuing GET `/school/staff/:principalID/roles`. That endpoint requires `roles.read`, even though the override panel itself is authorized by `permissions.override`. This created an unnecessary hidden permission dependency and could make the override panel fail for a valid override-authorized viewer who lacks role-read access.
+- The panel now uses the already-loaded staff profile's `protected_school_admin` flag for UI presentation. It no longer requests role assignments just to determine protected status. The repository continues to enforce protected-target restrictions on every write, so this is not a security relaxation.
+- Added Playwright assertions that an override-authorized user without `roles.read` can load the override panel without requesting the role-assignment endpoint, and that protected School Admin targets remain read-only without a role-list request.
+- ACCESS-16/17 remain permission-model constraints, not auto-changed: `roles.assign` and `permissions.override` are non-delegable School Admin capabilities in the current policy; no new permission keys or delegation rights are introduced.
+- Verification pending: local typecheck/build, focused Account & Access Playwright tests, full Staff Management suite and responsive suite. Do not close Account & Access until those pass and responsive/manual matrix review is complete.
