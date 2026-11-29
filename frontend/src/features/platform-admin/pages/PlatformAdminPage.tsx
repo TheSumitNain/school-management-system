@@ -29,7 +29,13 @@ export function PlatformAdminPage({ permissions, initialTab }: Props) {
   const canReadAudit = permissions.includes("platform.audit.read");
   const firstTab = canManageAdmins ? "admins" : canOnboardSchool ? "school" : canDelegate ? "delegations" : "audit";
   const [activeTab, setActiveTab] = useState<PlatformSection>(initialTab ?? firstTab);
-  useEffect(() => { setActiveTab(initialTab ?? firstTab); }, [initialTab, firstTab]);
+  useEffect(() => {
+    const allowed = initialTab === "admins" ? canManageAdmins
+      : initialTab === "school" ? canOnboardSchool
+      : initialTab === "delegations" ? canDelegate
+      : initialTab === "audit" ? canReadAudit : false;
+    setActiveTab(initialTab && allowed ? initialTab : firstTab);
+  }, [initialTab, firstTab, canManageAdmins, canOnboardSchool, canDelegate, canReadAudit]);
   const [auditOffset, setAuditOffset] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [showAdminPassword, setShowAdminPassword] = useState(false);
