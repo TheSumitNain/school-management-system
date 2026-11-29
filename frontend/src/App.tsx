@@ -19,7 +19,7 @@ const pageKeys: Page[]=["dashboard","staff","roles","academics","students","atte
 const staffSections: StaffSection[]=["overview","directory","assignments","attendance","leave","substitutions","workloadReport","reports","idCards"];
 function staffSectionFromLocation():StaffSection {
  const segments=window.location.pathname.split("/").filter(Boolean);
- const section=segments[1], detail=segments[2];
+ const section=segments[1];
  if(section==="attendance")return "attendance";
  if(section==="leave")return "leave";
  return staffSections.includes(section as StaffSection)?section as StaffSection:"overview";
