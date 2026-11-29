@@ -36,9 +36,9 @@ type SubjectDeactivationImpact = {
 type Kind = "year"|"class"|"section"|"subject"|"curriculum"|"assignments";
 type EditableKind = Exclude<Kind, "assignments"|"curriculum">;
 type Action = { kind:EditableKind; record?: Year|SchoolClass|Section|Subject } | null;
-type Props = { permissions:string[] };
+type Props = { permissions:string[]; initialTab?:Kind };
 
-export function AcademicStructurePage({permissions}:Props) {
+export function AcademicStructurePage({permissions,initialTab}:Props) {
   const canReadYears=permissions.includes("academic_years.read");
   const canManageYears=permissions.includes("academic_years.manage");
   const canReadClasses=permissions.includes("classes.read");
@@ -55,10 +55,8 @@ export function AcademicStructurePage({permissions}:Props) {
   const [formDirty,setFormDirty]=useState(false);
   const [error,setError]=useState("");
   const [feedback,setFeedback]=useState<{kind:"success"|"error";message:string}|null>(null);
-  const [tab,setTab]=useState<Kind>("year");
-  const tabsRef=useRef<HTMLDivElement>(null);
+  const [tab,setTab]=useState<Kind>(initialTab??"year");
   const editFormRef=useRef<HTMLFormElement>(null);
-  const [tabsHidden,setTabsHidden]=useState(false);
   const [action,setAction]=useState<Action>(null);
   const [filterYear,setFilterYear]=useState("");
   const [fieldErrors,setFieldErrors]=useState<Record<string,string>>({});
@@ -108,29 +106,8 @@ export function AcademicStructurePage({permissions}:Props) {
   if(canReadSubjects)availableTabs.push("subject");
   if(canReadYears&&canReadClasses&&canReadSubjects)availableTabs.push("curriculum");
   if(canReadAssignments)availableTabs.push("assignments");
+  useEffect(()=>{if(initialTab&&availableTabs.includes(initialTab))setTab(initialTab);},[initialTab,canReadYears,canReadClasses,canReadSubjects,canReadAssignments]);
   useEffect(()=>{if(!availableTabs.includes(tab)&&availableTabs.length)setTab(availableTabs[0]??"year");},[tab,canReadYears,canReadClasses,canReadSubjects,canReadAssignments]);
-  useEffect(()=>{
-    let previousY=window.scrollY;
-    let accumulated=0;
-    let previousDirection=0;
-    const onScroll=()=>{
-      const currentY=Math.max(0,window.scrollY);
-      const delta=currentY-previousY;
-      previousY=currentY;
-      if(currentY<=8){accumulated=0;previousDirection=0;setTabsHidden(false);return;}
-      if(Math.abs(delta)<1)return;
-      const direction=delta>0?1:-1;
-      if(direction!==previousDirection){accumulated=0;previousDirection=direction;}
-      accumulated+=Math.abs(delta);
-      if(accumulated<10)return;
-      const tabsTop=tabsRef.current?.getBoundingClientRect().top??Number.POSITIVE_INFINITY;
-      if(direction>0&&tabsTop<=72)setTabsHidden(true);
-      else if(direction<0)setTabsHidden(false);
-      accumulated=0;
-    };
-    window.addEventListener("scroll",onScroll,{passive:true});
-    return()=>window.removeEventListener("scroll",onScroll);
-  },[]);
 
   function begin(kind:EditableKind,record?:Year|SchoolClass|Section|Subject){setAction({kind,record});setFormDirty(false);setFieldErrors({});setFeedback(null);setStartsOn(kind==="year"&&record?(record as Year).starts_on.slice(0,10):"");setEndsOn(kind==="year"&&record?(record as Year).ends_on.slice(0,10):"");setYearStatus(kind==="year"&&record?(record as Year).status:"planned");setIsCurrentYear(kind==="year"&&record?(record as Year).is_current:false);setSectionYearID(kind==="section"&&record?String((record as Section).academic_year_id):kind==="section"?(filterYear||String(years.find(item=>item.is_current&&item.status==="active")?.id??"")):"");setSectionClassID(kind==="section"&&record?String((record as Section).class_id):"");setSectionMedium(kind==="section"&&record?((record as Section).medium??""):"");setSectionStatus(kind==="section"&&record?((record as Section).is_active?"active":"inactive"):"active");setRecordStatus((kind==="class"||kind==="subject")&&record?((record as SchoolClass|Subject).is_active?"active":"inactive"):"active");}
   function close(){setAction(null);setFormDirty(false);setFieldErrors({});setClassDeactivationImpact(null);setSectionDeactivationImpact(null);setSubjectDeactivationImpact(null);deactivationConfirmedRef.current=false;deactivationFingerprintRef.current="";}
@@ -241,11 +218,6 @@ export function AcademicStructurePage({permissions}:Props) {
   const sectionRows=sections.filter(item=>!filterYear||String(item.academic_year_id)===filterYear);
   return <div className="content academic-page">
     <div className="heading"><div><span className="eyebrow">SCHOOL SETUP</span><h1>Academic structure</h1><p>Configure academic years, classes, sections and subjects for this school.</p></div><button type="button" className="academic-refresh" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
-    <div ref={tabsRef} className={`academic-tabs${tabsHidden?" is-hidden":""}`} role="tablist" aria-label="Academic structure" onFocusCapture={()=>setTabsHidden(false)}>
-      {availableTabs.map(item=><button key={item} type="button" role="tab" aria-selected={tab===item} className={tab===item?"selected":""} onClick={()=>{setTab(item);setAction(null);setFeedback(null);}}>
-        {item==="year"?<CalendarDays size={16}/>:item==="class"?<BookOpen size={16}/>:item==="section"?<Layers3 size={16}/>:item==="assignments"?<UsersRound size={16}/>:<FlaskConical size={16}/>} {titles[item]}
-      </button>)}
-    </div>
     {feedback&&!(action&&feedback.kind==="error")&&<div className={"academic-feedback "+feedback.kind} role="status">{feedback.message}</div>}
     {error&&<div className="academic-feedback error" role="alert">{error}</div>}
     <Modal open={Boolean(action)} title={action ? (currentRecord?"Edit":"Add")+" "+(action.kind==="year"?"academic year":action.kind==="class"?"class":action.kind==="section"?"section":"subject") : ""} description="Enter the details carefully. Required fields are marked by the form controls." onClose={close} closeDisabled={saving}>
