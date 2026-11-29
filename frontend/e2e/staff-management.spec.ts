@@ -703,9 +703,9 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(decision).toBeVisible();
   await decision.getByRole("button", { name: "Confirm approval" }).click();
   await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
-  await page.getByRole("button", { name: "Holiday calendar" }).click();
+  await page.getByRole("link", { name: "Holiday calendar", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
-  await page.getByRole("button", { name: "Leave types" }).click();
+  await page.getByRole("link", { name: "Leave types", exact: true }).click();
   await expect(page.getByText("Casual Leave")).toBeVisible();
 });
 
@@ -937,7 +937,7 @@ test("staff leave types can be edited and safely deactivated", async ({ page }) 
   const permissions = ["users.read", "staff.leave.read", "staff.leave.manage_types"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
   await page.getByRole("button", { name: "Leave & Holidays" }).click();
-  await page.getByRole("button", { name: "Leave types" }).click();
+  await page.getByRole("link", { name: "Leave types", exact: true }).click();
 
   const typeRow = page.locator(".staff-leave-type-row").filter({ hasText: "Casual Leave" });
   await typeRow.getByRole("button", { name: "Edit" }).click();
@@ -3845,7 +3845,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await chooseStaffSelect(page, "Filter staff attendance status", "Absent");
   await expect(page.getByText("Bulk Attendance Teacher")).toBeVisible();
   await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Monthly summary" }).click();
+  await page.getByRole("link", { name: "Monthly summary", exact: true }).click();
   await expect(page.getByText("Attendance Teacher").first()).toBeVisible();
   await expect(page.getByText("View daily entries (3)")).toBeVisible();
   await expect(page.getByText("Showing 1–50 of 101 staff")).toBeVisible();
@@ -4195,7 +4195,7 @@ test("staff leave type creation suppresses duplicate form submissions while savi
   });
 
   await page.getByRole("button", { name: "Leave & Holidays" }).click();
-  await page.getByRole("button", { name: "Leave types" }).click();
+  await page.getByRole("link", { name: "Leave types", exact: true }).click();
   await page.getByPlaceholder("e.g. Casual Leave").fill("Study Leave");
   const form = page.locator("form.staff-leave-form").first();
   await form.getByRole("button", { name: "Add leave type" }).click();
@@ -4223,7 +4223,7 @@ test("school holiday creation suppresses duplicate form submissions while saving
   });
 
   await page.getByRole("button", { name: "Leave & Holidays" }).click();
-  await page.getByRole("button", { name: "Holiday calendar" }).click();
+  await page.getByRole("link", { name: "Holiday calendar", exact: true }).click();
   await chooseDatePickerValue(page, "Holiday date", schoolDateValue());
   await page.getByLabel(/Holiday name/).fill("One-time School Event");
   const form = page.locator("form.staff-leave-form").first();
@@ -4301,7 +4301,7 @@ test("read-only holiday permission shows the calendar without edit or inactive c
   });
   await signInAndOpenStaff(page, rows, undefined, permissions);
   await page.getByRole("button", { name: "Leave & Holidays" }).click();
-  await page.getByRole("button", { name: "Holiday calendar" }).click();
+  await page.getByRole("link", { name: "Holiday calendar", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
   expect(holidayListURL).toBeDefined();
   expect(holidayListURL?.searchParams.get("include_inactive")).toBeNull();
@@ -4321,7 +4321,7 @@ test("school holiday deactivation and reactivation require explicit confirmation
   const permissions = ["users.read", "staff.holidays.manage"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
   await page.getByRole("button", { name: "Leave & Holidays" }).click();
-  await page.getByRole("button", { name: "Holiday calendar" }).click();
+  await page.getByRole("link", { name: "Holiday calendar", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
 
   await page.getByRole("button", { name: "Deactivate" }).click();
@@ -4364,14 +4364,14 @@ test("leave type save errors stay inside their own form when switching workspace
   });
 
   await page.getByRole("button", { name: "Leave & Holidays" }).click();
-  await page.getByRole("button", { name: "Leave types" }).click();
+  await page.getByRole("link", { name: "Leave types", exact: true }).click();
   await page.getByLabel(/Leave type name/).fill("Casual Leave");
   await page.getByRole("button", { name: "Add leave type" }).click();
   await expect(page.getByRole("alert")).toHaveText("A leave type with this name already exists.");
 
-  await page.getByRole("button", { name: "Holiday calendar" }).click();
+  await page.getByRole("link", { name: "Holiday calendar", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await page.getByRole("button", { name: "Leave types" }).click();
+  await page.getByRole("link", { name: "Leave types", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("A leave type with this name already exists.");
   await page.getByLabel(/Leave type name/).fill("Updated Casual Leave");
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -4395,7 +4395,7 @@ test("holiday save errors clear when the holiday details are corrected", async (
   });
 
   await page.getByRole("button", { name: "Leave & Holidays" }).click();
-  await page.getByRole("button", { name: "Holiday calendar" }).click();
+  await page.getByRole("link", { name: "Holiday calendar", exact: true }).click();
   await page.getByRole("button", { name: "Save holiday" }).click();
   await expect(page.getByText("Select the holiday date.")).toBeVisible();
   await expect(page.getByText("Enter a holiday name (at least 2 characters).")).toBeVisible();
@@ -5337,8 +5337,8 @@ test("holiday-only leave access does not expose write-only leave request data or
   await page.getByRole("button", { name: "Leave & Holidays" }).click();
 
   const leaveWorkspace = page.locator(".staff-leave-workspace");
-  await expect(leaveWorkspace.getByRole("button", { name: "Holiday calendar" })).toBeVisible();
-  await expect(leaveWorkspace.getByRole("button", { name: "Leave requests" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Holiday calendar", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Leave requests", exact: true })).toHaveCount(0);
   await expect(leaveWorkspace.getByRole("heading", { name: /School holiday calendar/ })).toBeVisible();
   await expect(leaveWorkspace.getByRole("heading", { name: "Applications" })).toHaveCount(0);
   await expect(leaveWorkspace.getByRole("heading", { name: "New leave request" })).toHaveCount(0);
@@ -5372,8 +5372,8 @@ test("staff leave and holiday workspace remains usable without horizontal overfl
     await expect.poll(async () => grid.evaluate(element =>
       getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length,
     )).toBe(viewport.columns);
-    await expect(workspace.getByRole("button", { name: "Leave requests", exact: true })).toBeVisible();
-    await expect(workspace.getByRole("button", { name: "Holiday calendar" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Leave requests", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Holiday calendar", exact: true })).toBeVisible();
   }
 });
 
@@ -5582,7 +5582,7 @@ test("staff monthly attendance summary remains contained and readable across vie
   });
   await page.getByRole("link", { name: "Daily register", exact: true }).click();
   const workspace = page.locator(".staff-attendance-panel");
-  await page.getByRole("button", { name: "Monthly summary" }).click();
+  await page.getByRole("link", { name: "Monthly summary", exact: true }).click();
   await expect(workspace.getByRole("cell", { name: "Monthly Responsive Teacher" })).toBeVisible();
   const tableWrap = workspace.locator(".staff-attendance-table-wrap");
   for (const viewport of [
@@ -5626,7 +5626,7 @@ test("staff attendance monthly summary does not request data for an invalid mont
   });
   await page.getByRole("link", { name: "Daily register", exact: true }).click();
   const workspace = page.locator(".staff-attendance-panel");
-  await workspace.getByRole("button", { name: "Monthly summary" }).click();
+  await page.getByRole("link", { name: "Monthly summary", exact: true }).click();
   await expect(workspace.getByRole("cell", { name: "Invalid Month Teacher" })).toBeVisible();
   await expect.poll(() => monthlyRequests).toBe(1);
 
@@ -5667,7 +5667,7 @@ test("staff attendance monthly context uses correct dates for years below 100", 
     await route.fulfill({ json: { data: [] } });
   });
   await page.getByRole("link", { name: "Daily register", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary" }).click();
+  await page.getByRole("link", { name: "Monthly summary", exact: true }).click();
   const month = page.getByLabel("Attendance month");
   await month.fill("0001-02");
   await expect.poll(() => requested.length).toBe(3);
@@ -6372,7 +6372,7 @@ test("staff monthly attendance CSV export verifies every page for more than 1,00
   });
 
   await page.getByRole("link", { name: "Daily register", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await page.getByRole("link", { name: "Monthly summary", exact: true }).click();
   await expect(page.getByText("Showing 1–50 of 1001 staff")).toBeVisible();
   const month = await page.getByLabel("Attendance month").inputValue();
   const downloadPromise = page.waitForEvent("download");
