@@ -8,7 +8,7 @@ const openModalStack: string[] = [];
 type Props = {
   open: boolean;
   title: string;
-  description?: string;
+  description?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   labelledBy?: string;
