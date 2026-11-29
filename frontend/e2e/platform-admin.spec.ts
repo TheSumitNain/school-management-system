@@ -248,12 +248,9 @@ test("Platform Admin audit history is read-only, scoped, and paginated", async (
   await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
   await page.getByLabel("Platform Admin").click();
-  await expect(menu).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("button", { name: "Audit history" })).toHaveCount(0);
-  await page.getByLabel("Platform Admin").click();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("button", { name: "Audit history" })).toBeVisible();
   await page.getByRole("button", { name: "Audit history" }).click();
-  await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("heading", { name: "Platform audit history" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "platform.school.created" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "root@example.com" })).toBeVisible();
