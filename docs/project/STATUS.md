@@ -3247,3 +3247,13 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Local working tree review: the only tracked diff shown was npm lockfile entry reordering; dependency versions and integrity values were unchanged. It is a local-only generated ordering change and is not part of the GitHub branch. The untracked `frontend/test-results/` directory is local Playwright output. Root ignore rules are extended to cover frontend Playwright output so it will not keep appearing as an untracked item after pulling.
 - Current page remains Staff Profile → Qualifications & Experience. Automated regression, responsive, backend and migration checks are green. Final role-wise authenticated manual acceptance remains distinct from automated coverage; do not claim 100% until the acceptance checklist is explicitly closed. Document upload remains deferred/excluded.
 - Branch policy: `work` only; `main` untouched. Preserve unrelated local changes; the reviewed lockfile reordering may be restored locally, but do not reset the working tree.
+
+
+## 2026-11-29 — Qualifications & Experience page closed; Account & Access next
+
+- Qualifications & Experience: COMPLETE for the approved scope. User manually accepted Add/Edit/Verify/Reject and the existing mobile/tablet modal. Document upload/storage/download remains deferred and excluded.
+- Local user-reported evidence: frontend typecheck/design-token check PASS; production build PASS; staff-management.spec.ts 150/150 PASS; staff-responsive.spec.ts 1/1 PASS; backend go test -count=1 -p 1 ./... PASS with PostgreSQL integration enabled; go vet ./... PASS; migrations completed successfully on school_management and school_management_test.
+- The manual no-verification-permission account was unavailable. The negative permission case is covered by Playwright: users.update without staff.credentials.verify does not expose Verify/Reject. Do not misrepresent this as manual acceptance.
+- Audit rollback, school isolation, factual-edit reset and no-op preservation are included in the passing backend test coverage. Verify/reject audit and UI display are included in the passing frontend suite.
+- Current branch remains work; main untouched. Local working tree was clean after pulling commit 1fd84fad and restoring the reviewed package-lock ordering.
+- Next page: Staff Profile → Account & Access. Start with code + permission matrix reconciliation; cover roles, individual overrides, protected School Admin targets, self-escalation, live permission refresh and mobile/tablet/desktop directory access controls. Do not widen existing permission policy without explicit product approval.
