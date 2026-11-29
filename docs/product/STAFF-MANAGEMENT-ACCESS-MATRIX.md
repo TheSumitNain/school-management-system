@@ -614,3 +614,9 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - No delete/archive workflow is added; retention policy remains open.
 - Document upload/storage/download remains deferred and excluded from completion percentage.
 - Do not mark Qualifications & Experience complete until role-wise permission denial/allowance, audit rollback, edit-reset, mobile/tablet/desktop and full CI checks pass.
+
+### 2026-11-29 — Credential verification control visibility and styling
+
+- Verify/Reject controls remain gated exclusively by `staff.credentials.verify`; `users.update` alone is insufficient. Playwright coverage confirms controls are absent without the dedicated permission and visible/functional when it is present.
+- Credential-card action buttons (Verify, Reject, Edit, Confirm rejection, Cancel) now share consistent sizing and typography; E2E asserts equal button height, font metrics and vertical alignment for Verify/Reject/Edit.
+- User manually confirmed the qualification Add/Edit/Verify/Reject workflow; mobile/tablet modal was accepted and left unchanged. New styling/test commits on `work`: `88908673c499d5ec7d87e697e850b993dac770f1`, `115a6d9ac381d1c63b37895fe2f3e8e01f6f06f5`. Local automated verification pending.
