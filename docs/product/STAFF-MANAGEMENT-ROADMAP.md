@@ -1736,3 +1736,12 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Permission-negative scenario is covered by Playwright with users.update but without staff.credentials.verify; a separate manual no-permission account was unavailable. Do not claim a manual role session that did not occur.
 - Backend integration coverage includes tenant isolation, transactional audit rollback, verify/reject metadata, no-op preservation and factual-edit reset.
 - Next sequential page: Staff Profile → Account & Access. Scope the next batch to role assignment/removal, ALLOW/DENY overrides, protected School Admin/self-escalation constraints, permission refresh and responsive access controls.
+
+
+## 2026-11-29 — Account & Access batch 1: no-op override save
+
+- Completed source review of role assignment/revocation, individual ALLOW/DENY overrides, exact Platform Admin delegation linkage, protected School Admin targets, self-escalation denial, school isolation, and audit transaction boundaries.
+- Fixed identical permission override re-submission: when permission key, effect, trimmed reason and exact active delegation ID match the existing override, the UI now blocks the API call and displays “No changes to save.” A changed effect/reason/delegation continues through the normal audited update path.
+- Added a Playwright regression in the existing override workflow to assert the informational toast and that the POST count remains unchanged.
+- Commits: 4578b5cb16e79893b6c9a6c534c7d3adb425de39 (UI fix), 833fccd1e5080b9ae29a8502464b1e91c292fd50 (E2E test). Local typecheck/build/full staff suite/responsive suite pending.
+- Next: verify locally; then continue remaining Account & Access edge cases and role-wise responsive acceptance. Do not widen permissions or change ACCESS-16/17 policy without explicit approval.
