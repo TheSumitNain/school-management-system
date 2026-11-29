@@ -401,7 +401,7 @@ export function StaffManagementPage({ permissions }: Props) {
     if (!canReadRoles) closeStandaloneRoleAssignments();
     if (!canManageOverrides) closeStandalonePermissionOverrides();
     if (!canCreate && !canReset) setCredentialHandoff(null);
-  }, [action, actionAllowed, staffToDisable, canDisable, canUpdate, canReadStaff, canReadRoles, canManageOverrides, canCreate]);
+  }, [action, actionAllowed, staffToDisable, canDisable, canUpdate, canReadStaff, canReadRoles, canManageOverrides, canCreate, canReset]);
   function advanceCreateStep(form: HTMLFormElement) {
     if (action !== "create" || createStep >= 4) return;
     const values = new FormData(form);
