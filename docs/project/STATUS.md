@@ -3221,3 +3221,11 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Editing credential facts after approval resets status to Pending and clears verifier metadata in the same audited transaction. Verification/rejection and edits are tenant-scoped and audit-transactional.
 - No hard delete; archive/retention policy remains separate. Document upload is deferred and excluded.
 - Implementation is not yet complete. Pending: migration/down migration; approved permission allowlist and system-role exact-bundle integration tests; repository/service/handler verification and rollback tests; UI actions and status/reason presentation; Playwright permission, tenant isolation, audit rollback, edit-reset and responsive coverage; then CI and local verification. No production code or database changed in this policy/documentation batch. Work only on `work`; `main` untouched.
+
+## 2026-11-29 — Qualifications & Experience credential action UI polish
+
+- User manually confirmed qualification add/edit/Verify/Reject flows work; mobile/tablet modal layout is acceptable.
+- Polished the Verify, Reject, Edit and rejection-form action buttons within qualification/certification cards to share one font size, weight, line-height, minimum height, padding, border, focus treatment and vertical alignment. Kept the existing responsive modal unchanged.
+- Added Playwright computed-style and bounding-box assertions for Verify/Reject/Edit alignment. Existing Playwright coverage already verifies that accounts with `users.read` + `users.update` but without `staff.credentials.verify` see no Verify/Reject controls; the authorized-permission test covers the visible controls and decisions.
+- Code commits on `work`: CSS `88908673c499d5ec7d87e697e850b993dac770f1`; E2E `115a6d9ac381d1c63b37895fe2f3e8e01f6f06f5`. `main` untouched.
+- **Pending:** local typecheck/build, focused credential-verification Playwright tests, and full Staff Management suite/CI. Do not mark Qualifications & Experience 100% until these pass and role/responsive acceptance is complete. Document upload remains deferred/excluded.
