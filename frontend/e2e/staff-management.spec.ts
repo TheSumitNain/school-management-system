@@ -16,6 +16,13 @@ function schoolDateLabel(date: Date) {
   });
 }
 
+async function chooseStaffSelect(scope: Locator, ariaLabel: string, optionLabel: string) {
+  const trigger = scope.getByRole("button", { name: ariaLabel });
+  await trigger.click();
+  await scope.getByRole("option", { name: optionLabel, exact: true }).click();
+  return trigger;
+}
+
 async function chooseCalendarDate(calendar: Locator, date: Date) {
   const targetMonth = date.getFullYear() * 12 + date.getMonth();
   while (true) {
@@ -3572,7 +3579,7 @@ test("staff attendance ignores duplicate individual and bulk submissions while r
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   const firstRow = page.getByRole("row").filter({ hasText: "Guard One" });
-  await firstRow.getByLabel("Attendance status for Guard One").selectOption("present");
+  await chooseStaffSelect(firstRow, "Attendance status for Guard One", "Present");
   const individualButton = firstRow.getByRole("button", { name: "Mark", exact: true });
   await individualButton.click();
   await expect.poll(() => individualPosts).toBe(1);
@@ -3582,7 +3589,7 @@ test("staff attendance ignores duplicate individual and bulk submissions while r
   releaseIndividual?.();
   await expect(page.getByText("Staff attendance marked.")).toBeVisible();
 
-  await page.getByLabel("Bulk attendance status").selectOption("absent");
+  await chooseStaffSelect(page, "Bulk attendance status", "Absent");
   await page.getByRole("button", { name: "Mark 1 unmarked staff", exact: true }).click();
   const confirmation = page.getByRole("dialog", { name: "Confirm bulk staff attendance" });
   const confirmButton = confirmation.locator("button.app-modal-confirm");
@@ -3646,7 +3653,7 @@ test("staff attendance updates existing records, retries failed writes, and conf
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   const row = page.getByRole("row").filter({ hasText: "Lifecycle Teacher" });
   await expect(row).toBeVisible();
-  await row.getByLabel("Attendance status for Lifecycle Teacher").selectOption("absent");
+  await chooseStaffSelect(row, "Attendance status for Lifecycle Teacher", "Absent");
   const updateButton = row.getByRole("button", { name: "Update", exact: true });
 
   // A failed request must release the synchronous lock so a user can retry.
@@ -3668,7 +3675,7 @@ test("staff attendance updates existing records, retries failed writes, and conf
   await page.locator(".app-date-day").first().click();
   const historicalRow = page.getByRole("row").filter({ hasText: "Lifecycle Teacher" });
   await expect(historicalRow).toBeVisible();
-  await historicalRow.getByLabel("Attendance status for Lifecycle Teacher").selectOption("late");
+  await chooseStaffSelect(historicalRow, "Attendance status for Lifecycle Teacher", "Late");
   await historicalRow.getByRole("button", { name: "Update", exact: true }).click();
   const correctionDialog = page.getByRole("dialog", { name: "Confirm historical attendance correction" });
   const confirmCorrection = correctionDialog.locator("button.app-modal-confirm");
@@ -3789,7 +3796,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await page.getByRole("button", { name: "Mark", exact: true }).first().click();
   await expect(page.getByText("Select an attendance status.")).toBeVisible();
   const firstRow = page.getByRole("row").filter({ hasText: "Attendance Teacher" }).first();
-  await firstRow.getByLabel("Attendance status for Attendance Teacher").selectOption("present");
+  await chooseStaffSelect(firstRow, "Attendance status for Attendance Teacher", "Present");
   await firstRow.getByRole("button", { name: "Mark", exact: true }).click();
   await expect.poll(() => savedStatus).toBe("present");
   await expect(page.getByText("Staff attendance marked.")).toBeVisible();
@@ -3802,7 +3809,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect.poll(() => bulkCreated).toBe(1);
   await expect(page.getByText("Attendance marked for 1 staff members.")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("");
-  await page.getByLabel("Filter staff attendance status").selectOption("absent");
+  await chooseStaffSelect(page, "Filter staff attendance status", "Absent");
   await expect(page.getByText("Bulk Attendance Teacher")).toBeVisible();
   await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Monthly summary" }).click();
@@ -3889,7 +3896,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   const status = page.getByLabel("Attendance status for Date Draft Teacher");
-  await status.selectOption("late");
+  await chooseStaffSelect(page, "Attendance status for Date Draft Teacher", "Late");
   const selectedDate = schoolDateValue();
   const [year, month, day] = selectedDate.split("-").map(Number);
   const previousDate = new Date(year, month - 1, day - 1, 12);
@@ -3903,7 +3910,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
     await calendar.getByRole("button", { name: "Previous month" }).click();
   }
   await calendar.getByRole("button", { name: previousLabel }).click();
-  await expect(page.getByLabel("Attendance status for Date Draft Teacher")).toHaveValue("");
+  await expect(page.getByLabel("Attendance status for Date Draft Teacher")).toHaveText("Select status");
   await page.getByLabel("Staff attendance date").click();
   const returnCalendar = page.getByRole("dialog", { name: "Choose staff attendance date" });
   if (previousDate.getMonth() !== month - 1 || previousDate.getFullYear() !== year) {
@@ -3912,7 +3919,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   const selectedDateLabel = new Date(year, month - 1, day, 12)
     .toLocaleDateString("en-US", calendarDateOptions);
   await returnCalendar.getByRole("button", { name: selectedDateLabel }).click();
-  await expect(page.getByLabel("Attendance status for Date Draft Teacher")).toHaveValue("late");
+  await expect(page.getByLabel("Attendance status for Date Draft Teacher")).toHaveText("Late");
 });
 
 test("staff leave request field errors clear as each required field is corrected", async ({ page }) => {
@@ -5466,9 +5473,9 @@ test("staff daily attendance search and status filters apply across the full ros
   await expect(page.getByRole("row").filter({ hasText: "Attendance Staff 120" })).toBeVisible();
   await expect(page.getByText("Showing 1–1 of 1 staff matching filters")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Attendance Staff 001" })).toHaveCount(0);
-  await page.getByLabel("Filter staff attendance status").selectOption("present");
+  await chooseStaffSelect(page, "Filter staff attendance status", "Present");
   await expect(page.getByText("No staff match these filters.")).toBeVisible();
-  await page.getByLabel("Filter staff attendance status").selectOption("unmarked");
+  await chooseStaffSelect(page, "Filter staff attendance status", "Not marked");
   await expect(page.getByRole("row").filter({ hasText: "Attendance Staff 120" })).toBeVisible();
   await expect(page.getByText("Showing 1–1 of 1 staff matching filters")).toBeVisible();
 });
