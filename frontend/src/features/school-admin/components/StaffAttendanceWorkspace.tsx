@@ -359,11 +359,11 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
                 {draft.remarks.trim() ? <span className="staff-attendance-remark-preview" title={draft.remarks}>{shortRemark(draft.remarks)}</span> : null}
                 <button type="button" className="staff-attendance-icon-button" aria-label={`${draft.remarks.trim() ? "Edit" : "Add"} remark for ${item.full_name}`} title={draft.remarks.trim() ? "Edit remark" : "Add remark"} disabled={!allowed || busy} onClick={() => openRemarkEditor(item)}><MessageSquareText size={15}/></button>
               </div>
-              <Modal open={remarkEditorFor === item.staff_principal_id} title={draft.remarks.trim() ? "Edit attendance remark" : "Add attendance remark"} description={`Optional note for ${item.full_name} on ${date}. Maximum 500 characters.`} onClose={closeRemarkEditor}>
+              <Modal open={remarkEditorFor === item.staff_principal_id} title={draft.remarks.trim() ? "Edit attendance remark" : "Add attendance remark"} description={`Optional short note for ${item.full_name} on ${date}. Maximum 100 characters.`} onClose={closeRemarkEditor}>
                 <form onSubmit={event => { event.preventDefault(); saveRemarkEditor(item); }}>
-                  <label>Remark description
-                    <textarea aria-label={`Remark description for ${item.full_name}`} maxLength={500} rows={5} value={remarkModalValue} onChange={event => setRemarkModalValue(event.target.value)} placeholder="Add context for this attendance record (optional)"/>
-                    <small>{remarkModalValue.length}/500 characters. The table shows a short preview; the full note remains available here.</small>
+                  <label>Short note
+                    <textarea aria-label={`Short note for ${item.full_name}`} maxLength={100} rows={3} value={remarkModalValue} onChange={event => setRemarkModalValue(event.target.value)} placeholder="Add a short note to remember"/>
+                    <small>{remarkModalValue.length}/100 characters.</small>
                   </label>
                   <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={closeRemarkEditor}>Cancel</button><button type="submit" className="primary">{item.id ? "Save remark" : "Save note"}</button></div>
                 </form>
