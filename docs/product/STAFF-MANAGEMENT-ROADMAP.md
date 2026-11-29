@@ -1830,3 +1830,12 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Reviewed the Staff Management permission gates against API routes: `users.read` for profile/directory; `users.create` for staff creation; `users.disable` for disable; `users.update` for profile update and re-enable; `roles.read` for assigned-role listing; `roles.assign` for role mutation; `permissions.override` for individual override lifecycle.
 - Confirmed Teaching onboarding is a single transaction that checks effective `roles.assign` before creating account/profile/default Teacher role; Non-teaching onboarding receives no default Teacher role. No new mismatch or policy expansion identified.
 - Automated responsive suite is green, but final visual acceptance of Account & Access at narrow phone/tablet widths remains a separate sign-off gate.
+
+
+## 2026-11-29 — Staff Profile: Account & Access completion sign-off
+
+- Final authenticated manual acceptance completed for role assignment/revocation, individual permission override save/removal, account disable/re-enable, password reset and one-time credential handoff, forced password change/re-login, and live effective-permission refresh in an existing signed-in session. Audit History entries and resulting access states were checked by the user.
+- Final visual review: desktop/tablet layout was reported correct; the remaining narrow-phone delegated-permission selector issue was fixed. The selected permission label and dropdown options now wrap instead of overflowing or truncating. User confirmed the full permission label is visible on the following line on mobile.
+- Latest user-run verification after pulling 496ac279: design-token check + TypeScript typecheck PASS; production build PASS; focused permission-override test 1/1 PASS; full staff-management.spec.ts 150/150 PASS; staff-responsive.spec.ts 1/1 PASS.
+- Route-level permission matrix and onboarding checks found no remaining mismatch. Protected School Admin/self-target rules, same-school boundaries, exact active delegation checks, transactional audit writes and fresh effective-permission loading remain enforced by backend code.
+- **Account & Access page: COMPLETE for the currently approved scope.** This is a page-level sign-off, not completion of the entire Staff Management area. Document upload/storage/download remains explicitly deferred and excluded. main untouched; work performed on work.
