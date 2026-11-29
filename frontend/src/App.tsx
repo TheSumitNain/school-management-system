@@ -107,9 +107,9 @@ export default function App(){
  function navigatePage(nextPage:Page){if(nextPage==="staff"){navigateStaffSection("overview");return;}window.history.pushState({}, "", pagePath(nextPage));setPage(nextPage);setStaffExpanded(false);setMobile(false);}
  useEffect(()=>{
   let alive=true;
-  const onSessionEnded=()=>{window.history.replaceState({}, "", "/");queryClient.clear();setUser(null);setPage("dashboard");setMessage("You have been signed out. Please sign in again.");};
+  const onSessionEnded=()=>{window.history.replaceState({}, "", "/");queryClient.clear();setUser(null);setPage("dashboard");setStaffSection("overview");setStaffExpanded(false);setMessage("You have been signed out. Please sign in again.");};
   const onSessionChanged=()=>{
-   window.history.replaceState({}, "", "/");queryClient.clear();setUser(null);setPage("dashboard");setSessionError("");setMessage("Your account changed in another tab. Updating this workspace…");setLoading(true);
+   window.history.replaceState({}, "", "/");queryClient.clear();setUser(null);setPage("dashboard");setStaffSection("overview");setStaffExpanded(false);setSessionError("");setMessage("Your account changed in another tab. Updating this workspace…");setLoading(true);
    restoreSession().then(restored=>restored?getMe():null).then(x=>{if(alive){setUser(x);setMessage(x?"":"You have been signed out. Please sign in again.");}})
     .catch(()=>{if(alive)setSessionError("We couldn’t verify your sign-in. Check your internet connection and try again.");})
     .finally(()=>{if(alive)setLoading(false);});
@@ -135,7 +135,7 @@ export default function App(){
   }
   return all.filter(item=>item[0]!=="platform-admin"&&(!item[3]||item[3].split("|").some(permission=>user.permissions.includes(permission))));
  },[user]);
- async function signOut(){try{await logout();window.history.replaceState({}, "", "/");queryClient.clear();setUser(null);setPage("dashboard");}catch{setMessage("We couldn’t complete sign out. Check your connection and try again.");}}
+ async function signOut(){try{await logout();window.history.replaceState({}, "", "/");queryClient.clear();setUser(null);setPage("dashboard");setStaffSection("overview");setStaffExpanded(false);}catch{setMessage("We couldn’t complete sign out. Check your connection and try again.");}}
  if(loading)return <WorkspaceLoadingShell page={page}/>;
  if(sessionError)return <main className="content"><section className="panel"><h1>Connection unavailable</h1><p>{sessionError}</p><button className="primary" onClick={()=>window.location.reload()}>Try again</button></section></main>;
  if(!user)return <><Login onDone={authenticatedUser=>{setUser(authenticatedUser);setMessage("");setSessionError("");}}/>{message&&<div className="toast">{message}</div>}</>;
