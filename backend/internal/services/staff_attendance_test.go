@@ -70,8 +70,8 @@ func TestStaffAttendanceServiceRejectsInvalidInputBeforeRepository(t *testing.T)
         t.Fatalf("invalid status error=%v want ErrInvalidStaffAttendance", err)
     }
     longRemarks := strings.Repeat("x", 501)
-    if _, err := service.Mark(context.Background(), 1, 2, 3, day, "present", &longRemarks); !errors.Is(err, ErrInvalidStaffAttendance) {
-        t.Fatalf("long remarks error=%v want ErrInvalidStaffAttendance", err)
+    if _, err := service.Mark(context.Background(), 1, 2, 3, day, "present", &longRemarks); !errors.Is(err, repository.ErrStaffAttendanceRemarkTooLong) {
+        t.Fatalf("long remarks error=%v want ErrStaffAttendanceRemarkTooLong", err)
     }
     if fake.markCalls != 0 { t.Fatalf("repository mark calls=%d want=0", fake.markCalls) }
 }
