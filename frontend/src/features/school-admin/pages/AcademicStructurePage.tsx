@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { notifyToast } from "../../../shared/notifications";
-import { CalendarDays, BookOpen, Layers3, FlaskConical, Pencil, Plus, RefreshCw, UsersRound } from "lucide-react";
+import { Pencil, Plus, RefreshCw } from "lucide-react";
 import { TeacherAssignmentsPage } from "./TeacherAssignmentsPage";
 import { ClassCurriculumSetupPanel } from "./ClassCurriculumSetupPanel";
 import { api, ApiError } from "../../../lib/api";
