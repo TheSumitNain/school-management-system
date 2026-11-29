@@ -2128,9 +2128,16 @@ test("staff qualification and certification verification decisions are audited a
     expect(metrics.lineHeight).toBe(actionMetrics[0].lineHeight);
     expect(metrics.fontWeight).toBe(actionMetrics[0].fontWeight);
   }
-  // Verify and Reject share one flex action row; Edit is placed in the
-  // record details column, so its vertical position is intentionally independent.
-  expect(actionMetrics[1].top).toBe(actionMetrics[0].top);
+  // Verify and Reject must remain siblings in the same centered action row.
+  // Edit is a separate card child, so only its typography and dimensions are compared.
+  const actionRow = qualification.locator(".staff-record-verification-actions");
+  await expect(actionRow.getByRole("button", { name: "Verify", exact: true })).toHaveCount(1);
+  await expect(actionRow.getByRole("button", { name: "Reject", exact: true })).toHaveCount(1);
+  const rowLayout = await actionRow.evaluate(element => {
+    const style = window.getComputedStyle(element);
+    return { display: style.display, flexDirection: style.flexDirection, alignItems: style.alignItems };
+  });
+  expect(rowLayout).toEqual({ display: "flex", flexDirection: "row", alignItems: "center" });
   await qualification.getByRole("button", { name: "Verify" }).click();
   await expect(qualification.getByText("verified")).toBeVisible();
   await expect(qualification.getByText(/Reviewed by account #9001/)).toBeVisible();
