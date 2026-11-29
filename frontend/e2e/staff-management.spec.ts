@@ -3858,6 +3858,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   const remarkInput = page.getByLabel("Short note for Attendance Teacher");
   await expect(remarkInput).toHaveAttribute("placeholder", "Add a short note to remember");
   await expect(remarkInput).toHaveAttribute("maxlength", "100");
+  await expect(remarkInput).toHaveCSS("resize", "none");
   await remarkInput.fill("Reached late due to transport delay");
   await page.getByRole("button", { name: "Save note" }).click();
   await expect(firstRow.getByText("Reached late due to…")).toBeVisible();
