@@ -152,7 +152,7 @@ test("Staff Management sidebar navigation remains usable without page overflow o
     await expect(page.getByRole("heading", { name: section.heading })).toBeVisible();
     await expect.poll(
       () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-      { message: `Staff Management ${section.button} should not overflow in landscape` },
+      { message: `Staff Management ${section.link} should not overflow in landscape` },
     ).toBe(true);
   }
 });
