@@ -73,7 +73,7 @@ test("academic structure create feedback is contextual and failed writes remain 
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByLabel("Academics").click();
 
-  await page.getByRole("link", { name: "Classes" }).click();
+  await page.getByRole("button", { name: "Classes" }).click();
   await page.getByRole("button", { name: "Add class" }).click();
   const classDialog = page.getByRole("dialog", { name: "Add class" });
   await classDialog.getByLabel("Name").fill("Class 1");
@@ -85,7 +85,7 @@ test("academic structure create feedback is contextual and failed writes remain 
     body: { name: "Class 1", display_order: 0, is_active: true },
   });
 
-  await page.getByRole("link", { name: "Subjects" }).click();
+  await page.getByRole("button", { name: "Subjects" }).click();
   await page.getByRole("button", { name: "Add subject" }).click();
   const subjectDialog = page.getByRole("dialog", { name: "Add subject" });
   await subjectDialog.getByLabel("Name").fill("Mathematics");
@@ -240,7 +240,7 @@ test("section deactivation shows exact dependency counts and active student list
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByLabel("Academics").click();
-  await page.getByRole("link", { name: "Sections" }).click();
+  await page.getByRole("button", { name: "Sections" }).click();
   await page.getByRole("button", { name: "Edit C" }).click();
   const editDialog = page.getByRole("dialog", { name: "Edit section" });
   const status = editDialog.getByLabel("Section status");
@@ -338,7 +338,7 @@ test("class deactivation requires reviewing sections, enrollments and assignment
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByLabel("Academics").click();
-  await page.getByRole("link", { name: "Classes" }).click();
+  await page.getByRole("button", { name: "Classes" }).click();
   await page.getByRole("button", { name: "Edit Class 4" }).click();
   const editDialog = page.getByRole("dialog", { name: "Edit class" });
   const status = editDialog.getByLabel("Record status");
@@ -423,7 +423,7 @@ test("subject deactivation previews curriculum, assignments and active student c
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByLabel("Academics").click();
-  await page.getByRole("link", { name: "Subjects" }).click();
+  await page.getByRole("button", { name: "Subjects" }).click();
   await page.getByRole("button", { name: "Edit Mathematics" }).click();
   const editDialog = page.getByRole("dialog", { name: "Edit subject" });
   const status = editDialog.getByLabel("Record status");
