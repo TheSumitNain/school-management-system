@@ -3448,7 +3448,7 @@ test("attendance-only permission opens the attendance workspace without loading 
   await signInAndOpenStaff(page, [], undefined, ["staff.attendance.read"]);
   await expect(page.getByRole("heading", { name: "Staff Management" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Attendance", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Attendance", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Staff Directory/ })).toHaveCount(0);
   expect(staffDirectoryRequests).toEqual([]);
 });
@@ -4444,7 +4444,7 @@ test("staff workload requests only the selected teacher timetable and explains u
     status: "active", must_change_password: false,
   }];
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "timetable.read"]);
-  await page.locator(".staff-workspace-tabs").getByRole("button", { name: "Staff Directory" }).click();
+  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
   await page.getByRole("button", { name: "View profile for teacher.workload" }).click();
   const dialog = page.getByRole("dialog", { name: "Workload Teacher" });
   await dialog.getByRole("button", { name: "Workload & Timetable" }).click();
@@ -4480,7 +4480,7 @@ test("staff workload requests only the selected teacher timetable and explains u
   // The school-wide report is a separate permission-gated workspace, not part
   // of the individual employee profile dialog.
   await page.keyboard.press("Escape");
-  await page.locator(".staff-workspace-tabs").getByRole("button", { name: "Workload Report" }).click();
+  await page.getByRole("link", { name: "Workload Reports", exact: true }).click();
   await expect(page.getByRole("heading", { name: "School-wide Workload Report" })).toBeVisible();
   await page.getByLabel("Search workload report staff").fill("Workload");
   await expect(page.getByText("Workload Teacher")).toBeVisible();
@@ -5306,7 +5306,7 @@ test("staff ID cards select complete active employees regardless of login status
   await page.getByRole("button",{name:"Print 2 cards"}).click();
   await expect.poll(() => page.evaluate(() => Boolean((window as Window & {__staffPrintCalled?:boolean}).__staffPrintCalled))).toBe(true);
   await page.emulateMedia({media:"print"});
-  await expect(page.locator(".staff-workspace-tabs")).toHaveCSS("visibility","hidden");
+  await expect(page.locator(".staff-workspace-tabs")).toHaveCount(0);
   await expect(preview).toHaveCSS("visibility","visible");
   await expect(preview).toHaveCSS("display","grid");
   await expect(page.locator(".staff-id-card")).toHaveCount(2);
@@ -5802,7 +5802,7 @@ test("attendance read-only permission cannot mark, update or bulk-save records",
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
   for (const status of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `${status} for Read Only Teacher` })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add remark for Read Only Teacher" })).toBeDisabled();
-  await expect(page.getByText("Included in batch").first()).toBeVisible();
+  await expect(page.getByText("Or include in batch").first()).toBeVisible();
   for (const status of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `${status} for Already Marked Teacher` })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add remark for Already Marked Teacher" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
