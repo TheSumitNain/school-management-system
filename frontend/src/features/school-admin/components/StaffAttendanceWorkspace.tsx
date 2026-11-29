@@ -386,6 +386,9 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       {validMonth && monthly.isPending && <p role="status" className="staff-attendance-message">Loading monthly register…</p>}
       {validMonth && monthly.isError && <div className="staff-attendance-message error" role="alert">Unable to load monthly register. <button type="button" onClick={() => void monthly.refetch()}>Try again</button></div>}
       {validMonth && monthly.isSuccess && monthly.data.data.length === 0 && <p className="staff-attendance-message">No active staff profiles are available for this school.</p>}
+      {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <div className="staff-attendance-monthly-legend" aria-label="Attendance status legend">
+        <span><strong>P</strong> Present</span><span><strong>A</strong> Absent</span><span><strong>L</strong> Late</span><span><strong>HP</strong> Half day</span><span><strong>—</strong> Not recorded</span>
+      </div>}
       {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <div className="staff-attendance-table-wrap staff-attendance-monthly-table-wrap"><table className="staff-attendance-table staff-attendance-monthly-table"><thead>
         <tr><th rowSpan={2} className="staff-attendance-monthly-employee-heading">Employee</th><th colSpan={daysInMonth} className="staff-attendance-monthly-group-heading">Calendar days</th><th colSpan={5} className="staff-attendance-monthly-group-heading">Monthly totals</th></tr>
         <tr>{Array.from({ length: daysInMonth }, (_, index) => <th key={index + 1} className="staff-attendance-monthly-day-heading" scope="col">{index + 1}</th>)}<th>Present</th><th>Absent</th><th>Late</th><th>Half day</th><th>Recorded</th></tr>
