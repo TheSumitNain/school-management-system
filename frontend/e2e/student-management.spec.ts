@@ -500,7 +500,7 @@ test("student admission, profile navigation and parent details render without br
   await expect(page.locator("button.nav-item").filter({ hasText: /^Students$/ })).toBeVisible();
   await page.locator("button.nav-item").filter({ hasText: /^Students$/ }).click();
   await expect(page.getByRole("heading", { name: "Students", exact: true })).toBeVisible({ timeout: 15_000 });
-  const studentDirectoryTab = page.getByRole("link", { name: "Student directory" });
+  const studentDirectoryTab = page.getByRole("button", { name: "Student directory" });
   await expect(studentDirectoryTab).toBeVisible({ timeout: 15_000 });
   await expect(studentDirectoryTab).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("button", { name: "Filter students by academic year" })).toBeVisible({ timeout: 15_000 });
@@ -656,9 +656,9 @@ test("student admission, profile navigation and parent details render without br
 
   await expect(page.getByRole("button", { name: "Edit profile for Aarav Sharma" })).toBeVisible();
   await expect(page.getByText("Not enrolled", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Enrollments", exact: true }).click();
+  await page.getByRole("button", { name: "Enrollments", exact: true }).click();
   await expect(page.getByText("14 Nov 2026", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Student directory", exact: true }).click();
+  await page.getByRole("button", { name: "Student directory", exact: true }).click();
   await page.getByRole("button", { name: "Edit profile for Aarav Sharma" }).click();
   await expect(page.getByRole("dialog", { name: /Student profile/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Academic history", exact: true })).toBeVisible();
@@ -1907,7 +1907,7 @@ test("standalone enrollment validates admission and roll number before saving", 
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.locator("button.nav-item").filter({ hasText: /^Students$/ }).click();
-  await page.getByRole("link", { name: "Enrollments" }).click();
+  await page.getByRole("button", { name: "Enrollments" }).click();
   await page.getByRole("button", { name: "Enroll student" }).click();
   const enrollmentDialog = page.getByRole("dialog", { name: "Enroll student" });
   await expect(enrollmentDialog).toBeVisible();
@@ -2180,7 +2180,7 @@ test("student promotion validates required fields and preserves prior enrollment
   await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.locator("button.nav-item").filter({ hasText: /^Students$/ })).toBeVisible();
   await page.locator("button.nav-item").filter({ hasText: /^Students$/ }).click();
-  await page.getByRole("link", { name: "Enrollments" }).click();
+  await page.getByRole("button", { name: "Enrollments" }).click();
   await expect(page.getByText("Promotion Test Student")).toBeVisible();
   await page.getByRole("button", { name: "Promote" }).click();
   const dialog = page.getByRole("dialog", { name: "Promote student" });
@@ -3037,7 +3037,7 @@ test("staff with guardian management permission cannot change an inactive studen
   await expect(familyDialog.getByRole("button", { name: "Create a new guardian contact" })).toHaveCount(0);
   await familyDialog.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Close dialog" }).click();
-  await page.getByRole("link", { name: "Enrollments" }).click();
+  await page.getByRole("button", { name: "Enrollments" }).click();
   await expect(page.getByText("Inactive Family Student", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Promote", exact: true })).toHaveCount(0);
   expect(browserErrors).toEqual([]);
@@ -3684,14 +3684,14 @@ test("student directory pagination resets when search, status or academic-year f
       const menu = page.getByRole("button", { name: "Open navigation" });
       await menu.click();
       await expect(menu).toHaveAttribute("aria-expanded", "true");
-      await expect(page.getByRole("link", { name: "Student directory", exact: true })).toBeVisible();
-      await expect(page.getByRole("link", { name: "Enrollments", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Student directory", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Enrollments", exact: true })).toBeVisible();
       await page.getByLabel("Students").click();
       await expect(menu).toHaveAttribute("aria-expanded", "true");
-      await expect(page.getByRole("link", { name: "Student directory", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Student directory", exact: true })).toHaveCount(0);
       await page.getByLabel("Students").click();
-      await expect(page.getByRole("link", { name: "Student directory", exact: true })).toBeVisible();
-      await page.getByRole("link", { name: "Student directory", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Student directory", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Student directory", exact: true }).click();
       await expect(menu).toHaveAttribute("aria-expanded", "false");
     }
     await expect.poll(() => page.evaluate(() =>
@@ -3898,7 +3898,7 @@ test("enrollment directory pagination requests only the selected page", async ({
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.locator("button.nav-item").filter({ hasText: /^Students$/ }).click();
-  await page.getByRole("link", { name: "Enrollments" }).click();
+  await page.getByRole("button", { name: "Enrollments" }).click();
   await expect(page.getByText("Enrollment Student 1", { exact: true })).toBeVisible();
   await expect(page.getByText("Showing 1–20 of 45")).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
