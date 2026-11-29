@@ -1754,3 +1754,11 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Backend files are unchanged since the previously user-verified PostgreSQL integration suite and `go vet ./...` at `1fd84fad`; a GitHub commit comparison confirms the intervening commits modify only docs and frontend/E2E files. The earlier backend PASS therefore remains applicable; no new backend code or migration was introduced in this batch.
 - GitHub combined status and PR-triggered workflow lookup returned no status/workflow entries for `2b279d1d`; do not report a new CI pass based on that result.
 - Account & Access remains open for final authenticated School Admin acceptance and remaining source/edge-case reconciliation. Do not mark the page 100% or advance to the next Staff Profile page yet. `main` untouched; document upload remains deferred and excluded.
+
+
+## 2026-11-29 — Account & Access individual override manual acceptance
+
+- Authenticated School Admin session manually confirmed that individual override controls remain unavailable until Platform Admin delegates a permission with **School Admin can grant individual user overrides** enabled. The test used only `attendance.mark`; custom-role assignment delegation was left unchecked.
+- School Admin created an ALLOW override for `test.rahul27` with a required reason. UI showed the saved override and success feedback; History & Activity recorded **Individual permission override saved** by `abcadmin` with Successful outcome.
+- User then removed the same override through the confirmation dialog. The row disappeared, the UI showed **Permission override removed**, and History & Activity recorded **Individual permission override removed** by `abcadmin` with Successful outcome.
+- Manual create → audit → remove → audit workflow: **PASS**. This verifies the individual override lifecycle only; it does not by itself close the full Account & Access page. Role assignment/removal acceptance and final page close-out review remain separate gates. Existing local frontend results remain 150/150 Staff Management E2E and 1/1 responsive E2E PASS; no new code or CI claim is made by this manual test.
