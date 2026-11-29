@@ -267,7 +267,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     closeRemarkEditor();
     if (item.id && nextDraft.status) save(item, nextDraft);
   };
-  const shortRemark = (value: string) => { const words = value.trim().split(/\\s+/).filter(Boolean); return words.length > 4 ? `${words.slice(0, 4).join(" ")}…` : words.join(" "); };
+  const shortRemark = (value: string) => { const words = value.trim().split(/\s+/).filter(Boolean); return words.length > 4 ? `${words.slice(0, 4).join(" ")}…` : words.join(" "); };
   const submit = (item: StaffAttendanceRecord, draft: Draft) => {
     if (!draft.status || attendanceWriteInFlight.current) return;
     attendanceWriteInFlight.current = true;
