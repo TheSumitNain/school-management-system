@@ -3360,3 +3360,11 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Source audit cross-checked frontend capability gates with API route permissions: `users.read`, `users.create`, `users.disable`, `users.update`, `roles.read`, `roles.assign`, and `permissions.override` are consistently applied for their respective operations.
 - Teaching onboarding transaction checks effective `roles.assign` before creating account/profile/default Teacher role; non-teaching onboarding receives no default Teacher role. No additional code mismatch found in this review.
 - Automated responsive tests pass; manual narrow-screen visual review is still required before Account & Access page sign-off.
+
+
+## 2026-11-29 — Staff Profile Account & Access page completed
+
+- Account & Access final acceptance is complete for the currently approved scope. Evidence includes manual role/override/account lifecycle checks, audit-history confirmation, credential handoff and forced password-change/re-login, live permission refresh in an existing session, and final responsive visual acceptance.
+- Final mobile defect fixed: delegated permission selector text (for example attendance.mark) now wraps to the next line and remains fully visible. User confirmed the full label is visible on mobile; other reviewed layouts were reported correct.
+- Latest user-run local checks after pulling 496ac279: design-token check + TypeScript typecheck PASS; production build PASS; focused permission override test 1/1 PASS; full Staff Management Playwright 150/150 PASS; responsive Playwright 1/1 PASS.
+- Staff Profile → Account & Access is now **100% complete for approved scope**. This does not mean the entire Staff Management page/area is complete. Document upload/storage/download remains deferred and excluded; main untouched.
