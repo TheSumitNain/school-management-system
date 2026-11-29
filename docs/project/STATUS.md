@@ -3377,3 +3377,12 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Visual feedback improvements committed on `work`: compact Successful/Failed badges, right-aligned Refresh control, and chronological pagination order **Older events | Page | Newer events**. Added E2E assertions for the status font size and pagination control order.
 - Post-change user-run verification: typecheck/design-token check PASS; production build PASS; focused History & Activity test 1/1 PASS; responsive suite 1/1 PASS. User manually checked desktop, mobile and tablet and confirmed the layout looks correct.
 - **History & Activity page: 100% complete for approved scope.** Account & Access and Qualifications & Experience are also previously signed off; this does not imply every Staff Management page is complete. Document upload/storage/download remains deferred/excluded. `main` untouched.
+
+
+## 2026-11-29 — Staff Profile Workload & Timetable page closed
+
+- User-run frontend checks for the workload batch: design-token check/TypeScript typecheck and production build **PASS**; multi-day workload + CSV quoting focused E2E **1/1 PASS**; earlier focused workload E2E **5/5 PASS**; timetable conflict preview **1/1 PASS**; responsive suite **1/1 PASS**. Refresh alignment was manually accepted.
+- User-run backend verification after the multi-day PostgreSQL fixture change: focused `TestTeacherWorkloadReportPostgresIntegration` **PASS** with `DB_NAME=school_management_test` and `RUN_POSTGRES_INTEGRATION_TESTS=1`; full `go test ./...` **PASS** (repository package 41.535s); `go vet ./...` **PASS**.
+- Backend integration verifies Monday/Wednesday workload rows, teacher self-scope, school-wide staff inclusion and cross-school/academic-year isolation. The report does not infer teacher availability from unscheduled periods and excludes approved leave/substitute coverage from regular workload totals as specified.
+- **Staff Profile → Workload & Timetable: 100% complete for the implemented/approved code scope.** Real-school-data acceptance is still pending until the school has actual timetable entries; no test fixtures were inserted into live school data. Recheck teacher schedules and report values after timetable setup.
+- Qualifications & Experience, Account & Access, History & Activity and Workload & Timetable are now signed off individually. This is not a claim that the entire Staff Management area is complete; continue with the next page one at a time. Document upload/storage/download remains deferred/excluded. Work branch only; `main` untouched.
