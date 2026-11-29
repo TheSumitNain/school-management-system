@@ -3329,3 +3329,11 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Added Playwright coverage for reset handoff visibility, username/password contents, clipboard copy and dismissal; the pending-reset test also confirms **Do this later** closes the handoff. Creation handoff tests remain in place.
 - Code commits on `work`: `32316fbf` (reset handoff), `cc84110b` (E2E coverage), `fd487122` (permission dependency cleanup). Product/access documentation commits: `309c1db1` and `22e47e50`.
 - **Verification pending:** local typecheck/design-token check, production build, focused reset Playwright tests, full Staff Management E2E/responsive suite, and backend checks if source comparison shows backend changes. Do not mark Account & Access complete until local verification and final responsive/permission review pass. `main` untouched; document upload deferred/excluded.
+
+
+### 2026-11-29 — Staff password-reset credential handoff verification
+
+- User confirmed the reset-generated one-time handoff displayed the correct staff name, username and actual temporary password; sensitive values were redacted in chat. The reset event was present in History & Activity with Successful outcome.
+- Local Windows verification after pulling `f7b39cbe`: design-token check/typecheck **PASS**, production build **PASS**, password-reset focused Playwright **2/2 PASS**, full Staff Management Playwright **150/150 PASS**, responsive Playwright **1/1 PASS**.
+- User's command ended at `f7b39cbe` with no `git status --short` entries (clean working tree). Backend code was unchanged; prior backend tests/vet/migrations remain the latest backend verification baseline.
+- Credential handoff scope is now manually and automatically verified for password reset. Account & Access remains open for final page-wide responsive and permission-matrix review; document upload remains deferred/excluded; `main` untouched.
