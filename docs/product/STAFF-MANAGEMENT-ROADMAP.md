@@ -1813,3 +1813,13 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Added E2E assertions for an override-authorized account without `roles.read` and that protected School Admin override controls remain read-only using the profile's protected-account flag. No backend source, migration, permission catalogue or role bundle changed.
 - Code commits on `work`: `69933f59` (component fix), `79e410a0` (no-role-read override regression), `68488402` (protected-target no-role-read assertion).
 - Local verification pending. Next: run focused role/override tests, full Staff Management and responsive suites; then complete Account & Access responsive/permission matrix acceptance. `main` untouched; document upload deferred/excluded.
+
+
+### 2026-11-29 — Account & Access permission dependency verification PASS
+
+- User ran `npm run typecheck` (including design-token check) and production `npm run build`: PASS.
+- Focused Account & Access tests: 3/3 PASS.
+- Full `staff-management.spec.ts`: 150/150 PASS.
+- `staff-responsive.spec.ts`: 1/1 PASS across mobile, tablet, desktop and landscape.
+- Local checkout clean after test run at `9024db6b`; no uncommitted test artifacts reported.
+- The role-read dependency fix is now locally verified. Account & Access still needs final matrix reconciliation/manual responsive acceptance before completion sign-off. `main` untouched; document upload remains deferred/excluded.
