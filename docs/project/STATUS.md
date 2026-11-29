@@ -3345,3 +3345,11 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Fixed an unnecessary frontend permission dependency in `StaffPermissionOverrides`: it no longer calls the `roles.read`-protected staff-role-list endpoint just to determine whether the selected employee is a protected School Admin. It now uses the existing `protected_school_admin` field returned by the staff profile. Backend mutation guards remain unchanged and authoritative.
 - Added Playwright assertions that override management can load with `permissions.override` and no `roles.read`, and that protected School Admin override controls remain disabled using the profile's protected-account flag.
 - Commits on `work`: `69933f59`, `79e410a0`, `68488402`, `db01125d`. Frontend local verification pending; no backend changes or migrations in this batch. Do not declare Account & Access complete until focused/full/responsive tests and final authenticated acceptance pass. `main` untouched; document upload deferred/excluded.
+
+
+## 2026-11-29 — Account & Access permission dependency verification PASS
+
+- User-confirmed local verification after pulling `work` through `9024db6b`: design-token check + TypeScript typecheck PASS; production Vite build PASS; focused Account & Access tests 3/3 PASS; full Staff Management Playwright suite 150/150 PASS; responsive suite 1/1 PASS.
+- Regression coverage confirms the individual override panel works without `roles.read` and protected peer School Admin remains read-only. No backend or migration changes in this batch.
+- `git status --short` was empty; HEAD `9024db6b` at end of local run.
+- Account & Access is not yet signed off: final permission-matrix reconciliation and manual responsive review remain. `main` untouched; document upload deferred/excluded.
