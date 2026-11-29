@@ -314,7 +314,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             </td>
             <td>
               <div className="staff-attendance-status-cell">
-                <div className="staff-attendance-current-status" aria-label={`Attendance status for ${item.full_name}`}>
+                <div className="staff-attendance-current-status" role="group" aria-label={`Attendance status for ${item.full_name}`}>
                   {draft.status ? <span className={`staff-attendance-status-pill status-${draft.status}`}><strong>{statusShort(draft.status)}</strong><span>{statusLong(draft.status)}</span></span> : <span className="staff-attendance-unmarked">Not marked</span>}
                 </div>
                 <button type="button" className="staff-attendance-icon-button" aria-label={`Change attendance status for ${item.full_name}`} title="Change attendance status" disabled={!allowed || busy} onClick={() => setStatusPickerFor(statusPickerFor === item.staff_principal_id ? null : item.staff_principal_id)}><Pencil size={15}/></button>
