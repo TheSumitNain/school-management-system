@@ -1795,3 +1795,12 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - The existing Rahul Incognito session was kept signed in (no logout/re-login). After refreshing the page, the available workspace navigation changed from Dashboard, My Workload, Students, Attendance and Timetable to Dashboard and Settings only. The page stated that no additional workspaces were assigned to the account.
 - Manual acceptance: role removal audit + effective-permission refresh in an already-authenticated session **PASS**. This is consistent with the backend middleware loading current effective permissions on each protected request; the browser observation confirms the changed workspace access after the next protected requests.
 - This closes the live permission-refresh acceptance item for role removal. It does not yet close the full Account & Access page: credential handoff/share scope and final responsive/permission-matrix close-out still require reconciliation. Do not mark 100% until those are resolved. No code or permission policy changed in this manual test. `work` only; `main` untouched; document upload remains deferred/excluded.
+
+
+### 2026-11-29 — Password-reset credential handoff verified locally
+
+- User-run local verification after pulling `f7b39cbe`: design-token check and TypeScript typecheck **PASS**; production Vite build **PASS**; focused password-reset Playwright tests **2/2 PASS**; full Staff Management Playwright suite **150/150 PASS**; responsive Staff Management Playwright **1/1 PASS**.
+- Authenticated School Admin manually reset Rahul Sharma's password; History & Activity recorded **Password reset** by `abcadmin` with Successful outcome. The one-time credential handoff displayed the staff name, username, actual temporary password (redacted in chat by the user), and first-sign-in password-change instruction. User confirmed the displayed credential data was intentionally hidden in the chat, not missing from the UI.
+- The approved handoff now has both implementation and local automated/manual evidence for create/reset paths. Copy is clipboard-only; nothing is sent automatically; **Do this later** clears the transient handoff; sharing later requires another reset.
+- Backend unchanged in this batch; no new Go test or migration run was needed. Working tree was clean at `f7b39cbe`; `main` untouched.
+- Account & Access still needs the final page-wide responsive/permission-matrix reconciliation before closure. Do not declare the whole Staff Management area complete. Document upload remains deferred/excluded.
