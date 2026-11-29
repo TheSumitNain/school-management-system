@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Staff Management tabs remain usable without page overflow on mobile, tablet, desktop and landscape", async ({ page }) => {
+test("Staff Management sidebar navigation remains usable without page overflow on mobile, tablet, desktop and landscape", async ({ page }) => {
   const permissions = [
     "users.read",
     "staff.attendance.read",
@@ -92,13 +92,7 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
       { message: `Staff Management should not cause page-level horizontal overflow at ${width}px` },
     ).toBe(true);
 
-    const tabsFit = await page.locator(".staff-workspace-tabs").evaluate(element => {
-      const rect = element.getBoundingClientRect();
-      const overflowX = getComputedStyle(element).overflowX;
-      return rect.left >= 0 && rect.right <= window.innerWidth + 1 &&
-        (element.scrollWidth <= element.clientWidth + 1 || overflowX === "auto" || overflowX === "scroll");
-    });
-    expect(tabsFit, `Staff Management tabs should fit or scroll within ${width}px`).toBe(true);
+    await expect(page.locator(".staff-workspace-tabs")).toHaveCount(0);
   }
 
   for (const navigationCase of [
@@ -110,6 +104,14 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
     await expect(openNavigation).toBeVisible();
     await openNavigation.click();
     await expect(openNavigation).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "Staff Management", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Staff Management", exact: true }).click();
+    await expect(openNavigation).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("link", { name: "Overview", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Staff Management", exact: true }).click();
+    await expect(openNavigation).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("link", { name: "Overview", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Staff Management", exact: true }).click();
     await expect(page.getByRole("link", { name: navigationCase.link, exact: true })).toBeVisible();
     await page.getByRole("link", { name: navigationCase.link, exact: true }).click();
     await expect(page.getByRole("heading", { name: navigationCase.heading })).toBeVisible();
@@ -117,14 +119,14 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
   await expect(page.getByRole("heading", { name: "All staff" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Search staff by name, code, designation, mobile or username" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("link", { name: "Attendance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Leave & Holidays" })).toBeVisible();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   const holidayRow = page.locator(".staff-leave-holiday-row");
