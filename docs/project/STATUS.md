@@ -3286,3 +3286,11 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Removed the override through the confirmation dialog. The UI showed no configured individual overrides and the removal success message; History & Activity recorded **Individual permission override removed**, actor `abcadmin`, outcome Successful (09:52 IST).
 - Individual override create/remove UI and both corresponding audit-history events: **manual acceptance PASS**.
 - Account & Access is still open: this evidence closes the individual override lifecycle test only. Keep role assignment/removal and remaining acceptance/close-out review distinct; do not mark the entire page 100% yet. No code changed in this manual test. `main` remains untouched; document upload remains deferred/excluded.
+
+
+## 2026-11-29 — Account & Access manual role lifecycle PASS
+
+- School Admin manually removed Teacher from `test.rahul27`: Access roles showed no additional roles, UI confirmed **Role removed**, and History & Activity recorded **Role removed** by `abcadmin`, Successful (09:54 IST).
+- School Admin reassigned Teacher: Access roles showed the Teacher system role, UI confirmed **Role assigned**, and History & Activity recorded **Role assigned** by `abcadmin`, Successful (09:56 IST). Assignment completed directly without a confirmation dialog; removal used its confirmation dialog.
+- Manual role removal/reassignment plus both audit events: **PASS**. Individual permission override create/remove and both audit events were already manually accepted (09:43/09:52 IST; see Account & Access entry above).
+- Account & Access remains open for final source/edge-case reconciliation and page close-out. Do not mark the page 100% or move to the next Staff Profile page until that review is complete. No code changed in this manual test. `work` only; `main` untouched; document upload remains deferred/excluded.
