@@ -349,7 +349,7 @@ test("all academic structure tabs remain navigable across responsive viewports",
   for (const width of [320, 360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     for (const name of tabNames) {
-      const tab = page.getByRole("tab", { name });
+      const tab = page.getByRole("link", { name });
       await tab.click();
       await expect(tab).toHaveAttribute("aria-current", "page");
       await expect(tab).toBeInViewport();
@@ -362,7 +362,7 @@ test("all academic structure tabs remain navigable across responsive viewports",
 
   await page.setViewportSize({ width: 844, height: 390 });
   for (const name of tabNames) {
-    const tab = page.getByRole("tab", { name });
+    const tab = page.getByRole("link", { name });
     await tab.click();
     await expect(tab).toHaveAttribute("aria-current", "page");
     await expect(tab).toBeInViewport();
