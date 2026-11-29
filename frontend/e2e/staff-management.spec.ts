@@ -3828,6 +3828,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Daily attendance pagination" })).toHaveCount(0);
   // Search is substring-based, so use the unique designation to isolate this employee.
   await page.getByLabel("Search staff attendance").fill("Science Teacher");
   await expect(page.getByText("Bulk Attendance Teacher")).toHaveCount(0);
@@ -3912,7 +3913,8 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Monthly Teacher 51")).toBeVisible();
   monthlyTotal = 50;
   await page.getByRole("button", { name: "Refresh" }).click();
-  await expect(page.getByText("Showing 1–50 of 50 staff")).toBeVisible();
+  await expect(page.getByText("Showing 1–50 of 50 staff")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Monthly attendance pagination" })).toHaveCount(0);
   await expect(page.getByText("Monthly Teacher 51")).toHaveCount(0);
   expect(monthlyCSV).not.toContain("PRIVATE_LEAVE_REASON");
   expect(monthlyCSV).toContain("Leave 101");
