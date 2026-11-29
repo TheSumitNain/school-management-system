@@ -2124,11 +2124,13 @@ test("staff qualification and certification verification decisions are audited a
   })));
   for (const metrics of actionMetrics.slice(1)) {
     expect(metrics.height).toBe(actionMetrics[0].height);
-    expect(metrics.top).toBe(actionMetrics[0].top);
     expect(metrics.fontSize).toBe(actionMetrics[0].fontSize);
     expect(metrics.lineHeight).toBe(actionMetrics[0].lineHeight);
     expect(metrics.fontWeight).toBe(actionMetrics[0].fontWeight);
   }
+  // Verify and Reject share one flex action row; Edit is placed in the
+  // record details column, so its vertical position is intentionally independent.
+  expect(actionMetrics[1].top).toBe(actionMetrics[0].top);
   await qualification.getByRole("button", { name: "Verify" }).click();
   await expect(qualification.getByText("verified")).toBeVisible();
   await expect(qualification.getByText(/Reviewed by account #9001/)).toBeVisible();
