@@ -184,6 +184,10 @@ func writeStaffAttendanceError(c *gin.Context, err error) {
         c.JSON(http.StatusNotFound, gin.H{"status":"error","message":"Staff attendance record or employee not found"})
     case errors.Is(err, repository.ErrStaffAttendanceConflict):
         c.JSON(http.StatusConflict, gin.H{"status":"error","message":"Attendance is already marked for this employee and date"})
+    case errors.Is(err, repository.ErrStaffAttendanceFutureDate):
+        c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Attendance date cannot be later than the school's current date"})
+    case errors.Is(err, repository.ErrStaffAttendanceRemarkTooLong):
+        c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Attendance remark must be 500 characters or fewer"})
     case errors.Is(err, repository.ErrInvalidStaffAttendance), errors.Is(err, services.ErrInvalidStaffAttendance):
         c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Check the staff attendance fields"})
     default:
