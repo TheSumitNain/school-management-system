@@ -3530,6 +3530,28 @@ test("substitution-history-only permission opens read-only history without loadi
 });
 
 
+test("staff attendance shows the safe server reason when a bulk batch is rejected", async ({ page }) => {
+ const staffRows:Array<Record<string,unknown>>=[
+  {id:1,principal_id:614,school_id:10,username:"attendance.conflict.one",employee_code:"EMP-CONFLICT-01",full_name:"Conflict One",designation:"Teacher",employment_status:"active",profile_complete:true,status:"active",must_change_password:false},
+ ];
+ const records=[
+  {id:null as number|null,school_id:10,staff_principal_id:614,employee_code:"EMP-CONFLICT-01",full_name:"Conflict One",designation:"Teacher",attendance_date:"",status:null as string|null},
+ ];
+ await signInAndOpenStaff(page,staffRows,undefined,["users.read","staff.attendance.read","staff.attendance.mark"]);
+ await page.route("**/api/school/staff-attendance**",async route=>{
+  const request=route.request();const url=new URL(request.url());
+  if(request.method()==="GET"){for(const item of records)item.attendance_date=url.searchParams.get("date")??"";await route.fulfill({json:{date:url.searchParams.get("date"),data:records,pagination:{limit:50,offset:0,total:records.length}}});return;}
+  if(request.method()==="POST"&&url.pathname.endsWith("/bulk")){await route.fulfill({status:409,json:{status:"error",message:"Attendance is already marked for this employee and date"}});return;}
+  await route.fulfill({status:404,json:{message:"Unmocked staff attendance request"}});
+ });
+ await page.getByRole("button",{name:"Attendance",exact:true}).click();
+ await page.getByRole("button",{name:"Bulk status Present"}).click();
+ await page.getByRole("button",{name:"Submit attendance for 1 staff",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
+ await dialog.locator("button.app-modal-confirm").click();
+ await expect(page.getByText(/Bulk attendance was not saved.*Attendance is already marked for this employee and date/)).toBeVisible();
+});
+
 test("staff attendance ignores duplicate bulk submissions while the batch is pending", async ({ page }) => {
  const staffRows:Array<Record<string,unknown>>=[
   {id:1,principal_id:612,school_id:10,username:"attendance.guard.one",employee_code:"EMP-GUARD-01",full_name:"Guard One",designation:"Teacher",employment_status:"active",profile_complete:true,status:"active",must_change_password:false},
