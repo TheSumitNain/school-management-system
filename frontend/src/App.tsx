@@ -125,7 +125,7 @@ export default function App(){
   const hasStaffManagementAccess = user?.permissions.some(permission =>
    ["users.read","users.create","staff.attendance.read","staff.leave.read","staff.holidays.read","staff.holidays.manage","staff.substitutions.read","teacher_assignments.read","class_incharge_assignments.read"].includes(permission)
   ) ?? false;
-  const staffPageLabel = hasStaffManagementAccess ? "Staff" : "My Workload";
+  const staffPageLabel = hasStaffManagementAccess ? "Staff Management" : "My Workload";
   const staffPageIcon = hasStaffManagementAccess ? Users : CalendarClock;
   const all:[Page,string,LucideIcon,string?][]=[["dashboard","Dashboard",LayoutDashboard],["platform-admin","Platform Admin",Building2],["staff",staffPageLabel,staffPageIcon,"users.read|users.create|staff.attendance.read|staff.leave.read|staff.holidays.read|staff.holidays.manage|staff.substitutions.read|teacher_assignments.read|class_incharge_assignments.read|timetable.read"],["roles","Roles & permissions",ShieldCheck,"roles.read"],["academics","Academics",BookOpen,"classes.read|academic_years.read|subjects.read|teacher_assignments.read|class_incharge_assignments.read"],["students","Students",GraduationCap,"students.read_sensitive|students.read_basic"],["attendance","Attendance",CalendarDays,"attendance.read"],["timetable","Timetable",CalendarClock,"timetable.read"],["settings","Settings",Settings]];
   if(!user)return [];
