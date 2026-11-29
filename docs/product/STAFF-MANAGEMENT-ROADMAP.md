@@ -1804,3 +1804,12 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - The approved handoff now has both implementation and local automated/manual evidence for create/reset paths. Copy is clipboard-only; nothing is sent automatically; **Do this later** clears the transient handoff; sharing later requires another reset.
 - Backend unchanged in this batch; no new Go test or migration run was needed. Working tree was clean at `f7b39cbe`; `main` untouched.
 - Account & Access still needs the final page-wide responsive/permission-matrix reconciliation before closure. Do not declare the whole Staff Management area complete. Document upload remains deferred/excluded.
+
+
+### 2026-11-29 — Account & Access permission dependency correction (verification pending)
+
+- Final route audit confirmed the distinct route permissions: role assignment list uses `roles.read`; role assign/revoke uses `roles.assign`; override list/create/remove uses `permissions.override`. Repository checks independently enforce active same-school School Admin authority, target school membership, protected School Admin/self-target restrictions and exact active override delegation; role and override mutation audit writes are transactional.
+- Found and fixed an accidental frontend dependency: `StaffPermissionOverrides` queried the target's role assignments (a `roles.read`-protected endpoint) only to identify protected School Admin accounts. It now reads the `protected_school_admin` flag already returned with the staff profile. Backend protected-target checks remain authoritative and unchanged.
+- Added E2E assertions for an override-authorized account without `roles.read` and for protected School Admin read-only behaviour without an unnecessary role-list request. No backend source, migration, permission catalogue or role bundle changed.
+- Code commits on `work`: `69933f59` (component fix), `79e410a0` (no-role-read override regression), `68488402` (protected-target no-role-read assertion).
+- Local verification pending. Next: run focused role/override tests, full Staff Management and responsive suites; then complete Account & Access responsive/permission matrix acceptance. `main` untouched; document upload deferred/excluded.
