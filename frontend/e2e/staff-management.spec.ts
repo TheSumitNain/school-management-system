@@ -3594,7 +3594,7 @@ test("staff attendance ignores duplicate individual and bulk submissions while r
   releaseIndividual?.();
   await expect(page.getByText("Staff attendance marked.")).toBeVisible();
 
-  await chooseStaffSelect(page, "Bulk attendance status", "Absent");
+  await page.getByRole("button", { name: "Bulk status Absent" }).click();
   await page.getByRole("button", { name: "Mark 1 unmarked staff", exact: true }).click();
   const confirmation = page.getByRole("dialog", { name: "Confirm bulk staff attendance" });
   const confirmButton = confirmation.locator("button.app-modal-confirm");
@@ -3807,7 +3807,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Staff attendance marked.")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("Bulk Attendance");
   await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
-  await chooseStaffSelect(page, "Bulk attendance status", "Absent");
+  await page.getByRole("button", { name: "Bulk status Absent" }).click();
   await page.getByRole("button", { name: "Mark 1 unmarked staff", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Confirm bulk staff attendance" })).toBeVisible();
   await page.getByRole("button", { name: "Mark 1 staff", exact: true }).click();
@@ -5778,7 +5778,7 @@ test("attendance read-only permission cannot mark, update or bulk-save records",
   await expect(page.getByLabel("Attendance status for Already Marked Teacher")).toBeDisabled();
   await expect(page.getByLabel("Remarks for Already Marked Teacher")).toBeDisabled();
   await expect(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
-  await expect(page.getByLabel("Bulk attendance status")).toBeDisabled();
+  for (const label of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `Bulk status ${label}` })).toBeDisabled();
   await expect(page.getByLabel("Bulk attendance remarks")).toBeDisabled();
   await expect(page.getByRole("button", { name: /Mark .* unmarked staff/ })).toBeDisabled();
   expect(writes).toEqual([]);
@@ -6389,7 +6389,7 @@ test("refreshing the daily attendance register discards unsaved drafts in favor 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   const status = page.getByLabel("Attendance status for Refresh Teacher");
   await expect(status).toHaveText("Present");
-  await chooseStaffSelect(page, "Attendance status for Refresh Teacher", "Late");
+  await chooseStaffStatus(page, "Refresh Teacher", "Late");
   await expect(page.getByRole("button", { name: "Update", exact: true })).toBeEnabled();
 
   serverStatus = "absent";
