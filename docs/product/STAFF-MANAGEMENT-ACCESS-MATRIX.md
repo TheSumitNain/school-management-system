@@ -620,3 +620,16 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - Verify/Reject controls remain gated exclusively by `staff.credentials.verify`; `users.update` alone is insufficient. Playwright coverage confirms controls are absent without the dedicated permission and visible/functional when it is present.
 - Credential-card action buttons (Verify, Reject, Edit, Confirm rejection, Cancel) now share consistent sizing and typography; E2E asserts equal button height, font metrics and vertical alignment for Verify/Reject/Edit.
 - User manually confirmed the qualification Add/Edit/Verify/Reject workflow; mobile/tablet modal was accepted and left unchanged. New styling/test commits on `work`: `88908673c499d5ec7d87e697e850b993dac770f1`, `115a6d9ac381d1c63b37895fe2f3e8e01f6f06f5`. Local automated verification pending.
+
+
+## 2026-11-29 — Qualifications & Experience acceptance closed
+
+**Disposition: COMPLETE for the currently approved scope (document upload excluded).** This supersedes earlier “authenticated local acceptance pending” notes for the credential-verification workflow.
+
+- User manually confirmed qualification/certification Add, Edit, Verify and Reject workflows. User accepted the mobile/tablet modal layout; it was intentionally preserved.
+- Automated permission coverage confirms Verify/Reject controls are absent when the actor has users.read + users.update but lacks staff.credentials.verify, and that the dedicated permission enables the audited workflow. A separate no-verification-permission account was not available for the user's manual session; the negative case is covered by Playwright.
+- User-reported local checks: design-token check + TypeScript typecheck PASS; production build PASS; Staff Management E2E 150/150 PASS (includes credential permission/decision tests and action-button alignment); responsive E2E 1/1 PASS; backend PostgreSQL Go tests PASS; go vet ./... PASS; migrations on both app and test DB PASS.
+- Transactional audit rollback, same-value preservation, factual-edit reset, same-school ownership and cross-school denial are covered by backend integration tests in the passing suite.
+- No document upload, download, delete or archive behaviour is included. Employment history remains self-reported. Retention/archive policy remains open.
+- This completion applies only to Staff Profile → Qualifications & Experience. It does not mean all Staff Management pages are complete.
+- Next page/workflow: Staff Profile → Account & Access. Reconcile role assignment, permission overrides, protected-account restrictions, live permission refresh, and responsive directory actions. Preserve existing policy; do not widen role grants.
