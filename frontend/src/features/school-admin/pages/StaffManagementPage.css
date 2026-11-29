@@ -431,3 +431,9 @@
 .staff-attendance-no-remark{color:var(--color-text-muted);font-size:11px}
 .staff-attendance-table .staff-attendance-icon-button{flex:0 0 30px;width:30px;min-width:30px;height:30px;min-height:30px;padding:0}
 @media(max-width:640px){.staff-attendance-daily-table{min-width:760px}.staff-attendance-inline-status{gap:4px}.staff-attendance-inline-choice{flex-basis:32px;width:32px;min-width:32px;height:32px;min-height:32px}}
+
+.staff-attendance-table .staff-attendance-inline-choice{flex:0 0 34px;width:34px;min-width:34px;height:34px;min-height:34px;padding:0;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted);font-size:12px;font-weight:750;line-height:1}
+.staff-attendance-table .staff-attendance-inline-choice[aria-pressed=true]{padding:0;border:2px solid var(--color-primary);background:var(--color-surface-muted);color:var(--color-primary)}
+.staff-attendance-table .staff-attendance-inline-choice:hover:not(:disabled){border-color:var(--color-focus);background:var(--color-surface);color:var(--color-text)}
+.staff-attendance-table .staff-attendance-inline-choice[aria-pressed=true]:hover:not(:disabled){border-color:var(--color-primary);background:var(--color-surface-muted);color:var(--color-primary)}
+@media(max-width:640px){.staff-attendance-table .staff-attendance-inline-choice{flex-basis:32px;width:32px;min-width:32px;height:32px;min-height:32px}}
