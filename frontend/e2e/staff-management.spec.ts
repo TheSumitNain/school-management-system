@@ -2955,7 +2955,7 @@ test("protected peer School Admin account is read-only for role and permission c
   )).toBe(false);
 });
 
-test("staff role assignment and removal require the delegated permission and explicit confirmation", async ({ page }) => {
+test("role assignment uses delegated permission and role removal requires explicit confirmation", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 514, school_id: 10, username: "teacher.role-admin", staff_type: "teaching",
     employee_code: "EMP-ROLE-ADMIN", full_name: "Role Admin", designation: "School Admin",
