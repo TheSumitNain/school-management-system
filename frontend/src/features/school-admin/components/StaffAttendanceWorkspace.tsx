@@ -310,7 +310,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       {daily.isSuccess && records.length === 0 && (search.trim() || statusFilter !== "all") && <p className="staff-attendance-message">No staff match these filters.</p>}
       {daily.isSuccess && records.length === 0 && !search.trim() && statusFilter === "all" && <p className="staff-attendance-message">No active staff profiles are available for this school.</p>}
       
-      {daily.isSuccess && visibleRecords.length > 0 && <div className="staff-attendance-table-wrap"><table className="staff-attendance-table">
+      {daily.isSuccess && visibleRecords.length > 0 && <div className="staff-attendance-table-wrap"><table className="staff-attendance-table staff-attendance-daily-table">
         <thead><tr><th>Employee</th><th>Attendance</th><th>Remarks (optional)</th><th>Action</th></tr></thead>
         <tbody>{visibleRecords.map(item => {
           const draft = draftFor(item);
