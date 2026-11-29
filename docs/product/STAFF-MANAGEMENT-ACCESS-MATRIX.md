@@ -667,3 +667,11 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - School Admin removed the Teacher system role from `test.rahul27`; the UI showed the role absent and **Role removed**. History & Activity recorded the successful **Role removed** event by `abcadmin` (09:54 IST).
 - School Admin reassigned Teacher; the role reappeared and the UI showed **Role assigned**. History & Activity recorded the successful **Role assigned** event by `abcadmin` (09:56 IST). The assignment path completed without a confirmation dialog; no dialog is required to claim the observed successful assignment.
 - Manual assignment/removal and corresponding audit records: **PASS**. This records observed behaviour only and does not change the permission matrix, delegation policy, or protected-role rules. Account & Access still requires final close-out review.
+
+
+### 2026-11-29 — role lifecycle Playwright confirmation
+
+- The role lifecycle Playwright test title now accurately states that assignment is direct while removal requires explicit confirmation.
+- User-run focused test after pulling `9b9226e8d787492a53fcd53699490c1e9ba5537a`: **1/1 PASS (14.2s)**.
+- Test-title-only change; production behavior and authorization policy are unchanged.
+- Account & Access remains open pending reconciliation of account enable/disable, password reset/credential sharing, effective-permission refresh and responsive acceptance.
