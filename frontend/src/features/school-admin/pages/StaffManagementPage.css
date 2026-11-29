@@ -550,3 +550,7 @@
  .staff-attendance-monthly-table .staff-attendance-monthly-day-heading,.staff-attendance-monthly-table .staff-attendance-monthly-day-cell{width:29px;min-width:29px}
  .staff-attendance-monthly-status{width:22px;height:22px;font-size:9px}
 }
+
+.staff-attendance-monthly-legend{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;color:var(--color-text-muted);font-size:10px;line-height:1.4}
+.staff-attendance-monthly-legend span{display:inline-flex;align-items:center;gap:5px}
+.staff-attendance-monthly-legend strong{display:inline-flex;min-width:22px;min-height:20px;align-items:center;justify-content:center;padding:2px 4px;border:1px solid var(--color-border);border-radius:5px;background:var(--color-surface-muted);color:var(--color-text);font-size:9px;font-weight:800}
