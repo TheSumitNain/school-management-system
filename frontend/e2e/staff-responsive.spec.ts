@@ -80,7 +80,7 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
   await expect(page.getByRole("link", { name: "Attendance", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Leave & Holidays", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Attendance", exact: true }).click();
-  await expect(page).toHaveURL(/\\/staff\\/attendance$/);
+  await expect(page).toHaveURL(/\/staff\/attendance$/);
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
 
   const widths = [320, 360, 390, 768, 1024, 1440];
