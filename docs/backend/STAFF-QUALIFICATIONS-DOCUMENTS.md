@@ -216,3 +216,12 @@ The product decision is to keep credential verification separate from ordinary p
 - The profile displays status, reviewer account ID and review time. It explicitly states that no supporting document has been uploaded or reviewed. Document upload/download remains deferred pending a private storage adapter and authorization design.
 - No hard-delete or archive endpoint is introduced; retention policy remains a separate decision.
 - Verification state is not complete until backend integration tests, Playwright, CI and authenticated local role/responsive acceptance all pass.
+
+
+## 2026-11-29 — Credential verification acceptance evidence
+
+- Qualifications & Experience credential-verification workflow is accepted for the current scope. User manually confirmed Add/Edit/Verify/Reject; mobile/tablet modal layout accepted.
+- Local automated results reported by user: full Staff Management Playwright 150/150 PASS, responsive suite 1/1 PASS, backend Go/PostgreSQL integration tests PASS, go vet ./... PASS, frontend typecheck/design-token check and production build PASS. Both app and test DB migrations completed successfully.
+- The missing-dedicated-permission case is automated: a user with users.update but without staff.credentials.verify sees no Verify/Reject controls. Manual session for this role was unavailable and is not claimed.
+- Existing backend integration tests cover same-school ownership, cross-school denial, transactional audit failure rollback, no-op decision preservation and factual-edit reset.
+- Document upload/download/storage, archive and hard-delete remain out of scope; no document is implied to have been reviewed.
