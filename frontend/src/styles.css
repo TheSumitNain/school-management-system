@@ -1488,6 +1488,8 @@ textarea[aria-invalid="true"]:focus,
 }
 .nav-subitem {
   display: block;
+  text-decoration: none;
+  cursor: pointer;
   width: 100%;
   min-width: 0;
   padding: 9px 10px;
