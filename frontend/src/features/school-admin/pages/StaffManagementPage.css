@@ -292,3 +292,13 @@
   .staff-history-pagination .staff-secondary-button{flex:1 1 auto}
   .staff-history-pagination>span{order:3;flex:1 0 100%;text-align:center}
 }
+
+
+/* Keep the staff profile workload refresh action aligned to the right. */
+.staff-workload-panel > .staff-workload-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.staff-workload-panel > .staff-workload-heading>div{flex:1 1 auto;min-width:0}
+.staff-workload-panel > .staff-workload-heading>.staff-secondary-button{flex:0 0 auto;margin-left:auto;white-space:nowrap}
+@media(max-width:560px){
+  .staff-workload-panel > .staff-workload-heading{gap:10px}
+  .staff-workload-panel > .staff-workload-heading>.staff-secondary-button{margin-left:auto}
+}
