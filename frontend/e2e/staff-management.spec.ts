@@ -2905,7 +2905,7 @@ test("staff account access keeps role assignments read-only without delegation p
 
 test("protected peer School Admin account is read-only for role and permission changes", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
-    id: 1, principal_id: 517, school_id: 10, username: "teacher.protected-admin",
+    id: 1, principal_id: 517, school_id: 10, username: "teacher.protected-admin", protected_school_admin: true,
     employee_code: "EMP-PROTECTED-ADMIN", full_name: "Protected Admin", designation: "School Admin",
     mobile_number: "9876543211", employment_status: "active", profile_complete: true,
     status: "active", must_change_password: false,
@@ -3108,6 +3108,11 @@ test("staff permission overrides require a delegated permission, reason and remo
     mobile_number: "9876543213", employment_status: "active", profile_complete: true,
     status: "active", must_change_password: false,
   }];
+  const requests: Array<{ method: string; path: string }> = [];
+  page.on("request", request => {
+    const url = new URL(request.url());
+    requests.push({ method: request.method(), path: url.pathname.replace(/^\/api/, "") });
+  });
   const overrides: Array<Record<string, unknown>> = [];
   let saveCalls = 0;
   let deleteCalls = 0;
@@ -3121,16 +3126,6 @@ test("staff permission overrides require a delegated permission, reason and remo
   await page.route("**/api/school/staff/515/audit-events**", async route => {
     auditReads += 1;
     await route.fulfill({ json: { events: [] } });
-  });
-  await page.route("**/api/school/roles", async route => {
-    await route.fulfill({ json: { roles: [
-      { id: 4, role_key: "teacher", name: "Teacher", is_system: true, created_at: "2026-01-01T00:00:00Z" },
-    ] } });
-  });
-  await page.route("**/api/school/staff/515/roles", async route => {
-    await route.fulfill({ json: { roles: [
-      { role_id: 4, role_key: "teacher", name: "Teacher", is_system: true, assigned_at: "2026-01-01T00:00:00Z" },
-    ] } });
   });
   await page.route("**/api/school/permissions", async route => {
     await route.fulfill({ json: { permissions: [
@@ -3183,6 +3178,7 @@ test("staff permission overrides require a delegated permission, reason and remo
   await expect(profile.getByText("Individual permission overrides", { exact: true })).toBeVisible();
   const firstOverrideReadCount = overrideReads;
   expect(firstOverrideReadCount).toBeGreaterThan(0);
+  expect(requests.some(item => item.method === "GET" && item.path === "/school/staff/515/roles")).toBe(false);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "View profile for teacher.override-admin" }).click();
   const reopenedProfile = page.getByRole("dialog", { name: "Override Admin" });
