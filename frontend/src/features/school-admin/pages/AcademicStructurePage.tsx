@@ -190,7 +190,6 @@ export function AcademicStructurePage({permissions,initialTab}:Props) {
     finally{setSaving(false);deactivationConfirmedRef.current=false;deactivationFingerprintRef.current="";}
   }
 
-  const titles:Record<Kind,string>={year:"Academic years",class:"Classes",section:"Sections",subject:"Subjects",curriculum:"Class curriculum",assignments:"Teacher assignments"};
   const currentRecord=action?.record as Year|SchoolClass|Section|Subject|undefined;
   function refreshEditDirty(overrides:Record<string,unknown>={}) {
     if(!currentRecord||!action){setFormDirty(true);return;}
