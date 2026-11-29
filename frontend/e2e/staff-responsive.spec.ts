@@ -69,17 +69,24 @@ test("Staff Management sidebar navigation remains usable without page overflow o
     await route.fulfill({ status: 404, json: { message: `No fixture for Staff responsive test: ${request.method()} ${path}` } });
   });
 
-  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await page.getByLabel("Username").fill("staff-responsive-admin");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
+  await page.setViewportSize({ width: 390, height: 900 });
+  const firstMobileMenu = page.getByRole("button", { name: "Open navigation" });
+  await firstMobileMenu.click();
+  await expect(firstMobileMenu).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Staff Management", exact: true }).click();
+  await expect(firstMobileMenu).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("link", { name: "Overview", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Daily register", exact: true }).click();
+  await expect(firstMobileMenu).toHaveAttribute("aria-expanded", "false");
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByRole("link", { name: "Overview", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Staff Directory", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Daily register", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Leave requests", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Daily register", exact: true }).click();
   await expect(page).toHaveURL(/\/staff\/attendance$/);
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
 
