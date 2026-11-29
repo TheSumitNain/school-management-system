@@ -35,7 +35,8 @@ import "./StaffManagementPage.css";
 
 type Action = "create" | "edit" | "reset" | "enable" | null;
 type StaffSection = "overview" | "directory" | "assignments" | "attendance" | "leave" | "substitutions" | "workloadReport" | "reports" | "idCards";
-type Props = { permissions: string[]; activeSection?: StaffSection };
+type StaffRouteSection = StaffSection | "attendanceMonthly" | "leaveTypes" | "leaveHolidays";
+type Props = { permissions: string[]; activeSection?: StaffRouteSection };
 
 function limitStaffRecordInput(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>, max: number): void {
   const limited = Array.from(event.currentTarget.value).slice(0, max).join("");
@@ -164,7 +165,8 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
   const disable = useDisableSchoolStaffMutation();
   const enable = useEnableSchoolStaffMutation();
   const reset = useResetSchoolStaffPasswordMutation();
-  const [activeTab, setActiveTab] = useState<StaffSection>(activeSection ?? initialTab);
+  const activeWorkspaceFromRoute: StaffSection | undefined = activeSection === "attendanceMonthly" ? "attendance" : activeSection === "leaveTypes" || activeSection === "leaveHolidays" ? "leave" : activeSection;
+  const [activeTab, setActiveTab] = useState<StaffSection>(activeWorkspaceFromRoute ?? initialTab);
   function selectStaffSection(section: StaffSection) {
     setActiveTab(section);
     window.dispatchEvent(new CustomEvent("sms:staff-section-change", { detail: section }));
@@ -185,18 +187,18 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
   useEffect(() => {
     if (!activeTabAllowed) setActiveTab(initialTab);
   }, [activeTabAllowed, initialTab]);
-  const activeSectionAllowed = activeSection === "overview" ? (canReadStaff || canCreate)
-    : activeSection === "directory" ? canReadStaff
-    : activeSection === "reports" ? canReadOperationalReports
-    : activeSection === "idCards" ? canReadStaff
-    : activeSection === "assignments" ? (permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read"))
-    : activeSection === "attendance" ? permissions.includes("staff.attendance.read")
-    : activeSection === "leave" ? hasLeaveWorkspace
-    : activeSection === "substitutions" ? hasSubstitutionWorkspace
-    : activeSection === "workloadReport" ? permissions.includes("timetable.read") : false;
+  const activeSectionAllowed = activeWorkspaceFromRoute === "overview" ? (canReadStaff || canCreate)
+    : activeWorkspaceFromRoute === "directory" ? canReadStaff
+    : activeWorkspaceFromRoute === "reports" ? canReadOperationalReports
+    : activeWorkspaceFromRoute === "idCards" ? canReadStaff
+    : activeWorkspaceFromRoute === "assignments" ? (permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read"))
+    : activeWorkspaceFromRoute === "attendance" ? permissions.includes("staff.attendance.read")
+    : activeWorkspaceFromRoute === "leave" ? hasLeaveWorkspace
+    : activeWorkspaceFromRoute === "substitutions" ? hasSubstitutionWorkspace
+    : activeWorkspaceFromRoute === "workloadReport" ? permissions.includes("timetable.read") : false;
   useEffect(() => {
-    if (activeSection && activeSectionAllowed && activeSection !== activeTab) setActiveTab(activeSection);
-  }, [activeSection, activeSectionAllowed, activeTab]);
+    if (activeWorkspaceFromRoute && activeSectionAllowed && activeWorkspaceFromRoute !== activeTab) setActiveTab(activeWorkspaceFromRoute);
+  }, [activeWorkspaceFromRoute, activeSectionAllowed, activeTab]);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const previousSearch = useRef(search);
@@ -823,8 +825,8 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
         {canReadStaff && summaryQuery.isError && <p className="staff-overview-error" role="alert">Staff summary could not be loaded. <button type="button" onClick={() => void summaryQuery.refetch()}>Retry</button></p>}
       </section>}
       {activeTab === "assignments" && <TeacherAssignmentsPage permissions={permissions}/>}
-      {activeTab === "attendance" && <StaffAttendanceWorkspace permissions={permissions}/>}
-      {activeTab === "leave" && <StaffLeaveWorkspace permissions={permissions} staff={staff} canReadStaff={canReadStaff}/>}
+      {activeTab === "attendance" && <StaffAttendanceWorkspace permissions={permissions} initialView={activeSection === "attendanceMonthly" ? "monthly" : "daily"}/>}
+      {activeTab === "leave" && <StaffLeaveWorkspace permissions={permissions} staff={staff} canReadStaff={canReadStaff} initialPane={activeSection === "leaveTypes" ? "types" : activeSection === "leaveHolidays" ? "holidays" : "requests"}/>}
       {activeTab === "substitutions" && <StaffSubstitutionWorkspace permissions={permissions} staff={staff}/>}
       {activeTab === "workloadReport" && <StaffWorkloadReportWorkspace permissions={permissions}/>}
       {activeTab === "reports" && canReadStaff && <section className="staff-reports-workspace">
