@@ -694,7 +694,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   }];
   const permissions = ["users.read", "users.create", "users.update", "staff.leave.read", "staff.leave.manage_types", "staff.leave.manage_requests", "staff.leave.decide", "staff.holidays.read", "staff.holidays.manage"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Leave & Holidays" })).toBeVisible();
   await expect(page.getByText("Leave Teacher")).toBeVisible();
@@ -704,10 +704,10 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(decision).toBeVisible();
   await decision.getByRole("button", { name: "Confirm approval" }).click();
   await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave types", exact: true }).click();
   await expect(page.getByText("Casual Leave")).toBeVisible();
 });
@@ -734,7 +734,7 @@ test("staff leave decisions refresh the employee audit history when the profile 
   const firstAuditReadCount = auditReads;
   await page.keyboard.press("Escape");
 
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await expect(page.getByText("Family commitment")).toBeVisible();
   await page.getByRole("button", { name: "Approve" }).click();
@@ -771,7 +771,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   const firstAuditReadCount = auditReads;
   await page.keyboard.press("Escape");
 
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await page.getByRole("button", { name: "Staff member", exact: true }).click();
   await page.getByRole("option", { name: /Leave Teacher/ }).click();
@@ -795,7 +795,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   const afterCreateAuditReadCount = auditReads;
   await page.keyboard.press("Escape");
 
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await createdRequest.getByRole("button", { name: "Cancel request" }).click();
   const confirmation = page.getByRole("dialog", { name: "Cancel leave request?" });
@@ -826,7 +826,7 @@ test("staff leave request filters send the selected status and staff scope", asy
   ];
   const permissions = ["users.read", "staff.leave.read"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
   const approvedRequest = page.waitForRequest(request => {
@@ -861,7 +861,7 @@ test("staff leave request date filters return only overlapping requests and can 
     employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
   }];
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"]);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
   const today = schoolDateValue();
@@ -911,7 +911,7 @@ test("staff leave date filter errors are field-specific and invalid ranges do no
     if (request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests")) requestCount += 1;
   });
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"]);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await expect.poll(() => requestCount).toBeGreaterThan(0);
   await page.waitForLoadState("networkidle");
@@ -945,9 +945,9 @@ test("staff leave types can be edited and safely deactivated", async ({ page }) 
   }];
   const permissions = ["users.read", "staff.leave.read", "staff.leave.manage_types"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave types", exact: true }).click();
 
   const typeRow = page.locator(".staff-leave-type-row").filter({ hasText: "Casual Leave" });
@@ -3555,7 +3555,7 @@ test("staff attendance shows the safe server reason when a bulk batch is rejecte
   if(request.method()==="POST"&&url.pathname.endsWith("/bulk")){await route.fulfill({status:409,json:{status:"error",message:"Attendance is already marked for this employee and date"}});return;}
   await route.fulfill({status:404,json:{message:"Unmocked staff attendance request"}});
  });
- await page.getByRole("link",{name:"Attendance",exact:true}).click();
+ await page.getByRole("button", { name: "Attendance",exact:true}).click();
    await page.getByRole("button",{name:"Daily register",exact:true}).click();
  await page.getByRole("button",{name:"Bulk status Present"}).click();
  await page.getByRole("button",{name:"Submit attendance for 1 staff",exact:true}).click();
@@ -3586,7 +3586,7 @@ test("staff attendance ignores duplicate bulk submissions while the batch is pen
   }
   await route.fulfill({status:404,json:{message:"Unmocked staff attendance request"}});
  });
- await page.getByRole("link",{name:"Attendance",exact:true}).click();
+ await page.getByRole("button", { name: "Attendance",exact:true}).click();
    await page.getByRole("button",{name:"Daily register",exact:true}).click();
  await page.getByRole("button",{name:"Bulk status Present"}).click();
  await page.getByRole("button",{name:"Submit attendance for 2 staff",exact:true}).click();
@@ -3618,7 +3618,7 @@ test("staff attendance bulk default can be overridden per employee and submits o
   if(request.method()==="POST"&&url.pathname.endsWith("/bulk")){const body=request.postDataJSON() as {entries:Array<{staff_principal_id:number;status:string}>};submittedEntries=body.entries;await route.fulfill({status:201,json:{created:body.entries.length}});return;}
   await route.fulfill({status:404,json:{message:"Unexpected attendance request"}});
  });
- await page.getByRole("link",{name:"Attendance",exact:true}).click();
+ await page.getByRole("button", { name: "Attendance",exact:true}).click();
    await page.getByRole("button",{name:"Daily register",exact:true}).click();
  await page.getByRole("button",{name:"Bulk status Present"}).click();
  const secondRow=page.getByRole("row").filter({hasText:"Mixed Teacher Two"});
@@ -3680,7 +3680,7 @@ test("staff attendance updates existing records, retries failed writes, and conf
     await route.fulfill({ status: 404, json: { message: "Unmocked staff attendance request" } });
   });
 
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   const row = page.getByRole("row").filter({ hasText: "Lifecycle Teacher" });
   await expect(row).toBeVisible();
@@ -3825,7 +3825,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
     }
     await route.fulfill({ status: 404, json: { message: "Unmocked staff attendance request" } });
   });
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
   // Search is substring-based, so use the unique designation to isolate this employee.
@@ -3861,7 +3861,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await chooseStaffSelect(page, "Filter staff attendance status", "Absent");
   await expect(page.getByText("Bulk Attendance Teacher")).toBeVisible();
   await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
   await expect(page.getByText("Attendance Teacher").first()).toBeVisible();
   await expect(page.getByText("View daily entries (3)")).toBeVisible();
@@ -3915,11 +3915,11 @@ test("leave decisions refresh approved-leave context when attendance is reopened
   await signInAndOpenStaff(page,staffRows,undefined,[
     "users.read","staff.attendance.read","staff.leave.read","staff.leave.decide",
   ]);
-  await page.getByRole("link",{name:"Attendance",exact:true}).click();
+  await page.getByRole("button", { name: "Attendance",exact:true}).click();
    await page.getByRole("button",{name:"Daily register",exact:true}).click();
   await expect.poll(()=>approvedContextReads).toBeGreaterThan(0);
   const initialReads=approvedContextReads;
-  await page.getByRole("link",{name:"Leave & Holidays",exact:true}).click();
+  await page.getByRole("button", { name: "Leave & Holidays",exact:true}).click();
    await page.getByRole("button",{name:"Leave requests",exact:true}).click();
   const requestRow=page.locator("article.staff-leave-request").filter({hasText:"Family commitment"});
   await requestRow.getByRole("button",{name:"Approve"}).click();
@@ -3927,7 +3927,7 @@ test("leave decisions refresh approved-leave context when attendance is reopened
   await decision.getByRole("button",{name:"Confirm approval"}).click();
   await expect(page.getByText("Leave request approved.")).toBeVisible();
   await expect(requestRow).toHaveCount(0);
-  await page.getByRole("link",{name:"Attendance",exact:true}).click();
+  await page.getByRole("button", { name: "Attendance",exact:true}).click();
    await page.getByRole("button",{name:"Daily register",exact:true}).click();
   await expect.poll(()=>approvedContextReads).toBeGreaterThan(initialReads);
 });
@@ -3947,7 +3947,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
       full_name: "Date Draft Teacher", designation: "Teacher", attendance_date: requestedDate, status: null, remarks: "",
     }] } });
   });
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   const status = page.getByRole("group", { name: "Attendance status for Date Draft Teacher" });
   await chooseStaffStatus(page, "Date Draft Teacher", "Late");
@@ -3985,7 +3985,7 @@ test("staff leave request field errors clear as each required field is corrected
   }];
   const permissions = ["users.read", "staff.leave.read", "staff.leave.manage_requests"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
   await page.getByRole("button", { name: "Submit leave request" }).click();
@@ -4060,7 +4060,7 @@ test("staff leave request submits a valid half-day application with its selected
     }
   });
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
   await page.getByRole("button", { name: "Staff member", exact: true }).click();
@@ -4121,7 +4121,7 @@ test("staff leave request suppresses duplicate submissions while the create requ
     } } });
   });
 
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await page.getByRole("button", { name: "Staff member", exact: true }).click();
   await page.getByRole("option", { name: /Double Submit Teacher/ }).click();
@@ -4157,7 +4157,7 @@ test("staff leave decisions suppress duplicate confirmation while the decision i
     await route.fulfill({ json: { message: "Decision saved" } });
   });
 
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await page.getByRole("button", { name: "Approve" }).click();
   const dialog = page.getByRole("dialog", { name: "Approve leave request" });
@@ -4189,7 +4189,7 @@ test("staff leave cancellation suppresses duplicate confirmation while cancellat
     await route.fulfill({ json: { message: "Request cancelled" } });
   });
 
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await page.getByRole("button", { name: "Cancel request" }).click();
   const dialog = page.getByRole("dialog", { name: "Cancel leave request?" });
@@ -4220,9 +4220,9 @@ test("staff leave type creation suppresses duplicate form submissions while savi
     } } });
   });
 
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave types", exact: true }).click();
   await page.getByPlaceholder("e.g. Casual Leave").fill("Study Leave");
   const form = page.locator("form.staff-leave-form").first();
@@ -4250,9 +4250,9 @@ test("school holiday creation suppresses duplicate form submissions while saving
     } } });
   });
 
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   await chooseDatePickerValue(page, "Holiday date", schoolDateValue());
   await page.getByLabel(/Holiday name/).fill("One-time School Event");
@@ -4274,7 +4274,7 @@ test("staff leave rejection requires a comment before the pending request can be
   }];
   const permissions = ["users.read", "staff.leave.read", "staff.leave.decide"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await expect(page.getByText("Family commitment")).toBeVisible();
 
@@ -4301,7 +4301,7 @@ test("staff leave cancellation requires explicit confirmation", async ({ page })
   }];
   const permissions = ["users.read", "staff.leave.read", "staff.leave.manage_requests"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await expect(page.getByText("Family commitment")).toBeVisible();
 
@@ -4332,9 +4332,9 @@ test("read-only holiday permission shows the calendar without edit or inactive c
     if (request.method() === "GET" && url.pathname.endsWith("/school/holidays")) holidayListURL = url;
   });
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
   expect(holidayListURL).toBeDefined();
@@ -4354,9 +4354,9 @@ test("school holiday deactivation and reactivation require explicit confirmation
   }];
   const permissions = ["users.read", "staff.holidays.manage"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
 
@@ -4399,18 +4399,18 @@ test("leave type save errors stay inside their own form when switching workspace
     await route.fallback();
   });
 
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave types", exact: true }).click();
   await page.getByLabel(/Leave type name/).fill("Casual Leave");
   await page.getByRole("button", { name: "Add leave type" }).click();
   await expect(page.getByRole("alert")).toHaveText("A leave type with this name already exists.");
 
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave types", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("A leave type with this name already exists.");
   await page.getByLabel(/Leave type name/).fill("Updated Casual Leave");
@@ -4434,9 +4434,9 @@ test("holiday save errors clear when the holiday details are corrected", async (
     await route.fallback();
   });
 
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   await page.getByRole("button", { name: "Save holiday" }).click();
   await expect(page.getByText("Select the holiday date.")).toBeVisible();
@@ -4486,7 +4486,7 @@ test("staff workload requests only the selected teacher timetable and explains u
     status: "active", must_change_password: false,
   }];
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "timetable.read"]);
-  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
   await page.getByRole("button", { name: "View profile for teacher.workload" }).click();
   const dialog = page.getByRole("dialog", { name: "Workload Teacher" });
   await dialog.getByRole("button", { name: "Workload & Timetable" }).click();
@@ -4522,7 +4522,7 @@ test("staff workload requests only the selected teacher timetable and explains u
   // The school-wide report is a separate permission-gated workspace, not part
   // of the individual employee profile dialog.
   await page.keyboard.press("Escape");
-  await page.getByRole("link", { name: "Workload Reports", exact: true }).click();
+  await page.getByRole("button", { name: "Workload Report", exact: true }).click();
   await expect(page.getByRole("heading", { name: "School-wide Workload Report" })).toBeVisible();
   await page.getByLabel("Search workload report staff").fill("Workload");
   await expect(page.getByText("Workload Teacher")).toBeVisible();
@@ -4747,7 +4747,7 @@ test("school-wide workload report shows scheduled periods without inferring avai
     },
   ];
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "timetable.read"]);
-  await page.getByRole("link", { name: "Workload Reports", exact: true }).click();
+  await page.getByRole("button", { name: "Workload Report", exact: true }).click();
   await expect(page.getByRole("heading", { name: "School-wide Workload Report" })).toBeVisible();
   const row = page.locator(".staff-workload-report-row").filter({ hasText: "Original Teacher" });
   await expect(row).toContainText("6");
@@ -5075,7 +5075,7 @@ test("staff directory CSV export is filtered, UTF-8 compatible and safe from spr
     },
   ];
   await signInAndOpenStaff(page, rows, undefined, ["users.read"]);
-  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
   await page.getByRole("button", { name: "Filter by staff type" }).click();
   await page.getByRole("option", { name: "Teaching", exact: true }).click();
   await page.getByLabel("Search staff by name, code, designation, mobile or username").fill("Teacher");
@@ -5106,7 +5106,7 @@ test("staff directory export refuses a changed total instead of downloading part
     must_change_password: false,
   }));
   await signInAndOpenStaff(page, rows, undefined, ["users.read"]);
-  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
   await expect(page.getByText("Directory Teacher 1", { exact: true })).toBeVisible();
   await page.route("**/api/school/staff?**", async route => {
     const url = new URL(route.request().url());
@@ -5134,7 +5134,7 @@ test("staff directory filters stay locked while the complete CSV is being prepar
     employment_status:"active",profile_complete:true,status:"active",must_change_password:false,
   }));
   await signInAndOpenStaff(page,rows,undefined,["users.read"]);
-  await page.getByRole("link",{name:"Staff Directory",exact:true}).click();
+  await page.getByRole("button", { name: "Staff Directory",exact:true}).click();
   await page.getByLabel("Filter by employment status").click();
   await page.getByRole("option",{name:"Active",exact:true}).click();
   await page.route("**/api/school/staff?**",async route=>{
@@ -5376,7 +5376,7 @@ test("holiday-only leave access does not expose write-only leave request data or
   });
   const permissions = ["users.read", "staff.leave.manage_requests", "staff.holidays.read"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
   const leaveWorkspace = page.locator(".staff-leave-workspace");
@@ -5399,7 +5399,7 @@ test("staff leave and holiday workspace remains usable without horizontal overfl
     "users.read", "staff.leave.read", "staff.leave.manage_requests",
     "staff.leave.decide", "staff.holidays.read",
   ]);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   const workspace = page.locator(".staff-leave-workspace");
   await expect(workspace.getByRole("heading", { name: "Leave & Holidays" })).toBeVisible();
@@ -5436,8 +5436,8 @@ test("attendance-only staff access does not request or expose the staff director
   });
 
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Overview", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Staff Directory", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Overview", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Staff Directory", exact: true })).toHaveCount(0);
   expect(staffListRequests).toEqual([]);
 });
 
@@ -5455,8 +5455,8 @@ test("leave-only staff access opens leave applications without requesting the st
   await expect(workspace.getByRole("heading", { name: "Leave & Holidays" })).toBeVisible();
   await expect(workspace.getByRole("heading", { name: "Applications" })).toBeVisible();
   await expect(workspace.getByText("Leave Teacher")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Overview", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Staff Directory", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Overview", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Staff Directory", exact: true })).toHaveCount(0);
   expect(staffListRequests).toEqual([]);
 });
 
@@ -5486,7 +5486,7 @@ test("leave request employee selector includes only active staff with explicitly
     { id: 4, principal_id: 584, school_id: 10, username: "leave.inactive", employee_code: "EMP-LEAVE-INACTIVE-01", full_name: "Inactive Complete Staff", designation: "Teacher", employment_status: "inactive", profile_complete: true, status: "active", must_change_password: false },
   ];
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"]);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
   const workspace = page.locator(".staff-leave-workspace");
@@ -5507,7 +5507,7 @@ test("leave request managers see an empty-state gate when no eligible staff exis
     { id: 2, principal_id: 586, school_id: 10, username: "leave.unknownonly", employee_code: "EMP-LEAVE-UNKNOWN-02", full_name: "Unknown Only Staff", designation: "Teacher", employment_status: "active", status: "active", must_change_password: false },
   ];
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"]);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await expect(page.locator(".staff-leave-workspace")).toBeVisible();
 
@@ -5546,7 +5546,7 @@ test("staff daily attendance search and status filters apply across the full ros
     const offset = Number(url.searchParams.get("offset") ?? 0);
     await route.fulfill({ json: { date: url.searchParams.get("date"), data: filtered.slice(offset, offset + limit), pagination: { limit, offset, total: filtered.length } } });
   });
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   await expect(page.getByText("Showing 1–50 of 121 staff matching filters")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("Attendance Staff 120");
@@ -5581,7 +5581,7 @@ test("staff attendance workspace remains usable on mobile, tablet and desktop", 
     const offset = Number(url.searchParams.get("offset") ?? 0);
     await route.fulfill({ json: { date: url.searchParams.get("date"), data: filtered.slice(offset, offset + limit), pagination: { limit, offset, total: filtered.length } } });
   });
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   const workspace = page.locator(".staff-attendance-panel");
   await expect(workspace.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
@@ -5628,10 +5628,10 @@ test("staff monthly attendance summary remains contained and readable across vie
     }];
     await route.fulfill({ json: { month: url.searchParams.get("month"), data: data.slice(offset, offset + limit), pagination: { limit, offset, total: data.length } } });
   });
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   const workspace = page.locator(".staff-attendance-panel");
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
   await expect(workspace.getByRole("cell", { name: "Monthly Responsive Teacher" })).toBeVisible();
   const tableWrap = workspace.locator(".staff-attendance-table-wrap");
@@ -5674,10 +5674,10 @@ test("staff attendance monthly summary does not request data for an invalid mont
     }];
     await route.fulfill({ json: { month: url.searchParams.get("month"), data: data.slice(offset, offset + limit), pagination: { limit, offset, total: data.length } } });
   });
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   const workspace = page.locator(".staff-attendance-panel");
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
   await expect(workspace.getByRole("cell", { name: "Invalid Month Teacher" })).toBeVisible();
   await expect.poll(() => monthlyRequests).toBe(1);
@@ -5718,9 +5718,9 @@ test("staff attendance monthly context uses correct dates for years below 100", 
     }
     await route.fulfill({ json: { data: [] } });
   });
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
   const month = page.getByLabel("Attendance month");
   await month.fill("0001-02");
@@ -5852,7 +5852,7 @@ test("attendance read-only permission cannot mark, update or bulk-save records",
       { id: 52, school_id: 10, staff_principal_id: 515, employee_code: "EMP-ATT-READ-02", full_name: "Already Marked Teacher", designation: "Teacher", attendance_date: date, status: "present" },
     ] } });
   });
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
   for (const status of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `${status} for Read Only Teacher` })).toBeDisabled();
@@ -5888,7 +5888,7 @@ test("staff-create-only access can start onboarding without loading or revealing
   await expect(page.getByText("Total staff")).toHaveCount(0);
   await expect(page.locator(".staff-overview-cards")).toHaveCount(0);
   await expect(page.locator(".staff-readiness-list")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Staff Directory", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Staff Directory", exact: true })).toHaveCount(0);
   expect(staffListRequests).toEqual([]);
 });
 
@@ -5908,7 +5908,7 @@ test("workload report explains missing current academic year without requesting 
     workloadRequests += 1;
     return route.fulfill({ json: { workloads: [] } });
   });
-  await page.getByRole("link", { name: "Workload Reports", exact: true }).click();
+  await page.getByRole("button", { name: "Workload Report", exact: true }).click();
   await expect(page.getByRole("heading", { name: "School-wide Workload Report" })).toBeVisible();
   await expect(page.locator(".staff-workload-report-empty")).toContainText("No current academic year is configured");
   await expect(page.locator(".staff-workload-report-summary")).toHaveCount(0);
@@ -6120,7 +6120,7 @@ test("staff leave requests use bounded pages and show the matching total", async
   }));
   await signInAndOpenStaff(page, staffRows, undefined,
     ["users.read", "staff.leave.read", "staff.leave.manage_requests"], undefined, requests);
-  await page.getByRole("link", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await expect(page.getByText("Leave request 1", { exact: true })).toBeVisible();
   await expect(page.getByText("Leave request 51", { exact: true })).toHaveCount(0);
@@ -6378,7 +6378,7 @@ test("staff attendance daily register remains fully paginated beyond 1,000 emplo
     });
   });
 
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   await expect(page.getByText("Showing 1–50 of 1001 staff matching filters")).toBeVisible();
   await page.getByRole("button", { name: "Next", exact: true }).click();
@@ -6428,9 +6428,9 @@ test("staff monthly attendance CSV export verifies every page for more than 1,00
     });
   });
 
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
   await expect(page.getByText("Showing 1–50 of 1001 staff")).toBeVisible();
   const month = await page.getByLabel("Attendance month").inputValue();
@@ -6473,7 +6473,7 @@ test("refreshing the daily attendance register discards unsaved drafts in favor 
     } });
   });
 
-  await page.getByRole("link", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   const status = page.getByRole("group", { name: "Attendance status for Refresh Teacher" });
   await expect(status.getByRole("button", { name: "Present for Refresh Teacher" })).toHaveAttribute("aria-pressed", "true");
@@ -6497,7 +6497,7 @@ test("staff directory shows a compact four-column list and an accessible View pr
     must_change_password: false, protected_school_admin: false,
   }];
   await signInAndOpenStaff(page, rows, undefined, ["users.read"]);
-  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
 
   const table = page.locator(".staff-directory-table");
   await expect(table.locator("thead th")).toHaveCount(4);
@@ -6540,7 +6540,7 @@ test("editing a directory employee fetches the complete profile before pre-filli
     protected_school_admin: false,
   }];
   await signInAndOpenStaff(page, rows);
-  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
   const row = page.locator(".staff-directory-table tbody tr").filter({ hasText: "Edit Detail Teacher" });
   const detailRequest = page.waitForRequest(request => request.method() === "GET" && new URL(request.url()).pathname.endsWith("/school/staff/992"));
   await row.getByRole("button", { name: "Edit employee profile for edit.detail.teacher" }).click();
@@ -6572,7 +6572,7 @@ test("staff profile detail errors show a retry action and recover without openin
     }
     await route.fulfill({ json: { staff: rows[0] } });
   });
-  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
   const row = page.locator(".staff-directory-table tbody tr").filter({ hasText: "Retry Detail Teacher" });
   await row.getByRole("button", { name: "View profile for retry.detail.teacher" }).click();
   const errorDialog = page.getByRole("dialog", { name: "Unable to load staff profile" });
@@ -6593,7 +6593,7 @@ test("adding qualifications, certifications and experience scrolls to and focuse
     status: "active", must_change_password: false,
   }];
   await signInAndOpenStaff(page, rows);
-  await page.getByRole("link", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
   const row = page.locator(".staff-directory-table tbody tr").filter({ hasText: "Record Focus Teacher" });
   await row.getByRole("button", { name: "View profile for teacher.record-focus" }).click();
 
