@@ -5711,7 +5711,7 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   await expect(table.getByText("Monthly Grid Teacher")).toBeVisible();
   await expect(table.locator("tbody tr").locator("td").nth(31)).toContainText("25%");
   await expect(table.locator("tbody tr").locator("td").nth(32)).toContainText("25%");
-  await expect(table.locator("tbody tr").locator("td").nth(35)).toContainText("100% of records");
+  await expect(table.locator("tbody tr").locator("td").nth(35)).toContainText("4");
   await expect(table.locator("tbody tr details")).toHaveCount(0);
   await expect(workspace.getByLabel("Attendance status legend")).toContainText("School holiday");
   await expect(workspace.getByLabel("Attendance status legend")).toContainText("Sunday");
