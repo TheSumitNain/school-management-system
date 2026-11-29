@@ -3277,3 +3277,12 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - No backend source or migration changed after the previously user-reported PostgreSQL-backed `go test -count=1 -p 1 ./...` and `go vet ./...` PASS at `1fd84fad`; commit comparison from that baseline to `2b279d1d` contains only documentation, frontend component and E2E test changes. Existing backend verification remains valid for this batch.
 - GitHub status/workflow lookup for `2b279d1d` returned no status checks or PR-triggered workflow runs; CI is not newly confirmed.
 - Account & Access is NOT closed yet. Remaining: final authenticated School Admin acceptance of the account/role/override flows and close-out review. Do not mark 100% or move to another Staff Profile page until acceptance is recorded. `main` untouched; document upload deferred/excluded.
+
+
+## 2026-11-29 — Account & Access manual override lifecycle verified
+
+- User authenticated as School Admin and confirmed the Platform Admin delegation prerequisite. The test delegated only `attendance.mark` for individual user overrides; the custom-role delegation checkbox remained unchecked.
+- Created an ALLOW override for `test.rahul27` with a required reason. The UI displayed the override and success toast; History & Activity recorded **Individual permission override saved**, actor `abcadmin`, outcome Successful (09:43 IST).
+- Removed the override through the confirmation dialog. The UI showed no configured individual overrides and the removal success message; History & Activity recorded **Individual permission override removed**, actor `abcadmin`, outcome Successful (09:52 IST).
+- Individual override create/remove UI and both corresponding audit-history events: **manual acceptance PASS**.
+- Account & Access is still open: this evidence closes the individual override lifecycle test only. Keep role assignment/removal and remaining acceptance/close-out review distinct; do not mark the entire page 100% yet. No code changed in this manual test. `main` remains untouched; document upload remains deferred/excluded.
