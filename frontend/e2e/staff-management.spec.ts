@@ -5688,10 +5688,11 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
       { id: 2, date: `${month}-02`, status: "absent" },
       { id: 3, date: `${month}-03`, status: "late" },
       { id: 4, date: `${month}-04`, status: "half_day" },
+      { id: 5, date: `${month}-05`, status: "present" },
     ];
     await route.fulfill({ json: { month, data: [{
       staff_principal_id: 533, employee_code: "EMP-MONTH-GRID", full_name: "Monthly Grid Teacher",
-      designation: "Teacher", present_days: 1, absent_days: 1, late_days: 1, half_days: 1, records,
+      designation: "Teacher", present_days: 2, absent_days: 1, late_days: 1, half_days: 1, records,
     }], pagination: { limit: 50, offset: 0, total: 1 } } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
@@ -5700,8 +5701,8 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   const table = workspace.locator(".staff-attendance-monthly-table");
   await expect(table).toBeVisible();
   await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "30");
-  await expect(table.locator("thead tr").nth(1).getByRole("columnheader")).toHaveCount(35);
-  for (const [day, status] of [[1, "P"], [2, "A"], [3, "L"], [4, "HP"]] as const) {
+  await expect(table.locator("thead tr").nth(1).locator("th")).toHaveCount(36);
+  for (const [day, status] of [[1, "P"], [2, "A"], [3, "L"], [4, "HD"], [5, "E"]] as const) {
     const cell = table.locator("tbody tr").locator("td").nth(day);
     await expect(cell.locator(".staff-attendance-monthly-status")).toHaveText(status);
   }
@@ -5709,16 +5710,19 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   await expect(table.locator("tbody tr").locator("td").nth(8).locator(".staff-attendance-monthly-status")).toHaveText("S");
   await expect(table.locator("tbody tr").locator("td").nth(9).locator(".staff-attendance-monthly-status")).toHaveText("—");
   await expect(table.getByText("Monthly Grid Teacher")).toBeVisible();
-  await expect(table.locator("tbody tr").locator("td").nth(31)).toContainText("25%");
-  await expect(table.locator("tbody tr").locator("td").nth(32)).toContainText("25%");
-  await expect(table.locator("tbody tr").locator("td").nth(35)).toContainText("4");
+  await expect(table.locator("tbody tr").locator("td").nth(31)).toContainText("20%");
+  await expect(table.locator("tbody tr").locator("td").nth(32)).toContainText("20%");
+  await expect(table.locator("tbody tr").locator("td").nth(35)).toContainText("1");
+  await expect(table.locator("tbody tr").locator("td").nth(36)).toContainText("5");
   await expect(table.locator("tbody tr details")).toHaveCount(0);
+  await expect(workspace.getByLabel("Attendance status legend")).toContainText("Half day");
+  await expect(workspace.getByLabel("Attendance status legend")).toContainText("Exceptional attendance");
   await expect(workspace.getByLabel("Attendance status legend")).toContainText("School holiday");
   await expect(workspace.getByLabel("Attendance status legend")).toContainText("Sunday");
 
   await workspace.getByLabel("Attendance month").fill("2026-02");
   await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "28");
-  await expect(table.locator("thead tr").nth(1).getByRole("columnheader")).toHaveCount(33);
+  await expect(table.locator("thead tr").nth(1).locator("th")).toHaveCount(34);
 });
 
 test("staff attendance monthly summary does not request data for an invalid month", async ({ page }) => {
