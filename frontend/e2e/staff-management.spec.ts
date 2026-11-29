@@ -402,7 +402,7 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
   await page.getByLabel("Username").fill("staff-e2e-admin");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.locator("button.nav-item").filter({ hasText: /^(Staff|My Workload)$/ }).click();
+  await page.locator("button.nav-item").filter({ hasText: /^(Staff Management|My Workload)$/ }).click();
 }
 
 test("teacher-only timetable access opens a personal My Workload workspace", async ({ page }) => {
