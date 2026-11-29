@@ -1770,3 +1770,11 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - The same School Admin then reassigned Teacher. The role appeared again in Access roles; the UI displayed **Role assigned**; History & Activity recorded **Role assigned**, actor `abcadmin`, outcome Successful (09:56 IST).
 - The assignment flow completed directly without a confirmation dialog; the successful UI result and audit event were observed. Removal used and passed its confirmation dialog.
 - Manual acceptance: Teacher role removal + reassignment and both audit-history entries **PASS**. Combined with the previously recorded individual override create/remove acceptance, role and override lifecycle manual checks are now covered. Account & Access remains open for final source/edge-case reconciliation and page close-out; do not mark 100% until that review is complete. No code changed in this manual test. `main` untouched; document upload remains deferred and excluded.
+
+
+### 2026-11-29 — role lifecycle E2E confirmation
+
+- Renamed the role lifecycle Playwright test to accurately describe the implemented UX: role assignment is direct after selecting a role; role removal requires explicit confirmation. The old test title incorrectly implied confirmation for both actions.
+- User pulled commit `9b9226e8d787492a53fcd53699490c1e9ba5537a` and ran the focused test: **1/1 PASS (14.2s)**.
+- This is a test-name-only change; no production code or permission behaviour changed.
+- Role/override manual acceptance remains PASS. Account & Access is still under final scope reconciliation; review account enable/disable, password reset/credential sharing, effective-permission refresh and responsive gates before deciding page closure.
