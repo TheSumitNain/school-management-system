@@ -7,7 +7,7 @@ import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { Select } from "../../../shared/components/Select";
 import {
   deleteStaffPermissionOverride, getSchoolPermissionDelegations, getSchoolPermissions,
-  getStaffPermissionOverrides, getStaffRoleAssignments, setStaffPermissionOverride, type StaffRecord,
+  getStaffPermissionOverrides, setStaffPermissionOverride, type StaffRecord,
 } from "../api";
 
 type Props = { staff: StaffRecord };
@@ -31,11 +31,6 @@ export function StaffPermissionOverrides({ staff }: Props) {
     queryFn: ({ signal }) => getSchoolPermissionDelegations(signal),
     staleTime: 30_000,
   });
-  const targetRolesQuery = useQuery({
-    queryKey: ["school-admin", "staff-roles", staff.principal_id],
-    queryFn: ({ signal }) => getStaffRoleAssignments(staff.principal_id, signal),
-    staleTime: 15_000,
-  });
   const overridesQuery = useQuery({
     queryKey: ["school-admin", "staff-overrides", staff.principal_id],
     queryFn: ({ signal }) => getStaffPermissionOverrides(staff.principal_id, signal),
@@ -47,7 +42,7 @@ export function StaffPermissionOverrides({ staff }: Props) {
     return (permissionsQuery.data?.permissions ?? []).filter(item => item.is_delegable && delegated.has(item.permission_key));
   }, [permissionsQuery.data?.permissions, activeDelegations]);
   const overrides = overridesQuery.data?.overrides ?? [];
-  const protectedSchoolAdmin = (targetRolesQuery.data?.roles ?? []).some(item => item.role_key === "school_admin");
+  const protectedSchoolAdmin = staff.protected_school_admin;
   const selectedDelegation = activeDelegations.find(item => item.permission_key === permissionKey && item.can_override_users);
   const save = useMutation({
     mutationFn: () => setStaffPermissionOverride(staff.principal_id, {
@@ -76,8 +71,8 @@ export function StaffPermissionOverrides({ staff }: Props) {
     },
   });
   const busy = save.isPending || remove.isPending;
-  const loading = permissionsQuery.isPending || delegationsQuery.isPending || targetRolesQuery.isPending || overridesQuery.isPending;
-  const error = permissionsQuery.error ?? delegationsQuery.error ?? targetRolesQuery.error ?? overridesQuery.error;
+  const loading = permissionsQuery.isPending || delegationsQuery.isPending || overridesQuery.isPending;
+  const error = permissionsQuery.error ?? delegationsQuery.error ?? overridesQuery.error;
   function submitOverride(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (protectedSchoolAdmin) { setFieldErrors({}); setOverrideToRemove(null); return; } if (busy || saveInFlight.current) return; const errors:Record<string,string>={}; if(!permissionKey||!selectedDelegation)errors.permissionKey="Choose a permission delegated for individual overrides."; if(!reason.trim())errors.reason="Explain why this permission exception is needed."; setFieldErrors(errors); if(Object.keys(errors).length)return;
     const existing = overrides.find(item => item.permission_key === permissionKey);
     const normalizedReason = reason.trim();
@@ -94,7 +89,7 @@ export function StaffPermissionOverrides({ staff }: Props) {
       <div className="staff-override-title"><LockKeyhole size={16}/><div><b>Individual permission overrides</b><small>Exceptions to this staff member's assigned roles</small></div></div>
       {loading ? <p className="staff-override-message">Loading permissions…</p>
         : error ? <div className="staff-override-message error-text">{error instanceof Error ? error.message : "Unable to load permission settings."}
-          <button type="button" onClick={() => { void permissionsQuery.refetch(); void delegationsQuery.refetch(); void targetRolesQuery.refetch(); void overridesQuery.refetch(); }}>Retry</button>
+          <button type="button" onClick={() => { void permissionsQuery.refetch(); void delegationsQuery.refetch(); void overridesQuery.refetch(); }}>Retry</button>
         </div>
         : <>
           {overrides.length ? <ul className="staff-override-list">{overrides.map(item => <li key={item.id}>
