@@ -251,20 +251,23 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
       return;
     }
     if (path === "/school/timetable/workload-report" && method === "GET") {
-      const workloads = staffRows.map((item) => ({
-        teacher_principal_id: item.principal_id,
-        teacher_name: item.full_name ?? item.username,
-        employee_code: item.employee_code ?? "EMP",
-        designation: item.principal_id === 501 ? '   =HYPERLINK("x")' : item.designation ?? "Teacher",
-        employment_status: item.employment_status ?? "active",
-        login_status: item.status ?? "active",
-        day_of_week: item.principal_id === 501 ? 1 : 0,
-        scheduled_periods: item.principal_id === 501 ? 4 : 0,
-        distinct_sections: item.principal_id === 501 ? 2 : 0,
-        distinct_subjects: item.principal_id === 501 ? 2 : 0,
-        first_period: item.principal_id === 501 ? 1 : null,
-        last_period: item.principal_id === 501 ? 4 : null,
-      }));
+      const workloads = staffRows.flatMap((item) => {
+        const base = {
+          teacher_principal_id: item.principal_id,
+          teacher_name: item.full_name ?? item.username,
+          employee_code: item.employee_code ?? "EMP",
+          designation: item.principal_id === 501 ? '   =HYPERLINK("x")' : item.designation ?? "Teacher",
+          employment_status: item.employment_status ?? "active",
+          login_status: item.status ?? "active",
+        };
+        if (item.principal_id !== 501) {
+          return [{ ...base, day_of_week: 0, scheduled_periods: 0, distinct_sections: 0, distinct_subjects: 0, first_period: null, last_period: null }];
+        }
+        return [
+          { ...base, day_of_week: 1, scheduled_periods: 4, distinct_sections: 2, distinct_subjects: 2, first_period: 1, last_period: 4 },
+          { ...base, day_of_week: 3, scheduled_periods: 2, distinct_sections: 1, distinct_subjects: 1, first_period: 2, last_period: 3 },
+        ];
+      });
       await route.fulfill({ json: { workloads } });
       return;
     }
@@ -4665,11 +4668,12 @@ test("school-wide workload report shows scheduled periods without inferring avai
   await page.getByRole("button", { name: "Workload Report" }).click();
   await expect(page.getByRole("heading", { name: "School-wide Workload Report" })).toBeVisible();
   const row = page.locator(".staff-workload-report-row").filter({ hasText: "Original Teacher" });
-  await expect(row).toContainText("4");
+  await expect(row).toContainText("6");
   await expect(row).toContainText("Monday (4)");
   await row.locator("summary").click();
   await expect(row).toContainText("Sections");
   await expect(row).toContainText("Subjects");
+  await expect(row).toContainText("Wednesday");
   await expect(page.getByText(/does not infer working days, free-period availability or workload limits/)).toBeVisible();
   await expect(page.getByText("Inactive Teacher")).toBeVisible();
   await expect(page.getByText("Non-teaching Staff")).toBeVisible();
@@ -4688,6 +4692,9 @@ test("school-wide workload report shows scheduled periods without inferring avai
   const csv = await readFile(downloadPath!, "utf8");
   expect(csv.startsWith("\uFEFF")).toBe(true);
   expect(csv).toContain("Original Teacher");
+  expect(csv).toContain("Monday");
+  expect(csv).toContain("Wednesday");
+  expect(csv).toContain(",6,Monday (4),");
   expect(csv).toContain("Non-teaching Staff");
   expect(csv).not.toContain("Inactive Teacher");
   expect(csv).not.toContain("Unclassified Employee");
