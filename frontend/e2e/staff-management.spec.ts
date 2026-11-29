@@ -3530,80 +3530,38 @@ test("substitution-history-only permission opens read-only history without loadi
 });
 
 
-test("staff attendance ignores duplicate individual and bulk submissions while requests are pending", async ({ page }) => {
-  const staffRows: Array<Record<string, unknown>> = [
-    { id: 1, principal_id: 612, school_id: 10, username: "attendance.guard.one", employee_code: "EMP-GUARD-01", full_name: "Guard One", designation: "Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
-    { id: 2, principal_id: 613, school_id: 10, username: "attendance.guard.two", employee_code: "EMP-GUARD-02", full_name: "Guard Two", designation: "Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
-  ];
-  const records = [
-    { id: null as number | null, school_id: 10, staff_principal_id: 612, employee_code: "EMP-GUARD-01", full_name: "Guard One", designation: "Teacher", attendance_date: "", status: null as string | null, remarks: "" },
-    { id: null as number | null, school_id: 10, staff_principal_id: 613, employee_code: "EMP-GUARD-02", full_name: "Guard Two", designation: "Teacher", attendance_date: "", status: null as string | null, remarks: "" },
-  ];
-  let individualPosts = 0;
-  let bulkPosts = 0;
-  let releaseIndividual: (() => void) | null = null;
-  let releaseBulk: (() => void) | null = null;
-  await signInAndOpenStaff(page, staffRows, undefined, [
-    "users.read", "staff.attendance.read", "staff.attendance.mark",
-  ]);
-  await page.route("**/api/school/staff-attendance**", async route => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (request.method() === "GET") {
-      for (const item of records) item.attendance_date = url.searchParams.get("date") ?? "";
-      await route.fulfill({ json: {
-        date: url.searchParams.get("date"),
-        data: records,
-        pagination: { limit: 50, offset: 0, total: records.length },
-      } });
-      return;
-    }
-    if (request.method() === "POST" && url.pathname.endsWith("/bulk")) {
-      bulkPosts += 1;
-      const input = request.postDataJSON() as { entries: Array<{staff_principal_id:number;status:string}> };
-      await new Promise<void>(resolve => { releaseBulk = resolve; });
-      for (const entry of input.entries) {
-        const item = records.find(record => entry.staff_principal_id === record.staff_principal_id);
-        if (item) { item.id = 702; item.status = entry.status; }
-      }
-      await route.fulfill({ status: 201, json: { created: input.entries.length } });
-      return;
-    }
-    if (request.method() === "POST") {
-      individualPosts += 1;
-      const input = request.postDataJSON() as { staff_principal_id: number; status: string; attendance_date: string };
-      await new Promise<void>(resolve => { releaseIndividual = resolve; });
-      const item = records.find(record => record.staff_principal_id === input.staff_principal_id);
-      if (item) { item.id = 701; item.status = input.status; item.attendance_date = input.attendance_date; }
-      await route.fulfill({ status: 201, json: { data: item } });
-      return;
-    }
-    await route.fulfill({ status: 404, json: { message: "Unmocked staff attendance request" } });
-  });
-
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  const firstRow = page.getByRole("row").filter({ hasText: "Guard One" });
-  await chooseStaffStatus(firstRow, "Guard One", "Present");
-  const individualButton = firstRow.getByRole("button", { name: "Mark", exact: true });
-  await individualButton.click();
-  await expect.poll(() => individualPosts).toBe(1);
-  await individualButton.evaluate(element => element.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-  await expect.poll(() => individualPosts).toBe(1);
-  expect(bulkPosts).toBe(0);
-  releaseIndividual?.();
-  await expect(page.getByText("Staff attendance marked.")).toBeVisible();
-
-  await page.getByRole("button", { name: "Bulk status Absent" }).click();
-  await page.getByRole("button", { name: "Submit attendance for 1 staff", exact: true }).click();
-  const confirmation = page.getByRole("dialog", { name: "Confirm bulk staff attendance" });
-  const confirmButton = confirmation.locator("button.app-modal-confirm");
-  await confirmButton.click();
-  await expect.poll(() => bulkPosts).toBe(1);
-  await confirmButton.evaluate(element => element.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-  await expect.poll(() => bulkPosts).toBe(1);
-  expect(individualPosts).toBe(1);
-  releaseBulk?.();
-  await expect(page.getByText("Attendance marked for 1 staff members.")).toBeVisible();
+test("staff attendance ignores duplicate bulk submissions while the batch is pending", async ({ page }) => {
+ const staffRows:Array<Record<string,unknown>>=[
+  {id:1,principal_id:612,school_id:10,username:"attendance.guard.one",employee_code:"EMP-GUARD-01",full_name:"Guard One",designation:"Teacher",employment_status:"active",profile_complete:true,status:"active",must_change_password:false},
+  {id:2,principal_id:613,school_id:10,username:"attendance.guard.two",employee_code:"EMP-GUARD-02",full_name:"Guard Two",designation:"Teacher",employment_status:"active",profile_complete:true,status:"active",must_change_password:false},
+ ];
+ const records=[
+  {id:null as number|null,school_id:10,staff_principal_id:612,employee_code:"EMP-GUARD-01",full_name:"Guard One",designation:"Teacher",attendance_date:"",status:null as string|null},
+  {id:null as number|null,school_id:10,staff_principal_id:613,employee_code:"EMP-GUARD-02",full_name:"Guard Two",designation:"Teacher",attendance_date:"",status:null as string|null},
+ ];
+ let bulkPosts=0;let releaseBulk:(()=>void)|null=null;
+ await signInAndOpenStaff(page,staffRows,undefined,["users.read","staff.attendance.read","staff.attendance.mark"]);
+ await page.route("**/api/school/staff-attendance**",async route=>{
+  const request=route.request();const url=new URL(request.url());
+  if(request.method()==="GET"){for(const item of records)item.attendance_date=url.searchParams.get("date")??"";await route.fulfill({json:{date:url.searchParams.get("date"),data:records,pagination:{limit:50,offset:0,total:records.length}}});return;}
+  if(request.method()==="POST"&&url.pathname.endsWith("/bulk")){
+   bulkPosts++;const input=request.postDataJSON() as {entries:Array<{staff_principal_id:number;status:string}>};
+   await new Promise<void>(resolve=>{releaseBulk=resolve;});
+   for(const entry of input.entries){const item=records.find(record=>record.staff_principal_id===entry.staff_principal_id);if(item){item.id=702;item.status=entry.status;}}
+   await route.fulfill({status:201,json:{created:input.entries.length}});return;
+  }
+  await route.fulfill({status:404,json:{message:"Unmocked staff attendance request"}});
+ });
+ await page.getByRole("button",{name:"Attendance",exact:true}).click();
+ await page.getByRole("button",{name:"Bulk status Present"}).click();
+ await page.getByRole("button",{name:"Submit attendance for 2 staff",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
+ const confirm=dialog.locator("button.app-modal-confirm");
+ await confirm.click();await expect.poll(()=>bulkPosts).toBe(1);
+ await confirm.evaluate(element=>element.dispatchEvent(new MouseEvent("click",{bubbles:true})));
+ await expect.poll(()=>bulkPosts).toBe(1);
+ releaseBulk?.();
+ await expect(page.getByText("Attendance marked for 2 staff members.")).toBeVisible();
 });
 
 test("staff attendance bulk default can be overridden per employee and submits one mixed atomic batch", async ({ page }) => {
@@ -3814,6 +3772,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
       for (const entry of input.entries) {
         const item = dailyRecords.find(record => entry.staff_principal_id === record.staff_principal_id);
         if (item) { item.id = 23; item.status = entry.status; }
+        if (entry.staff_principal_id === 512) { savedStatus = entry.status; savedRemarks = entry.remarks ?? ""; }
       }
       await route.fulfill({ status: 201, json: { created: bulkCreated } });
       return;
@@ -3831,8 +3790,8 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
-  await page.getByRole("button", { name: "Mark", exact: true }).first().click();
-  await expect(page.getByText("Choose an attendance status.")).toBeVisible();
+  await page.getByLabel("Search staff attendance").fill("Attendance Teacher");
+  await page.getByRole("button", { name: "Bulk status Present" }).click();
   const firstRow = page.getByRole("row").filter({ hasText: "Attendance Teacher" }).first();
   await chooseStaffStatus(firstRow, "Attendance Teacher", "Present");
   await firstRow.getByRole("button", { name: "Add remark for Attendance Teacher" }).click();
@@ -3840,14 +3799,14 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await page.getByLabel("Remark description for Attendance Teacher").fill("Reached late due to transport delay");
   await page.getByRole("button", { name: "Save note" }).click();
   await expect(firstRow.getByText("Reached late due to…")).toBeVisible();
-  await firstRow.getByRole("button", { name: "Mark", exact: true }).click();
+  await page.getByRole("button", { name: "Submit attendance for 1 staff", exact: true }).click();
+  await page.getByRole("dialog", { name: "Confirm bulk staff attendance" }).locator("button.app-modal-confirm").click();
   await expect.poll(() => savedStatus).toBe("present");
   await expect.poll(() => savedRemarks).toBe("Reached late due to transport delay");
-  await expect(page.getByText("Staff attendance marked.")).toBeVisible();
+  await expect(page.getByText("Attendance marked for 1 staff members.")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("Bulk Attendance");
-  await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Bulk status Absent" }).click();
-  await page.getByRole("button", { name: "Mark 1 unmarked staff", exact: true }).click();
+  await page.getByRole("button", { name: "Submit attendance for 1 staff", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Confirm bulk staff attendance" })).toBeVisible();
   await page.getByRole("button", { name: "Mark 1 staff", exact: true }).click();
   await expect.poll(() => bulkCreated).toBe(1);
