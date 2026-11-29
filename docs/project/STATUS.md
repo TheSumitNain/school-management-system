@@ -3353,3 +3353,10 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Regression coverage confirms the individual override panel works without `roles.read` and protected peer School Admin remains read-only. No backend or migration changes in this batch.
 - `git status --short` was empty; HEAD `9024db6b` at end of local run.
 - Account & Access is not yet signed off: final permission-matrix reconciliation and manual responsive review remain. `main` untouched; document upload deferred/excluded.
+
+
+## 2026-11-29 — Account & Access route and onboarding cross-check
+
+- Source audit cross-checked frontend capability gates with API route permissions: `users.read`, `users.create`, `users.disable`, `users.update`, `roles.read`, `roles.assign`, and `permissions.override` are consistently applied for their respective operations.
+- Teaching onboarding transaction checks effective `roles.assign` before creating account/profile/default Teacher role; non-teaching onboarding receives no default Teacher role. No additional code mismatch found in this review.
+- Automated responsive tests pass; manual narrow-screen visual review is still required before Account & Access page sign-off.
