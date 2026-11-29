@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Pencil, MessageSquareText } from "lucide-react";
+import { RefreshCw, MessageSquareText } from "lucide-react";
 import { notifyToast } from "../../../shared/notifications";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { Select } from "../../../shared/components/Select";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
+import { Modal } from "../../../shared/components/Modal";
 import { schoolDateValue } from "../../../shared/date/schoolDate";
 import {
   getDailyStaffAttendance, getMonthlyStaffAttendance, getAllMonthlyStaffAttendance, markStaffAttendance, markStaffAttendanceBulk, updateStaffAttendance,
@@ -60,8 +61,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const [bulkRemarks, setBulkRemarks] = useState("");
   const [bulkAttempted, setBulkAttempted] = useState(false);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
-  const [statusPickerFor, setStatusPickerFor] = useState<number | null>(null);
   const [remarkEditorFor, setRemarkEditorFor] = useState<number | null>(null);
+  const [remarkModalValue, setRemarkModalValue] = useState("");
   const attendanceWriteInFlight = useRef(false);
   const canRead = permissions.includes("staff.attendance.read");
   const daily = useQuery({
@@ -246,8 +247,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const changeDraft = (id: number, patch: Partial<Draft>, item: StaffAttendanceRecord) => {
     setDrafts(current => ({ ...current, [`${date}:${id}`]: { ...draftFor(item), ...patch } }));
   };
-  const save = (item: StaffAttendanceRecord) => {
-    const draft = draftFor(item);
+  const save = (item: StaffAttendanceRecord, overrideDraft?: Draft) => {
+    const draft = overrideDraft ?? draftFor(item);
     if (!draft.status) {
       changeDraft(item.staff_principal_id, { attempted: true }, item);
       return;
@@ -258,6 +259,15 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     }
     submit(item, draft);
   };
+  const openRemarkEditor = (item: StaffAttendanceRecord) => { setRemarkEditorFor(item.staff_principal_id); setRemarkModalValue(draftFor(item).remarks); };
+  const closeRemarkEditor = () => setRemarkEditorFor(null);
+  const saveRemarkEditor = (item: StaffAttendanceRecord) => {
+    const nextDraft = { ...draftFor(item), remarks: remarkModalValue, attempted: false };
+    changeDraft(item.staff_principal_id, { remarks: remarkModalValue, attempted: false }, item);
+    closeRemarkEditor();
+    if (item.id && nextDraft.status) save(item, nextDraft);
+  };
+  const shortRemark = (value: string) => { const words = value.trim().split(/\\s+/).filter(Boolean); return words.length > 4 ? `${words.slice(0, 4).join(" ")}…` : words.join(" "); };
   const submit = (item: StaffAttendanceRecord, draft: Draft) => {
     if (!draft.status || attendanceWriteInFlight.current) return;
     attendanceWriteInFlight.current = true;
@@ -301,7 +311,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       {daily.isSuccess && records.length === 0 && !search.trim() && statusFilter === "all" && <p className="staff-attendance-message">No active staff profiles are available for this school.</p>}
       
       {daily.isSuccess && visibleRecords.length > 0 && <div className="staff-attendance-table-wrap"><table className="staff-attendance-table">
-        <thead><tr><th>Employee</th><th>Attendance</th><th>Remarks</th><th>Action</th></tr></thead>
+        <thead><tr><th>Employee</th><th>Attendance</th><th>Remarks (optional)</th><th>Action</th></tr></thead>
         <tbody>{visibleRecords.map(item => {
           const draft = draftFor(item);
           const busy = mark.isPending || update.isPending;
@@ -313,21 +323,25 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
               {item.id && (approvedLeaveByStaff.has(item.staff_principal_id) || schoolHolidayNames.length > 0) && <small className="staff-attendance-context-warning">Existing attendance mark conflicts with calendar context — review manually.</small>}
             </td>
             <td>
-              <div className="staff-attendance-status-cell">
-                <div className="staff-attendance-current-status" role="group" aria-label={`Attendance status for ${item.full_name}`}>
-                  {draft.status ? <span className={`staff-attendance-status-pill status-${draft.status}`}><strong>{statusShort(draft.status)}</strong><span>{statusLong(draft.status)}</span></span> : <span className="staff-attendance-unmarked">Not marked</span>}
-                </div>
-                <button type="button" className="staff-attendance-icon-button" aria-label={`Change attendance status for ${item.full_name}`} title="Change attendance status" disabled={!allowed || busy} onClick={() => setStatusPickerFor(statusPickerFor === item.staff_principal_id ? null : item.staff_principal_id)}><Pencil size={15}/></button>
+              <div className="staff-attendance-inline-status" role="group" aria-label={`Attendance status for ${item.full_name}`}>
+                {statuses.map(status => <button key={status.value} type="button" className="staff-attendance-inline-choice" aria-label={`${status.label} for ${item.full_name}`} aria-pressed={draft.status === status.value} disabled={!allowed || busy} onClick={() => changeDraft(item.staff_principal_id, { status: status.value, attempted: false }, item)}><strong>{statusShort(status.value)}</strong></button>)}
               </div>
-              {statusPickerFor === item.staff_principal_id && <div className="staff-attendance-status-options staff-attendance-row-options" role="group" aria-label={`Choose attendance status for ${item.full_name}`}>{statuses.map(status => <button key={status.value} type="button" className="staff-attendance-status-choice" aria-label={`Set ${status.label} for ${item.full_name}`} aria-pressed={draft.status === status.value} onClick={() => { changeDraft(item.staff_principal_id, { status: status.value, attempted: false }, item); setStatusPickerFor(null); }}><strong>{statusShort(status.value)}</strong><small>{status.label}</small></button>)}</div>}
               {draft.attempted && !draft.status && <small id={`staff-attendance-status-error-${item.staff_principal_id}`} className="staff-attendance-field-error">Choose an attendance status.</small>}
             </td>
             <td>
               <div className="staff-attendance-remark-cell">
-                {draft.remarks.trim() ? <span className="staff-attendance-remark-preview" title={draft.remarks}>{draft.remarks}</span> : <span className="staff-attendance-no-remark">No remark</span>}
-                <button type="button" className="staff-attendance-icon-button" aria-label={`${draft.remarks.trim() ? "Edit" : "Add"} remark for ${item.full_name}`} title={draft.remarks.trim() ? "Edit remark" : "Add remark"} disabled={!allowed || busy} onClick={() => setRemarkEditorFor(remarkEditorFor === item.staff_principal_id ? null : item.staff_principal_id)}><MessageSquareText size={15}/></button>
+                {draft.remarks.trim() ? <span className="staff-attendance-remark-preview" title={draft.remarks}>{shortRemark(draft.remarks)}</span> : <span className="staff-attendance-no-remark">—</span>}
+                <button type="button" className="staff-attendance-icon-button" aria-label={`${draft.remarks.trim() ? "Edit" : "Add"} remark for ${item.full_name}`} title={draft.remarks.trim() ? "Edit remark" : "Add remark"} disabled={!allowed || busy} onClick={() => openRemarkEditor(item)}><MessageSquareText size={15}/></button>
               </div>
-              {remarkEditorFor === item.staff_principal_id && <div className="staff-attendance-remark-editor"><textarea aria-label={`Remarks for ${item.full_name}`} maxLength={500} rows={2} value={draft.remarks} disabled={!allowed || busy} onChange={event => changeDraft(item.staff_principal_id, { remarks: event.target.value }, item)} placeholder="Optional context (max 500 characters)"/><small>Optional · up to 500 characters</small></div>}
+              <Modal open={remarkEditorFor === item.staff_principal_id} title={draft.remarks.trim() ? "Edit attendance remark" : "Add attendance remark"} description={`Optional note for ${item.full_name} on ${date}. Maximum 500 characters.`} onClose={closeRemarkEditor}>
+                <form onSubmit={event => { event.preventDefault(); saveRemarkEditor(item); }}>
+                  <label>Remark description
+                    <textarea aria-label={`Remark description for ${item.full_name}`} maxLength={500} rows={5} value={remarkModalValue} onChange={event => setRemarkModalValue(event.target.value)} placeholder="Add context for this attendance record (optional)"/>
+                    <small>{remarkModalValue.length}/500 characters. The table shows a short preview; the full note remains available here.</small>
+                  </label>
+                  <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={closeRemarkEditor}>Cancel</button><button type="submit" className="primary">{item.id ? "Save remark" : "Save note"}</button></div>
+                </form>
+              </Modal>
             </td>
             <td><button type="button" className="staff-attendance-save" disabled={!allowed || busy || unchanged} onClick={() => save(item)}>{item.id ? "Update" : "Mark"}</button>{!allowed && <small className="staff-attendance-field-error">No permission</small>}</td>
           </tr>;
