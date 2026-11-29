@@ -67,7 +67,7 @@ func (s *StaffAttendanceService) Mark(ctx context.Context, actor, school, staff 
     if s == nil || s.repository == nil || actor <= 0 || school <= 0 || staff <= 0 || day.Year() < 1 { return nil, ErrInvalidStaffAttendance }
     status = strings.TrimSpace(status)
     if status != "present" && status != "absent" && status != "late" && status != "half_day" { return nil, ErrInvalidStaffAttendance }
-    if remarks != nil && len([]rune(strings.TrimSpace(*remarks))) > 500 { return nil, ErrInvalidStaffAttendance }
+    if remarks != nil && len([]rune(strings.TrimSpace(*remarks))) > 500 { return nil, repository.ErrStaffAttendanceRemarkTooLong }
     return s.repository.Mark(ctx, actor, school, staff, day, status, remarks)
 }
 
@@ -75,7 +75,7 @@ func (s *StaffAttendanceService) Update(ctx context.Context, actor, school, reco
     if s == nil || s.repository == nil || actor <= 0 || school <= 0 || record <= 0 { return nil, ErrInvalidStaffAttendance }
     status = strings.TrimSpace(status)
     if status != "present" && status != "absent" && status != "late" && status != "half_day" { return nil, ErrInvalidStaffAttendance }
-    if remarks != nil && len([]rune(strings.TrimSpace(*remarks))) > 500 { return nil, ErrInvalidStaffAttendance }
+    if remarks != nil && len([]rune(strings.TrimSpace(*remarks))) > 500 { return nil, repository.ErrStaffAttendanceRemarkTooLong }
     return s.repository.Update(ctx, actor, school, record, status, remarks)
 }
 
@@ -88,7 +88,7 @@ func (s *StaffAttendanceService) MarkBulk(ctx context.Context, actor, school int
         return 0, ErrInvalidStaffAttendance
     }
     if remarks != nil && len([]rune(strings.TrimSpace(*remarks))) > 500 {
-        return 0, ErrInvalidStaffAttendance
+        return 0, repository.ErrStaffAttendanceRemarkTooLong
     }
     seen := make(map[int64]struct{}, len(staffIDs))
     for _, staffID := range staffIDs {
