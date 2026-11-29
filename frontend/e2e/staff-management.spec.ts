@@ -3672,7 +3672,8 @@ test("staff attendance updates existing records, retries failed writes, and conf
   releaseSameDay?.();
   await expect(page.getByText("Staff attendance updated.")).toBeVisible();
   const statusSelect = row.getByLabel("Attendance status for Lifecycle Teacher");
-  await expect(statusSelect).toBeEnabled(); // Mutation settlement waits for query invalidation before releasing the shared write lock.
+  await expect(statusSelect).toContainText("Absent");
+  await expect(row.getByRole("button", { name: "Change attendance status for Lifecycle Teacher" })).toBeEnabled(); // Mutation settlement waits for query invalidation before releasing the shared write lock.
 
   // Move to a past date, then verify the explicit correction confirmation and duplicate guard.
   await page.getByLabel("Staff attendance date").click();
