@@ -1762,3 +1762,11 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - School Admin created an ALLOW override for `test.rahul27` with a required reason. UI showed the saved override and success feedback; History & Activity recorded **Individual permission override saved** by `abcadmin` with Successful outcome.
 - User then removed the same override through the confirmation dialog. The row disappeared, the UI showed **Permission override removed**, and History & Activity recorded **Individual permission override removed** by `abcadmin` with Successful outcome.
 - Manual create → audit → remove → audit workflow: **PASS**. This verifies the individual override lifecycle only; it does not by itself close the full Account & Access page. Role assignment/removal acceptance and final page close-out review remain separate gates. Existing local frontend results remain 150/150 Staff Management E2E and 1/1 responsive E2E PASS; no new code or CI claim is made by this manual test.
+
+
+## 2026-11-29 — Account & Access manual role lifecycle verified
+
+- Authenticated School Admin manually removed the Teacher system role from `test.rahul27`. The Access roles panel showed no additional roles; the UI displayed **Role removed**; History & Activity recorded **Role removed**, actor `abcadmin`, outcome Successful (09:54 IST).
+- The same School Admin then reassigned Teacher. The role appeared again in Access roles; the UI displayed **Role assigned**; History & Activity recorded **Role assigned**, actor `abcadmin`, outcome Successful (09:56 IST).
+- The assignment flow completed directly without a confirmation dialog; the successful UI result and audit event were observed. Removal used and passed its confirmation dialog.
+- Manual acceptance: Teacher role removal + reassignment and both audit-history entries **PASS**. Combined with the previously recorded individual override create/remove acceptance, role and override lifecycle manual checks are now covered. Account & Access remains open for final source/edge-case reconciliation and page close-out; do not mark 100% until that review is complete. No code changed in this manual test. `main` untouched; document upload remains deferred and excluded.
