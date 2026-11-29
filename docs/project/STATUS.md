@@ -3257,3 +3257,14 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Audit rollback, school isolation, factual-edit reset and no-op preservation are included in the passing backend test coverage. Verify/reject audit and UI display are included in the passing frontend suite.
 - Current branch remains work; main untouched. Local working tree was clean after pulling commit 1fd84fad and restoring the reviewed package-lock ordering.
 - Next page: Staff Profile → Account & Access. Start with code + permission matrix reconciliation; cover roles, individual overrides, protected School Admin targets, self-escalation, live permission refresh and mobile/tablet/desktop directory access controls. Do not widen existing permission policy without explicit product approval.
+
+
+## 2026-11-29 — Account & Access batch 1 implementation pending verification
+
+- Qualifications & Experience is closed for approved scope (see acceptance entry above); document upload remains deferred.
+- Began next page: Staff Profile → Account & Access. Reviewed frontend role assignment/override panels, API routes, backend role repository and PostgreSQL integration tests.
+- Backend review confirms role assignment/revocation checks active same-school School Admin + roles.assign, blocks self-target and reserved School Admin mutation, and requires active Teaching profile/login for Teacher role. Individual overrides require permissions.override, exact active override delegation, same-school active staff target and required reason; self-target and protected School Admin target are blocked.
+- Existing integration tests cover transactional audit rollback for role/override changes, protected peer admin, self-escalation, cross-school denial, exact delegation revocation and audit history. Existing Playwright covers role/override permission gating, protected admin, confirm flows, delegation-required form and reopen/refetch.
+- Fixed one no-op UX gap: identical override re-save (same permission, effect, trimmed reason and delegation ID) now emits “No changes to save.” and skips POST/audit duplication. Added E2E regression asserting no extra POST.
+- Code commit 4578b5cb16e79893b6c9a6c534c7d3adb425de39; E2E commit 833fccd1e5080b9ae29a8502464b1e91c292fd50. Local verification and CI pending. Account & Access remains open.
+- `main` untouched; continue on `work` only. No role bundle/delegation policy was widened.
