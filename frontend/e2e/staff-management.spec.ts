@@ -3199,6 +3199,17 @@ test("staff permission overrides require a delegated permission, reason and remo
     delegation_id: 31,
   });
 
+  // Re-saving the exact same effect, reason and active delegation is a no-op.
+  await reopenedProfile.getByLabel("Reason (required)").fill("Temporary roster access restriction");
+  const noChangeToast = page.evaluate(() => new Promise<{ kind: string; message: string }>(resolve => {
+    window.addEventListener("sms:toast", event => {
+      resolve((event as CustomEvent<{ kind: string; message: string }>).detail);
+    }, { once: true });
+  }));
+  await reopenedProfile.getByRole("button", { name: "Save override" }).click();
+  expect(await noChangeToast).toEqual({ kind: "info", message: "No changes to save." });
+  expect(saveCalls).toBe(1);
+
   await profile.getByRole("button", { name: "Remove students.read_basic override" }).click();
   const cancelRemoval = page.getByRole("dialog", { name: "Remove permission override?" });
   await cancelRemoval.getByRole("button", { name: "Cancel" }).click();
