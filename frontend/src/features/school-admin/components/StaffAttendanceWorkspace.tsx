@@ -149,13 +149,13 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   };
   const mark = useMutation({
     mutationFn: markStaffAttendance,
-    onSuccess: async input => { setPendingCorrection(null); clearDraftsFor([`${date}:${input.staff_principal_id}`]); notifyToast("success", "Staff attendance marked."); await invalidate(); },
+    onSuccess: async (_result, input) => { setPendingCorrection(null); clearDraftsFor([`${date}:${input.staff_principal_id}`]); notifyToast("success", "Staff attendance marked."); await invalidate(); },
     onError: () => notifyToast("error", "Attendance could not be marked. Check permissions or whether it was already recorded."),
     onSettled: () => { attendanceWriteInFlight.current = false; },
   });
   const update = useMutation({
     mutationFn: (input: { id: number; status: Status; remarks?: string }) => updateStaffAttendance(input.id, { status: input.status, remarks: input.remarks }),
-    onSuccess: async input => { setPendingCorrection(null); const record = records.find(item => item.id === input.id); if (record) clearDraftsFor([`${date}:${record.staff_principal_id}`]); notifyToast("success", "Staff attendance updated."); await invalidate(); },
+    onSuccess: async (_result, input) => { setPendingCorrection(null); const record = records.find(item => item.id === input.id); if (record) clearDraftsFor([`${date}:${record.staff_principal_id}`]); notifyToast("success", "Staff attendance updated."); await invalidate(); },
     onError: () => notifyToast("error", "Attendance could not be updated. Check the correction permission."),
     onSettled: () => { attendanceWriteInFlight.current = false; },
   });
