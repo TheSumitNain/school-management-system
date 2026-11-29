@@ -3671,7 +3671,7 @@ test("staff attendance updates existing records, retries failed writes, and conf
   releaseSameDay?.();
   await expect(page.getByText("Staff attendance updated.")).toBeVisible();
   const statusSelect = row.getByRole("group", { name: "Attendance status for Lifecycle Teacher" });
-  await expect(statusSelect).toContainText("Absent");
+  await expect(row.getByRole("button", { name: "Absent for Lifecycle Teacher" })).toHaveAttribute("aria-pressed", "true");
   await expect(row.getByRole("button", { name: "Absent for Lifecycle Teacher" })).toBeEnabled(); // Mutation settlement waits for query invalidation before releasing the shared write lock.
 
   // Move to a past date, then verify the explicit correction confirmation and duplicate guard.
@@ -3808,7 +3808,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByRole("dialog", { name: "Add attendance remark" })).toBeVisible();
   await page.getByLabel("Remark description for Attendance Teacher").fill("Reached late due to transport delay");
   await page.getByRole("button", { name: "Save note" }).click();
-  await expect(firstRow.getByText("Reached late due to…")).toBeVisible();
+  await expect(firstRow.getByText("Reached late due to transport…")).toBeVisible();
   await firstRow.getByRole("button", { name: "Mark", exact: true }).click();
   await expect.poll(() => savedStatus).toBe("present");
   await expect.poll(() => savedRemarks).toBe("Reached late due to transport delay");
@@ -3908,7 +3908,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
     }] } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  const status = page.getByLabel("Attendance status for Date Draft Teacher");
+  const status = page.getByRole("group", { name: "Attendance status for Date Draft Teacher" });
   await chooseStaffStatus(page, "Date Draft Teacher", "Late");
   const selectedDate = schoolDateValue();
   const [year, month, day] = selectedDate.split("-").map(Number);
@@ -3923,7 +3923,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
     await calendar.getByRole("button", { name: "Previous month" }).click();
   }
   await calendar.getByRole("button", { name: previousLabel }).click();
-  await expect(page.getByRole("group", { name: "Attendance status for Date Draft Teacher" })).toContainText("Not marked");
+  await expect(status).toContainText("Not marked");
   await page.getByLabel("Staff attendance date").click();
   const returnCalendar = page.getByRole("dialog", { name: "Choose staff attendance date" });
   if (previousDate.getMonth() !== month - 1 || previousDate.getFullYear() !== year) {
@@ -3932,7 +3932,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   const selectedDateLabel = new Date(year, month - 1, day, 12)
     .toLocaleDateString("en-US", calendarDateOptions);
   await returnCalendar.getByRole("button", { name: selectedDateLabel }).click();
-  await expect(page.getByLabel("Attendance status for Date Draft Teacher")).toContainText("Late");
+  await expect(status.getByRole("button", { name: "Late for Date Draft Teacher" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("staff leave request field errors clear as each required field is corrected", async ({ page }) => {
@@ -6395,14 +6395,14 @@ test("refreshing the daily attendance register discards unsaved drafts in favor 
   });
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  const status = page.getByLabel("Attendance status for Refresh Teacher");
-  await expect(status).toContainText("Present");
+  const status = page.getByRole("group", { name: "Attendance status for Refresh Teacher" });
+  await expect(status.getByRole("button", { name: "Present for Refresh Teacher" })).toHaveAttribute("aria-pressed", "true");
   await chooseStaffStatus(page, "Refresh Teacher", "Late");
   await expect(page.getByRole("button", { name: "Update", exact: true })).toBeEnabled();
 
   serverStatus = "absent";
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect(status).toContainText("Absent");
+  await expect(status.getByRole("button", { name: "Absent for Refresh Teacher" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
 });
 
