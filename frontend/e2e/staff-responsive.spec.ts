@@ -78,7 +78,7 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
   const firstMobileMenu = page.getByRole("button", { name: "Open navigation" });
   await firstMobileMenu.click();
   await expect(firstMobileMenu).toHaveAttribute("aria-expanded", "true");
-  await page.getByRole("button", { name: "Staff", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Staff", exact: true }).click();
   await expect(firstMobileMenu).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".staff-workspace-tabs")).toBeVisible();
 
