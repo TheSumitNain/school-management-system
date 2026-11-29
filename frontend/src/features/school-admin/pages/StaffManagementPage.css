@@ -405,3 +405,10 @@
 .staff-attendance-bulk-remarks input{min-height:42px}
 @media(max-width:1050px){.staff-attendance-bulk{grid-template-columns:repeat(2,minmax(0,1fr))}.staff-attendance-bulk>div:last-child{grid-column:1/-1}}
 @media(max-width:640px){.staff-attendance-bulk{grid-template-columns:minmax(0,1fr)}.staff-attendance-bulk>div:last-child{grid-column:auto}.staff-attendance-status-options{gap:6px}.staff-attendance-status-choice{flex:1 1 58px}}
+
+/* Ensure the shared table/bulk button defaults never override attendance chips or icon buttons. */
+.staff-attendance-bulk .staff-attendance-status-choice{min-height:44px;padding:5px 9px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface);color:var(--color-text-muted);font-size:inherit;font-weight:inherit}
+.staff-attendance-bulk .staff-attendance-status-choice[aria-pressed=true]{padding:4px 8px;border:2px solid var(--color-primary);background:var(--color-surface);color:var(--color-primary)}
+.staff-attendance-table .staff-attendance-icon-button{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-secondary);font-weight:400}
+.staff-attendance-table .staff-attendance-status-choice{min-height:40px;padding:5px 8px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface);color:var(--color-text-muted);font-size:inherit;font-weight:inherit}
+.staff-attendance-table .staff-attendance-status-choice[aria-pressed=true]{padding:4px 7px;border:2px solid var(--color-primary);background:var(--color-surface);color:var(--color-primary)}
