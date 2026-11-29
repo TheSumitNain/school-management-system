@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import "./StaffPermissionOverrides.css";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LockKeyhole, Trash2 } from "lucide-react";
+import { notifyToast } from "../../../shared/notifications";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { Select } from "../../../shared/components/Select";
 import {
@@ -77,7 +78,16 @@ export function StaffPermissionOverrides({ staff }: Props) {
   const busy = save.isPending || remove.isPending;
   const loading = permissionsQuery.isPending || delegationsQuery.isPending || targetRolesQuery.isPending || overridesQuery.isPending;
   const error = permissionsQuery.error ?? delegationsQuery.error ?? targetRolesQuery.error ?? overridesQuery.error;
-  function submitOverride(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (protectedSchoolAdmin) { setFieldErrors({}); setOverrideToRemove(null); return; } if (busy || saveInFlight.current) return; const errors:Record<string,string>={}; if(!permissionKey||!selectedDelegation)errors.permissionKey="Choose a permission delegated for individual overrides."; if(!reason.trim())errors.reason="Explain why this permission exception is needed."; setFieldErrors(errors); if(Object.keys(errors).length)return;setFeedback("");saveInFlight.current=true;save.mutate(); }
+  function submitOverride(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (protectedSchoolAdmin) { setFieldErrors({}); setOverrideToRemove(null); return; } if (busy || saveInFlight.current) return; const errors:Record<string,string>={}; if(!permissionKey||!selectedDelegation)errors.permissionKey="Choose a permission delegated for individual overrides."; if(!reason.trim())errors.reason="Explain why this permission exception is needed."; setFieldErrors(errors); if(Object.keys(errors).length)return;
+    const existing = overrides.find(item => item.permission_key === permissionKey);
+    const normalizedReason = reason.trim();
+    if (existing && existing.effect === effect && existing.reason === normalizedReason &&
+        existing.delegation_id === selectedDelegation.id) {
+      setFeedback("No changes to save.");
+      notifyToast("info", "No changes to save.");
+      return;
+    }
+    setFeedback("");saveInFlight.current=true;save.mutate(); }
 
   return (
     <section className="staff-override-panel" aria-label={`Permission overrides for ${staff.username}`}>
