@@ -3294,3 +3294,11 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - School Admin reassigned Teacher: Access roles showed the Teacher system role, UI confirmed **Role assigned**, and History & Activity recorded **Role assigned** by `abcadmin`, Successful (09:56 IST). Assignment completed directly without a confirmation dialog; removal used its confirmation dialog.
 - Manual role removal/reassignment plus both audit events: **PASS**. Individual permission override create/remove and both audit events were already manually accepted (09:43/09:52 IST; see Account & Access entry above).
 - Account & Access remains open for final source/edge-case reconciliation and page close-out. Do not mark the page 100% or move to the next Staff Profile page until that review is complete. No code changed in this manual test. `work` only; `main` untouched; document upload remains deferred/excluded.
+
+
+### 2026-11-29 — role lifecycle Playwright confirmation
+
+- Renamed the existing role lifecycle E2E test so its title matches the implemented interaction: assignment is direct; removal requires a confirmation dialog.
+- User pulled `9b9226e8d787492a53fcd53699490c1e9ba5537a` and ran the focused test successfully: **1/1 PASS (14.2s)**.
+- The change is test-title-only; no production code, backend code, migration or permission policy changed.
+- Account & Access remains open for final review of the broader account lifecycle scope (enable/disable, password reset/credential sharing), effective-permission refresh and responsive acceptance. Do not mark 100% until those items are reconciled.
