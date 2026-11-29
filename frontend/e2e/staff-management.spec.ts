@@ -3735,6 +3735,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
     await route.fulfill({json:{data:allApproved.slice((page-1)*pageSize,page*pageSize),pagination:{page,page_size:pageSize,total:allApproved.length}}});
   });
   let savedStatus = "";
+  let savedRemarks = "";
   let bulkCreated = 0;
   let monthlyTotal = 101;
   const dailyRecords = [
@@ -3787,8 +3788,9 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
       return;
     }
     if (request.method() === "POST") {
-      const input = request.postDataJSON() as { staff_principal_id: number; status: string; attendance_date: string };
+      const input = request.postDataJSON() as { staff_principal_id: number; status: string; attendance_date: string; remarks?: string };
       savedStatus = input.status;
+      savedRemarks = input.remarks ?? "";
       const item = dailyRecords.find(record => record.staff_principal_id === input.staff_principal_id);
       if (item) { item.id = 22; item.status = input.status; item.attendance_date = input.attendance_date; }
       await route.fulfill({ status: 201, json: { data: { ...item, id: 22 } } });
@@ -3802,8 +3804,11 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Choose an attendance status.")).toBeVisible();
   const firstRow = page.getByRole("row").filter({ hasText: "Attendance Teacher" }).first();
   await chooseStaffStatus(firstRow, "Attendance Teacher", "Present");
+  await firstRow.getByRole("button", { name: "Add remark for Attendance Teacher" }).click();
+  await firstRow.getByLabel("Remarks for Attendance Teacher").fill("Reached late due to transport delay");
   await firstRow.getByRole("button", { name: "Mark", exact: true }).click();
   await expect.poll(() => savedStatus).toBe("present");
+  await expect.poll(() => savedRemarks).toBe("Reached late due to transport delay");
   await expect(page.getByText("Staff attendance marked.")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("Bulk Attendance");
   await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
@@ -5772,11 +5777,11 @@ test("attendance read-only permission cannot mark, update or bulk-save records",
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
-  await expect(page.getByLabel("Attendance status for Read Only Teacher")).toBeDisabled();
-  await expect(page.getByLabel("Remarks for Read Only Teacher")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Change attendance status for Read Only Teacher" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Add remark for Read Only Teacher" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Mark", exact: true }).last()).toBeDisabled();
-  await expect(page.getByLabel("Attendance status for Already Marked Teacher")).toBeDisabled();
-  await expect(page.getByLabel("Remarks for Already Marked Teacher")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Change attendance status for Already Marked Teacher" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Add remark for Already Marked Teacher" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
   for (const label of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `Bulk status ${label}` })).toBeDisabled();
   await expect(page.getByLabel("Bulk attendance remarks")).toBeDisabled();
