@@ -123,7 +123,7 @@ export default function App(){
  },[]);
  const nav=useMemo(()=>{
   const hasStaffManagementAccess = user?.permissions.some(permission =>
-   ["users.read","users.create","staff.attendance.read","staff.leave.read","staff.holidays.read","staff.holidays.manage","staff.substitutions.read","teacher_assignments.read","class_incharge_assignments.read","timetable.read"].includes(permission)
+   ["users.read","users.create","staff.attendance.read","staff.leave.read","staff.holidays.read","staff.holidays.manage","staff.substitutions.read","teacher_assignments.read","class_incharge_assignments.read"].includes(permission)
   ) ?? false;
   const staffPageLabel = hasStaffManagementAccess ? "Staff" : "My Workload";
   const staffPageIcon = hasStaffManagementAccess ? Users : CalendarClock;
