@@ -3791,6 +3791,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("Attendance Teacher");
+  await expect(page.getByText("Bulk Attendance Teacher")).toHaveCount(0);
   await page.getByRole("button", { name: "Bulk status Present" }).click();
   const firstRow = page.getByRole("row").filter({ hasText: "Attendance Teacher" }).first();
   await chooseStaffStatus(firstRow, "Attendance Teacher", "Present");
@@ -3799,12 +3800,12 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await page.getByLabel("Remark description for Attendance Teacher").fill("Reached late due to transport delay");
   await page.getByRole("button", { name: "Save note" }).click();
   await expect(firstRow.getByText("Reached late due to…")).toBeVisible();
-  await page.getByRole("button", { name: "Submit attendance for 1 staff", exact: true }).click();
-  await page.getByRole("dialog", { name: "Confirm bulk staff attendance" }).locator("button.app-modal-confirm").click();
+  await firstRow.getByRole("button", { name: "Mark attendance for Attendance Teacher" }).click();
   await expect.poll(() => savedStatus).toBe("present");
   await expect.poll(() => savedRemarks).toBe("Reached late due to transport delay");
-  await expect(page.getByText("Attendance marked for 1 staff members.")).toBeVisible();
+  await expect(page.getByText("Staff attendance marked.")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("Bulk Attendance");
+  await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Bulk status Absent" }).click();
   await page.getByRole("button", { name: "Submit attendance for 1 staff", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Confirm bulk staff attendance" })).toBeVisible();
