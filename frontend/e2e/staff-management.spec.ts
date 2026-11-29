@@ -2967,6 +2967,7 @@ test("protected peer School Admin account is read-only for role and permission c
     (item.method === "POST" || item.method === "DELETE") &&
     (item.path.includes("/roles") || item.path.includes("permission-overrides")),
   )).toBe(false);
+  expect(requests.some(item => item.method === "GET" && item.path === "/school/staff/517/roles")).toBe(false);
 });
 
 test("role assignment uses delegated permission and role removal requires explicit confirmation", async ({ page }) => {
