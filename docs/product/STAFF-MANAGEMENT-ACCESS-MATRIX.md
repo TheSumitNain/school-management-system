@@ -660,3 +660,10 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - School Admin successfully created an ALLOW override for `test.rahul27` with a required reason. The UI success message and History & Activity **Individual permission override saved** event were both confirmed.
 - School Admin removed the override using the confirmation dialog. The override list became empty, the UI showed the removal success message, and History & Activity recorded **Individual permission override removed** with Successful outcome.
 - Manual acceptance: individual override creation, removal and their audit-history entries **PASS**. This does not certify role assignment/removal or close the full Account & Access page; those remain separate acceptance gates. No delegation policy or default role bundle was changed.
+
+
+## 2026-11-29 — Account & Access role lifecycle manual checks
+
+- School Admin removed the Teacher system role from `test.rahul27`; the UI showed the role absent and **Role removed**. History & Activity recorded the successful **Role removed** event by `abcadmin` (09:54 IST).
+- School Admin reassigned Teacher; the role reappeared and the UI showed **Role assigned**. History & Activity recorded the successful **Role assigned** event by `abcadmin` (09:56 IST). The assignment path completed without a confirmation dialog; no dialog is required to claim the observed successful assignment.
+- Manual assignment/removal and corresponding audit records: **PASS**. This records observed behaviour only and does not change the permission matrix, delegation policy, or protected-role rules. Account & Access still requires final close-out review.
