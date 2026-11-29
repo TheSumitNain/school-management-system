@@ -484,7 +484,7 @@
 .staff-attendance-bulk .staff-attendance-status-choice[aria-pressed=true]{padding:2px 6px}
 .staff-attendance-bulk .staff-attendance-status-choice strong{font-size:12px}
 .staff-attendance-bulk .staff-attendance-status-choice small{font-size:8px}
-.staff-attendance-reset{min-height:30px;padding:5px 8px;font-size:10px}
+.staff-attendance-reset{min-height:28px;padding:3px 8px;font-size:10px}
 .staff-attendance-bulk-submit{min-width:190px;gap:3px}
 .staff-attendance-bulk-submit>strong{font-size:10px}
 .staff-attendance-bulk-submit>small{max-width:220px;font-size:9px;line-height:1.3}
@@ -519,3 +519,7 @@
 /* Staff attendance toolbar controls share one compact 35px height. */
 .staff-attendance-toolbar .app-date-trigger{min-height:35px;padding:6px 11px;font-size:11px;}
 .staff-attendance-reset:hover:not(:disabled){border-color:var(--color-focus);background:var(--color-surface-muted);color:var(--color-primary);}
+
+/* Keep Reset visually aligned with the compact attendance status chips. */
+.staff-attendance-bulk .staff-attendance-reset{min-height:30px;padding:4px 9px;align-self:center;}
+@media(max-width:640px){.staff-attendance-bulk .staff-attendance-reset{min-height:28px;padding:3px 8px;}}
