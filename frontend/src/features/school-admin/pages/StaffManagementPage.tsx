@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { notifyToast } from "../../../shared/notifications";
-import { BookOpen, Download, Eye, KeyRound, LockKeyhole, Pencil, Plus, Search, Shield, ShieldCheck, UserCheck, UserMinus } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, Download, Eye, FileText, KeyRound, LayoutDashboard, LockKeyhole, Pencil, Plus, Search, Shield, ShieldCheck, UserCheck, UserMinus } from "lucide-react";
 import { StaffDirectoryActionsMenu, type StaffDirectoryMenuItem } from "../components/StaffDirectoryActionsMenu";
 import { StaffRoleAssignments } from "../components/StaffRoleAssignments";
 import { StaffPermissionOverrides } from "../components/StaffPermissionOverrides";
@@ -34,9 +34,7 @@ import { Select } from "../../../shared/components/Select";
 import "./StaffManagementPage.css";
 
 type Action = "create" | "edit" | "reset" | "enable" | null;
-type StaffSection = "overview" | "directory" | "assignments" | "attendance" | "leave" | "substitutions" | "workloadReport" | "reports" | "idCards";
-type StaffRouteSection = StaffSection | "attendanceMonthly" | "leaveTypes" | "leaveHolidays";
-type Props = { permissions: string[]; activeSection?: StaffRouteSection };
+type Props = { permissions: string[] };
 
 function limitStaffRecordInput(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>, max: number): void {
   const limited = Array.from(event.currentTarget.value).slice(0, max).join("");
@@ -132,7 +130,7 @@ async function exportStaffDirectoryCSV(rows:StaffRecord[], filters?:StaffDirecto
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function StaffManagementPage({ permissions, activeSection }: Props) {
+export function StaffManagementPage({ permissions }: Props) {
   const queryClient = useQueryClient();
   const canCreate = permissions.includes("users.create");
   const canUpdate = permissions.includes("users.update");
@@ -165,12 +163,7 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
   const disable = useDisableSchoolStaffMutation();
   const enable = useEnableSchoolStaffMutation();
   const reset = useResetSchoolStaffPasswordMutation();
-  const activeWorkspaceFromRoute: StaffSection | undefined = activeSection === "attendanceMonthly" ? "attendance" : activeSection === "leaveTypes" || activeSection === "leaveHolidays" ? "leave" : activeSection;
-  const [activeTab, setActiveTab] = useState<StaffSection>(activeWorkspaceFromRoute ?? initialTab);
-  function selectStaffSection(section: StaffSection) {
-    setActiveTab(section);
-    window.dispatchEvent(new CustomEvent("sms:staff-section-change", { detail: section }));
-  }
+  const [activeTab, setActiveTab] = useState<"overview" | "directory" | "reports" | "assignments" | "attendance" | "leave" | "substitutions" | "workloadReport" | "idCards">(initialTab);
   const needsFullStaffList = ["reports", "leave", "substitutions", "idCards"].includes(activeTab);
   const query = useSchoolStaffQuery(canReadStaff && needsFullStaffList);
   const summaryQuery = useSchoolStaffDirectorySummaryQuery(canReadStaff && activeTab === "overview");
@@ -187,18 +180,6 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
   useEffect(() => {
     if (!activeTabAllowed) setActiveTab(initialTab);
   }, [activeTabAllowed, initialTab]);
-  const activeSectionAllowed = activeWorkspaceFromRoute === "overview" ? (canReadStaff || canCreate)
-    : activeWorkspaceFromRoute === "directory" ? canReadStaff
-    : activeWorkspaceFromRoute === "reports" ? canReadOperationalReports
-    : activeWorkspaceFromRoute === "idCards" ? canReadStaff
-    : activeWorkspaceFromRoute === "assignments" ? (permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read"))
-    : activeWorkspaceFromRoute === "attendance" ? permissions.includes("staff.attendance.read")
-    : activeWorkspaceFromRoute === "leave" ? hasLeaveWorkspace
-    : activeWorkspaceFromRoute === "substitutions" ? hasSubstitutionWorkspace
-    : activeWorkspaceFromRoute === "workloadReport" ? permissions.includes("timetable.read") : false;
-  useEffect(() => {
-    if (activeWorkspaceFromRoute && activeSectionAllowed && activeWorkspaceFromRoute !== activeTab) setActiveTab(activeWorkspaceFromRoute);
-  }, [activeWorkspaceFromRoute, activeSectionAllowed, activeTab]);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const previousSearch = useRef(search);
@@ -754,7 +735,18 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
         <div><span className="eyebrow">PEOPLE & LEARNING</span><h1>{workloadOnlyView ? "My Workload" : "Staff Management"}</h1><p>{workloadOnlyView ? "Review your scheduled teaching periods and weekly workload." : "Manage your school's employees, access and academic responsibilities."}</p></div>
         {canCreate && <button className="primary staff-create-button" type="button" onClick={() => openAction("create")}><Plus size={16}/> Add staff</button>}
       </div>
-      
+      <nav className="staff-workspace-tabs" aria-label="Staff management sections">
+        {(canReadStaff || canCreate) && <button type="button" className={activeTab === "overview" ? "active" : ""} aria-current={activeTab === "overview" ? "page" : undefined} onClick={() => setActiveTab("overview")}><LayoutDashboard size={16}/> Overview</button>}
+        {canReadStaff && <button type="button" className={activeTab === "directory" ? "active" : ""} aria-current={activeTab === "directory" ? "page" : undefined} onClick={() => setActiveTab("directory")}><Search size={16}/> Staff Directory</button>}
+        {(permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read")) && <button type="button" className={activeTab === "assignments" ? "active" : ""} aria-current={activeTab === "assignments" ? "page" : undefined} onClick={() => setActiveTab("assignments")}><BookOpen size={16}/> Academic Assignments</button>}
+        {permissions.includes("staff.attendance.read") && <button type="button" className={activeTab === "attendance" ? "active" : ""} aria-current={activeTab === "attendance" ? "page" : undefined} onClick={() => setActiveTab("attendance")}><CalendarDays size={16}/> Attendance</button>}
+        {(permissions.includes("staff.leave.read") || permissions.includes("staff.holidays.read") || permissions.includes("staff.holidays.manage")) && <button type="button" className={activeTab === "leave" ? "active" : ""} aria-current={activeTab === "leave" ? "page" : undefined} onClick={() => setActiveTab("leave")}><CalendarDays size={16}/> Leave & Holidays</button>}
+        {hasSubstitutionWorkspace && <button type="button" className={activeTab === "substitutions" ? "active" : ""} aria-current={activeTab === "substitutions" ? "page" : undefined} onClick={() => setActiveTab("substitutions")}><CalendarDays size={16}/> Substitutions</button>}
+        {permissions.includes("timetable.read") && <button type="button" className={activeTab === "workloadReport" ? "active" : ""} aria-current={activeTab === "workloadReport" ? "page" : undefined} onClick={() => setActiveTab("workloadReport")}><BarChart3 size={16}/> {workloadOnlyView ? "My Workload" : "Workload Report"}</button>}
+        {!(permissions.includes("staff.leave.read") || permissions.includes("staff.holidays.read") || permissions.includes("staff.holidays.manage")) && <button type="button" className="upcoming" disabled title="Leave read permission required to open this workspace"><CalendarDays size={16}/> Leave <span>Restricted</span></button>}
+        {canReadOperationalReports && <button type="button" className={activeTab === "reports" ? "active" : ""} aria-current={activeTab === "reports" ? "page" : undefined} onClick={() => setActiveTab("reports")}><FileText size={16}/> Reports</button>}
+        {permissions.includes("users.read") && <button type="button" className={activeTab === "idCards" ? "active" : ""} aria-current={activeTab === "idCards" ? "page" : undefined} onClick={() => setActiveTab("idCards")}><FileText size={16}/> ID Cards</button>}
+      </nav>
 
       {feedback && (action === null || feedback.kind === "success") && <div className={`staff-feedback ${feedback.kind}`} role="status">{feedback.message}</div>}
 
@@ -803,7 +795,7 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
         </section>}
       </Modal>
       {activeTab === "overview" && (canReadStaff || canCreate) && <section className="staff-overview">
-        <div className="staff-overview-intro"><div><h2>People at a glance</h2><p>A quick view of employee records and account readiness.</p></div>{canReadStaff && <button type="button" className="staff-overview-link" onClick={() => selectStaffSection("directory")}>Open staff directory <span aria-hidden="true">→</span></button>}</div>
+        <div className="staff-overview-intro"><div><h2>People at a glance</h2><p>A quick view of employee records and account readiness.</p></div>{canReadStaff && <button type="button" className="staff-overview-link" onClick={() => setActiveTab("directory")}>Open staff directory <span aria-hidden="true">→</span></button>}</div>
         {canReadStaff && <div className="staff-overview-cards">
           <article><span>Total staff</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.total ?? 0}</strong><small>Employee records in this school</small></article>
           <article><span>Active employment</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.active_employment ?? 0}</strong><small>Currently marked as active</small></article>
@@ -813,8 +805,8 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
         <div className="staff-overview-lower">
           <section className="staff-overview-panel"><h3>Quick actions</h3><p>Start with the most common staff administration tasks.</p><div className="staff-quick-actions">
             {canCreate && <button type="button" onClick={() => openAction("create")}><Plus size={16}/> Add staff member</button>}
-            {canReadStaff && <button type="button" onClick={() => selectStaffSection("directory")}><Search size={16}/> Find an employee</button>}
-            {(permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read")) && <button type="button" onClick={() => selectStaffSection("assignments")}><BookOpen size={16}/> Manage academic assignments</button>}
+            {canReadStaff && <button type="button" onClick={() => setActiveTab("directory")}><Search size={16}/> Find an employee</button>}
+            {(permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read")) && <button type="button" onClick={() => setActiveTab("assignments")}><BookOpen size={16}/> Manage academic assignments</button>}
           </div></section>
           {canReadStaff && <section className="staff-overview-panel"><h3>Account readiness</h3><p>Keep employment and login status aligned without mixing the two.</p><ul className="staff-readiness-list">
             <li><span>Active employees with disabled login</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.active_employment_disabled_login ?? 0}</strong></li>
@@ -825,8 +817,8 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
         {canReadStaff && summaryQuery.isError && <p className="staff-overview-error" role="alert">Staff summary could not be loaded. <button type="button" onClick={() => void summaryQuery.refetch()}>Retry</button></p>}
       </section>}
       {activeTab === "assignments" && <TeacherAssignmentsPage permissions={permissions}/>}
-      {activeTab === "attendance" && <StaffAttendanceWorkspace permissions={permissions} initialView={activeSection === "attendanceMonthly" ? "monthly" : "daily"}/>}
-      {activeTab === "leave" && <StaffLeaveWorkspace permissions={permissions} staff={staff} canReadStaff={canReadStaff} initialPane={activeSection === "leaveTypes" ? "types" : activeSection === "leaveHolidays" ? "holidays" : "requests"}/>}
+      {activeTab === "attendance" && <StaffAttendanceWorkspace permissions={permissions}/>}
+      {activeTab === "leave" && <StaffLeaveWorkspace permissions={permissions} staff={staff} canReadStaff={canReadStaff}/>}
       {activeTab === "substitutions" && <StaffSubstitutionWorkspace permissions={permissions} staff={staff}/>}
       {activeTab === "workloadReport" && <StaffWorkloadReportWorkspace permissions={permissions}/>}
       {activeTab === "reports" && canReadStaff && <section className="staff-reports-workspace">
@@ -884,9 +876,9 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
       {profileSelection && canReadStaff && profileDetailQuery.isPending && <Modal open title="Loading staff profile" description={`Retrieving the complete profile for ${profileSelection.username}.`} onClose={closeProfile}><p role="status">Loading staff details…</p></Modal>}
       {profileSelection && canReadStaff && profileDetailQuery.isError && <Modal open title="Unable to load staff profile" description={`The profile for ${profileSelection.username} could not be retrieved.`} onClose={closeProfile}><p className="staff-feedback error" role="alert">{profileDetailQuery.error instanceof Error ? profileDetailQuery.error.message : "Unable to load staff profile."}</p><div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={closeProfile}>Close</button><button type="button" className="primary" onClick={() => void profileDetailQuery.refetch()} disabled={profileDetailQuery.isFetching}>{profileDetailQuery.isFetching ? "Retrying…" : "Try again"}</button></div></Modal>}
       {profileFor && canReadStaff && <Modal key={profileFor.principal_id} open title={profileFor.full_name || profileFor.username} description={`Staff profile · ${profileFor.employee_code || "Employee code not set"} · ${profileFor.username}`} onClose={closeProfile} closeDisabled={recordMutationPending}>
-        <div className="staff-profile-layout"><nav className="staff-profile-sidebar" aria-label="Staff profile sections">
+        <nav className="staff-profile-tabs" aria-label="Staff profile sections">
           {(["Overview","Personal Details","Employment","Qualifications & Experience","Documents","Academic Assignments",...(permissions.includes("timetable.read") ? ["Workload & Timetable" as const] : []),"Account & Access","History & Activity"] as const).map(tab => <button type="button" key={tab} className={profileTab === tab ? "active" : ""} aria-current={profileTab === tab ? "page" : undefined} disabled={recordMutationPending} onClick={() => setProfileTab(tab)}>{tab}</button>)}
-        </nav><div className="staff-profile-content">
+        </nav>
         {profileTab === "Overview" && <section className="staff-profile-overview"><div><span>Employee code</span><strong>{profileFor.employee_code || "Not set"}</strong></div><div><span>Staff type</span><strong>{profileFor.staff_type === "teaching" ? "Teaching" : profileFor.staff_type === "non_teaching" ? "Non-teaching" : "Unclassified"}</strong></div><div><span>Designation</span><strong>{profileFor.designation || "Not set"}</strong></div><div><span>Employment</span><strong>{profileFor.employment_status || "Profile incomplete"}</strong></div><div><span>Login</span><strong>{profileFor.status === "active" ? "Enabled" : "Disabled"}</strong></div>{canUpdate && !profileFor.protected_school_admin && <button className="primary" type="button" onClick={() => {const item=profileFor;closeProfile();openAction("edit",item);}}>Edit employee details</button>}</section>}
         {profileTab === "Personal Details" && <section className="staff-profile-section"><h3>Personal details</h3><dl><div><dt>Full name</dt><dd>{profileFor.full_name || "Not set"}</dd></div><div><dt>Employee code</dt><dd>{profileFor.employee_code || "Not set"}</dd></div><div><dt>Mobile number</dt><dd>{profileFor.mobile_number || "Not set"}</dd></div><div><dt>Email address</dt><dd>{profileFor.email || "Not provided"}</dd></div></dl>{canUpdate && !profileFor.protected_school_admin && <button className="primary" type="button" onClick={() => {const item=profileFor;closeProfile();openAction("edit",item);}}>Edit personal details</button>}</section>}
         {profileTab === "Employment" && <section className="staff-profile-section"><h3>Employment details</h3><dl><div><dt>Staff type</dt><dd>{profileFor.staff_type === "teaching" ? "Teaching" : profileFor.staff_type === "non_teaching" ? "Non-teaching" : "Unclassified"}</dd></div><div><dt>Designation</dt><dd>{profileFor.designation || "Not set"}</dd></div><div><dt>Joining date</dt><dd>{profileFor.joining_date ? new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeZone:"Asia/Kolkata"}).format(new Date(profileFor.joining_date)) : "Not provided"}</dd></div><div><dt>Employment status</dt><dd>{profileFor.employment_status || "Profile incomplete"}</dd></div><div><dt>Login status</dt><dd>{profileFor.status === "active" ? "Enabled" : "Disabled"}</dd></div></dl>{canUpdate && !profileFor.protected_school_admin && <button className="primary" type="button" onClick={() => {const item=profileFor;closeProfile();openAction("edit",item);}}>Edit employment details</button>}</section>}
@@ -950,10 +942,9 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
         </section>}
         {profileTab === "Documents" && <section className="staff-profile-placeholder"><h3>Staff documents</h3><p>Document upload is not enabled yet. It will be added only with private file storage, staff-scoped access checks and secure download authorization.</p></section>}
         {profileTab === "Workload & Timetable" && permissions.includes("timetable.read") && <StaffWorkloadPanel key={profileFor.principal_id} staff={profileFor}/>} 
-        {profileTab === "Academic Assignments" && <StaffAcademicAssignmentsPanel key={profileFor.principal_id} staff={profileFor} permissions={permissions} onOpenWorkspace={() => {closeProfile();selectStaffSection("assignments");}}/>}
+        {profileTab === "Academic Assignments" && <StaffAcademicAssignmentsPanel key={profileFor.principal_id} staff={profileFor} permissions={permissions} onOpenWorkspace={() => {closeProfile();setActiveTab("assignments");}}/>}
         {profileTab === "Account & Access" && <section className="staff-profile-access">{canReadRoles ? <StaffRoleAssignments key={profileFor.principal_id} staff={profileFor} canAssign={canAssignRoles}/> : <p>You do not have permission to view role assignments.</p>}{canManageOverrides ? <StaffPermissionOverrides key={profileFor.principal_id} staff={profileFor}/> : <p>You do not have permission to manage individual permission overrides.</p>}<p className="staff-wizard-note">Login identity, role grants and individual overrides remain separate from employee profile details.</p></section>}
         {profileTab === "History & Activity" && <StaffHistoryActivityPanel key={profileFor.principal_id} staff={profileFor} permissions={permissions}/>}
-        </div></div>
       </Modal>}
       {rolesForPrincipal !== null && canReadRoles && (() => { const target=directoryQuery.data?.staff.find(item=>item.principal_id===rolesForPrincipal) ?? staff.find(item=>item.principal_id===rolesForPrincipal); return target ? <Modal open title={`Access roles · ${target.username}`} description="Review the roles assigned to this staff account. Add or remove roles here; changes take effect on the next protected request." onClose={closeStandaloneRoleAssignments}><StaffRoleAssignments key={target.principal_id} staff={target} canAssign={canAssignRoles}/></Modal> : null; })()}
       {overridesForPrincipal !== null && canManageOverrides && (() => { const target=directoryQuery.data?.staff.find(item=>item.principal_id===overridesForPrincipal) ?? staff.find(item=>item.principal_id===overridesForPrincipal); return target ? <Modal open title={`Permission overrides · ${target.username}`} description="Review individual access exceptions. Use an override only when the staff member's role permissions need a documented exception." onClose={closeStandalonePermissionOverrides}><StaffPermissionOverrides key={target.principal_id} staff={target}/></Modal> : null; })()}

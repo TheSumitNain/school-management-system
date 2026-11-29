@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { notifyToast } from "../../../shared/notifications";
-import { Building2, Eye, EyeOff, KeyRound, ShieldCheck, UserPlus } from "lucide-react";
+import { Building2, Eye, EyeOff, KeyRound, ShieldCheck, UserPlus, Users } from "lucide-react";
 import {
   useCreatePlatformAdminMutation,
   useDeactivatePlatformAdminMutation,
@@ -18,24 +18,16 @@ import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { ApiError } from "../../../lib/api";
 import "./PlatformAdminPage.css";
 
-type PlatformSection = "admins" | "school" | "delegations" | "audit";
-type Props = { permissions: string[]; initialTab?: PlatformSection };
+type Props = { permissions: string[] };
 
-export function PlatformAdminPage({ permissions, initialTab }: Props) {
+export function PlatformAdminPage({ permissions }: Props) {
   const canManageAdmins = permissions.includes("platform.admins.manage");
   const canOnboardSchool = permissions.includes("platform.schools.create") &&
     permissions.includes("platform.school_admins.create");
   const canDelegate = permissions.includes("platform.permissions.delegate") && permissions.includes("platform.schools.read");
   const canReadAudit = permissions.includes("platform.audit.read");
   const firstTab = canManageAdmins ? "admins" : canOnboardSchool ? "school" : canDelegate ? "delegations" : "audit";
-  const [activeTab, setActiveTab] = useState<PlatformSection>(initialTab ?? firstTab);
-  useEffect(() => {
-    const allowed = initialTab === "admins" ? canManageAdmins
-      : initialTab === "school" ? canOnboardSchool
-      : initialTab === "delegations" ? canDelegate
-      : initialTab === "audit" ? canReadAudit : false;
-    setActiveTab(initialTab && allowed ? initialTab : firstTab);
-  }, [initialTab, firstTab, canManageAdmins, canOnboardSchool, canDelegate, canReadAudit]);
+  const [activeTab, setActiveTab] = useState<"admins" | "school" | "delegations" | "audit">(firstTab);
   const [auditOffset, setAuditOffset] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [showAdminPassword, setShowAdminPassword] = useState(false);
@@ -60,15 +52,6 @@ export function PlatformAdminPage({ permissions, initialTab }: Props) {
   const revokeDelegation = useRevokePlatformSchoolPermissionDelegationMutation();
   const delegablePermissions = (permissionQuery.data?.permissions ?? []).filter(item => item.is_delegable);
   const activeSchools = (schoolsQuery.data?.schools ?? []).filter(school => school.status === "active");
-
-  useEffect(() => {
-    setFeedback(null);
-    if (activeTab === "audit") setAuditOffset(0);
-    if (activeTab === "delegations" && canDelegate) {
-      void schoolsQuery.refetch();
-      void permissionQuery.refetch();
-    }
-  }, [activeTab, canDelegate]);
 
   useEffect(() => {
     if (!activeSchools.some(school => school.id === selectedSchoolID)) {
@@ -245,6 +228,13 @@ export function PlatformAdminPage({ permissions, initialTab }: Props) {
         <span className="platform-secure"><ShieldCheck size={16} /> MFA-protected operations</span>
       </div>
 
+      <div className="platform-tabs" role="tablist" aria-label="Platform administration sections">
+        {canManageAdmins && <button type="button" role="tab" aria-selected={activeTab === "admins"} className={activeTab === "admins" ? "selected" : ""} onClick={() => { setActiveTab("admins"); setFeedback(null); }}><Users size={16}/> Platform Admins</button>}
+        {canOnboardSchool && <button type="button" role="tab" aria-selected={activeTab === "school"} className={activeTab === "school" ? "selected" : ""} onClick={() => { setActiveTab("school"); setFeedback(null); }}><Building2 size={16}/> Onboard school</button>}
+        {canDelegate && <button type="button" role="tab" aria-selected={activeTab === "delegations"} className={activeTab === "delegations" ? "selected" : ""} onClick={() => { setActiveTab("delegations"); setFeedback(null); void schoolsQuery.refetch(); void permissionQuery.refetch(); }}><KeyRound size={16}/> School permissions</button>}
+        {canReadAudit && <button type="button" role="tab" aria-selected={activeTab === "audit"} className={activeTab === "audit" ? "selected" : ""} onClick={() => { setActiveTab("audit"); setAuditOffset(0); setFeedback(null); }}><ShieldCheck size={16}/> Audit history</button>}
+
+      </div>
 
       {feedback && ((!adminDialogOpen && !schoolDialogOpen) || feedback.kind === "success") && <div className={`platform-feedback ${feedback.kind}`} role="status">{feedback.message}</div>}
 

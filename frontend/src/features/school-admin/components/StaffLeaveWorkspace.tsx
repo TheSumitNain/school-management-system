@@ -14,22 +14,20 @@ import {
 } from "../queries";
 import "./StaffLeaveWorkspace.css";
 
-type LeavePane="requests"|"types"|"holidays";
-type Props={permissions:string[];staff:StaffRecord[];canReadStaff:boolean;initialPane?:LeavePane};
+type Props={permissions:string[];staff:StaffRecord[];canReadStaff:boolean};
 type Duration="full_day"|"half_day";
 function todayIST(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
 function yearRange(){const y=todayIST().slice(0,4);return {from:y+"-01-01",to:y+"-12-31"};}
 function errorText(error:unknown,fallback:string){return error instanceof ApiError?error.message:fallback;}
 
-export function StaffLeaveWorkspace({permissions,staff,canReadStaff,initialPane="requests"}:Props){
+export function StaffLeaveWorkspace({permissions,staff,canReadStaff}:Props){
  const canRead=permissions.includes("staff.leave.read");
  const canManageTypes=permissions.includes("staff.leave.manage_types");
  const canManageRequests=permissions.includes("staff.leave.manage_requests");
  const canDecide=permissions.includes("staff.leave.decide");
  const canReadHolidays=permissions.includes("staff.holidays.read");
  const canManageHolidays=permissions.includes("staff.holidays.manage");
- const [pane,setPane]=useState<LeavePane>(initialPane);
- useEffect(()=>setPane(initialPane),[initialPane]);
+ const [pane,setPane]=useState<"requests"|"types"|"holidays">("requests");
  const [status,setStatus]=useState("pending");
  const [requestPage,setRequestPage]=useState(1);
  const requestPageSize=50;
@@ -165,9 +163,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,initialPane=
 
  return <section className="staff-leave-workspace">
   <div className="staff-leave-heading"><div><h2>Leave & Holidays</h2><p>Manage staff leave applications, approval decisions and the school holiday calendar.</p></div></div>
-  <div className="staff-leave-subtabs" role="group" aria-label="Leave and holiday views">
-   {panes.map(item=><button key={item.id} type="button" className={activePane===item.id?"active":""} aria-pressed={activePane===item.id} onClick={()=>{setPane(item.id);window.dispatchEvent(new CustomEvent("sms:staff-section-change",{detail:item.id==="types"?"leaveTypes":item.id==="holidays"?"leaveHolidays":"leave"}));}}>{item.label}</button>)}
-  </div>
+  <nav className="staff-leave-subtabs" aria-label="Leave and holiday views">{panes.map(item=><button type="button" key={item.id} className={activePane===item.id?"active":""} onClick={()=>setPane(item.id)}><item.icon size={15}/>{item.label}</button>)}</nav>
 
   {activePane==="requests"&&<div className="staff-leave-grid">
    {canManageRequests&&!canReadStaff&&<p className="staff-leave-note" role="status">Creating a leave request on behalf of an employee also requires Staff Directory read access so an authorized employee can be selected. Your leave viewing and decision permissions remain available.</p>}

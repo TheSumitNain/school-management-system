@@ -22,7 +22,7 @@ import { StudentPromotionDialog } from "../components/StudentPromotionDialog";
 import { ApiError } from "../../../lib/api";
 import "./StudentManagementPage.css";
 
-type Props = { permissions: string[]; initialTab?: Tab };
+type Props = { permissions: string[] };
 type StudentAction = "create" | null;
 type Tab = "students" | "enrollments";
 
@@ -46,7 +46,7 @@ function dateLabel(value: string, calendarDate = false) {
     : new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(parsed);
 }
 
-export function StudentManagementPage({ permissions, initialTab }: Props) {
+export function StudentManagementPage({ permissions }: Props) {
   const canReadStudents = permissions.includes("students.read_sensitive");
   const canReadEnrollments = permissions.includes("students.read_basic");
   const canReadGuardians = permissions.includes("guardians.read");
@@ -56,8 +56,7 @@ export function StudentManagementPage({ permissions, initialTab }: Props) {
   const canArchive = permissions.includes("students.archive");
   const canReadYears = permissions.includes("academic_years.read");
   const canReadSections = permissions.includes("classes.read");
-  const [tab, setTab] = useState<Tab>(initialTab ?? (canReadStudents ? "students" : "enrollments"));
-  useEffect(() => { setTab(initialTab ?? (canReadStudents ? "students" : "enrollments")); setShowEnrollment(false); setAction(null); setFeedback(null); }, [initialTab, canReadStudents]);
+  const [tab, setTab] = useState<Tab>(canReadStudents ? "students" : "enrollments");
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search.trim());
   const [status, setStatus] = useState("");
@@ -274,6 +273,10 @@ export function StudentManagementPage({ permissions, initialTab }: Props) {
         {canCreate && canReadStudents && canReadYears && canReadSections && tab === "students" && <button className="primary" type="button" onClick={() => openStudent("create")}><Plus size={16}/> New admission</button>}
         {canCreate && canReadStudents && canReadEnrollments && canReadYears && canReadSections && tab === "enrollments" && <button className="primary" type="button" onClick={() => {setFieldErrors({});setFeedback(null);setStudentSearch("");setSelectedStudentID("");setAcademicYearID(activeYears.find(year=>year.is_current)?.id??activeYears[0]?.id??0);setSelectedSectionID("");setEnrolledAt(localDateValue());setShowEnrollment(true);}}><Plus size={16}/> Enroll student</button>}
       </div>
+    </div>
+    <div className="student-tabs" role="group" aria-label="Student management views">
+      {canReadStudents && <button type="button" aria-pressed={tab === "students"} className={tab === "students" ? "selected" : ""} onClick={() => { setTab("students"); setShowEnrollment(false); setFeedback(null); }}>Student directory</button>}
+      {canReadEnrollments && <button type="button" aria-pressed={tab === "enrollments"} className={tab === "enrollments" ? "selected" : ""} onClick={() => { setTab("enrollments"); setAction(null); setFeedback(null); }}>Enrollments</button>}
     </div>
     {feedback && !((action!==null||showEnrollment)&&feedback.kind==="error") && <div className={"student-feedback " + feedback.kind} role="status">{feedback.message}</div>}
     <Modal open={action !== null} title="New student admission" description="Create the permanent student record and first academic-year enrollment together." onClose={() => openStudent(null)} closeDisabled={busy}>
