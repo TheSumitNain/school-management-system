@@ -4694,7 +4694,7 @@ test("school-wide workload report shows scheduled periods without inferring avai
   expect(csv).toContain("Original Teacher");
   expect(csv).toContain("Monday");
   expect(csv).toContain("Wednesday");
-  expect(csv).toContain(",6,Monday (4),");
+  expect(csv).toContain(`"6","Monday (4)","Monday","4"`);
   expect(csv).toContain("Non-teaching Staff");
   expect(csv).not.toContain("Inactive Teacher");
   expect(csv).not.toContain("Unclassified Employee");
