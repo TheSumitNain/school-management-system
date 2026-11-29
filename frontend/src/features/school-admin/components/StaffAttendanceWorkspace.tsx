@@ -169,7 +169,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       notifyToast("success", `Attendance marked for ${result.created} staff members.`);
       await invalidate();
     },
-    onError: () => notifyToast("error", "Bulk attendance was not saved. No partial records were committed; check for duplicate marks or permission changes."),
+    onError: error => notifyToast("error", error instanceof Error && error.message ? `Bulk attendance was not saved. No partial records were committed. ${error.message}` : "Bulk attendance was not saved. No partial records were committed. Refresh the register and try again."),
     onSettled: () => { attendanceWriteInFlight.current = false; },
   });
   const past = date < today;
