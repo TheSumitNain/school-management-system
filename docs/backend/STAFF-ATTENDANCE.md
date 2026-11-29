@@ -1,3 +1,12 @@
+## 2026-11-29 — individual marking, resilient drafts and compact batch confirmation
+
+- The daily register now offers a direct Mark action for an unmarked employee, independent of the shared batch submit. The batch action remains available for mixed per-employee statuses.
+- The default P/A/L/HD controls include Reset, which clears unsaved visible-row status and remark drafts for the selected date without changing saved records.
+- Batch Submit is visually compact; its confirmation describes the selected date, exact number of unmarked employees and per-status counts before the atomic write.
+- Unsaved drafts are stored in localStorage scoped to the signed-in principal identity. Failed writes leave drafts intact; successful single, update or batch writes clear only the corresponding entries.
+- Playwright regression now exercises direct individual marking as well as one-person filtered batch marking, and waits for server-filtered results before asserting the action.
+- No database migration or persistent school-data change.
+
 ## 2026-11-27 — 1,001+ staff pagination and complete-export verification
 
 - Daily Attendance browser coverage now traverses a 1,001-employee roster through all 21 UI pages (50 rows per page), verifies the final employee and confirms bulk marking remains scoped to the visible final page.
@@ -13,7 +22,7 @@
 ## 2026-11-29 — mixed-status attendance batch
 
 - The Daily register top P/A/L/HD selection sets a default status for unmarked staff on the current page. Each unmarked employee can override that default in their own row.
-- One Submit action sends per-employee status and optional remark entries to the bulk endpoint. Previously marked records are excluded and continue to use the separately permission-gated Update action.
+- Each unmarked row has an individual Mark action; the compact shared Submit action sends per-employee status and optional remark entries to the bulk endpoint. Previously marked records are excluded and continue to use the separately permission-gated Update action.
 - Mixed batches validate 1–1,000 unique staff principals, use authenticated school context, lock active staff profiles in stable principal-ID order, and insert every attendance row plus its audit event in one transaction. Any invalid target, duplicate attendance date, or audit failure rolls back the entire batch.
 - Legacy homogeneous bulk payloads remain supported. New UI requests use `entries: [{ staff_principal_id, status, remarks? }]`.
 - Service/handler tests cover mixed payload validation; PostgreSQL tests cover mixed status persistence, per-record audit, remarks and audit-failure rollback. Playwright covers row overrides and exclusion of already-marked staff.
