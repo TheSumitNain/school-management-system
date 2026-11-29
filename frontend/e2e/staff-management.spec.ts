@@ -4468,7 +4468,7 @@ test("write-only leave permissions do not expose list views without leave-read a
   const restricted = page.getByRole("button", { name: /Leave Restricted/ });
   await expect(restricted).toBeDisabled();
   await expect(restricted).toHaveAttribute("title", "Leave read permission required to open this workspace");
-  await expect(page.getByRole("link", { name: "Leave requests", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Leave requests", exact: true })).toHaveCount(0);
 });
 
 
@@ -5374,8 +5374,8 @@ test("holiday-only leave access does not expose write-only leave request data or
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
   const leaveWorkspace = page.locator(".staff-leave-workspace");
-  await expect(page.getByRole("link", { name: "Holiday calendar", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Leave requests", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Holiday calendar", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Leave requests", exact: true })).toHaveCount(0);
   await expect(leaveWorkspace.getByRole("heading", { name: /School holiday calendar/ })).toBeVisible();
   await expect(leaveWorkspace.getByRole("heading", { name: "Applications" })).toHaveCount(0);
   await expect(leaveWorkspace.getByRole("heading", { name: "New leave request" })).toHaveCount(0);
@@ -5410,8 +5410,8 @@ test("staff leave and holiday workspace remains usable without horizontal overfl
     await expect.poll(async () => grid.evaluate(element =>
       getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length,
     )).toBe(viewport.columns);
-    await expect(page.getByRole("link", { name: "Leave requests", exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Holiday calendar", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Leave requests", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Holiday calendar", exact: true })).toBeVisible();
   }
 });
 
