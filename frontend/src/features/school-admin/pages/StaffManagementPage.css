@@ -514,3 +514,8 @@
  .staff-attendance-bulk-submit>small{text-align:left;max-width:none}
  .staff-attendance-bulk-submit .staff-attendance-save{width:100%}
 }
+
+
+/* Staff attendance toolbar controls share one compact 35px height. */
+.staff-attendance-toolbar .app-date-trigger{min-height:35px;padding:6px 11px;font-size:11px;}
+.staff-attendance-reset:hover:not(:disabled){border-color:var(--color-focus);background:var(--color-surface-muted);color:var(--color-primary);}
