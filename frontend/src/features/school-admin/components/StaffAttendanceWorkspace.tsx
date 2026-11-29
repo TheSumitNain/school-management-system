@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, RefreshCw, MessageSquareText } from "lucide-react";
 import { notifyToast } from "../../../shared/notifications";
 import { DatePicker } from "../../../shared/components/DatePicker";
+import { Select } from "../../../shared/components/Select";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { Modal } from "../../../shared/components/Modal";
 import { schoolDateValue } from "../../../shared/date/schoolDate";
@@ -382,7 +383,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     {view === "monthly" && <>
       <div className="staff-attendance-toolbar staff-attendance-monthly-toolbar">
         <label className="staff-attendance-month-picker"><span>Attendance month</span><DatePicker value={`${month}-01`} displayMode="month" ariaLabel="Attendance month" min="2000-01-01" max={today} onChange={value => { if (value) { setMonth(value.slice(0, 7)); setMonthlyOffset(0); } }}/></label>
-        <button type="button" className="staff-directory-export staff-attendance-monthly-download" onClick={exportMonthlyReport} disabled={!monthlyReportReady || monthly.data.data.length === 0 || exportingMonthly}><Download size={14}/>{exportingMonthly ? "Preparing report…" : "Download complete report"}</button>
+        <button type="button" aria-label="Download complete monthly report" className="staff-directory-export staff-attendance-monthly-download" onClick={exportMonthlyReport} disabled={!monthlyReportReady || monthly.data.data.length === 0 || exportingMonthly}><Download size={14}/>{exportingMonthly ? "Preparing report…" : "Download complete report"}</button>
         <button type="button" className="staff-secondary-button staff-attendance-monthly-refresh" onClick={() => void Promise.all([monthly.refetch(), ...(canReadLeaveContext ? [approvedMonthLeave.refetch()] : []), ...(canReadHolidayContext ? [monthHolidays.refetch()] : [])])} disabled={!validMonth || monthly.isFetching || approvedMonthLeave.isFetching || monthHolidays.isFetching}><RefreshCw size={14}/> Refresh</button>
       </div>
       {!validMonth && <p className="staff-attendance-message error" role="alert">Select a valid attendance month to load the monthly register.</p>}

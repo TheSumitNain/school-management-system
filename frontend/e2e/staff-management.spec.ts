@@ -5663,6 +5663,9 @@ test("staff monthly attendance summary remains contained and readable across vie
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(workspace.getByLabel("Attendance month")).toBeVisible();
     await expect(workspace.getByRole("button", { name: "Download complete monthly report" })).toBeVisible();
+    const monthlyActions = workspace.locator(".staff-attendance-monthly-toolbar button");
+    await expect(monthlyActions.nth(0)).toHaveAttribute("aria-label", "Download complete monthly report");
+    await expect(monthlyActions.nth(1)).toContainText("Refresh");
     await expect(tableWrap).toBeVisible();
     await expect.poll(() => tableWrap.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
   }
@@ -5720,12 +5723,20 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   await expect(workspace.getByLabel("Attendance status legend")).toContainText("School holiday");
   await expect(workspace.getByLabel("Attendance status legend")).toContainText("Sunday");
 
-  await workspace.getByRole("button", { name: "Attendance month" }).click();
-  await workspace.getByRole("option", { name: "February" }).click();
+  const monthPicker = workspace.getByRole("button", { name: "Attendance month" });
+  await expect(monthPicker).toHaveText("Nov 2026");
+  await monthPicker.click();
+  await workspace.getByRole("button", { name: "Choose month" }).click();
+  await workspace.getByRole("button", { name: "Feb", exact: true }).click();
+  await workspace.getByRole("button", { name: /1 February 2026/ }).click();
+  await expect(monthPicker).toHaveText("Feb 2026");
   await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "28");
   await expect(table.locator("thead tr").nth(1).locator("th")).toHaveCount(34);
-  await workspace.getByRole("button", { name: "Attendance year" }).click();
-  await workspace.getByRole("option", { name: "2025" }).click();
+  await monthPicker.click();
+  await workspace.getByRole("button", { name: "Choose year" }).click();
+  await workspace.getByRole("button", { name: "2025", exact: true }).click();
+  await workspace.getByRole("button", { name: /1 February 2025/ }).click();
+  await expect(monthPicker).toHaveText("Feb 2025");
   await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "28");
 });
 
