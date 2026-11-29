@@ -1725,3 +1725,14 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Standardized Verify, Reject, Edit, Confirm rejection and Cancel button typography, height, spacing, alignment, hover, focus and disabled states inside credential cards. Existing modal/responsive layout was intentionally left unchanged.
 - Added E2E layout assertions to ensure Verify, Reject and Edit controls use identical computed typography/height and share the same vertical alignment. Existing permission tests cover both absence and presence of `staff.credentials.verify`.
 - Latest implementation commits are on `work`: `88908673c499d5ec7d87e697e850b993dac770f1` (CSS) and `115a6d9ac381d1c63b37895fe2f3e8e01f6f06f5` (Playwright). Automated local verification/CI remains pending.
+
+
+## 2026-11-29 — Qualifications & Experience marked complete
+
+**Status: COMPLETE for approved scope; document upload/storage/download remains deferred and excluded.**
+
+- Manual acceptance: user confirmed Add/Edit/Verify/Reject for qualifications/certifications and approved mobile/tablet modal layout.
+- Automated acceptance: local typecheck/design-token check, production build, Staff Management E2E 150/150, responsive E2E 1/1, backend PostgreSQL test suite, Go vet and app/test database migrations all passed (user-provided outputs).
+- Permission-negative scenario is covered by Playwright with users.update but without staff.credentials.verify; a separate manual no-permission account was unavailable. Do not claim a manual role session that did not occur.
+- Backend integration coverage includes tenant isolation, transactional audit rollback, verify/reject metadata, no-op preservation and factual-edit reset.
+- Next sequential page: Staff Profile → Account & Access. Scope the next batch to role assignment/removal, ALLOW/DENY overrides, protected School Admin/self-escalation constraints, permission refresh and responsive access controls.
