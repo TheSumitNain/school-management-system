@@ -1496,13 +1496,23 @@ textarea[aria-invalid="true"]:focus,
   margin: 3px 0 5px;
 }
 .nav-subgroup-title {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
   padding: 8px 10px 3px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--color-text-muted);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .04em;
+  text-align: left;
 }
+.nav-subgroup-title:hover { color: var(--color-brand); background: var(--color-brand-subtle); }
+.nav-subgroup-title:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .nav-subitem-nested {
   margin-left: 7px;
   width: calc(100% - 7px);
