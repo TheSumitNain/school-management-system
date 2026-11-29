@@ -139,6 +139,38 @@ export default function App(){
  function navigateAcademicSection(section:AcademicSection){window.history.pushState({}, "", academicSectionPath(section));setPage("academics");setAcademicSection(section);setAcademicsExpanded(true);setStaffExpanded(false);setStudentsExpanded(false);setPlatformExpanded(false);setStaffExpanded(false);setStudentsExpanded(false);setMobile(false);}
  function navigatePage(nextPage:Page){if(nextPage==="platform-admin"){navigatePlatformSection(user?.permissions.includes("platform.admins.manage")?"admins":user?.permissions.includes("platform.schools.create")&&user?.permissions.includes("platform.school_admins.create")?"school":user?.permissions.includes("platform.permissions.delegate")?"delegations":"audit");return;}if(nextPage==="staff"){navigateStaffSection("overview");return;}if(nextPage==="students"){navigateStudentSection(user?.permissions.includes("students.read_sensitive")?"students":"enrollments");return;}if(nextPage==="academics"){navigateAcademicSection(user?.permissions.includes("academic_years.read")?"year":user?.permissions.includes("classes.read")?"class":user?.permissions.includes("subjects.read")?"subject":"assignments");return;}window.history.pushState({}, "", pagePath(nextPage));setPage(nextPage);setStaffExpanded(false);setStudentsExpanded(false);setAcademicsExpanded(false);setMobile(false);}
  useEffect(()=>{
+  if(!user)return;
+  if(page==="students"){
+   const studentAllowed=studentSection==="students"?user.permissions.includes("students.read_sensitive"):user.permissions.includes("students.read_basic");
+   if(!studentAllowed){
+    const fallback:StudentSection=user.permissions.includes("students.read_sensitive")?"students":"enrollments";
+    if(user.permissions.includes("students.read_sensitive")||user.permissions.includes("students.read_basic")){setStudentSection(fallback);window.history.replaceState({},"",studentSectionPath(fallback));}
+   }
+  }
+  if(page==="academics"){
+   const assignmentAccess=user.permissions.includes("teacher_assignments.read")||user.permissions.includes("class_incharge_assignments.read");
+   const academicAllowed=academicSection==="year"?user.permissions.includes("academic_years.read")
+    :academicSection==="class"||academicSection==="section"?user.permissions.includes("classes.read")
+    :academicSection==="subject"?user.permissions.includes("subjects.read")
+    :academicSection==="curriculum"?user.permissions.includes("academic_years.read")&&user.permissions.includes("classes.read")&&user.permissions.includes("subjects.read")
+    :assignmentAccess;
+   if(!academicAllowed){
+    const fallback:AcademicSection=user.permissions.includes("academic_years.read")?"year":user.permissions.includes("classes.read")?"class":user.permissions.includes("subjects.read")?"subject":"assignments";
+    if(user.permissions.includes("academic_years.read")||user.permissions.includes("classes.read")||user.permissions.includes("subjects.read")||assignmentAccess){setAcademicSection(fallback);window.history.replaceState({},"",academicSectionPath(fallback));}
+   }
+  }
+  if(page==="platform-admin"&&user.principal_type==="platform_admin"){
+   const platformAllowed=platformSection==="admins"?user.permissions.includes("platform.admins.manage")
+    :platformSection==="school"?user.permissions.includes("platform.schools.create")&&user.permissions.includes("platform.school_admins.create")
+    :platformSection==="delegations"?user.permissions.includes("platform.permissions.delegate")&&user.permissions.includes("platform.schools.read")
+    :user.permissions.includes("platform.audit.read");
+   if(!platformAllowed){
+    const fallback:PlatformSection=user.permissions.includes("platform.admins.manage")?"admins":user.permissions.includes("platform.schools.create")&&user.permissions.includes("platform.school_admins.create")?"school":user.permissions.includes("platform.permissions.delegate")&&user.permissions.includes("platform.schools.read")?"delegations":"audit";
+    setPlatformSection(fallback);window.history.replaceState({},"",platformSectionPath(fallback));
+   }
+  }
+ },[user,page,studentSection,academicSection,platformSection]);
+ useEffect(()=>{
   let alive=true;
   const onSessionEnded=()=>{window.history.replaceState({}, "", "/");queryClient.clear();setUser(null);setPage("dashboard");setStaffSection("overview");setStaffExpanded(false);setStudentsExpanded(false);setAcademicsExpanded(false);setPlatformExpanded(false);setMessage("You have been signed out. Please sign in again.");};
   const onSessionChanged=()=>{
