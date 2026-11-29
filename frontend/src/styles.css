@@ -1465,3 +1465,94 @@ textarea[aria-invalid="true"]:focus,
     margin-left: 0;
   }
 }
+
+
+/* Permission-aware Staff Management submenu. */
+.sidebar nav {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.nav-group { display: grid; gap: 4px; min-width: 0; }
+.nav-parent { width: 100%; }
+.nav-chevron { flex: 0 0 15px; margin-left: auto; transition: transform 160ms ease; }
+.nav-parent[aria-expanded="true"] .nav-chevron { transform: rotate(180deg); }
+.nav-submenu {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  margin: 0 0 5px 18px;
+  padding: 3px 0 3px 12px;
+  border-left: 1px solid var(--color-border);
+}
+.nav-subitem {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.nav-subitem:hover,
+.nav-subitem.active {
+  background: var(--color-brand-subtle);
+  color: var(--color-brand);
+}
+.nav-subitem:focus-visible,
+.nav-parent:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Tablets use the same labelled slide-in drawer as phones so submenu items
+   remain readable and tappable instead of being hidden in the icon rail. */
+@media (min-width: 521px) and (max-width: 900px) {
+  .sidebar {
+    width: min(290px, 86vw);
+    padding: 24px 17px;
+    transform: translateX(-100%);
+    box-shadow: var(--shadow-sidebar);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .side-brand {
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 0 7px 28px;
+  }
+  .side-brand > div:not(.brand-mark),
+  .side-brand .mobile-close,
+  .side-label,
+  .nav-item-label,
+  .user-mini > div { display: initial; }
+  .side-brand .mobile-close { display: flex; margin-left: auto; }
+  .side-brand b { display: block; }
+  .side-brand small { display: block; }
+  .sidebar nav { gap: 5px; }
+  .nav-item {
+    width: 100%;
+    min-height: 42px;
+    justify-content: flex-start;
+    gap: 11px;
+    padding: 12px 11px;
+  }
+  .nav-item svg { width: 18px; height: 18px; flex: none; }
+  .nav-item .nav-chevron { margin-left: auto; }
+  .nav-submenu { display: grid; }
+  .help { display: flex; justify-content: flex-start; width: auto; padding: 14px 10px; }
+  .help span { display: inline; }
+  .side-bottom { display: block; }
+  .user-mini { justify-content: flex-start; padding: 15px 3px 0; }
+  .main { margin-left: 0; }
+  .mobile-menu { display: inline-flex; }
+  .mobile-close { display: flex; }
+  .scrim { display: block; }
+}
