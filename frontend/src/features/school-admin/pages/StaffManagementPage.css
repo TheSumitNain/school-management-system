@@ -368,3 +368,40 @@
  .staff-attendance-toolbar[aria-label$="pagination"] button{width:100%}
  .staff-attendance-table-wrap{margin-inline:-1px}
 }
+
+
+/* Compact attendance status controls and optional remarks. */
+.staff-attendance-bulk{grid-template-columns:minmax(300px,1.35fr) minmax(210px,1fr) minmax(250px,1.1fr);background:var(--color-surface-muted);border:1px solid var(--color-border)}
+.staff-attendance-bulk-status,.staff-attendance-bulk-remarks{display:grid;gap:9px;min-width:0}
+.staff-attendance-bulk-status>span,.staff-attendance-bulk-remarks>span{color:var(--color-text);font-size:12px;font-weight:650;line-height:1.4}
+.staff-attendance-status-options{display:flex;align-items:stretch;gap:7px;flex-wrap:wrap}
+.staff-attendance-status-choice{display:inline-flex;min-width:58px;min-height:44px;align-items:center;justify-content:center;gap:2px;flex-direction:column;padding:5px 9px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface);color:var(--color-text-muted);cursor:pointer;transition:border-color .15s ease,background .15s ease,color .15s ease}
+.staff-attendance-status-choice strong{font-size:14px;line-height:1.1;font-weight:750}
+.staff-attendance-status-choice small{font-size:9px;line-height:1.2}
+.staff-attendance-status-choice:hover:not(:disabled){border-color:var(--color-focus);color:var(--color-text)}
+.staff-attendance-status-choice[aria-pressed=true]{border:2px solid var(--color-primary);padding:4px 8px;background:var(--color-surface);color:var(--color-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-primary) 10%,transparent)}
+.staff-attendance-status-choice:focus-visible,.staff-attendance-icon-button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-attendance-status-choice:disabled{opacity:.5;cursor:not-allowed}
+.staff-attendance-status-cell,.staff-attendance-remark-cell{display:flex;align-items:center;gap:8px;min-width:0}
+.staff-attendance-current-status{min-width:0}
+.staff-attendance-status-pill{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:4px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface-muted);color:var(--color-text);white-space:nowrap}
+.staff-attendance-status-pill strong{font-size:12px;font-weight:800}
+.staff-attendance-status-pill>span{font-size:11px;font-weight:600}
+.staff-attendance-status-pill.status-present{border-color:var(--color-success);color:var(--color-success)}
+.staff-attendance-status-pill.status-absent{border-color:var(--color-danger);color:var(--color-danger)}
+.staff-attendance-status-pill.status-late{border-color:var(--color-warning);color:var(--color-warning)}
+.staff-attendance-status-pill.status-half_day{border-color:var(--color-info);color:var(--color-info)}
+.staff-attendance-unmarked,.staff-attendance-no-remark{color:var(--color-text-muted);font-size:11px}
+.staff-attendance-icon-button{display:inline-flex;flex:none;width:30px;height:30px;align-items:center;justify-content:center;padding:0;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-secondary);cursor:pointer}
+.staff-attendance-icon-button:hover:not(:disabled){border-color:var(--color-focus);background:var(--color-surface-muted);color:var(--color-primary)}
+.staff-attendance-icon-button:disabled{opacity:.45;cursor:not-allowed}
+.staff-attendance-row-options{margin-top:8px}
+.staff-attendance-row-options .staff-attendance-status-choice{min-width:52px;min-height:40px}
+.staff-attendance-remark-preview{display:block;max-width:180px;overflow:hidden;color:var(--color-text-secondary);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.staff-attendance-remark-editor{display:grid;gap:4px;margin-top:7px;min-width:180px}
+.staff-attendance-remark-editor textarea{box-sizing:border-box;width:100%;min-height:54px;padding:8px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit;font-size:11px;line-height:1.45;resize:vertical}
+.staff-attendance-remark-editor textarea:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-attendance-remark-editor small{color:var(--color-text-muted);font-size:10px}
+.staff-attendance-bulk-remarks input{min-height:42px}
+@media(max-width:1050px){.staff-attendance-bulk{grid-template-columns:repeat(2,minmax(0,1fr))}.staff-attendance-bulk>div:last-child{grid-column:1/-1}}
+@media(max-width:640px){.staff-attendance-bulk{grid-template-columns:minmax(0,1fr)}.staff-attendance-bulk>div:last-child{grid-column:auto}.staff-attendance-status-options{gap:6px}.staff-attendance-status-choice{flex:1 1 58px}}
