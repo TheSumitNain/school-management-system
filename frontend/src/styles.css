@@ -1469,11 +1469,14 @@ textarea[aria-invalid="true"]:focus,
 
 /* Permission-aware Staff Management submenu. */
 .sidebar nav {
+  flex: 1 1 auto;
+  align-content: start;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
+.side-bottom { flex: 0 0 auto; }
 .nav-group { display: grid; gap: 4px; min-width: 0; }
 .nav-parent { width: 100%; }
 .nav-chevron { flex: 0 0 15px; margin-left: auto; transition: transform 160ms ease; }
