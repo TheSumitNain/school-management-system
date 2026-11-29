@@ -229,7 +229,6 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     } finally { setExportingMonthly(false); }
   };
   const statusShort = (value: Status) => ({ present: "P", absent: "A", late: "L", half_day: "H" })[value];
-  const statusLong = (value: Status) => statuses.find(status => status.value === value)?.label ?? value;
   const records = daily.data?.data ?? [];
   const visibleRecords = records;
   const bulkTargets = visibleRecords.filter(item => !item.id);
@@ -324,14 +323,13 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             </td>
             <td>
               <div className="staff-attendance-inline-status" role="group" aria-label={`Attendance status for ${item.full_name}`}>
-                {!draft.status && <span className="staff-attendance-unmarked">Not marked</span>}
-                {statuses.map(status => <button key={status.value} type="button" className="staff-attendance-inline-choice" aria-label={`${status.label} for ${item.full_name}`} aria-pressed={draft.status === status.value} disabled={!allowed || busy} onClick={() => changeDraft(item.staff_principal_id, { status: status.value, attempted: false }, item)}><strong>{statusShort(status.value)}</strong></button>)}
+                {statuses.map(status => <button key={status.value} type="button" className="staff-attendance-inline-choice" aria-label={`${status.label} for ${item.full_name}`} title={status.label} aria-pressed={draft.status === status.value} disabled={!allowed || busy} onClick={() => changeDraft(item.staff_principal_id, { status: status.value, attempted: false }, item)}><strong>{statusShort(status.value)}</strong></button>)}
               </div>
               {draft.attempted && !draft.status && <small id={`staff-attendance-status-error-${item.staff_principal_id}`} className="staff-attendance-field-error">Choose an attendance status.</small>}
             </td>
             <td>
               <div className="staff-attendance-remark-cell">
-                {draft.remarks.trim() ? <span className="staff-attendance-remark-preview" title={draft.remarks}>{shortRemark(draft.remarks)}</span> : <span className="staff-attendance-no-remark">—</span>}
+                {draft.remarks.trim() ? <span className="staff-attendance-remark-preview" title={draft.remarks}>{shortRemark(draft.remarks)}</span> : null}
                 <button type="button" className="staff-attendance-icon-button" aria-label={`${draft.remarks.trim() ? "Edit" : "Add"} remark for ${item.full_name}`} title={draft.remarks.trim() ? "Edit remark" : "Add remark"} disabled={!allowed || busy} onClick={() => openRemarkEditor(item)}><MessageSquareText size={15}/></button>
               </div>
               <Modal open={remarkEditorFor === item.staff_principal_id} title={draft.remarks.trim() ? "Edit attendance remark" : "Add attendance remark"} description={`Optional note for ${item.full_name} on ${date}. Maximum 500 characters.`} onClose={closeRemarkEditor}>
