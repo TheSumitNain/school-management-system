@@ -81,7 +81,7 @@ export function StaffPermissionOverrides({ staff }: Props) {
   function submitOverride(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (protectedSchoolAdmin) { setFieldErrors({}); setOverrideToRemove(null); return; } if (busy || saveInFlight.current) return; const errors:Record<string,string>={}; if(!permissionKey||!selectedDelegation)errors.permissionKey="Choose a permission delegated for individual overrides."; if(!reason.trim())errors.reason="Explain why this permission exception is needed."; setFieldErrors(errors); if(Object.keys(errors).length)return;
     const existing = overrides.find(item => item.permission_key === permissionKey);
     const normalizedReason = reason.trim();
-    if (existing && existing.effect === effect && existing.reason === normalizedReason &&
+    if (existing && selectedDelegation && existing.effect === effect && existing.reason === normalizedReason &&
         existing.delegation_id === selectedDelegation.id) {
       setFeedback("No changes to save.");
       notifyToast("info", "No changes to save.");
