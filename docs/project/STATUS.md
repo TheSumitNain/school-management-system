@@ -3337,3 +3337,11 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Local Windows verification after pulling `f7b39cbe`: design-token check/typecheck **PASS**, production build **PASS**, password-reset focused Playwright **2/2 PASS**, full Staff Management Playwright **150/150 PASS**, responsive Playwright **1/1 PASS**.
 - User's command ended at `f7b39cbe` with no `git status --short` entries (clean working tree). Backend code was unchanged; prior backend tests/vet/migrations remain the latest backend verification baseline.
 - Credential handoff scope is now manually and automatically verified for password reset. Account & Access remains open for final page-wide responsive and permission-matrix review; document upload remains deferred/excluded; `main` untouched.
+
+
+## 2026-11-29 — Account & Access permission dependency correction (verification pending)
+
+- Route-level permission matrix reviewed: staff role list = `roles.read`; staff role assign/revoke = `roles.assign`; individual override list/create/remove = `permissions.override`. Repository checks independently enforce active same-school School Admin actor authority, target school membership, self-target/protected-admin restrictions, Teacher eligibility and exact active Platform Admin override delegation. Audit writes remain in the same transaction as mutations.
+- Fixed an unnecessary frontend permission dependency in `StaffPermissionOverrides`: it no longer calls the `roles.read`-protected staff-role-list endpoint just to determine whether the selected employee is a protected School Admin. It now uses the existing `protected_school_admin` field returned by the staff profile. Backend mutation guards remain unchanged and authoritative.
+- Added Playwright assertions that override management can load with `permissions.override` and no `roles.read`, and that protected School Admin override controls remain disabled without fetching role assignments.
+- Commits on `work`: `69933f59`, `79e410a0`, `68488402`. Frontend local verification pending; no backend changes or migrations in this batch. Do not declare Account & Access complete until focused/full/responsive tests and final authenticated acceptance pass. `main` untouched; document upload deferred/excluded.
