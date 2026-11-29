@@ -1745,3 +1745,12 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Added a Playwright regression in the existing override workflow to assert the informational toast and that the POST count remains unchanged.
 - Commits: 4578b5cb16e79893b6c9a6c534c7d3adb425de39 (UI fix), 833fccd1e5080b9ae29a8502464b1e91c292fd50 (E2E test). Local typecheck/build/full staff suite/responsive suite pending.
 - Next: verify locally; then continue remaining Account & Access edge cases and role-wise responsive acceptance. Do not widen permissions or change ACCESS-16/17 policy without explicit approval.
+
+
+## 2026-11-29 — Account & Access batch 1 local regression verified
+
+- User-run Windows verification after pulling work commit `2b279d1d7fbf6a90f0d6391e7976a3789a45b70f`: frontend typecheck/design-token check PASS; Vite production build PASS; full `e2e/staff-management.spec.ts` **150/150 PASS**; `e2e/staff-responsive.spec.ts` **1/1 PASS**.
+- The full Staff Management run includes the unchanged permission-override no-op regression: identical permission/effect/reason/delegation shows “No changes to save.” and skips the duplicate POST. Account & Access role, override, protected School Admin, delegation and responsive regression cases also passed.
+- Backend files are unchanged since the previously user-verified PostgreSQL integration suite and `go vet ./...` at `1fd84fad`; a GitHub commit comparison confirms the intervening commits modify only docs and frontend/E2E files. The earlier backend PASS therefore remains applicable; no new backend code or migration was introduced in this batch.
+- GitHub combined status and PR-triggered workflow lookup returned no status/workflow entries for `2b279d1d`; do not report a new CI pass based on that result.
+- Account & Access remains open for final authenticated School Admin acceptance and remaining source/edge-case reconciliation. Do not mark the page 100% or advance to the next Staff Profile page yet. `main` untouched; document upload remains deferred and excluded.
