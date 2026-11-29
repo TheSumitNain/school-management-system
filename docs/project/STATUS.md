@@ -3319,3 +3319,13 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Rahul's existing Incognito session remained signed in. After refreshing that same session, the visible workspaces changed from Dashboard, My Workload, Students, Attendance and Timetable to Dashboard and Settings only; the UI reported no additional workspaces assigned. No logout or fresh login was used for this check.
 - Manual acceptance: role-removal audit and effective-permission refresh for an existing authenticated session **PASS**. This validates that the next protected requests use the updated role-derived access.
 - Remaining Account & Access close-out: reconcile the credential handoff/share acceptance requirement and complete final responsive/permission-matrix review. Do not declare the page 100% complete until those are resolved. No production code, migration or permission policy changed. `work` only; `main` untouched; document upload deferred/excluded.
+
+
+## 2026-11-29 — Account & Access password-reset credential handoff added
+
+- Product decision confirmed: the same one-time **Copy credentials / Do this later** handoff must appear after both successful staff account creation and successful School Admin password reset.
+- Frontend now opens the handoff after reset success with the target staff member's username and the newly entered temporary password. The handoff is available to an actor with `users.password_reset` even when they do not have `users.create`; permission-loss cleanup accounts for both capabilities.
+- Copy remains an explicit clipboard action; nothing is automatically sent. The temporary password remains transient UI state only. Choosing **Do this later** closes and clears it; the password cannot be retrieved later. A later share requires another reset with a new temporary password. Staff must still change it at next sign-in.
+- Added Playwright coverage for reset handoff visibility, username/password contents, clipboard copy and dismissal; the pending-reset test also confirms **Do this later** closes the handoff. Creation handoff tests remain in place.
+- Code commits on `work`: `32316fbf` (reset handoff), `cc84110b` (E2E coverage), `fd487122` (permission dependency cleanup). Product/access documentation commits: `309c1db1` and `22e47e50`.
+- **Verification pending:** local typecheck/design-token check, production build, focused reset Playwright tests, full Staff Management E2E/responsive suite, and backend checks if source comparison shows backend changes. Do not mark Account & Access complete until local verification and final responsive/permission review pass. `main` untouched; document upload deferred/excluded.
