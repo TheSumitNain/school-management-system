@@ -60,7 +60,7 @@ export function StaffHistoryActivityPanel({ staff, permissions }: Props) {
   if (!allowed) return <section className="staff-records-panel"><h3>History & activity</h3><p className="staff-record-empty">You do not have permission to view audit history.</p></section>;
 
   return <section className="staff-records-panel">
-    <div className="staff-records-heading">
+    <div className="staff-records-heading staff-history-heading">
       <div><h3>History & activity</h3><p>Audited account, profile, role, qualification, certification, experience, academic assignment, attendance, leave and substitution events for {staff.full_name || staff.username}. Showing 50 events per page.</p></div>
       <button type="button" className="staff-secondary-button" onClick={() => void query.refetch()} disabled={query.isFetching}>Refresh</button>
     </div>
@@ -72,10 +72,10 @@ export function StaffHistoryActivityPanel({ staff, permissions }: Props) {
         <div><strong>{labels[event.action] || event.action.replaceAll(".", " ").replaceAll("_", " ")}</strong><p>By {event.actor_username}</p></div>
         <div><span className={event.outcome === "success" ? "staff-record-status" : "staff-record-status inactive"}>{event.outcome === "success" ? "Successful" : "Failed"}</span><time dateTime={event.created_at}>{dateTime(event.created_at)}</time></div>
       </article>)}</div>
-      <div className="staff-records-heading" aria-label="Audit history pagination">
-        <button type="button" className="staff-secondary-button" onClick={() => setOffset(current => Math.max(0, current - pageSize))} disabled={offset===0 || query.isFetching}>Newer events</button>
-        <span aria-live="polite">Page {Math.floor(offset/pageSize)+1}</span>
+      <div className="staff-records-heading staff-history-pagination" aria-label="Audit history pagination">
         <button type="button" className="staff-secondary-button" onClick={() => setOffset(current => current + pageSize)} disabled={!query.data.has_more || query.isFetching}>Older events</button>
+        <span aria-live="polite">Page {Math.floor(offset/pageSize)+1}</span>
+        <button type="button" className="staff-secondary-button" onClick={() => setOffset(current => Math.max(0, current - pageSize))} disabled={offset===0 || query.isFetching}>Newer events</button>
       </div>
     </>}
   </section>;
