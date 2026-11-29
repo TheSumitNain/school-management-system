@@ -3236,3 +3236,14 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 
 
 - Staff Leave validation E2E follow-up (2026-11-29): the full Staff Management run reached 149/150; the only failure was a test locator timeout when selecting 1 December from a calendar still displaying November (and the reverse-month selection later in the same test had the same latent issue). Updated `staff-management.spec.ts` with a month-aware calendar selection helper and applied it to all date selections in that validation test. Commit: `4e353b2b445f56afc528594fddc6bcf0ddd6ae6c` on `work`. This is a test reliability fix, not a confirmed application defect. Local rerun of the focused test, full Staff Management suite, and responsive suite is still pending; do not mark the page complete until they pass.
+
+
+## 2026-11-29 — Qualifications & Experience regression and migration verification
+
+- User-reported local frontend verification: design-token check and TypeScript typecheck PASS; Vite production build PASS; `e2e/staff-management.spec.ts` **150/150 PASS**; `e2e/staff-responsive.spec.ts` **1/1 PASS**.
+- User-reported local backend verification against `school_management_test`: `go test -count=1 -p 1 ./...` PASS across all packages, including PostgreSQL integration tests; `go vet ./...` PASS.
+- User-reported migration execution: `go run ./cmd/migrate` completed successfully for both `school_management` and `school_management_test`.
+- The leave-request field-validation test's cross-month date-picker navigation fix is confirmed locally by the full 150-test Staff Management suite.
+- Local working tree review: the only tracked diff shown was npm lockfile entry reordering; dependency versions and integrity values were unchanged. It is a local-only generated ordering change and is not part of the GitHub branch. The untracked `frontend/test-results/` directory is local Playwright output. Root ignore rules are extended to cover frontend Playwright output so it will not keep appearing as an untracked item after pulling.
+- Current page remains Staff Profile → Qualifications & Experience. Automated regression, responsive, backend and migration checks are green. Final role-wise authenticated manual acceptance remains distinct from automated coverage; do not claim 100% until the acceptance checklist is explicitly closed. Document upload remains deferred/excluded.
+- Branch policy: `work` only; `main` untouched. Preserve unrelated local changes; the reviewed lockfile reordering may be restored locally, but do not reset the working tree.
