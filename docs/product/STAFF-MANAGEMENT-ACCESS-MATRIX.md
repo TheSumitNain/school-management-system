@@ -633,3 +633,13 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - No document upload, download, delete or archive behaviour is included. Employment history remains self-reported. Retention/archive policy remains open.
 - This completion applies only to Staff Profile → Qualifications & Experience. It does not mean all Staff Management pages are complete.
 - Next page/workflow: Staff Profile → Account & Access. Reconcile role assignment, permission overrides, protected-account restrictions, live permission refresh, and responsive directory actions. Preserve existing policy; do not widen role grants.
+
+
+## 2026-11-29 — Account & Access batch 1: unchanged override protection
+
+- Source audit reconfirmed that staff role assignment/revocation requires live roles.assign plus an active same-school School Admin authority check in the repository; self-targeting is rejected; reserved School Admin role assignment/revocation is blocked; Teacher assignment additionally requires an active Teaching profile and active login.
+- Individual overrides require the non-delegable permissions.override authority, exact active Platform Admin delegation ID with can_override_users=true, active same-school staff target, mandatory reason and no self-targeting. Protected School Admin targets are blocked. Override writes/removals and audit events share a transaction; backend PostgreSQL integration tests inject audit failures and verify rollback.
+- Existing backend integration coverage also checks exact-delegation revocation, stale custom grants, protected peer School Admin, cross-school denial and audit-history events. Existing Playwright coverage checks role read-only mode, protected peer admin, role assignment/removal confirmation, override reason/removal confirmation, no-delegation disabled controls and query reload after reopening.
+- Found a UX consistency gap: re-submitting an identical ALLOW/DENY override with the same reason and same active delegation performed an unnecessary API upsert and duplicate audit event. Fixed on work by comparing the current override tuple (permission, effect, trimmed reason, delegation ID) before mutation; exact no-op now shows an info toast and does not call the API. Changed effect/reason/delegation remains a valid update.
+- Added a Playwright regression assertion for the no-op path. Code commit 4578b5cb16e79893b6c9a6c534c7d3adb425de39; test commit 833fccd1e5080b9ae29a8502464b1e91c292fd50. CI and local verification pending; do not close Account & Access until the focused/full suite and local responsive acceptance pass.
+- Existing product-model limitations ACCESS-16/17 remain documented; no permission delegation policy or default role bundle was widened.
