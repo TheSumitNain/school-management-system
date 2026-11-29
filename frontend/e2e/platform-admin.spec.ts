@@ -167,7 +167,7 @@ test("school onboarding refreshes the school list and delegated permissions can 
   });
 
   await signIn(page, "platform-onboarder@example.com");
-  await page.getByRole("tab", { name: "Onboard school" }).click();
+  await page.getByRole("link", { name: "Onboard school" }).click();
   await page.getByRole("button", { name: "Onboard a new school" }).click();
   const schoolDialog = page.getByRole("dialog", { name: "Onboard a new school" });
   await schoolDialog.getByLabel("School name").fill("Sunrise Academy");
@@ -183,7 +183,7 @@ test("school onboarding refreshes the school list and delegated permissions can 
   await expect(page.getByRole("status").filter({ hasText: "School Sunrise Academy (SUNRISE02) created." })).toBeVisible();
   expect(onboardAttempts).toBe(2);
 
-  await page.getByRole("tab", { name: "School permissions" }).click();
+  await page.getByRole("link", { name: "School permissions" }).click();
   await expect.poll(() => schoolListResponses).toBeGreaterThan(1);
   const schoolSelect = page.getByRole("combobox", { name: "School" });
   await expect(schoolSelect).toBeVisible();
@@ -243,7 +243,7 @@ test("Platform Admin audit history is read-only, scoped, and paginated", async (
   });
 
   await signIn(page, "audit-reader@example.com");
-  await page.getByRole("tab", { name: "Audit history" }).click();
+  await page.getByRole("link", { name: "Audit history" }).click();
   await expect(page.getByRole("heading", { name: "Platform audit history" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "platform.school.created" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "root@example.com" })).toBeVisible();
