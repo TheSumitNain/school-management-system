@@ -3555,7 +3555,8 @@ test("staff attendance shows the safe server reason when a bulk batch is rejecte
   if(request.method()==="POST"&&url.pathname.endsWith("/bulk")){await route.fulfill({status:409,json:{status:"error",message:"Attendance is already marked for this employee and date"}});return;}
   await route.fulfill({status:404,json:{message:"Unmocked staff attendance request"}});
  });
- await page.getByRole("link",{name:"Daily register",exact:true}).click();
+ await page.getByRole("link",{name:"Attendance",exact:true}).click();
+   await page.getByRole("button",{name:"Daily register",exact:true}).click();
  await page.getByRole("button",{name:"Bulk status Present"}).click();
  await page.getByRole("button",{name:"Submit attendance for 1 staff",exact:true}).click();
  const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
@@ -3585,7 +3586,8 @@ test("staff attendance ignores duplicate bulk submissions while the batch is pen
   }
   await route.fulfill({status:404,json:{message:"Unmocked staff attendance request"}});
  });
- await page.getByRole("link",{name:"Daily register",exact:true}).click();
+ await page.getByRole("link",{name:"Attendance",exact:true}).click();
+   await page.getByRole("button",{name:"Daily register",exact:true}).click();
  await page.getByRole("button",{name:"Bulk status Present"}).click();
  await page.getByRole("button",{name:"Submit attendance for 2 staff",exact:true}).click();
  const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
@@ -3616,7 +3618,8 @@ test("staff attendance bulk default can be overridden per employee and submits o
   if(request.method()==="POST"&&url.pathname.endsWith("/bulk")){const body=request.postDataJSON() as {entries:Array<{staff_principal_id:number;status:string}>};submittedEntries=body.entries;await route.fulfill({status:201,json:{created:body.entries.length}});return;}
   await route.fulfill({status:404,json:{message:"Unexpected attendance request"}});
  });
- await page.getByRole("link",{name:"Daily register",exact:true}).click();
+ await page.getByRole("link",{name:"Attendance",exact:true}).click();
+   await page.getByRole("button",{name:"Daily register",exact:true}).click();
  await page.getByRole("button",{name:"Bulk status Present"}).click();
  const secondRow=page.getByRole("row").filter({hasText:"Mixed Teacher Two"});
  await chooseStaffStatus(secondRow,"Mixed Teacher Two","Absent");
@@ -3912,17 +3915,20 @@ test("leave decisions refresh approved-leave context when attendance is reopened
   await signInAndOpenStaff(page,staffRows,undefined,[
     "users.read","staff.attendance.read","staff.leave.read","staff.leave.decide",
   ]);
-  await page.getByRole("link",{name:"Daily register",exact:true}).click();
+  await page.getByRole("link",{name:"Attendance",exact:true}).click();
+   await page.getByRole("button",{name:"Daily register",exact:true}).click();
   await expect.poll(()=>approvedContextReads).toBeGreaterThan(0);
   const initialReads=approvedContextReads;
-  await page.getByRole("link",{name:"Leave requests",exact:true}).click();
+  await page.getByRole("link",{name:"Leave & Holidays",exact:true}).click();
+   await page.getByRole("button",{name:"Leave requests",exact:true}).click();
   const requestRow=page.locator("article.staff-leave-request").filter({hasText:"Family commitment"});
   await requestRow.getByRole("button",{name:"Approve"}).click();
   const decision=page.getByRole("dialog",{name:"Approve leave request"});
   await decision.getByRole("button",{name:"Confirm approval"}).click();
   await expect(page.getByText("Leave request approved.")).toBeVisible();
   await expect(requestRow).toHaveCount(0);
-  await page.getByRole("link",{name:"Daily register",exact:true}).click();
+  await page.getByRole("link",{name:"Attendance",exact:true}).click();
+   await page.getByRole("button",{name:"Daily register",exact:true}).click();
   await expect.poll(()=>approvedContextReads).toBeGreaterThan(initialReads);
 });
 
