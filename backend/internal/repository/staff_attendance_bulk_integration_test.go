@@ -653,3 +653,16 @@ func TestStaffAttendanceMixedBulkMarkIsAtomicAndAuditedPostgresIntegration(t *te
  if present!=1||late!=1||audits!=2{t.Fatalf("present=%d late=%d audits=%d",present,late,audits)}
  var stored string;if err:=f.pool.QueryRow(f.ctx,`SELECT remarks FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date`,f.schoolID,f.staffIDs[1],schooltime.TodayDate()).Scan(&stored);err!=nil||stored!=note{t.Fatalf("remark=%q err=%v",stored,err)}
 }
+
+func TestStaffAttendanceMixedBulkMarkRollsBackWhenAuditFailsPostgresIntegration(t *testing.T) {
+ f:=newStaffAttendanceIntegrationFixture(t);day,err:=time.Parse("2006-01-02",schooltime.TodayDate());if err!=nil{t.Fatal(err)}
+ trigger:=fmt.Sprintf("reject_mixed_attendance_audit_%d",time.Now().UnixNano());fn:=trigger+"_fn"
+ if _,err:=f.pool.Exec(f.ctx,fmt.Sprintf(`CREATE FUNCTION %s() RETURNS trigger LANGUAGE plpgsql AS $body$ BEGIN IF NEW.action='school.staff_attendance.marked' THEN RAISE EXCEPTION 'forced mixed audit failure'; END IF; RETURN NEW; END; $body$;`,fn));err!=nil{t.Fatal(err)}
+ if _,err:=f.pool.Exec(f.ctx,fmt.Sprintf("CREATE TRIGGER %s BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION %s()",trigger,fn));err!=nil{t.Fatal(err)}
+ t.Cleanup(func(){_,_=f.pool.Exec(context.Background(),fmt.Sprintf("DROP TRIGGER IF EXISTS %s ON audit_events",trigger));_,_=f.pool.Exec(context.Background(),fmt.Sprintf("DROP FUNCTION IF EXISTS %s()",fn))})
+ _,err=f.repo.MarkBulkMixed(f.ctx,f.actorID,f.schoolID,[]StaffAttendanceBulkEntry{{StaffPrincipalID:f.staffIDs[0],Status:"present"},{StaffPrincipalID:f.staffIDs[1],Status:"absent"}},day)
+ if err==nil{t.Fatal("mixed attendance batch succeeded despite audit failure")}
+ var count int
+ if err:=f.pool.QueryRow(f.ctx,`SELECT COUNT(*) FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=ANY($2::bigint[]) AND attendance_date=$3::date`,f.schoolID,f.staffIDs,schooltime.TodayDate()).Scan(&count);err!=nil{t.Fatal(err)}
+ if count!=0{t.Fatalf("mixed batch left %d attendance records after audit failure; want 0",count)}
+}

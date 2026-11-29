@@ -3560,13 +3560,13 @@ test("staff attendance ignores duplicate individual and bulk submissions while r
     }
     if (request.method() === "POST" && url.pathname.endsWith("/bulk")) {
       bulkPosts += 1;
-      const input = request.postDataJSON() as { staff_principal_ids: number[]; status: string };
+      const input = request.postDataJSON() as { entries: Array<{staff_principal_id:number;status:string}> };
       await new Promise<void>(resolve => { releaseBulk = resolve; });
-      for (const item of records) if (input.staff_principal_ids.includes(item.staff_principal_id)) {
-        item.id = 702;
-        item.status = input.status;
+      for (const entry of input.entries) {
+        const item = records.find(record => entry.staff_principal_id === record.staff_principal_id);
+        if (item) { item.id = 702; item.status = entry.status; }
       }
-      await route.fulfill({ status: 201, json: { created: input.staff_principal_ids.length } });
+      await route.fulfill({ status: 201, json: { created: input.entries.length } });
       return;
     }
     if (request.method() === "POST") {
@@ -3594,7 +3594,7 @@ test("staff attendance ignores duplicate individual and bulk submissions while r
   await expect(page.getByText("Staff attendance marked.")).toBeVisible();
 
   await page.getByRole("button", { name: "Bulk status Absent" }).click();
-  await page.getByRole("button", { name: "Mark 1 unmarked staff", exact: true }).click();
+  await page.getByRole("button", { name: "Submit attendance for 1 staff", exact: true }).click();
   const confirmation = page.getByRole("dialog", { name: "Confirm bulk staff attendance" });
   const confirmButton = confirmation.locator("button.app-modal-confirm");
   await confirmButton.click();
@@ -3777,11 +3777,11 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
       return;
     }
     if (request.method() === "POST" && url.pathname.endsWith("/bulk")) {
-      const input = request.postDataJSON() as { staff_principal_ids: number[]; status: string };
-      bulkCreated = input.staff_principal_ids.length;
-      for (const item of dailyRecords) if (input.staff_principal_ids.includes(item.staff_principal_id)) {
-        item.id = 23;
-        item.status = input.status;
+      const input = request.postDataJSON() as { entries: Array<{staff_principal_id:number;status:string;remarks?:string}> };
+      bulkCreated = input.entries.length;
+      for (const entry of input.entries) {
+        const item = dailyRecords.find(record => entry.staff_principal_id === record.staff_principal_id);
+        if (item) { item.id = 23; item.status = entry.status; }
       }
       await route.fulfill({ status: 201, json: { created: bulkCreated } });
       return;
@@ -3807,7 +3807,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByRole("dialog", { name: "Add attendance remark" })).toBeVisible();
   await page.getByLabel("Remark description for Attendance Teacher").fill("Reached late due to transport delay");
   await page.getByRole("button", { name: "Save note" }).click();
-  await expect(firstRow.getByText("Reached late due to transport…")).toBeVisible();
+  await expect(firstRow.getByText("Reached late due to…")).toBeVisible();
   await firstRow.getByRole("button", { name: "Mark", exact: true }).click();
   await expect.poll(() => savedStatus).toBe("present");
   await expect.poll(() => savedRemarks).toBe("Reached late due to transport delay");
