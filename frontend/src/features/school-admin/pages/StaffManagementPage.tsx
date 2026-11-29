@@ -185,9 +185,18 @@ export function StaffManagementPage({ permissions, activeSection }: Props) {
   useEffect(() => {
     if (!activeTabAllowed) setActiveTab(initialTab);
   }, [activeTabAllowed, initialTab]);
+  const activeSectionAllowed = activeSection === "overview" ? (canReadStaff || canCreate)
+    : activeSection === "directory" ? canReadStaff
+    : activeSection === "reports" ? canReadOperationalReports
+    : activeSection === "idCards" ? canReadStaff
+    : activeSection === "assignments" ? (permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read"))
+    : activeSection === "attendance" ? permissions.includes("staff.attendance.read")
+    : activeSection === "leave" ? hasLeaveWorkspace
+    : activeSection === "substitutions" ? hasSubstitutionWorkspace
+    : activeSection === "workloadReport" ? permissions.includes("timetable.read") : false;
   useEffect(() => {
-    if (activeSection && activeSection !== activeTab) setActiveTab(activeSection);
-  }, [activeSection, activeTab]);
+    if (activeSection && activeSectionAllowed && activeSection !== activeTab) setActiveTab(activeSection);
+  }, [activeSection, activeSectionAllowed, activeTab]);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const previousSearch = useRef(search);
