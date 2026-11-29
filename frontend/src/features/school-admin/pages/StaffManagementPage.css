@@ -554,3 +554,14 @@
 .staff-attendance-monthly-legend{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;color:var(--color-text-muted);font-size:10px;line-height:1.4}
 .staff-attendance-monthly-legend span{display:inline-flex;align-items:center;gap:5px}
 .staff-attendance-monthly-legend strong{display:inline-flex;min-width:22px;min-height:20px;align-items:center;justify-content:center;padding:2px 4px;border:1px solid var(--color-border);border-radius:5px;background:var(--color-surface-muted);color:var(--color-text);font-size:9px;font-weight:800}
+
+
+/* Monthly attendance legend, calendar days and count/percentage totals. */
+.staff-attendance-monthly-legend{margin:2px 0 4px}
+.staff-attendance-monthly-legend .staff-attendance-monthly-percent-note{flex-basis:100%;font-size:10px}
+.staff-attendance-monthly-status.is-holiday{border-color:var(--color-warning);background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface));color:var(--color-warning)}
+.staff-attendance-monthly-status.is-sunday{border-color:var(--color-border);background:var(--color-surface-muted);color:var(--color-text-muted)}
+.staff-attendance-monthly-table th small{display:block;margin-top:2px;font-size:9px;font-weight:500;color:var(--color-text-muted)}
+.staff-attendance-monthly-table .staff-attendance-monthly-total-cell{min-width:65px;padding:5px 7px}
+.staff-attendance-monthly-table .staff-attendance-monthly-total-cell strong{display:block;font-size:12px;line-height:1.2}
+.staff-attendance-monthly-table .staff-attendance-monthly-total-cell small{display:block;margin-top:2px;font-size:9px;color:var(--color-text-muted);line-height:1.2}
