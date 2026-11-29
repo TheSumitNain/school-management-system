@@ -652,3 +652,11 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - Existing backend role/override authorization and transactional audit rollback tests remain applicable: no backend files changed since the previously verified PostgreSQL test/vet baseline at `1fd84fad`.
 - No new CI status was available for commit `2b279d1d`; local verification is recorded separately from CI.
 - Account & Access remains open pending final authenticated School Admin acceptance and close-out review. No role bundle or delegation policy changed; ACCESS-16/17 remain unchanged.
+
+
+## 2026-11-29 — Individual permission override manual acceptance
+
+- Platform Admin delegated `attendance.mark` with **School Admin can grant individual user overrides** enabled and **School Admin can assign it to custom roles** left unchecked.
+- School Admin successfully created an ALLOW override for `test.rahul27` with a required reason. The UI success message and History & Activity **Individual permission override saved** event were both confirmed.
+- School Admin removed the override using the confirmation dialog. The override list became empty, the UI showed the removal success message, and History & Activity recorded **Individual permission override removed** with Successful outcome.
+- Manual acceptance: individual override creation, removal and their audit-history entries **PASS**. This does not certify role assignment/removal or close the full Account & Access page; those remain separate acceptance gates. No delegation policy or default role bundle was changed.
