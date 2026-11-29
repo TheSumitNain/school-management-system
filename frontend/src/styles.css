@@ -1552,7 +1552,7 @@ textarea[aria-invalid="true"]:focus,
   .side-bottom { display: block; }
   .user-mini { justify-content: flex-start; padding: 15px 3px 0; }
   .main { margin-left: 0; }
-  .mobile-menu { display: inline-flex; }
-  .mobile-close { display: flex; }
-  .scrim { display: block; }
+  .mobile-menu { display: inline-flex !important; }
+  .mobile-close { display: flex !important; }
+  .scrim { display: block !important; }
 }
