@@ -1,9 +1,10 @@
+import type { ReactNode } from "react";
 import { Modal } from "./Modal";
 
 type Props = {
   open: boolean;
   title: string;
-  description: string;
+  description: ReactNode;
   confirmLabel?: string;
   pending?: boolean;
   error?: string;
