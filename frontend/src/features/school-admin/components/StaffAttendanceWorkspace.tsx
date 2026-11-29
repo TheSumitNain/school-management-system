@@ -228,7 +228,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       notifyToast("error", "The complete monthly report could not be verified. No partial export was downloaded; retry after refreshing.");
     } finally { setExportingMonthly(false); }
   };
-  const statusShort = (value: Status) => ({ present: "P", absent: "A", late: "L", half_day: "HD" })[value];
+  const statusShort = (value: Status) => ({ present: "P", absent: "A", late: "L", half_day: "H" })[value];
   const statusLong = (value: Status) => statuses.find(status => status.value === value)?.label ?? value;
   const records = daily.data?.data ?? [];
   const visibleRecords = records;
@@ -324,6 +324,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             </td>
             <td>
               <div className="staff-attendance-inline-status" role="group" aria-label={`Attendance status for ${item.full_name}`}>
+                {!draft.status && <span className="staff-attendance-unmarked">Not marked</span>}
                 {statuses.map(status => <button key={status.value} type="button" className="staff-attendance-inline-choice" aria-label={`${status.label} for ${item.full_name}`} aria-pressed={draft.status === status.value} disabled={!allowed || busy} onClick={() => changeDraft(item.staff_principal_id, { status: status.value, attempted: false }, item)}><strong>{statusShort(status.value)}</strong></button>)}
               </div>
               {draft.attempted && !draft.status && <small id={`staff-attendance-status-error-${item.staff_principal_id}`} className="staff-attendance-field-error">Choose an attendance status.</small>}
