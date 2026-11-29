@@ -57,7 +57,7 @@ export function StudentManagementPage({ permissions, initialTab }: Props) {
   const canReadYears = permissions.includes("academic_years.read");
   const canReadSections = permissions.includes("classes.read");
   const [tab, setTab] = useState<Tab>(initialTab ?? (canReadStudents ? "students" : "enrollments"));
-  useEffect(() => { setTab(initialTab ?? (canReadStudents ? "students" : "enrollments")); }, [initialTab, canReadStudents]);
+  useEffect(() => { setTab(initialTab ?? (canReadStudents ? "students" : "enrollments")); setShowEnrollment(false); setAction(null); setFeedback(null); }, [initialTab, canReadStudents]);
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search.trim());
   const [status, setStatus] = useState("");
