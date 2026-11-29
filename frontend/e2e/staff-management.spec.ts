@@ -5688,7 +5688,7 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
       { id: 2, date: `${month}-02`, status: "absent" },
       { id: 3, date: `${month}-03`, status: "late" },
       { id: 4, date: `${month}-04`, status: "half_day" },
-      { id: 5, date: `${month}-05`, status: "present" },
+      { id: 5, date: `${month}-06`, status: "present" },
     ];
     await route.fulfill({ json: { month, data: [{
       staff_principal_id: 533, employee_code: "EMP-MONTH-GRID", full_name: "Monthly Grid Teacher",
@@ -5702,7 +5702,7 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   await expect(table).toBeVisible();
   await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "30");
   await expect(table.locator("thead tr").nth(1).locator("th")).toHaveCount(36);
-  for (const [day, status] of [[1, "P"], [2, "A"], [3, "L"], [4, "HD"], [5, "E"]] as const) {
+  for (const [day, status] of [[1, "E"], [2, "A"], [3, "L"], [4, "HD"], [6, "P"]] as const) {
     const cell = table.locator("tbody tr").locator("td").nth(day);
     await expect(cell.locator(".staff-attendance-monthly-status")).toHaveText(status);
   }
@@ -5720,9 +5720,13 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   await expect(workspace.getByLabel("Attendance status legend")).toContainText("School holiday");
   await expect(workspace.getByLabel("Attendance status legend")).toContainText("Sunday");
 
-  await workspace.getByLabel("Attendance month").fill("2026-02");
+  await workspace.getByRole("button", { name: "Attendance month" }).click();
+  await workspace.getByRole("option", { name: "February" }).click();
   await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "28");
   await expect(table.locator("thead tr").nth(1).locator("th")).toHaveCount(34);
+  await workspace.getByRole("button", { name: "Attendance year" }).click();
+  await workspace.getByRole("option", { name: "2025" }).click();
+  await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "28");
 });
 
 test("staff attendance monthly summary does not request data for an invalid month", async ({ page }) => {
