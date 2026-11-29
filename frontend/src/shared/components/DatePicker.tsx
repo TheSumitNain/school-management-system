@@ -136,7 +136,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
     setVisibleMonth(startOfMonth(initial));
     setActiveDate(toISO(initial));
     setView("days");
-    shouldFocusActiveDate.current = true;
+    shouldFocusActiveDate.current = displayMode === "date";
     setOpen(true);
   }
 
@@ -226,12 +226,12 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
           <div className="app-date-header">
             {view === "days" && (
               <>
-                <button type="button" onClick={() => changeMonth(-1)} aria-label="Previous month" disabled={!monthHasAvailableDate(addMonths(visibleMonth, -1), min, max)}><ChevronLeft size={17}/></button>
+                {displayMode === "date" && <button type="button" onClick={() => changeMonth(-1)} aria-label="Previous month" disabled={!monthHasAvailableDate(addMonths(visibleMonth, -1), min, max)}><ChevronLeft size={17}/></button>}
                 <div className="app-date-heading" id={gridId}>
                   <button type="button" className="app-date-view-button" onClick={() => { setView("months"); shouldFocusActiveMonth.current = true; }} aria-label="Choose month">{monthLabel}</button>
                   <button type="button" className="app-date-view-button" onClick={() => { setView("years"); shouldFocusActiveYear.current = true; }} aria-label="Choose year">{year}</button>
                 </div>
-                <button type="button" onClick={() => changeMonth(1)} aria-label="Next month" disabled={!monthHasAvailableDate(addMonths(visibleMonth, 1), min, max)}><ChevronRight size={17}/></button>
+                {displayMode === "date" && <button type="button" onClick={() => changeMonth(1)} aria-label="Next month" disabled={!monthHasAvailableDate(addMonths(visibleMonth, 1), min, max)}><ChevronRight size={17}/></button>}
               </>
             )}
             {view === "months" && (
@@ -250,7 +250,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
             )}
           </div>
 
-          {view === "days" && (
+          {view === "days" && displayMode === "date" && (
             <div className="app-date-grid" role="grid" aria-labelledby={gridId}>
               <div className="app-date-row app-date-weekdays" role="row">
                 {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(day => <span key={day} className="app-date-weekday" role="columnheader">{day}</span>)}
@@ -284,7 +284,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
             </div>
           )}
 
-          {view === "months" && (
+          {(view === "months" || (view === "days" && displayMode === "month")) && (
             <div className="app-date-choice-grid app-date-month-grid" role="group" aria-label="Months">
               {Array.from({ length: 12 }, (_, monthIndex) => {
                 const monthDate = makeDate(year, monthIndex, 1);
@@ -294,8 +294,13 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
                   const nextDate = clampToBounds(withDayInMonth(nextMonth, fromISO(activeDate)?.getDate() ?? 1), min, max);
                   setVisibleMonth(startOfMonth(nextDate));
                   setActiveDate(toISO(nextDate));
-                  setView("days");
-                  shouldFocusActiveDate.current = true;
+                  if (displayMode === "month") {
+                    onChange(toISO(startOfMonth(nextDate)));
+                    closeAndRestoreFocus();
+                  } else {
+                    setView("days");
+                    shouldFocusActiveDate.current = true;
+                  }
                 }}>{monthDate.toLocaleDateString(undefined, { month: "short" })}</button>;
               })}
             </div>
@@ -310,10 +315,10 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
             </div>
           )}
 
-          <div className="app-date-footer">
+          {displayMode === "date" && <div className="app-date-footer">
             <button type="button" onClick={() => { onChange(""); closeAndRestoreFocus(); }} disabled={!value}>Clear date</button>
             <button type="button" onClick={() => { const current = todayAsDate(); if (isWithinBounds(current, min, max)) onChange(today); setVisibleMonth(startOfMonth(current)); setView("days"); closeAndRestoreFocus(); }} disabled={!isWithinBounds(todayAsDate(), min, max)}>Today</button>
-          </div>
+          </div>}
         </div>
       )}
     </div>
