@@ -723,3 +723,11 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - Staff responsive Playwright suite: 1/1 PASS (mobile, tablet, desktop and landscape coverage).
 - The new no-`roles.read` override-panel regression passed in the full suite. No backend source or migration changed in this batch.
 - This verifies the frontend fix and current automated responsive coverage. Account & Access remains open pending final permission-matrix/manual responsive review; do not mark the whole page complete yet.
+
+
+### Additional route and onboarding cross-check — 2026-11-29
+
+- Staff profile read is gated by `users.read`; role assignments are shown only with `roles.read`; assignment/revocation controls additionally require `roles.assign`; individual overrides are shown only with `permissions.override`. The Account & Access section explains unavailable capabilities rather than exposing write controls.
+- School API routes independently enforce the same permissions: staff create `users.create`; disable `users.disable`; profile update and re-enable `users.update`; role list `roles.read`; role mutation `roles.assign`; override list/create/delete `permissions.override`.
+- Teaching staff onboarding is a combined account/profile + default Teacher-role transaction. The repository checks effective `roles.assign` before creating rows; if absent or denied, creation is rejected before any account/profile/role rows are written. Non-teaching onboarding does not grant Teacher role. UI help text describes this distinction.
+- No permission mismatch requiring a code change was found in this cross-check. Final Account & Access sign-off still requires manual narrow-screen visual review and final acceptance; automated responsive tests alone are not treated as visual sign-off.
