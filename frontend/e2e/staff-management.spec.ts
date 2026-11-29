@@ -3799,7 +3799,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
   await page.getByRole("button", { name: "Mark", exact: true }).first().click();
-  await expect(page.getByText("Select an attendance status.")).toBeVisible();
+  await expect(page.getByText("Choose an attendance status.")).toBeVisible();
   const firstRow = page.getByRole("row").filter({ hasText: "Attendance Teacher" }).first();
   await chooseStaffStatus(firstRow, "Attendance Teacher", "Present");
   await firstRow.getByRole("button", { name: "Mark", exact: true }).click();
