@@ -567,19 +567,17 @@
 .staff-attendance-monthly-table .staff-attendance-monthly-total-cell strong{display:block;font-size:12px;line-height:1.2}
 .staff-attendance-monthly-table .staff-attendance-monthly-total-cell small{display:block;margin-top:2px;font-size:9px;color:var(--color-text-muted);line-height:1.2}
 
-/* Monthly attendance controls use the shared compact select and export styles. */
-.staff-attendance-monthly-toolbar{align-items:flex-end;gap:9px}
-.staff-attendance-month-selectors{display:flex;align-items:flex-end;gap:8px;min-width:0}
-.staff-attendance-month-selectors label{display:grid;gap:4px;min-width:125px}
-.staff-attendance-month-selectors label>span{font-size:11px;font-weight:600;color:var(--color-text-muted)}
-.staff-attendance-month-selectors .app-select{width:100%;min-width:0}
-.staff-attendance-month-selectors .app-select-trigger{min-height:34px;padding:6px 9px;border-radius:8px;font-size:12px}
-.staff-attendance-monthly-refresh{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 10px;font-size:11px;font-weight:600;white-space:nowrap}
-.staff-attendance-monthly-download{min-height:34px;padding:6px 10px;font-size:10px}
+/* Monthly attendance uses the shared calendar picker and content-sized actions. */
+.staff-attendance-monthly-toolbar{display:flex;align-items:flex-end;gap:9px;flex-wrap:wrap}
+.staff-attendance-month-picker{display:grid;gap:4px;min-width:180px;max-width:220px}
+.staff-attendance-month-picker>span{font-size:11px;font-weight:600;color:var(--color-text-muted)}
+.staff-attendance-month-picker .app-date-picker{width:100%}
+.staff-attendance-month-picker .app-date-trigger{width:100%;min-height:35px;padding:6px 11px;font-size:11px}
+.staff-attendance-monthly-download{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;width:max-content;min-width:0;min-height:34px;padding:6px 10px;font-size:10px;white-space:nowrap}
+.staff-attendance-monthly-refresh{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;width:max-content;min-width:0;min-height:34px;padding:6px 10px;font-size:11px;font-weight:600;white-space:nowrap}
 @media(max-width:640px){
-  .staff-attendance-monthly-toolbar{display:flex;align-items:stretch;gap:8px}
-  .staff-attendance-month-selectors{flex:1 1 100%;width:100%}
-  .staff-attendance-month-selectors label{flex:1 1 0;min-width:0}
-  .staff-attendance-monthly-refresh{flex:0 0 auto;width:auto}
-  .staff-attendance-monthly-download{flex:1 1 auto;justify-content:center}
+  .staff-attendance-monthly-toolbar{align-items:stretch;gap:8px}
+  .staff-attendance-month-picker{flex:1 1 100%;width:100%;max-width:none}
+  .staff-attendance-monthly-download{flex:0 0 auto;width:max-content;max-width:100%}
+  .staff-attendance-monthly-refresh{flex:0 0 auto;width:max-content}
 }

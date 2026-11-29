@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, RefreshCw, MessageSquareText } from "lucide-react";
 import { notifyToast } from "../../../shared/notifications";
 import { DatePicker } from "../../../shared/components/DatePicker";
-import { Select } from "../../../shared/components/Select";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { Modal } from "../../../shared/components/Modal";
 import { schoolDateValue } from "../../../shared/date/schoolDate";
@@ -49,18 +48,6 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const [view, setView] = useState<"daily" | "monthly">("daily");
   const [date, setDate] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
-  const selectedMonth = Number(month.slice(5, 7));
-  const selectedYear = Number(month.slice(0, 4));
-  const currentYear = Number(today.slice(0, 4));
-  const monthOptions = Array.from({ length: 12 }, (_, index) => ({
-    value: String(index + 1).padStart(2, "0"),
-    label: new Date(2000, index, 1).toLocaleDateString("en-IN", { month: "long" }),
-    disabled: selectedYear === currentYear && index + 1 > Number(today.slice(5, 7)),
-  }));
-  const yearOptions = Array.from({ length: Math.max(1, currentYear - 1999) }, (_, index) => {
-    const year = String(2000 + index);
-    return { value: year, label: year };
-  });
   const [dailyOffset, setDailyOffset] = useState(0);
   const [monthlyOffset, setMonthlyOffset] = useState(0);
   const [exportingMonthly, setExportingMonthly] = useState(false);
@@ -394,12 +381,9 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     </>}
     {view === "monthly" && <>
       <div className="staff-attendance-toolbar staff-attendance-monthly-toolbar">
-        <div className="staff-attendance-month-selectors" aria-label="Attendance month selection">
-          <label><span>Month</span><Select value={String(selectedMonth).padStart(2, "0")} options={monthOptions} ariaLabel="Attendance month" onChange={value => { setMonth(`${String(selectedYear).padStart(4, "0")}-${value}`); setMonthlyOffset(0); }}/></label>
-          <label><span>Year</span><Select value={String(selectedYear)} options={yearOptions} ariaLabel="Attendance year" onChange={value => { const nextMonth = selectedYear === currentYear && Number(value) === currentYear ? Math.min(selectedMonth, Number(today.slice(5, 7))) : selectedMonth; setMonth(`${value}-${String(nextMonth).padStart(2, "0")}`); setMonthlyOffset(0); }}/></label>
-        </div>
-        <button type="button" className="staff-secondary-button staff-attendance-monthly-refresh" onClick={() => void Promise.all([monthly.refetch(), ...(canReadLeaveContext ? [approvedMonthLeave.refetch()] : []), ...(canReadHolidayContext ? [monthHolidays.refetch()] : [])])} disabled={!validMonth || monthly.isFetching || approvedMonthLeave.isFetching || monthHolidays.isFetching}><RefreshCw size={14}/> Refresh</button>
+        <label className="staff-attendance-month-picker"><span>Attendance month</span><DatePicker value={`${month}-01`} displayMode="month" ariaLabel="Attendance month" min="2000-01-01" max={today} onChange={value => { if (value) { setMonth(value.slice(0, 7)); setMonthlyOffset(0); } }}/></label>
         <button type="button" className="staff-directory-export staff-attendance-monthly-download" onClick={exportMonthlyReport} disabled={!monthlyReportReady || monthly.data.data.length === 0 || exportingMonthly}><Download size={14}/>{exportingMonthly ? "Preparing report…" : "Download complete report"}</button>
+        <button type="button" className="staff-secondary-button staff-attendance-monthly-refresh" onClick={() => void Promise.all([monthly.refetch(), ...(canReadLeaveContext ? [approvedMonthLeave.refetch()] : []), ...(canReadHolidayContext ? [monthHolidays.refetch()] : [])])} disabled={!validMonth || monthly.isFetching || approvedMonthLeave.isFetching || monthHolidays.isFetching}><RefreshCw size={14}/> Refresh</button>
       </div>
       {!validMonth && <p className="staff-attendance-message error" role="alert">Select a valid attendance month to load the monthly register.</p>}
       {validMonth && monthly.isPending && <p role="status" className="staff-attendance-message">Loading monthly register…</p>}

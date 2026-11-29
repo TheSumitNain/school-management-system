@@ -13,6 +13,7 @@ type Props = {
   invalid?: boolean;
   describedBy?: string;
   placeholder?: string;
+  displayMode?: "date" | "month";
 };
 
 type CalendarView = "days" | "months" | "years";
@@ -57,7 +58,7 @@ const monthHasAvailableDate = (month: Date, min?: string, max?: string) => {
 const yearHasAvailableDate = (year: number, min?: string, max?: string) =>
   (!min || year >= Number(min.slice(0, 4))) && (!max || year <= Number(max.slice(0, 4)));
 
-export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = false, invalid = false, describedBy, placeholder = "Choose date" }: Props) {
+export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = false, invalid = false, describedBy, placeholder = "Choose date", displayMode = "date" }: Props) {
   const selected = fromISO(value);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -217,7 +218,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
         disabled={disabled}
         onClick={() => open ? setOpen(false) : openCalendar()}
       >
-        <span className={selected ? "" : "app-date-placeholder"}>{selected ? selected.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : placeholder}</span>
+        <span className={selected ? "" : "app-date-placeholder"}>{selected ? selected.toLocaleDateString("en-IN", displayMode === "month" ? { month: "short", year: "numeric" } : { day: "2-digit", month: "short", year: "numeric" }) : placeholder}</span>
         <CalendarDays size={16} aria-hidden="true" />
       </button>
       {open && (
