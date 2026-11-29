@@ -514,3 +514,69 @@
  .staff-attendance-bulk-submit>small{text-align:left;max-width:none}
  .staff-attendance-bulk-submit .staff-attendance-save{width:100%}
 }
+
+
+/* Staff attendance bulk composer: one compact action strip instead of a tall card. */
+.staff-attendance-bulk.staff-attendance-bulk-composer{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+ padding:8px 10px;
+ background:var(--color-surface);
+ border:1px solid var(--color-border);
+ border-radius:10px;
+}
+.staff-attendance-bulk-composer .staff-attendance-bulk-status{
+ display:flex;
+ align-items:center;
+ flex:1 1 auto;
+ gap:10px;
+ min-width:0;
+}
+.staff-attendance-bulk-composer .staff-attendance-bulk-status>span{
+ flex:0 0 auto;
+ font-size:11px;
+ white-space:nowrap;
+}
+.staff-attendance-bulk-composer .staff-attendance-status-controls{
+ flex-wrap:nowrap;
+ gap:7px;
+}
+.staff-attendance-bulk-composer .staff-attendance-status-options{flex-wrap:nowrap;gap:5px}
+.staff-attendance-bulk-composer .staff-attendance-bulk-submit{
+ display:flex;
+ align-items:center;
+ justify-items:initial;
+ flex:0 0 auto;
+ gap:9px;
+ min-width:0;
+}
+.staff-attendance-bulk-composer .staff-attendance-bulk-submit>strong{
+ font-size:11px;
+ white-space:nowrap;
+}
+.staff-attendance-bulk-composer .staff-attendance-bulk-submit>small{
+ max-width:190px;
+ font-size:9px;
+ line-height:1.3;
+ text-align:left;
+}
+.staff-attendance-bulk-composer .staff-attendance-bulk-submit-button{flex:0 0 auto}
+.staff-attendance-bulk-composer #staff-attendance-bulk-status-error{white-space:normal}
+@media(max-width:1050px){
+ .staff-attendance-bulk.staff-attendance-bulk-composer{gap:9px}
+ .staff-attendance-bulk-composer .staff-attendance-bulk-status{gap:7px}
+ .staff-attendance-bulk-composer .staff-attendance-bulk-status>span{font-size:10px}
+ .staff-attendance-bulk-composer .staff-attendance-bulk-submit>small{max-width:145px}
+}
+@media(max-width:760px){
+ .staff-attendance-bulk.staff-attendance-bulk-composer{align-items:stretch;flex-direction:column;gap:9px}
+ .staff-attendance-bulk-composer .staff-attendance-bulk-status{align-items:flex-start;flex-direction:column;gap:6px}
+ .staff-attendance-bulk-composer .staff-attendance-bulk-submit{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px}
+ .staff-attendance-bulk-composer .staff-attendance-bulk-submit>small{order:3;flex:1 0 100%;max-width:none}
+}
+@media(max-width:420px){
+ .staff-attendance-bulk-composer .staff-attendance-status-controls{width:100%;justify-content:space-between;flex-wrap:wrap}
+ .staff-attendance-bulk-composer .staff-attendance-status-choice{flex:1 1 48px}
+}
