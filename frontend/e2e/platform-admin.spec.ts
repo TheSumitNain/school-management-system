@@ -167,7 +167,7 @@ test("school onboarding refreshes the school list and delegated permissions can 
   });
 
   await signIn(page, "platform-onboarder@example.com");
-  await page.getByRole("link", { name: "Onboard school" }).click();
+  await page.getByRole("button", { name: "Onboard school" }).click();
   await page.getByRole("button", { name: "Onboard a new school" }).click();
   const schoolDialog = page.getByRole("dialog", { name: "Onboard a new school" });
   await schoolDialog.getByLabel("School name").fill("Sunrise Academy");
@@ -183,7 +183,7 @@ test("school onboarding refreshes the school list and delegated permissions can 
   await expect(page.getByRole("status").filter({ hasText: "School Sunrise Academy (SUNRISE02) created." })).toBeVisible();
   expect(onboardAttempts).toBe(2);
 
-  await page.getByRole("link", { name: "School permissions" }).click();
+  await page.getByRole("button", { name: "School permissions" }).click();
   await expect.poll(() => schoolListResponses).toBeGreaterThan(1);
   const schoolSelect = page.getByRole("combobox", { name: "School" });
   await expect(schoolSelect).toBeVisible();
@@ -249,10 +249,10 @@ test("Platform Admin audit history is read-only, scoped, and paginated", async (
   await expect(menu).toHaveAttribute("aria-expanded", "true");
   await page.getByLabel("Platform Admin").click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("link", { name: "Audit history" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Audit history" })).toHaveCount(0);
   await page.getByLabel("Platform Admin").click();
-  await expect(page.getByRole("link", { name: "Audit history" })).toBeVisible();
-  await page.getByRole("link", { name: "Audit history" }).click();
+  await expect(page.getByRole("button", { name: "Audit history" })).toBeVisible();
+  await page.getByRole("button", { name: "Audit history" }).click();
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("heading", { name: "Platform audit history" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "platform.school.created" })).toBeVisible();
