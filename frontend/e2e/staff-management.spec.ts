@@ -2113,9 +2113,9 @@ test("staff qualification and certification verification decisions are audited a
 
   const qualification = dialog.locator(".staff-record-card").filter({ hasText: "M.Sc. Physics" });
   const actionButtons = [
-    qualification.getByRole("button", { name: "Verify" }),
-    qualification.getByRole("button", { name: "Reject" }),
-    qualification.getByRole("button", { name: "Edit" }),
+    qualification.getByRole("button", { name: "Verify", exact: true }),
+    qualification.getByRole("button", { name: "Reject", exact: true }),
+    qualification.getByRole("button", { name: "Edit", exact: true }),
   ];
   const actionMetrics = await Promise.all(actionButtons.map(async button => button.evaluate(element => {
     const style = window.getComputedStyle(element);
