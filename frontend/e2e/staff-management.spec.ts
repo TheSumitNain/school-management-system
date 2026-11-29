@@ -2782,6 +2782,10 @@ test("staff profile does not retain the previous employee's timetable while the 
   await expect(dialog.getByRole("status")).toContainText("Loading teacher-scoped timetable");
   await expect(dialog.getByText("First Teacher Timetable Secret")).toHaveCount(0);
   await expect(dialog.getByText("Second Teacher Timetable")).toBeVisible();
+  const workloadHeading = dialog.locator(".staff-workload-heading");
+  await expect(workloadHeading).toHaveCSS("display", "flex");
+  await expect(workloadHeading).toHaveCSS("justify-content", "space-between");
+  await expect(workloadHeading.getByRole("button", { name: "Refresh" })).toBeVisible();
   await page.waitForTimeout(600);
   await expect(dialog.getByText("Second Teacher Timetable")).toBeVisible();
   await expect(dialog.getByText("First Teacher Timetable Secret")).toHaveCount(0);
