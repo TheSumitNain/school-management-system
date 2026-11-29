@@ -731,3 +731,12 @@ History & Activity retry regression note (2026-11-28): the Playwright retry test
 - School API routes independently enforce the same permissions: staff create `users.create`; disable `users.disable`; profile update and re-enable `users.update`; role list `roles.read`; role mutation `roles.assign`; override list/create/delete `permissions.override`.
 - Teaching staff onboarding is a combined account/profile + default Teacher-role transaction. The repository checks effective `roles.assign` before creating rows; if absent or denied, creation is rejected before any account/profile/role rows are written. Non-teaching onboarding does not grant Teacher role. UI help text describes this distinction.
 - No permission mismatch requiring a code change was found in this cross-check. Final Account & Access sign-off still requires manual narrow-screen visual review and final acceptance; automated responsive tests alone are not treated as visual sign-off.
+
+
+## 2026-11-29 — Account & Access final acceptance and page sign-off
+
+- Account & Access permission matrix reconciled against frontend gates, API route middleware and repository-level checks. Role listing (roles.read), role mutation (roles.assign), override lifecycle (permissions.override), account lifecycle and staff onboarding gates were reviewed; no remaining mismatch found.
+- Manual acceptance completed: role assignment and confirmed removal; individual override creation/removal with required delegation and reason; account disable/re-enable; password reset and one-time clipboard credential handoff; forced password change and successful staff re-login; existing-session permission refresh after role removal. Corresponding audit events and resulting account/workspace states were observed.
+- Responsive visual acceptance completed. User reported other layouts correct and confirmed the mobile delegated-permission selector now displays the full selected permission label on a subsequent line without overflow. The selector-specific wrapping is scoped to this control; shared Select behavior elsewhere is unchanged.
+- Latest local verification after pull through 496ac279: typecheck/design-token check PASS; production build PASS; focused override test 1/1 PASS; full Staff Management E2E 150/150 PASS; responsive E2E 1/1 PASS.
+- **Result: Account & Access is COMPLETE for the approved scope.** No permission policy expansion or backend migration was needed in the final UI fix. Document upload remains deferred/excluded; main untouched.
