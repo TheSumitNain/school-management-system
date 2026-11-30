@@ -33,7 +33,7 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 		INSERT INTO users(school_id,username,password_hash,status)
 		VALUES($1,$2,'integration-password-hash','active')
 		RETURNING principal_id
-	`, schoolID, "v76-canonical-staff-"+suffix).Scan(&staffPrincipalID); err != nil {
+	`, schoolID, "v76stf-"+suffix[len(suffix)-8:]).Scan(&staffPrincipalID); err != nil {
 		t.Fatalf("create leave applicant user: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
