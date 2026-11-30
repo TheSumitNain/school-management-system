@@ -84,17 +84,24 @@ export function Select({
       const rect = trigger.getBoundingClientRect();
       const viewportPadding = 8;
       const gap = 5;
-      const maxHeight = Math.max(120, Math.min(280, window.innerHeight * 0.45));
-      const below = window.innerHeight - rect.bottom - gap - viewportPadding;
-      const above = rect.top - gap - viewportPadding;
+      const maxHeight = Math.min(280, window.innerHeight * 0.45);
+      const modal = rootRef.current?.closest<HTMLElement>(".app-modal");
+      const bounds = modal?.getBoundingClientRect();
+      // Keep the popup inside the visible dialog area, not merely inside the
+      // browser viewport. This prevents it hanging below the modal on short screens.
+      const upperBound = Math.max(viewportPadding, bounds?.top ?? viewportPadding);
+      const lowerBound = Math.min(window.innerHeight - viewportPadding, bounds?.bottom ?? window.innerHeight - viewportPadding);
+      const below = Math.max(0, lowerBound - rect.bottom - gap);
+      const above = Math.max(0, rect.top - upperBound - gap);
       const placeAbove = below < Math.min(180, maxHeight) && above > below;
-      const availableHeight = Math.max(100, Math.min(maxHeight, placeAbove ? above : below));
+      const availableHeight = Math.max(0, Math.min(maxHeight, placeAbove ? above : below));
       const width = Math.min(Math.max(rect.width, 220), window.innerWidth - viewportPadding * 2);
       const left = Math.max(viewportPadding, Math.min(rect.left, window.innerWidth - width - viewportPadding));
       setPopupStyle({
         position: "fixed",
         left,
         width,
+        height: availableHeight,
         maxHeight: availableHeight,
         ...(placeAbove ? { bottom: window.innerHeight - rect.top + gap, top: "auto" } : { top: rect.bottom + gap, bottom: "auto" }),
       });
