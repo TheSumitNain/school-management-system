@@ -137,6 +137,7 @@ func(r *StaffLeaveRepository) CreateRequest(ctx context.Context,actor,school int
  e=tx.QueryRow(ctx,`SELECT principal_id FROM staff_profiles WHERE principal_id=$1 AND school_id=$2 AND employment_status='active' FOR SHARE`,x.StaffPrincipalID,school).Scan(&activeProfileID)
  if errors.Is(e,pgx.ErrNoRows){return nil,ErrStaffLeaveNotFound};if e!=nil{return nil,e}
  if e=ensureStaffAttendanceNotBeforeJoining(ctx,tx,school,x.StaffPrincipalID,start);e!=nil{return nil,e}
+ if e=ensureStaffAttendanceNotBeforeJoining(ctx,tx,school,x.StaffPrincipalID,end);e!=nil{return nil,e}
  var leaveTypeCode string
  var systemLeaveTypeID int64
  e=tx.QueryRow(ctx,`SELECT global_type.code,global_type.id
@@ -201,6 +202,7 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
   // substitution slot locks. This preserves the same lock order as coverage
   // creation and avoids profile/advisory lock inversion.
   if e=lockActiveStaffProfiles(ctx,tx,school,[]int64{applicant},startDate);e!=nil{return e}
+  if e=ensureStaffAttendanceNotBeforeJoining(ctx,tx,school,applicant,endDate);e!=nil{return e}
   // One canonical request produces exactly one daily L projection per date.
   // The enclosing transaction makes multi-day projection and approval atomic.
   _,e=tx.Exec(ctx,`
