@@ -1251,6 +1251,7 @@ func TestStaffLeaveAndSubstitutionRoutesEnforceDedicatedLivePermissions(t *testi
 		permission  string
 	}{
 		{"leave types read", http.MethodGet, "/school/staff-leave/types", "", "staff.leave.read"},
+		{"leave types read from attendance", http.MethodGet, "/school/staff-leave/types", "", "staff.attendance.read"},
 		{"leave type create", http.MethodPost, "/school/staff-leave/types", `{"name":"Annual"}`, "staff.leave.manage_types"},
 		{"leave type update", http.MethodPatch, "/school/staff-leave/types/1", `{"name":"Annual"}`, "staff.leave.manage_types"},
 		{"leave requests read", http.MethodGet, "/school/staff-leave/requests", "", "staff.leave.read"},
