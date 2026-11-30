@@ -81,6 +81,23 @@ func validStaffAttendanceWriteStatus(status string) bool {
     }
 }
 
+func ensureStaffLeaveTypeForSchool(ctx context.Context, tx pgx.Tx, schoolID int64, code string) error {
+    if !validStaffLeaveTypeCode(code) {
+        return ErrInvalidStaffAttendance
+    }
+    var exists bool
+    if err := tx.QueryRow(ctx, `SELECT EXISTS(
+        SELECT 1 FROM staff_leave_types
+        WHERE school_id=$1 AND system_code=$2
+    )`, schoolID, strings.TrimSpace(code)).Scan(&exists); err != nil {
+        return err
+    }
+    if !exists {
+        return ErrInvalidStaffAttendance
+    }
+    return nil
+}
+
 func validStaffLeaveTypeCode(code string) bool {
     switch strings.TrimSpace(code) {
     case "CL", "SL", "EL", "SCL", "CO", "ML", "PL", "CCL", "DL", "OL":
@@ -354,6 +371,7 @@ func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, scho
     permission := "staff.attendance.mark"
     if date < schooltime.TodayDate() { permission = "staff.attendance.correct_past" }
     if err := authorizeGuardian(ctx, tx, actorID, schoolID, permission); err != nil { return nil, ErrStaffAttendanceAccessDenied }
+    if err := ensureStaffLeaveTypeForSchool(ctx, tx, schoolID, leaveCode); err != nil { return nil, err }
     if err := lockActiveStaffProfiles(ctx, tx, schoolID, []int64{staffID}); err != nil { return nil, err }
     var id int64
     err = tx.QueryRow(ctx, `
@@ -390,6 +408,7 @@ func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, sc
     if pastErr != nil && !errors.Is(pastErr, ErrGuardianAccessDenied) { return nil, pastErr }
     canSame, canPast := sameDayErr == nil, pastErr == nil
     if !canSame && !canPast { return nil, ErrStaffAttendanceAccessDenied }
+    if err := ensureStaffLeaveTypeForSchool(ctx, tx, schoolID, leaveCode); err != nil { return nil, err }
     var day time.Time
     var staffID int64
     if err := tx.QueryRow(ctx, `SELECT staff_principal_id,attendance_date FROM staff_attendance_records WHERE id=$1 AND school_id=$2 FOR UPDATE`, recordID, schoolID).Scan(&staffID,&day); err != nil {
