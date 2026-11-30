@@ -199,7 +199,7 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
   // Acquire the staff-profile lock only after V72 has acquired the shared
   // substitution slot locks. This preserves the same lock order as coverage
   // creation and avoids profile/advisory lock inversion.
-  if e=lockActiveStaffProfiles(ctx,tx,school,[]int64{applicant});e!=nil{return e}
+  if e=lockActiveStaffProfiles(ctx,tx,school,[]int64{applicant},startDate);e!=nil{return e}
   // One canonical request produces exactly one daily L projection per date.
   // The enclosing transaction makes multi-day projection and approval atomic.
   _,e=tx.Exec(ctx,`
