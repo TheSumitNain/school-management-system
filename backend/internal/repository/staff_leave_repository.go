@@ -136,6 +136,7 @@ func(r *StaffLeaveRepository) CreateRequest(ctx context.Context,actor,school int
  var activeProfileID int64
  e=tx.QueryRow(ctx,`SELECT principal_id FROM staff_profiles WHERE principal_id=$1 AND school_id=$2 AND employment_status='active' FOR SHARE`,x.StaffPrincipalID,school).Scan(&activeProfileID)
  if errors.Is(e,pgx.ErrNoRows){return nil,ErrStaffLeaveNotFound};if e!=nil{return nil,e}
+ if e=ensureStaffAttendanceNotBeforeJoining(ctx,tx,school,x.StaffPrincipalID,start);e!=nil{return nil,e}
  var leaveTypeCode string
  var systemLeaveTypeID int64
  e=tx.QueryRow(ctx,`SELECT global_type.code,global_type.id
