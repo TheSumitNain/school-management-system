@@ -148,18 +148,75 @@ func(r *StaffLeaveRepository) CreateRequest(ctx context.Context,actor,school int
  if _,e=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,'staff.leave.requested','staff_leave_request',$3,'success',jsonb_build_object('staff_principal_id',$4::bigint,'leave_type_id',$5::bigint,'start_date',$6::date,'end_date',$7::date))`,actor,school,fmt.Sprint(x.ID),x.StaffPrincipalID,x.LeaveTypeID,x.StartDate,x.EndDate);e!=nil{return nil,e}
  if e=tx.Commit(ctx);e!=nil{return nil,e};return &x,nil
 }
-func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,approve bool,comment *string)(error){
+func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,approve bool,comment *string) error {
  if r==nil||r.db==nil||actor<=0||school<=0{return ErrInvalidStaffLeave}
  tx,e:=r.db.Begin(ctx);if e!=nil{return e};defer func(){_=tx.Rollback(ctx)}()
  if authorizeGuardian(ctx,tx,actor,school,"staff.leave.decide")!=nil{return ErrStaffLeaveAccessDenied}
  if id<=0{return ErrInvalidStaffLeave}
  comment,e=cleanOptional(comment,1000);if e!=nil{return e};if !approve&&comment==nil{return ErrInvalidStaffLeave}
+
  var applicant int64
- e=tx.QueryRow(ctx,`SELECT staff_principal_id FROM staff_leave_requests WHERE id=$1 AND school_id=$2 AND status='pending' FOR UPDATE`,id,school).Scan(&applicant)
- if errors.Is(e,pgx.ErrNoRows){return ErrStaffLeaveNotFound};if e!=nil{return e};if applicant==actor{return ErrStaffLeaveAccessDenied}
- status:="approved";action:="staff.leave.approved";if !approve{status="rejected";action="staff.leave.rejected"}
- _,e=tx.Exec(ctx,`UPDATE staff_leave_requests SET status=$3,decision_comment=$4,decided_by_principal_id=$5,decided_at=NOW(),updated_at=NOW() WHERE id=$1 AND school_id=$2`,id,school,status,comment,actor);if e!=nil{return leaveWriteError(e)}
- if _,e=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,$3,'staff_leave_request',$4,'success',jsonb_build_object('status',$5::text))`,actor,school,action,fmt.Sprint(id),status);e!=nil{return e}
+ var startDate,endDate time.Time
+ var duration,leaveCode string
+ var session *string
+ var systemTypeID int64
+ e=tx.QueryRow(ctx,`
+  SELECT q.staff_principal_id,q.start_date,q.end_date,q.duration_type,q.half_day_session,
+         global_type.code,q.system_leave_type_id
+    FROM staff_leave_requests q
+    JOIN system_staff_leave_types global_type ON global_type.id=q.system_leave_type_id
+   WHERE q.id=$1 AND q.school_id=$2 AND q.status='pending' AND global_type.is_active=TRUE
+   FOR UPDATE OF q
+ `,id,school).Scan(&applicant,&startDate,&endDate,&duration,&session,&leaveCode,&systemTypeID)
+ if errors.Is(e,pgx.ErrNoRows){return ErrStaffLeaveNotFound};if e!=nil{return e}
+ if applicant==actor{return ErrStaffLeaveAccessDenied}
+
+ // Serialize approval against leave requests and all attendance writes for this staff member.
+ if e=lockActiveStaffProfiles(ctx,tx,school,[]int64{applicant});e!=nil{return e}
+ if approve {
+  var conflicts int
+  e=tx.QueryRow(ctx,`
+   SELECT COUNT(*)::integer
+     FROM generate_series($3::date,$4::date,INTERVAL '1 day') AS days(day)
+     JOIN staff_attendance_records a
+       ON a.school_id=$1 AND a.staff_principal_id=$2 AND a.attendance_date=days.day::date
+  `,school,applicant,startDate,endDate).Scan(&conflicts)
+  if e!=nil{return e}
+  if conflicts>0{return ErrStaffLeaveConflict}
+ }
+ status:="approved";action:="staff.leave.approved"
+ if !approve {status="rejected";action="staff.leave.rejected"}
+ tag,e:=tx.Exec(ctx,`UPDATE staff_leave_requests
+  SET status=$3,decision_comment=$4,decided_by_principal_id=$5,decided_at=NOW(),updated_at=NOW()
+  WHERE id=$1 AND school_id=$2 AND status='pending'`,id,school,status,comment,actor)
+ if e!=nil{return leaveWriteError(e)}
+ if tag.RowsAffected()!=1{return ErrStaffLeaveNotFound}
+
+ if approve {
+  // One canonical request produces exactly one daily L projection per date.
+  // The enclosing transaction makes multi-day projection and approval atomic.
+  _,e=tx.Exec(ctx,`
+   INSERT INTO staff_attendance_records
+    (school_id,staff_principal_id,attendance_date,status,leave_type_code,
+     leave_duration_type,leave_request_id,marked_by_principal_id,updated_by_principal_id)
+   SELECT $1,$2,days.day::date,'leave',$5,$6,$7,$8,$8
+     FROM generate_series($3::date,$4::date,INTERVAL '1 day') AS days(day)
+  `,school,applicant,startDate,endDate,leaveCode,duration,id,actor)
+  if e!=nil{return leaveWriteError(e)}
+ }
+ if _,e=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+  VALUES($1,$2,$3,'staff_leave_request',$4,'success',
+   jsonb_build_object('status',$5::text,'staff_principal_id',$6::bigint,
+    'start_date',$7::date,'end_date',$8::date,'duration_type',$9::text,
+    'half_day_session',$10::text,'system_leave_type_id',$11::bigint))`,
+  actor,school,action,fmt.Sprint(id),status,applicant,startDate,endDate,duration,session,systemTypeID);e!=nil{return e}
+ if approve {
+  if _,e=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+   SELECT $1,$2,'school.staff_attendance.leave_projected','staff_attendance_record',a.id::text,'success',
+    jsonb_build_object('staff_principal_id',a.staff_principal_id,'attendance_date',a.attendance_date,
+     'status','leave','leave_request_id',$3::bigint,'source','leave_approval')
+    FROM staff_attendance_records a WHERE a.school_id=$2 AND a.leave_request_id=$3`,actor,school,id);e!=nil{return e}
+ }
  return tx.Commit(ctx)
 }
 func(r *StaffLeaveRepository) Cancel(ctx context.Context,actor,school,id int64)error{
