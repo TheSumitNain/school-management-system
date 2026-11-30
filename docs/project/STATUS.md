@@ -1,3 +1,15 @@
+## 2026-11-30 — Staff Attendance specific leave marking and immutable catalogue
+
+- Continued the one-page focus on Staff Attendance. The existing Daily Register already contains the agreed per-staff Leave picker: CL/SL/EL first, See More for the remaining system list, Full Day default, optional Half Day; backend records the leave type code and duration; Monthly Summary renders the status as L.
+- Confirmed the manual status model: P, A, HD and L. Bulk top-level actions remain Present/Absent only. Historical Late records remain readable/filterable, but new Mark/Update/homogeneous-bulk/mixed-bulk writes now reject Late.
+- Hardened the centrally maintained leave catalogue: school-facing permission resolution ignores stale staff.leave.manage_types grants, and the school permission catalogue no longer offers that permission. Existing Leave Requests use the same fixed list; school users cannot add, rename, deactivate or delete types.
+- Added service and repository tests for rejecting new Late writes while preserving historical Late reads, and extended the Leave popup Playwright scenario to assert only Present/Absent/Half Day are offered as individual attendance statuses.
+- Updated the Attendance backend contract, product roadmap and access matrix. No schema migration or persistent school database change. Approved Leave Request decisions remain informational; this batch does not silently create/overwrite attendance rows. Payroll/Paid-Unpaid calculation remains separate and deferred.
+- Code commits: 311266cb, b08a8abb, f4a094d1, 2ce93fb6, 063476f5, 6f244d90, 77835ba9, 60c56bd4 on work. Documentation commits: 4beff062, 07910611, e14e6f53. main remains untouched.
+- **Verification pending:** no CI status checks/workflow runs were visible for the latest code commit when inspected. Do not claim this batch passes or Daily Attendance is 100%. User must pull and run full backend tests/vet, frontend design-token/typecheck/build, Staff Attendance Playwright and responsive Playwright; then manually verify the Leave popup, Full/Half duration persistence, L in Monthly Summary, legacy Late read-only behaviour and read-only leave catalogue permissions.
+
+---
+
 ## 2026-11-29 — Staff Attendance individual action and recoverable draft batch
 
 - User's local run on 2cac4abc: full Go suite and go vet ./... passed; frontend design-token/typecheck and production build passed; Staff Attendance Playwright 7/8 passed and responsive 1/1 was not reached because the chained command stopped at one Playwright timeout.
