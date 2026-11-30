@@ -5597,7 +5597,7 @@ test("staff daily attendance search and status filters apply across the full ros
   await expect(page.getByText("No staff match these filters.")).toBeVisible();
   await chooseStaffSelect(page, "Filter staff attendance status", "Not marked");
   await expect(page.getByRole("row").filter({ hasText: "Attendance Staff 120" })).toBeVisible();
-  await expect(page.getByText("Showing 1–1 of 1 staff matching filters")).toBeVisible();
+  await expect(page.getByLabel("Daily attendance pagination")).toHaveCount(0);
 });
 
 test("staff attendance workspace remains usable on mobile, tablet and desktop", async ({ page }) => {
