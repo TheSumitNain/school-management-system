@@ -152,4 +152,4 @@ The next backend batch is now committed on `work`:
 - Rejection updates/audits the existing request only and creates no Attendance rows.
 - The V76 PostgreSQL integration test now verifies that approval itself creates the linked Attendance projection; it no longer manually inserts the expected row.
 
-**Verification status:** implementation and integration-test changes are committed, but this checkpoint has not yet been run locally. Manual Attendance leave entry still needs a canonical approved request, and half-day manual entry must capture first/second-half session before that path can be safely wired.
+**Verification status:** on commit `461ce0164b8ab7d182f3cf99f80201ed89eec0c4`, the targeted PostgreSQL integration tests passed, `go test ./...` passed, and `go vet ./...` passed locally. The integration test verifies approval-generated linked Attendance projection. Manual Attendance leave entry still needs a canonical approved request, and half-day manual entry must capture first/second-half session before that path can be safely wired.
