@@ -168,7 +168,7 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
     if (path === "/school/staff-attendance/month" && method === "GET") {
       const limit = Number(url.searchParams.get("limit") ?? 50);
       const offset = Number(url.searchParams.get("offset") ?? 0);
-      const data = [{ staff_principal_id: 501, employee_code: "EMP-ACTIVE", full_name: "Active Teacher", designation: "Mathematics Teacher", present_days: 18, absent_days: 1, late_days: 2, half_days: 0, records: [] }];
+      const data = [{ staff_principal_id: 501, employee_code: "EMP-ACTIVE", full_name: "Active Teacher", designation: "Mathematics Teacher", present_days: 18, absent_days: 1, late_days: 2, half_days: 0, leave_days: 0, records: [] }];
       await route.fulfill({ json: { month: url.searchParams.get("month"), data: data.slice(offset, offset + limit), pagination: { limit, offset, total: data.length } } });
       return;
     }
@@ -3833,7 +3833,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
         employee_code: `EMP-ATT-${String(index + 1).padStart(2, "0")}`,
         full_name: index === 0 ? "Attendance Teacher" : `Monthly Teacher ${index + 1}`,
         designation: "Science Teacher", present_days: index === 0 ? 1 : 0,
-        absent_days: index === 0 ? 1 : 0, late_days: index === 0 ? 1 : 0, half_days: 0,
+        absent_days: index === 0 ? 1 : 0, late_days: index === 0 ? 1 : 0, half_days: 0, leave_days: 0,
         records: index === 0 ? [{ id: 7, date: "2026-11-03", status: "present", remarks: "PRIVATE_ATTENDANCE_REMARK" }, { id: 8, date: "2026-11-04", status: "late" }, { id: 9, date: "2026-11-05", status: "absent" }] : [],
       }));
       await route.fulfill({ json: {
@@ -5651,7 +5651,7 @@ test("staff monthly attendance summary remains contained and readable across vie
     const offset = Number(url.searchParams.get("offset") ?? 0);
     const data = [{
       staff_principal_id: 531, employee_code: "EMP-MONTH-RESP-01", full_name: "Monthly Responsive Teacher",
-      designation: "Teacher", present_days: 18, absent_days: 1, late_days: 2, half_days: 0, records: [],
+      designation: "Teacher", present_days: 18, absent_days: 1, late_days: 2, half_days: 0, leave_days: 0, records: [],
     }];
     await route.fulfill({ json: { month: url.searchParams.get("month"), data: data.slice(offset, offset + limit), pagination: { limit, offset, total: data.length } } });
   });
@@ -5705,7 +5705,7 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
     ];
     await route.fulfill({ json: { month, data: [{
       staff_principal_id: 533, employee_code: "EMP-MONTH-GRID", full_name: "Monthly Grid Teacher",
-      designation: "Teacher", present_days: 2, absent_days: 1, late_days: 1, half_days: 1, records,
+      designation: "Teacher", present_days: 2, absent_days: 1, late_days: 1, half_days: 1, leave_days: 0, records,
     }], pagination: { limit: 50, offset: 0, total: 1 } } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
@@ -6509,6 +6509,7 @@ test("staff monthly attendance CSV export verifies every page for more than 1,00
     absent_days: 0,
     late_days: 0,
     half_days: 0,
+    leave_days: 0,
     records: [{ id: 90000 + index, date: "2026-11-03", status: "present" as const }],
   }));
   const exportOffsets: number[] = [];
