@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import "./Select.css";
 
@@ -14,11 +14,12 @@ type Props = {
   className?: string;
   invalid?: boolean;
   describedBy?: string;
+  dropdownFooter?: ReactNode;
 };
 
 export function Select({
   value, options, onChange, placeholder = "Select an option", disabled = false,
-  ariaLabel, className = "", invalid = false, describedBy,
+  ariaLabel, className = "", invalid = false, describedBy, dropdownFooter,
 }: Props) {
   const generatedID = useId();
   const [open, setOpen] = useState(false);
@@ -153,6 +154,7 @@ export function Select({
               </button>
             ))}
           </div>
+          {dropdownFooter ? <div className="app-select-popup-footer">{dropdownFooter}</div> : null}
         </div>
       )}
     </div>
