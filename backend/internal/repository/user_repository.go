@@ -556,8 +556,9 @@ func (r *UserRepository) UpdateStaffProfile(ctx context.Context, actorPrincipalI
     if _, err := tx.Exec(ctx, `
         INSERT INTO audit_events (actor_principal_id, school_id, action, resource_type, resource_id, outcome, metadata)
         VALUES ($1, $2, 'staff.profile.updated', 'staff_user', $3, 'success',
-                jsonb_build_object('staff_type', $4::text, 'employee_code', $5::text, 'employment_status', $6::text))
-    `, actorPrincipalID, schoolID, fmt.Sprint(targetUserID), profile.StaffType, profile.EmployeeCode, profile.EmploymentStatus); err != nil {
+                jsonb_build_object('staff_type', $4::text, 'employee_code', $5::text, 'employment_status', $6::text,
+                                  'employment_end_date', $7::date, 'employment_end_reason', NULLIF($8::text, '')))
+    `, actorPrincipalID, schoolID, fmt.Sprint(targetUserID), profile.StaffType, profile.EmployeeCode, profile.EmploymentStatus, profile.EmploymentEndDate, profile.EmploymentEndReason); err != nil {
         return nil, fmt.Errorf("audit staff profile update: %w", err)
     }
 
