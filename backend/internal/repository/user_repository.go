@@ -74,7 +74,7 @@ func (r *UserRepository) ListStaffAccounts(ctx context.Context, actorPrincipalID
 		       u.must_change_password, u.created_at, u.updated_at,
                COALESCE(sp.employee_code, ''), COALESCE(sp.full_name, ''),
                COALESCE(sp.designation, ''), COALESCE(sp.mobile_number, ''),
-               COALESCE(sp.email, ''), sp.joining_date,
+               COALESCE(sp.email, ''), sp.joining_date, sp.employment_end_date, COALESCE(sp.employment_end_reason, ''),
                COALESCE(sp.employment_status, ''), COALESCE(sp.staff_type, ''), (sp.principal_id IS NOT NULL), EXISTS (
 		       SELECT 1
 		       FROM principal_roles protected_assignment
@@ -100,14 +100,16 @@ func (r *UserRepository) ListStaffAccounts(ctx context.Context, actorPrincipalID
 	for rows.Next() {
 		var user models.User
         var joiningDate *time.Time
+        var employmentEndDate *time.Time
 		if err := rows.Scan(&user.ID, &user.PrincipalID, &user.SchoolID, &user.Username,
 			&user.Status, &user.MustChangePassword, &user.CreatedAt, &user.UpdatedAt,
             &user.EmployeeCode, &user.FullName, &user.Designation, &user.MobileNumber,
-            &user.Email, &joiningDate, &user.EmploymentStatus, &user.StaffType, &user.ProfileComplete,
+            &user.Email, &joiningDate, &employmentEndDate, &user.EmploymentEndReason, &user.EmploymentStatus, &user.StaffType, &user.ProfileComplete,
             &user.ProtectedSchoolAdmin); err != nil {
 			return nil, fmt.Errorf("scan school staff account: %w", err)
 		}
         user.JoiningDate = joiningDate
+        user.EmploymentEndDate = employmentEndDate
 		users = append(users, user)
 	}
 	if err := rows.Err(); err != nil {
@@ -123,12 +125,13 @@ func (r *UserRepository) GetStaffAccount(ctx context.Context, actorPrincipalID, 
 	}
 	var user models.User
 	var joiningDate *time.Time
+        var employmentEndDate *time.Time
 	err := r.db.QueryRow(ctx, `
 		SELECT target.id, target.principal_id, target.school_id, target.username, target.status,
 		       target.must_change_password, target.created_at, target.updated_at,
 		       COALESCE(sp.employee_code, ''), COALESCE(sp.full_name, ''),
 		       COALESCE(sp.designation, ''), COALESCE(sp.mobile_number, ''),
-		       COALESCE(sp.email, ''), sp.joining_date,
+		       COALESCE(sp.email, ''), sp.joining_date, sp.employment_end_date, COALESCE(sp.employment_end_reason, ''),
 		       COALESCE(sp.employment_status, ''), COALESCE(sp.staff_type, ''),
 		       (sp.principal_id IS NOT NULL),
 		       EXISTS (
@@ -173,7 +176,7 @@ func (r *UserRepository) GetStaffAccount(ctx context.Context, actorPrincipalID, 
 		&user.ID, &user.PrincipalID, &user.SchoolID, &user.Username, &user.Status,
 		&user.MustChangePassword, &user.CreatedAt, &user.UpdatedAt,
 		&user.EmployeeCode, &user.FullName, &user.Designation, &user.MobileNumber,
-		&user.Email, &joiningDate, &user.EmploymentStatus, &user.StaffType,
+		&user.Email, &joiningDate, &employmentEndDate, &user.EmploymentEndReason, &user.EmploymentStatus, &user.StaffType,
 		&user.ProfileComplete, &user.ProtectedSchoolAdmin,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -183,6 +186,7 @@ func (r *UserRepository) GetStaffAccount(ctx context.Context, actorPrincipalID, 
 		return nil, fmt.Errorf("get school staff profile: %w", err)
 	}
 	user.JoiningDate = joiningDate
+        user.EmploymentEndDate = employmentEndDate
 	return &user, nil
 }
 
@@ -515,8 +519,8 @@ func (r *UserRepository) UpdateStaffProfile(ctx context.Context, actorPrincipalI
 
     _, err = tx.Exec(ctx, `
         INSERT INTO staff_profiles
-            (principal_id, school_id, staff_type, employee_code, full_name, designation, mobile_number, email, joining_date, employment_status)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, $10)
+            (principal_id, school_id, staff_type, employee_code, full_name, designation, mobile_number, email, joining_date, employment_status, employment_end_date, employment_end_reason)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, $10, $11, NULLIF($12, ''))
         ON CONFLICT (principal_id) DO UPDATE SET
             staff_type = EXCLUDED.staff_type,
             employee_code = EXCLUDED.employee_code,
@@ -526,9 +530,11 @@ func (r *UserRepository) UpdateStaffProfile(ctx context.Context, actorPrincipalI
             email = EXCLUDED.email,
             joining_date = EXCLUDED.joining_date,
             employment_status = EXCLUDED.employment_status,
+            employment_end_date = EXCLUDED.employment_end_date,
+            employment_end_reason = EXCLUDED.employment_end_reason,
             updated_at = NOW()
     `, targetPrincipalID, schoolID, profile.StaffType, profile.EmployeeCode, profile.FullName, profile.Designation,
-        profile.MobileNumber, profile.Email, profile.JoiningDate, profile.EmploymentStatus)
+        profile.MobileNumber, profile.Email, profile.JoiningDate, profile.EmploymentStatus, profile.EmploymentEndDate, profile.EmploymentEndReason)
     if err != nil {
         var pgErr *pgconn.PgError
         if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "ux_staff_profiles_school_employee_code" {
@@ -557,18 +563,20 @@ func (r *UserRepository) UpdateStaffProfile(ctx context.Context, actorPrincipalI
 
     var user models.User
     var joiningDate *time.Time
+        var employmentEndDate *time.Time
     err = tx.QueryRow(ctx, `
         SELECT u.id, u.principal_id, u.school_id, u.username, u.status, u.must_change_password, u.created_at, u.updated_at,
                sp.employee_code, sp.full_name, sp.designation, sp.mobile_number, COALESCE(sp.email, ''),
-               sp.joining_date, sp.employment_status, sp.staff_type
+               sp.joining_date, sp.employment_end_date, COALESCE(sp.employment_end_reason, ''), sp.employment_status, sp.staff_type
           FROM users u
           JOIN staff_profiles sp ON sp.principal_id = u.principal_id AND sp.school_id = u.school_id
          WHERE u.id = $1
     `, targetUserID).Scan(&user.ID, &user.PrincipalID, &user.SchoolID, &user.Username, &user.Status,
         &user.MustChangePassword, &user.CreatedAt, &user.UpdatedAt, &user.EmployeeCode, &user.FullName,
-        &user.Designation, &user.MobileNumber, &user.Email, &joiningDate, &user.EmploymentStatus, &user.StaffType)
+        &user.Designation, &user.MobileNumber, &user.Email, &joiningDate, &employmentEndDate, &user.EmploymentEndReason, &user.EmploymentStatus, &user.StaffType)
     if err != nil { return nil, fmt.Errorf("read updated staff profile: %w", err) }
     user.JoiningDate = joiningDate
+        user.EmploymentEndDate = employmentEndDate
     user.ProfileComplete = true
     if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit staff profile update: %w", err) }
     return &user, nil
@@ -1504,7 +1512,7 @@ func (r *UserRepository) ListStaffDirectoryPage(ctx context.Context, actorPrinci
 		       u.must_change_password, u.created_at, u.updated_at,
 		       COALESCE(sp.employee_code, ''), COALESCE(sp.full_name, ''),
 		       COALESCE(sp.designation, ''), COALESCE(sp.mobile_number, ''),
-		       COALESCE(sp.email, ''), sp.joining_date,
+		       COALESCE(sp.email, ''), sp.joining_date, sp.employment_end_date, COALESCE(sp.employment_end_reason, ''),
 		       COALESCE(sp.employment_status, ''), COALESCE(sp.staff_type, ''), (sp.principal_id IS NOT NULL), EXISTS (
 		       SELECT 1
 		       FROM principal_roles protected_assignment
@@ -1528,14 +1536,16 @@ func (r *UserRepository) ListStaffDirectoryPage(ctx context.Context, actorPrinci
 	for rows.Next() {
 		var user models.User
 		var joiningDate *time.Time
+        var employmentEndDate *time.Time
 		if err := rows.Scan(&user.ID, &user.PrincipalID, &user.SchoolID, &user.Username,
 			&user.Status, &user.MustChangePassword, &user.CreatedAt, &user.UpdatedAt,
 			&user.EmployeeCode, &user.FullName, &user.Designation, &user.MobileNumber,
-			&user.Email, &joiningDate, &user.EmploymentStatus, &user.StaffType, &user.ProfileComplete,
+			&user.Email, &joiningDate, &employmentEndDate, &user.EmploymentEndReason, &user.EmploymentStatus, &user.StaffType, &user.ProfileComplete,
             &user.ProtectedSchoolAdmin); err != nil {
 			return nil, fmt.Errorf("scan school staff directory page: %w", err)
 		}
 		user.JoiningDate = joiningDate
+        user.EmploymentEndDate = employmentEndDate
 		page.Staff = append(page.Staff, user)
 	}
 	if err := rows.Err(); err != nil {
