@@ -57,7 +57,7 @@
 ## 2026-11-28 — Staff Management role/page audit findings
 
 - Source audit completed for all Staff workspace tab visibility predicates and the complete default system-role bundles.
-- Default School Admin bundle is 63 permissions after V4 base 51 plus V58 staff attendance 4, V59 leave/holiday 6, and V60 substitution 2. V58/V59/V60 backfill existing schools as well as provisioning future schools.
+- V4/V58/V59/V60 provision 63 School Admin permission grants in the database (base 51 + attendance 4 + leave/holiday 6 + substitution 2). Effective runtime permissions are 62 because the legacy staff.leave.manage_types grant is deliberately suppressed; the catalogue is system-maintained and read-only. These migrations backfill existing schools and provision future schools.
 - Teacher system role is exactly seven keys: students.read_basic, attendance.read, attendance.mark, attendance.update_same_day, timetable.read, homework.read, notices.read. New Teaching staff receive this role transactionally; Non-teaching staff do not receive it by default; existing accounts are not backfilled.
 - Role-less Non-teaching users currently receive only shared Dashboard and Settings navigation. Teacher sees Dashboard, Staff, Students, Attendance, Timetable and Settings; Staff opens at Workload Report because Teacher has timetable.read. This Teacher navigation/label needs UX review.
 - Identified P0 security gap ACCESS-11: manual Teacher role assignment does not enforce active Teaching employee classification, even though onboarding defaults and teacher resource APIs rely on that classification. This is recorded as an implementation task; not yet fixed.
