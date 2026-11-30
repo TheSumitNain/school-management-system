@@ -74,7 +74,18 @@ const staffUser = {
 
 async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, unknown>>, onStaffMutation?: (path: string, route: Route) => Promise<void>, permissions = ["users.read", "users.create", "users.update"], onStaffRecordMutation?: (collection: string, route: Route) => Promise<void>, leaveRequestRows?: Array<Record<string, unknown>>, staffRecordRows?: Record<"qualifications" | "certifications" | "experience", Array<Record<string, unknown>>>, onStaffCredentialDecision?: (collection: "qualifications" | "certifications", recordID: number, route: Route) => Promise<void>) {
   const staffRecords: Record<string, Array<Record<string, unknown>>> = staffRecordRows ?? { qualifications: [], certifications: [], experience: [] };
-  const leaveTypes: Array<Record<string, unknown>> = [{ id: 1, name: "Casual Leave", is_paid: true, requires_approval: true, is_active: true }];
+  const leaveTypes: Array<Record<string, unknown>> = [
+    { id: 1, code: "CL", name: "Casual Leave", is_paid: true, requires_approval: true, is_active: true },
+    { id: 2, code: "SL", name: "Sick / Medical Leave", is_paid: true, requires_approval: true, is_active: true },
+    { id: 3, code: "EL", name: "Earned Leave", is_paid: true, requires_approval: true, is_active: true },
+    { id: 4, code: "SCL", name: "Special Casual Leave", is_paid: true, requires_approval: true, is_active: true },
+    { id: 5, code: "CO", name: "Compensatory Off", is_paid: true, requires_approval: true, is_active: true },
+    { id: 6, code: "ML", name: "Maternity Leave", is_paid: true, requires_approval: true, is_active: true },
+    { id: 7, code: "PL", name: "Paternity Leave", is_paid: true, requires_approval: true, is_active: true },
+    { id: 8, code: "CCL", name: "Child Care Leave", is_paid: true, requires_approval: true, is_active: true },
+    { id: 9, code: "DL", name: "Duty Leave", is_paid: true, requires_approval: true, is_active: true },
+    { id: 10, code: "OL", name: "Other Leave", is_paid: true, requires_approval: true, is_active: true },
+  ];
   const leaveRequests: Array<Record<string, unknown>> = leaveRequestRows ?? [{
     id: 21, staff_principal_id: 501, employee_code: "EMP-LEAVE-01", staff_name: "Leave Teacher",
     leave_type_id: 1, leave_type_name: "Casual Leave", start_date: schoolDateValue(), end_date: schoolDateValue(),
@@ -707,9 +718,12 @@ test("staff leave workspace reviews applications and displays configured leave t
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
-  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Leave types", exact: true }).click();
-  await expect(page.getByText("Casual Leave")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Leave types", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Leave requests", exact: true }).click();
+  await page.getByLabel("Leave type").click();
+  await expect(page.getByRole("option", { name: "Casual Leave", exact: true })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Sick / Medical Leave", exact: true })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Earned Leave", exact: true })).toBeVisible();
 });
 
 test("staff leave decisions refresh the employee audit history when the profile is reopened", async ({ page }) => {
@@ -936,32 +950,16 @@ test("staff leave date filter errors are field-specific and invalid ranges do no
   expect(requestCount).toBe(initialRequestCount);
 });
 
-test("staff leave types can be edited and safely deactivated", async ({ page }) => {
-  const rows: Array<Record<string, unknown>> = [{
-    id: 1, principal_id: 501, school_id: 10, username: "leave.teacher",
-    employee_code: "EMP-LEAVE-01", full_name: "Leave Teacher", designation: "Science Teacher",
-    mobile_number: "9876543215", employment_status: "active", profile_complete: true,
-    status: "active", must_change_password: false,
-  }];
-  const permissions = ["users.read", "staff.leave.read", "staff.leave.manage_types"];
-  await signInAndOpenStaff(page, rows, undefined, permissions);
+test("staff leave catalogue is fixed and cannot be edited or deactivated by a school", async ({ page }) => {
+  await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.leave.read", "staff.leave.manage_types"]);
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Leave types", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Leave types", exact: true }).click();
-
-  const typeRow = page.locator(".staff-leave-type-row").filter({ hasText: "Casual Leave" });
-  await typeRow.getByRole("button", { name: "Edit" }).click();
-  await page.getByPlaceholder("e.g. Casual Leave").fill("Annual Leave");
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Annual Leave")).toBeVisible();
-
-  const updatedRow = page.locator(".staff-leave-type-row").filter({ hasText: "Annual Leave" });
-  await updatedRow.getByRole("button", { name: "Deactivate" }).click();
-  const confirmation = page.getByRole("dialog", { name: "Deactivate leave type?" });
-  await expect(confirmation).toBeVisible();
-  await confirmation.getByRole("button", { name: "Deactivate leave type" }).click();
-  await expect(updatedRow.getByText("Inactive")).toBeVisible();
+  await page.getByLabel("Leave type").click();
+  for (const name of ["Casual Leave", "Sick / Medical Leave", "Earned Leave", "Special Casual Leave", "Compensatory Off"]) {
+    await expect(page.getByRole("option", { name, exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole("button", { name: "Add leave type" })).toHaveCount(0);
 });
 
 test("staff directory opens the eight-tab employee profile and shows saved profile details", async ({ page }) => {
@@ -3706,7 +3704,7 @@ test("staff attendance updates existing records, retries failed writes, and conf
   await page.locator(".app-date-day").first().click();
   const historicalRow = page.getByRole("row").filter({ hasText: "Lifecycle Teacher" });
   await expect(historicalRow).toBeVisible();
-  await chooseStaffStatus(historicalRow, "Lifecycle Teacher", "Late");
+  await chooseStaffStatus(historicalRow, "Lifecycle Teacher", "Half day");
   await historicalRow.getByRole("button", { name: "Update", exact: true }).click();
   const correctionDialog = page.getByRole("dialog", { name: "Confirm historical attendance correction" });
   const confirmCorrection = correctionDialog.locator("button.app-modal-confirm");
@@ -3980,7 +3978,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   const status = page.getByRole("group", { name: "Attendance status for Date Draft Teacher" });
-  await chooseStaffStatus(page, "Date Draft Teacher", "Late");
+  await chooseStaffStatus(page, "Date Draft Teacher", "Half day");
   const selectedDate = schoolDateValue();
   const [year, month, day] = selectedDate.split("-").map(Number);
   const previousDate = new Date(year, month - 1, day - 1, 12);
@@ -3994,7 +3992,8 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
     await calendar.getByRole("button", { name: "Previous month" }).click();
   }
   await calendar.getByRole("button", { name: previousLabel }).click();
-  for (const choice of ["Present", "Absent", "Late", "Half day"]) await expect(status.getByRole("button", { name: `${choice} for Date Draft Teacher` })).toHaveAttribute("aria-pressed", "false");
+  for (const choice of ["Present", "Absent", "Half day"]) await expect(status.getByRole("button", { name: `${choice} for Date Draft Teacher` })).toHaveAttribute("aria-pressed", "false");
+  await expect(status.getByRole("button", { name: "Leave for Date Draft Teacher" })).toHaveAttribute("aria-pressed", "false");
   await page.getByLabel("Staff attendance date").click();
   const returnCalendar = page.getByRole("dialog", { name: "Choose staff attendance date" });
   if (previousDate.getMonth() !== month - 1 || previousDate.getFullYear() !== year) {
@@ -4003,7 +4002,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   const selectedDateLabel = new Date(year, month - 1, day, 12)
     .toLocaleDateString("en-US", calendarDateOptions);
   await returnCalendar.getByRole("button", { name: selectedDateLabel }).click();
-  await expect(status.getByRole("button", { name: "Late for Date Draft Teacher" })).toHaveAttribute("aria-pressed", "true");
+  await expect(status.getByRole("button", { name: "Half day for Date Draft Teacher" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("staff leave request field errors clear as each required field is corrected", async ({ page }) => {
@@ -4235,33 +4234,16 @@ test("staff leave cancellation suppresses duplicate confirmation while cancellat
   await expect(page.getByText("Leave request cancelled.")).toBeVisible();
 });
 
-test("staff leave type creation suppresses duplicate form submissions while saving", async ({ page }) => {
-  const rows: Array<Record<string, unknown>> = [];
-  let attempts = 0;
-  let releaseRequest!: () => void;
-  const requestGate = new Promise<void>(resolve => { releaseRequest = resolve; });
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_types"]);
+test("school leave catalogue exposes no create or update action", async ({ page }) => {
+  let writes = 0;
+  await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.leave.read", "staff.leave.manage_types"]);
   await page.route("**/api/school/staff-leave/types", async route => {
-    if (route.request().method() !== "POST") { await route.fallback(); return; }
-    attempts += 1;
-    await requestGate;
-    await route.fulfill({ status: 201, json: { data: {
-      id: 2, name: "Study Leave", is_paid: true, requires_approval: true, is_active: true,
-    } } });
+    if (route.request().method() !== "GET") writes += 1;
+    await route.fallback();
   });
-
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Leave types", exact: true }).click();
-  await page.getByPlaceholder("e.g. Casual Leave").fill("Study Leave");
-  const form = page.locator("form.staff-leave-form").first();
-  await form.getByRole("button", { name: "Add leave type" }).click();
-  await expect.poll(() => attempts).toBe(1);
-  await form.evaluate(element => (element as HTMLFormElement).requestSubmit());
-  expect(attempts).toBe(1);
-  releaseRequest();
-  await expect(page.getByText("Leave type created.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Leave types", exact: true })).toHaveCount(0);
+  expect(writes).toBe(0);
 });
 
 test("school holiday creation suppresses duplicate form submissions while saving", async ({ page }) => {
@@ -4406,39 +4388,11 @@ test("school holiday deactivation and reactivation require explicit confirmation
   await expect(page.getByText("Inactive", { exact: true })).toHaveCount(0);
 });
 
-test("leave type save errors stay inside their own form when switching workspace panes", async ({ page }) => {
-  const rows: Array<Record<string, unknown>> = [{
-    id: 1, principal_id: 501, school_id: 10, username: "leave.types.admin",
-    employee_code: "EMP-TYPE-01", full_name: "Leave Types Admin", designation: "School Admin",
-    mobile_number: "9876543215", employment_status: "active", profile_complete: true,
-    status: "active", must_change_password: false,
-  }];
-  const permissions = ["users.read", "staff.leave.read", "staff.leave.manage_types", "staff.holidays.read", "staff.holidays.manage"];
-  await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.route("**/api/school/staff-leave/types", async route => {
-    if (route.request().method() === "POST") {
-      await route.fulfill({ status: 409, json: { message: "A leave type with this name already exists." } });
-      return;
-    }
-    await route.fallback();
-  });
-
+test("school leave catalogue remains fixed while holiday management is available", async ({ page }) => {
+  await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.leave.read", "staff.leave.manage_types", "staff.holidays.read", "staff.holidays.manage"]);
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Leave types", exact: true }).click();
-  await page.getByLabel(/Leave type name/).fill("Casual Leave");
-  await page.getByRole("button", { name: "Add leave type" }).click();
-  await expect(page.getByRole("alert")).toHaveText("A leave type with this name already exists.");
-
-  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
-  await page.getByRole("button", { name: "Leave types", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveText("A leave type with this name already exists.");
-  await page.getByLabel(/Leave type name/).fill("Updated Casual Leave");
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Leave types", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Holiday calendar", exact: true })).toBeVisible();
 });
 
 test("holiday save errors clear when the holiday details are corrected", async ({ page }) => {
@@ -5943,13 +5897,13 @@ test("attendance read-only permission cannot mark, update or bulk-save records",
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
-  for (const status of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `${status} for Read Only Teacher` })).toBeDisabled();
+  for (const status of ["Present", "Absent", "Half day", "Leave"]) await expect(page.getByRole("button", { name: `${status} for Read Only Teacher` })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add remark for Read Only Teacher" })).toBeDisabled();
   await expect(page.getByText("Or include in batch").first()).toBeVisible();
-  for (const status of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `${status} for Already Marked Teacher` })).toBeDisabled();
+  for (const status of ["Present", "Absent", "Half day", "Leave"]) await expect(page.getByRole("button", { name: `${status} for Already Marked Teacher` })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Add remark for Already Marked Teacher" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
-  for (const label of ["Present", "Absent", "Late", "Half day"]) await expect(page.getByRole("button", { name: `Bulk status ${label}` })).toBeDisabled();
+  for (const label of ["Present", "Absent"]) await expect(page.getByRole("button", { name: `Bulk status ${label}` })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Submit attendance for 1 staff", exact: true })).toBeDisabled();
   expect(writes).toEqual([]);
 });
@@ -6565,7 +6519,7 @@ test("refreshing the daily attendance register discards unsaved drafts in favor 
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   const status = page.getByRole("group", { name: "Attendance status for Refresh Teacher" });
   await expect(status.getByRole("button", { name: "Present for Refresh Teacher" })).toHaveAttribute("aria-pressed", "true");
-  await chooseStaffStatus(page, "Refresh Teacher", "Late");
+  await chooseStaffStatus(page, "Refresh Teacher", "Half day");
   await expect(page.getByRole("button", { name: "Update", exact: true })).toBeEnabled();
 
   serverStatus = "absent";
