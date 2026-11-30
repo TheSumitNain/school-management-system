@@ -396,8 +396,12 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
           const draft = draftFor(item);
           const busy = mark.isPending || update.isPending || bulkMark.isPending;
           const allowed = item.id ? canUpdate : canMark;
-          const unchanged = Boolean(item.id && draft.status === item.status && draft.remarks.trim() === (item.remarks ?? "") &&
-            (draft.status !== "leave" || ((draft.leaveTypeCode ?? item.leave_type_code) === item.leave_type_code && (draft.leaveDurationType ?? item.leave_duration_type) === item.leave_duration_type && (draft.leaveDurationType !== "half_day" || (draft.leaveHalfDaySession ?? item.half_day_session) === item.half_day_session))));
+          const leaveDetailsUnchanged = draft.status !== "leave" || (
+            (draft.leaveTypeCode ?? item.leave_type_code) === item.leave_type_code &&
+            (draft.leaveDurationType ?? item.leave_duration_type) === item.leave_duration_type &&
+            (draft.leaveDurationType !== "half_day" || (draft.leaveHalfDaySession ?? item.half_day_session) === item.half_day_session)
+          );
+          const unchanged = Boolean(item.id && draft.status === item.status && draft.remarks.trim() === (item.remarks ?? "") && leaveDetailsUnchanged);
           return <tr key={item.staff_principal_id}>
             <td><strong>{item.full_name}</strong><small>{item.employee_code} · {item.designation}</small>
               {(approvedLeaveByStaff.get(item.staff_principal_id) ?? []).map(leave => <small className="staff-attendance-leave-context" key={leave.id}>Approved leave: {leave.leave_type_name ?? "Leave"}</small>)}
