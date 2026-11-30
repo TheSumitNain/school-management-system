@@ -87,8 +87,13 @@ func ensureStaffLeaveTypeForSchool(ctx context.Context, tx pgx.Tx, schoolID int6
     }
     var exists bool
     if err := tx.QueryRow(ctx, `SELECT EXISTS(
-        SELECT 1 FROM staff_leave_types
-        WHERE school_id=$1 AND system_code=$2
+        SELECT 1
+          FROM staff_leave_types school_type
+          JOIN system_staff_leave_types global_type
+            ON global_type.id=school_type.system_leave_type_id
+         WHERE school_type.school_id=$1
+           AND global_type.code=$2
+           AND global_type.is_active=TRUE
     )`, schoolID, strings.TrimSpace(code)).Scan(&exists); err != nil {
         return err
     }
