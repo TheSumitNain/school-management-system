@@ -3692,9 +3692,11 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
   await expect(leaveTypeDropdown).toBeVisible();
   expect(await dialog.evaluate(element => element.scrollTop)).toBe(0);
   // The options list owns its own scroll while the footer remains attached below it.
-  await leaveTypeDropdown.hover();
+  const leaveTypeScrollArea = page.locator(".app-select-scroll-area");
+  await leaveTypeScrollArea.hover();
   await page.mouse.wheel(0, 240);
-  expect(await leaveTypeDropdown.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  expect(await leaveTypeScrollArea.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await leaveTypeScrollArea.evaluate(element => { element.scrollTop = element.scrollHeight; });
   await expect(page.getByRole("button", { name: "See less" })).toBeVisible();
   await page.getByRole("button", { name: "See less" }).click();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toHaveCount(0);
