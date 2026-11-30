@@ -66,7 +66,23 @@ func cleanOptional(v *string,max int)(*string,error){
 func(r *StaffLeaveRepository) ListTypes(ctx context.Context,actor,school int64)([]StaffLeaveType,error){
  if r==nil||r.db==nil{return nil,ErrInvalidStaffLeave}
  if authorizeGuardian(ctx,r.db,actor,school,"staff.leave.read")!=nil{return nil,ErrStaffLeaveAccessDenied}
- rows,e:=r.db.Query(ctx,`SELECT id,COALESCE(system_code,''),name,is_paid,requires_approval,is_active FROM staff_leave_types WHERE school_id=$1 ORDER BY CASE system_code WHEN 'CL' THEN 1 WHEN 'SL' THEN 2 WHEN 'EL' THEN 3 WHEN 'SCL' THEN 4 WHEN 'CO' THEN 5 WHEN 'ML' THEN 6 WHEN 'PL' THEN 7 WHEN 'CCL' THEN 8 WHEN 'DL' THEN 9 WHEN 'OL' THEN 10 ELSE 99 END,lower(name),id`,school);if e!=nil{return nil,e};defer rows.Close()
+ rows,e:=r.db.Query(ctx,`SELECT id,system_code,
+ CASE system_code
+  WHEN 'CL' THEN 'Casual Leave'
+  WHEN 'SL' THEN 'Sick / Medical Leave'
+  WHEN 'EL' THEN 'Earned Leave'
+  WHEN 'SCL' THEN 'Special Casual Leave'
+  WHEN 'CO' THEN 'Compensatory Off'
+  WHEN 'ML' THEN 'Maternity Leave'
+  WHEN 'PL' THEN 'Paternity Leave'
+  WHEN 'CCL' THEN 'Child Care Leave'
+  WHEN 'DL' THEN 'Duty Leave'
+  WHEN 'OL' THEN 'Other Leave'
+ END,
+ is_paid,requires_approval,TRUE
+ FROM staff_leave_types
+ WHERE school_id=$1 AND system_code IN ('CL','SL','EL','SCL','CO','ML','PL','CCL','DL','OL')
+ ORDER BY CASE system_code WHEN 'CL' THEN 1 WHEN 'SL' THEN 2 WHEN 'EL' THEN 3 WHEN 'SCL' THEN 4 WHEN 'CO' THEN 5 WHEN 'ML' THEN 6 WHEN 'PL' THEN 7 WHEN 'CCL' THEN 8 WHEN 'DL' THEN 9 WHEN 'OL' THEN 10 END,id`,school);if e!=nil{return nil,e};defer rows.Close()
  out:=[]StaffLeaveType{};for rows.Next(){var x StaffLeaveType;if e=rows.Scan(&x.ID,&x.Code,&x.Name,&x.IsPaid,&x.RequiresApproval,&x.IsActive);e!=nil{return nil,e};out=append(out,x)};return out,rows.Err()
 }
 func(r *StaffLeaveRepository) SaveType(ctx context.Context,actor,school,id int64,x StaffLeaveType)(*StaffLeaveType,error){
@@ -102,7 +118,20 @@ func validateStaffLeaveRequestDateFilters(onDate,fromDate,toDate string) error {
 func(r *StaffLeaveRepository) ListRequests(ctx context.Context,actor,school int64,status string,staffID int64,onDate,fromDate,toDate string)([]StaffLeaveRequest,error){
  if r==nil||r.db==nil{return nil,ErrInvalidStaffLeave};if authorizeGuardian(ctx,r.db,actor,school,"staff.leave.read")!=nil{return nil,ErrStaffLeaveAccessDenied}
  if err:=validateStaffLeaveRequestDateFilters(onDate,fromDate,toDate);err!=nil{return nil,err}
- rows,e:=r.db.Query(ctx,`SELECT q.id,q.staff_principal_id,sp.employee_code,sp.full_name,q.leave_type_id,t.name,q.start_date::text,q.end_date::text,q.duration_type,q.half_day_session,q.reason,q.status,q.decision_comment,u.username,q.decided_at,q.created_at FROM staff_leave_requests q JOIN staff_profiles sp ON sp.principal_id=q.staff_principal_id AND sp.school_id=q.school_id JOIN staff_leave_types t ON t.id=q.leave_type_id AND t.school_id=q.school_id LEFT JOIN users u ON u.principal_id=q.decided_by_principal_id AND u.school_id=q.school_id WHERE q.school_id=$1 AND ($2='' OR q.status=$2) AND ($3=0 OR q.staff_principal_id=$3) AND (NULLIF($4,'') IS NULL OR daterange(q.start_date,q.end_date,'[]') @> NULLIF($4,'')::date) AND (NULLIF($5,'') IS NULL OR daterange(q.start_date,q.end_date,'[]') && daterange(NULLIF($5,'')::date,NULLIF($6,'')::date,'[]')) ORDER BY q.start_date DESC,q.id DESC`,school,status,staffID,onDate,fromDate,toDate);if e!=nil{return nil,e};defer rows.Close()
+ rows,e:=r.db.Query(ctx,`SELECT q.id,q.staff_principal_id,sp.employee_code,sp.full_name,q.leave_type_id,
+ CASE COALESCE(t.system_code,'')
+  WHEN 'CL' THEN 'Casual Leave'
+  WHEN 'SL' THEN 'Sick / Medical Leave'
+  WHEN 'EL' THEN 'Earned Leave'
+  WHEN 'SCL' THEN 'Special Casual Leave'
+  WHEN 'CO' THEN 'Compensatory Off'
+  WHEN 'ML' THEN 'Maternity Leave'
+  WHEN 'PL' THEN 'Paternity Leave'
+  WHEN 'CCL' THEN 'Child Care Leave'
+  WHEN 'DL' THEN 'Duty Leave'
+  WHEN 'OL' THEN 'Other Leave'
+  ELSE t.name
+ END,q.start_date::text,q.end_date::text,q.duration_type,q.half_day_session,q.reason,q.status,q.decision_comment,u.username,q.decided_at,q.created_at FROM staff_leave_requests q JOIN staff_profiles sp ON sp.principal_id=q.staff_principal_id AND sp.school_id=q.school_id JOIN staff_leave_types t ON t.id=q.leave_type_id AND t.school_id=q.school_id LEFT JOIN users u ON u.principal_id=q.decided_by_principal_id AND u.school_id=q.school_id WHERE q.school_id=$1 AND ($2='' OR q.status=$2) AND ($3=0 OR q.staff_principal_id=$3) AND (NULLIF($4,'') IS NULL OR daterange(q.start_date,q.end_date,'[]') @> NULLIF($4,'')::date) AND (NULLIF($5,'') IS NULL OR daterange(q.start_date,q.end_date,'[]') && daterange(NULLIF($5,'')::date,NULLIF($6,'')::date,'[]')) ORDER BY q.start_date DESC,q.id DESC`,school,status,staffID,onDate,fromDate,toDate);if e!=nil{return nil,e};defer rows.Close()
  out:=[]StaffLeaveRequest{};for rows.Next(){var x StaffLeaveRequest;if e=rows.Scan(&x.ID,&x.StaffPrincipalID,&x.EmployeeCode,&x.StaffName,&x.LeaveTypeID,&x.LeaveTypeName,&x.StartDate,&x.EndDate,&x.DurationType,&x.HalfDaySession,&x.Reason,&x.Status,&x.DecisionComment,&x.DecidedByUsername,&x.DecidedAt,&x.CreatedAt);e!=nil{return nil,e};out=append(out,x)};return out,rows.Err()
 }
 func(r *StaffLeaveRepository) CreateRequest(ctx context.Context,actor,school int64,x StaffLeaveRequest)(*StaffLeaveRequest,error){
@@ -121,9 +150,9 @@ func(r *StaffLeaveRepository) CreateRequest(ctx context.Context,actor,school int
  var activeProfileID int64
  e=tx.QueryRow(ctx,`SELECT principal_id FROM staff_profiles WHERE principal_id=$1 AND school_id=$2 AND employment_status='active' FOR SHARE`,x.StaffPrincipalID,school).Scan(&activeProfileID)
  if errors.Is(e,pgx.ErrNoRows){return nil,ErrStaffLeaveNotFound};if e!=nil{return nil,e}
- var activeLeaveType bool
- e=tx.QueryRow(ctx,`SELECT is_active FROM staff_leave_types WHERE id=$1 AND school_id=$2`,x.LeaveTypeID,school).Scan(&activeLeaveType)
- if errors.Is(e,pgx.ErrNoRows)||!activeLeaveType{return nil,ErrStaffLeaveNotFound};if e!=nil{return nil,e}
+ var leaveTypeCode string
+ e=tx.QueryRow(ctx,`SELECT COALESCE(system_code,'') FROM staff_leave_types WHERE id=$1 AND school_id=$2`,x.LeaveTypeID,school).Scan(&leaveTypeCode)
+ if errors.Is(e,pgx.ErrNoRows)||!validStaffLeaveTypeCode(leaveTypeCode){return nil,ErrStaffLeaveNotFound};if e!=nil{return nil,e}
  var overlap bool
  e=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM staff_leave_requests WHERE school_id=$1 AND staff_principal_id=$2 AND status IN ('pending','approved') AND daterange(start_date,end_date,'[]') && daterange($3::date,$4::date,'[]'))`,school,x.StaffPrincipalID,x.StartDate,x.EndDate).Scan(&overlap)
  if e!=nil{return nil,e};if overlap{return nil,ErrStaffLeaveConflict}
