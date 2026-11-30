@@ -619,3 +619,16 @@
 .staff-attendance-monthly-legend-popover .staff-attendance-monthly-legend strong{flex:0 0 27px;min-width:27px;min-height:23px;padding:3px 5px;border-radius:6px;font-size:10px}
 .staff-attendance-monthly-legend-popover .staff-attendance-monthly-percent-note{grid-column:1/-1;margin:3px 0 0;padding-top:9px;border-top:1px solid var(--color-border);color:var(--color-text-muted);font-size:10px;line-height:1.45}
 @media(max-width:420px){.staff-attendance-monthly-legend-popover>.staff-attendance-monthly-legend{grid-template-columns:minmax(0,1fr);gap:8px}.staff-attendance-monthly-legend-popover .staff-attendance-monthly-percent-note{grid-column:auto}}
+
+
+/* Monthly attendance calendar context: keep every record visible in a readable responsive list. */
+.staff-attendance-calendar-note{display:grid;gap:10px;font-size:12px;line-height:1.5}
+.staff-attendance-calendar-context-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;min-width:0}
+.staff-attendance-calendar-context-group{min-width:0;padding-top:9px;border-top:1px solid var(--color-border)}
+.staff-attendance-calendar-context-group h3{margin:0 0 7px;color:var(--color-text);font-size:12px;font-weight:700}
+.staff-attendance-calendar-context-message{margin:0;color:var(--color-text-muted);font-size:12px}
+.staff-attendance-calendar-context-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:5px 12px;margin:0;padding:0;list-style:none}
+.staff-attendance-calendar-context-list li{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;min-width:0;padding:5px 0;border-bottom:1px solid var(--color-border);color:var(--color-text);font-size:12px;line-height:1.45}
+.staff-attendance-calendar-context-list li span:first-child{font-weight:600}
+.staff-attendance-calendar-context-list time,.staff-attendance-calendar-context-date-range{color:var(--color-text-muted);font-variant-numeric:tabular-nums}
+@media(max-width:640px){.staff-attendance-calendar-context-grid{grid-template-columns:minmax(0,1fr)}.staff-attendance-calendar-context-list{grid-template-columns:minmax(0,1fr)}.staff-attendance-calendar-context-list li{font-size:12px}}
