@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
 import "./Select.css";
 
@@ -25,6 +26,8 @@ export function Select({
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const [popupStyle, setPopupStyle] = useState<React.CSSProperties>({});
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const previousValue = useRef(value);
   const selected = options.find(option => option.value === value);
@@ -43,20 +46,8 @@ export function Select({
   useEffect(() => {
     if (!open) return;
     const closeOnOutsidePointer = (event: PointerEvent) => {
-      if (!(event.target instanceof Node) || rootRef.current?.contains(event.target)) return;
-      // The dialog's own scrollbar is outside the select root in the DOM.
-      // Clicking its track/thumb must not dismiss the open list.
-      const modal = rootRef.current?.closest(".app-modal");
-      if (modal && event.target === modal) return;
+      if (!(event.target instanceof Node) || rootRef.current?.contains(event.target) || popupRef.current?.contains(event.target)) return;
       setOpen(false);
-    };
-    const modal = rootRef.current?.closest<HTMLElement>(".app-modal");
-    const lockModalScrollOutsideOptions = (event: WheelEvent | TouchEvent) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest(".app-select-options")) return;
-      // While the popup is open, scrolling belongs to its own options list.
-      // Do not let the containing dialog move underneath the open popup.
-      event.preventDefault();
     };
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -70,15 +61,43 @@ export function Select({
     };
     document.addEventListener("pointerdown", closeOnOutsidePointer);
     document.addEventListener("keydown", closeOnEscape, true);
-    modal?.addEventListener("wheel", lockModalScrollOutsideOptions, { passive: false });
-    modal?.addEventListener("touchmove", lockModalScrollOutsideOptions, { passive: false });
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
       document.removeEventListener("keydown", closeOnEscape, true);
-      modal?.removeEventListener("wheel", lockModalScrollOutsideOptions);
-      modal?.removeEventListener("touchmove", lockModalScrollOutsideOptions);
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const updatePopupPosition = () => {
+      const trigger = rootRef.current?.querySelector<HTMLButtonElement>(".app-select-trigger");
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const viewportPadding = 8;
+      const gap = 5;
+      const maxHeight = Math.max(120, Math.min(280, window.innerHeight * 0.45));
+      const below = window.innerHeight - rect.bottom - gap - viewportPadding;
+      const above = rect.top - gap - viewportPadding;
+      const placeAbove = below < Math.min(180, maxHeight) && above > below;
+      const availableHeight = Math.max(100, Math.min(maxHeight, placeAbove ? above : below));
+      const width = Math.min(Math.max(rect.width, 220), window.innerWidth - viewportPadding * 2);
+      const left = Math.max(viewportPadding, Math.min(rect.left, window.innerWidth - width - viewportPadding));
+      setPopupStyle({
+        position: "fixed",
+        left,
+        width,
+        maxHeight: availableHeight,
+        ...(placeAbove ? { bottom: window.innerHeight - rect.top + gap, top: "auto" } : { top: rect.bottom + gap, bottom: "auto" }),
+      });
+    };
+    updatePopupPosition();
+    window.addEventListener("resize", updatePopupPosition);
+    window.addEventListener("scroll", updatePopupPosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePopupPosition);
+      window.removeEventListener("scroll", updatePopupPosition, true);
+    };
+  }, [open, options.length, dropdownFooter]);
 
   useEffect(() => {
     if (open) optionRefs.current[activeIndex]?.focus();
@@ -149,8 +168,8 @@ export function Select({
         <span className={selected ? "app-select-value" : "app-select-placeholder"}>{selected?.label ?? placeholder}</span>
         <ChevronDown size={15} aria-hidden="true" />
       </button>
-      {open && (
-        <div className="app-select-popup">
+      {open && createPortal(
+        <div ref={popupRef} className="app-select-popup" style={popupStyle}>
           <div id={generatedID} className="app-select-options" role="listbox" aria-label={ariaLabel}>
             {options.map((option, index) => (
               <button
@@ -172,7 +191,8 @@ export function Select({
             ))}
           </div>
           {dropdownFooter ? <div className="app-select-popup-footer">{dropdownFooter}</div> : null}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
