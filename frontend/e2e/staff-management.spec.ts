@@ -6363,3 +6363,85 @@ test("staff monthly calendar context refreshes to the newly selected month witho
   expect(requested).toContain("leave:2025-03-01:2025-03-31");
   expect(requested).toContain("holiday:2025-03-01:2025-03-31");
 });
+
+
+test("staff monthly calendar context is hidden and makes no context requests without leave or holiday read permissions", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", request => {
+    if (request.url().includes("/api/school/staff-leave/requests") || request.url().includes("/api/school/holidays")) requests.push(request.url());
+  });
+  await signInAndOpenStaff(page, [], undefined, ["staff.attendance.read"]);
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  const workspace = page.locator(".staff-attendance-panel");
+  await expect(workspace.getByRole("region", { name: "Monthly leave and holiday context" })).toHaveCount(0);
+  await expect.poll(() => requests.length).toBe(0);
+});
+
+test("staff monthly calendar context shows only approved leave when holiday read permission is absent", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", request => {
+    if (request.url().includes("/api/school/staff-leave/requests") || request.url().includes("/api/school/holidays")) requests.push(request.url());
+  });
+  await signInAndOpenStaff(page, [], undefined, ["staff.attendance.read", "staff.leave.read"]);
+  await page.route("**/api/school/staff-attendance/month?*", async route => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    await route.fulfill({ json: { month: url.searchParams.get("month"), data: [], pagination: { limit, offset, total: 0 } } });
+  });
+  await page.route("**/api/school/staff-leave/requests?*", async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has("from_date")) {
+      await route.fulfill({
+        json: {
+          data: [{
+            id: 9301, staff_principal_id: 930, staff_name: "Permission Scoped Teacher",
+            leave_type_name: "Casual Leave", start_date: url.searchParams.get("from_date"),
+            end_date: url.searchParams.get("from_date"), status: "approved",
+          }],
+          pagination: { page: 1, page_size: 100, total: 1 },
+        },
+      });
+      return;
+    }
+    await route.fulfill({ json: { data: [], pagination: { page: 1, page_size: 100, total: 0 } } });
+  });
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  const context = page.locator(".staff-attendance-panel").getByRole("region", { name: "Monthly leave and holiday context" });
+  await expect(context.getByRole("heading", { name: "Approved leave" })).toBeVisible();
+  await expect(context.getByText("Permission Scoped Teacher", { exact: true })).toBeVisible();
+  await expect(context.getByRole("heading", { name: "School holidays" })).toHaveCount(0);
+  await expect.poll(() => requests.some(url => url.includes("/api/school/holidays"))).toBe(false);
+  expect(requests.some(url => url.includes("/api/school/staff-leave/requests") && new URL(url).searchParams.has("from_date"))).toBe(true);
+});
+
+test("staff monthly calendar context shows only holidays when leave read permission is absent", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", request => {
+    if (request.url().includes("/api/school/staff-leave/requests") || request.url().includes("/api/school/holidays")) requests.push(request.url());
+  });
+  await signInAndOpenStaff(page, [], undefined, ["staff.attendance.read", "staff.holidays.read"]);
+  await page.route("**/api/school/staff-attendance/month?*", async route => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    await route.fulfill({ json: { month: url.searchParams.get("month"), data: [], pagination: { limit, offset, total: 0 } } });
+  });
+  await page.route("**/api/school/holidays?*", async route => {
+    const url = new URL(route.request().url());
+    await route.fulfill({ json: { data: [{
+      id: 9302, holiday_date: url.searchParams.get("from") ?? "2026-11-01",
+      name: "Permission Scoped Holiday", is_active: true,
+    }] } });
+  });
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  const context = page.locator(".staff-attendance-panel").getByRole("region", { name: "Monthly leave and holiday context" });
+  await expect(context.getByRole("heading", { name: "School holidays" })).toBeVisible();
+  await expect(context.getByText("Permission Scoped Holiday", { exact: true })).toBeVisible();
+  await expect(context.getByRole("heading", { name: "Approved leave" })).toHaveCount(0);
+  await expect.poll(() => requests.some(url => url.includes("/api/school/staff-leave/requests"))).toBe(false);
+  expect(requests.some(url => url.includes("/api/school/holidays"))).toBe(true);
+});
