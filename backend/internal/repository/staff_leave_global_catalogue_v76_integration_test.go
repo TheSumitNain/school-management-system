@@ -108,20 +108,23 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 		t.Fatalf("request global leave type ID=%d want permanent CL ID=%d", requestGlobalTypeID, clID)
 	}
 	if err := leaveRepo.Decide(ctx, adminPrincipalID, schoolID, request.ID, true, nil); err != nil {
-		t.Fatalf("approve canonical CL leave request: %v", err)
+		t.Fatalf("approve canonical CL leave request and project attendance: %v", err)
 	}
 
-	_, err = pool.Exec(ctx, `
-		INSERT INTO staff_attendance_records
-			(school_id,staff_principal_id,attendance_date,status,leave_type_code,
-			 leave_duration_type,leave_request_id,marked_by_principal_id,updated_by_principal_id)
-		VALUES ($1,$2,$3::date,'leave','CL','full_day',$4,$5,$5)
-	`, schoolID, staffPrincipalID, day, request.ID, adminPrincipalID)
-	if err != nil {
-		t.Fatalf("insert matching attendance projection linked to approved leave: %v", err)
+	var projectedStatus, projectedCode, projectedDuration string
+	var projectedRequestID int64
+	if err := pool.QueryRow(ctx, `
+		SELECT status,leave_type_code,leave_duration_type,leave_request_id
+		FROM staff_attendance_records
+		WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date
+	`, schoolID, staffPrincipalID, day).Scan(&projectedStatus,&projectedCode,&projectedDuration,&projectedRequestID); err != nil {
+		t.Fatalf("load automatically projected attendance row: %v", err)
+	}
+	if projectedStatus!="leave" || projectedCode!="CL" || projectedDuration!="full_day" || projectedRequestID!=request.ID {
+		t.Fatalf("automatic attendance projection=(%s,%s,%s,%d), want (leave,CL,full_day,%d)",projectedStatus,projectedCode,projectedDuration,projectedRequestID,request.ID)
 	}
 
-	_, err = pool.Exec(ctx, `
+	_, err := pool.Exec(ctx, `
 		INSERT INTO staff_attendance_records
 			(school_id,staff_principal_id,attendance_date,status,leave_type_code,
 			 leave_duration_type,leave_request_id,marked_by_principal_id,updated_by_principal_id)
