@@ -236,8 +236,8 @@ func TestStaffRecordsRepositoryPostgresIntegration(t *testing.T) {
     if _, err := tx.Exec(ctx, "ROLLBACK TO SAVEPOINT staff_attendance_future_date"); err != nil { t.Fatalf("rollback future-date savepoint: %v", err) }
     if _, err := tx.Exec(ctx, "RELEASE SAVEPOINT staff_attendance_future_date"); err != nil { t.Fatalf("release future-date savepoint: %v", err) }
     monthRows, err := attendanceRepo.ListMonthly(ctx, actorID, schoolID, today)
-    if err != nil || len(monthRows) != 1 || monthRows[0].LateDays != 1 || monthRows[0].AbsentDays != 1 || len(monthRows[0].Records) == 0 {
-        t.Fatalf("monthly staff attendance: records=%+v err=%v", monthRows, err)
+    if err != nil || len(monthRows) != 1 || monthRows[0].HalfDays != 1 || monthRows[0].AbsentDays != 1 || len(monthRows[0].Records) == 0 {
+        t.Fatalf("monthly staff attendance half-day/absence totals: records=%+v err=%v", monthRows, err)
     }
     if _, err := attendanceRepo.ListDaily(ctx, actorID, schoolID+1, today); !errors.Is(err, ErrStaffAttendanceAccessDenied) {
         t.Fatalf("cross-school daily attendance error=%v want access denied", err)
