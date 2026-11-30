@@ -5637,7 +5637,12 @@ test("staff attendance workspace remains usable on mobile, tablet and desktop", 
     await expect(workspace.getByLabel("Search staff attendance")).toBeVisible();
     await expect(workspace.getByLabel("Filter staff attendance status")).toBeVisible();
     await expect(workspace.getByRole("group", { name: "Attendance status for Responsive Attendance Teacher" })).toBeVisible();
-    await expect.poll(() => tableWrap.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+    await expect(tableWrap).toHaveCSS("overflow-x", "auto");
+    if (viewport.width <= 768) {
+      await expect.poll(() => tableWrap.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+    } else {
+      await expect.poll(() => tableWrap.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    }
   }
   await workspace.getByLabel("Search staff attendance").fill("Second Attendance");
   await expect(workspace.getByRole("row").filter({ hasText: "Second Attendance Teacher" })).toBeVisible();
