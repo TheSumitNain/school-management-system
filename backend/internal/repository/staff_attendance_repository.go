@@ -327,6 +327,20 @@ func lockActiveStaffProfiles(ctx context.Context, tx pgx.Tx, schoolID int64, sta
     return nil
 }
 
+func ensureStaffAttendanceNotBeforeJoining(ctx context.Context, tx pgx.Tx, schoolID, staffID int64, day time.Time) error {
+    var eligible bool
+    err := tx.QueryRow(ctx, `
+        SELECT (joining_date IS NULL OR joining_date <= $3::date)
+          FROM staff_profiles
+         WHERE school_id=$1 AND principal_id=$2
+         FOR SHARE
+    `, schoolID, staffID, day.Format("2006-01-02")).Scan(&eligible)
+    if errors.Is(err, pgx.ErrNoRows) { return ErrStaffAttendanceNotFound }
+    if err != nil { return fmt.Errorf("check staff attendance joining date: %w", err) }
+    if !eligible { return ErrStaffAttendanceBeforeJoiningDate }
+    return nil
+}
+
 func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID, staffID int64, day time.Time, status string, remarks *string) (*StaffAttendanceRecord, error) {
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
         return nil, ErrInvalidStaffAttendance
@@ -388,7 +402,7 @@ func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, scho
     permission := "staff.attendance.mark"; if date < today { permission = "staff.attendance.correct_past" }
     if err := authorizeGuardian(ctx, tx, actorID, schoolID, permission); err != nil { return nil, ErrStaffAttendanceAccessDenied }
     if err := ensureStaffLeaveTypeForSchool(ctx, tx, schoolID, leaveCode); err != nil { return nil, err }
-    if err := lockActiveStaffProfiles(ctx, tx, schoolID, []int64{staffID}); err != nil { return nil, err }
+    if err := lockActiveStaffProfiles(ctx, tx, schoolID, []int64{staffID}, day); err != nil { return nil, err }
     if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`, schoolID, staffID); err != nil { return nil, fmt.Errorf("lock staff leave timeline: %w", err) }
     var overlap bool
     if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM staff_leave_requests WHERE school_id=$1 AND staff_principal_id=$2 AND status IN ('pending','approved') AND daterange(start_date,end_date,'[]') && daterange($3::date,$3::date,'[]'))`, schoolID, staffID, date).Scan(&overlap); err != nil { return nil, fmt.Errorf("check existing staff leave requests: %w", err) }
@@ -429,6 +443,7 @@ func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, sc
     dayText:=day.Format("2006-01-02")
     if dayText<schooltime.TodayDate()&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
     if dayText>=schooltime.TodayDate()&&!canSame{return nil,ErrStaffAttendanceAccessDenied}
+    if err:=ensureStaffAttendanceNotBeforeJoining(ctx,tx,schoolID,staffID,day);err!=nil{return nil,err}
     if _,err:=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`,schoolID,staffID);err!=nil{return nil,fmt.Errorf("lock staff leave timeline for correction: %w",err)}
     var leaveTypeID,systemLeaveTypeID int64
     if err:=tx.QueryRow(ctx,`SELECT school_type.id,global_type.id FROM staff_leave_types school_type JOIN system_staff_leave_types global_type ON global_type.id=school_type.system_leave_type_id WHERE school_type.school_id=$1 AND global_type.code=$2 AND global_type.is_active=TRUE`,schoolID,leaveCode).Scan(&leaveTypeID,&systemLeaveTypeID);err!=nil{return nil,staffAttendanceWriteError(err)}
@@ -509,6 +524,7 @@ func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolI
     } else if !canUpdateSameDay {
         return nil, ErrStaffAttendanceAccessDenied
     }
+    if err := ensureStaffAttendanceNotBeforeJoining(ctx, tx, schoolID, staffID, day); err != nil { return nil, err }
     if leaveRequestID != 0 {
         var requestStart, requestEnd time.Time
         var requestStatus string
