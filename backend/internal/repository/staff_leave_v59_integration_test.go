@@ -90,6 +90,18 @@ func TestStaffLeaveCatalogueIsSystemManagedAndSharedPostgresIntegration(t *testi
         }
     }
 
+    // Old school-level edits must not change the system catalogue presented to users.
+    if _, err := pool.Exec(ctx, `UPDATE staff_leave_types SET name='Legacy Renamed Leave',is_active=FALSE WHERE school_id=$1 AND system_code='CL'`, schoolID); err != nil {
+        t.Fatalf("simulate legacy leave-type edit: %v", err)
+    }
+    types, err = leaveRepo.ListTypes(ctx, principalID, schoolID)
+    if err != nil {
+        t.Fatalf("reload canonical system leave catalogue: %v", err)
+    }
+    if len(types) != len(expectedCodes) || types[0].Code != "CL" || types[0].Name != "Casual Leave" || !types[0].IsActive {
+        t.Fatalf("legacy rename/deactivation changed the system catalogue: first=%+v total=%d", types[0], len(types))
+    }
+
     if _, err := leaveRepo.SaveType(ctx, principalID, schoolID, 0, StaffLeaveType{Name: "Custom School Leave", IsActive: true}); !errors.Is(err, ErrStaffLeaveAccessDenied) {
         t.Fatalf("school leave-type mutation error=%v want ErrStaffLeaveAccessDenied", err)
     }
