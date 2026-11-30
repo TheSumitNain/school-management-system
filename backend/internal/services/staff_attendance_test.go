@@ -57,6 +57,10 @@ func (f *fakeStaffAttendanceRepository) MarkLeave(_ context.Context, _, _, _ int
     status := "leave"
     return &repository.StaffAttendanceRecord{Status: &status}, nil
 }
+func (f *fakeStaffAttendanceRepository) UpdateLeave(_ context.Context, _, _, _ int64, _, _ string, _ *string) (*repository.StaffAttendanceRecord, error) {
+    status := "leave"
+    return &repository.StaffAttendanceRecord{Status: &status}, nil
+}
 func (f *fakeStaffAttendanceRepository) MarkBulk(_ context.Context, _, _ int64, staffIDs []int64, _ time.Time, status string, _ *string) (int, error) {
     f.markCalls++
     f.lastStatus = status
