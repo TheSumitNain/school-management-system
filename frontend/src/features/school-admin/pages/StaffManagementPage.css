@@ -602,3 +602,6 @@
 
 /* Keep secondary attendance hints at one consistent compact size. */
 .staff-attendance-compact-hint{font-size:9px;font-weight:400;color:var(--color-text-muted)}
+
+/* Attendance leave session uses the smallest compact hint scale, unaffected by table cell rules. */
+.staff-attendance-table td small.staff-attendance-leave-duration-detail.staff-attendance-compact-hint{font-size:9px!important;font-weight:400!important;line-height:1.25;color:var(--color-text-muted)}
