@@ -3630,6 +3630,50 @@ test("staff attendance bulk default can be overridden per employee and submits o
  await expect(page.getByText("Attendance marked for 2 staff members.")).toBeVisible();
 });
 
+test("selecting a Sunday attendance date requires exceptional attendance confirmation", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 552, school_id: 10, username: "sunday.attendance",
+    employee_code: "EMP-SUNDAY-01", full_name: "Sunday Attendance Teacher", designation: "Teacher",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.attendance.read", "staff.attendance.correct_past"]);
+  await page.route("**/api/school/staff-attendance**", async route => {
+    if (route.request().method() === "GET") {
+      const requestedDate = new URL(route.request().url()).searchParams.get("date") ?? schoolDateValue();
+      await route.fulfill({ json: { date: requestedDate, data: [], pagination: { limit: 50, offset: 0, total: 0 } } });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  const initialDate = await page.getByLabel("Staff attendance date").innerText();
+  const sunday = new Date(schoolDateValue() + "T12:00:00");
+  sunday.setDate(sunday.getDate() - ((sunday.getDay() + 7) % 7 || 7));
+  const sundayValue = `${sunday.getFullYear()}-${String(sunday.getMonth() + 1).padStart(2, "0")}-${String(sunday.getDate()).padStart(2, "0")}`;
+  await page.getByLabel("Staff attendance date").click();
+  const calendar = page.getByRole("dialog", { name: "Choose staff attendance date" });
+  const sundayLabel = sunday.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  while (await calendar.getByRole("button", { name: "Previous month" }).isEnabled() &&
+    !(await calendar.getByRole("button", { name: sundayLabel, exact: true }).count())) {
+    await calendar.getByRole("button", { name: "Previous month" }).click();
+  }
+  await calendar.getByRole("button", { name: sundayLabel, exact: true }).click();
+  const confirmation = page.getByRole("dialog", { name: "Confirm exceptional attendance date" });
+  await expect(confirmation).toContainText(sundayValue);
+  await expect(confirmation).toContainText("Sunday");
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByLabel("Staff attendance date")).toContainText(initialDate);
+  await page.getByLabel("Staff attendance date").click();
+  const retryCalendar = page.getByRole("dialog", { name: "Choose staff attendance date" });
+  while (await retryCalendar.getByRole("button", { name: "Previous month" }).isEnabled() &&
+    !(await retryCalendar.getByRole("button", { name: sundayLabel, exact: true }).count())) {
+    await retryCalendar.getByRole("button", { name: "Previous month" }).click();
+  }
+  await retryCalendar.getByRole("button", { name: sundayLabel, exact: true }).click();
+  await page.getByRole("dialog", { name: "Confirm exceptional attendance date" }).getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByLabel("Staff attendance date")).toContainText(sundayValue);
+});
+
 test("staff attendance leave popup defaults to full day, expands the fixed list, and saves the selected code", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 551, school_id: 10, username: "leave.attendance",
@@ -3674,6 +3718,8 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
   await page.getByRole("button", { name: "Leave for Leave Attendance Teacher" }).click();
   const dialog = page.getByRole("dialog", { name: "Mark staff leave" });
   const leaveTypeSelect = dialog.getByRole("button", { name: "Leave type" });
+  await expect(leaveTypeSelect).toHaveText("Select leave type");
+  await expect(dialog.getByRole("button", { name: "Save leave" })).toBeDisabled();
   await leaveTypeSelect.click();
   const leaveTypeDropdown = page.getByRole("listbox", { name: "Leave type" });
   await expect(page.locator(".app-select-popup")).toHaveCSS("position", "fixed");
