@@ -101,7 +101,6 @@ export function Select({
         position: "fixed",
         left,
         width,
-        height: availableHeight,
         maxHeight: availableHeight,
         ...(placeAbove ? { bottom: window.innerHeight - rect.top + gap, top: "auto" } : { top: rect.bottom + gap, bottom: "auto" }),
       });
@@ -186,6 +185,7 @@ export function Select({
       </button>
       {open && createPortal(
         <div ref={popupRef} className="app-select-popup" style={popupStyle}>
+          <div className="app-select-scroll-area" style={{ maxHeight: Math.max(0, Number(popupStyle.maxHeight ?? 0) - 12) }}>
           <div id={generatedID} className="app-select-options" role="listbox" aria-label={ariaLabel}>
             {options.map((option, index) => (
               <button
@@ -207,6 +207,7 @@ export function Select({
             ))}
           </div>
           {dropdownFooter ? <div className="app-select-popup-footer">{dropdownFooter}</div> : null}
+          </div>
         </div>,
         rootRef.current?.closest(".app-modal-backdrop") ?? document.body,
       )}
