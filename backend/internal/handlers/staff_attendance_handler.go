@@ -45,7 +45,7 @@ func parseStaffAttendanceMonth(value string) (time.Time, bool) {
 
 type staffAttendanceLeaveWriter interface {
     MarkLeave(context.Context, int64, int64, int64, time.Time, string, string, *string, *string) (*repository.StaffAttendanceRecord, error)
-    UpdateLeave(context.Context, int64, int64, int64, string, string, *string) (*repository.StaffAttendanceRecord, error)
+    UpdateLeave(context.Context, int64, int64, int64, string, string, *string, *string) (*repository.StaffAttendanceRecord, error)
 }
 
 type StaffAttendanceHandler struct { service StaffAttendanceManagementService }
@@ -178,6 +178,7 @@ type staffAttendanceUpdateRequest struct {
     Status string `json:"status"`
     LeaveTypeCode string `json:"leave_type_code"`
     LeaveDurationType string `json:"leave_duration_type"`
+    HalfDaySession *string `json:"half_day_session"`
     Remarks *string `json:"remarks"`
 }
 
@@ -193,9 +194,9 @@ func (h *StaffAttendanceHandler) Update(c *gin.Context) {
     if req.Status == "leave" {
         writer, ok := h.service.(staffAttendanceLeaveWriter)
         if !ok { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Staff leave attendance is unavailable"}); return }
-        item, err = writer.UpdateLeave(c.Request.Context(), actor, school, recordID, req.LeaveTypeCode, req.LeaveDurationType, req.Remarks)
+        item, err = writer.UpdateLeave(c.Request.Context(), actor, school, recordID, req.LeaveTypeCode, req.LeaveDurationType, req.HalfDaySession, req.Remarks)
     } else {
-        if req.LeaveTypeCode != "" || req.LeaveDurationType != "" { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Leave details are only valid for Leave attendance"}); return }
+        if req.LeaveTypeCode != "" || req.LeaveDurationType != "" || req.HalfDaySession != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Leave details are only valid for Leave attendance"}); return }
         item, err = h.service.Update(c.Request.Context(), actor, school, recordID, req.Status, req.Remarks)
     }
     if err != nil { writeStaffAttendanceError(c, err); return }
@@ -211,6 +212,8 @@ func writeStaffAttendanceError(c *gin.Context, err error) {
         c.JSON(http.StatusNotFound, gin.H{"status":"error","message":"Staff attendance record or employee not found"})
     case errors.Is(err, repository.ErrStaffAttendanceConflict):
         c.JSON(http.StatusConflict, gin.H{"status":"error","message":"Attendance is already marked for this employee and date"})
+    case errors.Is(err, repository.ErrStaffAttendanceLinkedLeaveRange):
+        c.JSON(http.StatusConflict, gin.H{"status":"error","message":"This date belongs to a multi-day leave request. Correct or cancel the full request from Leave management."})
     case errors.Is(err, repository.ErrStaffAttendanceFutureDate):
         c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Attendance date cannot be later than the school's current date"})
     case errors.Is(err, repository.ErrStaffAttendanceRemarkTooLong):
