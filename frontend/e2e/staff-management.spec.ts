@@ -6003,6 +6003,38 @@ test("staff monthly calendar context renders every approved leave record respons
   }
 });
 
+test("staff monthly calendar context shows clear empty states when no approved leave or holidays exist", async ({ page }) => {
+  await signInAndOpenStaff(page, [], undefined, [
+    "staff.attendance.read", "staff.leave.read", "staff.holidays.read",
+  ]);
+  await page.route("**/api/school/staff-attendance/month?*", async route => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    await route.fulfill({ json: { month: url.searchParams.get("month"), data: [], pagination: { limit, offset, total: 0 } } });
+  });
+  await page.route("**/api/school/staff-leave/requests?*", async route => {
+    const url = new URL(route.request().url());
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("page_size") ?? 100);
+    await route.fulfill({ json: { data: [], pagination: { page: pageNumber, page_size: pageSize, total: 0 } } });
+  });
+  await page.route("**/api/school/holidays?*", async route => {
+    await route.fulfill({ json: { data: [] } });
+  });
+
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  const context = page.getByRole("region", { name: "Monthly leave and holiday context" });
+  await expect(context.getByText("No approved leave overlaps this month.", { exact: true })).toBeVisible();
+  await expect(context.getByText("No active school holidays in this month.", { exact: true })).toBeVisible();
+  await expect(context.locator(".staff-attendance-calendar-context-list li")).toHaveCount(0);
+  await expect(context.getByText("Loading approved leave…", { exact: true })).toHaveCount(0);
+  await expect(context.getByText("Loading school holidays…", { exact: true })).toHaveCount(0);
+  await expect(context.getByText("Approved leave context could not be loaded. Attendance totals remain unchanged.", { exact: true })).toHaveCount(0);
+  await expect(context.getByText("School holiday context could not be loaded.", { exact: true })).toHaveCount(0);
+});
+
 test("staff attendance monthly context uses the selected month boundaries", async ({ page }) => {
   await signInAndOpenStaff(page, [], undefined, [
     "staff.attendance.read", "staff.leave.read", "staff.holidays.read",
