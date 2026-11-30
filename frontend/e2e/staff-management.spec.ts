@@ -6147,3 +6147,145 @@ test("staff monthly calendar context shows loading states until leave and holida
   await expect(context.getByText("Loading approved leave…", { exact: true })).toHaveCount(0);
   await expect(context.getByText("Loading school holidays…", { exact: true })).toHaveCount(0);
 });
+
+
+test("staff monthly calendar context isolates approved leave API errors from holidays and attendance totals", async ({ page }) => {
+  await signInAndOpenStaff(page, [], undefined, [
+    "staff.attendance.read", "staff.leave.read", "staff.holidays.read",
+  ]);
+  await page.route("**/api/school/staff-attendance/month?*", async route => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    await route.fulfill({
+      json: {
+        month: url.searchParams.get("month"),
+        data: [{
+          staff_principal_id: 911, employee_code: "EMP-CONTEXT-ERROR", full_name: "Context Error Teacher",
+          designation: "Teacher", present_days: 4, absent_days: 1, late_days: 0, half_days: 0,
+          leave_days: 0, records: [],
+        }],
+        pagination: { limit, offset, total: 1 },
+      },
+    });
+  });
+  await page.route("**/api/school/staff-leave/requests?*", async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has("from_date")) {
+      await route.fulfill({ status: 500, json: { message: "Leave context unavailable" } });
+      return;
+    }
+    await route.fulfill({ json: { data: [], pagination: { page: 1, page_size: 100, total: 0 } } });
+  });
+  await page.route("**/api/school/holidays?*", async route => {
+    const url = new URL(route.request().url());
+    await route.fulfill({ json: { data: [{
+      id: 9111, holiday_date: url.searchParams.get("from") ?? "2026-11-01",
+      name: "Holiday Still Available", is_active: true,
+    }] } });
+  });
+
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  const workspace = page.locator(".staff-attendance-panel");
+  const context = workspace.getByRole("region", { name: "Monthly leave and holiday context" });
+  await expect(context.getByText("Approved leave context could not be loaded. Attendance totals remain unchanged.", { exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(context.getByText("Holiday Still Available", { exact: true })).toBeVisible();
+  await expect(context.getByText("School holiday context could not be loaded.", { exact: true })).toHaveCount(0);
+  await expect(workspace.getByRole("cell", { name: "Context Error Teacher" })).toBeVisible();
+  await expect(workspace.locator(".staff-attendance-monthly-total-cell").last()).toHaveText("5");
+});
+
+test("staff monthly calendar context isolates holiday API errors from approved leave and attendance totals", async ({ page }) => {
+  await signInAndOpenStaff(page, [], undefined, [
+    "staff.attendance.read", "staff.leave.read", "staff.holidays.read",
+  ]);
+  await page.route("**/api/school/staff-attendance/month?*", async route => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    await route.fulfill({
+      json: {
+        month: url.searchParams.get("month"),
+        data: [{
+          staff_principal_id: 912, employee_code: "EMP-HOLIDAY-ERROR", full_name: "Holiday Error Teacher",
+          designation: "Teacher", present_days: 4, absent_days: 1, late_days: 0, half_days: 0,
+          leave_days: 0, records: [],
+        }],
+        pagination: { limit, offset, total: 1 },
+      },
+    });
+  });
+  await page.route("**/api/school/staff-leave/requests?*", async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has("from_date")) {
+      await route.fulfill({
+        json: {
+          data: [{
+            id: 9121, staff_principal_id: 912, staff_name: "Leave Still Available",
+            leave_type_name: "Casual Leave", start_date: "2026-11-12", end_date: "2026-11-12", status: "approved",
+          }],
+          pagination: { page: 1, page_size: 100, total: 1 },
+        },
+      });
+      return;
+    }
+    await route.fulfill({ json: { data: [], pagination: { page: 1, page_size: 100, total: 0 } } });
+  });
+  await page.route("**/api/school/holidays?*", async route => {
+    await route.fulfill({ status: 500, json: { message: "Holiday context unavailable" } });
+  });
+
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  const workspace = page.locator(".staff-attendance-panel");
+  const context = workspace.getByRole("region", { name: "Monthly leave and holiday context" });
+  await expect(context.getByText("School holiday context could not be loaded.", { exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(context.getByText("Leave Still Available", { exact: true })).toBeVisible();
+  await expect(context.getByText("Approved leave context could not be loaded. Attendance totals remain unchanged.", { exact: true })).toHaveCount(0);
+  await expect(workspace.getByRole("cell", { name: "Holiday Error Teacher" })).toBeVisible();
+  await expect(workspace.locator(".staff-attendance-monthly-total-cell").last()).toHaveText("5");
+});
+
+test("staff monthly calendar context reports both context failures without hiding monthly attendance", async ({ page }) => {
+  await signInAndOpenStaff(page, [], undefined, [
+    "staff.attendance.read", "staff.leave.read", "staff.holidays.read",
+  ]);
+  await page.route("**/api/school/staff-attendance/month?*", async route => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    await route.fulfill({
+      json: {
+        month: url.searchParams.get("month"),
+        data: [{
+          staff_principal_id: 913, employee_code: "EMP-BOTH-ERROR", full_name: "Both Error Teacher",
+          designation: "Teacher", present_days: 4, absent_days: 1, late_days: 0, half_days: 0,
+          leave_days: 0, records: [],
+        }],
+        pagination: { limit, offset, total: 1 },
+      },
+    });
+  });
+  await page.route("**/api/school/staff-leave/requests?*", async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has("from_date")) {
+      await route.fulfill({ status: 500, json: { message: "Leave context unavailable" } });
+      return;
+    }
+    await route.fulfill({ json: { data: [], pagination: { page: 1, page_size: 100, total: 0 } } });
+  });
+  await page.route("**/api/school/holidays?*", async route => {
+    await route.fulfill({ status: 500, json: { message: "Holiday context unavailable" } });
+  });
+
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  const workspace = page.locator(".staff-attendance-panel");
+  const context = workspace.getByRole("region", { name: "Monthly leave and holiday context" });
+  await expect(context.getByText("Approved leave context could not be loaded. Attendance totals remain unchanged.", { exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(context.getByText("School holiday context could not be loaded.", { exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(context.locator(".staff-attendance-calendar-context-list li")).toHaveCount(0);
+  await expect(workspace.getByRole("cell", { name: "Both Error Teacher" })).toBeVisible();
+  await expect(workspace.locator(".staff-attendance-monthly-total-cell").last()).toHaveText("5");
+});
