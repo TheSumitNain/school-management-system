@@ -47,8 +47,13 @@ export function Select({
     if (!open) return;
     const closeOnOutsidePointer = (event: PointerEvent) => {
       if (!(event.target instanceof Node) || rootRef.current?.contains(event.target) || popupRef.current?.contains(event.target)) return;
+      // Preserve the open list when the user grabs the containing dialog's scrollbar.
+      const modal = rootRef.current?.closest(".app-modal");
+      if (modal && event.target === modal) return;
       setOpen(false);
     };
+    const modal = rootRef.current?.closest<HTMLElement>(".app-modal");
+    const preventModalScroll = (event: WheelEvent | TouchEvent) => event.preventDefault();
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         // Run before the shared Modal's document listener so Escape dismisses
@@ -61,9 +66,13 @@ export function Select({
     };
     document.addEventListener("pointerdown", closeOnOutsidePointer);
     document.addEventListener("keydown", closeOnEscape, true);
+    modal?.addEventListener("wheel", preventModalScroll, { passive: false });
+    modal?.addEventListener("touchmove", preventModalScroll, { passive: false });
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
       document.removeEventListener("keydown", closeOnEscape, true);
+      modal?.removeEventListener("wheel", preventModalScroll);
+      modal?.removeEventListener("touchmove", preventModalScroll);
     };
   }, [open]);
 
@@ -192,7 +201,7 @@ export function Select({
           </div>
           {dropdownFooter ? <div className="app-select-popup-footer">{dropdownFooter}</div> : null}
         </div>,
-        document.body,
+        rootRef.current?.closest(".app-modal-backdrop") ?? document.body,
       )}
     </div>
   );
