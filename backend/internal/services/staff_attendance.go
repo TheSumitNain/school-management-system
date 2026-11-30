@@ -30,6 +30,10 @@ type staffAttendanceRepository interface {
 
 type StaffAttendanceService struct { repository staffAttendanceRepository }
 
+func validStaffAttendanceWriteStatus(status string) bool {
+    return status == "present" || status == "absent" || status == "half_day"
+}
+
 func NewStaffAttendanceService(repo staffAttendanceRepository) *StaffAttendanceService {
     return &StaffAttendanceService{repository: repo}
 }
@@ -71,7 +75,7 @@ func (s *StaffAttendanceService) ListMonthlyPage(ctx context.Context, actor, sch
 func (s *StaffAttendanceService) Mark(ctx context.Context, actor, school, staff int64, day time.Time, status string, remarks *string) (*repository.StaffAttendanceRecord, error) {
     if s == nil || s.repository == nil || actor <= 0 || school <= 0 || staff <= 0 || day.Year() < 1 { return nil, ErrInvalidStaffAttendance }
     status = strings.TrimSpace(status)
-    if status != "present" && status != "absent" && status != "late" && status != "half_day" { return nil, ErrInvalidStaffAttendance }
+    if !validStaffAttendanceWriteStatus(status) { return nil, ErrInvalidStaffAttendance }
     if remarks != nil && len([]rune(strings.TrimSpace(*remarks))) > 500 { return nil, repository.ErrStaffAttendanceRemarkTooLong }
     return s.repository.Mark(ctx, actor, school, staff, day, status, remarks)
 }
@@ -97,7 +101,7 @@ func (s *StaffAttendanceService) UpdateLeave(ctx context.Context, actor, school,
 func (s *StaffAttendanceService) Update(ctx context.Context, actor, school, record int64, status string, remarks *string) (*repository.StaffAttendanceRecord, error) {
     if s == nil || s.repository == nil || actor <= 0 || school <= 0 || record <= 0 { return nil, ErrInvalidStaffAttendance }
     status = strings.TrimSpace(status)
-    if status != "present" && status != "absent" && status != "late" && status != "half_day" { return nil, ErrInvalidStaffAttendance }
+    if !validStaffAttendanceWriteStatus(status) { return nil, ErrInvalidStaffAttendance }
     if remarks != nil && len([]rune(strings.TrimSpace(*remarks))) > 500 { return nil, repository.ErrStaffAttendanceRemarkTooLong }
     return s.repository.Update(ctx, actor, school, record, status, remarks)
 }
@@ -107,7 +111,7 @@ func (s *StaffAttendanceService) MarkBulk(ctx context.Context, actor, school int
         return 0, ErrInvalidStaffAttendance
     }
     status = strings.TrimSpace(status)
-    if status != "present" && status != "absent" && status != "late" && status != "half_day" {
+    if !validStaffAttendanceWriteStatus(status) {
         return 0, ErrInvalidStaffAttendance
     }
     if remarks != nil && len([]rune(strings.TrimSpace(*remarks))) > 500 {
@@ -127,7 +131,7 @@ func (s *StaffAttendanceService) MarkBulkMixed(ctx context.Context, actor, schoo
  seen:=make(map[int64]struct{},len(entries))
  for _,e:=range entries {
   status:=strings.TrimSpace(e.Status)
-  if e.StaffPrincipalID<=0||(status!="present"&&status!="absent"&&status!="late"&&status!="half_day"){return 0,ErrInvalidStaffAttendance}
+  if e.StaffPrincipalID<=0||(!validStaffAttendanceWriteStatus(status)){return 0,ErrInvalidStaffAttendance}
   if _,ok:=seen[e.StaffPrincipalID];ok{return 0,ErrInvalidStaffAttendance};seen[e.StaffPrincipalID]=struct{}{}
   if e.Remarks!=nil&&len([]rune(strings.TrimSpace(*e.Remarks)))>500{return 0,ErrInvalidStaffAttendance}
  }
