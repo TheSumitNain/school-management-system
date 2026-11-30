@@ -165,3 +165,38 @@ func TestStaffAttendanceMarkAuthorizesBeforeResolvingTargetPostgresIntegration(t
         t.Fatalf("unauthorized monthly attendance read error = %v, want access denied", err)
     }
 }
+
+
+func TestStaffEmploymentEndDateSchemaPostgresIntegration(t *testing.T) {
+    _, pool, _ := newPostgresIntegrationRepository(t)
+    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+    defer cancel()
+
+    var ready bool
+    err := pool.QueryRow(ctx, `
+        SELECT
+            EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_schema='public' AND table_name='staff_profiles'
+                   AND column_name='employment_end_date' AND data_type='date'
+            )
+            AND EXISTS (
+                SELECT 1 FROM information_schema.columns
+                 WHERE table_schema='public' AND table_name='staff_profiles'
+                   AND column_name='employment_end_reason'
+            )
+            AND EXISTS (
+                SELECT 1 FROM pg_constraint
+                 WHERE conrelid='public.staff_profiles'::regclass
+                   AND conname='staff_profiles_employment_end_pair_check'
+            )
+            AND EXISTS (
+                SELECT 1 FROM pg_constraint
+                 WHERE conrelid='public.staff_profiles'::regclass
+                   AND conname='staff_profiles_employment_date_range_check'
+            )
+            AND to_regclass('public.ix_staff_profiles_school_employment_end') IS NOT NULL
+    `).Scan(&ready)
+    if err != nil { t.Fatalf("inspect staff employment end-date schema: %v", err) }
+    if !ready { t.Fatal("V81 staff employment end-date columns, constraints, or index are missing") }
+}
