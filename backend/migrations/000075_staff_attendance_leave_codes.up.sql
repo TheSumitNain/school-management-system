@@ -34,7 +34,7 @@ BEGIN
             ) AS catalogue(code,name)
         LOOP
             UPDATE public.staff_leave_types
-               SET system_code=v_type.code,name=v_type.name,is_paid=TRUE,requires_approval=TRUE,
+               SET system_code=v_type.code,name=v_type.name,requires_approval=TRUE,
                    is_active=TRUE,updated_by_principal_id=v_actor,updated_at=NOW()
              WHERE school_id=v_school.id AND lower(btrim(name))=lower(v_type.name) AND system_code IS NULL;
             IF NOT FOUND THEN
@@ -68,7 +68,7 @@ BEGIN
         ) AS catalogue(code,name)
     LOOP
         UPDATE public.staff_leave_types
-           SET system_code=v_type.code,name=v_type.name,is_paid=TRUE,requires_approval=TRUE,
+           SET system_code=v_type.code,name=v_type.name,requires_approval=TRUE,
                is_active=TRUE,updated_by_principal_id=NEW.principal_id,updated_at=NOW()
          WHERE school_id=NEW.school_id AND lower(btrim(name))=lower(v_type.name) AND system_code IS NULL;
         IF NOT FOUND THEN
