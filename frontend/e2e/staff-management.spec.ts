@@ -5855,7 +5855,7 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   const legendToggle = workspace.getByRole("group", { name: "Attendance status legend" });
   await expect(legendToggle).toHaveCount(0);
   const legendDisclosure = workspace.locator(".staff-attendance-monthly-legend-popover");
-  const legendButton = legendDisclosure.getByRole("button", { name: "Show attendance codes" });
+  const legendButton = legendDisclosure.locator('summary[aria-label="Show attendance codes"]');
   await expect(legendButton).toBeVisible();
   await expect(legendDisclosure).not.toHaveAttribute("open", "");
   await legendButton.click();
@@ -5866,6 +5866,13 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   }
   await expect(legend).toContainText("Percentages are calculated from recorded attendance days");
   await expect(legendDisclosure).toHaveAttribute("open", "");
+
+  await page.locator("body").click({ position: { x: 8, y: 8 } });
+  await expect(legendDisclosure).not.toHaveAttribute("open", "");
+  await legendButton.click();
+  await expect(legend).toBeVisible();
+  await page.locator("body").press("Escape");
+  await expect(legendDisclosure).not.toHaveAttribute("open", "");
 
   const monthPicker = workspace.getByRole("button", { name: "Attendance month" });
   await expect(monthPicker).toHaveText("Nov 2026");
