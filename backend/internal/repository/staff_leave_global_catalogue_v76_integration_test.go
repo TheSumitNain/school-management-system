@@ -153,6 +153,53 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 		*manualSession != "second_half" || manualRequestTypeID == 0 {
 		t.Fatalf("canonical manual leave=(%s,%s,%v,%d), want approved/half_day/second_half/global type", manualRequestStatus, manualDuration, manualSession, manualRequestTypeID)
 	}
+	// A correction audit failure must restore the canonical request and
+	// linked Attendance projection to their previous values.
+	correctionAuditSuffix := suffix[len(suffix)-8:]
+	correctionAuditTrigger := "test_reject_leave_correction_audit_" + correctionAuditSuffix
+	correctionAuditFunction := "test_reject_leave_correction_audit_fn_" + correctionAuditSuffix
+	if _, err := pool.Exec(ctx, fmt.Sprintf(`
+		CREATE FUNCTION %s() RETURNS trigger LANGUAGE plpgsql AS $
+		BEGIN
+			IF NEW.action = 'staff.leave.attendance_corrected' THEN
+				RAISE EXCEPTION 'forced leave correction audit failure';
+			END IF;
+			RETURN NEW;
+		END;
+		$;
+		CREATE TRIGGER %s BEFORE INSERT ON audit_events
+		FOR EACH ROW EXECUTE FUNCTION %s();
+	`, correctionAuditFunction, correctionAuditTrigger, correctionAuditFunction)); err != nil {
+		t.Fatalf("install leave correction audit failure trigger: %v", err)
+	}
+	failedCorrectionSession := "first_half"
+	if _, err := attendanceRepo.UpdateLeave(ctx, adminPrincipalID, schoolID, *manualRecord.ID, "EL", "half_day", &failedCorrectionSession, nil); err == nil {
+		t.Fatal("linked leave correction must fail when its audit insert fails")
+	}
+	if _, err := pool.Exec(ctx, fmt.Sprintf("DROP TRIGGER %s ON audit_events", correctionAuditTrigger)); err != nil {
+		t.Fatalf("remove leave correction audit failure trigger: %v", err)
+	}
+	if _, err := pool.Exec(ctx, fmt.Sprintf("DROP FUNCTION %s()", correctionAuditFunction)); err != nil {
+		t.Fatalf("remove leave correction audit failure function: %v", err)
+	}
+	var preservedCode, preservedDuration string
+	var preservedSession *string
+	if err := pool.QueryRow(ctx, `
+		SELECT global_type.code,request.duration_type,request.half_day_session
+		FROM staff_leave_requests request
+		JOIN system_staff_leave_types global_type ON global_type.id=request.system_leave_type_id
+		WHERE request.id=$1 AND request.school_id=$2
+	`, *manualRecord.LeaveRequestID, schoolID).Scan(&preservedCode, &preservedDuration, &preservedSession); err != nil {
+		t.Fatalf("reload canonical leave after failed correction: %v", err)
+	}
+	var preservedAttendanceCode string
+	if err := pool.QueryRow(ctx, `SELECT leave_type_code FROM staff_attendance_records WHERE id=$1 AND school_id=$2`, *manualRecord.ID, schoolID).Scan(&preservedAttendanceCode); err != nil {
+		t.Fatalf("reload attendance after failed correction: %v", err)
+	}
+	if preservedCode != "SL" || preservedDuration != "half_day" || preservedSession == nil || *preservedSession != "second_half" || preservedAttendanceCode != "SL" {
+		t.Fatalf("failed correction changed source/projection: request=(%s,%s,%v), attendance=%s", preservedCode, preservedDuration, preservedSession, preservedAttendanceCode)
+	}
+
 	correctedSession := "first_half"
 	corrected, err := attendanceRepo.UpdateLeave(ctx, adminPrincipalID, schoolID, *manualRecord.ID, "EL", "half_day", &correctedSession, nil)
 	if err != nil {
