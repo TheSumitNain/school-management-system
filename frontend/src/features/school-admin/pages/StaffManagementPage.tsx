@@ -225,6 +225,8 @@ export function StaffManagementPage({ permissions }: Props) {
     const detail = editDetailQuery.data.staff;
     setSelected(detail);
     setJoiningDate(detail.joining_date ? detail.joining_date.slice(0, 10) : "");
+    setEmploymentEndDate(detail.employment_end_date ? detail.employment_end_date.slice(0, 10) : "");
+    setEmploymentEndReason(detail.employment_end_reason === "relieved" || detail.employment_end_reason === "terminated" ? detail.employment_end_reason : "");
     setEmploymentStatus(detail.employment_status === "inactive" ? "inactive" : "active");
     setStaffType(detail.staff_type === "teaching" || detail.staff_type === "non_teaching" ? detail.staff_type : "");
   }, [action, editDetailQuery.data]);
@@ -282,6 +284,8 @@ export function StaffManagementPage({ permissions }: Props) {
   const [createReview, setCreateReview] = useState<{fullName:string;employeeCode:string;mobileNumber:string;email:string;designation:string;staffType:string;joiningDate:string;username:string} | null>(null);
   const [credentialHandoff, setCredentialHandoff] = useState<{ fullName: string; username: string; password: string } | null>(null);
   const [joiningDate, setJoiningDate] = useState("");
+  const [employmentEndDate, setEmploymentEndDate] = useState("");
+  const [employmentEndReason, setEmploymentEndReason] = useState<"relieved" | "terminated" | "">("");
   const [employmentStatus, setEmploymentStatus] = useState<"active" | "inactive">("active");
   const [staffType, setStaffType] = useState<"teaching" | "non_teaching" | "">("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -360,6 +364,8 @@ export function StaffManagementPage({ permissions }: Props) {
     setEditSelection(next === "edit" ? item : null);
     setAction(next);
     setJoiningDate(item?.joining_date ? item.joining_date.slice(0, 10) : "");
+    setEmploymentEndDate(item?.employment_end_date ? item.employment_end_date.slice(0, 10) : "");
+    setEmploymentEndReason(item?.employment_end_reason === "relieved" || item?.employment_end_reason === "terminated" ? item.employment_end_reason : "");
     setEmploymentStatus(item?.employment_status === "inactive" ? "inactive" : "active");
     setStaffType(item?.staff_type === "teaching" || item?.staff_type === "non_teaching" ? item.staff_type : "");
     setShowPassword(false);
@@ -374,6 +380,8 @@ export function StaffManagementPage({ permissions }: Props) {
     setEditSelection(null);
     setSelected(null);
     setJoiningDate("");
+    setEmploymentEndDate("");
+    setEmploymentEndReason("");
     setEmploymentStatus("active");
     setStaffType("");
     setShowPassword(false);
@@ -451,6 +459,8 @@ export function StaffManagementPage({ permissions }: Props) {
     const mobileNumber = String(form.get("mobile_number") ?? "").trim();
     const email = String(form.get("email") ?? "").trim();
     const joiningDate = String(form.get("joining_date") ?? "").trim();
+    const employmentEndDate = String(form.get("employment_end_date") ?? "").trim();
+    const employmentEndReason = String(form.get("employment_end_reason") ?? "").trim();
     const employmentStatus = String(form.get("employment_status") ?? "active");
     const selectedStaffType = String(form.get("staff_type") ?? "");
     if ((action === "create" || action === "edit") && !/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) nextErrors.username = "Use 3–32 lowercase letters, numbers, dots, underscores or hyphens; start with a letter or number.";
@@ -462,6 +472,9 @@ export function StaffManagementPage({ permissions }: Props) {
       if (!/^\+?[0-9]{10,15}$/.test(mobileNumber)) nextErrors.mobile_number = "Enter one mobile number with 10–15 digits; an international + prefix is allowed.";
       if (!isValidStaffEmail(email)) nextErrors.email = "Enter a valid email address.";
       if (joiningDate && joiningDate > schoolDateValueYearsAhead(1)) nextErrors.joining_date = "Joining date cannot be more than one year ahead.";
+      if (employmentEndDate && joiningDate && employmentEndDate < joiningDate) nextErrors.employment_end_date = "Employment end date cannot be before joining date.";
+      if (employmentEndDate && employmentEndReason !== "relieved" && employmentEndReason !== "terminated") nextErrors.employment_end_reason = "Choose Relieved or Terminated.";
+      if (!employmentEndDate && employmentEndReason) nextErrors.employment_end_reason = "Select an employment end date first.";
       if (employmentStatus !== "active" && employmentStatus !== "inactive") nextErrors.employment_status = "Choose Active or Inactive.";
     }
     if (action !== "edit" && password.length < 12) nextErrors.password = "Password must contain at least 12 characters.";
@@ -476,7 +489,9 @@ export function StaffManagementPage({ permissions }: Props) {
         mobileNumber === (selected.mobile_number ?? "").trim() &&
         email === (selected.email ?? "").trim() &&
         joiningDate === (selected.joining_date ?? "").slice(0, 10) &&
-        employmentStatus === (selected.employment_status ?? "active");
+        employmentStatus === (selected.employment_status ?? "active") &&
+        employmentEndDate === (selected.employment_end_date ?? "").slice(0, 10) &&
+        employmentEndReason === (selected.employment_end_reason ?? "");
       if (unchanged) {
         notifyToast("info", "No changes to save.");
         return;
@@ -491,7 +506,7 @@ export function StaffManagementPage({ permissions }: Props) {
         notifyToast("success", "Employee profile and staff login created. Review the one-time credential handoff.");
         setFeedback(null);
       } else if (action === "edit" && selected) {
-        await update.mutateAsync({ principalID: selected.principal_id, username, full_name: fullName, employee_code: employeeCode, designation, staff_type: selectedStaffType as "teaching" | "non_teaching", mobile_number: mobileNumber, email, joining_date: joiningDate || undefined, employment_status: employmentStatus as "active" | "inactive" });
+        await update.mutateAsync({ principalID: selected.principal_id, username, full_name: fullName, employee_code: employeeCode, designation, staff_type: selectedStaffType as "teaching" | "non_teaching", mobile_number: mobileNumber, email, joining_date: joiningDate || undefined, employment_status: employmentStatus as "active" | "inactive", employment_end_date: employmentEndDate || undefined, employment_end_reason: employmentEndReason as "relieved" | "terminated" | "" });
         notifyToast("success", "Employee profile and login details updated.");
         setFeedback(null);
       } else if (action === "reset" && selected) {
@@ -777,6 +792,10 @@ export function StaffManagementPage({ permissions }: Props) {
             <label hidden={action === "create" && createStep !== 1}>Mobile number<input name="mobile_number" type="tel" placeholder="e.g. 9876543210" defaultValue={actionStaff?.mobile_number ?? ""} maxLength={16} required aria-invalid={Boolean(fieldErrors.mobile_number)} aria-describedby={fieldErrors.mobile_number ? "staff-mobile-error" : undefined} onChange={()=>setFieldErrors(current=>({...current,mobile_number:""}))}/><small>Enter one contact number (10–15 digits).</small>{fieldErrors.mobile_number && <small className="app-field-error" id="staff-mobile-error" role="alert">{fieldErrors.mobile_number}</small>}</label>
             <label hidden={action === "create" && createStep !== 1}>Email address <small>(optional)</small><input name="email" type="text" inputMode="email" autoComplete="email" placeholder="e.g. rahul@example.com" defaultValue={actionStaff?.email ?? ""} aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? "staff-email-error" : undefined} onChange={event => { limitStaffRecordInput(event, 254); setFieldErrors(current=>({...current,email:""})); }}/>{fieldErrors.email && <small className="app-field-error" id="staff-email-error" role="alert">{fieldErrors.email}</small>}</label>
             <label hidden={action === "create" && createStep !== 2}>Joining date <small>(optional)</small><input type="hidden" name="joining_date" value={joiningDate}/><DatePicker value={joiningDate} max={schoolDateValueYearsAhead(1)} onChange={value => { setJoiningDate(value); setFieldErrors(current => ({ ...current, joining_date: "" })); }} ariaLabel="Joining date" placeholder="Select joining date" invalid={Boolean(fieldErrors.joining_date)} describedBy={fieldErrors.joining_date ? "staff-joining-date-error" : undefined}/>{fieldErrors.joining_date && <small className="app-field-error" id="staff-joining-date-error" role="alert">{fieldErrors.joining_date}</small>}</label>
+            {action === "edit" && <div className="staff-employment-end-fields">
+              <label>Relieving / Termination date <small>(optional)</small><input type="hidden" name="employment_end_date" value={employmentEndDate}/><DatePicker value={employmentEndDate} min={joiningDate || undefined} onChange={value => { setEmploymentEndDate(value); if (!value) setEmploymentEndReason(""); setFieldErrors(current => ({ ...current, employment_end_date: "" })); }} ariaLabel="Employment end date" placeholder="Select final working date" invalid={Boolean(fieldErrors.employment_end_date)} describedBy={fieldErrors.employment_end_date ? "staff-employment-end-date-error" : undefined}/>{fieldErrors.employment_end_date && <small className="app-field-error" id="staff-employment-end-date-error" role="alert">{fieldErrors.employment_end_date}</small>}</label>
+              <label>Exit reason <small>(required when end date is set)</small><input type="hidden" name="employment_end_reason" value={employmentEndReason}/><Select value={employmentEndReason} onChange={value => { setEmploymentEndReason(value as "relieved" | "terminated" | ""); setFieldErrors(current => ({ ...current, employment_end_reason: "" })); }} ariaLabel="Employment end reason" options={[{value:"",label:"Select reason"},{value:"relieved",label:"Relieved"},{value:"terminated",label:"Terminated"}]} invalid={Boolean(fieldErrors.employment_end_reason)} describedBy={fieldErrors.employment_end_reason ? "staff-employment-end-reason-error" : undefined}/>{fieldErrors.employment_end_reason && <small className="app-field-error" id="staff-employment-end-reason-error" role="alert">{fieldErrors.employment_end_reason}</small>}<small>Final working date is inclusive. Attendance and leave are blocked from the following day.</small></label>
+            </div>}
             {action === "edit" && <label>Employment status<input type="hidden" name="employment_status" value={employmentStatus}/><Select value={employmentStatus} onChange={value => { setEmploymentStatus(value as "active" | "inactive"); setFieldErrors(current => ({ ...current, employment_status: "" })); }} ariaLabel="Employment status" options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} invalid={Boolean(fieldErrors.employment_status)} describedBy={fieldErrors.employment_status ? "staff-employment-status-error" : undefined}/><small>Inactive employees cannot sign in. Reactivating employment does not automatically enable a disabled login.</small>{fieldErrors.employment_status && <small className="app-field-error" id="staff-employment-status-error" role="alert">{fieldErrors.employment_status}</small>}</label>}
           </>}
           {action !== "edit" && <label hidden={action === "create" && createStep !== 3}>{passwordLabel}<div className="staff-password-field"><input name="password" type={showPassword ? "text" : "password"} placeholder="Enter a strong password (12+ characters)" minLength={12} autoComplete="new-password" required aria-invalid={Boolean(fieldErrors.password)} aria-describedby={fieldErrors.password ? "staff-password-error" : "staff-password-help"} onChange={()=>setFieldErrors(current=>({...current,password:""}))}/><button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? "Hide" : "Show"}</button></div><small id="staff-password-help">At least 12 characters. The server also checks password safety and compromised-password status.</small>{fieldErrors.password && <small className="app-field-error" id="staff-password-error" role="alert">{fieldErrors.password}</small>}</label>}
