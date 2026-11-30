@@ -3692,13 +3692,49 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
   await dialog.getByRole("button", { name: "Save leave" }).click();
 
   await expect(page.getByText("Staff attendance marked.")).toBeVisible();
-  await expect(page.locator(".staff-attendance-leave-code")).toHaveText("SL");
+  await expect(page.getByRole("button", { name: "Leave for Leave Attendance Teacher" })).toHaveText("SL");
+  await expect(page.locator(".staff-attendance-leave-code")).toHaveCount(0);
   expect(savedPayload).toMatchObject({
     staff_principal_id: 551,
     status: "leave",
     leave_type_code: "SL",
     leave_duration_type: "half_day",
   });
+});
+
+test("staff attendance reset discards manually selected updates and restores saved values", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 552, school_id: 10, username: "reset.attendance",
+    employee_code: "EMP-RESET-ATT-01", full_name: "Reset Attendance Teacher", designation: "Teacher",
+    mobile_number: "9876543217", employment_status: "active", profile_complete: true,
+    status: "active", must_change_password: false,
+  }];
+  const requestedDate = schoolDateValue();
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.attendance.read", "staff.attendance.mark", "staff.attendance.update"]);
+  let writeCalls = 0;
+  await page.route("**/api/school/staff-attendance**", async route => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({ json: { date: requestedDate, data: [{
+        id: 992, school_id: 10, staff_principal_id: 552, employee_code: "EMP-RESET-ATT-01",
+        full_name: "Reset Attendance Teacher", designation: "Teacher", attendance_date: requestedDate,
+        status: "present", remarks: "",
+      }], pagination: { limit: 50, offset: 0, total: 1 } } });
+      return;
+    }
+    writeCalls += 1;
+    await route.fulfill({ status: 200, json: { data: {} } });
+  });
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  const row = page.getByRole("row").filter({ hasText: "Reset Attendance Teacher" });
+  await expect(row.getByRole("button", { name: "Present for Reset Attendance Teacher" })).toHaveAttribute("aria-pressed", "true");
+  await row.getByRole("button", { name: "Absent for Reset Attendance Teacher" }).click();
+  await expect(row.getByRole("button", { name: "Absent for Reset Attendance Teacher" })).toHaveAttribute("aria-pressed", "true");
+  await expect(row.getByRole("button", { name: "Update attendance for Reset Attendance Teacher" })).toBeEnabled();
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(row.getByRole("button", { name: "Present for Reset Attendance Teacher" })).toHaveAttribute("aria-pressed", "true");
+  await expect(row.getByRole("button", { name: "Absent for Reset Attendance Teacher" })).toHaveAttribute("aria-pressed", "false");
+  expect(writeCalls).toBe(0);
 });
 
 test("staff attendance updates existing records, retries failed writes, and confirms historical corrections once", async ({ page }) => {
