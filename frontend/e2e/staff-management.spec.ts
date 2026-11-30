@@ -6086,3 +6086,64 @@ test("staff attendance monthly context uses the selected month boundaries", asyn
   expect(requested).toContain("holiday:2025-02-01:2025-02-28");
   expect(leaveTypeRequests).toBe(dailyLeaveTypeRequestCount);
 });
+
+
+test("staff monthly calendar context shows loading states until leave and holiday data arrives", async ({ page }) => {
+  await signInAndOpenStaff(page, [], undefined, [
+    "staff.attendance.read", "staff.leave.read", "staff.holidays.read",
+  ]);
+  let releaseContext!: () => void;
+  const contextGate = new Promise<void>(resolve => { releaseContext = resolve; });
+  let leaveRequested = false;
+  let holidayRequested = false;
+
+  await page.route("**/api/school/staff-attendance/month?*", async route => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    await route.fulfill({ json: { month: url.searchParams.get("month"), data: [], pagination: { limit, offset, total: 0 } } });
+  });
+  await page.route("**/api/school/staff-leave/requests?*", async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has("from_date")) {
+      leaveRequested = true;
+      await contextGate;
+      const from = url.searchParams.get("from_date")!;
+      await route.fulfill({
+        json: {
+          data: [{
+            id: 9101, staff_principal_id: 910, staff_name: "Loading Context Teacher",
+            leave_type_name: "Casual Leave", start_date: from, end_date: from, status: "approved",
+          }],
+          pagination: { page: 1, page_size: 100, total: 1 },
+        },
+      });
+      return;
+    }
+    await route.fulfill({ json: { data: [], pagination: { page: 1, page_size: 100, total: 0 } } });
+  });
+  await page.route("**/api/school/holidays?*", async route => {
+    holidayRequested = true;
+    await contextGate;
+    const url = new URL(route.request().url());
+    const from = url.searchParams.get("from") ?? "2026-11-01";
+    await route.fulfill({ json: { data: [{
+      id: 9102, holiday_date: from, name: "Loading Context Holiday", is_active: true,
+    }] } });
+  });
+
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  const context = page.getByRole("region", { name: "Monthly leave and holiday context" });
+  await expect.poll(() => leaveRequested && holidayRequested).toBe(true);
+  await expect(context.getByText("Loading approved leave…", { exact: true })).toBeVisible();
+  await expect(context.getByText("Loading school holidays…", { exact: true })).toBeVisible();
+  await expect(context.getByText("Loading Context Teacher")).toHaveCount(0);
+  await expect(context.getByText("Loading Context Holiday")).toHaveCount(0);
+
+  releaseContext();
+  await expect(context.getByText("Loading Context Teacher", { exact: true })).toBeVisible();
+  await expect(context.getByText("Loading Context Holiday", { exact: true })).toBeVisible();
+  await expect(context.getByText("Loading approved leave…", { exact: true })).toHaveCount(0);
+  await expect(context.getByText("Loading school holidays…", { exact: true })).toHaveCount(0);
+});
