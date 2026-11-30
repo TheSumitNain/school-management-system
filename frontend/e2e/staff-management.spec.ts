@@ -5852,11 +5852,20 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   await expect(table.locator("tbody tr").locator("td").nth(36)).toContainText("1");
   await expect(table.locator("tbody tr").locator("td").nth(37)).toContainText("5");
   await expect(table.locator("tbody tr details")).toHaveCount(0);
-  await expect(workspace.getByLabel("Attendance status legend")).toContainText("Half day");
-  await expect(workspace.getByLabel("Attendance status legend")).toContainText("Leave");
-  await expect(workspace.getByLabel("Attendance status legend")).toContainText("Exceptional attendance");
-  await expect(workspace.getByLabel("Attendance status legend")).toContainText("School holiday");
-  await expect(workspace.getByLabel("Attendance status legend")).toContainText("Sunday");
+  const legendToggle = workspace.getByRole("group", { name: "Attendance status legend" });
+  await expect(legendToggle).toHaveCount(0);
+  const legendDisclosure = workspace.locator(".staff-attendance-monthly-legend-popover");
+  const legendButton = legendDisclosure.getByRole("button", { name: "Show attendance codes" });
+  await expect(legendButton).toBeVisible();
+  await expect(legendDisclosure).not.toHaveAttribute("open", "");
+  await legendButton.click();
+  const legend = workspace.getByLabel("Attendance status legend");
+  await expect(legend).toBeVisible();
+  for (const label of ["Present", "Absent", "Leave", "Half day", "Legacy late", "Exceptional attendance", "School holiday", "Sunday", "Not recorded"]) {
+    await expect(legend).toContainText(label);
+  }
+  await expect(legend).toContainText("Percentages are calculated from recorded attendance days");
+  await expect(legendDisclosure).toHaveAttribute("open", "");
 
   const monthPicker = workspace.getByRole("button", { name: "Attendance month" });
   await expect(monthPicker).toHaveText("Nov 2026");
