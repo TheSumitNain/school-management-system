@@ -752,7 +752,7 @@ export function markStaffAttendanceBulkMixed(input: { attendance_date: string; e
 }
 
 export type StaffPageInfo = { page:number; page_size:number; total:number };
-export type StaffLeaveType = { id:number; code:string; name:string; is_paid:boolean; requires_approval:boolean; is_active:boolean };
+export type StaffLeaveType = { id:number; code?:string; name:string; is_paid:boolean; requires_approval:boolean; is_active:boolean };
 export type StaffLeaveRequest = {
   id:number; staff_principal_id:number; employee_code?:string; staff_name?:string; leave_type_id:number; leave_type_name?:string;
   start_date:string; end_date:string; duration_type:"full_day"|"half_day"; half_day_session?:"first_half"|"second_half";
