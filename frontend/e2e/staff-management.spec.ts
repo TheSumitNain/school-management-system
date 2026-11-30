@@ -3693,7 +3693,7 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
   await leaveTypeDropdown.hover();
   await page.mouse.wheel(0, 240);
   expect(await leaveTypeDropdown.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
-  await expect(dialog.getByRole("button", { name: "See less" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "See less" })).toBeVisible();
   await page.getByRole("button", { name: "See less" }).click();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toHaveCount(0);
   await page.getByRole("button", { name: "See more" }).click();
