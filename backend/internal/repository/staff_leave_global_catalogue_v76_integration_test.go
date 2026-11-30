@@ -185,6 +185,83 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 		t.Fatalf("duplicate manual leave after correction error=%v want ErrStaffAttendanceConflict", err)
 	}
 
+	// An audit failure must roll back both the canonical manual request and
+	// its daily Attendance projection.
+	auditSuffix := suffix[len(suffix)-8:]
+	auditTrigger := "test_reject_manual_leave_audit_" + auditSuffix
+	auditFunction := "test_reject_manual_leave_audit_fn_" + auditSuffix
+	if _, err := pool.Exec(ctx, fmt.Sprintf(`
+		CREATE FUNCTION %s() RETURNS trigger LANGUAGE plpgsql AS $
+		BEGIN
+			IF NEW.action = 'staff.leave.manually_recorded' THEN
+				RAISE EXCEPTION 'forced manual leave audit failure';
+			END IF;
+			RETURN NEW;
+		END;
+		$;
+		CREATE TRIGGER %s BEFORE INSERT ON audit_events
+		FOR EACH ROW EXECUTE FUNCTION %s();
+	`, auditFunction, auditTrigger, auditFunction)); err != nil {
+		t.Fatalf("install manual leave audit failure trigger: %v", err)
+	}
+	auditFailureDay := time.Now().AddDate(0, 0, -4)
+	if _, err := attendanceRepo.MarkLeave(ctx, adminPrincipalID, schoolID, staffPrincipalID, auditFailureDay, "CL", "full_day", nil, nil); err == nil {
+		t.Fatal("manual leave must fail when its required audit insert fails")
+	}
+	if _, err := pool.Exec(ctx, fmt.Sprintf("DROP TRIGGER %s ON audit_events", auditTrigger)); err != nil {
+		t.Fatalf("remove manual leave audit failure trigger: %v", err)
+	}
+	if _, err := pool.Exec(ctx, fmt.Sprintf("DROP FUNCTION %s()", auditFunction)); err != nil {
+		t.Fatalf("remove manual leave audit failure function: %v", err)
+	}
+	var rolledBackManualRequests, rolledBackManualAttendance int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM staff_leave_requests WHERE school_id=$1 AND staff_principal_id=$2 AND start_date=$3::date AND end_date=$3::date`, schoolID, staffPrincipalID, auditFailureDay.Format("2006-01-02")).Scan(&rolledBackManualRequests); err != nil {
+		t.Fatalf("count manual requests after forced audit failure: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date`, schoolID, staffPrincipalID, auditFailureDay.Format("2006-01-02")).Scan(&rolledBackManualAttendance); err != nil {
+		t.Fatalf("count attendance after forced audit failure: %v", err)
+	}
+	if rolledBackManualRequests != 0 || rolledBackManualAttendance != 0 {
+		t.Fatalf("manual leave audit failure left partial rows: requests=%d attendance=%d", rolledBackManualRequests, rolledBackManualAttendance)
+	}
+
+	// A single-date correction must not partially rewrite a multi-day approved
+	// request; the full canonical request remains the unit of correction.
+	multiStart := time.Now().AddDate(0, 0, -8).Format("2006-01-02")
+	multiEnd := time.Now().AddDate(0, 0, -7).Format("2006-01-02")
+	multiRequest, err := leaveRepo.CreateRequest(ctx, adminPrincipalID, schoolID, StaffLeaveRequest{
+		StaffPrincipalID: staffPrincipalID, LeaveTypeID: canonicalTypeID,
+		StartDate: multiStart, EndDate: multiEnd, DurationType: "full_day",
+		Reason: "Multi-day correction guard integration",
+	})
+	if err != nil {
+		t.Fatalf("create multi-day leave request: %v", err)
+	}
+	if err := leaveRepo.Decide(ctx, adminPrincipalID, schoolID, multiRequest.ID, true, nil); err != nil {
+		t.Fatalf("approve multi-day leave request: %v", err)
+	}
+	var multiAttendanceID int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date`, schoolID, staffPrincipalID, multiStart).Scan(&multiAttendanceID); err != nil {
+		t.Fatalf("load first multi-day attendance projection: %v", err)
+	}
+	if _, err := attendanceRepo.UpdateLeave(ctx, adminPrincipalID, schoolID, multiAttendanceID, "SL", "full_day", nil, nil); !errors.Is(err, ErrStaffAttendanceLinkedLeaveRange) {
+		t.Fatalf("partial multi-day leave edit error=%v want ErrStaffAttendanceLinkedLeaveRange", err)
+	}
+	if _, err := attendanceRepo.Update(ctx, adminPrincipalID, schoolID, multiAttendanceID, "present", nil); !errors.Is(err, ErrStaffAttendanceLinkedLeaveRange) {
+		t.Fatalf("partial multi-day leave cancellation error=%v want ErrStaffAttendanceLinkedLeaveRange", err)
+	}
+	var multiStatus string
+	var multiAttendanceCount int
+	if err := pool.QueryRow(ctx, `SELECT status FROM staff_leave_requests WHERE id=$1 AND school_id=$2`, multiRequest.ID, schoolID).Scan(&multiStatus); err != nil {
+		t.Fatalf("reload multi-day request after rejected correction: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM staff_attendance_records WHERE leave_request_id=$1`, multiRequest.ID).Scan(&multiAttendanceCount); err != nil {
+		t.Fatalf("count multi-day projections after rejected correction: %v", err)
+	}
+	if multiStatus != "approved" || multiAttendanceCount != 2 {
+		t.Fatalf("multi-day request/projections after rejected correction=(%s,%d), want approved/2", multiStatus, multiAttendanceCount)
+	}
+
 	_, err = pool.Exec(ctx, `
 		INSERT INTO staff_attendance_records
 			(school_id,staff_principal_id,attendance_date,status,leave_type_code,
