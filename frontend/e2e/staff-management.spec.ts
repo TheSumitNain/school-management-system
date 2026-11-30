@@ -3675,12 +3675,14 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
   const dialog = page.getByRole("dialog", { name: "Mark staff leave" });
   const leaveTypeSelect = dialog.getByRole("button", { name: "Leave type" });
   await leaveTypeSelect.click();
-  const leaveTypeDropdown = dialog.getByRole("listbox", { name: "Leave type" });
+  const leaveTypeDropdown = page.getByRole("listbox", { name: "Leave type" });
+  await expect(page.locator(".app-select-popup")).toHaveCSS("position", "fixed");
+  expect(await page.locator(".app-select-popup").evaluate(element => element.parentElement?.classList.contains("app-modal-backdrop"))).toBe(true);
   await expect(leaveTypeDropdown.getByRole("option", { name: /Casual Leave/ })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Sick \/ Medical Leave/ })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Earned Leave/ })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "See more" }).click();
+  await page.getByRole("button", { name: "See more" }).click();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toBeVisible();
   // Scrolling over the dialog chrome must not move the modal or dismiss the dropdown.
   await dialog.locator(".app-modal-header").hover();
@@ -3692,9 +3694,9 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
   await page.mouse.wheel(0, 240);
   expect(await leaveTypeDropdown.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   await expect(dialog.getByRole("button", { name: "See less" })).toBeVisible();
-  await dialog.getByRole("button", { name: "See less" }).click();
+  await page.getByRole("button", { name: "See less" }).click();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "See more" }).click();
+  await page.getByRole("button", { name: "See more" }).click();
   await leaveTypeDropdown.getByRole("option", { name: /Sick \/ Medical Leave/ }).click();
   await expect(dialog.getByRole("button", { name: "Half day" })).toHaveAttribute("aria-pressed", "false");
   await dialog.getByRole("button", { name: "Half day" }).click();
