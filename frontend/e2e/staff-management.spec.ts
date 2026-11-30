@@ -5591,7 +5591,7 @@ test("staff daily attendance search and status filters apply across the full ros
   await expect(page.getByText("Showing 1–50 of 121 staff matching filters")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("Attendance Staff 120");
   await expect(page.getByRole("row").filter({ hasText: "Attendance Staff 120" })).toBeVisible();
-  await expect(page.getByText("Showing 1–1 of 1 staff matching filters")).toBeVisible();
+  await expect(page.getByLabel("Daily attendance pagination")).toHaveCount(0);
   await expect(page.getByRole("row").filter({ hasText: "Attendance Staff 001" })).toHaveCount(0);
   await chooseStaffSelect(page, "Filter staff attendance status", "Present");
   await expect(page.getByText("No staff match these filters.")).toBeVisible();
