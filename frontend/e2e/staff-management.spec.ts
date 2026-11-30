@@ -19,7 +19,7 @@ function schoolDateLabel(date: Date) {
 async function chooseStaffSelect(scope: Locator, ariaLabel: string, optionLabel: string) {
   const trigger = scope.getByRole("button", { name: ariaLabel });
   await trigger.click();
-  await scope.getByRole("option", { name: optionLabel, exact: true }).click();
+  await scope.page().locator(".app-select-popup").getByRole("option", { name: optionLabel, exact: true }).click();
   return trigger;
 }
 
@@ -1026,7 +1026,7 @@ test("add staff wizard validates each step before allowing progress", async ({ p
   await dialog.getByRole("button", { name: "Continue" }).click();
   await expect(dialog.getByText("Choose Teaching or Non-teaching staff.")).toBeVisible();
   await dialog.getByRole("button", { name: "Staff type" }).click();
-  await dialog.getByRole("option", { name: "Teaching", exact: true }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "Teaching", exact: true }).click();
   await dialog.getByRole("button", { name: "Continue" }).click();
   await dialog.getByRole("button", { name: "Continue" }).click();
   await expect(dialog.getByText("Enter a designation (up to 100 characters).")).toBeVisible();
@@ -1097,7 +1097,7 @@ test("staff profile email validation rejects malformed address components", asyn
   }
   await email.fill("a@b.c");
   await dialog.getByRole("button", { name: "Staff type" }).click();
-  await dialog.getByRole("option", { name: "Teaching", exact: true }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "Teaching", exact: true }).click();
   await dialog.getByRole("button", { name: "Continue" }).click();
   await expect(dialog.getByText("Enter a valid email address.")).toHaveCount(0);
   await expect(dialog.getByLabel("Designation")).toBeVisible();
@@ -1143,7 +1143,7 @@ test("staff profile creation accepts Unicode names and designations at database 
   await dialog.getByLabel("Employee code").fill("EMP-UNICODE");
   await dialog.getByLabel("Mobile number").fill("9876543210");
   await dialog.getByRole("button", { name: "Staff type" }).click();
-  await dialog.getByRole("option", { name: "Teaching", exact: true }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "Teaching", exact: true }).click();
   await dialog.getByRole("button", { name: "Continue" }).click();
   const designationInput = dialog.getByLabel("Designation");
   await designationInput.fill("📚".repeat(101));
@@ -1216,7 +1216,7 @@ test("staff creation uses the shared IST date picker and clears the credential h
   await dialog.getByLabel("Employee code").fill("EMP-001");
   await dialog.getByLabel("Mobile number").fill("9876543210");
   await dialog.getByRole("button", { name: "Staff type" }).click();
-  await dialog.getByRole("option", { name: "Teaching", exact: true }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "Teaching", exact: true }).click();
   await dialog.getByRole("button", { name: "Continue" }).click();
 
   await dialog.getByLabel("Designation").fill("Class Teacher");
@@ -1268,7 +1268,7 @@ test("staff creation uses the shared IST date picker and clears the credential h
   await secondDialog.getByLabel("Employee code").fill("EMP-002");
   await secondDialog.getByLabel("Mobile number").fill("9876543212");
   await secondDialog.getByRole("button", { name: "Staff type" }).click();
-  await secondDialog.getByRole("option", { name: "Non-teaching", exact: true }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "Non-teaching", exact: true }).click();
   await secondDialog.getByRole("button", { name: "Continue" }).click();
   await secondDialog.getByLabel("Designation").fill("Science Teacher");
   await secondDialog.getByRole("button", { name: "Continue" }).click();
@@ -1290,7 +1290,7 @@ test("staff creation uses the shared IST date picker and clears the credential h
   await thirdDialog.getByLabel("Employee code").fill("EMP-003");
   await thirdDialog.getByLabel("Mobile number").fill("9876543213");
   await thirdDialog.getByRole("button", { name: "Staff type" }).click();
-  await thirdDialog.getByRole("option", { name: "Teaching", exact: true }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "Teaching", exact: true }).click();
   await thirdDialog.getByRole("button", { name: "Continue" }).click();
   await thirdDialog.getByLabel("Designation").fill("Science Teacher");
   await thirdDialog.getByRole("button", { name: "Continue" }).click();
@@ -1339,7 +1339,7 @@ test("staff creation keeps entered details after failure and blocks concurrent d
   await dialog.getByLabel("Employee code").fill("EMP-RETRY-01");
   await dialog.getByLabel("Mobile number").fill("9876543211");
   await dialog.getByRole("button", { name: "Staff type" }).click();
-  await dialog.getByRole("option", { name: "Teaching", exact: true }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "Teaching", exact: true }).click();
   await dialog.getByRole("button", { name: "Continue" }).click();
   await dialog.getByLabel("Designation").fill("English Teacher");
   await dialog.getByRole("button", { name: "Continue" }).click();
@@ -1407,7 +1407,7 @@ test("staff creation returns server field conflicts to the correct wizard step",
   await dialog.getByLabel("Employee code").fill("EMP-DUP-01");
   await dialog.getByLabel("Mobile number").fill("9876543218");
   await dialog.getByRole("button", { name: "Staff type" }).click();
-  await dialog.getByRole("option", { name: "Teaching", exact: true }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "Teaching", exact: true }).click();
   await dialog.getByRole("button", { name: "Continue" }).click();
   await dialog.getByLabel("Designation").fill("Class Teacher");
   await dialog.getByRole("button", { name: "Continue" }).click();
@@ -1762,7 +1762,7 @@ test("staff profile edit uses the shared employment-status select and sends the 
   await expect(dialog.locator('input[name="joining_date"]')).toHaveValue(schoolDateValue());
   await dialog.getByLabel(/Email address/).fill("");
   await dialog.getByRole("button", { name: "Employment status" }).click();
-  await dialog.getByRole("listbox", { name: "Employment status" }).getByRole("option", { name: "Inactive" }).click();
+  await page.locator(".app-select-popup").getByRole("listbox", { name: "Employment status" }).getByRole("option", { name: "Inactive" }).click();
   await dialog.getByRole("button", { name: "Save changes" }).click();
 
   await expect.poll(() => updates.length).toBe(1);
@@ -1794,13 +1794,13 @@ test("staff profile explains that Teacher role must be revoked before changing s
   await page.getByRole("button", { name: "Edit employee profile for teacher.guard" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit employee profile" });
   await dialog.getByRole("button", { name: "Staff type" }).click();
-  await dialog.getByRole("listbox", { name: "Staff type" }).getByRole("option", { name: "Non-teaching" }).click();
+  await page.locator(".app-select-popup").getByRole("listbox", { name: "Staff type" }).getByRole("option", { name: "Non-teaching" }).click();
   await dialog.getByRole("button", { name: "Save changes" }).click();
 
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(message)).toBeVisible();
   expect(attempts).toBe(1);
-  await expect(dialog.getByRole("listbox", { name: "Staff type" })).toHaveCount(0);
+  await expect(page.locator(".app-select-popup").getByRole("listbox", { name: "Staff type" })).toHaveCount(0);
 });
 
 test("staff profile edit preserves entered values after a server failure and succeeds on retry", async ({ page }) => {
@@ -2591,13 +2591,13 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   await page.getByRole("button", { name: "Assign subject teacher" }).click();
   const subjectDialog = page.getByRole("dialog", { name: "Assign a subject teacher" });
   await subjectDialog.getByRole("button", { name: "Subject assignment academic year" }).click();
-  await subjectDialog.getByRole("option", { name: "2026–27" }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "2026–27" }).click();
   await subjectDialog.getByRole("button", { name: "Subject assignment section" }).click();
-  await subjectDialog.getByRole("option", { name: "Class 6 · A" }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "Class 6 · A" }).click();
   await subjectDialog.getByRole("button", { name: "Subject", exact: true }).click();
-  await subjectDialog.getByRole("option", { name: "Mathematics" }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "Mathematics" }).click();
   await subjectDialog.getByRole("button", { name: "Subject assignment teacher" }).click();
-  await subjectDialog.getByRole("option", { name: "teacher.alpha" }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "teacher.alpha" }).click();
   await subjectDialog.getByRole("button", { name: "Assign subject", exact: true }).click();
   const subjectRow = page.getByRole("row").filter({ hasText: "Mathematics" });
   await expect(subjectRow).toContainText("teacher.alpha");
@@ -2610,11 +2610,11 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   await page.getByRole("button", { name: "Assign class in-charge" }).click();
   const inchargeDialog = page.getByRole("dialog", { name: "Assign class in-charge" });
   await inchargeDialog.getByRole("button", { name: "Class in-charge academic year" }).click();
-  await inchargeDialog.getByRole("option", { name: "2026–27" }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "2026–27" }).click();
   await inchargeDialog.getByRole("button", { name: "Class in-charge section" }).click();
-  await inchargeDialog.getByRole("option", { name: "Class 6 · A" }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "Class 6 · A" }).click();
   await inchargeDialog.getByRole("button", { name: "Class in-charge teacher" }).click();
-  await inchargeDialog.getByRole("option", { name: "teacher.alpha" }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "teacher.alpha" }).click();
   await inchargeDialog.getByRole("button", { name: "Assign in-charge", exact: true }).click();
   const inchargePanel = page.locator(".assignment-panel").filter({
     has: page.getByRole("heading", { name: "Class in-charge" }),
@@ -3073,7 +3073,7 @@ test("role assignment uses delegated permission and role removal requires explic
   await expect.poll(() => roleAssignmentReads).toBeGreaterThan(firstRoleReadCount);
   const roleSelect = reopenedProfile.locator('button[aria-label="Role to assign to teacher.role-admin"]');
   await roleSelect.click();
-  await profile.getByRole("option", { name: "Librarian (custom)" }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: "Librarian (custom)" }).click();
   await reopenedProfile.getByRole("button", { name: "Assign", exact: true }).click();
   await assignmentStarted;
   await expect(reopenedProfile.getByRole("button", { name: "Assigning…" })).toBeDisabled();
@@ -3124,8 +3124,8 @@ test("Teacher role is not offered to an active Non-teaching employee", async ({ 
 
   const roleSelect = profile.locator('button[aria-label="Role to assign to support.staff"]');
   await roleSelect.click();
-  await expect(profile.getByRole("option", { name: "Teacher (system)" })).toHaveCount(0);
-  await expect(profile.getByRole("option", { name: "Librarian (custom)" })).toBeVisible();
+  await expect(page.locator(".app-select-popup").getByRole("option", { name: "Teacher (system)" })).toHaveCount(0);
+  await expect(page.locator(".app-select-popup").getByRole("option", { name: "Librarian (custom)" })).toBeVisible();
 });
 
 test("staff permission overrides require a delegated permission, reason and removal confirmation", async ({ page }) => {
@@ -3215,7 +3215,7 @@ test("staff permission overrides require a delegated permission, reason and remo
 
   const permissionSelect = reopenedProfile.locator('button[aria-label="Delegated permission override for teacher.override-admin"]');
   await permissionSelect.click();
-  await profile.getByRole("option", { name: /students.read_basic/ }).click();
+  await page.locator(".app-select-popup").getByRole("option", { name: /students.read_basic/ }).click();
   await profile.getByRole("button", { name: "Save override" }).click();
   await expect(profile.getByText("Choose a permission delegated for individual overrides.")).toHaveCount(0);
   await expect(profile.getByText("Explain why this permission exception is needed.")).toBeVisible();
@@ -4070,7 +4070,9 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Attendance Teacher").first()).toBeVisible();
   await expect(page.getByText("Calendar context · not included in attendance totals")).toBeVisible();
   await expect(page.getByText("Approved leave", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Attendance Teacher · Casual Leave/).first()).toBeVisible();
+  const monthlyCalendarContext = page.getByRole("region", { name: "Monthly leave and holiday context" });
+  await expect(monthlyCalendarContext.getByText("Attendance Teacher", { exact: true })).toBeVisible();
+  await expect(monthlyCalendarContext.getByText("Casual Leave", { exact: true })).toBeVisible();
   await expect(page.getByText("School holidays", { exact: true })).toBeVisible();
   await expect(page.getByText(/School Foundation Day/)).toBeVisible();
   const monthlyDownloadPromise = page.waitForEvent("download");
@@ -4153,6 +4155,8 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   const selectedDate = schoolDateValue();
   const [year, month, day] = selectedDate.split("-").map(Number);
   const previousDate = new Date(year, month - 1, day - 1, 12);
+  // A Sunday requires exceptional-date confirmation; keep this test focused on draft isolation.
+  if (previousDate.getDay() === 0) previousDate.setDate(previousDate.getDate() - 1);
   const calendarDateOptions: Intl.DateTimeFormatOptions = {
     weekday: "long", month: "long", day: "numeric", year: "numeric",
   };
@@ -4173,6 +4177,8 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   const selectedDateLabel = new Date(year, month - 1, day, 12)
     .toLocaleDateString("en-US", calendarDateOptions);
   await returnCalendar.getByRole("button", { name: selectedDateLabel }).click();
+  const exceptionalDateDialog = page.getByRole("dialog", { name: "Confirm exceptional attendance date" });
+  if (await exceptionalDateDialog.count()) await exceptionalDateDialog.getByRole("button", { name: "Continue" }).click();
   await expect(status.getByRole("button", { name: "Half day for Date Draft Teacher" })).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -5647,7 +5653,7 @@ test("leave request employee selector includes only active staff with explicitly
   await expect(workspace.getByRole("heading", { name: "New leave request" })).toBeVisible();
   const employeeSelect = workspace.getByRole("button", { name: "Staff member" });
   await employeeSelect.click();
-  const employeeOptions = workspace.getByRole("listbox", { name: "Staff member" }).getByRole("option");
+  const employeeOptions = page.locator(".app-select-popup").getByRole("listbox", { name: "Staff member" }).getByRole("option");
   await expect(employeeOptions).toHaveCount(1);
   await expect(employeeOptions.first()).toHaveText(/Complete Profile Staff/);
   await expect(employeeOptions.filter({ hasText: "Incomplete Profile Staff" })).toHaveCount(0);
