@@ -2,8 +2,11 @@ package repository
 
 import (
  "context"
+ "errors"
  "testing"
  "time"
+
+ "school-management-system/internal/models"
 )
 
 func TestStaffLeaveHolidayV59SchemaAndPermissionsPostgresIntegration(t *testing.T) {
@@ -31,4 +34,68 @@ func TestStaffLeaveHolidayV59SchemaAndPermissionsPostgresIntegration(t *testing.
  var granted int
  if err:=pool.QueryRow(ctx,`SELECT COUNT(*)::integer FROM public.users u JOIN public.roles r ON r.school_id=u.school_id AND r.role_key='school_admin' AND r.is_system=TRUE JOIN public.role_permissions rp ON rp.role_id=r.id JOIN public.permissions p ON p.id=rp.permission_id WHERE u.id=$1 AND p.permission_key IN ('staff.leave.read','staff.leave.manage_types','staff.leave.manage_requests','staff.leave.decide','staff.holidays.read','staff.holidays.manage')`,userID).Scan(&granted);err!=nil{t.Fatalf("count V59 permission grants: %v",err)}
  if granted!=6{t.Fatalf("V59 grants=%d want=6 leave/holiday grants",granted)}
+}
+
+
+func TestStaffLeaveCatalogueIsSystemManagedAndSharedPostgresIntegration(t *testing.T) {
+    _, pool, userID := newPostgresIntegrationRepository(t)
+    ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+    defer cancel()
+
+    var principalID, schoolID int64
+    if err := pool.QueryRow(ctx, `SELECT principal_id, school_id FROM users WHERE id=$1`, userID).Scan(&principalID, &schoolID); err != nil {
+        t.Fatalf("load School Admin principal: %v", err)
+    }
+    principal := &models.AuthPrincipal{ID: principalID, Type: "staff", SchoolID: schoolID}
+
+    effective, err := loadEffectivePermissions(ctx, pool, principal)
+    if err != nil {
+        t.Fatalf("load effective permissions: %v", err)
+    }
+    for _, permission := range effective {
+        if permission == "staff.leave.manage_types" {
+            t.Fatal("school principal must not receive the legacy leave-type mutation permission")
+        }
+    }
+
+    schoolPermissions, err := NewRoleRepository(pool).ListSchoolPermissions(ctx)
+    if err != nil {
+        t.Fatalf("list school permissions: %v", err)
+    }
+    for _, permission := range schoolPermissions {
+        if permission.Key == "staff.leave.manage_types" {
+            t.Fatal("school permission catalogue must not expose leave-type mutation")
+        }
+    }
+
+    leaveRepo := NewStaffLeaveRepository(pool)
+    types, err := leaveRepo.ListTypes(ctx, principalID, schoolID)
+    if err != nil {
+        t.Fatalf("list system leave catalogue: %v", err)
+    }
+    expectedCodes := []string{"CL", "SL", "EL", "SCL", "CO", "ML", "PL", "CCL", "DL", "OL"}
+    if len(types) != len(expectedCodes) {
+        t.Fatalf("system leave catalogue length=%d want=%d", len(types), len(expectedCodes))
+    }
+    for i, code := range expectedCodes {
+        if types[i].Code != code || !types[i].IsActive {
+            t.Fatalf("catalogue item %d=%+v want code=%s active=true", i, types[i], code)
+        }
+    }
+
+    if _, err := leaveRepo.SaveType(ctx, principalID, schoolID, 0, StaffLeaveType{Name: "Custom School Leave", IsActive: true}); !errors.Is(err, ErrStaffLeaveAccessDenied) {
+        t.Fatalf("school leave-type mutation error=%v want ErrStaffLeaveAccessDenied", err)
+    }
+
+    tx, err := pool.Begin(ctx)
+    if err != nil {
+        t.Fatalf("begin leave catalogue validation transaction: %v", err)
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+    if err := ensureStaffLeaveTypeForSchool(ctx, tx, schoolID, "CL"); err != nil {
+        t.Fatalf("fixed CL code should be valid for the school: %v", err)
+    }
+    if err := ensureStaffLeaveTypeForSchool(ctx, tx, schoolID, "CUSTOM"); !errors.Is(err, ErrInvalidStaffAttendance) {
+        t.Fatalf("custom leave code error=%v want ErrInvalidStaffAttendance", err)
+    }
 }
