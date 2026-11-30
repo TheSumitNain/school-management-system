@@ -174,8 +174,8 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
  if errors.Is(e,pgx.ErrNoRows){return ErrStaffLeaveNotFound};if e!=nil{return e}
  if applicant==actor{return ErrStaffLeaveAccessDenied}
 
- // Serialize approval against leave requests and all attendance writes for this staff member.
- if e=lockActiveStaffProfiles(ctx,tx,school,[]int64{applicant});e!=nil{return e}
+ // Check existing attendance before approval. The database V72 trigger acquires
+ // every affected substitution slot lock during the status update below.
  if approve {
   var conflicts int
   e=tx.QueryRow(ctx,`
@@ -196,6 +196,10 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
  if tag.RowsAffected()!=1{return ErrStaffLeaveNotFound}
 
  if approve {
+  // Acquire the staff-profile lock only after V72 has acquired the shared
+  // substitution slot locks. This preserves the same lock order as coverage
+  // creation and avoids profile/advisory lock inversion.
+  if e=lockActiveStaffProfiles(ctx,tx,school,[]int64{applicant});e!=nil{return e}
   // One canonical request produces exactly one daily L projection per date.
   // The enclosing transaction makes multi-day projection and approval atomic.
   _,e=tx.Exec(ctx,`
