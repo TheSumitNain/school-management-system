@@ -100,6 +100,13 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 	if err != nil {
 		t.Fatalf("create canonical CL leave request: %v", err)
 	}
+	var requestGlobalTypeID int64
+	if err := pool.QueryRow(ctx, `SELECT system_leave_type_id FROM staff_leave_requests WHERE id=$1 AND school_id=$2`, request.ID, schoolID).Scan(&requestGlobalTypeID); err != nil {
+		t.Fatalf("load canonical request global leave type ID: %v", err)
+	}
+	if requestGlobalTypeID != clID {
+		t.Fatalf("request global leave type ID=%d want permanent CL ID=%d", requestGlobalTypeID, clID)
+	}
 	if err := leaveRepo.Decide(ctx, adminPrincipalID, schoolID, request.ID, true, nil); err != nil {
 		t.Fatalf("approve canonical CL leave request: %v", err)
 	}
