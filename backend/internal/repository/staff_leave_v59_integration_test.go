@@ -46,6 +46,13 @@ func TestStaffLeaveCatalogueIsSystemManagedAndSharedPostgresIntegration(t *testi
     if err := pool.QueryRow(ctx, `SELECT principal_id, school_id FROM users WHERE id=$1`, userID).Scan(&principalID, &schoolID); err != nil {
         t.Fatalf("load School Admin principal: %v", err)
     }
+    var adminRoleID int64
+    if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='school_admin' AND scope_type='school' AND principal_type='staff' AND is_system=TRUE`, schoolID).Scan(&adminRoleID); err != nil {
+        t.Fatalf("load School Admin system role: %v", err)
+    }
+    if _, err := pool.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$1)`, principalID, adminRoleID); err != nil {
+        t.Fatalf("assign School Admin role to test principal: %v", err)
+    }
     principal := &models.AuthPrincipal{ID: principalID, Type: "staff", SchoolID: schoolID}
 
     effective, err := loadEffectivePermissions(ctx, pool, principal)
