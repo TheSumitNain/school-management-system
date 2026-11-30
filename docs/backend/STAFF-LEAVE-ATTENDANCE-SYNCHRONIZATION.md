@@ -90,6 +90,19 @@ The implementation must be additive and preserve existing school data. Before wr
 5. Do not make a destructive migration or change a persistent local database without explicit approval.
 6. Keep rollback guarded: it must refuse to discard linked leave/attendance history.
 
+
+### Implementation checkpoint — V76 schema foundation
+
+The following additive files have now been committed on `work`:
+
+- `backend/migrations/000076_add_global_staff_leave_catalogue_and_attendance_links.up.sql`
+- Matching guarded down migration.
+- `backend/internal/repository/staff_leave_global_catalogue_v76_integration_test.go`
+
+V76 introduces the global ten-entry catalogue with immutable IDs, maps each school's existing canonical type rows to those IDs, keeps legacy/custom rows unmapped rather than rewriting their history, adds a canonical global type reference to leave requests, and adds a school/staff-scoped FK from attendance to its canonical leave request. A database trigger validates linked attendance against an approved request, its date range, type and duration. The new attendance link remains nullable temporarily so existing writers are not broken mid-rollout.
+
+**Not yet implemented in this checkpoint:** approval-to-attendance projection, direct Attendance leave creation of an approved canonical record, mandatory non-null attendance links, correction synchronization, frontend refresh behavior, and complete end-to-end verification. V76 and its integration test must be run locally before treating this schema foundation as verified. Do not run migrations against the persistent application database until the usual backup/restore rehearsal is complete.
+
 ## 8. Required verification before calling the page complete
 
 Backend/PostgreSQL integration:
