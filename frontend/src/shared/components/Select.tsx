@@ -101,6 +101,7 @@ export function Select({
         position: "fixed",
         left,
         width,
+        fontSize: window.getComputedStyle(trigger).fontSize,
         maxHeight: availableHeight,
         ...(placeAbove ? { bottom: window.innerHeight - rect.top + gap, top: "auto" } : { top: rect.bottom + gap, bottom: "auto" }),
       });
