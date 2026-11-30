@@ -510,14 +510,14 @@ func TestStaffRecordsRepositoryPostgresIntegration(t *testing.T) {
 	if err:=leaveRepo.Decide(ctx,actorID,schoolID,leaveRequest.ID,true,nil);err!=nil{t.Fatalf("approve leave request for history fallback: %v",err)}
 	cancelDate:=today.AddDate(0,0,11).Format("2006-01-02")
 	cancelRequest,err:=leaveRepo.CreateRequest(ctx,actorID,schoolID,StaffLeaveRequest{
-		StaffPrincipalID:staff.PrincipalID,LeaveTypeID:leaveType.ID,StartDate:cancelDate,EndDate:cancelDate,
+		StaffPrincipalID:staff.PrincipalID,LeaveTypeID:leaveTypeID,StartDate:cancelDate,EndDate:cancelDate,
 		DurationType:"full_day",Reason:"Cancellation history integration fixture",
 	})
 	if err!=nil{t.Fatalf("create leave request for cancellation history: %v",err)}
 	if err:=leaveRepo.Cancel(ctx,actorID,schoolID,cancelRequest.ID);err!=nil{t.Fatalf("cancel leave request for history fallback: %v",err)}
 	rejectDate:=today.AddDate(0,0,12).Format("2006-01-02")
 	rejectRequest,err:=leaveRepo.CreateRequest(ctx,actorID,schoolID,StaffLeaveRequest{
-		StaffPrincipalID:staff.PrincipalID,LeaveTypeID:leaveType.ID,StartDate:rejectDate,EndDate:rejectDate,
+		StaffPrincipalID:staff.PrincipalID,LeaveTypeID:leaveTypeID,StartDate:rejectDate,EndDate:rejectDate,
 		DurationType:"full_day",Reason:"Rejection history integration fixture",
 	})
 	if err!=nil{t.Fatalf("create leave request for rejection history: %v",err)}
