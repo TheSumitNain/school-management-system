@@ -70,7 +70,7 @@ The Staff workspace uses a broad entry gate from the shell, then chooses an init
 | Staff Directory | `users.read`. | Main employee list and profile entry point. |
 | Academic Assignments | `teacher_assignments.read` OR `class_incharge_assignments.read`. | Separate subject and class-in-charge permissions are used within the assignment panel/API. |
 | Attendance | `staff.attendance.read` (verify exact JSX and mutation gates in the next audit pass). | Do not infer write access from read access. |
-| Leave | Leave request/approval and holiday permissions are separately gated; leave-type catalogue is read-only and centrally maintained. | Requests, decisions and holidays have separate action scopes. Schools cannot create, rename, deactivate or delete leave types. |
+| Leave | Leave request/approval and holiday permissions are separately gated; leave-type catalogue is read-only and centrally maintained. Attendance readers may read the fixed catalogue with staff.attendance.read; Leave Requests still require staff.leave.read. | Requests, decisions and holidays have separate action scopes. Schools cannot create, rename, deactivate or delete leave types. |
 | Substitutions | `staff.substitutions.read` OR (`users.read` AND `staff.substitutions.manage`). | Exact actions still require backend authorization. |
 | Reports | `users.read` for the staff report; additional operational reports can be exposed by their own read permissions. | Report fields/export must remain privacy-allowlisted. |
 | Workload Report | Initial-tab fallback can use `timetable.read`; exact tab gate needs explicit verification. | School-wide vs own workload depends on role and scope. |
