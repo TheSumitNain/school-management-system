@@ -29,6 +29,10 @@ The backend is organized around HTTP handlers, services, repositories, models, m
 
 The backend uses short-lived JWT access tokens and opaque refresh tokens stored as hashes. Refresh rotation and replay detection are transactionally protected. Protected requests validate the active refresh-session family. Refresh sessions have no server-side idle timeout or absolute expiry and remain valid until manual logout or security/account revocation. The persistent HttpOnly refresh cookie uses a 400-day Max-Age and is renewed on successful refresh, subject to browser cookie-retention policies. Platform Admin and School Admin must complete TOTP MFA on every fresh login; background refresh of an existing session does not repeat MFA. Recovery codes and versioned TOTP encryption keys remain in use.
 
+## Calendar and date eligibility
+
+All calendar-, date-picker-, date-range-, attendance- and date-filter-related work must read and follow [Calendar and Date Eligibility Policy](../product/CALENDAR-DATE-ELIGIBILITY-POLICY.md) before design or implementation. This is the mandatory source for Student Attendance, Staff Attendance, shared school-calendar behavior, backend enforcement and regression expectations. Other date-driven modules must define their own domain-specific boundaries without contradicting the approved shared principles.
+
 ## Database change policy
 
 - Schema changes are versioned migrations.
