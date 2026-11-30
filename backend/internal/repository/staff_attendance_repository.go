@@ -72,6 +72,15 @@ func validStaffAttendanceStatus(status string) bool {
     }
 }
 
+func validStaffAttendanceWriteStatus(status string) bool {
+    switch status {
+    case "present", "absent", "half_day":
+        return true
+    default:
+        return false
+    }
+}
+
 func validStaffLeaveTypeCode(code string) bool {
     switch strings.TrimSpace(code) {
     case "CL", "SL", "EL", "SCL", "CO", "ML", "PL", "CCL", "DL", "OL":
@@ -295,7 +304,7 @@ func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID,
     if err := authorizeGuardian(ctx, tx, actorID, schoolID, permission); err != nil {
         return nil, ErrStaffAttendanceAccessDenied
     }
-    if staffID <= 0 || day.Year() < 1 || !validStaffAttendanceStatus(status) || date > today {
+    if staffID <= 0 || day.Year() < 1 || !validStaffAttendanceWriteStatus(status) || date > today {
         return nil, ErrInvalidStaffAttendance
     }
     status = strings.TrimSpace(status)
@@ -496,7 +505,7 @@ func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, 
  permission:="staff.attendance.mark"; if date<today {permission="staff.attendance.correct_past"}
  if err:=authorizeGuardian(ctx,tx,actorID,schoolID,permission);err!=nil{return 0,ErrStaffAttendanceAccessDenied}
  ids:=make([]int64,0,len(entries)); seen:=make(map[int64]struct{},len(entries))
- for i:=range entries { e:=&entries[i]; e.Status=strings.TrimSpace(e.Status); if e.StaffPrincipalID<=0||!validStaffAttendanceStatus(e.Status){return 0,ErrInvalidStaffAttendance}; if _,ok:=seen[e.StaffPrincipalID];ok{return 0,ErrInvalidStaffAttendance};seen[e.StaffPrincipalID]=struct{}{};ids=append(ids,e.StaffPrincipalID);if e.Remarks!=nil{v:=strings.TrimSpace(*e.Remarks);if len([]rune(v))>500{return 0,ErrInvalidStaffAttendance};if v==""{e.Remarks=nil}else{e.Remarks=&v}} }
+ for i:=range entries { e:=&entries[i]; e.Status=strings.TrimSpace(e.Status); if e.StaffPrincipalID<=0||!validStaffAttendanceWriteStatus(e.Status){return 0,ErrInvalidStaffAttendance}; if _,ok:=seen[e.StaffPrincipalID];ok{return 0,ErrInvalidStaffAttendance};seen[e.StaffPrincipalID]=struct{}{};ids=append(ids,e.StaffPrincipalID);if e.Remarks!=nil{v:=strings.TrimSpace(*e.Remarks);if len([]rune(v))>500{return 0,ErrInvalidStaffAttendance};if v==""{e.Remarks=nil}else{e.Remarks=&v}} }
  if date>today{return 0,ErrStaffAttendanceFutureDate}
  if err:=lockActiveStaffProfiles(ctx,tx,schoolID,ids);err!=nil{return 0,err}
  payload,err:=json.Marshal(entries);if err!=nil{return 0,fmt.Errorf("encode mixed staff attendance batch: %w",err)}
@@ -538,7 +547,7 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
         return 0, ErrStaffAttendanceAccessDenied
     }
     if date > today { return 0, ErrStaffAttendanceFutureDate }
-    if len(staffIDs) == 0 || len(staffIDs) > 1000 || day.Year() < 1 || !validStaffAttendanceStatus(status) {
+    if len(staffIDs) == 0 || len(staffIDs) > 1000 || day.Year() < 1 || !validStaffAttendanceWriteStatus(status) {
         return 0, ErrInvalidStaffAttendance
     }
     seen := make(map[int64]struct{}, len(staffIDs))
