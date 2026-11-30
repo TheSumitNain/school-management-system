@@ -387,7 +387,7 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 		t.Fatalf("create foreign staff profile: %v", err)
 	}
 	if _, err := f.repo.CreateRequest(f.ctx, f.adminPrincipalID, f.schoolID, StaffLeaveRequest{
-		StaffPrincipalID: foreignStaffID, LeaveTypeID: activeType.ID,
+		StaffPrincipalID: foreignStaffID, LeaveTypeID: f.leaveTypeID,
 		StartDate: "2028-05-03", EndDate: "2028-05-03",
 		DurationType: "full_day", Reason: "Foreign school target",
 	}); !errors.Is(err, ErrStaffLeaveNotFound) {
