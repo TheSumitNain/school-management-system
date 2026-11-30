@@ -43,7 +43,20 @@ export function Select({
   useEffect(() => {
     if (!open) return;
     const closeOnOutsidePointer = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+      if (!(event.target instanceof Node) || rootRef.current?.contains(event.target)) return;
+      // The dialog's own scrollbar is outside the select root in the DOM.
+      // Clicking its track/thumb must not dismiss the open list.
+      const modal = rootRef.current?.closest(".app-modal");
+      if (modal && event.target === modal) return;
+      setOpen(false);
+    };
+    const modal = rootRef.current?.closest<HTMLElement>(".app-modal");
+    const lockModalScrollOutsideOptions = (event: WheelEvent | TouchEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest(".app-select-options")) return;
+      // While the popup is open, scrolling belongs to its own options list.
+      // Do not let the containing dialog move underneath the open popup.
+      event.preventDefault();
     };
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -57,9 +70,13 @@ export function Select({
     };
     document.addEventListener("pointerdown", closeOnOutsidePointer);
     document.addEventListener("keydown", closeOnEscape, true);
+    modal?.addEventListener("wheel", lockModalScrollOutsideOptions, { passive: false });
+    modal?.addEventListener("touchmove", lockModalScrollOutsideOptions, { passive: false });
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
       document.removeEventListener("keydown", closeOnEscape, true);
+      modal?.removeEventListener("wheel", lockModalScrollOutsideOptions);
+      modal?.removeEventListener("touchmove", lockModalScrollOutsideOptions);
     };
   }, [open]);
 
