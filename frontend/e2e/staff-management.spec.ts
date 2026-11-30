@@ -3637,7 +3637,7 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
     mobile_number: "9876543218", employment_status: "active", profile_complete: true,
     status: "active", must_change_password: false,
   }];
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.attendance.read", "staff.attendance.mark"]);
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.attendance.read", "staff.attendance.mark", "staff.leave.read"]);
   let savedPayload: Record<string, unknown> | null = null;
   await page.route("**/api/school/staff-attendance**", async route => {
     const request = route.request();
