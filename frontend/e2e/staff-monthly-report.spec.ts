@@ -94,7 +94,7 @@ test("monthly staff report downloads attendance, approved leave and holidays as 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
 
-  await expect.poll(() => requestedMonth).toMatch(/^\\d{4}-(0[1-9]|1[0-2])$/);
+  await expect.poll(() => requestedMonth).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/);
   const month = requestedMonth;
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download complete monthly report" }).click();
