@@ -6,15 +6,15 @@
 .app-select-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .app-select-placeholder{color:var(--color-text-muted)}
 .app-select-trigger svg{flex:none;color:var(--color-text-muted)}
-.app-select-popup{position:fixed;z-index:10000;display:flex;flex-direction:column;width:100%;min-width:0;max-width:min(420px,calc(100vw - 16px));overflow:hidden;padding:5px;border:1px solid var(--color-border);border-radius:var(--radius-md,9px);background:var(--color-surface);box-shadow:var(--shadow-md);color:var(--color-text)}
-.app-select-options{display:flex;flex:1 1 auto;flex-direction:column;align-items:stretch;justify-content:flex-start;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--color-border) transparent}
+.app-select-popup{position:fixed;z-index:10000;display:block;width:100%;min-width:0;max-width:min(420px,calc(100vw - 16px));overflow:hidden;padding:5px;border:1px solid var(--color-border);border-radius:var(--radius-md,9px);background:var(--color-surface);box-shadow:var(--shadow-md);color:var(--color-text)}
+.app-select-scroll-area{max-height:inherit;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--color-border) transparent}.app-select-options{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-height:0;max-height:none;overflow:visible}
 .app-select-option{display:flex;flex:0 0 auto;min-height:36px;align-items:center;justify-content:space-between;gap:14px;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--color-text);font:inherit;font-size:inherit;text-align:left;cursor:pointer}
 .app-select-option:hover:not(:disabled),.app-select-option[aria-selected="true"]{background:var(--color-surface-muted);color:var(--color-primary)}
 .app-select-option[aria-selected="true"]{font-weight:650}
 .app-select-option:disabled{opacity:.45;cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){.app-select-trigger{transition:none}}
 
-.app-select-popup-footer{flex:0 0 auto;margin-top:4px;padding:5px 8px 3px;border-top:1px solid var(--color-border);background:var(--color-surface)}
+.app-select-popup-footer{margin-top:4px;padding:5px 8px 3px;border-top:1px solid var(--color-border);background:var(--color-surface)}
 .app-select-popup-footer button{width:100%;padding:7px 4px;border:0;border-radius:6px;background:transparent;color:var(--color-primary);font:inherit;font-size:11px;font-weight:650;text-align:left;cursor:pointer}
 .app-select-popup-footer button:hover{background:var(--color-surface-muted)}
 .app-select-popup-footer button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
