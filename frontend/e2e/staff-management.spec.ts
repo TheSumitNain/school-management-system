@@ -790,7 +790,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await page.getByRole("button", { name: "Staff member", exact: true }).click();
   await page.getByRole("option", { name: /Leave Teacher/ }).click();
   await page.getByLabel("Leave type").click();
-  await page.getByRole("option", { name: /Casual Leave/ }).click();
+  await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
   const todayLabel = schoolDateLabel(schoolDateOffset(0));
   await page.getByLabel("Leave start date").click();
   await page.getByRole("dialog", { name: "Choose leave start date" }).getByRole("button", { name: todayLabel }).click();
@@ -934,13 +934,13 @@ test("staff leave date filter errors are field-specific and invalid ranges do no
   const today = schoolDateOffset(0);
   const tomorrow = schoolDateOffset(1);
   await page.getByLabel("Leave requests to date").click();
-  await page.getByRole("dialog", { name: "Choose leave requests to date" }).getByRole("button", { name: schoolDateLabel(today) }).click();
+  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave requests to date" }), today);
   await expect(page.getByLabel("Leave requests from date")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel("Leave requests from date")).toHaveAttribute("aria-describedby", "leave-filter-from-date-error");
   await expect(page.getByText("Select both a From date and a To date to filter by date range.")).toBeVisible();
 
   await page.getByLabel("Leave requests from date").click();
-  await page.getByRole("dialog", { name: "Choose leave requests from date" }).getByRole("button", { name: schoolDateLabel(tomorrow) }).click();
+  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave requests from date" }), tomorrow);
   await expect(page.getByLabel("Leave requests to date")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel("Leave requests to date")).toHaveAttribute("aria-describedby", "leave-filter-to-date-error");
   await expect(page.getByText("The To date must be on or after the From date.")).toBeVisible();
@@ -951,7 +951,7 @@ test("staff leave date filter errors are field-specific and invalid ranges do no
 });
 
 test("staff leave catalogue is fixed and cannot be edited or deactivated by a school", async ({ page }) => {
-  await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.leave.read", "staff.leave.manage_types"]);
+  await signInAndOpenStaff(page, [{ id: 1, principal_id: 501, school_id: 10, username: "catalogue.teacher", employee_code: "EMP-CATALOGUE-01", full_name: "Catalogue Teacher", designation: "Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false }], undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests", "staff.leave.manage_types"]);
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await expect(page.getByRole("button", { name: "Leave types", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
@@ -4099,7 +4099,7 @@ test("staff leave request field errors clear as each required field is corrected
   await expect(page.getByRole("button", { name: "Staff member", exact: true })).not.toHaveAttribute("aria-invalid", "true");
 
   await page.getByLabel("Leave type").click();
-  await page.getByRole("option", { name: /Casual Leave/ }).click();
+  await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
   await expect(page.getByText("Select a leave type.")).toHaveCount(0);
 
   const today = schoolDateOffset(0);
@@ -4157,7 +4157,7 @@ test("staff leave request submits a valid half-day application with its selected
   await page.getByRole("button", { name: "Staff member", exact: true }).click();
   await page.getByRole("option", { name: /Submission Teacher/ }).click();
   await page.getByLabel("Leave type").click();
-  await page.getByRole("option", { name: /Casual Leave/ }).click();
+  await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
   const todayLabel = schoolDateLabel(schoolDateOffset(0));
   await page.getByLabel("Leave start date").click();
   await page.getByRole("dialog", { name: "Choose leave start date" }).getByRole("button", { name: todayLabel }).click();
@@ -4217,7 +4217,7 @@ test("staff leave request suppresses duplicate submissions while the create requ
   await page.getByRole("button", { name: "Staff member", exact: true }).click();
   await page.getByRole("option", { name: /Double Submit Teacher/ }).click();
   await page.getByLabel("Leave type").click();
-  await page.getByRole("option", { name: /Casual Leave/ }).click();
+  await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
   await chooseDatePickerValue(page, "Leave start date", schoolDateValue());
   await chooseDatePickerValue(page, "Leave end date", schoolDateValue());
   await page.getByLabel("Reason").fill("Duplicate guard check");
@@ -4298,7 +4298,7 @@ test("staff leave cancellation suppresses duplicate confirmation while cancellat
 
 test("school leave catalogue exposes no create or update action", async ({ page }) => {
   let writes = 0;
-  await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.leave.read", "staff.leave.manage_types"]);
+  await signInAndOpenStaff(page, [{ id: 1, principal_id: 501, school_id: 10, username: "catalogue.teacher", employee_code: "EMP-CATALOGUE-01", full_name: "Catalogue Teacher", designation: "Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false }], undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests", "staff.leave.manage_types"]);
   await page.route("**/api/school/staff-leave/types", async route => {
     if (route.request().method() !== "GET") writes += 1;
     await route.fallback();
@@ -4485,7 +4485,7 @@ test("holiday save errors clear when the holiday details are corrected", async (
   await expect(page.getByLabel(/Holiday name/)).toHaveAttribute("aria-describedby", "holiday-name-error");
 
   await page.getByLabel("Holiday date").click();
-  await page.getByRole("dialog", { name: "Choose holiday date" }).getByRole("button", { name: schoolDateLabel(schoolDateOffset(1)) }).click();
+  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose holiday date" }), schoolDateOffset(1));
   await expect(page.getByText("Select the holiday date.")).toHaveCount(0);
   await expect(page.getByLabel("Holiday date")).not.toHaveAttribute("aria-invalid", "true");
   await page.getByLabel(/Holiday name/).fill("School Event");
@@ -4618,6 +4618,9 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   nextTuesday.setDate(today.getDate() + daysUntil(2));
   const nextMonday = new Date(today);
   nextMonday.setDate(today.getDate() + daysUntil(1));
+  const nextMondayValue = [nextMonday.getFullYear(), String(nextMonday.getMonth() + 1).padStart(2, "0"), String(nextMonday.getDate()).padStart(2, "0")].join("-");
+  await chooseDatePickerValue(page, "Substitution list from date", schoolDateValue());
+  await chooseDatePickerValue(page, "Substitution list to date", nextMondayValue);
   await page.getByLabel("Substitution cover date").click();
   const dateDialog = page.getByRole("dialog", { name: "Choose substitution cover date" });
   if (nextTuesday.getMonth() !== today.getMonth() || nextTuesday.getFullYear() !== today.getFullYear()) {
@@ -5756,7 +5759,7 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   await workspace.getByRole("button", { name: "Feb", exact: true }).click();
   await expect(monthPicker).toHaveText("Feb 2026");
   await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "28");
-  await expect(table.locator("thead tr").nth(1).locator("th")).toHaveCount(34);
+  await expect(table.locator("thead tr").nth(1).locator("th")).toHaveCount(35);
   await monthPicker.click();
   await workspace.getByRole("button", { name: "Choose year" }).click();
   await workspace.getByRole("button", { name: "2025", exact: true }).click();
