@@ -71,6 +71,16 @@
 
 # Staff Attendance — implementation contract
 
+## 2026-11-30 — specific-staff leave marking and fixed catalogue
+
+- Specific-staff manual attendance choices are Present (present), Absent (absent), Half Day (half_day) and Leave (leave). Bulk defaults/actions remain Present or Absent only.
+- Selecting Leave opens a compact picker: Casual Leave, Sick/Medical Leave and Earned Leave first; See More reveals the remaining centrally maintained types. Full Day is selected by default; Half Day is optional.
+- A leave attendance write stores status=leave, the fixed leave_type_code and leave_duration_type (full_day or half_day). The monthly grid displays L for every leave type/duration; the actual type and duration remain available in record details and CSV.
+- The same read-only system catalogue is used by Daily Attendance and Leave Requests/Approval. School roles cannot create, rename, deactivate or delete leave types. The legacy staff.leave.manage_types grant is ignored at runtime and hidden from the school permission catalogue.
+- New attendance writes no longer accept Late. Historical late rows remain readable/filterable/exportable as legacy records; they are not offered as a new marking choice.
+- Attendance does not decide Paid/Unpaid treatment or calculate salary. Those rules belong to the separate future Payroll module. Approved leave requests remain separate from manual attendance marks; this batch does not silently create or overwrite attendance when a request is approved.
+- No schema migration or persistent school-data change is introduced.
+
 Status: Daily/monthly register, employee search/status filtering, atomic bulk marking, monthly CSV export, and permission-gated approved-leave/school-holiday calendar context are implemented. Automated backend and browser acceptance coverage exists; manual authenticated-school sign-off remains separate.
 
 ## Scope
@@ -79,12 +89,12 @@ Staff attendance is a separate school-admin workflow. It must not read from, wri
 
 - Daily register for active staff in the authenticated school.
 - One attendance record per staff principal per school-local calendar date.
-- Supported statuses: `present`, `absent`, `late`, `half_day`.
+- New write statuses: `present`, `absent`, `half_day`, `leave`. Historical `late` records remain readable and filterable but cannot be newly marked.
 - Optional remarks, maximum 500 characters.
 - Monthly register/summary is derived from the daily records; never store or guess totals.
 - Marking is allowed only for the current Asia/Kolkata school date. Historical changes require the dedicated past-correction permission.
 - Same-day changes require the same-day update permission.
-- No biometric, GPS, geofencing, device tracking, automatic punch-in, payroll deduction or leave integration in this phase.
+- Leave attendance stores a fixed leave-type code and full/half-day duration. It does not calculate paid/unpaid treatment, payroll deductions or salary. Approved Leave Request decisions remain informational to Attendance until a separately approved synchronization workflow is implemented.
 
 ## Data and tenant isolation
 
@@ -113,9 +123,9 @@ Every API operation must re-evaluate effective permissions on the server, includ
 
 - `GET /school/staff-attendance?date=YYYY-MM-DD&limit=50&offset=0`: active staff roster and that day's attendance state. Optional `search` matches name, employee code or designation across the school roster; optional `status` accepts `all`, `unmarked`, `present`, `absent`, `late` or `half_day`. Daily limit is 1–100 (default 50), offset is 0–1,000,000, and totals reflect the active filters.
 - `GET /school/staff-attendance/month?month=YYYY-MM&limit=50&offset=0`: month register with derived per-staff totals and daily entries; pagination is bounded to 1–100 (default 50).
-- `POST /school/staff-attendance`: create one daily record; duplicate staff/date returns conflict, never silently overwrites.
+- `POST /school/staff-attendance`: create one daily record. For `status='leave'`, `leave_type_code` and `leave_duration_type` are required; other statuses must not include leave fields. Duplicate staff/date returns conflict, never silently overwrites.
 - `POST /school/staff-attendance/bulk`: atomically create records for 1–1000 unique staff principals. Legacy homogeneous payloads remain supported; mixed payloads use per-employee `entries` with `staff_principal_id`, `status` and optional `remarks`. Invalid targets, duplicate attendance dates or audit failures roll back the entire batch.
-- `PATCH /school/staff-attendance/:recordID`: update status/remarks under same-day or historical permission.
+- `PATCH /school/staff-attendance/:recordID`: update status/remarks under same-day or historical permission. Leave updates require the fixed `leave_type_code` and `leave_duration_type`; changing away from Leave clears leave metadata.
 
 Every list is school-scoped and bounded to one date or one calendar month. Mutations and their audit events are one transaction. Do not return records for another school or disclose whether a cross-school staff principal exists.
 
