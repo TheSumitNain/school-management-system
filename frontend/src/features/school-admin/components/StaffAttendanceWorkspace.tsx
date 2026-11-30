@@ -103,7 +103,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const approvedLeaveContext = useQuery({
     queryKey: ["staff-leave-context", date],
     queryFn: ({ signal }) => getAllStaffLeaveRequests({ status: "approved", onDate: date }, signal),
-    enabled: canRead && canReadLeaveContext && view === "daily",
+    enabled: canRead && canReadLeaveContext && (view === "daily" || view === "monthly"),
     staleTime: 10_000,
   });
   const holidayContext = useQuery({
