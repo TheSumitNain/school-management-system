@@ -3951,7 +3951,9 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
   await expect(page.getByText("Attendance Teacher").first()).toBeVisible();
-  await expect(page.getByText("View daily entries (3)")).toBeVisible();
+  await expect(page.locator('[aria-label="2026-11-03: Present"]')).toBeVisible();
+  await expect(page.locator('[aria-label="2026-11-04: Legacy late"]')).toBeVisible();
+  await expect(page.locator('[aria-label="2026-11-05: Absent"]')).toBeVisible();
   await expect(page.getByText("Showing 1–50 of 101 staff")).toBeVisible();
   await page.getByRole("button", { name: "Next" }).last().click();
   await expect(page.getByText("Monthly Teacher 51")).toBeVisible();
