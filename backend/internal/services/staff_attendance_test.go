@@ -23,6 +23,9 @@ type fakeStaffAttendanceRepository struct {
     mixedCalls int
     lastMixedEntries []repository.StaffAttendanceBulkEntry
     lastStatus string
+    leaveMarkCalls int
+    lastLeaveDuration string
+    lastHalfDaySession *string
 }
 
 func (f *fakeStaffAttendanceRepository) ListDaily(context.Context, int64, int64, time.Time) ([]repository.StaffAttendanceRecord, error) {
@@ -47,6 +50,13 @@ func (f *fakeStaffAttendanceRepository) Mark(_ context.Context, _, _, _ int64, _
     f.lastStatus = status
     return &repository.StaffAttendanceRecord{Status: &status}, nil
 }
+func (f *fakeStaffAttendanceRepository) MarkLeave(_ context.Context, _, _, _ int64, _ time.Time, _, duration string, session *string, _ *string) (*repository.StaffAttendanceRecord, error) {
+    f.leaveMarkCalls++
+    f.lastLeaveDuration = duration
+    f.lastHalfDaySession = session
+    status := "leave"
+    return &repository.StaffAttendanceRecord{Status: &status}, nil
+}
 func (f *fakeStaffAttendanceRepository) MarkBulk(_ context.Context, _, _ int64, staffIDs []int64, _ time.Time, status string, _ *string) (int, error) {
     f.markCalls++
     f.lastStatus = status
@@ -60,6 +70,38 @@ func (f *fakeStaffAttendanceRepository) Update(_ context.Context, _, _, _ int64,
     f.lastStatus = status
     return &repository.StaffAttendanceRecord{Status: &status}, nil
 }
+
+func TestStaffAttendanceServiceRequiresHalfDaySessionForManualLeave(t *testing.T) {
+    fake := &fakeStaffAttendanceRepository{}
+    service := NewStaffAttendanceService(fake)
+    day := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
+    invalid := []struct{name string; duration string; session *string}{
+        {name:"missing session", duration:"half_day"},
+        {name:"invalid session", duration:"half_day", session: stringPointer("morning")},
+    }
+    for _, tc := range invalid {
+        t.Run(tc.name, func(t *testing.T) {
+            if _, err := service.MarkLeave(context.Background(), 1, 2, 3, day, "CL", tc.duration, tc.session, nil); !errors.Is(err, ErrInvalidStaffAttendance) {
+                t.Fatalf("error=%v want ErrInvalidStaffAttendance", err)
+            }
+        })
+    }
+    session := "first_half"
+    if _, err := service.MarkLeave(context.Background(), 1, 2, 3, day, "CL", "half_day", &session, nil); err != nil {
+        t.Fatalf("valid half-day leave: %v", err)
+    }
+    if fake.leaveMarkCalls != 1 || fake.lastLeaveDuration != "half_day" || fake.lastHalfDaySession == nil || *fake.lastHalfDaySession != "first_half" {
+        t.Fatalf("manual leave delegation calls=%d duration=%q session=%v", fake.leaveMarkCalls, fake.lastLeaveDuration, fake.lastHalfDaySession)
+    }
+    if _, err := service.MarkLeave(context.Background(), 1, 2, 3, day, "CL", "full_day", nil, nil); err != nil {
+        t.Fatalf("valid full-day leave: %v", err)
+    }
+    if fake.leaveMarkCalls != 2 || fake.lastHalfDaySession != nil {
+        t.Fatalf("full-day session should be cleared: calls=%d session=%v", fake.leaveMarkCalls, fake.lastHalfDaySession)
+    }
+}
+
+func stringPointer(value string) *string { return &value }
 
 func TestStaffAttendanceServiceRejectsInvalidInputBeforeRepository(t *testing.T) {
     fake := &fakeStaffAttendanceRepository{}
