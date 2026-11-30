@@ -167,15 +167,13 @@ func TestStaffReportsUsePoolBackedReadOnlySnapshotPostgresIntegration(t *testing
 	}
 
 	leaveRepo := NewStaffLeaveRepository(pool)
-	leaveType, err := leaveRepo.SaveType(ctx, actorID, schoolID, 0, StaffLeaveType{
-		Name: "Snapshot Leave " + suffix, IsPaid: true, RequiresApproval: true, IsActive: true,
-	})
-	if err != nil {
-		t.Fatalf("create leave type for pool-backed pagination: %v", err)
+	var leaveTypeID int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM staff_leave_types WHERE school_id=$1 AND system_code='CL' AND is_active=TRUE`, schoolID).Scan(&leaveTypeID); err != nil {
+		t.Fatalf("load canonical CL type for pool-backed pagination: %v", err)
 	}
 	leaveDate := today.AddDate(0, 0, 7).Format("2006-01-02")
 	if _, err := leaveRepo.CreateRequest(ctx, actorID, schoolID, StaffLeaveRequest{
-		StaffPrincipalID: staff.PrincipalID, LeaveTypeID: leaveType.ID,
+		StaffPrincipalID: staff.PrincipalID, LeaveTypeID: leaveTypeID,
 		StartDate: leaveDate, EndDate: leaveDate, DurationType: "full_day", Reason: "Snapshot pagination test",
 	}); err != nil {
 		t.Fatalf("create leave request for pool-backed pagination: %v", err)
