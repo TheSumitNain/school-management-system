@@ -4058,6 +4058,8 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Bulk Attendance Teacher")).toBeVisible();
   await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await expect.poll(() => leaveTypeRequests).toBeGreaterThan(0);
+  const dailyLeaveTypeRequestCount = leaveTypeRequests;
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
   await expect(page.getByText("Attendance Teacher").first()).toBeVisible();
   await expect(page.locator('[aria-label="2026-11-03: Present"]')).toBeVisible();
@@ -5984,5 +5986,5 @@ test("staff attendance monthly context uses the selected month boundaries", asyn
   expect(requested).toContain("attendance:2025-02");
   expect(requested).toContain("leave:2025-02-01:2025-02-28");
   expect(requested).toContain("holiday:2025-02-01:2025-02-28");
-  expect(leaveTypeRequests).toBe(0);
+  expect(leaveTypeRequests).toBe(dailyLeaveTypeRequestCount);
 });
