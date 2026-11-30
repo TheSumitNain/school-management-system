@@ -578,20 +578,34 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
        </div>}
       {validMonth && (canReadLeaveContext || canReadHolidayContext) && <section className="staff-attendance-calendar-note" aria-label="Monthly leave and holiday context">
         <strong>Calendar context · not included in attendance totals</strong>
-        {canReadLeaveContext && <div>
-          <h3>Approved leave</h3>
-          {approvedMonthLeave.isPending && <p role="status">Loading approved leave…</p>}
-          {approvedMonthLeave.isError && <p role="status">Approved leave context could not be loaded. Attendance totals remain unchanged.</p>}
-          {approvedMonthLeave.isSuccess && approvedMonthLeave.data.length === 0 && <p>No approved leave overlaps this month.</p>}
-          {approvedMonthLeave.data?.map(item => <p key={item.id}>{item.staff_name || "Staff"} · {item.leave_type_name || "Leave"} · {item.start_date}{item.end_date !== item.start_date ? ` → ${item.end_date}` : ""}</p>)}
-        </div>}
-        {canReadHolidayContext && <div>
-          <h3>School holidays</h3>
-          {monthHolidays.isPending && <p role="status">Loading school holidays…</p>}
-          {monthHolidays.isError && <p role="status">School holiday context could not be loaded.</p>}
-          {monthHolidays.isSuccess && monthHolidays.data.data.length === 0 && <p>No active school holidays in this month.</p>}
-          {monthHolidays.data?.data.map(item => <p key={item.id}>{item.holiday_date} · {item.name}</p>)}
-        </div>}
+        <div className="staff-attendance-calendar-context-grid">
+          {canReadLeaveContext && <div className="staff-attendance-calendar-context-group">
+            <h3>Approved leave</h3>
+            {approvedMonthLeave.isPending && <p className="staff-attendance-calendar-context-message" role="status">Loading approved leave…</p>}
+            {approvedMonthLeave.isError && <p className="staff-attendance-calendar-context-message" role="status">Approved leave context could not be loaded. Attendance totals remain unchanged.</p>}
+            {approvedMonthLeave.isSuccess && approvedMonthLeave.data.length === 0 && <p className="staff-attendance-calendar-context-message">No approved leave overlaps this month.</p>}
+            {approvedMonthLeave.isSuccess && approvedMonthLeave.data.length > 0 && <ul className="staff-attendance-calendar-context-list">
+              {approvedMonthLeave.data.map(item => <li key={item.id}>
+                <span>{item.staff_name || "Staff"}</span>
+                <span>{item.leave_type_name || "Leave"}</span>
+                <time dateTime={item.start_date}>{item.start_date}</time>
+                {item.end_date !== item.start_date && <span className="staff-attendance-calendar-context-date-range">→ {item.end_date}</span>}
+              </li>)}
+            </ul>}
+          </div>}
+          {canReadHolidayContext && <div className="staff-attendance-calendar-context-group">
+            <h3>School holidays</h3>
+            {monthHolidays.isPending && <p className="staff-attendance-calendar-context-message" role="status">Loading school holidays…</p>}
+            {monthHolidays.isError && <p className="staff-attendance-calendar-context-message" role="status">School holiday context could not be loaded.</p>}
+            {monthHolidays.isSuccess && monthHolidays.data.data.length === 0 && <p className="staff-attendance-calendar-context-message">No active school holidays in this month.</p>}
+            {monthHolidays.isSuccess && monthHolidays.data.data.length > 0 && <ul className="staff-attendance-calendar-context-list">
+              {monthHolidays.data.data.map(item => <li key={item.id}>
+                <time dateTime={item.holiday_date}>{item.holiday_date}</time>
+                <span>{item.name}</span>
+              </li>)}
+            </ul>}
+          </div>}
+        </div>
       </section>}
     </>}
     <Modal open={leaveTarget !== null} title="Mark staff leave" description={leaveTarget ? `Select the leave type and duration for ${leaveTarget.full_name} on ${date}.` : ""} onClose={() => setLeaveTarget(null)}>
