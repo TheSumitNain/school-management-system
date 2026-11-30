@@ -124,7 +124,7 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 		t.Fatalf("automatic attendance projection=(%s,%s,%s,%d), want (leave,CL,full_day,%d)",projectedStatus,projectedCode,projectedDuration,projectedRequestID,request.ID)
 	}
 
-	_, err := pool.Exec(ctx, `
+	_, err = pool.Exec(ctx, `
 		INSERT INTO staff_attendance_records
 			(school_id,staff_principal_id,attendance_date,status,leave_type_code,
 			 leave_duration_type,leave_request_id,marked_by_principal_id,updated_by_principal_id)
