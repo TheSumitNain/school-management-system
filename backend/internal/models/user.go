@@ -10,6 +10,8 @@ type StaffProfile struct {
     MobileNumber string
     Email string
     JoiningDate *time.Time
+    EmploymentEndDate *time.Time
+    EmploymentEndReason string
     EmploymentStatus string
 }
 
@@ -21,6 +23,8 @@ type User struct {
     MobileNumber string `json:"mobile_number"`
     Email string `json:"email"`
     JoiningDate *time.Time `json:"joining_date"`
+    EmploymentEndDate *time.Time `json:"employment_end_date"`
+    EmploymentEndReason string `json:"employment_end_reason"`
     EmploymentStatus string `json:"employment_status"`
     ProfileComplete bool `json:"profile_complete"`
     ProtectedSchoolAdmin bool `json:"protected_school_admin"`
