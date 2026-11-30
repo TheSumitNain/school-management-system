@@ -3682,6 +3682,8 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
   await expect(leaveTypeDropdown.getByRole("option", { name: /Sick \/ Medical Leave/ })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Earned Leave/ })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toHaveCount(0);
+  expect(await leaveTypeDropdown.evaluate(element => getComputedStyle(element).display)).toBe("flex");
+  expect(await leaveTypeDropdown.getByRole("option").first().evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(60);
   await page.getByRole("button", { name: "See more" }).click();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toBeVisible();
   // Scrolling over the dialog chrome must not move the modal or dismiss the dropdown.
