@@ -3682,6 +3682,16 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
   await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: "See more" }).click();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toBeVisible();
+  // Scrolling over the dialog chrome must not move the modal or dismiss the dropdown.
+  await dialog.locator(".app-modal-header").hover();
+  await page.mouse.wheel(0, 420);
+  await expect(leaveTypeDropdown).toBeVisible();
+  expect(await dialog.evaluate(element => element.scrollTop)).toBe(0);
+  // The options list owns its own scroll while the footer remains attached below it.
+  await leaveTypeDropdown.hover();
+  await page.mouse.wheel(0, 240);
+  expect(await leaveTypeDropdown.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await expect(dialog.getByRole("button", { name: "See less" })).toBeVisible();
   await dialog.getByRole("button", { name: "See less" }).click();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: "See more" }).click();
