@@ -89,6 +89,8 @@ EXECUTE FUNCTION public.seed_staff_leave_types_for_school_user();
 
 UPDATE public.permissions SET is_active=FALSE
  WHERE permission_key='staff.leave.manage_types';
+DELETE FROM public.role_permissions rp USING public.permissions p
+ WHERE rp.permission_id=p.id AND p.permission_key='staff.leave.manage_types';
 
 CREATE OR REPLACE FUNCTION public.grant_staff_leave_holiday_permissions()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public
