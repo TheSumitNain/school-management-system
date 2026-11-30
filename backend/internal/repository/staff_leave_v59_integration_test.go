@@ -105,7 +105,7 @@ func TestStaffLeaveCatalogueIsSystemManagedAndSharedPostgresIntegration(t *testi
     }
 
     // Old school-level edits must not change the system catalogue presented to users.
-    if _, err := pool.Exec(ctx, `UPDATE staff_leave_types SET name='Legacy Renamed Leave',is_active=FALSE WHERE school_id=$1 AND system_code='CL'`, schoolID); err != nil {
+    if _, err := pool.Exec(ctx, `UPDATE staff_leave_types SET name='Legacy Renamed Leave',is_active=FALSE,updated_by_principal_id=$2,updated_at=NOW() WHERE school_id=$1 AND system_code='CL'`, schoolID, principalID); err != nil {
         t.Fatalf("simulate legacy leave-type edit: %v", err)
     }
     types, err = leaveRepo.ListTypes(ctx, principalID, schoolID)
