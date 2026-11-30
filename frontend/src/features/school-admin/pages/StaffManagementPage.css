@@ -599,3 +599,6 @@
 
 .staff-attendance-status-pill.status-leave{border-color:var(--color-info);color:var(--color-info)}
 .staff-attendance-monthly-status.status-leave{border-color:var(--color-info);background:color-mix(in srgb,var(--color-info) 10%,var(--color-surface));color:var(--color-info)}
+
+/* Keep secondary attendance hints at one consistent compact size. */
+.staff-attendance-compact-hint{font-size:9px;font-weight:400;color:var(--color-text-muted)}
