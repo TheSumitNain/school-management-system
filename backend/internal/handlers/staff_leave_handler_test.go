@@ -115,12 +115,32 @@ func (nilStaffLeaveWriteResultService) SaveType(context.Context,int64,int64,int6
 func (nilStaffLeaveWriteResultService) CreateRequest(context.Context,int64,int64,repository.StaffLeaveRequest)(*repository.StaffLeaveRequest,error){return nil,nil}
 func (nilStaffLeaveWriteResultService) SaveHoliday(context.Context,int64,int64,int64,repository.SchoolHoliday)(*repository.SchoolHoliday,error){return nil,nil}
 
+func TestStaffLeaveHandlerBlocksSchoolLeaveTypeMutations(t *testing.T) {
+    gin.SetMode(gin.TestMode)
+    handler := NewStaffLeaveHandler(nilStaffLeaveWriteResultService{})
+    router := gin.New()
+    router.POST("/staff/types", func(c *gin.Context) {
+        c.Set(middleware.ContextPrincipalIDKey, int64(100))
+        c.Set(middleware.ContextSchoolIDKey, int64(10))
+        c.Next()
+    }, handler.SaveType)
+    recorder := httptest.NewRecorder()
+    request := httptest.NewRequest(http.MethodPost, "/staff/types", strings.NewReader(`{"name":"Custom Leave"}`))
+    request.Header.Set("Content-Type", "application/json")
+    router.ServeHTTP(recorder, request)
+    if recorder.Code != http.StatusForbidden {
+        t.Fatalf("school leave catalogue mutation must be forbidden: status=%d body=%s", recorder.Code, recorder.Body.String())
+    }
+    if !strings.Contains(recorder.Body.String(), "maintained by the system") {
+        t.Fatalf("unexpected fixed-catalogue response: %s", recorder.Body.String())
+    }
+}
+
 func TestStaffLeaveHandlersRejectNilSuccessfulWriteResults(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	h:=NewStaffLeaveHandler(nilStaffLeaveWriteResultService{})
 	auth:=func(c *gin.Context){c.Set(middleware.ContextPrincipalIDKey,int64(100));c.Set(middleware.ContextSchoolIDKey,int64(10));c.Next()}
 	tests:=[]struct{name,method,path,body string; handler func(*StaffLeaveHandler,*gin.Context)}{
-		{"save leave type",http.MethodPost,"/staff/types",`{}`,(*StaffLeaveHandler).SaveType},
 		{"create leave request",http.MethodPost,"/staff/requests",`{}`,(*StaffLeaveHandler).CreateRequest},
 		{"save holiday",http.MethodPost,"/staff/holidays",`{}`,(*StaffLeaveHandler).SaveHoliday},
 	}
