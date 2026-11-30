@@ -167,3 +167,19 @@ The next backend implementation batch is committed on `work`:
 - The service-level tests cover required/valid/invalid half-day session handling. The V76 PostgreSQL integration test now exercises a manual half-day Leave, checks the approved canonical request and linked Attendance metadata, and checks duplicate manual leave rejection.
 
 **Not yet complete:** this is a backend implementation checkpoint, not a verified release. Historical `UpdateLeave` and conversion from linked Leave to P/A/HD still need canonical request/projection synchronization. Frontend payload and display wiring, audit-failure rollback integration, full local backend tests, frontend typecheck/build, Playwright and authenticated acceptance are also pending. Do not enforce non-null `leave_request_id` until every write/correction path has been migrated and legacy rows reconciled.
+
+
+### Implementation checkpoint — canonical manual Leave and correction synchronization
+
+The current `work` branch now contains the next backend and frontend implementation batch:
+
+- Daily Attendance manual Leave creates an approved canonical `staff_leave_requests` record and its linked `L` attendance projection in one transaction. Both writes and both audit events roll back together on failure.
+- Half-day Leave requires an explicit `first_half` or `second_half` session through the handler/service/repository path. The Attendance workspace sends the session and displays it in the daily/monthly detail and CSV output. Full-day Leave clears the session.
+- Editing a one-day linked Leave updates the same canonical request and attendance projection atomically. Converting a one-day linked Leave to P/A/HD cancels the canonical request and detaches the attendance row in the same transaction, with audit events.
+- A single-day Attendance correction is deliberately rejected for a multi-day approved request. The request and every daily projection remain unchanged; the user must correct/cancel the full request in Leave management. This avoids silently splitting an approved multi-day request.
+- V79 widens the session column to fit `second_half`; V80 permits future-dated Attendance rows only when they are valid projections of an approved canonical Leave request. Ordinary attendance writes remain restricted to today/past.
+- Integration coverage now includes manual half-day canonical creation, linked one-day corrections, conversion to non-leave attendance, duplicate conflict, audit-failure rollback, and protection against partial multi-day corrections.
+
+**Verification status:** implementation and regression tests are present on `work` through commit `e9eb3097a94fcdeccda1f340f7418ccf5845e8d2`. The latest commit fixes PostgreSQL audit-failure test trigger setup. This checkpoint has not yet been freshly verified by the user on their local database after these commits. Run the targeted V76 PostgreSQL integration tests, full backend tests and vet, then frontend typecheck/build and the relevant Playwright suites. Do not mark the Attendance/Leave page complete until those results and authenticated acceptance are clean.
+
+**Still intentionally pending:** enforcing a non-null `leave_request_id` for every newly written Leave attendance row (after checking all legacy writers and reconciling historical unlinked rows), a full multi-day request correction/cancellation UI, and the earlier four Daily Attendance Playwright failures (monthly detail count, responsive overflow assertion, and the two custom date-picker test interactions). Do not silently bypass those failures or weaken their assertions without inspecting the UI behavior.
