@@ -229,7 +229,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const leaveTypesQuery = useQuery({
     queryKey: ["staff-leave-types", "attendance"],
     queryFn: ({ signal }) => getStaffLeaveTypes(signal),
-    enabled: canRead && (view === "daily" || view === "monthly"),
+    enabled: canRead && view === "daily",
     staleTime: 60_000,
   });
   const activeLeaveTypes = (leaveTypesQuery.data?.data ?? []).filter(item => item.is_active && Boolean(item.code)).map(item => ({ code: item.code ?? "", name: item.name }));
@@ -249,6 +249,12 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     setExportingMonthly(true);
     try {
     const allMonthlyRows = await getAllMonthlyStaffAttendance(month);
+    let exportLeaveTypes = activeLeaveTypes;
+    if (!leaveTypesQuery.isSuccess) {
+      const leaveTypesResult = await leaveTypesQuery.refetch();
+      if (leaveTypesResult.isError || !leaveTypesResult.data) throw new Error("Leave types could not be loaded for the monthly export.");
+      exportLeaveTypes = (leaveTypesResult.data.data ?? []).filter(item => item.is_active && Boolean(item.code)).map(item => ({ code: item.code ?? "", name: item.name }));
+    }
     const rows: Array<Array<string | number | null | undefined>> = [[
       "Record type", "Staff name", "Employee code", "Designation",
       "Present days", "Absent days", "Legacy late days", "Half days", "Leave days", "Recorded days",
@@ -267,8 +273,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
         rows.push([
           "Attendance entry", item.full_name, item.employee_code, item.designation,
           "", "", "", "", "", record.date,
-          record.status === "leave" ? `Leave · ${activeLeaveTypes.find(type => type.code === record.leave_type_code)?.name ?? record.leave_type_code ?? "Leave"} · ${record.leave_duration_type === "half_day" ? `Half day · ${record.half_day_session === "second_half" ? "Second half" : "First half"}` : "Full day"}` : statuses.find(status => status.value === record.status)?.label ?? record.status,
-          record.status === "leave" ? activeLeaveTypes.find(type => type.code === record.leave_type_code)?.name ?? record.leave_type_code ?? "" : "", "", "", "", "",
+          record.status === "leave" ? `Leave · ${exportLeaveTypes.find(type => type.code === record.leave_type_code)?.name ?? record.leave_type_code ?? "Leave"} · ${record.leave_duration_type === "half_day" ? `Half day · ${record.half_day_session === "second_half" ? "Second half" : "First half"}` : "Full day"}` : statuses.find(status => status.value === record.status)?.label ?? record.status,
+          record.status === "leave" ? exportLeaveTypes.find(type => type.code === record.leave_type_code)?.name ?? record.leave_type_code ?? "" : "", "", "", "", "",
           record.status === "leave" ? record.leave_duration_type ?? "full_day" : "",
           record.status === "leave" && record.leave_duration_type === "half_day" ? record.half_day_session ?? "" : "",
           record.status === "leave" ? record.leave_request_id ?? "" : "",
