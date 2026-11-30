@@ -53,16 +53,30 @@ func TestStaffLeaveCatalogueIsSystemManagedAndSharedPostgresIntegration(t *testi
     if _, err := pool.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$1)`, principalID, adminRoleID); err != nil {
         t.Fatalf("assign School Admin role to test principal: %v", err)
     }
+    // Simulate an attendance-only custom role: the fixed catalogue must remain
+    // readable without exposing the separate Leave Requests permission.
+    if _, err := pool.Exec(ctx, `DELETE FROM role_permissions rp USING permissions p WHERE rp.role_id=$1 AND rp.permission_id=p.id AND p.permission_key='staff.leave.read'`, adminRoleID); err != nil {
+        t.Fatalf("remove leave-request read permission for attendance-only scenario: %v", err)
+    }
     principal := &models.AuthPrincipal{ID: principalID, Type: "staff", SchoolID: schoolID}
 
     effective, err := loadEffectivePermissions(ctx, pool, principal)
     if err != nil {
         t.Fatalf("load effective permissions: %v", err)
     }
+    hasAttendanceRead, hasLeaveRead := false, false
     for _, permission := range effective {
-        if permission == "staff.leave.manage_types" {
+        switch permission {
+        case "staff.attendance.read":
+            hasAttendanceRead = true
+        case "staff.leave.read":
+            hasLeaveRead = true
+        case "staff.leave.manage_types":
             t.Fatal("school principal must not receive the legacy leave-type mutation permission")
         }
+    }
+    if !hasAttendanceRead || hasLeaveRead {
+        t.Fatalf("attendance-only principal permissions: attendance.read=%v leave.read=%v", hasAttendanceRead, hasLeaveRead)
     }
 
     schoolPermissions, err := NewRoleRepository(pool).ListSchoolPermissions(ctx)
