@@ -5861,10 +5861,11 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   await legendButton.click();
   const legend = workspace.getByLabel("Attendance status legend");
   await expect(legend).toBeVisible();
-  for (const label of ["Present", "Absent", "Leave", "Half day", "Legacy late", "Exceptional attendance", "School holiday", "Sunday", "Not recorded"]) {
+  for (const label of ["Present", "Absent", "Leave", "Half day", "Exceptional attendance", "School holiday", "Sunday", "Not recorded"]) {
     await expect(legend).toContainText(label);
   }
   await expect(legend).toContainText("Percentages are calculated from recorded attendance days");
+  await expect(legend).not.toContainText("Legacy late");
   await expect(legendDisclosure).toHaveAttribute("open", "");
 
   await page.locator("body").click({ position: { x: 8, y: 8 } });
