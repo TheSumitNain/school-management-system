@@ -70,7 +70,7 @@ The Staff workspace uses a broad entry gate from the shell, then chooses an init
 | Staff Directory | `users.read`. | Main employee list and profile entry point. |
 | Academic Assignments | `teacher_assignments.read` OR `class_incharge_assignments.read`. | Separate subject and class-in-charge permissions are used within the assignment panel/API. |
 | Attendance | `staff.attendance.read` (verify exact JSX and mutation gates in the next audit pass). | Do not infer write access from read access. |
-| Leave | Leave/holiday read/manage permission family; exact per-tab predicate to be captured in the next audit pass. | Requests, approvals, leave types and holidays have separate action scopes. |
+| Leave | Leave request/approval and holiday permissions are separately gated; leave-type catalogue is read-only and centrally maintained. | Requests, decisions and holidays have separate action scopes. Schools cannot create, rename, deactivate or delete leave types. |
 | Substitutions | `staff.substitutions.read` OR (`users.read` AND `staff.substitutions.manage`). | Exact actions still require backend authorization. |
 | Reports | `users.read` for the staff report; additional operational reports can be exposed by their own read permissions. | Report fields/export must remain privacy-allowlisted. |
 | Workload Report | Initial-tab fallback can use `timetable.read`; exact tab gate needs explicit verification. | School-wide vs own workload depends on role and scope. |
@@ -207,7 +207,7 @@ Work only on `work`; never merge or push to `main` as part of this workflow. Do 
 The migration chain seeds an exact 51-permission school-scoped School Admin base bundle. Later staff-module migrations add another 12 permissions to the School Admin system role for existing and newly created schools:
 
 - V58 staff attendance: `staff.attendance.read`, `staff.attendance.mark`, `staff.attendance.update_same_day`, `staff.attendance.correct_past` (4).
-- V59 leave/holidays: `staff.leave.read`, `staff.leave.manage_types`, `staff.leave.manage_requests`, `staff.leave.decide`, `staff.holidays.read`, `staff.holidays.manage` (6).
+- V59 created the leave/holiday permission keys. `staff.leave.manage_types` is now suppressed from effective permissions and the school permission catalogue; leave types are centrally maintained. Active school-facing permissions are `staff.leave.read`, `staff.leave.manage_requests`, `staff.leave.decide`, `staff.holidays.read`, `staff.holidays.manage` (5).
 - V60 substitutions: `staff.substitutions.read`, `staff.substitutions.manage` (2).
 
 Therefore the currently approved School Admin system bundle is 63 permission keys (51 + 4 + 6 + 2), assuming the complete migration chain has been applied. V58/V59/V60 explicitly backfill existing schools through temporary-table trigger invocations; this is not limited to future schools.
