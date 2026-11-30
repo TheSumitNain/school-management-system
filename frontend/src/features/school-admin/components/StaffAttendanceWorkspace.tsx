@@ -468,7 +468,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
                   ? `Exceptional attendance · ${calendarLabel}`
                   : calendarLabel || (record ? statuses.find(status => status.value === record.status)?.label ?? record.status : "Not recorded");
               const shortStatus = record?.status === "leave" ? "L" : isExceptionalPresent ? "E" : holidayName ? "H" : isSunday && !record ? "S" : record ? ({ present: "P", absent: "A", late: "LT", half_day: "HD", leave: "L" } as const)[record.status] : "—";
-              const statusClass = isExceptionalPresent ? "is-exceptional" : holidayName ? "is-holiday" : isSunday && !record ? "is-sunday" : record ? `status-${record.status}` : "is-unmarked";
+              const statusClass = record?.status === "leave" ? "status-leave" : isExceptionalPresent ? "is-exceptional" : holidayName ? "is-holiday" : isSunday && !record ? "is-sunday" : record ? `status-${record.status}` : "is-unmarked";
               return <td key={day} className="staff-attendance-monthly-day-cell"><span className={`staff-attendance-monthly-status ${statusClass}`} title={`${dateValue}: ${statusLabel}`} aria-label={`${dateValue}: ${statusLabel}`}>{shortStatus}</span></td>;
             })}
             <td className="staff-attendance-monthly-total-cell"><strong>{regularPresentDays}</strong><small>{percent(regularPresentDays)}</small></td>
