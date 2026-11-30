@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 test("monthly staff report downloads attendance, approved leave and holidays as separate CSV rows", async ({ page }) => {
   const permissions = ["users.read", "staff.attendance.read", "staff.leave.read", "staff.holidays.read"];
   let omitAttendancePaginationForExport = false;
+  let requestedMonth = "";
 
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -43,6 +44,7 @@ test("monthly staff report downloads attendance, approved leave and holidays as 
     }
     if (path === "/school/staff-attendance/month" && request.method() === "GET") {
       const month = url.searchParams.get("month") ?? "2026-11";
+      requestedMonth = month;
       const limit = Number(url.searchParams.get("limit") ?? 50);
       const offset = Number(url.searchParams.get("offset") ?? 0);
       const allRows = Array.from({ length: 101 }, (_, index) => ({
@@ -92,7 +94,8 @@ test("monthly staff report downloads attendance, approved leave and holidays as 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
 
-  const month = await page.getByLabel("Attendance month").inputValue();
+  await expect.poll(() => requestedMonth).toMatch(/^\\d{4}-(0[1-9]|1[0-2])$/);
+  const month = requestedMonth;
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download complete monthly report" }).click();
   const download = await downloadPromise;
