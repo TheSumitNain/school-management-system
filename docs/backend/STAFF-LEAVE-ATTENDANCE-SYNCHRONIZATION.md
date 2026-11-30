@@ -153,3 +153,17 @@ The next backend batch is now committed on `work`:
 - The V76 PostgreSQL integration test now verifies that approval itself creates the linked Attendance projection; it no longer manually inserts the expected row.
 
 **Verification status:** on commit `461ce0164b8ab7d182f3cf99f80201ed89eec0c4`, the targeted PostgreSQL integration tests passed, `go test ./...` passed, and `go vet ./...` passed locally. The integration test verifies approval-generated linked Attendance projection. Manual Attendance leave entry still needs a canonical approved request, and half-day manual entry must capture first/second-half session before that path can be safely wired.
+
+
+### Implementation checkpoint — direct Daily Attendance leave now creates canonical records
+
+The next backend implementation batch is committed on `work`:
+
+- Direct Daily Attendance Leave marking now creates an already-approved canonical `staff_leave_requests` row and its linked `staff_attendance_records` projection inside one transaction.
+- It resolves the school compatibility type and stable global catalogue ID, checks active catalogue status, serializes against leave-request creation with the per-school/staff advisory lock, and rejects overlap with pending or approved leave requests.
+- The attendance row references the canonical request through `leave_request_id`; the database trigger validates the approved request, school/staff, date, type and duration.
+- Both the canonical manual leave and attendance projection write audit events in the same transaction. An attendance insert or either audit failure rolls the whole operation back.
+- Half-day manual Leave now requires `half_day_session=first_half|second_half`. Full-day requests clear the session. The session and canonical request ID are included in Daily Attendance records and Monthly Summary detail JSON.
+- The service-level tests cover required/valid/invalid half-day session handling. The V76 PostgreSQL integration test now exercises a manual half-day Leave, checks the approved canonical request and linked Attendance metadata, and checks duplicate manual leave rejection.
+
+**Not yet complete:** this is a backend implementation checkpoint, not a verified release. Historical `UpdateLeave` and conversion from linked Leave to P/A/HD still need canonical request/projection synchronization. Frontend payload and display wiring, audit-failure rollback integration, full local backend tests, frontend typecheck/build, Playwright and authenticated acceptance are also pending. Do not enforce non-null `leave_request_id` until every write/correction path has been migrated and legacy rows reconciled.
