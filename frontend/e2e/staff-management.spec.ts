@@ -3664,6 +3664,10 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Present for Leave Attendance Teacher" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Absent for Leave Attendance Teacher" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Half day for Leave Attendance Teacher" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Late for Leave Attendance Teacher" })).toHaveCount(0);
   await page.getByRole("button", { name: "Leave for Leave Attendance Teacher" }).click();
   const dialog = page.getByRole("dialog", { name: "Mark staff leave" });
   await expect(dialog.getByRole("button", { name: "Casual Leave" })).toBeVisible();
