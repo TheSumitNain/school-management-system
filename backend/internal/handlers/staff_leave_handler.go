@@ -47,7 +47,10 @@ func(h *StaffLeaveHandler) fail(c *gin.Context,e error){
 	}
 }
 func(h *StaffLeaveHandler) ListTypes(c *gin.Context){a,s,ok:=h.actor(c);if !ok{return};v,e:=h.service.ListTypes(c,a,s);if e!=nil{h.fail(c,e);return};if v==nil{v=[]repository.StaffLeaveType{}};c.JSON(200,gin.H{"status":"success","data":v})}
-func(h *StaffLeaveHandler) SaveType(c *gin.Context){a,s,ok:=h.actor(c);if !ok{return};id:=int64(0);if c.Param("typeID")!=""{v,e:=strconv.ParseInt(c.Param("typeID"),10,64);if e!=nil||v<=0{c.JSON(400,gin.H{"status":"error","message":"Invalid leave type ID"});return};id=v};var x repository.StaffLeaveType;if c.ShouldBindJSON(&x)!=nil{c.JSON(400,gin.H{"status":"error","message":"Invalid leave type payload"});return};v,e:=h.service.SaveType(c,a,s,id,x);if e!=nil{h.fail(c,e);return};if v==nil{c.JSON(http.StatusInternalServerError,gin.H{"status":"error","message":"Unable to save staff leave type"});return};c.JSON(200,gin.H{"status":"success","data":v})}
+func(h *StaffLeaveHandler) SaveType(c *gin.Context) {
+    if _, _, ok := h.actor(c); !ok { return }
+    c.JSON(http.StatusForbidden, gin.H{"status":"error","message":"Leave types are maintained by the system and cannot be changed by schools"})
+}
 func parseStaffPage(c *gin.Context)(int,int,bool){
 	page,size:=1,50
 	if raw:=strings.TrimSpace(c.Query("page"));raw!=""{v,e:=strconv.Atoi(raw);if e!=nil||v<1{c.JSON(400,gin.H{"status":"error","message":"Invalid page"});return 0,0,false};page=v}
