@@ -65,7 +65,14 @@ func cleanOptional(v *string,max int)(*string,error){
 }
 func(r *StaffLeaveRepository) ListTypes(ctx context.Context,actor,school int64)([]StaffLeaveType,error){
  if r==nil||r.db==nil{return nil,ErrInvalidStaffLeave}
- if authorizeGuardian(ctx,r.db,actor,school,"staff.leave.read")!=nil{return nil,ErrStaffLeaveAccessDenied}
+ if err := authorizeGuardian(ctx,r.db,actor,school,"staff.leave.read"); err != nil {
+  if !errors.Is(err, ErrGuardianAccessDenied) {
+   return nil, err
+  }
+  if attendanceErr := authorizeGuardian(ctx,r.db,actor,school,"staff.attendance.read"); attendanceErr != nil {
+   return nil, ErrStaffLeaveAccessDenied
+  }
+ }
  rows,e:=r.db.Query(ctx,`SELECT id,system_code,
  CASE system_code
   WHEN 'CL' THEN 'Casual Leave'
