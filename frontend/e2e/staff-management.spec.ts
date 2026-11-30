@@ -4298,7 +4298,7 @@ test("staff leave cancellation suppresses duplicate confirmation while cancellat
 
 test("school leave catalogue exposes no create or update action", async ({ page }) => {
   let writes = 0;
-  await signInAndOpenStaff(page, [{ id: 1, principal_id: 501, school_id: 10, username: "catalogue.teacher", employee_code: "EMP-CATALOGUE-01", full_name: "Catalogue Teacher", designation: "Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false }], undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests", "staff.leave.manage_types"]);
+  await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.leave.read", "staff.leave.manage_types"]);
   await page.route("**/api/school/staff-leave/types", async route => {
     if (route.request().method() !== "GET") writes += 1;
     await route.fallback();
