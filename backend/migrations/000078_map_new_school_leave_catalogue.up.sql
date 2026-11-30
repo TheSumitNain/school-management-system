@@ -3,7 +3,10 @@
 -- V76 added global IDs but only backfilled rows that already existed. This
 -- post-seed trigger maps those rows for schools created after V76.
 UPDATE public.staff_leave_types school_type
-   SET system_leave_type_id = global_type.id
+   SET system_leave_type_id = global_type.id,
+       name = global_type.name,
+       is_active = global_type.is_active,
+       requires_approval = TRUE
   FROM public.system_staff_leave_types global_type
  WHERE school_type.system_code = global_type.code
    AND school_type.system_leave_type_id IS NULL;
@@ -13,7 +16,10 @@ RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pub
 AS $v78_map_staff_leave_types$
 BEGIN
     UPDATE public.staff_leave_types school_type
-       SET system_leave_type_id = global_type.id
+       SET system_leave_type_id = global_type.id,
+           name = global_type.name,
+           is_active = global_type.is_active,
+           requires_approval = TRUE
       FROM public.system_staff_leave_types global_type
      WHERE school_type.school_id = NEW.school_id
        AND school_type.system_code = global_type.code
