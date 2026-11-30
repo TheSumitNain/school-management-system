@@ -3671,7 +3671,7 @@ test("selecting a Sunday attendance date requires exceptional attendance confirm
   }
   await retryCalendar.getByRole("button", { name: sundayLabel, exact: true }).click();
   await page.getByRole("dialog", { name: "Confirm exceptional attendance date" }).getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByLabel("Staff attendance date")).toContainText(sundayValue);
+  await expect(page.getByLabel("Staff attendance date")).toContainText(sunday.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }));
 });
 
 test("staff attendance leave popup defaults to full day, expands the fixed list, and saves the selected code", async ({ page }) => {
