@@ -21,6 +21,7 @@ var (
     ErrInvalidStaffAttendance = errors.New("invalid staff attendance data")
     ErrStaffAttendanceFutureDate = errors.New("staff attendance date is in the future")
     ErrStaffAttendanceRemarkTooLong = errors.New("staff attendance remark exceeds 500 characters")
+    ErrStaffAttendanceLinkedLeaveRange = errors.New("attendance row belongs to a multi-day leave request")
 )
 
 type StaffAttendanceRecord struct {
@@ -393,45 +394,53 @@ func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, scho
     if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit manual staff leave attendance: %w", err) }
     return r.get(ctx,schoolID,id)
 }
-func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, schoolID, recordID int64, leaveCode, duration string, remarks *string) (*StaffAttendanceRecord, error) {
+func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, schoolID, recordID int64, leaveCode, duration string, halfDaySession *string, remarks *string) (*StaffAttendanceRecord, error) {
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || recordID <= 0 ||
         !validStaffLeaveTypeCode(leaveCode) || (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
-    if remarks != nil {
-        value := strings.TrimSpace(*remarks)
-        if len([]rune(value)) > 500 { return nil, ErrStaffAttendanceRemarkTooLong }
-        if value == "" { remarks = nil } else { remarks = &value }
-    }
-    tx, err := r.db.Begin(ctx)
-    if err != nil { return nil, fmt.Errorf("begin staff leave attendance update: %w", err) }
-    defer func() { _ = tx.Rollback(ctx) }()
-    sameDayErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.update_same_day")
-    pastErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.correct_past")
-    if sameDayErr != nil && !errors.Is(sameDayErr, ErrGuardianAccessDenied) { return nil, sameDayErr }
-    if pastErr != nil && !errors.Is(pastErr, ErrGuardianAccessDenied) { return nil, pastErr }
-    canSame, canPast := sameDayErr == nil, pastErr == nil
-    if !canSame && !canPast { return nil, ErrStaffAttendanceAccessDenied }
-    if err := ensureStaffLeaveTypeForSchool(ctx, tx, schoolID, leaveCode); err != nil { return nil, err }
+    if duration == "half_day" { if halfDaySession == nil || (*halfDaySession != "first_half" && *halfDaySession != "second_half") { return nil, ErrInvalidStaffAttendance } } else { halfDaySession = nil }
+    if remarks != nil { value:=strings.TrimSpace(*remarks); if len([]rune(value))>500{return nil,ErrStaffAttendanceRemarkTooLong};if value==""{remarks=nil}else{remarks=&value} }
+    tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin staff leave attendance correction: %w",err)}
+    defer func(){_=tx.Rollback(ctx)}()
+    sameDayErr:=authorizeGuardian(ctx,tx,actorID,schoolID,"staff.attendance.update_same_day")
+    pastErr:=authorizeGuardian(ctx,tx,actorID,schoolID,"staff.attendance.correct_past")
+    if sameDayErr!=nil&&!errors.Is(sameDayErr,ErrGuardianAccessDenied){return nil,sameDayErr}
+    if pastErr!=nil&&!errors.Is(pastErr,ErrGuardianAccessDenied){return nil,pastErr}
+    canSame,canPast:=sameDayErr==nil,pastErr==nil
+    if !canSame&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
+    if err:=ensureStaffLeaveTypeForSchool(ctx,tx,schoolID,leaveCode);err!=nil{return nil,err}
     var day time.Time
-    var staffID int64
-    if err := tx.QueryRow(ctx, `SELECT staff_principal_id,attendance_date FROM staff_attendance_records WHERE id=$1 AND school_id=$2 FOR UPDATE`, recordID, schoolID).Scan(&staffID,&day); err != nil {
-        if errors.Is(err, pgx.ErrNoRows) && canSame && canPast { return nil, ErrStaffAttendanceNotFound }
-        if errors.Is(err, pgx.ErrNoRows) { return nil, ErrStaffAttendanceAccessDenied }
-        return nil, err
+    var staffID,leaveRequestID int64
+    if err:=tx.QueryRow(ctx,`SELECT staff_principal_id,attendance_date,COALESCE(leave_request_id,0) FROM staff_attendance_records WHERE id=$1 AND school_id=$2 FOR UPDATE`,recordID,schoolID).Scan(&staffID,&day,&leaveRequestID);err!=nil{
+        if errors.Is(err,pgx.ErrNoRows)&&canSame&&canPast{return nil,ErrStaffAttendanceNotFound}
+        if errors.Is(err,pgx.ErrNoRows){return nil,ErrStaffAttendanceAccessDenied};return nil,err
     }
-    if day.Format("2006-01-02") < schooltime.TodayDate() && !canPast { return nil, ErrStaffAttendanceAccessDenied }
-    if day.Format("2006-01-02") >= schooltime.TodayDate() && !canSame { return nil, ErrStaffAttendanceAccessDenied }
-    if _, err := tx.Exec(ctx, `UPDATE staff_attendance_records SET status='leave',leave_type_code=$3,leave_duration_type=$4,remarks=$5,updated_by_principal_id=$6,updated_at=NOW() WHERE id=$1 AND school_id=$2`, recordID,schoolID,leaveCode,duration,remarks,actorID); err != nil { return nil, staffAttendanceWriteError(err) }
-    if _, err := tx.Exec(ctx, `
-        INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
-        VALUES($1,$2,'school.staff_attendance.leave_updated','staff_attendance_record',$3,'success',
-          jsonb_build_object('staff_principal_id',$4::bigint,'attendance_date',$5::date,'status','leave','leave_type_code',$6::text,'leave_duration_type',$7::text))
-    `,actorID,schoolID,fmt.Sprint(recordID),staffID,day.Format("2006-01-02"),leaveCode,duration); err != nil {
-        return nil, fmt.Errorf("audit staff leave attendance update: %w", err)
+    dayText:=day.Format("2006-01-02")
+    if dayText<schooltime.TodayDate()&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
+    if dayText>=schooltime.TodayDate()&&!canSame{return nil,ErrStaffAttendanceAccessDenied}
+    if _,err:=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`,schoolID,staffID);err!=nil{return nil,fmt.Errorf("lock staff leave timeline for correction: %w",err)}
+    var leaveTypeID,systemLeaveTypeID int64
+    if err:=tx.QueryRow(ctx,`SELECT school_type.id,global_type.id FROM staff_leave_types school_type JOIN system_staff_leave_types global_type ON global_type.id=school_type.system_leave_type_id WHERE school_type.school_id=$1 AND global_type.code=$2 AND global_type.is_active=TRUE`,schoolID,leaveCode).Scan(&leaveTypeID,&systemLeaveTypeID);err!=nil{return nil,staffAttendanceWriteError(err)}
+    if leaveRequestID!=0 {
+        var requestStart,requestEnd time.Time
+        var requestStatus string
+        if err:=tx.QueryRow(ctx,`SELECT start_date,end_date,status FROM staff_leave_requests WHERE id=$1 AND school_id=$2 AND staff_principal_id=$3 FOR UPDATE`,leaveRequestID,schoolID,staffID).Scan(&requestStart,&requestEnd,&requestStatus);err!=nil{return nil,staffAttendanceWriteError(err)}
+        if requestStatus!="approved"||requestStart.Format("2006-01-02")!=dayText||requestEnd.Format("2006-01-02")!=dayText{return nil,ErrStaffAttendanceLinkedLeaveRange}
+        tag,err:=tx.Exec(ctx,`UPDATE staff_leave_requests SET leave_type_id=$3,system_leave_type_id=$4,duration_type=$5,half_day_session=$6,reason=COALESCE($7,reason),updated_at=NOW() WHERE id=$1 AND school_id=$2 AND status='approved'`,leaveRequestID,schoolID,leaveTypeID,systemLeaveTypeID,duration,halfDaySession,remarks)
+        if err!=nil{return nil,leaveWriteError(err)};if tag.RowsAffected()!=1{return nil,ErrStaffAttendanceNotFound}
+    } else {
+        var overlap bool
+        if err:=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM staff_leave_requests WHERE school_id=$1 AND staff_principal_id=$2 AND status IN ('pending','approved') AND daterange(start_date,end_date,'[]') && daterange($3::date,$3::date,'[]'))`,schoolID,staffID,dayText).Scan(&overlap);err!=nil{return nil,err}
+        if overlap{return nil,ErrStaffAttendanceConflict}
+        reason:="Manually entered in Daily Attendance";if remarks!=nil{reason=*remarks}
+        if err:=tx.QueryRow(ctx,`INSERT INTO staff_leave_requests(school_id,staff_principal_id,leave_type_id,system_leave_type_id,start_date,end_date,duration_type,half_day_session,reason,status,decided_by_principal_id,decided_at,created_by_principal_id) VALUES($1,$2,$3,$4,$5::date,$5::date,$6,$7,$8,'approved',$9,NOW(),$9) RETURNING id`,schoolID,staffID,leaveTypeID,systemLeaveTypeID,dayText,duration,halfDaySession,reason,actorID).Scan(&leaveRequestID);err!=nil{return nil,staffAttendanceWriteError(err)}
     }
-    if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit staff leave attendance update: %w", err) }
+    if _,err:=tx.Exec(ctx,`UPDATE staff_attendance_records SET status='leave',leave_type_code=$3,leave_duration_type=$4,leave_request_id=$5,remarks=$6,updated_by_principal_id=$7,updated_at=NOW() WHERE id=$1 AND school_id=$2`,recordID,schoolID,leaveCode,duration,leaveRequestID,remarks,actorID);err!=nil{return nil,staffAttendanceWriteError(err)}
+    action:="staff.leave.manually_recorded";if leaveRequestID!=0 { action="staff.leave.attendance_corrected" }
+    if _,err:=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,$3,'staff_leave_request',$4,'success',jsonb_build_object('staff_principal_id',$5::bigint,'attendance_date',$6::date,'leave_type_code',$7::text,'duration_type',$8::text,'half_day_session',$9::text,'source','daily_attendance_correction'))`,actorID,schoolID,action,fmt.Sprint(leaveRequestID),staffID,dayText,leaveCode,duration,halfDaySession);err!=nil{return nil,fmt.Errorf("audit corrected canonical staff leave: %w",err)}
+    if _,err:=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,'school.staff_attendance.leave_updated','staff_attendance_record',$3,'success',jsonb_build_object('staff_principal_id',$4::bigint,'attendance_date',$5::date,'status','leave','leave_type_code',$6::text,'leave_duration_type',$7::text,'leave_request_id',$8::bigint))`,actorID,schoolID,fmt.Sprint(recordID),staffID,dayText,leaveCode,duration,leaveRequestID);err!=nil{return nil,fmt.Errorf("audit staff leave attendance correction: %w",err)}
+    if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit staff leave attendance correction: %w",err)}
     return r.get(ctx,schoolID,recordID)
 }
-
 func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolID, recordID int64, status string, remarks *string) (*StaffAttendanceRecord, error) {
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
         return nil, ErrInvalidStaffAttendance
@@ -467,11 +476,11 @@ func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolI
     }
 
     var day time.Time
-    var staffID int64
+    var staffID, leaveRequestID int64
     err = tx.QueryRow(ctx, `
-        SELECT staff_principal_id, attendance_date FROM staff_attendance_records
+        SELECT staff_principal_id, attendance_date, COALESCE(leave_request_id,0) FROM staff_attendance_records
         WHERE id = $1 AND school_id = $2 FOR UPDATE
-    `, recordID, schoolID).Scan(&staffID, &day)
+    `, recordID, schoolID).Scan(&staffID, &day, &leaveRequestID)
     if errors.Is(err, pgx.ErrNoRows) {
         // Only callers with both scopes can receive a definitive not-found
         // result; partial-scope callers get the same denial as a wrong-date
@@ -486,9 +495,18 @@ func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolI
     } else if !canUpdateSameDay {
         return nil, ErrStaffAttendanceAccessDenied
     }
+    if leaveRequestID != 0 {
+        var requestStart, requestEnd time.Time
+        var requestStatus string
+        if err := tx.QueryRow(ctx, `SELECT start_date,end_date,status FROM staff_leave_requests WHERE id=$1 AND school_id=$2 AND staff_principal_id=$3 FOR UPDATE`, leaveRequestID,schoolID,staffID).Scan(&requestStart,&requestEnd,&requestStatus); err != nil { return nil, staffAttendanceWriteError(err) }
+        dayText:=day.Format("2006-01-02")
+        if requestStatus!="approved" || requestStart.Format("2006-01-02")!=dayText || requestEnd.Format("2006-01-02")!=dayText { return nil, ErrStaffAttendanceLinkedLeaveRange }
+        if _,err:=tx.Exec(ctx,`UPDATE staff_leave_requests SET status='cancelled',decided_by_principal_id=NULL,decided_at=NULL,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND status='approved'`,leaveRequestID,schoolID);err!=nil{return nil,leaveWriteError(err)}
+        if _,err:=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,'staff.leave.cancelled_by_attendance_correction','staff_leave_request',$3,'success',jsonb_build_object('staff_principal_id',$4::bigint,'attendance_date',$5::date,'new_attendance_status',$6::text))`,actorID,schoolID,fmt.Sprint(leaveRequestID),staffID,dayText,status);err!=nil{return nil,fmt.Errorf("audit canonical leave cancellation: %w",err)}
+    }
     _, err = tx.Exec(ctx, `
         UPDATE staff_attendance_records
-           SET status = $3, leave_type_code = NULL, leave_duration_type = NULL, remarks = $4, updated_by_principal_id = $5, updated_at = NOW()
+           SET status = $3, leave_type_code = NULL, leave_duration_type = NULL, leave_request_id = NULL, remarks = $4, updated_by_principal_id = $5, updated_at = NOW()
          WHERE id = $1 AND school_id = $2
     `, recordID, schoolID, status, remarks, actorID)
     if err != nil { return nil, staffAttendanceWriteError(err) }
