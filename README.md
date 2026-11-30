@@ -30,6 +30,7 @@ The backend is **not yet the complete school product and is not production-ready
 
 - [Project status](docs/project/STATUS.md) — authoritative implementation status, verification evidence and next work.
 - [Product requirements](docs/product/REQUIREMENTS.md) — approved scope and delivery boundaries.
+- [Calendar and Date Eligibility Policy](docs/product/CALENDAR-DATE-ELIGIBILITY-POLICY.md) — **mandatory read before any calendar/date-related design, implementation, review or testing.**
 - [Phase 1 roles and permissions](docs/product/PHASE1-RBAC.md) — role, account and authorization requirements.
 - [Staff Management roadmap](docs/product/STAFF-MANAGEMENT-ROADMAP.md) — phased staff/teacher scope, tabs, forms, required/optional fields, lifecycle and acceptance gates.
 - [Architecture](docs/architecture/ARCHITECTURE.md) — system structure and tenant boundaries.
