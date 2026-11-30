@@ -13,3 +13,8 @@
 .app-select-option[aria-selected="true"]{font-weight:650}
 .app-select-option:disabled{opacity:.45;cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){.app-select-trigger{transition:none}}
+
+.app-select-popup-footer{margin-top:4px;padding:5px 8px 3px;border-top:1px solid var(--color-border)}
+.app-select-popup-footer button{width:100%;padding:7px 4px;border:0;border-radius:6px;background:transparent;color:var(--color-primary);font:inherit;font-size:11px;font-weight:650;text-align:left;cursor:pointer}
+.app-select-popup-footer button:hover{background:var(--color-surface-muted)}
+.app-select-popup-footer button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
