@@ -420,6 +420,7 @@ func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, sc
     if _,err:=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`,schoolID,staffID);err!=nil{return nil,fmt.Errorf("lock staff leave timeline for correction: %w",err)}
     var leaveTypeID,systemLeaveTypeID int64
     if err:=tx.QueryRow(ctx,`SELECT school_type.id,global_type.id FROM staff_leave_types school_type JOIN system_staff_leave_types global_type ON global_type.id=school_type.system_leave_type_id WHERE school_type.school_id=$1 AND global_type.code=$2 AND global_type.is_active=TRUE`,schoolID,leaveCode).Scan(&leaveTypeID,&systemLeaveTypeID);err!=nil{return nil,staffAttendanceWriteError(err)}
+    createdCanonicalRequest := false
     if leaveRequestID!=0 {
         var requestStart,requestEnd time.Time
         var requestStatus string
@@ -433,9 +434,10 @@ func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, sc
         if overlap{return nil,ErrStaffAttendanceConflict}
         reason:="Manually entered in Daily Attendance";if remarks!=nil{reason=*remarks}
         if err:=tx.QueryRow(ctx,`INSERT INTO staff_leave_requests(school_id,staff_principal_id,leave_type_id,system_leave_type_id,start_date,end_date,duration_type,half_day_session,reason,status,decided_by_principal_id,decided_at,created_by_principal_id) VALUES($1,$2,$3,$4,$5::date,$5::date,$6,$7,$8,'approved',$9,NOW(),$9) RETURNING id`,schoolID,staffID,leaveTypeID,systemLeaveTypeID,dayText,duration,halfDaySession,reason,actorID).Scan(&leaveRequestID);err!=nil{return nil,staffAttendanceWriteError(err)}
+        createdCanonicalRequest = true
     }
     if _,err:=tx.Exec(ctx,`UPDATE staff_attendance_records SET status='leave',leave_type_code=$3,leave_duration_type=$4,leave_request_id=$5,remarks=$6,updated_by_principal_id=$7,updated_at=NOW() WHERE id=$1 AND school_id=$2`,recordID,schoolID,leaveCode,duration,leaveRequestID,remarks,actorID);err!=nil{return nil,staffAttendanceWriteError(err)}
-    action:="staff.leave.manually_recorded";if leaveRequestID!=0 { action="staff.leave.attendance_corrected" }
+    action:="staff.leave.attendance_corrected";if createdCanonicalRequest { action="staff.leave.manually_recorded" }
     if _,err:=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,$3,'staff_leave_request',$4,'success',jsonb_build_object('staff_principal_id',$5::bigint,'attendance_date',$6::date,'leave_type_code',$7::text,'duration_type',$8::text,'half_day_session',$9::text,'source','daily_attendance_correction'))`,actorID,schoolID,action,fmt.Sprint(leaveRequestID),staffID,dayText,leaveCode,duration,halfDaySession);err!=nil{return nil,fmt.Errorf("audit corrected canonical staff leave: %w",err)}
     if _,err:=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,'school.staff_attendance.leave_updated','staff_attendance_record',$3,'success',jsonb_build_object('staff_principal_id',$4::bigint,'attendance_date',$5::date,'status','leave','leave_type_code',$6::text,'leave_duration_type',$7::text,'leave_request_id',$8::bigint))`,actorID,schoolID,fmt.Sprint(recordID),staffID,dayText,leaveCode,duration,leaveRequestID);err!=nil{return nil,fmt.Errorf("audit staff leave attendance correction: %w",err)}
     if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit staff leave attendance correction: %w",err)}
