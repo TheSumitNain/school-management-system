@@ -156,6 +156,7 @@ func (r *RoleRepository) ListSchoolPermissions(ctx context.Context) ([]SchoolPer
 		SELECT permission_key, description, is_delegable
 		FROM permissions
 		WHERE scope_type = 'school' AND is_active = TRUE
+          AND permission_key <> 'staff.leave.manage_types'
 		ORDER BY permission_key
 	`)
 	if err != nil {
