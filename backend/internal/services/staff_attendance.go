@@ -12,7 +12,7 @@ import (
 var ErrInvalidStaffAttendance = errors.New("invalid staff attendance input")
 
 type staffAttendanceLeaveRepository interface {
-    MarkLeave(context.Context, int64, int64, int64, time.Time, string, string, *string) (*repository.StaffAttendanceRecord, error)
+    MarkLeave(context.Context, int64, int64, int64, time.Time, string, string, *string, *string) (*repository.StaffAttendanceRecord, error)
     UpdateLeave(context.Context, int64, int64, int64, string, string, *string) (*repository.StaffAttendanceRecord, error)
 }
 
@@ -80,13 +80,14 @@ func (s *StaffAttendanceService) Mark(ctx context.Context, actor, school, staff 
     return s.repository.Mark(ctx, actor, school, staff, day, status, remarks)
 }
 
-func (s *StaffAttendanceService) MarkLeave(ctx context.Context, actor, school, staff int64, day time.Time, leaveCode, duration string, remarks *string) (*repository.StaffAttendanceRecord, error) {
+func (s *StaffAttendanceService) MarkLeave(ctx context.Context, actor, school, staff int64, day time.Time, leaveCode, duration string, halfDaySession *string, remarks *string) (*repository.StaffAttendanceRecord, error) {
     if s == nil || s.repository == nil || actor <= 0 || school <= 0 || staff <= 0 || day.Year() < 1 ||
-        (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
+        (duration != "full_day" && duration != "half_day") || (duration == "half_day" && (halfDaySession == nil || (*halfDaySession != "first_half" && *halfDaySession != "second_half"))) { return nil, ErrInvalidStaffAttendance }
+    if duration == "full_day" { halfDaySession = nil }
     if remarks != nil && len([]rune(strings.TrimSpace(*remarks))) > 500 { return nil, repository.ErrStaffAttendanceRemarkTooLong }
     writer, ok := s.repository.(staffAttendanceLeaveRepository)
     if !ok { return nil, ErrInvalidStaffAttendance }
-    return writer.MarkLeave(ctx, actor, school, staff, day, leaveCode, duration, remarks)
+    return writer.MarkLeave(ctx, actor, school, staff, day, leaveCode, duration, halfDaySession, remarks)
 }
 
 func (s *StaffAttendanceService) UpdateLeave(ctx context.Context, actor, school, record int64, leaveCode, duration string, remarks *string) (*repository.StaffAttendanceRecord, error) {
