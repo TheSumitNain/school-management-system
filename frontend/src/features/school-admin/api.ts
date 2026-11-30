@@ -668,6 +668,8 @@ export type StaffAttendanceRecord = {
   status: "present" | "absent" | "late" | "half_day" | "leave" | null;
   leave_type_code?: string | null;
   leave_duration_type?: "full_day" | "half_day" | null;
+  half_day_session?: "first_half" | "second_half" | null;
+  leave_request_id?: number | null;
   remarks?: string | null;
   marked_by_username?: string | null;
   updated_at?: string | null;
@@ -682,7 +684,7 @@ export type StaffAttendanceMonthlySummary = {
   late_days: number;
   half_days: number;
   leave_days: number;
-  records: Array<{ id: number; date: string; status: "present" | "absent" | "late" | "half_day" | "leave"; leave_type_code?: string | null; leave_duration_type?: "full_day" | "half_day" | null; remarks?: string | null }>;
+  records: Array<{ id: number; date: string; status: "present" | "absent" | "late" | "half_day" | "leave"; leave_type_code?: string | null; leave_duration_type?: "full_day" | "half_day" | null; half_day_session?: "first_half" | "second_half" | null; leave_request_id?: number | null; remarks?: string | null }>;
 };
 export type StaffAttendancePagination = { limit: number; offset: number; total: number };
 export type StaffAttendanceDailyPage = { date: string; data: StaffAttendanceRecord[]; pagination?: StaffAttendancePagination };
@@ -737,10 +739,10 @@ export async function getAllMonthlyStaffAttendance(month: string, signal?: Abort
   return rows;
 }
 
-export function markStaffAttendance(input: { staff_principal_id: number; attendance_date: string; status: "present" | "absent" | "late" | "half_day" | "leave"; leave_type_code?: string; leave_duration_type?: "full_day" | "half_day"; remarks?: string }) {
+export function markStaffAttendance(input: { staff_principal_id: number; attendance_date: string; status: "present" | "absent" | "late" | "half_day" | "leave"; leave_type_code?: string; leave_duration_type?: "full_day" | "half_day"; half_day_session?: "first_half" | "second_half"; remarks?: string }) {
   return api<{ data: StaffAttendanceRecord }>("/school/staff-attendance", { method: "POST", body: JSON.stringify(input) });
 }
-export function updateStaffAttendance(recordID: number, input: { status: "present" | "absent" | "late" | "half_day" | "leave"; leave_type_code?: string; leave_duration_type?: "full_day" | "half_day"; remarks?: string }) {
+export function updateStaffAttendance(recordID: number, input: { status: "present" | "absent" | "late" | "half_day" | "leave"; leave_type_code?: string; leave_duration_type?: "full_day" | "half_day"; half_day_session?: "first_half" | "second_half"; remarks?: string }) {
   return api<{ data: StaffAttendanceRecord }>(`/school/staff-attendance/${recordID}`, { method: "PATCH", body: JSON.stringify(input) });
 }
 
