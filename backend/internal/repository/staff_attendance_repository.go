@@ -275,10 +275,13 @@ func (r *StaffAttendanceRepository) ListMonthlyPage(ctx context.Context, actorID
           AND (sp.joining_date IS NULL OR a.attendance_date >= sp.joining_date)
           AND (sp.employment_end_date IS NULL OR a.attendance_date <= sp.employment_end_date)
 		LEFT JOIN staff_leave_requests request ON request.id=a.leave_request_id AND request.school_id=a.school_id
-		WHERE sp.school_id=$1 AND ((sp.employment_status='active' AND (sp.joining_date IS NULL OR sp.joining_date < $3::date)) OR EXISTS (
+		WHERE sp.school_id=$1 AND ((sp.employment_status='active' AND (sp.joining_date IS NULL OR sp.joining_date < $3::date)
+            AND (sp.employment_end_date IS NULL OR sp.employment_end_date >= $2::date)) OR EXISTS (
 			SELECT 1 FROM staff_attendance_records historic
 			WHERE historic.school_id=sp.school_id AND historic.staff_principal_id=sp.principal_id
 			  AND historic.attendance_date >= $2::date AND historic.attendance_date < $3::date
+              AND (sp.joining_date IS NULL OR historic.attendance_date >= sp.joining_date)
+              AND (sp.employment_end_date IS NULL OR historic.attendance_date <= sp.employment_end_date)
 		))
 		GROUP BY sp.principal_id,sp.employee_code,sp.full_name,sp.designation
 		ORDER BY LOWER(sp.full_name),sp.employee_code,sp.principal_id
