@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, RefreshCw, MessageSquareText } from "lucide-react";
+import { Check, Download, RefreshCw, MessageSquareText } from "lucide-react";
 import { notifyToast } from "../../../shared/notifications";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { Select } from "../../../shared/components/Select";
@@ -214,6 +214,9 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const activeLeaveTypes = (leaveTypesQuery.data?.data ?? []).filter(item => item.is_active && Boolean(item.code)).map(item => ({ code: item.code ?? "", name: item.name }));
   const canMarkLeave = (canMark || canUpdate) && leaveTypesQuery.isSuccess && activeLeaveTypes.length > 0;
   const canSaveLeave = leaveTarget ? (leaveTarget.id ? canUpdate : canMark) : false;
+  const visibleLeaveTypes = showAllLeaveTypes
+    ? activeLeaveTypes
+    : [...activeLeaveTypes.slice(0, 3), ...activeLeaveTypes.filter(type => type.code === selectedLeaveTypeCode && !activeLeaveTypes.slice(0, 3).some(visible => visible.code === type.code))];
 
   const monthlyReportReady = validMonth && monthly.isSuccess &&
     (!canReadLeaveContext || approvedMonthLeave.isSuccess) &&
@@ -397,6 +400,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
           const busy = mark.isPending || update.isPending || bulkMark.isPending;
           const allowed = item.id ? canUpdate : canMark;
           const approvedLeaveConflict = (approvedLeaveByStaff.get(item.staff_principal_id) ?? []).some(leave => leave.id !== item.leave_request_id);
+          const displayedLeaveTypeCode = draft.status === "leave" ? draft.leaveTypeCode ?? item.leave_type_code : undefined;
           const leaveDetailsUnchanged = draft.status !== "leave" || (
             (draft.leaveTypeCode ?? item.leave_type_code) === item.leave_type_code &&
             (draft.leaveDurationType ?? item.leave_duration_type) === item.leave_duration_type &&
@@ -412,8 +416,9 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
               <div className="staff-attendance-inline-status" role="group" aria-label={`Attendance status for ${item.full_name}`}>
                 {individualStatuses.map(status => <button key={status.value} type="button" className="staff-attendance-inline-choice" aria-label={`${status.label} for ${item.full_name}`} title={status.label} aria-pressed={draft.status === status.value} disabled={!allowed || busy} onClick={() => changeDraft(item.staff_principal_id, { status: status.value, leaveTypeCode: undefined, leaveDurationType: undefined, attempted: false }, item)}><strong>{statusShort(status.value)}</strong></button>)}
                 <button type="button" className="staff-attendance-inline-choice" aria-label={`Leave for ${item.full_name}`} title="Leave" aria-pressed={draft.status === "leave"} disabled={!allowed || busy || !canMarkLeave} onClick={() => openLeaveDialog(item)}><strong>L</strong></button>
+                {displayedLeaveTypeCode && <small className="staff-attendance-leave-code" title={activeLeaveTypes.find(type => type.code === displayedLeaveTypeCode)?.name ?? displayedLeaveTypeCode}>{displayedLeaveTypeCode}</small>}
               </div>
-              {draft.status === "leave" && <small className="staff-attendance-leave-context">{activeLeaveTypes.find(type => type.code === (draft.leaveTypeCode ?? item.leave_type_code))?.name ?? item.leave_type_code ?? "Leave"} · {(draft.leaveDurationType ?? item.leave_duration_type) === "half_day" ? `Half day · ${((draft.leaveHalfDaySession ?? item.half_day_session) === "second_half" ? "Second half" : "First half")}` : "Full day"}</small>}
+              {draft.status === "leave" && <small className="staff-attendance-leave-context">{(draft.leaveDurationType ?? item.leave_duration_type) === "half_day" ? `Half day · ${((draft.leaveHalfDaySession ?? item.half_day_session) === "second_half" ? "Second half" : "First half")}` : "Full day"}</small>}
               {draft.status === "late" && <small className="staff-attendance-context-warning">Legacy late entry — historical record</small>}
               {draft.attempted && !draft.status && <small id={`staff-attendance-status-error-${item.staff_principal_id}`} className="staff-attendance-field-error">Choose an attendance status.</small>}
             </td>
@@ -526,19 +531,23 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     </>}
     <Modal open={leaveTarget !== null} title="Mark staff leave" description={leaveTarget ? `Select the leave type and duration for ${leaveTarget.full_name} on ${date}.` : ""} onClose={() => setLeaveTarget(null)}>
       <form className="staff-attendance-leave-form" onSubmit={event => { event.preventDefault(); saveLeaveDialog(); }}>
-        <fieldset className="staff-attendance-leave-type-fieldset">
-          <legend>Leave type</legend>
-          <div className="staff-attendance-leave-type-list">
-            {(showAllLeaveTypes ? activeLeaveTypes : activeLeaveTypes.slice(0, 3)).map(type => <button key={type.code} type="button" className="staff-attendance-leave-type-option" aria-pressed={selectedLeaveTypeCode === type.code} onClick={() => setSelectedLeaveTypeCode(type.code)}>
-              <span>{type.name}</span><small>{type.code}</small>
-            </button>)}
-          </div>
-          {activeLeaveTypes.length > 3 && <button type="button" className="staff-attendance-leave-see-more" onClick={() => setShowAllLeaveTypes(value => !value)}>{showAllLeaveTypes ? "Show less" : "See more"}</button>}
-        </fieldset>
+        <label className="staff-attendance-leave-type-field">
+          <span>Leave type</span>
+          <Select
+            ariaLabel="Leave type"
+            className="staff-attendance-leave-type-select"
+            value={selectedLeaveTypeCode}
+            options={visibleLeaveTypes.map(type => ({ value: type.code, label: `${type.name} · ${type.code}` }))}
+            onChange={setSelectedLeaveTypeCode}
+            dropdownFooter={activeLeaveTypes.length > 3 ? <button type="button" onClick={() => setShowAllLeaveTypes(value => !value)}>{showAllLeaveTypes ? "See less" : "See more"}</button> : undefined}
+          />
+        </label>
         <fieldset className="staff-attendance-leave-duration-fieldset">
           <legend>Leave duration</legend>
-          <label><input type="radio" name="staff-leave-duration" value="full_day" checked={leaveDuration === "full_day"} onChange={() => setLeaveDuration("full_day")}/> Full day</label>
-          <label><input type="radio" name="staff-leave-duration" value="half_day" checked={leaveDuration === "half_day"} onChange={() => setLeaveDuration("half_day")}/> Half day</label>
+          <div className="staff-attendance-leave-duration-options" role="group" aria-label="Leave duration">
+            <button type="button" className="staff-attendance-duration-choice" aria-pressed={leaveDuration === "full_day"} onClick={() => setLeaveDuration("full_day")}><span className="staff-attendance-duration-check"><Check size={13}/></span>Full day</button>
+            <button type="button" className="staff-attendance-duration-choice" aria-pressed={leaveDuration === "half_day"} onClick={() => setLeaveDuration("half_day")}><span className="staff-attendance-duration-check"><Check size={13}/></span>Half day</button>
+          </div>
         </fieldset>
         {leaveDuration === "half_day" && <label className="staff-attendance-leave-session">Half-day session <Select ariaLabel="Half-day leave session" value={leaveHalfDaySession} options={[{ value: "first_half", label: "First half" }, { value: "second_half", label: "Second half" }]} onChange={value => setLeaveHalfDaySession(value as "first_half" | "second_half")} /></label>}
         <div className="app-modal-actions">
