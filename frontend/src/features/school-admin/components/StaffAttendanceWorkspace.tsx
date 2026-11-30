@@ -228,7 +228,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       "Record type", "Staff name", "Employee code", "Designation",
       "Present days", "Absent days", "Legacy late days", "Half days", "Leave days", "Recorded days",
       "Date", "Attendance status", "Leave type", "Leave start date",
-      "Leave end date", "Holiday date", "Holiday name",
+      "Leave end date", "Holiday date", "Holiday name", "Leave duration", "Half-day session", "Canonical leave ID",
     ]];
 
     for (const item of allMonthlyRows) {
@@ -236,14 +236,17 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
         "Attendance summary", item.full_name, item.employee_code, item.designation,
         item.present_days, item.absent_days, item.late_days, item.half_days, item.leave_days,
         item.present_days + item.absent_days + item.late_days + item.half_days + item.leave_days,
-        "", "", "", "", "", "", "",
+        "", "", "", "", "", "", "", "", "", "",
       ]);
       for (const record of item.records) {
         rows.push([
           "Attendance entry", item.full_name, item.employee_code, item.designation,
           "", "", "", "", "", record.date,
-          record.status === "leave" ? `Leave · ${activeLeaveTypes.find(type => type.code === record.leave_type_code)?.name ?? record.leave_type_code ?? "Leave"} · ${record.leave_duration_type === "half_day" ? "Half day" : "Full day"}` : statuses.find(status => status.value === record.status)?.label ?? record.status,
+          record.status === "leave" ? `Leave · ${activeLeaveTypes.find(type => type.code === record.leave_type_code)?.name ?? record.leave_type_code ?? "Leave"} · ${record.leave_duration_type === "half_day" ? `Half day · ${record.half_day_session === "second_half" ? "Second half" : "First half"}` : "Full day"}` : statuses.find(status => status.value === record.status)?.label ?? record.status,
           record.status === "leave" ? activeLeaveTypes.find(type => type.code === record.leave_type_code)?.name ?? record.leave_type_code ?? "" : "", "", "", "", "",
+          record.status === "leave" ? record.leave_duration_type ?? "full_day" : "",
+          record.status === "leave" && record.leave_duration_type === "half_day" ? record.half_day_session ?? "" : "",
+          record.status === "leave" ? record.leave_request_id ?? "" : "",
         ]);
       }
     }
@@ -252,12 +255,12 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       rows.push([
         "Approved leave", leave.staff_name ?? "Staff", leave.employee_code, "",
         "", "", "", "", "", "", "", leave.leave_type_name ?? "Leave",
-        leave.start_date, leave.end_date, "", "",
+        leave.start_date, leave.end_date, "", "", "", "", "",
       ]);
     }
     if (canReadHolidayContext) for (const holiday of monthHolidays.data?.data ?? []) {
       rows.push([
-        "School holiday", ...Array(13).fill(""), holiday.holiday_date, holiday.name,
+        "School holiday", ...Array(13).fill(""), holiday.holiday_date, holiday.name, "", "", "",
       ]);
     }
 
@@ -475,7 +478,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
               const calendarLabel = holidayName ? `School holiday: ${holidayName}${isSunday ? " · Sunday" : ""}` : isSunday ? "Sunday" : "";
               const isExceptionalPresent = record?.status === "present" && Boolean(calendarLabel);
               const statusLabel = record?.status === "leave"
-                ? `Leave · ${activeLeaveTypes.find(type => type.code === record.leave_type_code)?.name ?? record.leave_type_code ?? "Leave"} · ${record.leave_duration_type === "half_day" ? "Half day" : "Full day"}`
+                ? `Leave · ${activeLeaveTypes.find(type => type.code === record.leave_type_code)?.name ?? record.leave_type_code ?? "Leave"} · ${record.leave_duration_type === "half_day" ? `Half day · ${record.half_day_session === "second_half" ? "Second half" : "First half"}` : "Full day"}`
                 : isExceptionalPresent
                   ? `Exceptional attendance · ${calendarLabel}`
                   : calendarLabel || (record ? statuses.find(status => status.value === record.status)?.label ?? record.status : "Not recorded");
