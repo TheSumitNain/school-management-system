@@ -6289,3 +6289,77 @@ test("staff monthly calendar context reports both context failures without hidin
   await expect(workspace.getByRole("cell", { name: "Both Error Teacher" })).toBeVisible();
   await expect(workspace.locator(".staff-attendance-monthly-total-cell").last()).toHaveText("5");
 });
+
+
+test("staff monthly calendar context refreshes to the newly selected month without showing stale records", async ({ page }) => {
+  await signInAndOpenStaff(page, [], undefined, [
+    "staff.attendance.read", "staff.leave.read", "staff.holidays.read",
+  ]);
+  const requested: string[] = [];
+  await page.route("**/api/school/staff-attendance/month?*", async route => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    await route.fulfill({ json: { month: url.searchParams.get("month"), data: [], pagination: { limit, offset, total: 0 } } });
+  });
+  await page.route("**/api/school/staff-leave/requests?*", async route => {
+    const url = new URL(route.request().url());
+    const from = url.searchParams.get("from_date");
+    const to = url.searchParams.get("to_date");
+    if (from) {
+      requested.push("leave:" + from + ":" + to);
+      const monthName = from === "2025-02-01" ? "February Context Teacher" : from === "2025-03-01" ? "March Context Teacher" : "Other Month Context Teacher";
+      await route.fulfill({
+        json: {
+          data: [{
+            id: from === "2025-02-01" ? 9201 : from === "2025-03-01" ? 9202 : 9203,
+            staff_principal_id: 920, staff_name: monthName, leave_type_name: "Casual Leave",
+            start_date: from, end_date: from, status: "approved",
+          }],
+          pagination: { page: 1, page_size: 100, total: 1 },
+        },
+      });
+      return;
+    }
+    await route.fulfill({ json: { data: [], pagination: { page: 1, page_size: 100, total: 0 } } });
+  });
+  await page.route("**/api/school/holidays?*", async route => {
+    const url = new URL(route.request().url());
+    const from = url.searchParams.get("from") ?? "";
+    requested.push("holiday:" + from + ":" + (url.searchParams.get("to") ?? ""));
+    const name = from === "2025-02-01" ? "February Context Holiday" : from === "2025-03-01" ? "March Context Holiday" : "Other Month Context Holiday";
+    await route.fulfill({ json: { data: [{
+      id: from === "2025-02-01" ? 9211 : from === "2025-03-01" ? 9212 : 9213,
+      holiday_date: from, name, is_active: true,
+    }] } });
+  });
+
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  const workspace = page.locator(".staff-attendance-panel");
+  const context = workspace.getByRole("region", { name: "Monthly leave and holiday context" });
+  const monthPicker = workspace.getByLabel("Attendance month");
+
+  await monthPicker.click();
+  let calendar = workspace.getByRole("dialog", { name: "Choose attendance month" });
+  await calendar.getByRole("button", { name: "Choose year" }).click();
+  await calendar.getByRole("button", { name: "2025", exact: true }).click();
+  await calendar.getByRole("button", { name: "Feb", exact: true }).click();
+  await expect(context.getByText("February Context Teacher", { exact: true })).toBeVisible();
+  await expect(context.getByText("February Context Holiday", { exact: true })).toBeVisible();
+
+  await monthPicker.click();
+  calendar = workspace.getByRole("dialog", { name: "Choose attendance month" });
+  await calendar.getByRole("button", { name: "Choose year" }).click();
+  await calendar.getByRole("button", { name: "2025", exact: true }).click();
+  await calendar.getByRole("button", { name: "Mar", exact: true }).click();
+
+  await expect(context.getByText("March Context Teacher", { exact: true })).toBeVisible();
+  await expect(context.getByText("March Context Holiday", { exact: true })).toBeVisible();
+  await expect(context.getByText("February Context Teacher", { exact: true })).toHaveCount(0);
+  await expect(context.getByText("February Context Holiday", { exact: true })).toHaveCount(0);
+  expect(requested).toContain("leave:2025-02-01:2025-02-28");
+  expect(requested).toContain("holiday:2025-02-01:2025-02-28");
+  expect(requested).toContain("leave:2025-03-01:2025-03-31");
+  expect(requested).toContain("holiday:2025-03-01:2025-03-31");
+});
