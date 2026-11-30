@@ -4071,8 +4071,8 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Calendar context · not included in attendance totals")).toBeVisible();
   await expect(page.getByText("Approved leave", { exact: true })).toBeVisible();
   const monthlyCalendarContext = page.getByRole("region", { name: "Monthly leave and holiday context" });
-  await expect(monthlyCalendarContext.getByText("Attendance Teacher", { exact: true })).toBeVisible();
-  await expect(monthlyCalendarContext.getByText("Casual Leave", { exact: true })).toBeVisible();
+  await expect(monthlyCalendarContext.getByText("Attendance Teacher", { exact: true }).first()).toBeVisible();
+  await expect(monthlyCalendarContext.getByText("Casual Leave", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("School holidays", { exact: true })).toBeVisible();
   await expect(page.getByText(/School Foundation Day/)).toBeVisible();
   const monthlyDownloadPromise = page.waitForEvent("download");
