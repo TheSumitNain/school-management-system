@@ -11,6 +11,11 @@ import (
 
 var ErrInvalidStaffAttendance = errors.New("invalid staff attendance input")
 
+type staffAttendanceLeaveRepository interface {
+    MarkLeave(context.Context, int64, int64, int64, time.Time, string, string, *string) (*repository.StaffAttendanceRecord, error)
+    UpdateLeave(context.Context, int64, int64, int64, string, string, *string) (*repository.StaffAttendanceRecord, error)
+}
+
 type staffAttendanceRepository interface {
     ListDaily(context.Context, int64, int64, time.Time) ([]repository.StaffAttendanceRecord, error)
     ListMonthly(context.Context, int64, int64, time.Time) ([]repository.StaffAttendanceMonthlySummary, error)
@@ -47,7 +52,7 @@ func (s *StaffAttendanceService) ListDailyFilteredPage(ctx context.Context, acto
     if filter.Status == "" { filter.Status = "all" }
     if len([]rune(filter.Search)) > 100 ||
         (filter.Status != "all" && filter.Status != "unmarked" && filter.Status != "present" &&
-            filter.Status != "absent" && filter.Status != "late" && filter.Status != "half_day") {
+            filter.Status != "absent" && filter.Status != "late" && filter.Status != "half_day" && filter.Status != "leave") {
         return nil, 0, ErrInvalidStaffAttendance
     }
     return s.repository.ListDailyFilteredPage(ctx, actor, school, day, filter, limit, offset)
@@ -69,6 +74,24 @@ func (s *StaffAttendanceService) Mark(ctx context.Context, actor, school, staff 
     if status != "present" && status != "absent" && status != "late" && status != "half_day" { return nil, ErrInvalidStaffAttendance }
     if remarks != nil && len([]rune(strings.TrimSpace(*remarks))) > 500 { return nil, repository.ErrStaffAttendanceRemarkTooLong }
     return s.repository.Mark(ctx, actor, school, staff, day, status, remarks)
+}
+
+func (s *StaffAttendanceService) MarkLeave(ctx context.Context, actor, school, staff int64, day time.Time, leaveCode, duration string, remarks *string) (*repository.StaffAttendanceRecord, error) {
+    if s == nil || s.repository == nil || actor <= 0 || school <= 0 || staff <= 0 || day.Year() < 1 ||
+        (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
+    if remarks != nil && len([]rune(strings.TrimSpace(*remarks))) > 500 { return nil, repository.ErrStaffAttendanceRemarkTooLong }
+    writer, ok := s.repository.(staffAttendanceLeaveRepository)
+    if !ok { return nil, ErrInvalidStaffAttendance }
+    return writer.MarkLeave(ctx, actor, school, staff, day, leaveCode, duration, remarks)
+}
+
+func (s *StaffAttendanceService) UpdateLeave(ctx context.Context, actor, school, record int64, leaveCode, duration string, remarks *string) (*repository.StaffAttendanceRecord, error) {
+    if s == nil || s.repository == nil || actor <= 0 || school <= 0 || record <= 0 ||
+        (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
+    if remarks != nil && len([]rune(strings.TrimSpace(*remarks))) > 500 { return nil, repository.ErrStaffAttendanceRemarkTooLong }
+    writer, ok := s.repository.(staffAttendanceLeaveRepository)
+    if !ok { return nil, ErrInvalidStaffAttendance }
+    return writer.UpdateLeave(ctx, actor, school, record, leaveCode, duration, remarks)
 }
 
 func (s *StaffAttendanceService) Update(ctx context.Context, actor, school, record int64, status string, remarks *string) (*repository.StaffAttendanceRecord, error) {
