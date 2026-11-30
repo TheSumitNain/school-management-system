@@ -142,3 +142,14 @@ The next backend batch is now committed on `work`:
 - Integration assertions cover permanent global identity on new requests, stable catalogue IDs, payroll boundary, and school-level mutation denial.
 
 **Verification status:** code and tests are committed, but local Go tests/CI for this checkpoint have not yet been run. Approval-to-Attendance projection and direct manual canonical leave creation remain the next implementation batch.
+
+
+### Implementation checkpoint — approval projects daily Attendance atomically
+
+- `StaffLeaveRepository.Decide` now loads and locks the pending canonical request, validates its active global leave type, and holds the active staff-profile lock while checking the entire date range.
+- Approval refuses the whole operation if any date already has an Attendance row. Existing P/A/HD/late/leave entries are never overwritten.
+- On successful approval, the same transaction updates the original request to approved, inserts one linked `L` Attendance row per date, and writes request/projection audit events. Any insert or audit failure rolls back the status and every projected day.
+- Rejection updates/audits the existing request only and creates no Attendance rows.
+- The V76 PostgreSQL integration test now verifies that approval itself creates the linked Attendance projection; it no longer manually inserts the expected row.
+
+**Verification status:** implementation and integration-test changes are committed, but this checkpoint has not yet been run locally. Manual Attendance leave entry still needs a canonical approved request, and half-day manual entry must capture first/second-half session before that path can be safely wired.
