@@ -499,11 +499,11 @@ func TestStaffRecordsRepositoryPostgresIntegration(t *testing.T) {
 	// The history query must resolve the employee through the school-scoped
 	// leave request resource ID instead.
 	leaveRepo:=NewStaffLeaveRepository(tx)
-	leaveType,err:=leaveRepo.SaveType(ctx,actorID,schoolID,0,StaffLeaveType{Name:"History Integration Leave",IsPaid:true,RequiresApproval:true,IsActive:true})
-	if err!=nil{t.Fatalf("create leave type for history fallback: %v",err)}
+	var leaveTypeID int64
+	if err:=tx.QueryRow(ctx,`SELECT id FROM staff_leave_types WHERE school_id=$1 AND system_code='CL' AND is_active=TRUE`,schoolID).Scan(&leaveTypeID);err!=nil{t.Fatalf("load canonical leave type for history fallback: %v",err)}
 	leaveStart:=today.AddDate(0,0,10).Format("2006-01-02")
 	leaveRequest,err:=leaveRepo.CreateRequest(ctx,actorID,schoolID,StaffLeaveRequest{
-		StaffPrincipalID:staff.PrincipalID,LeaveTypeID:leaveType.ID,StartDate:leaveStart,EndDate:leaveStart,
+		StaffPrincipalID:staff.PrincipalID,LeaveTypeID:leaveTypeID,StartDate:leaveStart,EndDate:leaveStart,
 		DurationType:"full_day",Reason:"History lookup integration fixture",
 	})
 	if err!=nil{t.Fatalf("create leave request for history fallback: %v",err)}
