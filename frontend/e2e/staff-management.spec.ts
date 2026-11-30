@@ -5937,6 +5937,72 @@ test("staff attendance month picker enforces supported month boundaries", async 
   expect(monthlyRequests).toBe(1);
 });
 
+test("staff monthly calendar context renders every approved leave record responsively with only required page requests", async ({ page }) => {
+  await signInAndOpenStaff(page, [], undefined, [
+    "staff.attendance.read", "staff.leave.read", "staff.holidays.read",
+  ]);
+  const leaveRequests: Array<{ page: number; pageSize: number; from: string | null; to: string | null }> = [];
+  const approvedLeaves = Array.from({ length: 120 }, (_, index) => ({
+    id: 7000 + index,
+    staff_principal_id: 8000 + index,
+    staff_name: `Calendar Context Staff ${String(index + 1).padStart(3, "0")}`,
+    leave_type_name: index % 2 === 0 ? "Sick / Medical Leave" : "Duty Leave",
+    start_date: "2026-11-10",
+    end_date: "2026-11-10",
+    status: "approved",
+  }));
+  await page.route("**/api/school/staff-attendance/month?*", async route => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    await route.fulfill({ json: { month: url.searchParams.get("month"), data: [], pagination: { limit, offset, total: 0 } } });
+  });
+  await page.route("**/api/school/staff-leave/requests?*", async route => {
+    const url = new URL(route.request().url());
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("page_size") ?? 100);
+    leaveRequests.push({
+      page: pageNumber,
+      pageSize,
+      from: url.searchParams.get("from_date"),
+      to: url.searchParams.get("to_date"),
+    });
+    await route.fulfill({
+      json: {
+        data: approvedLeaves.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+        pagination: { page: pageNumber, page_size: pageSize, total: approvedLeaves.length },
+      },
+    });
+  });
+  await page.route("**/api/school/holidays?*", async route => {
+    await route.fulfill({ json: { data: [] } });
+  });
+
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  const workspace = page.locator(".staff-attendance-panel");
+  const context = workspace.getByRole("region", { name: "Monthly leave and holiday context" });
+  await expect(context.getByText("Calendar Context Staff 001")).toBeVisible();
+  await expect(context.getByText("Calendar Context Staff 120")).toBeVisible();
+  await expect(context.locator(".staff-attendance-calendar-context-list li")).toHaveCount(120);
+  await expect.poll(() => leaveRequests.length).toBe(2);
+  expect(leaveRequests.map(item => item.page)).toEqual([1, 2]);
+  expect(leaveRequests.every(item => item.pageSize === 100)).toBe(true);
+  expect(leaveRequests[0].from).toBe(leaveRequests[1].from);
+  expect(leaveRequests[0].to).toBe(leaveRequests[1].to);
+
+  for (const viewport of [
+    { width: 320, height: 720 },
+    { width: 390, height: 844 },
+    { width: 768, height: 900 },
+    { width: 1280, height: 900 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect(context.getByText("Calendar Context Staff 120")).toBeVisible();
+  }
+});
+
 test("staff attendance monthly context uses the selected month boundaries", async ({ page }) => {
   await signInAndOpenStaff(page, [], undefined, [
     "staff.attendance.read", "staff.leave.read", "staff.holidays.read",
