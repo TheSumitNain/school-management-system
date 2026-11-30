@@ -43,6 +43,11 @@ func parseStaffAttendanceMonth(value string) (time.Time, bool) {
 	return parsed, true
 }
 
+type staffAttendanceLeaveWriter interface {
+    MarkLeave(context.Context, int64, int64, int64, time.Time, string, string, *string) (*repository.StaffAttendanceRecord, error)
+    UpdateLeave(context.Context, int64, int64, int64, string, string, *string) (*repository.StaffAttendanceRecord, error)
+}
+
 type StaffAttendanceHandler struct { service StaffAttendanceManagementService }
 
 func NewStaffAttendanceHandler(service StaffAttendanceManagementService) *StaffAttendanceHandler {
@@ -108,6 +113,8 @@ type staffAttendanceMarkRequest struct {
     StaffPrincipalID int64 `json:"staff_principal_id"`
     AttendanceDate string `json:"attendance_date"`
     Status string `json:"status"`
+    LeaveTypeCode string `json:"leave_type_code"`
+    LeaveDurationType string `json:"leave_duration_type"`
     Remarks *string `json:"remarks"`
 }
 
@@ -119,7 +126,15 @@ func (h *StaffAttendanceHandler) Mark(c *gin.Context) {
     if err := c.ShouldBindJSON(&req); err != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid staff attendance payload"}); return }
     day, valid := parseStaffAttendanceDate(req.AttendanceDate)
     if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"attendance_date must use YYYY-MM-DD"}); return }
-    item, err := h.service.Mark(c.Request.Context(), actor, school, req.StaffPrincipalID, day, req.Status, req.Remarks)
+    var item *repository.StaffAttendanceRecord
+    if req.Status == "leave" {
+        writer, ok := h.service.(staffAttendanceLeaveWriter)
+        if !ok { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Staff leave attendance is unavailable"}); return }
+        item, err = writer.MarkLeave(c.Request.Context(), actor, school, req.StaffPrincipalID, day, req.LeaveTypeCode, req.LeaveDurationType, req.Remarks)
+    } else {
+        if req.LeaveTypeCode != "" || req.LeaveDurationType != "" { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Leave details are only valid for Leave attendance"}); return }
+        item, err = h.service.Mark(c.Request.Context(), actor, school, req.StaffPrincipalID, day, req.Status, req.Remarks)
+    }
     if err != nil { writeStaffAttendanceError(c, err); return }
     if item == nil { c.JSON(http.StatusInternalServerError, gin.H{"status":"error","message":"Unable to mark staff attendance"}); return }
     c.JSON(http.StatusCreated, gin.H{"status":"success","data":item})
@@ -159,6 +174,8 @@ func (h *StaffAttendanceHandler) MarkBulk(c *gin.Context) {
 
 type staffAttendanceUpdateRequest struct {
     Status string `json:"status"`
+    LeaveTypeCode string `json:"leave_type_code"`
+    LeaveDurationType string `json:"leave_duration_type"`
     Remarks *string `json:"remarks"`
 }
 
@@ -170,7 +187,15 @@ func (h *StaffAttendanceHandler) Update(c *gin.Context) {
     if err != nil || recordID <= 0 { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid staff attendance record ID"}); return }
     var req staffAttendanceUpdateRequest
     if err := c.ShouldBindJSON(&req); err != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid staff attendance payload"}); return }
-    item, err := h.service.Update(c.Request.Context(), actor, school, recordID, req.Status, req.Remarks)
+    var item *repository.StaffAttendanceRecord
+    if req.Status == "leave" {
+        writer, ok := h.service.(staffAttendanceLeaveWriter)
+        if !ok { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Staff leave attendance is unavailable"}); return }
+        item, err = writer.UpdateLeave(c.Request.Context(), actor, school, recordID, req.LeaveTypeCode, req.LeaveDurationType, req.Remarks)
+    } else {
+        if req.LeaveTypeCode != "" || req.LeaveDurationType != "" { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Leave details are only valid for Leave attendance"}); return }
+        item, err = h.service.Update(c.Request.Context(), actor, school, recordID, req.Status, req.Remarks)
+    }
     if err != nil { writeStaffAttendanceError(c, err); return }
     if item == nil { c.JSON(http.StatusInternalServerError, gin.H{"status":"error","message":"Unable to update staff attendance"}); return }
     c.JSON(http.StatusOK, gin.H{"status":"success","data":item})
