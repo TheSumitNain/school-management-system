@@ -20,6 +20,7 @@ var (
     ErrStaffAttendanceConflict = errors.New("staff attendance already exists for this employee and date")
     ErrInvalidStaffAttendance = errors.New("invalid staff attendance data")
     ErrStaffAttendanceFutureDate = errors.New("staff attendance date is in the future")
+    ErrStaffAttendanceBeforeJoiningDate = errors.New("staff attendance date is before the employee joining date")
     ErrStaffAttendanceRemarkTooLong = errors.New("staff attendance remark exceeds 500 characters")
     ErrStaffAttendanceLinkedLeaveRange = errors.New("attendance row belongs to a multi-day leave request")
 )
@@ -174,6 +175,7 @@ func (r *StaffAttendanceRepository) ListDailyFilteredPage(ctx context.Context, a
         LEFT JOIN staff_attendance_records a
           ON a.school_id=sp.school_id AND a.staff_principal_id=sp.principal_id AND a.attendance_date=$2::date
         WHERE sp.school_id=$1 AND sp.employment_status='active'
+          AND (sp.joining_date IS NULL OR sp.joining_date <= $2::date)
           AND ($3='' OR strpos(lower(sp.full_name),lower($3))>0
                     OR strpos(lower(sp.employee_code),lower($3))>0
                     OR strpos(lower(sp.designation),lower($3))>0)
@@ -190,6 +192,7 @@ func (r *StaffAttendanceRepository) ListDailyFilteredPage(ctx context.Context, a
         LEFT JOIN staff_leave_requests request ON request.id=a.leave_request_id AND request.school_id=a.school_id
         LEFT JOIN users marker ON marker.principal_id=a.marked_by_principal_id AND marker.school_id=a.school_id
         WHERE sp.school_id=$1 AND sp.employment_status='active'
+          AND (sp.joining_date IS NULL OR sp.joining_date <= $2::date)
           AND ($3='' OR strpos(lower(sp.full_name),lower($3))>0
                     OR strpos(lower(sp.employee_code),lower($3))>0
                     OR strpos(lower(sp.designation),lower($3))>0)
@@ -244,7 +247,7 @@ func (r *StaffAttendanceRepository) ListMonthlyPage(ctx context.Context, actorID
 	var total int
 	if err := tx.QueryRow(ctx, `
 		SELECT COUNT(*)::integer FROM staff_profiles sp
-		WHERE sp.school_id=$1 AND (sp.employment_status='active' OR EXISTS (
+		WHERE sp.school_id=$1 AND ((sp.employment_status='active' AND (sp.joining_date IS NULL OR sp.joining_date < $3::date)) OR EXISTS (
 			SELECT 1 FROM staff_attendance_records historic
 			WHERE historic.school_id=sp.school_id AND historic.staff_principal_id=sp.principal_id
 			  AND historic.attendance_date >= $2::date AND historic.attendance_date < $3::date
@@ -265,7 +268,7 @@ func (r *StaffAttendanceRepository) ListMonthlyPage(ctx context.Context, actorID
 		LEFT JOIN staff_attendance_records a ON a.school_id=sp.school_id AND a.staff_principal_id=sp.principal_id
 		  AND a.attendance_date >= $2::date AND a.attendance_date < $3::date
 		LEFT JOIN staff_leave_requests request ON request.id=a.leave_request_id AND request.school_id=a.school_id
-		WHERE sp.school_id=$1 AND (sp.employment_status='active' OR EXISTS (
+		WHERE sp.school_id=$1 AND ((sp.employment_status='active' AND (sp.joining_date IS NULL OR sp.joining_date < $3::date)) OR EXISTS (
 			SELECT 1 FROM staff_attendance_records historic
 			WHERE historic.school_id=sp.school_id AND historic.staff_principal_id=sp.principal_id
 			  AND historic.attendance_date >= $2::date AND historic.attendance_date < $3::date
@@ -298,19 +301,28 @@ func (r *StaffAttendanceRepository) ListMonthlyPage(ctx context.Context, actorID
 	return items, total, nil
 }
 
-// lockActiveStaffProfiles serializes attendance writes with employment inactivation.
-// Locks are acquired in principal-ID order so overlapping bulk batches cannot deadlock.
-func lockActiveStaffProfiles(ctx context.Context, tx pgx.Tx, schoolID int64, staffIDs []int64) error {
+// lockActiveStaffProfiles serializes attendance writes with employment changes.
+// Joining dates are inclusive: attendance before joining is rejected. Locks are
+// acquired in principal-ID order so overlapping bulk batches cannot deadlock.
+func lockActiveStaffProfiles(ctx context.Context, tx pgx.Tx, schoolID int64, staffIDs []int64, day time.Time) error {
     rows, err := tx.Query(ctx, `
-        SELECT principal_id FROM staff_profiles
+        SELECT principal_id, (joining_date IS NULL OR joining_date <= $3::date)
+          FROM staff_profiles
          WHERE school_id=$1 AND principal_id=ANY($2::bigint[]) AND employment_status='active'
          ORDER BY principal_id FOR SHARE
-    `, schoolID, staffIDs)
+    `, schoolID, staffIDs, day.Format("2006-01-02"))
     if err != nil { return fmt.Errorf("lock active staff profiles for attendance: %w", err) }
     defer rows.Close()
-    locked := 0
-    for rows.Next() { var principalID int64; if err := rows.Scan(&principalID); err != nil { return err }; locked++ }
+    locked, beforeJoining := 0, false
+    for rows.Next() {
+        var principalID int64
+        var eligible bool
+        if err := rows.Scan(&principalID, &eligible); err != nil { return err }
+        locked++
+        if !eligible { beforeJoining = true }
+    }
     if err := rows.Err(); err != nil { return err }
+    if beforeJoining { return ErrStaffAttendanceBeforeJoiningDate }
     if locked != len(staffIDs) { return ErrStaffAttendanceNotFound }
     return nil
 }
@@ -341,7 +353,7 @@ func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID,
         if value == "" { remarks = nil } else { remarks = &value }
     }
 
-    if err := lockActiveStaffProfiles(ctx, tx, schoolID, []int64{staffID}); err != nil {
+    if err := lockActiveStaffProfiles(ctx, tx, schoolID, []int64{staffID}, day); err != nil {
         return nil, err
     }
 
@@ -549,7 +561,7 @@ func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, 
  ids:=make([]int64,0,len(entries)); seen:=make(map[int64]struct{},len(entries))
  for i:=range entries { e:=&entries[i]; e.Status=strings.TrimSpace(e.Status); if e.StaffPrincipalID<=0||!validStaffAttendanceWriteStatus(e.Status){return 0,ErrInvalidStaffAttendance}; if _,ok:=seen[e.StaffPrincipalID];ok{return 0,ErrInvalidStaffAttendance};seen[e.StaffPrincipalID]=struct{}{};ids=append(ids,e.StaffPrincipalID);if e.Remarks!=nil{v:=strings.TrimSpace(*e.Remarks);if len([]rune(v))>500{return 0,ErrInvalidStaffAttendance};if v==""{e.Remarks=nil}else{e.Remarks=&v}} }
  if date>today{return 0,ErrStaffAttendanceFutureDate}
- if err:=lockActiveStaffProfiles(ctx,tx,schoolID,ids);err!=nil{return 0,err}
+ if err:=lockActiveStaffProfiles(ctx,tx,schoolID,ids,day);err!=nil{return 0,err}
  payload,err:=json.Marshal(entries);if err!=nil{return 0,fmt.Errorf("encode mixed staff attendance batch: %w",err)}
  var created int
  err=tx.QueryRow(ctx,`
@@ -605,7 +617,7 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
         if value == "" { remarks = nil } else { remarks = &value }
     }
 
-    if err := lockActiveStaffProfiles(ctx, tx, schoolID, staffIDs); err != nil {
+    if err := lockActiveStaffProfiles(ctx, tx, schoolID, staffIDs, day); err != nil {
         return 0, err
     }
 
