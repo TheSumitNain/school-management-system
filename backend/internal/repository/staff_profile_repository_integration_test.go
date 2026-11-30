@@ -349,6 +349,31 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
         t.Fatalf("rejected duplicate employee code update created %d success audit events", duplicateUpdateAuditCount)
     }
 
+    // Employment end dates are inclusive. The final working date remains
+    // eligible, while the following date is rejected by every shared write lock.
+    joiningDate := time.Date(2020, 4, 1, 0, 0, 0, 0, time.UTC)
+    finalWorkingDate := time.Date(2024, 12, 31, 0, 0, 0, 0, time.UTC)
+    endedProfile := profile
+    endedProfile.JoiningDate = &joiningDate
+    endedProfile.EmploymentEndDate = &finalWorkingDate
+    endedProfile.EmploymentEndReason = "relieved"
+    updatedEndedProfile, err := repo.UpdateStaffProfile(ctx, actorPrincipalID, schoolID, user.PrincipalID, endedProfile)
+    if err != nil { t.Fatalf("save relieved employment date: %v", err) }
+    if updatedEndedProfile.EmploymentEndDate == nil || !updatedEndedProfile.EmploymentEndDate.Equal(finalWorkingDate) ||
+        updatedEndedProfile.EmploymentEndReason != "relieved" {
+        t.Fatalf("employment end details were not returned: date=%v reason=%q", updatedEndedProfile.EmploymentEndDate, updatedEndedProfile.EmploymentEndReason)
+    }
+    if err := lockActiveStaffProfiles(ctx, tx, schoolID, []int64{user.PrincipalID}, finalWorkingDate); err != nil {
+        t.Fatalf("final working date should remain attendance-eligible: %v", err)
+    }
+    dayAfterEmployment := finalWorkingDate.AddDate(0, 0, 1)
+    if err := lockActiveStaffProfiles(ctx, tx, schoolID, []int64{user.PrincipalID}, dayAfterEmployment); !errors.Is(err, ErrStaffAttendanceAfterEmploymentEndDate) {
+        t.Fatalf("attendance after employment end error = %v, want ErrStaffAttendanceAfterEmploymentEndDate", err)
+    }
+    if err := ensureStaffAttendanceNotBeforeJoining(ctx, tx, schoolID, user.PrincipalID, dayAfterEmployment); !errors.Is(err, ErrStaffAttendanceAfterEmploymentEndDate) {
+        t.Fatalf("single-record attendance after employment end error = %v, want ErrStaffAttendanceAfterEmploymentEndDate", err)
+    }
+
     listed, err := repo.ListStaffAccounts(ctx, actorPrincipalID, schoolID)
     if err != nil { t.Fatalf("list school staff profiles: %v", err) }
     found := false
