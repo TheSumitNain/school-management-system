@@ -3710,7 +3710,7 @@ test("staff attendance reset discards manually selected updates and restores sav
     status: "active", must_change_password: false,
   }];
   const requestedDate = schoolDateValue();
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.attendance.read", "staff.attendance.mark", "staff.attendance.update"]);
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.attendance.read", "staff.attendance.mark", "staff.attendance.update_same_day"]);
   let writeCalls = 0;
   await page.route("**/api/school/staff-attendance**", async route => {
     if (route.request().method() === "GET") {
@@ -3730,7 +3730,7 @@ test("staff attendance reset discards manually selected updates and restores sav
   await expect(row.getByRole("button", { name: "Present for Reset Attendance Teacher" })).toHaveAttribute("aria-pressed", "true");
   await row.getByRole("button", { name: "Absent for Reset Attendance Teacher" }).click();
   await expect(row.getByRole("button", { name: "Absent for Reset Attendance Teacher" })).toHaveAttribute("aria-pressed", "true");
-  await expect(row.getByRole("button", { name: "Update attendance for Reset Attendance Teacher" })).toBeEnabled();
+  await expect(row.getByRole("button", { name: "Update", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Reset", exact: true }).click();
   await expect(row.getByRole("button", { name: "Present for Reset Attendance Teacher" })).toHaveAttribute("aria-pressed", "true");
   await expect(row.getByRole("button", { name: "Absent for Reset Attendance Teacher" })).toHaveAttribute("aria-pressed", "false");
