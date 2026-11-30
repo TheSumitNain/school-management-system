@@ -210,7 +210,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     enabled: canRead && canReadLeaveContext && view === "daily",
     staleTime: 60_000,
   });
-  const activeLeaveTypes = (leaveTypesQuery.data?.data ?? []).filter(item => item.is_active && Boolean(item.code));
+  const activeLeaveTypes = (leaveTypesQuery.data?.data ?? []).filter(item => item.is_active && Boolean(item.code)).map(item => ({ code: item.code ?? "", name: item.name }));
   const canMarkLeave = canMark && canReadLeaveContext && leaveTypesQuery.isSuccess && activeLeaveTypes.length > 0;
   const canSaveLeave = leaveTarget ? (leaveTarget.id ? canUpdate : canMark) && canReadLeaveContext : false;
 
