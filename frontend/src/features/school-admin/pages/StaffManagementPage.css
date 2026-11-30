@@ -595,3 +595,6 @@
 .staff-attendance-leave-duration-fieldset legend{width:100%}
 .staff-attendance-leave-duration-fieldset label{display:inline-flex;align-items:center;gap:7px;color:var(--color-text);font-size:12px}
 .staff-attendance-leave-duration-fieldset input{accent-color:var(--color-primary)}
+
+.staff-attendance-status-pill.status-leave{border-color:var(--color-info);color:var(--color-info)}
+.staff-attendance-monthly-status.status-leave{border-color:var(--color-info);background:color-mix(in srgb,var(--color-info) 10%,var(--color-surface));color:var(--color-info)}
