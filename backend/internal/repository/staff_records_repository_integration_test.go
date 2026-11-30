@@ -202,8 +202,8 @@ func TestStaffRecordsRepositoryPostgresIntegration(t *testing.T) {
     if err != nil || len(daily) != 1 || daily[0].Status == nil || *daily[0].Status != "present" {
         t.Fatalf("daily staff attendance: records=%+v err=%v", daily, err)
     }
-    updatedAttendance, err := attendanceRepo.Update(ctx, actorID, schoolID, *marked.ID, "late", nil)
-    if err != nil || updatedAttendance.Status == nil || *updatedAttendance.Status != "late" {
+    updatedAttendance, err := attendanceRepo.Update(ctx, actorID, schoolID, *marked.ID, "half_day", nil)
+    if err != nil || updatedAttendance.Status == nil || *updatedAttendance.Status != "half_day" {
         t.Fatalf("update same-day staff attendance: record=%+v err=%v", updatedAttendance, err)
     }
     // An audit failure during an attendance correction must preserve the prior status.
@@ -214,7 +214,7 @@ func TestStaffRecordsRepositoryPostgresIntegration(t *testing.T) {
     if _,err:=attendanceRepo.Update(ctx,actorID,schoolID,*marked.ID,"absent",nil);err==nil{t.Fatal("attendance update succeeded despite forced audit failure")}
     var statusAfterAuditFailure string
     if err:=tx.QueryRow(ctx,`SELECT status FROM staff_attendance_records WHERE id=$1 AND school_id=$2`,*marked.ID,schoolID).Scan(&statusAfterAuditFailure);err!=nil{t.Fatalf("read attendance after update audit failure: %v",err)}
-    if statusAfterAuditFailure!="late"{t.Fatalf("attendance status after audit failure=%q want prior status late",statusAfterAuditFailure)}
+    if statusAfterAuditFailure!="half_day"{t.Fatalf("attendance status after audit failure=%q want prior status half_day",statusAfterAuditFailure)}
     var updateAuditCount int
     if err:=tx.QueryRow(ctx,`SELECT COUNT(*) FROM audit_events WHERE school_id=$1 AND action='school.staff_attendance.updated' AND resource_id=$2`,schoolID,fmt.Sprint(*marked.ID)).Scan(&updateAuditCount);err!=nil{t.Fatalf("count attendance update audit events: %v",err)}
     if updateAuditCount!=updateAuditCountBefore{t.Fatalf("attendance update audit rows changed after failed update: before=%d after=%d",updateAuditCountBefore,updateAuditCount)}
