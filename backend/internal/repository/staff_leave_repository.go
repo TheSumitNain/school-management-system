@@ -20,6 +20,7 @@ var (
 
 type StaffLeaveType struct {
  ID int64 `json:"id"`
+ Code string `json:"code"`
  Name string `json:"name"`
  IsPaid bool `json:"is_paid"`
  RequiresApproval bool `json:"requires_approval"`
@@ -65,8 +66,8 @@ func cleanOptional(v *string,max int)(*string,error){
 func(r *StaffLeaveRepository) ListTypes(ctx context.Context,actor,school int64)([]StaffLeaveType,error){
  if r==nil||r.db==nil{return nil,ErrInvalidStaffLeave}
  if authorizeGuardian(ctx,r.db,actor,school,"staff.leave.read")!=nil{return nil,ErrStaffLeaveAccessDenied}
- rows,e:=r.db.Query(ctx,`SELECT id,name,is_paid,requires_approval,is_active FROM staff_leave_types WHERE school_id=$1 ORDER BY lower(name),id`,school);if e!=nil{return nil,e};defer rows.Close()
- out:=[]StaffLeaveType{};for rows.Next(){var x StaffLeaveType;if e=rows.Scan(&x.ID,&x.Name,&x.IsPaid,&x.RequiresApproval,&x.IsActive);e!=nil{return nil,e};out=append(out,x)};return out,rows.Err()
+ rows,e:=r.db.Query(ctx,`SELECT id,COALESCE(system_code,''),name,is_paid,requires_approval,is_active FROM staff_leave_types WHERE school_id=$1 ORDER BY CASE system_code WHEN 'CL' THEN 1 WHEN 'SL' THEN 2 WHEN 'EL' THEN 3 WHEN 'SCL' THEN 4 WHEN 'CO' THEN 5 WHEN 'ML' THEN 6 WHEN 'PL' THEN 7 WHEN 'CCL' THEN 8 WHEN 'DL' THEN 9 WHEN 'OL' THEN 10 ELSE 99 END,lower(name),id`,school);if e!=nil{return nil,e};defer rows.Close()
+ out:=[]StaffLeaveType{};for rows.Next(){var x StaffLeaveType;if e=rows.Scan(&x.ID,&x.Code,&x.Name,&x.IsPaid,&x.RequiresApproval,&x.IsActive);e!=nil{return nil,e};out=append(out,x)};return out,rows.Err()
 }
 func(r *StaffLeaveRepository) SaveType(ctx context.Context,actor,school,id int64,x StaffLeaveType)(*StaffLeaveType,error){
  x.Name=strings.TrimSpace(x.Name);if r==nil||r.db==nil||actor<=0||school<=0{return nil,ErrInvalidStaffLeave}
