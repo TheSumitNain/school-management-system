@@ -57,7 +57,7 @@ func (f *fakeStaffAttendanceRepository) MarkLeave(_ context.Context, _, _, _ int
     status := "leave"
     return &repository.StaffAttendanceRecord{Status: &status}, nil
 }
-func (f *fakeStaffAttendanceRepository) UpdateLeave(_ context.Context, _, _, _ int64, _, _ string, _ *string) (*repository.StaffAttendanceRecord, error) {
+func (f *fakeStaffAttendanceRepository) UpdateLeave(_ context.Context, _, _, _ int64, _, _ string, _ *string, _ *string) (*repository.StaffAttendanceRecord, error) {
     status := "leave"
     return &repository.StaffAttendanceRecord{Status: &status}, nil
 }
