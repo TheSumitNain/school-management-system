@@ -5699,13 +5699,13 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
     const records = [
       { id: 1, date: `${month}-01`, status: "present" },
       { id: 2, date: `${month}-02`, status: "absent" },
-      { id: 3, date: `${month}-03`, status: "late" },
+      { id: 3, date: `${month}-03`, status: "leave", leave_type_code: "CL", leave_duration_type: "full_day" },
       { id: 4, date: `${month}-04`, status: "half_day" },
       { id: 5, date: `${month}-06`, status: "present" },
     ];
     await route.fulfill({ json: { month, data: [{
       staff_principal_id: 533, employee_code: "EMP-MONTH-GRID", full_name: "Monthly Grid Teacher",
-      designation: "Teacher", present_days: 2, absent_days: 1, late_days: 1, half_days: 1, leave_days: 0, records,
+      designation: "Teacher", present_days: 2, absent_days: 1, late_days: 0, half_days: 1, leave_days: 1, records,
     }], pagination: { limit: 50, offset: 0, total: 1 } } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
@@ -5714,7 +5714,7 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   const table = workspace.locator(".staff-attendance-monthly-table");
   await expect(table).toBeVisible();
   await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "30");
-  await expect(table.locator("thead tr").nth(1).locator("th")).toHaveCount(36);
+  await expect(table.locator("thead tr").nth(1).locator("th")).toHaveCount(37);
   for (const [day, status] of [[1, "E"], [2, "A"], [3, "L"], [4, "HD"], [6, "P"]] as const) {
     const cell = table.locator("tbody tr").locator("td").nth(day);
     await expect(cell.locator(".staff-attendance-monthly-status")).toHaveText(status);
@@ -5726,9 +5726,11 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   await expect(table.locator("tbody tr").locator("td").nth(31)).toContainText("20%");
   await expect(table.locator("tbody tr").locator("td").nth(32)).toContainText("20%");
   await expect(table.locator("tbody tr").locator("td").nth(35)).toContainText("1");
-  await expect(table.locator("tbody tr").locator("td").nth(36)).toContainText("5");
+  await expect(table.locator("tbody tr").locator("td").nth(36)).toContainText("1");
+  await expect(table.locator("tbody tr").locator("td").nth(37)).toContainText("5");
   await expect(table.locator("tbody tr details")).toHaveCount(0);
   await expect(workspace.getByLabel("Attendance status legend")).toContainText("Half day");
+  await expect(workspace.getByLabel("Attendance status legend")).toContainText("Leave");
   await expect(workspace.getByLabel("Attendance status legend")).toContainText("Exceptional attendance");
   await expect(workspace.getByLabel("Attendance status legend")).toContainText("School holiday");
   await expect(workspace.getByLabel("Attendance status legend")).toContainText("Sunday");
