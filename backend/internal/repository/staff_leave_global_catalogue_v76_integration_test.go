@@ -124,6 +124,39 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 		t.Fatalf("automatic attendance projection=(%s,%s,%s,%d), want (leave,CL,full_day,%d)",projectedStatus,projectedCode,projectedDuration,projectedRequestID,request.ID)
 	}
 
+	// A direct Daily Attendance leave entry must create the same canonical
+	// approved request used by the Leave workspace, including half-day session.
+	manualDay := time.Now().AddDate(0, 0, -3)
+	session := "second_half"
+	attendanceRepo := NewStaffAttendanceRepository(pool)
+	manualRecord, err := attendanceRepo.MarkLeave(ctx, adminPrincipalID, schoolID, staffPrincipalID, manualDay, "SL", "half_day", &session, nil)
+	if err != nil {
+		t.Fatalf("create canonical manual half-day leave from Attendance: %v", err)
+	}
+	if manualRecord.Status == nil || *manualRecord.Status != "leave" ||
+		manualRecord.LeaveTypeCode == nil || *manualRecord.LeaveTypeCode != "SL" ||
+		manualRecord.LeaveDurationType == nil || *manualRecord.LeaveDurationType != "half_day" ||
+		manualRecord.HalfDaySession == nil || *manualRecord.HalfDaySession != "second_half" ||
+		manualRecord.LeaveRequestID == nil {
+		t.Fatalf("manual leave attendance metadata=%+v; want linked SL half-day second_half", manualRecord)
+	}
+	var manualRequestStatus, manualDuration string
+	var manualSession *string
+	var manualRequestTypeID int64
+	if err := pool.QueryRow(ctx, `
+		SELECT status,duration_type,half_day_session,system_leave_type_id
+		FROM staff_leave_requests WHERE id=$1 AND school_id=$2 AND staff_principal_id=$3
+	`, *manualRecord.LeaveRequestID, schoolID, staffPrincipalID).Scan(&manualRequestStatus, &manualDuration, &manualSession, &manualRequestTypeID); err != nil {
+		t.Fatalf("load canonical manual leave request: %v", err)
+	}
+	if manualRequestStatus != "approved" || manualDuration != "half_day" || manualSession == nil ||
+		*manualSession != "second_half" || manualRequestTypeID == 0 {
+		t.Fatalf("canonical manual leave=(%s,%s,%v,%d), want approved/half_day/second_half/global type", manualRequestStatus, manualDuration, manualSession, manualRequestTypeID)
+	}
+	if _, err := attendanceRepo.MarkLeave(ctx, adminPrincipalID, schoolID, staffPrincipalID, manualDay, "SL", "half_day", &session, nil); !errors.Is(err, ErrStaffAttendanceConflict) {
+		t.Fatalf("duplicate manual leave error=%v want ErrStaffAttendanceConflict", err)
+	}
+
 	_, err = pool.Exec(ctx, `
 		INSERT INTO staff_attendance_records
 			(school_id,staff_principal_id,attendance_date,status,leave_type_code,
