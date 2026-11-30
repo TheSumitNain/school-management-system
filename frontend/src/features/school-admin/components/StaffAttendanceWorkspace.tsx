@@ -7,10 +7,9 @@ import { Select } from "../../../shared/components/Select";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { Modal } from "../../../shared/components/Modal";
 import { schoolDateValue } from "../../../shared/date/schoolDate";
-import { STAFF_LEAVE_TYPES } from "../constants/staffLeaveTypes";
 import {
   getDailyStaffAttendance, getMonthlyStaffAttendance, getAllMonthlyStaffAttendance, markStaffAttendance, updateStaffAttendance,
-  getAllStaffLeaveRequests, getSchoolHolidays, markStaffAttendanceBulkMixed,
+  getAllStaffLeaveRequests, getSchoolHolidays, getStaffLeaveTypes, markStaffAttendanceBulkMixed,
   type StaffAttendanceRecord, type StaffLeaveRequest,
 } from "../api";
 
@@ -205,9 +204,15 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     return grouped;
   }, [approvedLeaveContext.data, canReadLeaveContext]);
   const schoolHolidayNames = canReadHolidayContext ? (holidayContext.data?.data ?? []).map(item => item.name) : [];
-  const activeLeaveTypes = STAFF_LEAVE_TYPES;
-  const canMarkLeave = canMark;
-  const canSaveLeave = leaveTarget ? (leaveTarget.id ? canUpdate : canMark) : false;
+  const leaveTypesQuery = useQuery({
+    queryKey: ["staff-leave-types", "attendance"],
+    queryFn: ({ signal }) => getStaffLeaveTypes(signal),
+    enabled: canRead && canReadLeaveContext && view === "daily",
+    staleTime: 60_000,
+  });
+  const activeLeaveTypes = (leaveTypesQuery.data?.data ?? []).filter(item => item.is_active && Boolean(item.code));
+  const canMarkLeave = canMark && canReadLeaveContext && leaveTypesQuery.isSuccess && activeLeaveTypes.length > 0;
+  const canSaveLeave = leaveTarget ? (leaveTarget.id ? canUpdate : canMark) && canReadLeaveContext : false;
 
   const monthlyReportReady = validMonth && monthly.isSuccess &&
     (!canReadLeaveContext || approvedMonthLeave.isSuccess) &&
@@ -331,12 +336,12 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const openLeaveDialog = (item: StaffAttendanceRecord) => {
     const draft = draftFor(item);
     setLeaveTarget(item);
-    setSelectedLeaveTypeCode(item.leave_type_code ?? draft.leaveTypeCode ?? "CL");
+    setSelectedLeaveTypeCode(item.leave_type_code ?? draft.leaveTypeCode ?? activeLeaveTypes[0]?.code ?? "");
     setLeaveDuration(item.leave_duration_type ?? draft.leaveDurationType ?? "full_day");
     setShowAllLeaveTypes(false);
   };
   const saveLeaveDialog = () => {
-    if (!leaveTarget || !canSaveLeave) return;
+    if (!leaveTarget || !canSaveLeave || !selectedLeaveTypeCode) return;
     const nextDraft: Draft = { ...draftFor(leaveTarget), status: "leave", leaveTypeCode: selectedLeaveTypeCode, leaveDurationType: leaveDuration, attempted: false };
     setLeaveTarget(null);
     save(leaveTarget, nextDraft);
