@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"school-management-system/internal/models"
-
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -29,9 +27,6 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 	if _, err := pool.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, adminPrincipalID, roleID, platformAdminID); err != nil {
 		t.Fatalf("grant School Admin role to test principal: %v", err)
 	}
-	principal := &models.AuthPrincipal{ID: adminPrincipalID, Type: "staff", SchoolID: schoolID}
-	_ = principal // The role assignment above is used by the repository authorization checks.
-
 	suffix := fmt.Sprint(time.Now().UnixNano())
 	var staffPrincipalID int64
 	if err := pool.QueryRow(ctx, `
