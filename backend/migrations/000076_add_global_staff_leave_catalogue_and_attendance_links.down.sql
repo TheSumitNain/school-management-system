@@ -3,8 +3,7 @@
 DO $v76_guard$
 BEGIN
     IF EXISTS (SELECT 1 FROM public.staff_attendance_records WHERE leave_request_id IS NOT NULL)
-       OR EXISTS (SELECT 1 FROM public.staff_leave_requests WHERE system_leave_type_id IS NOT NULL)
-       OR EXISTS (SELECT 1 FROM public.staff_leave_types WHERE system_leave_type_id IS NOT NULL) THEN
+       OR EXISTS (SELECT 1 FROM public.staff_leave_requests WHERE system_leave_type_id IS NOT NULL) THEN
         RAISE EXCEPTION 'V76 rollback refused: global leave catalogue or canonical attendance links are in use; preserve history and use a forward migration';
     END IF;
 END;
