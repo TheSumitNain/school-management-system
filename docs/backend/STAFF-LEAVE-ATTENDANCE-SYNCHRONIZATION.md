@@ -127,3 +127,18 @@ Frontend/Playwright:
 - Existing bulk, pagination, CSV, search/filter, holiday/Sunday confirmation, responsive and draft/retry regressions pass.
 
 **Completion rule:** do not declare Staff Attendance/Leave 100% until the complete migration chain, Go tests, `go vet`, frontend typecheck/build, relevant Playwright suites and authenticated School Admin acceptance all pass on the same code checkpoint.
+
+
+### Implementation checkpoint — global catalogue wired into backend
+
+The next backend batch is now committed on `work`:
+
+- `StaffLeaveRepository.ListTypes` reads canonical names, codes, stable IDs and active state from `system_staff_leave_types`, joined to the school's compatibility mapping. Legacy school-level name/active edits no longer change the displayed system catalogue.
+- The legacy `is_paid` value is no longer exposed as a salary decision; the compatibility field is returned as false and is documented as non-authoritative. Payroll remains responsible for paid/unpaid treatment.
+- `SaveType` in the repository now rejects school-level create/update/deactivation regardless of any stale permission grant. The handler already returns forbidden.
+- New leave requests must resolve to an active global catalogue entry and persist its stable `system_leave_type_id`. Retired/unmapped legacy types remain historical only and cannot be used for new requests.
+- Leave request history resolves canonical names from the global catalogue, falling back to the legacy school type name only for unmapped historical rows.
+- Daily Attendance leave-code validation now checks the active global catalogue mapping, not a mutable school-local code row.
+- Integration assertions cover permanent global identity on new requests, stable catalogue IDs, payroll boundary, and school-level mutation denial.
+
+**Verification status:** code and tests are committed, but local Go tests/CI for this checkpoint have not yet been run. Approval-to-Attendance projection and direct manual canonical leave creation remain the next implementation batch.
