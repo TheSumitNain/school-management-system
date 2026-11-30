@@ -632,3 +632,17 @@
 .staff-attendance-calendar-context-list li span:first-child{font-weight:600}
 .staff-attendance-calendar-context-list time,.staff-attendance-calendar-context-date-range{color:var(--color-text-muted);font-variant-numeric:tabular-nums}
 @media(max-width:640px){.staff-attendance-calendar-context-grid{grid-template-columns:minmax(0,1fr)}.staff-attendance-calendar-context-list{grid-template-columns:minmax(0,1fr)}.staff-attendance-calendar-context-list li{font-size:12px}}
+
+
+.staff-employment-end-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .staff-employment-end-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
