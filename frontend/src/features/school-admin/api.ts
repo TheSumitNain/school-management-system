@@ -665,7 +665,9 @@ export type StaffAttendanceRecord = {
   full_name: string;
   designation: string;
   attendance_date: string;
-  status: "present" | "absent" | "late" | "half_day" | null;
+  status: "present" | "absent" | "late" | "half_day" | "leave" | null;
+  leave_type_code?: string | null;
+  leave_duration_type?: "full_day" | "half_day" | null;
   remarks?: string | null;
   marked_by_username?: string | null;
   updated_at?: string | null;
@@ -679,12 +681,13 @@ export type StaffAttendanceMonthlySummary = {
   absent_days: number;
   late_days: number;
   half_days: number;
-  records: Array<{ id: number; date: string; status: "present" | "absent" | "late" | "half_day"; remarks?: string | null }>;
+  leave_days: number;
+  records: Array<{ id: number; date: string; status: "present" | "absent" | "late" | "half_day" | "leave"; leave_type_code?: string | null; leave_duration_type?: "full_day" | "half_day" | null; remarks?: string | null }>;
 };
 export type StaffAttendancePagination = { limit: number; offset: number; total: number };
 export type StaffAttendanceDailyPage = { date: string; data: StaffAttendanceRecord[]; pagination?: StaffAttendancePagination };
 export type StaffAttendanceMonthlyPage = { month: string; data: StaffAttendanceMonthlySummary[]; pagination?: StaffAttendancePagination };
-export function getDailyStaffAttendance(date: string, limit = 50, offset = 0, filters: { search?: string; status?: "all" | "unmarked" | "present" | "absent" | "late" | "half_day" } = {}, signal?: AbortSignal) {
+export function getDailyStaffAttendance(date: string, limit = 50, offset = 0, filters: { search?: string; status?: "all" | "unmarked" | "present" | "absent" | "late" | "half_day" | "leave" } = {}, signal?: AbortSignal) {
   const params = new URLSearchParams({ date, limit: String(limit), offset: String(offset) });
   if (filters.search?.trim()) params.set("search", filters.search.trim());
   if (filters.status && filters.status !== "all") params.set("status", filters.status);
@@ -734,10 +737,10 @@ export async function getAllMonthlyStaffAttendance(month: string, signal?: Abort
   return rows;
 }
 
-export function markStaffAttendance(input: { staff_principal_id: number; attendance_date: string; status: "present" | "absent" | "late" | "half_day"; remarks?: string }) {
+export function markStaffAttendance(input: { staff_principal_id: number; attendance_date: string; status: "present" | "absent" | "late" | "half_day" | "leave"; leave_type_code?: string; leave_duration_type?: "full_day" | "half_day"; remarks?: string }) {
   return api<{ data: StaffAttendanceRecord }>("/school/staff-attendance", { method: "POST", body: JSON.stringify(input) });
 }
-export function updateStaffAttendance(recordID: number, input: { status: "present" | "absent" | "late" | "half_day"; remarks?: string }) {
+export function updateStaffAttendance(recordID: number, input: { status: "present" | "absent" | "late" | "half_day" | "leave"; leave_type_code?: string; leave_duration_type?: "full_day" | "half_day"; remarks?: string }) {
   return api<{ data: StaffAttendanceRecord }>(`/school/staff-attendance/${recordID}`, { method: "PATCH", body: JSON.stringify(input) });
 }
 
@@ -749,7 +752,7 @@ export function markStaffAttendanceBulkMixed(input: { attendance_date: string; e
 }
 
 export type StaffPageInfo = { page:number; page_size:number; total:number };
-export type StaffLeaveType = { id:number; name:string; is_paid:boolean; requires_approval:boolean; is_active:boolean };
+export type StaffLeaveType = { id:number; code:string; name:string; is_paid:boolean; requires_approval:boolean; is_active:boolean };
 export type StaffLeaveRequest = {
   id:number; staff_principal_id:number; employee_code?:string; staff_name?:string; leave_type_id:number; leave_type_name?:string;
   start_date:string; end_date:string; duration_type:"full_day"|"half_day"; half_day_session?:"first_half"|"second_half";
