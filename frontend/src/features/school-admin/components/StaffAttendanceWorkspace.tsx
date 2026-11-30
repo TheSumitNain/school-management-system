@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, RefreshCw, MessageSquareText } from "lucide-react";
+import { Check, Download, RefreshCw, MessageSquareText, Info } from "lucide-react";
 import { notifyToast } from "../../../shared/notifications";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { Select } from "../../../shared/components/Select";
@@ -492,9 +492,13 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       {validMonth && monthly.isPending && <p role="status" className="staff-attendance-message">Loading monthly register…</p>}
       {validMonth && monthly.isError && <div className="staff-attendance-message error" role="alert">Unable to load monthly register. <button type="button" onClick={() => void monthly.refetch()}>Try again</button></div>}
       {validMonth && monthly.isSuccess && monthly.data.data.length === 0 && <p className="staff-attendance-message">No active staff profiles are available for this school.</p>}
-      {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <div className="staff-attendance-monthly-legend" aria-label="Attendance status legend">
-        <span><strong>P</strong> Present</span><span><strong>A</strong> Absent</span><span><strong>L</strong> Leave</span><span><strong>HD</strong> Half day</span>{monthly.data.data.some(row => row.late_days > 0) && <span><strong>LT</strong> Legacy late</span>}<span><strong>E</strong> Exceptional attendance</span><span><strong>H</strong> School holiday</span><span><strong>S</strong> Sunday</span><span><strong>—</strong> Not recorded</span><span className="staff-attendance-monthly-percent-note">Percentages are of recorded attendance days</span>
-      </div>}
+      {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <details className="staff-attendance-monthly-legend-popover">
+        <summary aria-label="Show attendance codes"><Info size={14} aria-hidden="true"/> Attendance codes</summary>
+        <div className="staff-attendance-monthly-legend" aria-label="Attendance status legend">
+          <span><strong>P</strong><span>Present</span></span><span><strong>A</strong><span>Absent</span></span><span><strong>L</strong><span>Leave</span></span><span><strong>HD</strong><span>Half day</span></span>{monthly.data.data.some(row => row.late_days > 0) && <span><strong>LT</strong><span>Legacy late</span></span>}<span><strong>E</strong><span>Exceptional attendance</span></span><span><strong>H</strong><span>School holiday</span></span><span><strong>S</strong><span>Sunday</span></span><span><strong>—</strong><span>Not recorded</span></span>
+          <p className="staff-attendance-monthly-percent-note">Percentages are calculated from recorded attendance days.</p>
+        </div>
+      </details>}
       {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <div className="staff-attendance-table-wrap staff-attendance-monthly-table-wrap"><table className="staff-attendance-table staff-attendance-monthly-table"><thead>
         <tr><th rowSpan={2} className="staff-attendance-monthly-employee-heading">Employee</th><th colSpan={daysInMonth} className="staff-attendance-monthly-group-heading">Calendar days</th><th colSpan={7} className="staff-attendance-monthly-group-heading">Monthly totals</th></tr>
         <tr>{Array.from({ length: daysInMonth }, (_, index) => <th key={index + 1} className="staff-attendance-monthly-day-heading" scope="col">{index + 1}</th>)}<th>Present<small>Count · %</small></th><th>Absent<small>Count · %</small></th><th>Legacy late<small>Count · %</small></th><th>Half day<small>Count · %</small></th><th>Leave<small>Count · %</small></th><th>Exceptional<small>Count · %</small></th><th>Recorded<small>Total days</small></th></tr>
