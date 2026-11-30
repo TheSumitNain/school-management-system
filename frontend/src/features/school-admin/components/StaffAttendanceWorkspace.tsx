@@ -396,6 +396,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
           const draft = draftFor(item);
           const busy = mark.isPending || update.isPending || bulkMark.isPending;
           const allowed = item.id ? canUpdate : canMark;
+          const approvedLeaveConflict = (approvedLeaveByStaff.get(item.staff_principal_id) ?? []).some(leave => leave.id !== item.leave_request_id);
           const leaveDetailsUnchanged = draft.status !== "leave" || (
             (draft.leaveTypeCode ?? item.leave_type_code) === item.leave_type_code &&
             (draft.leaveDurationType ?? item.leave_duration_type) === item.leave_duration_type &&
@@ -405,7 +406,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
           return <tr key={item.staff_principal_id}>
             <td><strong>{item.full_name}</strong><small>{item.employee_code} · {item.designation}</small>
               {(approvedLeaveByStaff.get(item.staff_principal_id) ?? []).map(leave => <small className="staff-attendance-leave-context" key={leave.id}>Approved leave: {leave.leave_type_name ?? "Leave"}</small>)}
-              {item.id && (approvedLeaveByStaff.has(item.staff_principal_id) || schoolHolidayNames.length > 0) && <small className="staff-attendance-context-warning">Existing attendance mark conflicts with calendar context — review manually.</small>}
+              {item.id && (approvedLeaveConflict || schoolHolidayNames.length > 0) && <small className="staff-attendance-context-warning">Existing attendance mark conflicts with calendar context — review manually.</small>}
             </td>
             <td>
               <div className="staff-attendance-inline-status" role="group" aria-label={`Attendance status for ${item.full_name}`}>
