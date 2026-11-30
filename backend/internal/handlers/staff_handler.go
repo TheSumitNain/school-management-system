@@ -180,6 +180,8 @@ func (h *StaffHandler) GetProfile(c *gin.Context) {
 			"created_at": user.CreatedAt, "updated_at": user.UpdatedAt,
 			"employee_code": user.EmployeeCode, "full_name": user.FullName, "designation": user.Designation,
 			"mobile_number": user.MobileNumber, "email": user.Email, "joining_date": user.JoiningDate,
+			"employment_end_date": user.EmploymentEndDate,
+			"employment_end_reason": user.EmploymentEndReason,
 			"employment_status": user.EmploymentStatus, "staff_type": user.StaffType,
 			"profile_complete": user.ProfileComplete, "protected_school_admin": user.ProtectedSchoolAdmin,
 		}})
@@ -225,6 +227,8 @@ func (h *StaffHandler) List(c *gin.Context) {
 			"updated_at": user.UpdatedAt,
             "employee_code": user.EmployeeCode, "full_name": user.FullName, "designation": user.Designation,
             "mobile_number": user.MobileNumber, "email": user.Email, "joining_date": user.JoiningDate,
+            "employment_end_date": user.EmploymentEndDate,
+            "employment_end_reason": user.EmploymentEndReason,
             "employment_status": user.EmploymentStatus, "staff_type": user.StaffType, "profile_complete": user.ProfileComplete,
 				"protected_school_admin": user.ProtectedSchoolAdmin,
 		})
@@ -319,6 +323,8 @@ func (h *StaffHandler) ListDirectoryPage(c *gin.Context) {
 				"created_at": user.CreatedAt, "updated_at": user.UpdatedAt,
 				"employee_code": user.EmployeeCode, "full_name": user.FullName, "designation": user.Designation,
 				"mobile_number": user.MobileNumber, "email": user.Email, "joining_date": user.JoiningDate,
+				"employment_end_date": user.EmploymentEndDate,
+				"employment_end_reason": user.EmploymentEndReason,
 				"employment_status": user.EmploymentStatus, "staff_type": user.StaffType, "profile_complete": user.ProfileComplete,
 				"protected_school_admin": user.ProtectedSchoolAdmin,
 			})
@@ -461,6 +467,8 @@ func (h *StaffHandler) Update(c *gin.Context) {
                 "mobile_number": user.MobileNumber,
                 "email": user.Email,
                 "joining_date": user.JoiningDate,
+                "employment_end_date": user.EmploymentEndDate,
+                "employment_end_reason": user.EmploymentEndReason,
                 "employment_status": user.EmploymentStatus,
                 "staff_type": user.StaffType,
                 "profile_complete": user.ProfileComplete,
