@@ -58,7 +58,10 @@ func NewStaffLeaveRepository(db repositoryDB)*StaffLeaveRepository{return &Staff
 
 func leaveWriteError(err error)error{
  var p *pgconn.PgError
- if errors.As(err,&p){switch p.Code{case "23505","23P01":return ErrStaffLeaveConflict;case "23503","23514","22001","22007":return ErrInvalidStaffLeave}}
+ if errors.As(err,&p){switch p.Code{
+ case "23505","23P01":return fmt.Errorf("%w: %s",ErrStaffLeaveConflict,p.Message)
+ case "23503","23514","22001","22007":return fmt.Errorf("%w: %s",ErrInvalidStaffLeave,p.Message)
+ }}
  if errors.Is(err,pgx.ErrNoRows){return ErrStaffLeaveNotFound}
  return err
 }
