@@ -5025,6 +5025,11 @@ test("staff reports show monthly attendance and leave summaries only with matchi
 test("staff operational reports calculate month boundaries correctly for early years", async ({ page }) => {
   await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.attendance.read", "staff.leave.read"]);
   const requested: string[] = [];
+  let leaveTypeRequests = 0;
+  await page.route("**/api/school/staff-leave/types", async route => {
+    if (route.request().method() === "GET") leaveTypeRequests += 1;
+    await route.fallback();
+  });
   await page.route("**/api/school/staff-attendance/month?*", async route => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("month") === "0001-02") requested.push("attendance:" + url.searchParams.get("month"));
@@ -5974,4 +5979,5 @@ test("staff attendance monthly context uses the selected month boundaries", asyn
   expect(requested).toContain("attendance:2025-02");
   expect(requested).toContain("leave:2025-02-01:2025-02-28");
   expect(requested).toContain("holiday:2025-02-01:2025-02-28");
+  expect(leaveTypeRequests).toBe(0);
 });
