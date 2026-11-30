@@ -100,7 +100,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff}:Props){
  const activeTypes=types.data?.data.filter(item=>item.is_active)??[];
  const requestStaffOptions=activeStaff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No code")}));
  const filterStaffOptions=[{value:"0",label:"All staff"},...staff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No code")}))];
- const typeOptions=activeTypes.map(item=>({value:String(item.id),label:item.name+(item.is_paid?" · Paid":" · Unpaid")}));
+ const typeOptions=activeTypes.map(item=>({value:String(item.id),label:item.name}));
  const statusOptions=[{value:"",label:"All statuses"},{value:"pending",label:"Pending"},{value:"approved",label:"Approved"},{value:"rejected",label:"Rejected"},{value:"cancelled",label:"Cancelled"}];
  const busy=createRequest.isPending||saveType.isPending||decide.isPending||cancel.isPending||saveHoliday.isPending;
 
