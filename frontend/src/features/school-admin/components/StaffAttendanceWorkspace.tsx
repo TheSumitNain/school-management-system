@@ -94,6 +94,26 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const [leaveHalfDaySession, setLeaveHalfDaySession] = useState<"first_half" | "second_half">("first_half");
   const [showAllLeaveTypes, setShowAllLeaveTypes] = useState(false);
   const attendanceWriteInFlight = useRef(false);
+  const monthlyLegendRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const closeMonthlyLegendOnOutsideInteraction = (event: PointerEvent) => {
+      const disclosure = monthlyLegendRef.current;
+      if (disclosure?.open && event.target instanceof Node && !disclosure.contains(event.target)) {
+        disclosure.open = false;
+      }
+    };
+    const closeMonthlyLegendOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && monthlyLegendRef.current?.open) {
+        monthlyLegendRef.current.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", closeMonthlyLegendOnOutsideInteraction);
+    document.addEventListener("keydown", closeMonthlyLegendOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeMonthlyLegendOnOutsideInteraction);
+      document.removeEventListener("keydown", closeMonthlyLegendOnEscape);
+    };
+  }, []);
   const canRead = permissions.includes("staff.attendance.read");
   const daily = useQuery({
     queryKey: ["staff-attendance", "daily", date, search, statusFilter, dailyOffset],
@@ -492,7 +512,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       {validMonth && monthly.isPending && <p role="status" className="staff-attendance-message">Loading monthly register…</p>}
       {validMonth && monthly.isError && <div className="staff-attendance-message error" role="alert">Unable to load monthly register. <button type="button" onClick={() => void monthly.refetch()}>Try again</button></div>}
       {validMonth && monthly.isSuccess && monthly.data.data.length === 0 && <p className="staff-attendance-message">No active staff profiles are available for this school.</p>}
-      {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <details className="staff-attendance-monthly-legend-popover">
+      {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <details ref={monthlyLegendRef} className="staff-attendance-monthly-legend-popover">
         <summary aria-label="Show attendance codes"><Info size={14} aria-hidden="true"/> Attendance codes</summary>
         <div className="staff-attendance-monthly-legend" aria-label="Attendance status legend">
           <span><strong>P</strong><span>Present</span></span><span><strong>A</strong><span>Absent</span></span><span><strong>L</strong><span>Leave</span></span><span><strong>HD</strong><span>Half day</span></span>{monthly.data.data.some(row => row.late_days > 0) && <span><strong>LT</strong><span>Legacy late</span></span>}<span><strong>E</strong><span>Exceptional attendance</span></span><span><strong>H</strong><span>School holiday</span></span><span><strong>S</strong><span>Sunday</span></span><span><strong>—</strong><span>Not recorded</span></span>
