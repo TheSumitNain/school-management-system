@@ -46,7 +46,8 @@ export function Modal({ open, title, description, onClose, children, closeDisabl
       if (openModalStack[openModalStack.length - 1] !== modalID) return;
       if (event.key === "Escape" && !closeDisabled) { event.preventDefault(); onCloseRef.current(); }
       if (event.key !== "Tab" || !dialogRef.current) return;
-      const items = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
+      const focusScope = dialogRef.current.closest<HTMLElement>(".app-modal-backdrop") ?? dialogRef.current;
+      const items = Array.from(focusScope.querySelectorAll<HTMLElement>(
         "a[href], button:not([disabled]), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
       )).filter(item =>
         item.getClientRects().length > 0 &&
