@@ -216,6 +216,8 @@ func writeStaffAttendanceError(c *gin.Context, err error) {
         c.JSON(http.StatusConflict, gin.H{"status":"error","message":"This date belongs to a multi-day leave request. Correct or cancel the full request from Leave management."})
     case errors.Is(err, repository.ErrStaffAttendanceFutureDate):
         c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Attendance date cannot be later than the school's current date"})
+    case errors.Is(err, repository.ErrStaffAttendanceBeforeJoiningDate):
+        c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Attendance date cannot be before the employee's joining date"})
     case errors.Is(err, repository.ErrStaffAttendanceRemarkTooLong):
         c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Attendance remark must be 500 characters or fewer"})
     case errors.Is(err, repository.ErrInvalidStaffAttendance), errors.Is(err, services.ErrInvalidStaffAttendance):
