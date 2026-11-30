@@ -127,6 +127,7 @@ func (h *StaffAttendanceHandler) Mark(c *gin.Context) {
     day, valid := parseStaffAttendanceDate(req.AttendanceDate)
     if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"attendance_date must use YYYY-MM-DD"}); return }
     var item *repository.StaffAttendanceRecord
+    var err error
     if req.Status == "leave" {
         writer, ok := h.service.(staffAttendanceLeaveWriter)
         if !ok { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Staff leave attendance is unavailable"}); return }
