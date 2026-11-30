@@ -159,17 +159,18 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 	correctionAuditTrigger := "test_reject_leave_correction_audit_" + correctionAuditSuffix
 	correctionAuditFunction := "test_reject_leave_correction_audit_fn_" + correctionAuditSuffix
 	if _, err := pool.Exec(ctx, fmt.Sprintf(`
-		CREATE FUNCTION %s() RETURNS trigger LANGUAGE plpgsql AS $
+		CREATE FUNCTION %s() RETURNS trigger LANGUAGE plpgsql AS $leave_correction_audit$
 		BEGIN
 			IF NEW.action = 'staff.leave.attendance_corrected' THEN
 				RAISE EXCEPTION 'forced leave correction audit failure';
 			END IF;
 			RETURN NEW;
 		END;
-		$;
-		CREATE TRIGGER %s BEFORE INSERT ON audit_events
-		FOR EACH ROW EXECUTE FUNCTION %s();
-	`, correctionAuditFunction, correctionAuditTrigger, correctionAuditFunction)); err != nil {
+		$leave_correction_audit$
+	`, correctionAuditFunction)); err != nil {
+		t.Fatalf("create leave correction audit failure function: %v", err)
+	}
+	if _, err := pool.Exec(ctx, fmt.Sprintf(`CREATE TRIGGER %s BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION %s()`, correctionAuditTrigger, correctionAuditFunction)); err != nil {
 		t.Fatalf("install leave correction audit failure trigger: %v", err)
 	}
 	failedCorrectionSession := "first_half"
@@ -238,17 +239,18 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 	auditTrigger := "test_reject_manual_leave_audit_" + auditSuffix
 	auditFunction := "test_reject_manual_leave_audit_fn_" + auditSuffix
 	if _, err := pool.Exec(ctx, fmt.Sprintf(`
-		CREATE FUNCTION %s() RETURNS trigger LANGUAGE plpgsql AS $
+		CREATE FUNCTION %s() RETURNS trigger LANGUAGE plpgsql AS $manual_leave_audit$
 		BEGIN
 			IF NEW.action = 'staff.leave.manually_recorded' THEN
 				RAISE EXCEPTION 'forced manual leave audit failure';
 			END IF;
 			RETURN NEW;
 		END;
-		$;
-		CREATE TRIGGER %s BEFORE INSERT ON audit_events
-		FOR EACH ROW EXECUTE FUNCTION %s();
-	`, auditFunction, auditTrigger, auditFunction)); err != nil {
+		$manual_leave_audit$
+	`, auditFunction)); err != nil {
+		t.Fatalf("create manual leave audit failure function: %v", err)
+	}
+	if _, err := pool.Exec(ctx, fmt.Sprintf(`CREATE TRIGGER %s BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION %s()`, auditTrigger, auditFunction)); err != nil {
 		t.Fatalf("install manual leave audit failure trigger: %v", err)
 	}
 	auditFailureDay := time.Now().AddDate(0, 0, -4)
