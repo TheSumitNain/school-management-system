@@ -5961,12 +5961,12 @@ test("staff monthly calendar context renders every approved leave record respons
     const url = new URL(route.request().url());
     const pageNumber = Number(url.searchParams.get("page") ?? 1);
     const pageSize = Number(url.searchParams.get("page_size") ?? 100);
-    leaveRequests.push({
-      page: pageNumber,
-      pageSize,
-      from: url.searchParams.get("from_date"),
-      to: url.searchParams.get("to_date"),
-    });
+    const from = url.searchParams.get("from_date");
+    const to = url.searchParams.get("to_date");
+    // Daily Register has a separate on_date context query; count only Monthly Summary range requests here.
+    if (from === "2026-11-01" && to === "2026-11-30") {
+      leaveRequests.push({ page: pageNumber, pageSize, from, to });
+    }
     await route.fulfill({
       json: {
         data: approvedLeaves.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
