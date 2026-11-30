@@ -88,7 +88,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const [remarkEditorFor, setRemarkEditorFor] = useState<number | null>(null);
   const [remarkModalValue, setRemarkModalValue] = useState("");
   const [leaveTarget, setLeaveTarget] = useState<StaffAttendanceRecord | null>(null);
-  const [selectedLeaveTypeCode, setSelectedLeaveTypeCode] = useState<string>("CL");
+  const [selectedLeaveTypeCode, setSelectedLeaveTypeCode] = useState<string>("");
+  const [pendingExceptionalDate, setPendingExceptionalDate] = useState<{ date: string; reason: string } | null>(null);
   const [leaveDuration, setLeaveDuration] = useState<LeaveDuration>("full_day");
   const [leaveHalfDaySession, setLeaveHalfDaySession] = useState<"first_half" | "second_half">("first_half");
   const [showAllLeaveTypes, setShowAllLeaveTypes] = useState(false);
@@ -349,7 +350,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const openLeaveDialog = (item: StaffAttendanceRecord) => {
     const draft = draftFor(item);
     setLeaveTarget(item);
-    setSelectedLeaveTypeCode(item.leave_type_code ?? draft.leaveTypeCode ?? activeLeaveTypes[0]?.code ?? "");
+    setSelectedLeaveTypeCode(item.leave_type_code ?? draft.leaveTypeCode ?? "");
     setLeaveDuration(item.leave_duration_type ?? draft.leaveDurationType ?? "full_day");
     setLeaveHalfDaySession(item.half_day_session ?? draft.leaveHalfDaySession ?? "first_half");
     setShowAllLeaveTypes(false);
@@ -359,6 +360,40 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     const nextDraft: Draft = { ...draftFor(leaveTarget), status: "leave", leaveTypeCode: selectedLeaveTypeCode, leaveDurationType: leaveDuration, leaveHalfDaySession: leaveDuration === "half_day" ? leaveHalfDaySession : undefined, attempted: false };
     setLeaveTarget(null);
     save(leaveTarget, nextDraft);
+  };
+  const handleAttendanceDateChange = async (nextDate: string) => {
+    if (!nextDate || nextDate === date) return;
+    const [year, monthNumber, dayNumber] = nextDate.split("-").map(Number);
+    const isSunday = new Date(Date.UTC(year, monthNumber - 1, dayNumber)).getUTCDay() === 0;
+    let holidayName = "";
+    if (canReadHolidayContext) {
+      try {
+        const holidayResult = await queryClient.fetchQuery({
+          queryKey: ["school-holiday-context", nextDate],
+          queryFn: ({ signal }) => getSchoolHolidays(nextDate, nextDate, signal),
+          staleTime: 30_000,
+        });
+        holidayName = holidayResult.data?.[0]?.name ?? "";
+      } catch {
+        if (!isSunday) {
+          notifyToast("error", "Could not verify whether this date is a school holiday. Please try again.");
+          return;
+        }
+      }
+    }
+    const reasons = [isSunday ? "Sunday" : "", holidayName ? `school holiday: ${holidayName}` : ""].filter(Boolean);
+    if (reasons.length) {
+      setPendingExceptionalDate({ date: nextDate, reason: reasons.join(" and ") });
+      return;
+    }
+    setDate(nextDate);
+    setDailyOffset(0);
+  };
+  const confirmExceptionalDate = () => {
+    if (!pendingExceptionalDate) return;
+    setDate(pendingExceptionalDate.date);
+    setDailyOffset(0);
+    setPendingExceptionalDate(null);
   };
 
   if (!canRead) return <section className="staff-attendance-panel"><h2>Staff attendance</h2><p role="status">You do not have permission to view staff attendance.</p></section>;
@@ -373,7 +408,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     </div>
     {view === "daily" && <>
       <div className="staff-attendance-toolbar">
-        <label><span>Attendance date</span><DatePicker value={date} onChange={value => { setDate(value); setDailyOffset(0); }} ariaLabel="Staff attendance date" max={today}/></label>
+        <label><span>Attendance date</span><DatePicker value={date} onChange={value => { void handleAttendanceDateChange(value); }} ariaLabel="Staff attendance date" max={today}/></label>
         <label className="staff-attendance-search-field"><span>Search staff</span><div className="staff-attendance-search-control"><input aria-label="Search staff attendance" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setDailyOffset(0); }} placeholder="Name, employee code or designation"/></div></label>
         <label className="staff-attendance-filter-field"><span>Filter by status</span><Select ariaLabel="Filter staff attendance status" value={statusFilter} options={[{ value: "all", label: "All statuses" }, { value: "unmarked", label: "Not marked" }, ...statuses]} onChange={value => { setStatusFilter(value as "all" | "unmarked" | Status); setDailyOffset(0); }}/></label>
         <button type="button" className="staff-secondary-button" onClick={() => { setDrafts(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${date}:`)))); void daily.refetch(); }} disabled={daily.isFetching}><RefreshCw size={15}/> Refresh</button>
@@ -537,6 +572,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             ariaLabel="Leave type"
             className="staff-attendance-leave-type-select"
             value={selectedLeaveTypeCode}
+            placeholder="Select leave type"
             options={visibleLeaveTypes.map(type => ({ value: type.code, label: `${type.name} · ${type.code}` }))}
             onChange={setSelectedLeaveTypeCode}
             dropdownFooter={activeLeaveTypes.length > 3 ? <button type="button" onClick={() => setShowAllLeaveTypes(value => !value)}>{showAllLeaveTypes ? "See less" : "See more"}</button> : undefined}
@@ -552,7 +588,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
         {leaveDuration === "half_day" && <label className="staff-attendance-leave-session">Half-day session <Select ariaLabel="Half-day leave session" value={leaveHalfDaySession} options={[{ value: "first_half", label: "First half" }, { value: "second_half", label: "Second half" }]} onChange={value => setLeaveHalfDaySession(value as "first_half" | "second_half")} /></label>}
         <div className="app-modal-actions">
           <button type="button" className="app-modal-cancel" onClick={() => setLeaveTarget(null)}>Cancel</button>
-          <button type="submit" className="primary" disabled={!canSaveLeave || writePending}>{writePending ? "Saving…" : "Save leave"}</button>
+          <button type="submit" className="primary" disabled={!canSaveLeave || !selectedLeaveTypeCode || writePending}>{writePending ? "Saving…" : "Save leave"}</button>
         </div>
       </form>
     </Modal>
@@ -564,6 +600,14 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       pending={bulkMark.isPending}
       onConfirm={() => { if (!canRead || !canMark) { setBulkConfirmOpen(false); return; } if (attendanceWriteInFlight.current || bulkTargets.length === 0 || bulkTargets.some(item => !draftFor(item).status)) return; attendanceWriteInFlight.current = true; bulkMark.mutate({ attendance_date: date, entries: bulkTargets.map(item => ({ staff_principal_id:item.staff_principal_id, status:draftFor(item).status as BulkStatus, remarks:draftFor(item).remarks.trim()||undefined })) }); }}
       onCancel={() => setBulkConfirmOpen(false)}
+    />
+    <ConfirmDialog
+      open={pendingExceptionalDate !== null}
+      title="Confirm exceptional attendance date"
+      description={pendingExceptionalDate ? <>You selected <strong>{pendingExceptionalDate.date}</strong>, which is {pendingExceptionalDate.reason}. Do you want to open this date to mark exceptional attendance? This confirmation does not mark attendance by itself.</> : ""}
+      confirmLabel="Continue"
+      onConfirm={confirmExceptionalDate}
+      onCancel={() => setPendingExceptionalDate(null)}
     />
     <ConfirmDialog
       open={pendingCorrection !== null}
