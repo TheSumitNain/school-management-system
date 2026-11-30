@@ -200,6 +200,11 @@ WHERE pr.principal_id = $1
 			rows.Close()
 			return nil, fmt.Errorf("scan role permission: %w", err)
 		}
+        // Leave types are a centrally maintained system catalogue. Ignore any
+        // stale role grant so schools cannot mutate the catalogue through old assignments.
+        if key == "staff.leave.manage_types" {
+            continue
+        }
 		// Enforce the approved School Admin permission bundle at runtime as a
 		// second barrier, including protection from future permission catalogue rows.
 		if principal.Type == "staff" && roleKey == "school_admin" && !approvedSchoolAdminPermissions[key] {
@@ -235,11 +240,14 @@ WHERE o.principal_id = $1 AND o.school_id = $2
 		}
 		for rows.Next() {
 			var key string
-			if err := rows.Scan(&key); err != nil {
-				rows.Close()
-				return nil, fmt.Errorf("scan delegated permission allowance: %w", err)
-			}
-			set[key] = struct{}{}
+            if err := rows.Scan(&key); err != nil {
+                rows.Close()
+                return nil, fmt.Errorf("scan delegated permission allowance: %w", err)
+            }
+            if key == "staff.leave.manage_types" {
+                continue
+            }
+            set[key] = struct{}{}
 		}
 		if err := rows.Err(); err != nil {
 			rows.Close()
@@ -316,7 +324,6 @@ var approvedSchoolAdminPermissions = map[string]bool{
 	"staff.attendance.update_same_day":   true,
 	"staff.attendance.correct_past":      true,
 	"staff.leave.read":                   true,
-	"staff.leave.manage_types":           true,
 	"staff.leave.manage_requests":        true,
 	"staff.leave.decide":                 true,
 	"staff.holidays.read":                true,
