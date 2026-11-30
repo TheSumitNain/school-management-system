@@ -120,6 +120,8 @@ func (h *StaffHandler) Create(c *gin.Context) {
 				"must_change_password": user.MustChangePassword,
                 "employee_code": user.EmployeeCode, "full_name": user.FullName, "designation": user.Designation,
                 "mobile_number": user.MobileNumber, "email": user.Email, "joining_date": user.JoiningDate,
+                "employment_end_date": user.EmploymentEndDate,
+                "employment_end_reason": user.EmploymentEndReason,
                 "employment_status": user.EmploymentStatus,
                 "staff_type": user.StaffType, "profile_complete": user.ProfileComplete,
 			},
@@ -388,6 +390,8 @@ func (h *StaffHandler) Update(c *gin.Context) {
         MobileNumber string `json:"mobile_number"`
         Email string `json:"email"`
         JoiningDate string `json:"joining_date"`
+        EmploymentEndDate string `json:"employment_end_date"`
+        EmploymentEndReason string `json:"employment_end_reason"`
         EmploymentStatus string `json:"employment_status"`
         StaffType string `json:"staff_type"`
 	}
@@ -398,7 +402,7 @@ func (h *StaffHandler) Update(c *gin.Context) {
     hasProfile := strings.TrimSpace(request.EmployeeCode) != "" || strings.TrimSpace(request.FullName) != "" ||
         strings.TrimSpace(request.Designation) != "" || strings.TrimSpace(request.MobileNumber) != "" ||
         strings.TrimSpace(request.Email) != "" || strings.TrimSpace(request.JoiningDate) != "" ||
-        strings.TrimSpace(request.EmploymentStatus) != "" || strings.TrimSpace(request.StaffType) != ""
+        strings.TrimSpace(request.EmploymentStatus) != "" || strings.TrimSpace(request.StaffType) != "" || strings.TrimSpace(request.EmploymentEndDate) != "" || strings.TrimSpace(request.EmploymentEndReason) != ""
     var user *models.User
     if hasProfile {
         updater, ok := h.service.(staffProfileUpdateService)
@@ -411,8 +415,23 @@ func (h *StaffHandler) Update(c *gin.Context) {
             c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"joining_date must use YYYY-MM-DD"})
             return
         }
+        employmentEndDate, validEndDate := parseStaffJoiningDate(request.EmploymentEndDate)
+        if !validEndDate {
+            c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"employment_end_date must use YYYY-MM-DD"})
+            return
+        }
+        endReason := strings.ToLower(strings.TrimSpace(request.EmploymentEndReason))
+        if (employmentEndDate == nil && endReason != "") || (employmentEndDate != nil && endReason != "relieved" && endReason != "terminated") {
+            c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Choose Relieved or Terminated when an employment end date is provided"})
+            return
+        }
+        if joiningDate != nil && employmentEndDate != nil && employmentEndDate.Before(*joiningDate) {
+            c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Employment end date cannot be before joining date"})
+            return
+        }
         profile := models.StaffProfile{EmployeeCode:request.EmployeeCode, FullName:request.FullName, Designation:request.Designation,
-            MobileNumber:request.MobileNumber, Email:request.Email, JoiningDate:joiningDate, EmploymentStatus:request.EmploymentStatus, StaffType:request.StaffType}
+            MobileNumber:request.MobileNumber, Email:request.Email, JoiningDate:joiningDate, EmploymentEndDate:employmentEndDate,
+            EmploymentEndReason:endReason, EmploymentStatus:request.EmploymentStatus, StaffType:request.StaffType}
         user, err = updater.UpdateProfile(c.Request.Context(), actorID, schoolID, targetID, profile)
     } else {
         if strings.TrimSpace(request.Username) == "" {
