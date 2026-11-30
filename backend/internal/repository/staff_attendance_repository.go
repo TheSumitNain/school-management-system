@@ -34,6 +34,8 @@ type StaffAttendanceRecord struct {
     Status *string `json:"status,omitempty"`
     LeaveTypeCode *string `json:"leave_type_code,omitempty"`
     LeaveDurationType *string `json:"leave_duration_type,omitempty"`
+    HalfDaySession *string `json:"half_day_session,omitempty"`
+    LeaveRequestID *int64 `json:"leave_request_id,omitempty"`
     Remarks *string `json:"remarks,omitempty"`
     MarkedByUsername *string `json:"marked_by_username,omitempty"`
     UpdatedAt *time.Time `json:"updated_at,omitempty"`
@@ -180,10 +182,11 @@ func (r *StaffAttendanceRepository) ListDailyFilteredPage(ctx context.Context, a
     }
     rows, err := tx.Query(ctx, `
         SELECT a.id, sp.principal_id, sp.employee_code, sp.full_name, sp.designation,
-               $2::date::text, a.status, a.leave_type_code, a.leave_duration_type, a.remarks, marker.username, a.updated_at
+               $2::date::text, a.status, a.leave_type_code, a.leave_duration_type, request.half_day_session, a.leave_request_id, a.remarks, marker.username, a.updated_at
         FROM staff_profiles sp
         LEFT JOIN staff_attendance_records a
           ON a.school_id=sp.school_id AND a.staff_principal_id=sp.principal_id AND a.attendance_date=$2::date
+        LEFT JOIN staff_leave_requests request ON request.id=a.leave_request_id AND request.school_id=a.school_id
         LEFT JOIN users marker ON marker.principal_id=a.marked_by_principal_id AND marker.school_id=a.school_id
         WHERE sp.school_id=$1 AND sp.employment_status='active'
           AND ($3='' OR strpos(lower(sp.full_name),lower($3))>0
@@ -199,7 +202,7 @@ func (r *StaffAttendanceRepository) ListDailyFilteredPage(ctx context.Context, a
     for rows.Next() {
         var item StaffAttendanceRecord
         if err := rows.Scan(&item.ID, &item.StaffPrincipalID, &item.EmployeeCode, &item.FullName, &item.Designation,
-            &item.AttendanceDate, &item.Status, &item.LeaveTypeCode, &item.LeaveDurationType, &item.Remarks, &item.MarkedByUsername, &item.UpdatedAt); err != nil {
+            &item.AttendanceDate, &item.Status, &item.LeaveTypeCode, &item.LeaveDurationType, &item.HalfDaySession, &item.LeaveRequestID, &item.Remarks, &item.MarkedByUsername, &item.UpdatedAt); err != nil {
             return nil, 0, fmt.Errorf("scan daily staff attendance: %w", err)
         }
         item.SchoolID = schoolID
@@ -255,11 +258,12 @@ func (r *StaffAttendanceRepository) ListMonthlyPage(ctx context.Context, actorID
 		       COUNT(a.id) FILTER (WHERE a.status='late')::integer,
 		       COUNT(a.id) FILTER (WHERE a.status='half_day')::integer,
 		       COUNT(a.id) FILTER (WHERE a.status='leave')::integer,
-		       COALESCE(jsonb_agg(jsonb_build_object('id',a.id,'date',a.attendance_date,'status',a.status,'leave_type_code',a.leave_type_code,'leave_duration_type',a.leave_duration_type,'remarks',a.remarks)
+		       COALESCE(jsonb_agg(jsonb_build_object('id',a.id,'date',a.attendance_date,'status',a.status,'leave_type_code',a.leave_type_code,'leave_duration_type',a.leave_duration_type,'half_day_session',request.half_day_session,'leave_request_id',a.leave_request_id,'remarks',a.remarks)
 		           ORDER BY a.attendance_date) FILTER (WHERE a.id IS NOT NULL), '[]'::jsonb)
 		FROM staff_profiles sp
 		LEFT JOIN staff_attendance_records a ON a.school_id=sp.school_id AND a.staff_principal_id=sp.principal_id
 		  AND a.attendance_date >= $2::date AND a.attendance_date < $3::date
+		LEFT JOIN staff_leave_requests request ON request.id=a.leave_request_id AND request.school_id=a.school_id
 		WHERE sp.school_id=$1 AND (sp.employment_status='active' OR EXISTS (
 			SELECT 1 FROM staff_attendance_records historic
 			WHERE historic.school_id=sp.school_id AND historic.staff_principal_id=sp.principal_id
@@ -360,42 +364,35 @@ func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID,
     return r.get(ctx, schoolID, id)
 }
 
-func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, schoolID, staffID int64, day time.Time, leaveCode, duration string, remarks *string) (*StaffAttendanceRecord, error) {
-    if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || staffID <= 0 ||
-        !validStaffLeaveTypeCode(leaveCode) || (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
-    date := day.Format("2006-01-02")
-    if day.Year() < 1 || date > schooltime.TodayDate() { return nil, ErrStaffAttendanceFutureDate }
-    if remarks != nil {
-        value := strings.TrimSpace(*remarks)
-        if len([]rune(value)) > 500 { return nil, ErrStaffAttendanceRemarkTooLong }
-        if value == "" { remarks = nil } else { remarks = &value }
-    }
-    tx, err := r.db.Begin(ctx)
-    if err != nil { return nil, fmt.Errorf("begin staff leave attendance mark: %w", err) }
+func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, schoolID, staffID int64, day time.Time, leaveCode, duration string, halfDaySession *string, remarks *string) (*StaffAttendanceRecord, error) {
+    if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || staffID <= 0 || !validStaffLeaveTypeCode(leaveCode) || (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
+    if duration == "half_day" { if halfDaySession == nil || (*halfDaySession != "first_half" && *halfDaySession != "second_half") { return nil, ErrInvalidStaffAttendance } } else { halfDaySession = nil }
+    date := day.Format("2006-01-02"); today := schooltime.TodayDate()
+    if day.Year() < 1 || date > today { return nil, ErrStaffAttendanceFutureDate }
+    if remarks != nil { value := strings.TrimSpace(*remarks); if len([]rune(value)) > 500 { return nil, ErrStaffAttendanceRemarkTooLong }; if value == "" { remarks = nil } else { remarks = &value } }
+    tx, err := r.db.Begin(ctx); if err != nil { return nil, fmt.Errorf("begin manual staff leave attendance: %w", err) }
     defer func() { _ = tx.Rollback(ctx) }()
-    permission := "staff.attendance.mark"
-    if date < schooltime.TodayDate() { permission = "staff.attendance.correct_past" }
+    permission := "staff.attendance.mark"; if date < today { permission = "staff.attendance.correct_past" }
     if err := authorizeGuardian(ctx, tx, actorID, schoolID, permission); err != nil { return nil, ErrStaffAttendanceAccessDenied }
     if err := ensureStaffLeaveTypeForSchool(ctx, tx, schoolID, leaveCode); err != nil { return nil, err }
     if err := lockActiveStaffProfiles(ctx, tx, schoolID, []int64{staffID}); err != nil { return nil, err }
+    if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`, schoolID, staffID); err != nil { return nil, fmt.Errorf("lock staff leave timeline: %w", err) }
+    var overlap bool
+    if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM staff_leave_requests WHERE school_id=$1 AND staff_principal_id=$2 AND status IN ('pending','approved') AND daterange(start_date,end_date,'[]') && daterange($3::date,$3::date,'[]'))`, schoolID, staffID, date).Scan(&overlap); err != nil { return nil, fmt.Errorf("check existing staff leave requests: %w", err) }
+    if overlap { return nil, ErrStaffAttendanceConflict }
+    var leaveTypeID, systemLeaveTypeID int64
+    if err := tx.QueryRow(ctx, `SELECT school_type.id,global_type.id FROM staff_leave_types school_type JOIN system_staff_leave_types global_type ON global_type.id=school_type.system_leave_type_id WHERE school_type.school_id=$1 AND global_type.code=$2 AND global_type.is_active=TRUE`, schoolID, leaveCode).Scan(&leaveTypeID, &systemLeaveTypeID); err != nil { return nil, staffAttendanceWriteError(err) }
+    reason := "Manually entered in Daily Attendance"; if remarks != nil { reason = *remarks }
+    var leaveRequestID int64
+    if err := tx.QueryRow(ctx, `INSERT INTO staff_leave_requests (school_id,staff_principal_id,leave_type_id,system_leave_type_id,start_date,end_date,duration_type,half_day_session,reason,status,decided_by_principal_id,decided_at,created_by_principal_id) VALUES ($1,$2,$3,$4,$5::date,$5::date,$6,$7,$8,'approved',$9,NOW(),$9) RETURNING id`, schoolID,staffID,leaveTypeID,systemLeaveTypeID,date,duration,halfDaySession,reason,actorID).Scan(&leaveRequestID); err != nil { return nil, staffAttendanceWriteError(err) }
     var id int64
-    err = tx.QueryRow(ctx, `
-        INSERT INTO staff_attendance_records
-            (school_id,staff_principal_id,attendance_date,status,leave_type_code,leave_duration_type,remarks,marked_by_principal_id,updated_by_principal_id)
-        VALUES ($1,$2,$3,'leave',$4,$5,$6,$7,$7) RETURNING id
-    `, schoolID, staffID, date, leaveCode, duration, remarks, actorID).Scan(&id)
+    err = tx.QueryRow(ctx, `INSERT INTO staff_attendance_records (school_id,staff_principal_id,attendance_date,status,leave_type_code,leave_duration_type,leave_request_id,remarks,marked_by_principal_id,updated_by_principal_id) VALUES ($1,$2,$3,'leave',$4,$5,$6,$7,$8,$8) RETURNING id`, schoolID,staffID,date,leaveCode,duration,leaveRequestID,remarks,actorID).Scan(&id)
     if err != nil { return nil, staffAttendanceWriteError(err) }
-    if _, err := tx.Exec(ctx, `
-        INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
-        VALUES($1,$2,'school.staff_attendance.leave_marked','staff_attendance_record',$3,'success',
-          jsonb_build_object('staff_principal_id',$4::bigint,'attendance_date',$5::date,'status','leave','leave_type_code',$6::text,'leave_duration_type',$7::text))
-    `, actorID, schoolID, fmt.Sprint(id), staffID, date, leaveCode, duration); err != nil {
-        return nil, fmt.Errorf("audit staff leave attendance mark: %w", err)
-    }
-    if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit staff leave attendance mark: %w", err) }
-    return r.get(ctx, schoolID, id)
+    if _, err := tx.Exec(ctx, `INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,'staff.leave.manually_recorded','staff_leave_request',$3,'success',jsonb_build_object('staff_principal_id',$4::bigint,'attendance_date',$5::date,'leave_type_code',$6::text,'duration_type',$7::text,'half_day_session',$8::text,'source','daily_attendance'))`, actorID,schoolID,fmt.Sprint(leaveRequestID),staffID,date,leaveCode,duration,halfDaySession); err != nil { return nil, fmt.Errorf("audit manual staff leave request: %w", err) }
+    if _, err := tx.Exec(ctx, `INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,'school.staff_attendance.leave_marked','staff_attendance_record',$3,'success',jsonb_build_object('staff_principal_id',$4::bigint,'attendance_date',$5::date,'status','leave','leave_type_code',$6::text,'leave_duration_type',$7::text,'leave_request_id',$8::bigint))`, actorID,schoolID,fmt.Sprint(id),staffID,date,leaveCode,duration,leaveRequestID); err != nil { return nil, fmt.Errorf("audit manual staff leave attendance: %w", err) }
+    if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit manual staff leave attendance: %w", err) }
+    return r.get(ctx,schoolID,id)
 }
-
 func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, schoolID, recordID int64, leaveCode, duration string, remarks *string) (*StaffAttendanceRecord, error) {
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || recordID <= 0 ||
         !validStaffLeaveTypeCode(leaveCode) || (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
@@ -510,9 +507,10 @@ func (r *StaffAttendanceRepository) get(ctx context.Context, schoolID, recordID 
     var item StaffAttendanceRecord
     err := r.db.QueryRow(ctx, `
         SELECT a.id, a.school_id, a.staff_principal_id, sp.employee_code, sp.full_name, sp.designation,
-               a.attendance_date::text, a.status, a.leave_type_code, a.leave_duration_type, a.remarks, marker.username, a.updated_at
+               a.attendance_date::text, a.status, a.leave_type_code, a.leave_duration_type, request.half_day_session, a.leave_request_id, a.remarks, marker.username, a.updated_at
         FROM staff_attendance_records a
         JOIN staff_profiles sp ON sp.principal_id = a.staff_principal_id AND sp.school_id = a.school_id
+        LEFT JOIN staff_leave_requests request ON request.id=a.leave_request_id AND request.school_id=a.school_id
         JOIN users marker ON marker.principal_id = a.marked_by_principal_id AND marker.school_id = a.school_id
         WHERE a.school_id = $1 AND a.id = $2
     `, schoolID, recordID).Scan(&item.ID, &item.SchoolID, &item.StaffPrincipalID, &item.EmployeeCode, &item.FullName,
