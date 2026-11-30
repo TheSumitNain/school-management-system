@@ -20,8 +20,10 @@ var (
 
 type StaffLeaveType struct {
  ID int64 `json:"id"`
+ SystemLeaveTypeID int64 `json:"system_leave_type_id"`
  Code string `json:"code"`
  Name string `json:"name"`
+ // IsPaid is retained for legacy API compatibility only. Payroll owns pay treatment.
  IsPaid bool `json:"is_paid"`
  RequiresApproval bool `json:"requires_approval"`
  IsActive bool `json:"is_active"`
@@ -73,35 +75,21 @@ func(r *StaffLeaveRepository) ListTypes(ctx context.Context,actor,school int64)(
    return nil, ErrStaffLeaveAccessDenied
   }
  }
- rows,e:=r.db.Query(ctx,`SELECT id,system_code,
- CASE system_code
-  WHEN 'CL' THEN 'Casual Leave'
-  WHEN 'SL' THEN 'Sick / Medical Leave'
-  WHEN 'EL' THEN 'Earned Leave'
-  WHEN 'SCL' THEN 'Special Casual Leave'
-  WHEN 'CO' THEN 'Compensatory Off'
-  WHEN 'ML' THEN 'Maternity Leave'
-  WHEN 'PL' THEN 'Paternity Leave'
-  WHEN 'CCL' THEN 'Child Care Leave'
-  WHEN 'DL' THEN 'Duty Leave'
-  WHEN 'OL' THEN 'Other Leave'
- END,
- is_paid,requires_approval,TRUE
- FROM staff_leave_types
- WHERE school_id=$1 AND system_code IN ('CL','SL','EL','SCL','CO','ML','PL','CCL','DL','OL')
- ORDER BY CASE system_code WHEN 'CL' THEN 1 WHEN 'SL' THEN 2 WHEN 'EL' THEN 3 WHEN 'SCL' THEN 4 WHEN 'CO' THEN 5 WHEN 'ML' THEN 6 WHEN 'PL' THEN 7 WHEN 'CCL' THEN 8 WHEN 'DL' THEN 9 WHEN 'OL' THEN 10 END,id`,school);if e!=nil{return nil,e};defer rows.Close()
- out:=[]StaffLeaveType{};for rows.Next(){var x StaffLeaveType;if e=rows.Scan(&x.ID,&x.Code,&x.Name,&x.IsPaid,&x.RequiresApproval,&x.IsActive);e!=nil{return nil,e};out=append(out,x)};return out,rows.Err()
+ rows,e:=r.db.Query(ctx,`SELECT school_type.id,global_type.id,global_type.code,global_type.name,
+ FALSE,TRUE,global_type.is_active
+ FROM system_staff_leave_types global_type
+ JOIN staff_leave_types school_type
+   ON school_type.system_leave_type_id=global_type.id AND school_type.school_id=$1
+ ORDER BY CASE global_type.code WHEN 'CL' THEN 1 WHEN 'SL' THEN 2 WHEN 'EL' THEN 3
+   WHEN 'SCL' THEN 4 WHEN 'CO' THEN 5 WHEN 'ML' THEN 6 WHEN 'PL' THEN 7
+   WHEN 'CCL' THEN 8 WHEN 'DL' THEN 9 WHEN 'OL' THEN 10 END,global_type.id`,school);if e!=nil{return nil,e};defer rows.Close()
+ out:=[]StaffLeaveType{};for rows.Next(){var x StaffLeaveType;if e=rows.Scan(&x.ID,&x.SystemLeaveTypeID,&x.Code,&x.Name,&x.IsPaid,&x.RequiresApproval,&x.IsActive);e!=nil{return nil,e};out=append(out,x)};return out,rows.Err()
 }
 func(r *StaffLeaveRepository) SaveType(ctx context.Context,actor,school,id int64,x StaffLeaveType)(*StaffLeaveType,error){
- x.Name=strings.TrimSpace(x.Name);if r==nil||r.db==nil||actor<=0||school<=0{return nil,ErrInvalidStaffLeave}
- tx,e:=r.db.Begin(ctx);if e!=nil{return nil,e};defer func(){_=tx.Rollback(ctx)}()
- if authorizeGuardian(ctx,tx,actor,school,"staff.leave.manage_types")!=nil{return nil,ErrStaffLeaveAccessDenied}
- if len([]rune(x.Name))<2||len([]rune(x.Name))>100{return nil,ErrInvalidStaffLeave}
- if id==0{e=tx.QueryRow(ctx,`INSERT INTO staff_leave_types(school_id,name,is_paid,requires_approval,is_active,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,$4,$5,$6,$6) RETURNING id`,school,x.Name,x.IsPaid,x.RequiresApproval,x.IsActive,actor).Scan(&x.ID)}else{e=tx.QueryRow(ctx,`UPDATE staff_leave_types SET name=$3,is_paid=$4,requires_approval=$5,is_active=$6,updated_by_principal_id=$7,updated_at=NOW() WHERE id=$1 AND school_id=$2 RETURNING id`,id,school,x.Name,x.IsPaid,x.RequiresApproval,x.IsActive,actor).Scan(&x.ID)}
- if e!=nil{return nil,leaveWriteError(e)}
- action:="staff.leave_type.created";if id!=0{action="staff.leave_type.updated"}
- if _,e=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,$3,'staff_leave_type',$4,'success',jsonb_build_object('is_active',$5::boolean))`,actor,school,action,fmt.Sprint(x.ID),x.IsActive);e!=nil{return nil,e}
- if e=tx.Commit(ctx);e!=nil{return nil,e};return &x,nil
+ // School-scoped catalogue writes are permanently disabled. Catalogue lifecycle is
+ // managed centrally and is deliberately not exposed through school permissions.
+ if r==nil||r.db==nil{return nil,ErrInvalidStaffLeave}
+ return nil,ErrStaffLeaveAccessDenied
 }
 func parseStaffLeaveDate(value string) (time.Time,error) {
  parsed,err:=time.Parse("2006-01-02",value)
@@ -158,12 +146,16 @@ func(r *StaffLeaveRepository) CreateRequest(ctx context.Context,actor,school int
  e=tx.QueryRow(ctx,`SELECT principal_id FROM staff_profiles WHERE principal_id=$1 AND school_id=$2 AND employment_status='active' FOR SHARE`,x.StaffPrincipalID,school).Scan(&activeProfileID)
  if errors.Is(e,pgx.ErrNoRows){return nil,ErrStaffLeaveNotFound};if e!=nil{return nil,e}
  var leaveTypeCode string
- e=tx.QueryRow(ctx,`SELECT COALESCE(system_code,'') FROM staff_leave_types WHERE id=$1 AND school_id=$2`,x.LeaveTypeID,school).Scan(&leaveTypeCode)
+ var systemLeaveTypeID int64
+ e=tx.QueryRow(ctx,`SELECT global_type.code,global_type.id
+ FROM staff_leave_types school_type
+ JOIN system_staff_leave_types global_type ON global_type.id=school_type.system_leave_type_id
+ WHERE school_type.id=$1 AND school_type.school_id=$2 AND global_type.is_active=TRUE`,x.LeaveTypeID,school).Scan(&leaveTypeCode,&systemLeaveTypeID)
  if errors.Is(e,pgx.ErrNoRows)||!validStaffLeaveTypeCode(leaveTypeCode){return nil,ErrStaffLeaveNotFound};if e!=nil{return nil,e}
  var overlap bool
  e=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM staff_leave_requests WHERE school_id=$1 AND staff_principal_id=$2 AND status IN ('pending','approved') AND daterange(start_date,end_date,'[]') && daterange($3::date,$4::date,'[]'))`,school,x.StaffPrincipalID,x.StartDate,x.EndDate).Scan(&overlap)
  if e!=nil{return nil,e};if overlap{return nil,ErrStaffLeaveConflict}
- e=tx.QueryRow(ctx,`INSERT INTO staff_leave_requests(school_id,staff_principal_id,leave_type_id,start_date,end_date,duration_type,half_day_session,reason,status,created_by_principal_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'pending',$9) RETURNING id,created_at`,school,x.StaffPrincipalID,x.LeaveTypeID,x.StartDate,x.EndDate,x.DurationType,x.HalfDaySession,x.Reason,actor).Scan(&x.ID,&x.CreatedAt)
+ e=tx.QueryRow(ctx,`INSERT INTO staff_leave_requests(school_id,staff_principal_id,leave_type_id,system_leave_type_id,start_date,end_date,duration_type,half_day_session,reason,status,created_by_principal_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',$10) RETURNING id,created_at`,school,x.StaffPrincipalID,x.LeaveTypeID,systemLeaveTypeID,x.StartDate,x.EndDate,x.DurationType,x.HalfDaySession,x.Reason,actor).Scan(&x.ID,&x.CreatedAt)
  if e!=nil{return nil,leaveWriteError(e)}
  if _,e=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,'staff.leave.requested','staff_leave_request',$3,'success',jsonb_build_object('staff_principal_id',$4::bigint,'leave_type_id',$5::bigint,'start_date',$6::date,'end_date',$7::date))`,actor,school,fmt.Sprint(x.ID),x.StaffPrincipalID,x.LeaveTypeID,x.StartDate,x.EndDate);e!=nil{return nil,e}
  if e=tx.Commit(ctx);e!=nil{return nil,e};return &x,nil
