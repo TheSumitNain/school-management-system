@@ -92,8 +92,11 @@ func TestStaffLeaveCatalogueIsSystemManagedAndSharedPostgresIntegration(t *testi
         t.Fatalf("system leave catalogue length=%d want=%d", len(types), len(expectedCodes))
     }
     for i, code := range expectedCodes {
-        if types[i].Code != code || !types[i].IsActive {
-            t.Fatalf("catalogue item %d=%+v want code=%s active=true", i, types[i], code)
+        if types[i].Code != code || !types[i].IsActive || types[i].SystemLeaveTypeID <= 0 {
+            t.Fatalf("catalogue item %d=%+v want code=%s active=true with permanent global identity", i, types[i], code)
+        }
+        if types[i].IsPaid {
+            t.Fatalf("catalogue item %s must not infer salary treatment from the legacy is_paid column", code)
         }
     }
 
