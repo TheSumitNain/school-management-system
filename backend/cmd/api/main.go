@@ -338,7 +338,7 @@ func setupRouterWithHandlers(
 
 	if staffLeaveHandler != nil {
 		leaveAuth := authMiddleware()
-		router.GET("/school/staff-leave/types", leaveAuth, middleware.RequirePermission("staff.leave.read"), staffLeaveHandler.ListTypes)
+		router.GET("/school/staff-leave/types", leaveAuth, middleware.RequireAnyPermission("staff.leave.read", "staff.attendance.read"), staffLeaveHandler.ListTypes)
 		router.POST("/school/staff-leave/types", leaveAuth, middleware.RequirePermission("staff.leave.manage_types"), staffLeaveHandler.SaveType)
 		router.PATCH("/school/staff-leave/types/:typeID", leaveAuth, middleware.RequirePermission("staff.leave.manage_types"), staffLeaveHandler.SaveType)
 		router.GET("/school/staff-leave/requests", leaveAuth, middleware.RequirePermission("staff.leave.read"), staffLeaveHandler.ListRequests)
