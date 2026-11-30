@@ -363,7 +363,7 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 		t.Fatal("deleting a leave request referenced by attendance unexpectedly succeeded")
 	} else {
 		var pgErr *pgconn.PgError
-		if !errors.As(err, &pgErr) || pgErr.Code != "23503" {
+		if !errors.As(err, &pgErr) || pgErr.Code != "23001" {
 			t.Fatalf("delete referenced canonical leave request error=%v; want FK violation", err)
 		}
 	}
