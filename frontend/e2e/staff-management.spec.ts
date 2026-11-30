@@ -16,10 +16,10 @@ function schoolDateLabel(date: Date) {
   });
 }
 
-async function chooseStaffSelect(scope: Locator, ariaLabel: string, optionLabel: string) {
+async function chooseStaffSelect(scope: Page, ariaLabel: string, optionLabel: string) {
   const trigger = scope.getByRole("button", { name: ariaLabel });
   await trigger.click();
-  await scope.page().locator(".app-select-popup").getByRole("option", { name: optionLabel, exact: true }).click();
+  await scope.locator(".app-select-popup").getByRole("option", { name: optionLabel, exact: true }).click();
   return trigger;
 }
 
@@ -1762,7 +1762,7 @@ test("staff profile edit uses the shared employment-status select and sends the 
   await expect(dialog.locator('input[name="joining_date"]')).toHaveValue(schoolDateValue());
   await dialog.getByLabel(/Email address/).fill("");
   await dialog.getByRole("button", { name: "Employment status" }).click();
-  await page.locator(".app-select-popup").getByRole("listbox", { name: "Employment status" }).getByRole("option", { name: "Inactive" }).click();
+  await timezonePage.locator(".app-select-popup").getByRole("listbox", { name: "Employment status" }).getByRole("option", { name: "Inactive" }).click();
   await dialog.getByRole("button", { name: "Save changes" }).click();
 
   await expect.poll(() => updates.length).toBe(1);
