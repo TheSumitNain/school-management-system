@@ -581,3 +581,17 @@
   .staff-attendance-monthly-download{flex:0 0 auto;width:max-content;max-width:100%}
   .staff-attendance-monthly-refresh{flex:0 0 auto;width:max-content}
 }
+
+/* Staff attendance leave selector */
+.staff-attendance-leave-form{display:grid;gap:16px}
+.staff-attendance-leave-type-fieldset,.staff-attendance-leave-duration-fieldset{min-width:0;margin:0;padding:0;border:0}
+.staff-attendance-leave-type-fieldset legend,.staff-attendance-leave-duration-fieldset legend{margin-bottom:8px;color:var(--color-text);font-size:12px;font-weight:700}
+.staff-attendance-leave-type-list{display:grid;gap:7px}
+.staff-attendance-leave-type-option{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit;text-align:left;cursor:pointer}
+.staff-attendance-leave-type-option[aria-pressed=true]{border:2px solid var(--color-primary);padding:7px 9px;background:var(--color-surface-muted);color:var(--color-primary)}
+.staff-attendance-leave-type-option small{color:var(--color-text-muted);font-size:10px}
+.staff-attendance-leave-see-more{margin-top:8px;padding:4px 0;border:0;background:transparent;color:var(--color-primary);font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.staff-attendance-leave-duration-fieldset{display:flex;flex-wrap:wrap;gap:14px}
+.staff-attendance-leave-duration-fieldset legend{width:100%}
+.staff-attendance-leave-duration-fieldset label{display:inline-flex;align-items:center;gap:7px;color:var(--color-text);font-size:12px}
+.staff-attendance-leave-duration-fieldset input{accent-color:var(--color-primary)}
