@@ -5942,6 +5942,11 @@ test("staff attendance monthly context uses the selected month boundaries", asyn
     "staff.attendance.read", "staff.leave.read", "staff.holidays.read",
   ]);
   const requested: string[] = [];
+  let leaveTypeRequests = 0;
+  await page.route("**/api/school/staff-leave/types", async route => {
+    leaveTypeRequests += 1;
+    await route.fulfill({ json: { data: [] } });
+  });
   await page.route("**/api/school/staff-attendance/month?*", async route => {
     const url = new URL(route.request().url());
     if (url.searchParams.get("month") === "2025-02") requested.push("attendance:" + url.searchParams.get("month"));
