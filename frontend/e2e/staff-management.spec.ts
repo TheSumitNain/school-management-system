@@ -3630,6 +3630,62 @@ test("staff attendance bulk default can be overridden per employee and submits o
  await expect(page.getByText("Attendance marked for 2 staff members.")).toBeVisible();
 });
 
+test("staff attendance leave popup defaults to full day, expands the fixed list, and saves the selected code", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 551, school_id: 10, username: "leave.attendance",
+    employee_code: "EMP-LEAVE-ATT-01", full_name: "Leave Attendance Teacher", designation: "Teacher",
+    mobile_number: "9876543218", employment_status: "active", profile_complete: true,
+    status: "active", must_change_password: false,
+  }];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.attendance.read", "staff.attendance.mark"]);
+  let savedPayload: Record<string, unknown> | null = null;
+  await page.route("**/api/school/staff-attendance**", async route => {
+    const request = route.request();
+    if (request.method() === "GET") {
+      const requestedDate = new URL(request.url()).searchParams.get("date") ?? schoolDateValue();
+      await route.fulfill({ json: { date: requestedDate, data: [{
+        id: null, school_id: 10, staff_principal_id: 551, employee_code: "EMP-LEAVE-ATT-01",
+        full_name: "Leave Attendance Teacher", designation: "Teacher", attendance_date: requestedDate,
+        status: null, remarks: "",
+      }], pagination: { limit: 50, offset: 0, total: 1 } } });
+      return;
+    }
+    if (request.method() === "POST") {
+      savedPayload = request.postDataJSON() as Record<string, unknown>;
+      await route.fulfill({ status: 201, json: { data: {
+        id: 991, school_id: 10, staff_principal_id: 551, employee_code: "EMP-LEAVE-ATT-01",
+        full_name: "Leave Attendance Teacher", designation: "Teacher", attendance_date: schoolDateValue(),
+        status: "leave", leave_type_code: "SL", leave_duration_type: "half_day", remarks: null,
+      } } });
+      return;
+    }
+    await route.fallback();
+  });
+
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  await page.getByRole("button", { name: "Leave for Leave Attendance Teacher" }).click();
+  const dialog = page.getByRole("dialog", { name: "Mark staff leave" });
+  await expect(dialog.getByRole("button", { name: "Casual Leave" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Sick / Medical Leave" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Earned Leave" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Other Leave" })).toHaveCount(0);
+  await expect(dialog.getByRole("radio", { name: "Full day" })).toBeChecked();
+  await dialog.getByRole("button", { name: "See more" }).click();
+  await expect(dialog.getByRole("button", { name: "Other Leave" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Sick / Medical Leave" }).click();
+  await dialog.getByRole("radio", { name: "Half day" }).check();
+  await dialog.getByRole("button", { name: "Save leave" }).click();
+
+  await expect(page.getByText("Staff attendance marked.")).toBeVisible();
+  expect(savedPayload).toMatchObject({
+    staff_principal_id: 551,
+    status: "leave",
+    leave_type_code: "SL",
+    leave_duration_type: "half_day",
+  });
+});
+
 test("staff attendance updates existing records, retries failed writes, and confirms historical corrections once", async ({ page }) => {
   const staffRows: Array<Record<string, unknown>> = [
     { id: 1, principal_id: 622, school_id: 10, username: "attendance.lifecycle", employee_code: "EMP-LIFE-01", full_name: "Lifecycle Teacher", designation: "Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
