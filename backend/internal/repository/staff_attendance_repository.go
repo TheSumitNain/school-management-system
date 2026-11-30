@@ -435,7 +435,7 @@ func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolI
     if !canUpdateSameDay && !canCorrectPast {
         return nil, ErrStaffAttendanceAccessDenied
     }
-    if recordID <= 0 || !validStaffAttendanceStatus(strings.TrimSpace(status)) {
+    if recordID <= 0 || !validStaffAttendanceWriteStatus(strings.TrimSpace(status)) {
         return nil, ErrInvalidStaffAttendance
     }
     status = strings.TrimSpace(status)
