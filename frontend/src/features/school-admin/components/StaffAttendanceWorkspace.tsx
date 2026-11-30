@@ -17,7 +17,7 @@ type Props = { permissions: string[] };
 type Status = "present" | "absent" | "late" | "half_day" | "leave";
 type BulkStatus = "present" | "absent";
 type LeaveDuration = "full_day" | "half_day";
-type Draft = { status: Status | ""; remarks: string; attempted: boolean; leaveTypeCode?: string; leaveDurationType?: LeaveDuration };
+type Draft = { status: Status | ""; remarks: string; attempted: boolean; leaveTypeCode?: string; leaveDurationType?: LeaveDuration; leaveHalfDaySession?: "first_half" | "second_half" };
 type PendingCorrection = { item: StaffAttendanceRecord; draft: Draft };
 const statuses: Array<{ value: Status; label: string }> = [
   { value: "present", label: "Present" },
@@ -90,6 +90,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const [leaveTarget, setLeaveTarget] = useState<StaffAttendanceRecord | null>(null);
   const [selectedLeaveTypeCode, setSelectedLeaveTypeCode] = useState<string>("CL");
   const [leaveDuration, setLeaveDuration] = useState<LeaveDuration>("full_day");
+  const [leaveHalfDaySession, setLeaveHalfDaySession] = useState<"first_half" | "second_half">("first_half");
   const [showAllLeaveTypes, setShowAllLeaveTypes] = useState(false);
   const attendanceWriteInFlight = useRef(false);
   const canRead = permissions.includes("staff.attendance.read");
@@ -167,7 +168,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     onSettled: () => { attendanceWriteInFlight.current = false; },
   });
   const update = useMutation({
-    mutationFn: (input: { id: number; status: Status; leave_type_code?: string; leave_duration_type?: LeaveDuration; remarks?: string }) => updateStaffAttendance(input.id, { status: input.status, leave_type_code: input.leave_type_code, leave_duration_type: input.leave_duration_type, remarks: input.remarks }),
+    mutationFn: (input: { id: number; status: Status; leave_type_code?: string; leave_duration_type?: LeaveDuration; half_day_session?: "first_half" | "second_half"; remarks?: string }) => updateStaffAttendance(input.id, { status: input.status, leave_type_code: input.leave_type_code, leave_duration_type: input.leave_duration_type, half_day_session: input.half_day_session, remarks: input.remarks }),
     onSuccess: async (_result, input) => { setPendingCorrection(null); const record = records.find(item => item.id === input.id); if (record) clearDraftsFor([`${date}:${record.staff_principal_id}`]); notifyToast("success", "Staff attendance updated."); await invalidate(); },
     onError: () => notifyToast("error", "Attendance could not be updated. Check the correction permission."),
     onSettled: () => { attendanceWriteInFlight.current = false; },
@@ -329,7 +330,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       const leaveTypeCode = draft.leaveTypeCode ?? item.leave_type_code ?? undefined;
       const leaveDurationType = draft.leaveDurationType ?? item.leave_duration_type ?? "full_day";
       if (!leaveTypeCode) { attendanceWriteInFlight.current = false; notifyToast("error", "Select a leave type before saving."); return; }
-      const leaveInput = { status: "leave" as const, leave_type_code: leaveTypeCode, leave_duration_type: leaveDurationType, remarks };
+      const halfDaySession = leaveDurationType === "half_day" ? draft.leaveHalfDaySession ?? item.half_day_session ?? "first_half" : undefined;
+      const leaveInput = { status: "leave" as const, leave_type_code: leaveTypeCode, leave_duration_type: leaveDurationType, half_day_session: halfDaySession, remarks };
       if (item.id) update.mutate({ id: item.id, ...leaveInput });
       else mark.mutate({ staff_principal_id: item.staff_principal_id, attendance_date: date, ...leaveInput });
       return;
@@ -342,11 +344,12 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     setLeaveTarget(item);
     setSelectedLeaveTypeCode(item.leave_type_code ?? draft.leaveTypeCode ?? activeLeaveTypes[0]?.code ?? "");
     setLeaveDuration(item.leave_duration_type ?? draft.leaveDurationType ?? "full_day");
+    setLeaveHalfDaySession(item.half_day_session ?? draft.leaveHalfDaySession ?? "first_half");
     setShowAllLeaveTypes(false);
   };
   const saveLeaveDialog = () => {
     if (!leaveTarget || !canSaveLeave || !selectedLeaveTypeCode) return;
-    const nextDraft: Draft = { ...draftFor(leaveTarget), status: "leave", leaveTypeCode: selectedLeaveTypeCode, leaveDurationType: leaveDuration, attempted: false };
+    const nextDraft: Draft = { ...draftFor(leaveTarget), status: "leave", leaveTypeCode: selectedLeaveTypeCode, leaveDurationType: leaveDuration, leaveHalfDaySession: leaveDuration === "half_day" ? leaveHalfDaySession : undefined, attempted: false };
     setLeaveTarget(null);
     save(leaveTarget, nextDraft);
   };
@@ -391,7 +394,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
           const busy = mark.isPending || update.isPending || bulkMark.isPending;
           const allowed = item.id ? canUpdate : canMark;
           const unchanged = Boolean(item.id && draft.status === item.status && draft.remarks.trim() === (item.remarks ?? "") &&
-            (draft.status !== "leave" || ((draft.leaveTypeCode ?? item.leave_type_code) === item.leave_type_code && (draft.leaveDurationType ?? item.leave_duration_type) === item.leave_duration_type)));
+            (draft.status !== "leave" || ((draft.leaveTypeCode ?? item.leave_type_code) === item.leave_type_code && (draft.leaveDurationType ?? item.leave_duration_type) === item.leave_duration_type && (draft.leaveDurationType !== "half_day" || (draft.leaveHalfDaySession ?? item.half_day_session) === item.half_day_session)));
           return <tr key={item.staff_principal_id}>
             <td><strong>{item.full_name}</strong><small>{item.employee_code} · {item.designation}</small>
               {(approvedLeaveByStaff.get(item.staff_principal_id) ?? []).map(leave => <small className="staff-attendance-leave-context" key={leave.id}>Approved leave: {leave.leave_type_name ?? "Leave"}</small>)}
@@ -402,7 +405,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
                 {individualStatuses.map(status => <button key={status.value} type="button" className="staff-attendance-inline-choice" aria-label={`${status.label} for ${item.full_name}`} title={status.label} aria-pressed={draft.status === status.value} disabled={!allowed || busy} onClick={() => changeDraft(item.staff_principal_id, { status: status.value, leaveTypeCode: undefined, leaveDurationType: undefined, attempted: false }, item)}><strong>{statusShort(status.value)}</strong></button>)}
                 <button type="button" className="staff-attendance-inline-choice" aria-label={`Leave for ${item.full_name}`} title="Leave" aria-pressed={draft.status === "leave"} disabled={!allowed || busy || !canMarkLeave} onClick={() => openLeaveDialog(item)}><strong>L</strong></button>
               </div>
-              {draft.status === "leave" && <small className="staff-attendance-leave-context">{activeLeaveTypes.find(type => type.code === (draft.leaveTypeCode ?? item.leave_type_code))?.name ?? item.leave_type_code ?? "Leave"} · {(draft.leaveDurationType ?? item.leave_duration_type) === "half_day" ? "Half day" : "Full day"}</small>}
+              {draft.status === "leave" && <small className="staff-attendance-leave-context">{activeLeaveTypes.find(type => type.code === (draft.leaveTypeCode ?? item.leave_type_code))?.name ?? item.leave_type_code ?? "Leave"} · {(draft.leaveDurationType ?? item.leave_duration_type) === "half_day" ? `Half day · ${((draft.leaveHalfDaySession ?? item.half_day_session) === "second_half" ? "Second half" : "First half")}` : "Full day"}</small>}
               {draft.status === "late" && <small className="staff-attendance-context-warning">Legacy late entry — historical record</small>}
               {draft.attempted && !draft.status && <small id={`staff-attendance-status-error-${item.staff_principal_id}`} className="staff-attendance-field-error">Choose an attendance status.</small>}
             </td>
@@ -529,6 +532,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
           <label><input type="radio" name="staff-leave-duration" value="full_day" checked={leaveDuration === "full_day"} onChange={() => setLeaveDuration("full_day")}/> Full day</label>
           <label><input type="radio" name="staff-leave-duration" value="half_day" checked={leaveDuration === "half_day"} onChange={() => setLeaveDuration("half_day")}/> Half day</label>
         </fieldset>
+        {leaveDuration === "half_day" && <label className="staff-attendance-leave-session">Half-day session <Select ariaLabel="Half-day leave session" value={leaveHalfDaySession} options={[{ value: "first_half", label: "First half" }, { value: "second_half", label: "Second half" }]} onChange={value => setLeaveHalfDaySession(value as "first_half" | "second_half")} /></label>}
         <div className="app-modal-actions">
           <button type="button" className="app-modal-cancel" onClick={() => setLeaveTarget(null)}>Cancel</button>
           <button type="submit" className="primary" disabled={!canSaveLeave || writePending}>{writePending ? "Saving…" : "Save leave"}</button>
