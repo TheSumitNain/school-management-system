@@ -157,3 +157,26 @@ Required before declaring complete:
 - Backend CI [45598469332](https://github.com/TheSumitNain/school-management-system/actions/runs/45598469332) **PASS** on `e84c46d7e56d3cdb64d39ebeac281c3f8ab0e464`: full migration chain, Go tests including the added invalid-target rollback case, and `go vet`.
 - Existing Playwright acceptance covers individual marking, explicit bulk-count confirmation, atomic bulk request, monthly summary/export, permission-denied controls, and calendar context. Frontend CI [45593176068](https://github.com/TheSumitNain/school-management-system/actions/runs/45593176068) **PASS** on the unchanged frontend code checkpoint `b8e46ac4bbe936ac64517524f3af328e7ac6d5d4`.
 - No production behavior change, schema migration or persistent school data change. Manual authenticated-school sign-off and the separately approved leave-entitlement policy remain outside this automated verification.
+
+
+## Leave status integration (V75)
+
+Daily staff attendance now offers four manual choices: Present (P), Absent (A), Half Day (HD), and Leave (L). Late is retained only as a legacy stored status and is rendered as LT; new attendance rows no longer offer Late.
+
+When an administrator chooses L, the leave dialog presents the fixed system catalogue:
+- CL — Casual Leave
+- SL — Sick / Medical Leave
+- EL — Earned Leave
+- SCL — Special Casual Leave
+- CO — Compensatory Off
+- ML — Maternity Leave
+- PL — Paternity Leave
+- CCL — Child Care Leave
+- DL — Duty Leave
+- OL — Other Leave
+
+The dialog initially shows CL, SL, and EL; See More expands the remaining catalogue. Full Day is selected by default; Half Day is optional. Attendance persists `status=leave`, `leave_type_code`, and `leave_duration_type` separately. Monthly Summary renders all leave types as L, but preserves code and duration in record data and CSV export. Payroll will apply the later paid/unpaid salary rules; Attendance does not classify leave as paid or unpaid.
+
+Leave catalogue rows are system-managed and seeded for each school. School Admins may select the predefined types in Leave Requests but cannot create, rename, or deactivate catalogue entries. Existing custom type rows are deactivated rather than deleted so historical leave requests retain their references. The legacy `is_paid` database field remains for backward compatibility only and must not be treated as the future Payroll policy.
+
+Bulk actions remain limited to Present and Absent and continue to target only staff without an existing attendance record.
