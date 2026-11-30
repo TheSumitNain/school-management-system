@@ -207,7 +207,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const leaveTypesQuery = useQuery({
     queryKey: ["staff-leave-types", "attendance"],
     queryFn: ({ signal }) => getStaffLeaveTypes(signal),
-    enabled: canRead && canReadLeaveContext && view === "daily",
+    enabled: canRead && canReadLeaveContext && (view === "daily" || view === "monthly"),
     staleTime: 60_000,
   });
   const activeLeaveTypes = (leaveTypesQuery.data?.data ?? []).filter(item => item.is_active && Boolean(item.code)).map(item => ({ code: item.code ?? "", name: item.name }));
