@@ -82,10 +82,32 @@ func TestStaffAttendanceServiceDelegatesValidOperations(t *testing.T) {
     day := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
 
     if _, err := service.ListDaily(context.Background(), 1, 2, day); err != nil { t.Fatalf("ListDaily: %v", err) }
-    if _, err := service.Mark(context.Background(), 1, 2, 3, day, "late", nil); err != nil { t.Fatalf("Mark: %v", err) }
+    if _, err := service.Mark(context.Background(), 1, 2, 3, day, "present", nil); err != nil { t.Fatalf("Mark: %v", err) }
     if _, err := service.Update(context.Background(), 1, 2, 4, "half_day", nil); err != nil { t.Fatalf("Update: %v", err) }
     if fake.listDailyCalls != 1 || fake.markCalls != 1 || fake.updateCalls != 1 {
         t.Fatalf("repository calls list=%d mark=%d update=%d", fake.listDailyCalls, fake.markCalls, fake.updateCalls)
+    }
+}
+
+func TestStaffAttendanceServiceRejectsLegacyLateForNewWrites(t *testing.T) {
+    fake := &fakeStaffAttendanceRepository{}
+    service := NewStaffAttendanceService(fake)
+    day := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
+
+    if _, err := service.Mark(context.Background(), 1, 2, 3, day, "late", nil); !errors.Is(err, ErrInvalidStaffAttendance) {
+        t.Fatalf("late mark error=%v want ErrInvalidStaffAttendance", err)
+    }
+    if _, err := service.Update(context.Background(), 1, 2, 3, "late", nil); !errors.Is(err, ErrInvalidStaffAttendance) {
+        t.Fatalf("late update error=%v want ErrInvalidStaffAttendance", err)
+    }
+    if _, err := service.MarkBulk(context.Background(), 1, 2, []int64{3}, day, "late", nil); !errors.Is(err, ErrInvalidStaffAttendance) {
+        t.Fatalf("late bulk mark error=%v want ErrInvalidStaffAttendance", err)
+    }
+    if _, err := service.MarkBulkMixed(context.Background(), 1, 2, []repository.StaffAttendanceBulkEntry{{StaffPrincipalID: 3, Status: "late"}}, day); !errors.Is(err, ErrInvalidStaffAttendance) {
+        t.Fatalf("late mixed mark error=%v want ErrInvalidStaffAttendance", err)
+    }
+    if fake.markCalls != 0 || fake.updateCalls != 0 || fake.mixedCalls != 0 {
+        t.Fatalf("late writes reached repository: mark=%d update=%d mixed=%d", fake.markCalls, fake.updateCalls, fake.mixedCalls)
     }
 }
 
