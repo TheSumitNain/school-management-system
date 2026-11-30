@@ -77,7 +77,7 @@ func TestStaffAttendanceServiceRequiresHalfDaySessionForManualLeave(t *testing.T
     day := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
     invalid := []struct{name string; duration string; session *string}{
         {name:"missing session", duration:"half_day"},
-        {name:"invalid session", duration:"half_day", session: stringPointer("morning")},
+        {name:"invalid session", duration:"half_day", session: staffAttendanceStringPointer("morning")},
     }
     for _, tc := range invalid {
         t.Run(tc.name, func(t *testing.T) {
@@ -101,7 +101,7 @@ func TestStaffAttendanceServiceRequiresHalfDaySessionForManualLeave(t *testing.T
     }
 }
 
-func stringPointer(value string) *string { return &value }
+func staffAttendanceStringPointer(value string) *string { return &value }
 
 func TestStaffAttendanceServiceRejectsInvalidInputBeforeRepository(t *testing.T) {
     fake := &fakeStaffAttendanceRepository{}
