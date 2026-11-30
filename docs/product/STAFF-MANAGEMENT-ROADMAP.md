@@ -1860,3 +1860,14 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Workload Refresh control is right-aligned consistently with History & Activity; user visually accepted the alignment. Automated responsive coverage passed.
 - **Staff Profile → Workload & Timetable: COMPLETE for the implemented and approved code scope.** Real-school-data acceptance remains pending because the user's school currently has no populated timetable records; no dummy timetable data was added to the live school. Validate real teacher schedules/report values after timetable setup. This data-dependent check does not block code-scope completion.
 - Document upload/storage/download remains explicitly deferred and excluded from completion scope. Work performed on `work`; `main` untouched.
+
+## 2026-11-30 — Staff employment end-date lifecycle (V81)
+
+- Added `employment_end_date` and `employment_end_reason` (`relieved` / `terminated`) to `staff_profiles`. The date is inclusive; it cannot precede `joining_date`. Date and reason must either both be present or both be empty. Added a school-scoped partial index for profiles with an end date.
+- Staff Profile → Employment now displays the final working date and exit reason. Edit profile exposes a date picker and reason selector; clearing the date clears the reason. UI validation rejects end dates before joining and requires a reason whenever an end date is set.
+- Staff profile API/model/repository now persist and return both fields. Profile update audit metadata includes the end date and reason.
+- Daily attendance roster and counts exclude dates after the employment end date. Monthly summaries include staff whose employment overlaps the month and aggregate only attendance records inside the employment date range; historical rows are preserved in storage.
+- Individual attendance, bulk attendance and correction writes validate the date under the existing staff-profile row lock. Leave request creation validates both the first and last requested dates; approval revalidates the full range before creating attendance projections. The final working date remains eligible; the following day is rejected.
+- Added PostgreSQL schema and inclusive-boundary integration assertions. **Pending local verification:** V81 migration on the test database, full backend tests + vet, frontend typecheck/build, Staff Management Playwright suite, and visual review. Do not apply V81 to the application database until the pre-migration backup is verified.
+- Employment end dates do not delete attendance/leave/audit history. Existing login enable/disable controls remain separate from the employment date; automatic scheduled login revocation on a future end date is not part of this batch.
+- `main` remains untouched; all changes are on `work`. Document upload remains deferred and excluded from scope.
