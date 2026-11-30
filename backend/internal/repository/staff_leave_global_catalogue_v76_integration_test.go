@@ -1,18 +1,55 @@
 package repository
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
+	"school-management-system/internal/models"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(t *testing.T) {
-	f := newStaffLeaveIntegrationFixture(t)
+	_, pool, userID := newPostgresIntegrationRepository(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	t.Cleanup(cancel)
+
+	var adminPrincipalID, schoolID int64
+	if err := pool.QueryRow(ctx, `SELECT principal_id,school_id FROM users WHERE id=$1`, userID).Scan(&adminPrincipalID, &schoolID); err != nil {
+		t.Fatalf("load integration School Admin identity: %v", err)
+	}
+	platformAdminID := ensurePlatformAdminLifecycleActor(t, pool)
+	var roleID int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='school_admin' AND principal_type='staff' AND scope_type='school' AND is_system=TRUE`, schoolID).Scan(&roleID); err != nil {
+		t.Fatalf("load School Admin role: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, adminPrincipalID, roleID, platformAdminID); err != nil {
+		t.Fatalf("grant School Admin role to test principal: %v", err)
+	}
+	principal := &models.AuthPrincipal{ID: adminPrincipalID, Type: "staff", SchoolID: schoolID}
+	_ = principal // The role assignment above is used by the repository authorization checks.
+
+	suffix := fmt.Sprint(time.Now().UnixNano())
+	var staffPrincipalID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO users(school_id,username,password_hash,status)
+		VALUES($1,$2,'integration-password-hash','active')
+		RETURNING principal_id
+	`, schoolID, "v76-canonical-staff-"+suffix).Scan(&staffPrincipalID); err != nil {
+		t.Fatalf("create leave applicant user: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,employment_status)
+		VALUES($1,$2,$3,'V76 Leave Applicant','Teacher',$4,'active')
+	`, staffPrincipalID, schoolID, "V76-"+suffix, "9876"+suffix[len(suffix)-6:]); err != nil {
+		t.Fatalf("create leave applicant profile: %v", err)
+	}
 
 	var catalogueCount int
-	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM system_staff_leave_types`).Scan(&catalogueCount); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM system_staff_leave_types`).Scan(&catalogueCount); err != nil {
 		t.Fatalf("count global staff leave catalogue: %v", err)
 	}
 	if catalogueCount != 10 {
@@ -20,10 +57,10 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 	}
 
 	var schoolTypeCount, mappedTypeCount int
-	if err := f.pool.QueryRow(f.ctx, `
+	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*), COUNT(*) FILTER (WHERE system_leave_type_id IS NOT NULL)
 		FROM staff_leave_types WHERE school_id=$1
-	`, f.schoolID).Scan(&schoolTypeCount, &mappedTypeCount); err != nil {
+	`, schoolID).Scan(&schoolTypeCount, &mappedTypeCount); err != nil {
 		t.Fatalf("count school leave types and global mappings: %v", err)
 	}
 	if schoolTypeCount < 10 || mappedTypeCount != 10 {
@@ -31,33 +68,34 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 	}
 
 	var clID int64
-	if err := f.pool.QueryRow(f.ctx, `SELECT id FROM system_staff_leave_types WHERE code='CL'`).Scan(&clID); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT id FROM system_staff_leave_types WHERE code='CL'`).Scan(&clID); err != nil {
 		t.Fatalf("load permanent CL catalogue ID: %v", err)
 	}
 	var mappedCL int64
-	if err := f.pool.QueryRow(f.ctx, `
+	if err := pool.QueryRow(ctx, `
 		SELECT system_leave_type_id FROM staff_leave_types
 		WHERE school_id=$1 AND system_code='CL'
-	`, f.schoolID).Scan(&mappedCL); err != nil {
+	`, schoolID).Scan(&mappedCL); err != nil {
 		t.Fatalf("load school CL mapping: %v", err)
 	}
 	if mappedCL != clID {
 		t.Fatalf("school CL global ID=%d want stable catalogue ID=%d", mappedCL, clID)
 	}
 
-	if _, err := f.pool.Exec(f.ctx, `UPDATE system_staff_leave_types SET name='School Custom Rename' WHERE code='CL'`); err == nil {
+	if _, err := pool.Exec(ctx, `UPDATE system_staff_leave_types SET name='School Custom Rename' WHERE code='CL'`); err == nil {
 		t.Fatal("direct mutation of system-owned leave catalogue unexpectedly succeeded")
 	}
 
 	var canonicalTypeID int64
-	if err := f.pool.QueryRow(f.ctx, `
+	if err := pool.QueryRow(ctx, `
 		SELECT id FROM staff_leave_types WHERE school_id=$1 AND system_code='CL'
-	`, f.schoolID).Scan(&canonicalTypeID); err != nil {
+	`, schoolID).Scan(&canonicalTypeID); err != nil {
 		t.Fatalf("load school CL compatibility ID: %v", err)
 	}
 	day := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
-	request, err := f.repo.CreateRequest(f.ctx, f.adminPrincipalID, f.schoolID, StaffLeaveRequest{
-		StaffPrincipalID: f.staffPrincipalID,
+	leaveRepo := NewStaffLeaveRepository(pool)
+	request, err := leaveRepo.CreateRequest(ctx, adminPrincipalID, schoolID, StaffLeaveRequest{
+		StaffPrincipalID: staffPrincipalID,
 		LeaveTypeID: canonicalTypeID,
 		StartDate: day,
 		EndDate: day,
@@ -67,32 +105,32 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 	if err != nil {
 		t.Fatalf("create canonical CL leave request: %v", err)
 	}
-	if err := f.repo.Decide(f.ctx, f.adminPrincipalID, f.schoolID, request.ID, true, nil); err != nil {
+	if err := leaveRepo.Decide(ctx, adminPrincipalID, schoolID, request.ID, true, nil); err != nil {
 		t.Fatalf("approve canonical CL leave request: %v", err)
 	}
 
-	_, err = f.pool.Exec(f.ctx, `
+	_, err = pool.Exec(ctx, `
 		INSERT INTO staff_attendance_records
 			(school_id,staff_principal_id,attendance_date,status,leave_type_code,
 			 leave_duration_type,leave_request_id,marked_by_principal_id,updated_by_principal_id)
 		VALUES ($1,$2,$3::date,'leave','CL','full_day',$4,$5,$5)
-	`, f.schoolID, f.staffPrincipalID, day, request.ID, f.adminPrincipalID)
+	`, schoolID, staffPrincipalID, day, request.ID, adminPrincipalID)
 	if err != nil {
 		t.Fatalf("insert matching attendance projection linked to approved leave: %v", err)
 	}
 
-	_, err = f.pool.Exec(f.ctx, `
+	_, err = pool.Exec(ctx, `
 		INSERT INTO staff_attendance_records
 			(school_id,staff_principal_id,attendance_date,status,leave_type_code,
 			 leave_duration_type,leave_request_id,marked_by_principal_id,updated_by_principal_id)
 		VALUES ($1,$2,$3::date,'leave','SL','full_day',$4,$5,$5)
-	`, f.schoolID, f.staffPrincipalID, time.Now().AddDate(0, 0, -2).Format("2006-01-02"), request.ID, f.adminPrincipalID)
+	`, schoolID, staffPrincipalID, time.Now().AddDate(0, 0, -2).Format("2006-01-02"), request.ID, adminPrincipalID)
 	if err == nil {
 		t.Fatal("attendance projection with mismatched leave type unexpectedly succeeded")
 	}
 
 	var linkedCount int
-	if err := f.pool.QueryRow(f.ctx, `
+	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM staff_attendance_records WHERE leave_request_id=$1
 	`, request.ID).Scan(&linkedCount); err != nil {
 		t.Fatalf("count canonical attendance links: %v", err)
@@ -102,10 +140,10 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 	}
 
 	// A linked attendance projection cannot outlive or be detached from its canonical request.
-	if _, err := f.pool.Exec(f.ctx, `DELETE FROM staff_leave_requests WHERE id=$1 AND school_id=$2`, request.ID, f.schoolID); err == nil {
+	if _, err := pool.Exec(ctx, `DELETE FROM staff_leave_requests WHERE id=$1 AND school_id=$2`, request.ID, schoolID); err == nil {
 		t.Fatal("deleting a leave request referenced by attendance unexpectedly succeeded")
 	} else {
-		var pgErr *pgx.PgError
+		var pgErr *pgconn.PgError
 		if !errors.As(err, &pgErr) || pgErr.Code != "23503" {
 			t.Fatalf("delete referenced canonical leave request error=%v; want FK violation", err)
 		}
