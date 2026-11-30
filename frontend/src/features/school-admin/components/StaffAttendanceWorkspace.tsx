@@ -7,6 +7,7 @@ import { Select } from "../../../shared/components/Select";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { Modal } from "../../../shared/components/Modal";
 import { schoolDateValue } from "../../../shared/date/schoolDate";
+import { STAFF_LEAVE_TYPES } from "../constants/staffLeaveTypes";
 import {
   getDailyStaffAttendance, getMonthlyStaffAttendance, getAllMonthlyStaffAttendance, markStaffAttendance, updateStaffAttendance,
   getAllStaffLeaveRequests, getSchoolHolidays, markStaffAttendanceBulkMixed,
@@ -14,14 +15,22 @@ import {
 } from "../api";
 
 type Props = { permissions: string[] };
-type Status = "present" | "absent" | "late" | "half_day";
-type Draft = { status: Status | ""; remarks: string; attempted: boolean };
+type Status = "present" | "absent" | "late" | "half_day" | "leave";
+type BulkStatus = "present" | "absent";
+type LeaveDuration = "full_day" | "half_day";
+type Draft = { status: Status | ""; remarks: string; attempted: boolean; leaveTypeCode?: string; leaveDurationType?: LeaveDuration };
 type PendingCorrection = { item: StaffAttendanceRecord; draft: Draft };
 const statuses: Array<{ value: Status; label: string }> = [
   { value: "present", label: "Present" },
   { value: "absent", label: "Absent" },
-  { value: "late", label: "Late" },
   { value: "half_day", label: "Half day" },
+  { value: "leave", label: "Leave" },
+  { value: "late", label: "Legacy late" },
+];
+const individualStatuses = statuses.filter(item => item.value === "present" || item.value === "absent" || item.value === "half_day");
+const bulkStatuses: Array<{ value: BulkStatus; label: string }> = [
+  { value: "present", label: "Present" },
+  { value: "absent", label: "Absent" },
 ];
 
 function csvCell(value: string | number | null | undefined) {
@@ -74,11 +83,15 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const [pendingCorrection, setPendingCorrection] = useState<PendingCorrection | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "unmarked" | Status>("all");
-  const [bulkStatus, setBulkStatus] = useState<Status | "">("");
+  const [bulkStatus, setBulkStatus] = useState<BulkStatus | "">("");
   const [bulkAttempted, setBulkAttempted] = useState(false);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [remarkEditorFor, setRemarkEditorFor] = useState<number | null>(null);
   const [remarkModalValue, setRemarkModalValue] = useState("");
+  const [leaveTarget, setLeaveTarget] = useState<StaffAttendanceRecord | null>(null);
+  const [selectedLeaveTypeCode, setSelectedLeaveTypeCode] = useState<string>("CL");
+  const [leaveDuration, setLeaveDuration] = useState<LeaveDuration>("full_day");
+  const [showAllLeaveTypes, setShowAllLeaveTypes] = useState(false);
   const attendanceWriteInFlight = useRef(false);
   const canRead = permissions.includes("staff.attendance.read");
   const daily = useQuery({
@@ -155,7 +168,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     onSettled: () => { attendanceWriteInFlight.current = false; },
   });
   const update = useMutation({
-    mutationFn: (input: { id: number; status: Status; remarks?: string }) => updateStaffAttendance(input.id, { status: input.status, remarks: input.remarks }),
+    mutationFn: (input: { id: number; status: Status; leave_type_code?: string; leave_duration_type?: LeaveDuration; remarks?: string }) => updateStaffAttendance(input.id, { status: input.status, leave_type_code: input.leave_type_code, leave_duration_type: input.leave_duration_type, remarks: input.remarks }),
     onSuccess: async (_result, input) => { setPendingCorrection(null); const record = records.find(item => item.id === input.id); if (record) clearDraftsFor([`${date}:${record.staff_principal_id}`]); notifyToast("success", "Staff attendance updated."); await invalidate(); },
     onError: () => notifyToast("error", "Attendance could not be updated. Check the correction permission."),
     onSettled: () => { attendanceWriteInFlight.current = false; },
@@ -192,6 +205,9 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     return grouped;
   }, [approvedLeaveContext.data, canReadLeaveContext]);
   const schoolHolidayNames = canReadHolidayContext ? (holidayContext.data?.data ?? []).map(item => item.name) : [];
+  const activeLeaveTypes = STAFF_LEAVE_TYPES;
+  const canMarkLeave = canMark;
+  const canSaveLeave = leaveTarget ? (leaveTarget.id ? canUpdate : canMark) : false;
 
   const monthlyReportReady = validMonth && monthly.isSuccess &&
     (!canReadLeaveContext || approvedMonthLeave.isSuccess) &&
@@ -204,7 +220,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     const allMonthlyRows = await getAllMonthlyStaffAttendance(month);
     const rows: Array<Array<string | number | null | undefined>> = [[
       "Record type", "Staff name", "Employee code", "Designation",
-      "Present days", "Absent days", "Late days", "Half days", "Recorded days",
+      "Present days", "Absent days", "Legacy late days", "Half days", "Leave days", "Recorded days",
       "Date", "Attendance status", "Leave type", "Leave start date",
       "Leave end date", "Holiday date", "Holiday name",
     ]];
@@ -212,16 +228,16 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     for (const item of allMonthlyRows) {
       rows.push([
         "Attendance summary", item.full_name, item.employee_code, item.designation,
-        item.present_days, item.absent_days, item.late_days, item.half_days,
-        item.present_days + item.absent_days + item.late_days + item.half_days,
+        item.present_days, item.absent_days, item.late_days, item.half_days, item.leave_days,
+        item.present_days + item.absent_days + item.late_days + item.half_days + item.leave_days,
         "", "", "", "", "", "", "",
       ]);
       for (const record of item.records) {
         rows.push([
           "Attendance entry", item.full_name, item.employee_code, item.designation,
           "", "", "", "", "", record.date,
-          statuses.find(status => status.value === record.status)?.label ?? record.status,
-          "", "", "", "", "",
+          record.status === "leave" ? `Leave · ${activeLeaveTypes.find(type => type.code === record.leave_type_code)?.name ?? record.leave_type_code ?? "Leave"} · ${record.leave_duration_type === "half_day" ? "Half day" : "Full day"}` : statuses.find(status => status.value === record.status)?.label ?? record.status,
+          record.status === "leave" ? activeLeaveTypes.find(type => type.code === record.leave_type_code)?.name ?? record.leave_type_code ?? "" : "", "", "", "", "",
         ]);
       }
     }
@@ -245,7 +261,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       notifyToast("error", "The complete monthly report could not be verified. No partial export was downloaded; retry after refreshing.");
     } finally { setExportingMonthly(false); }
   };
-  const statusShort = (value: Status) => ({ present: "P", absent: "A", late: "L", half_day: "HD" })[value];
+  const statusShort = (value: Status) => ({ present: "P", absent: "A", late: "LT", half_day: "HD", leave: "L" })[value];
   const records = daily.data?.data ?? [];
   const visibleRecords = records;
   const writePending = mark.isPending || update.isPending || bulkMark.isPending;
@@ -254,7 +270,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     if (item.status) acc[item.status] += 1;
     else acc.unmarked += 1;
     return acc;
-  }, { present: 0, absent: 0, late: 0, half_day: 0, unmarked: 0 }), [records]);
+  }, { present: 0, absent: 0, late: 0, half_day: 0, leave: 0, unmarked: 0 }), [records]);
 
   const draftFor = (item: StaffAttendanceRecord): Draft => drafts[`${date}:${item.staff_principal_id}`] ?? {
     status: item.status ?? (item.id ? "" : bulkStatus),
@@ -300,8 +316,30 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     if (!draft.status || attendanceWriteInFlight.current) return;
     attendanceWriteInFlight.current = true;
     const remarks = draft.remarks.trim() || undefined;
+    if (draft.status === "leave") {
+      const leaveTypeCode = draft.leaveTypeCode ?? item.leave_type_code ?? undefined;
+      const leaveDurationType = draft.leaveDurationType ?? item.leave_duration_type ?? "full_day";
+      if (!leaveTypeCode) { attendanceWriteInFlight.current = false; notifyToast("error", "Select a leave type before saving."); return; }
+      const leaveInput = { status: "leave" as const, leave_type_code: leaveTypeCode, leave_duration_type: leaveDurationType, remarks };
+      if (item.id) update.mutate({ id: item.id, ...leaveInput });
+      else mark.mutate({ staff_principal_id: item.staff_principal_id, attendance_date: date, ...leaveInput });
+      return;
+    }
     if (item.id) update.mutate({ id: item.id, status: draft.status, remarks });
     else mark.mutate({ staff_principal_id: item.staff_principal_id, attendance_date: date, status: draft.status, remarks });
+  };
+  const openLeaveDialog = (item: StaffAttendanceRecord) => {
+    const draft = draftFor(item);
+    setLeaveTarget(item);
+    setSelectedLeaveTypeCode(item.leave_type_code ?? draft.leaveTypeCode ?? "CL");
+    setLeaveDuration(item.leave_duration_type ?? draft.leaveDurationType ?? "full_day");
+    setShowAllLeaveTypes(false);
+  };
+  const saveLeaveDialog = () => {
+    if (!leaveTarget || !canSaveLeave) return;
+    const nextDraft: Draft = { ...draftFor(leaveTarget), status: "leave", leaveTypeCode: selectedLeaveTypeCode, leaveDurationType: leaveDuration, attempted: false };
+    setLeaveTarget(null);
+    save(leaveTarget, nextDraft);
   };
 
   if (!canRead) return <section className="staff-attendance-panel"><h2>Staff attendance</h2><p role="status">You do not have permission to view staff attendance.</p></section>;
@@ -322,10 +360,10 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
         <button type="button" className="staff-secondary-button" onClick={() => { setDrafts(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${date}:`)))); void daily.refetch(); }} disabled={daily.isFetching}><RefreshCw size={15}/> Refresh</button>
       </div>
       <div className="staff-attendance-totals" aria-live="polite" aria-label="Attendance totals for current page">
-        <span>Current page totals</span><span>Present <strong>{totals.present}</strong></span><span>Absent <strong>{totals.absent}</strong></span><span>Late <strong>{totals.late}</strong></span><span>Half day <strong>{totals.half_day}</strong></span><span>Not marked <strong>{totals.unmarked}</strong></span>
+        <span>Current page totals</span><span>Present <strong>{totals.present}</strong></span><span>Absent <strong>{totals.absent}</strong></span><span>Half day <strong>{totals.half_day}</strong></span><span>Leave <strong>{totals.leave}</strong></span>{totals.late > 0 && <span>Legacy late <strong>{totals.late}</strong></span>}<span>Not marked <strong>{totals.unmarked}</strong></span>
       </div>
       <div className="staff-attendance-bulk staff-attendance-bulk-composer">
-        <div className="staff-attendance-bulk-status"><span>Select a status for all unmarked staff</span><div className="staff-attendance-status-controls"><div className="staff-attendance-status-options" role="group" aria-label="Bulk attendance status">{statuses.map(status => <button key={status.value} type="button" className="staff-attendance-status-choice" aria-label={`Bulk status ${status.label}`} title={status.label} aria-pressed={bulkStatus === status.value} disabled={!canMark || writePending} onClick={() => { setBulkStatus(status.value); setBulkAttempted(false); setDrafts(current => { const next={...current}; for(const item of bulkTargets){const key=`${date}:${item.staff_principal_id}`;next[key]={...(next[key]??{status:"",remarks:item.remarks??"",attempted:false}),status:status.value,attempted:false};} return next; }); }}><strong>{statusShort(status.value)}</strong></button>)}</div><button type="button" className="staff-attendance-reset" disabled={!canMark || writePending || (!bulkStatus && bulkTargets.every(item => { const draft=drafts[`${date}:${item.staff_principal_id}`]; return !draft?.status && !draft?.remarks; }))} onClick={() => { setBulkStatus(""); setBulkAttempted(false); setDrafts(current => { const next={...current}; for(const item of bulkTargets){const key=`${date}:${item.staff_principal_id}`; if(next[key]) next[key]={...next[key],status:"",remarks:"",attempted:false};} return next; }); }}><RefreshCw size={13}/> Reset</button></div>{bulkAttempted && !bulkStatus && <small id="staff-attendance-bulk-status-error" className="staff-attendance-field-error">Choose a default status first.</small>}</div>
+        <div className="staff-attendance-bulk-status"><span>Select a status for all unmarked staff</span><div className="staff-attendance-status-controls"><div className="staff-attendance-status-options" role="group" aria-label="Bulk attendance status">{bulkStatuses.map(status => <button key={status.value} type="button" className="staff-attendance-status-choice" aria-label={`Bulk status ${status.label}`} title={status.label} aria-pressed={bulkStatus === status.value} disabled={!canMark || writePending} onClick={() => { setBulkStatus(status.value); setBulkAttempted(false); setDrafts(current => { const next={...current}; for(const item of bulkTargets){const key=`${date}:${item.staff_principal_id}`;next[key]={...(next[key]??{status:"",remarks:item.remarks??"",attempted:false}),status:status.value,attempted:false};} return next; }); }}><strong>{statusShort(status.value)}</strong></button>)}</div><button type="button" className="staff-attendance-reset" disabled={!canMark || writePending || (!bulkStatus && bulkTargets.every(item => { const draft=drafts[`${date}:${item.staff_principal_id}`]; return !draft?.status && !draft?.remarks; }))} onClick={() => { setBulkStatus(""); setBulkAttempted(false); setDrafts(current => { const next={...current}; for(const item of bulkTargets){const key=`${date}:${item.staff_principal_id}`; if(next[key]) next[key]={...next[key],status:"",remarks:"",attempted:false};} return next; }); }}><RefreshCw size={13}/> Reset</button></div>{bulkAttempted && !bulkStatus && <small id="staff-attendance-bulk-status-error" className="staff-attendance-field-error">Choose a default status first.</small>}</div>
         <div className="staff-attendance-bulk-submit"><strong>{bulkTargets.length} unmarked staff on this page</strong><button type="button" className="staff-attendance-save staff-attendance-batch-submit-button" aria-label={`Submit attendance for ${bulkTargets.length} staff`} disabled={!canMark || writePending || bulkTargets.length===0 || bulkTargets.some(item=>!draftFor(item).status)} onClick={()=>{if(bulkTargets.some(item=>!draftFor(item).status)){setBulkAttempted(true);return;}setBulkConfirmOpen(true);}}>{bulkMark.isPending?"Submitting…":"Submit"}</button></div>
       </div>
       {past && !permissions.includes("staff.attendance.correct_past") && <p className="staff-attendance-note">Historical attendance is read-only. Past corrections require separate permission.</p>}
@@ -343,7 +381,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
           const draft = draftFor(item);
           const busy = mark.isPending || update.isPending || bulkMark.isPending;
           const allowed = item.id ? canUpdate : canMark;
-          const unchanged = Boolean(item.id && draft.status === item.status && draft.remarks.trim() === (item.remarks ?? ""));
+          const unchanged = Boolean(item.id && draft.status === item.status && draft.remarks.trim() === (item.remarks ?? "") &&
+            (draft.status !== "leave" || ((draft.leaveTypeCode ?? item.leave_type_code) === item.leave_type_code && (draft.leaveDurationType ?? item.leave_duration_type) === item.leave_duration_type)));
           return <tr key={item.staff_principal_id}>
             <td><strong>{item.full_name}</strong><small>{item.employee_code} · {item.designation}</small>
               {(approvedLeaveByStaff.get(item.staff_principal_id) ?? []).map(leave => <small className="staff-attendance-leave-context" key={leave.id}>Approved leave: {leave.leave_type_name ?? "Leave"}</small>)}
@@ -351,8 +390,11 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             </td>
             <td>
               <div className="staff-attendance-inline-status" role="group" aria-label={`Attendance status for ${item.full_name}`}>
-                {statuses.map(status => <button key={status.value} type="button" className="staff-attendance-inline-choice" aria-label={`${status.label} for ${item.full_name}`} title={status.label} aria-pressed={draft.status === status.value} disabled={!allowed || busy} onClick={() => changeDraft(item.staff_principal_id, { status: status.value, attempted: false }, item)}><strong>{statusShort(status.value)}</strong></button>)}
+                {individualStatuses.map(status => <button key={status.value} type="button" className="staff-attendance-inline-choice" aria-label={`${status.label} for ${item.full_name}`} title={status.label} aria-pressed={draft.status === status.value} disabled={!allowed || busy} onClick={() => changeDraft(item.staff_principal_id, { status: status.value, leaveTypeCode: undefined, leaveDurationType: undefined, attempted: false }, item)}><strong>{statusShort(status.value)}</strong></button>)}
+                <button type="button" className="staff-attendance-inline-choice" aria-label={`Leave for ${item.full_name}`} title="Leave" aria-pressed={draft.status === "leave"} disabled={!allowed || busy || !canMarkLeave} onClick={() => openLeaveDialog(item)}><strong>L</strong></button>
               </div>
+              {draft.status === "leave" && <small className="staff-attendance-leave-context">{activeLeaveTypes.find(type => type.code === (draft.leaveTypeCode ?? item.leave_type_code))?.name ?? item.leave_type_code ?? "Leave"} · {(draft.leaveDurationType ?? item.leave_duration_type) === "half_day" ? "Half day" : "Full day"}</small>}
+              {draft.status === "late" && <small className="staff-attendance-context-warning">Legacy late entry — historical record</small>}
               {draft.attempted && !draft.status && <small id={`staff-attendance-status-error-${item.staff_principal_id}`} className="staff-attendance-field-error">Choose an attendance status.</small>}
             </td>
             <td>
@@ -391,11 +433,11 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       {validMonth && monthly.isError && <div className="staff-attendance-message error" role="alert">Unable to load monthly register. <button type="button" onClick={() => void monthly.refetch()}>Try again</button></div>}
       {validMonth && monthly.isSuccess && monthly.data.data.length === 0 && <p className="staff-attendance-message">No active staff profiles are available for this school.</p>}
       {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <div className="staff-attendance-monthly-legend" aria-label="Attendance status legend">
-        <span><strong>P</strong> Present</span><span><strong>A</strong> Absent</span><span><strong>L</strong> Late</span><span><strong>HD</strong> Half day</span><span><strong>E</strong> Exceptional attendance</span><span><strong>H</strong> School holiday</span><span><strong>S</strong> Sunday</span><span><strong>—</strong> Not recorded</span><span className="staff-attendance-monthly-percent-note">Percentages are of recorded attendance days</span>
+        <span><strong>P</strong> Present</span><span><strong>A</strong> Absent</span><span><strong>L</strong> Leave</span><span><strong>HD</strong> Half day</span>{monthly.data.data.some(row => row.late_days > 0) && <span><strong>LT</strong> Legacy late</span>}<span><strong>E</strong> Exceptional attendance</span><span><strong>H</strong> School holiday</span><span><strong>S</strong> Sunday</span><span><strong>—</strong> Not recorded</span><span className="staff-attendance-monthly-percent-note">Percentages are of recorded attendance days</span>
       </div>}
       {validMonth && monthly.isSuccess && monthly.data.data.length > 0 && <div className="staff-attendance-table-wrap staff-attendance-monthly-table-wrap"><table className="staff-attendance-table staff-attendance-monthly-table"><thead>
-        <tr><th rowSpan={2} className="staff-attendance-monthly-employee-heading">Employee</th><th colSpan={daysInMonth} className="staff-attendance-monthly-group-heading">Calendar days</th><th colSpan={6} className="staff-attendance-monthly-group-heading">Monthly totals</th></tr>
-        <tr>{Array.from({ length: daysInMonth }, (_, index) => <th key={index + 1} className="staff-attendance-monthly-day-heading" scope="col">{index + 1}</th>)}<th>Present<small>Count · %</small></th><th>Absent<small>Count · %</small></th><th>Late<small>Count · %</small></th><th>Half day<small>Count · %</small></th><th>Exceptional<small>Count · %</small></th><th>Recorded<small>Total days</small></th></tr>
+        <tr><th rowSpan={2} className="staff-attendance-monthly-employee-heading">Employee</th><th colSpan={daysInMonth} className="staff-attendance-monthly-group-heading">Calendar days</th><th colSpan={7} className="staff-attendance-monthly-group-heading">Monthly totals</th></tr>
+        <tr>{Array.from({ length: daysInMonth }, (_, index) => <th key={index + 1} className="staff-attendance-monthly-day-heading" scope="col">{index + 1}</th>)}<th>Present<small>Count · %</small></th><th>Absent<small>Count · %</small></th><th>Legacy late<small>Count · %</small></th><th>Half day<small>Count · %</small></th><th>Leave<small>Count · %</small></th><th>Exceptional<small>Count · %</small></th><th>Recorded<small>Total days</small></th></tr>
       </thead><tbody>
         {monthly.data.data.map(item => {
           const recordsByDay = new Map(item.records.map(record => [Number(record.date.slice(8, 10)), record]));
@@ -408,7 +450,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             record.status === "present" && (holidayByDate.has(record.date) || isSundayDate(record.date)),
           ).length;
           const regularPresentDays = Math.max(0, item.present_days - exceptionalDays);
-          const recordedDays = item.present_days + item.absent_days + item.late_days + item.half_days;
+          const recordedDays = item.present_days + item.absent_days + item.late_days + item.half_days + item.leave_days;
           const percent = (count: number) => recordedDays > 0 ? `${Math.round((count / recordedDays) * 100)}%` : "—";
           return <tr key={item.staff_principal_id}>
             <td className="staff-attendance-monthly-employee"><strong>{item.full_name}</strong><small>{item.employee_code} · {item.designation}</small></td>
@@ -420,10 +462,12 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
               const isSunday = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, day)).getUTCDay() === 0;
               const calendarLabel = holidayName ? `School holiday: ${holidayName}${isSunday ? " · Sunday" : ""}` : isSunday ? "Sunday" : "";
               const isExceptionalPresent = record?.status === "present" && Boolean(calendarLabel);
-              const statusLabel = isExceptionalPresent
-                ? `Exceptional attendance · ${calendarLabel}`
-                : calendarLabel || (record ? statuses.find(status => status.value === record.status)?.label ?? record.status : "Not recorded");
-              const shortStatus = isExceptionalPresent ? "E" : holidayName ? "H" : isSunday && !record ? "S" : record ? ({ present: "P", absent: "A", late: "L", half_day: "HD" } as const)[record.status] : "—";
+              const statusLabel = record?.status === "leave"
+                ? `Leave · ${activeLeaveTypes.find(type => type.code === record.leave_type_code)?.name ?? record.leave_type_code ?? "Leave"} · ${record.leave_duration_type === "half_day" ? "Half day" : "Full day"}`
+                : isExceptionalPresent
+                  ? `Exceptional attendance · ${calendarLabel}`
+                  : calendarLabel || (record ? statuses.find(status => status.value === record.status)?.label ?? record.status : "Not recorded");
+              const shortStatus = record?.status === "leave" ? "L" : isExceptionalPresent ? "E" : holidayName ? "H" : isSunday && !record ? "S" : record ? ({ present: "P", absent: "A", late: "LT", half_day: "HD", leave: "L" } as const)[record.status] : "—";
               const statusClass = isExceptionalPresent ? "is-exceptional" : holidayName ? "is-holiday" : isSunday && !record ? "is-sunday" : record ? `status-${record.status}` : "is-unmarked";
               return <td key={day} className="staff-attendance-monthly-day-cell"><span className={`staff-attendance-monthly-status ${statusClass}`} title={`${dateValue}: ${statusLabel}`} aria-label={`${dateValue}: ${statusLabel}`}>{shortStatus}</span></td>;
             })}
@@ -431,6 +475,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             <td className="staff-attendance-monthly-total-cell"><strong>{item.absent_days}</strong><small>{percent(item.absent_days)}</small></td>
             <td className="staff-attendance-monthly-total-cell"><strong>{item.late_days}</strong><small>{percent(item.late_days)}</small></td>
             <td className="staff-attendance-monthly-total-cell"><strong>{item.half_days}</strong><small>{percent(item.half_days)}</small></td>
+            <td className="staff-attendance-monthly-total-cell"><strong>{item.leave_days}</strong><small>{percent(item.leave_days)}</small></td>
             <td className="staff-attendance-monthly-total-cell"><strong>{exceptionalDays}</strong><small>{percent(exceptionalDays)}</small></td>
             <td className="staff-attendance-monthly-total-cell"><strong>{recordedDays}</strong></td>
           </tr>;
@@ -459,13 +504,35 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
         </div>}
       </section>}
     </>}
+    <Modal open={leaveTarget !== null} title="Mark staff leave" description={leaveTarget ? `Select the leave type and duration for ${leaveTarget.full_name} on ${date}.` : ""} onClose={() => setLeaveTarget(null)}>
+      <form className="staff-attendance-leave-form" onSubmit={event => { event.preventDefault(); saveLeaveDialog(); }}>
+        <fieldset className="staff-attendance-leave-type-fieldset">
+          <legend>Leave type</legend>
+          <div className="staff-attendance-leave-type-list">
+            {(showAllLeaveTypes ? activeLeaveTypes : activeLeaveTypes.slice(0, 3)).map(type => <button key={type.code} type="button" className="staff-attendance-leave-type-option" aria-pressed={selectedLeaveTypeCode === type.code} onClick={() => setSelectedLeaveTypeCode(type.code)}>
+              <span>{type.name}</span><small>{type.code}</small>
+            </button>)}
+          </div>
+          {activeLeaveTypes.length > 3 && <button type="button" className="staff-attendance-leave-see-more" onClick={() => setShowAllLeaveTypes(value => !value)}>{showAllLeaveTypes ? "Show less" : "See more"}</button>}
+        </fieldset>
+        <fieldset className="staff-attendance-leave-duration-fieldset">
+          <legend>Leave duration</legend>
+          <label><input type="radio" name="staff-leave-duration" value="full_day" checked={leaveDuration === "full_day"} onChange={() => setLeaveDuration("full_day")}/> Full day</label>
+          <label><input type="radio" name="staff-leave-duration" value="half_day" checked={leaveDuration === "half_day"} onChange={() => setLeaveDuration("half_day")}/> Half day</label>
+        </fieldset>
+        <div className="app-modal-actions">
+          <button type="button" className="app-modal-cancel" onClick={() => setLeaveTarget(null)}>Cancel</button>
+          <button type="submit" className="primary" disabled={!canSaveLeave || writePending}>{writePending ? "Saving…" : "Save leave"}</button>
+        </div>
+      </form>
+    </Modal>
     <ConfirmDialog
       open={bulkConfirmOpen}
       title="Confirm bulk staff attendance"
-      description={<>{`This will submit `}<strong>{bulkTargets.length} unmarked employees</strong>{` on `}<strong>{date}</strong>{`: `}{statuses.map(status => { const count=bulkTargets.filter(item=>draftFor(item).status===status.value).length; return count ? <span key={status.value}><strong>{count} {status.label}</strong>{", "}</span> : null; })}{`Each employee receives their selected row status. All records are saved together or none are saved. If any employee already has a mark or fails validation, `}<strong>no records will be saved</strong>.</>}
+      description={<>{`This will submit `}<strong>{bulkTargets.length} unmarked employees</strong>{` on `}<strong>{date}</strong>{`: `}{bulkStatuses.map(status => { const count=bulkTargets.filter(item=>draftFor(item).status===status.value).length; return count ? <span key={status.value}><strong>{count} {status.label}</strong>{", "}</span> : null; })}{`Each employee receives their selected row status. All records are saved together or none are saved. If any employee already has a mark or fails validation, `}<strong>no records will be saved</strong>.</>}
       confirmLabel={`Mark ${bulkTargets.length} staff`}
       pending={bulkMark.isPending}
-      onConfirm={() => { if (!canRead || !canMark) { setBulkConfirmOpen(false); return; } if (attendanceWriteInFlight.current || bulkTargets.length === 0 || bulkTargets.some(item => !draftFor(item).status)) return; attendanceWriteInFlight.current = true; bulkMark.mutate({ attendance_date: date, entries: bulkTargets.map(item => ({ staff_principal_id:item.staff_principal_id, status:draftFor(item).status as Status, remarks:draftFor(item).remarks.trim()||undefined })) }); }}
+      onConfirm={() => { if (!canRead || !canMark) { setBulkConfirmOpen(false); return; } if (attendanceWriteInFlight.current || bulkTargets.length === 0 || bulkTargets.some(item => !draftFor(item).status)) return; attendanceWriteInFlight.current = true; bulkMark.mutate({ attendance_date: date, entries: bulkTargets.map(item => ({ staff_principal_id:item.staff_principal_id, status:draftFor(item).status as BulkStatus, remarks:draftFor(item).remarks.trim()||undefined })) }); }}
       onCancel={() => setBulkConfirmOpen(false)}
     />
     <ConfirmDialog
