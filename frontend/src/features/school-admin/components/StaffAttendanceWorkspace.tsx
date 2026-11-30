@@ -277,10 +277,14 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     return acc;
   }, { present: 0, absent: 0, late: 0, half_day: 0, leave: 0, unmarked: 0 }), [records]);
 
-  const draftFor = (item: StaffAttendanceRecord): Draft => drafts[`${date}:${item.staff_principal_id}`] ?? {
-    status: item.status ?? (item.id ? "" : bulkStatus),
-    remarks: item.remarks ?? "",
-    attempted: false,
+  const draftFor = (item: StaffAttendanceRecord): Draft => {
+    const saved = drafts[`${date}:${item.staff_principal_id}`];
+    if (saved) return !item.id && saved.status === "late" ? { ...saved, status: "" } : saved;
+    return {
+      status: item.status ?? (item.id ? "" : bulkStatus),
+      remarks: item.remarks ?? "",
+      attempted: false,
+    };
   };
   useEffect(() => {
     if (!bulkStatus || !bulkTargets.length) return;
