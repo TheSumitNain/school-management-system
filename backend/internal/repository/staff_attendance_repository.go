@@ -514,7 +514,7 @@ func (r *StaffAttendanceRepository) get(ctx context.Context, schoolID, recordID 
         JOIN users marker ON marker.principal_id = a.marked_by_principal_id AND marker.school_id = a.school_id
         WHERE a.school_id = $1 AND a.id = $2
     `, schoolID, recordID).Scan(&item.ID, &item.SchoolID, &item.StaffPrincipalID, &item.EmployeeCode, &item.FullName,
-        &item.Designation, &item.AttendanceDate, &item.Status, &item.LeaveTypeCode, &item.LeaveDurationType, &item.Remarks, &item.MarkedByUsername, &item.UpdatedAt)
+        &item.Designation, &item.AttendanceDate, &item.Status, &item.LeaveTypeCode, &item.LeaveDurationType, &item.HalfDaySession, &item.LeaveRequestID, &item.Remarks, &item.MarkedByUsername, &item.UpdatedAt)
     if err != nil { return nil, staffAttendanceWriteError(err) }
     return &item, nil
 }
