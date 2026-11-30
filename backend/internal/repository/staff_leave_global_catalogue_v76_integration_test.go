@@ -24,6 +24,33 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='school_admin' AND principal_type='staff' AND scope_type='school' AND is_system=TRUE`, schoolID).Scan(&roleID); err != nil {
 		t.Fatalf("load School Admin role: %v", err)
 	}
+	var legacyCatalogueGrants int
+	if err := pool.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM public.role_permissions rp
+		JOIN public.roles r ON r.id=rp.role_id
+		JOIN public.permissions p ON p.id=rp.permission_id
+		WHERE p.permission_key='staff.leave.manage_types'
+		  AND r.principal_type='staff' AND r.scope_type='school'
+	`).Scan(&legacyCatalogueGrants); err != nil {
+		t.Fatalf("count legacy school leave catalogue mutation grants: %v", err)
+	}
+	if legacyCatalogueGrants != 0 {
+		t.Fatalf("legacy school leave catalogue mutation grants=%d want=0", legacyCatalogueGrants)
+	}
+	var protectionTriggerState string
+	if err := pool.QueryRow(ctx, `
+		SELECT tgenabled
+		FROM pg_trigger
+		WHERE tgrelid='public.role_permissions'::regclass
+		  AND tgname='trg_protect_system_role_permissions'
+		  AND NOT tgisinternal
+	`).Scan(&protectionTriggerState); err != nil {
+		t.Fatalf("load system-role permission protection trigger state: %v", err)
+	}
+	if protectionTriggerState != "O" {
+		t.Fatalf("system-role permission protection trigger state=%q want enabled (O)", protectionTriggerState)
+	}
 	if _, err := pool.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, adminPrincipalID, roleID, platformAdminID); err != nil {
 		t.Fatalf("grant School Admin role to test principal: %v", err)
 	}
