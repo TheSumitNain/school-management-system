@@ -1,0 +1,116 @@
+# Staff Leave and Attendance — final synchronization contract
+
+**Status:** Approved product contract; implementation work pending.  
+**Target branch:** `work`  
+**Scope:** Staff Leave Requests, Daily Staff Attendance, Monthly Summary and the future Payroll integration boundary.
+
+This document records the final decisions from Restore Tab Design (4). It supersedes older implementation notes that describe approved leave as informational only. Existing attendance, leave, permissions, responsive behavior, bulk actions and historical correction rules remain in scope and must not be regressed.
+
+## 1. Centrally maintained leave catalogue
+
+The catalogue is system-owned and identical for every school. School Admins cannot add, rename, edit, deactivate or delete entries. New catalogue entries or retirements are introduced centrally and become available consistently across schools.
+
+| Code | Canonical name |
+|---|---|
+| CL | Casual Leave |
+| SL | Sick / Medical Leave |
+| EL | Earned Leave |
+| SCL | Special Casual Leave |
+| CO | Compensatory Off |
+| ML | Maternity Leave |
+| PL | Paternity Leave |
+| CCL | Child Care Leave |
+| DL | Duty Leave |
+| OL | Other Leave |
+
+Each catalogue item has a permanent system identity. Business records must reference that identity, not a user-editable name or a free-form code. Retired entries remain resolvable for historical records but cannot be selected for new leave entries. The school-level legacy leave-type mutation permission/API must not permit catalogue changes.
+
+Paid/unpaid classification is not decided in Attendance or in the leave-type picker. Payroll will own salary treatment in a future module. Do not infer paid/unpaid from the legacy `is_paid` column.
+
+## 2. Leave duration
+
+Duration is independent of leave type:
+
+- `full_day`
+- `half_day`
+
+Half Day is not a leave type. A half-day leave is represented as Attendance status `leave` (UI code `L`) with `duration_type=half_day` and the selected first/second-half session. Full-day leave is also shown as `L`, with `duration_type=full_day`. Actual Half Day duty remains the distinct attendance status `half_day` (UI code `HD`).
+
+A half-day leave request covers exactly one calendar date. Preserve the session and duration for future Payroll calculations.
+
+## 3. One canonical leave record; Attendance is its daily projection
+
+There must not be two independent leave databases.
+
+- A staff leave application creates the canonical leave record in pending state.
+- Approval changes that same record to approved and, in the same database transaction, creates the required date-wise Attendance `L` projection rows.
+- Rejection creates no Attendance rows.
+- A direct Leave mark from Daily Attendance creates a canonical, already-approved/manual leave record and its Attendance projection in one transaction.
+- Attendance projection rows retain a permanent reference to the canonical leave record. A multi-day request may be referenced by one projection row per date.
+- The request, catalogue identity, duration/session, staff identity, school identity and date relationship must be validated by database constraints/triggers as well as application code.
+- A failed projection insert, conflict, or audit insert rolls back the approval/manual entry completely. No partial multi-day attendance is allowed.
+
+A request's approval and the derived daily rows are one atomic operation. Do not create a second leave request when approving an existing application.
+
+## 4. Conflict and correction safety
+
+Before approval or direct manual leave entry, validate the entire date range while holding the appropriate per-school/per-staff transaction lock.
+
+- Never silently overwrite existing `P`, `A`, `HD`, legacy `late`, or another leave entry.
+- If any date conflicts, reject the entire approval/manual write and preserve the existing attendance. A pending application remains pending when approval fails.
+- Repeated approval or duplicate requests must not create duplicate attendance rows.
+- An Attendance row linked to an approved application is a projection, not an independently editable second source of truth. Any permitted correction must update the canonical leave record and its projection atomically, with the existing historical-correction permission and audit rules enforced.
+- Manual leave entered from Attendance is still a canonical leave record; later correction must keep both representations consistent.
+- Retired catalogue items continue to display on historical requests and attendance details.
+
+## 5. Shared catalogue in both workspaces
+
+Daily Attendance and Leave Requests/Approval consume the same read-only central catalogue and display the same canonical names/order. The Daily Attendance Leave picker keeps the existing compact presentation: CL, SL and EL first, with the remaining fixed types behind See More; Full Day remains the default and Half Day is optional. The Leave Request form uses the same catalogue and duration rules.
+
+Monthly Summary always displays `L` for full- or half-day leave. Details/CSV preserve leave type, duration and session.
+
+## 6. Existing Attendance decisions that remain unchanged
+
+- Daily Register and Monthly Summary remain separate workspaces.
+- Individual marking remains P/A/L/HD; historical correction and audit flows remain.
+- Bulk actions are only **Mark All Present** and **Mark All Absent**. They apply only to currently unmarked staff; already-marked staff are skipped and never overwritten. Confirmation states target status and eligible count.
+- Sunday/holiday dates remain selectable only after an explicit confirmation dialog acknowledging attendance on a Sunday/holiday.
+- Search/filter happens before pagination; the roster must support 1,000+ staff without truncation. CSV export remains complete and paginated.
+- Daily attendance is school-local (Asia/Kolkata), school-scoped and separate from student attendance.
+- Preserve responsive behavior, theme tokens, existing leave/holiday context, drafts/retry behavior, same-day update permissions, historical correction permissions and audit rollback guarantees.
+
+## 7. Migration and implementation guardrails
+
+The implementation must be additive and preserve existing school data. Before writing the migration:
+
+1. Inspect all existing leave requests and attendance rows, including legacy custom leave types.
+2. Introduce the global system catalogue with stable IDs and map existing canonical codes without changing historical meaning.
+3. Preserve legacy custom-type references for history; do not silently map a custom type to a different canonical type.
+4. Add the canonical leave-record reference to attendance with school/staff integrity protection and a safe backfill strategy.
+5. Do not make a destructive migration or change a persistent local database without explicit approval.
+6. Keep rollback guarded: it must refuse to discard linked leave/attendance history.
+
+## 8. Required verification before calling the page complete
+
+Backend/PostgreSQL integration:
+- All ten canonical catalogue items and stable IDs are identical across two schools.
+- School Admin API/permission attempts to create, rename, deactivate or delete a type are denied.
+- Full-day and half-day requests preserve type, duration and session.
+- Approval creates one linked `L` row per covered date; half-day creates one `L` row with half-day duration.
+- Direct Attendance leave creates one canonical manual leave record and one linked attendance row.
+- Rejection creates no attendance; approval conflict leaves request pending.
+- Existing P/A/A/HD/late/leave rows are never overwritten; multi-day conflict rolls back all dates.
+- Duplicate/concurrent approval and manual marking cannot create duplicates.
+- Audit failure rolls back request status and all projection rows.
+- Historical correction updates the canonical record/projection consistently and writes the expected audit event.
+- Cross-school references are rejected; historical retired types remain readable.
+- Payroll paid/unpaid fields are not used to calculate or imply salary treatment.
+
+Frontend/Playwright:
+- Both workspaces show the same catalogue names/order and Full/Half Day choices.
+- Approval refreshes Daily Register and Monthly Summary without manual reload.
+- Direct leave marking refreshes both workspaces and preserves details.
+- Conflict dialogs/toasts explain the exact affected date(s) and do not imply success.
+- Existing bulk, pagination, CSV, search/filter, holiday/Sunday confirmation, responsive and draft/retry regressions pass.
+
+**Completion rule:** do not declare Staff Attendance/Leave 100% until the complete migration chain, Go tests, `go vet`, frontend typecheck/build, relevant Playwright suites and authenticated School Admin acceptance all pass on the same code checkpoint.
