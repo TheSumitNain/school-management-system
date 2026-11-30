@@ -50,9 +50,11 @@ func newStaffLeaveIntegrationFixture(t *testing.T) *staffLeaveIntegrationFixture
 		t.Fatalf("create leave applicant profile: %v",err)
 	}
 	repo:=NewStaffLeaveRepository(pool)
-	leaveType,err:=repo.SaveType(ctx,adminPrincipalID,schoolID,0,StaffLeaveType{Name:"Integration Leave "+suffix,IsPaid:true,RequiresApproval:true,IsActive:true})
-	if err!=nil{t.Fatalf("create leave type: %v",err)}
-	return &staffLeaveIntegrationFixture{pool:pool,repo:repo,ctx:ctx,schoolID:schoolID,adminPrincipalID:adminPrincipalID,staffPrincipalID:staffPrincipalID,leaveTypeID:leaveType.ID}
+	var leaveTypeID int64
+	if err:=pool.QueryRow(ctx,`SELECT id FROM staff_leave_types WHERE school_id=$1 AND system_code='CL' AND is_active=TRUE`,schoolID).Scan(&leaveTypeID);err!=nil{
+		t.Fatalf("load shared Casual Leave catalogue mapping: %v",err)
+	}
+	return &staffLeaveIntegrationFixture{pool:pool,repo:repo,ctx:ctx,schoolID:schoolID,adminPrincipalID:adminPrincipalID,staffPrincipalID:staffPrincipalID,leaveTypeID:leaveTypeID}
 }
 
 func (f *staffLeaveIntegrationFixture) request(t *testing.T,staffID int64,start,end string) *StaffLeaveRequest {
