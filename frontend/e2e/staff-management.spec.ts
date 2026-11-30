@@ -3639,19 +3639,22 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
   }];
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.attendance.read", "staff.attendance.mark"]);
   let savedPayload: Record<string, unknown> | null = null;
+  let attendanceMarked = false;
   await page.route("**/api/school/staff-attendance**", async route => {
     const request = route.request();
     if (request.method() === "GET") {
       const requestedDate = new URL(request.url()).searchParams.get("date") ?? schoolDateValue();
       await route.fulfill({ json: { date: requestedDate, data: [{
-        id: null, school_id: 10, staff_principal_id: 551, employee_code: "EMP-LEAVE-ATT-01",
+        id: attendanceMarked ? 991 : null, school_id: 10, staff_principal_id: 551, employee_code: "EMP-LEAVE-ATT-01",
         full_name: "Leave Attendance Teacher", designation: "Teacher", attendance_date: requestedDate,
-        status: null, remarks: "",
+        status: attendanceMarked ? "leave" : null, leave_type_code: attendanceMarked ? "SL" : null,
+        leave_duration_type: attendanceMarked ? "half_day" : null, remarks: "",
       }], pagination: { limit: 50, offset: 0, total: 1 } } });
       return;
     }
     if (request.method() === "POST") {
       savedPayload = request.postDataJSON() as Record<string, unknown>;
+      attendanceMarked = true;
       await route.fulfill({ status: 201, json: { data: {
         id: 991, school_id: 10, staff_principal_id: 551, employee_code: "EMP-LEAVE-ATT-01",
         full_name: "Leave Attendance Teacher", designation: "Teacher", attendance_date: schoolDateValue(),
@@ -3670,18 +3673,26 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
   await expect(page.getByRole("button", { name: "Late for Leave Attendance Teacher" })).toHaveCount(0);
   await page.getByRole("button", { name: "Leave for Leave Attendance Teacher" }).click();
   const dialog = page.getByRole("dialog", { name: "Mark staff leave" });
-  await expect(dialog.getByRole("button", { name: "Casual Leave" })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Sick / Medical Leave" })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Earned Leave" })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Other Leave" })).toHaveCount(0);
-  await expect(dialog.getByRole("radio", { name: "Full day" })).toBeChecked();
+  const leaveTypeSelect = dialog.getByRole("button", { name: "Leave type" });
+  await leaveTypeSelect.click();
+  const leaveTypeDropdown = dialog.getByRole("listbox", { name: "Leave type" });
+  await expect(leaveTypeDropdown.getByRole("option", { name: /Casual Leave/ })).toBeVisible();
+  await expect(leaveTypeDropdown.getByRole("option", { name: /Sick \/ Medical Leave/ })).toBeVisible();
+  await expect(leaveTypeDropdown.getByRole("option", { name: /Earned Leave/ })).toBeVisible();
+  await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: "See more" }).click();
-  await expect(dialog.getByRole("button", { name: "Other Leave" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Sick / Medical Leave" }).click();
-  await dialog.getByRole("radio", { name: "Half day" }).check();
+  await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toBeVisible();
+  await dialog.getByRole("button", { name: "See less" }).click();
+  await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "See more" }).click();
+  await leaveTypeDropdown.getByRole("option", { name: /Sick \/ Medical Leave/ }).click();
+  await expect(dialog.getByRole("button", { name: "Half day" })).toHaveAttribute("aria-pressed", "false");
+  await dialog.getByRole("button", { name: "Half day" }).click();
+  await expect(dialog.getByRole("button", { name: "Half day" })).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Save leave" }).click();
 
   await expect(page.getByText("Staff attendance marked.")).toBeVisible();
+  await expect(page.locator(".staff-attendance-leave-code")).toHaveText("SL");
   expect(savedPayload).toMatchObject({
     staff_principal_id: 551,
     status: "leave",
