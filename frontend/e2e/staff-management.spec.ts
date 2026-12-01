@@ -3574,7 +3574,6 @@ test("staff attendance shows the safe server reason when a bulk batch is rejecte
  await page.getByRole("button", { name: "Attendance",exact:true}).click();
    await page.getByRole("button",{name:"Daily register",exact:true}).click();
  await page.getByRole("button",{name:"Bulk status Present"}).click();
- expect(submittedEntries).toHaveLength(0);
  await page.getByRole("button",{name:"Submit"}).click();
  const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
  await dialog.locator("button.app-modal-confirm").click();
@@ -5772,6 +5771,7 @@ test("staff attendance bulk marking submits only unmarked staff on the current p
  await page.getByRole("button",{name:"Daily register",exact:true}).click();
  await expect(page.getByText("Showing 1–50 of 51 staff matching filters")).toBeVisible();
  await page.getByRole("button",{name:"Bulk status Present"}).click();
+ expect(submittedEntries).toHaveLength(0);
  await page.getByRole("button",{name:"Submit"}).click();
  const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
  await expect(dialog).toContainText("50 unmarked staff on this page");
