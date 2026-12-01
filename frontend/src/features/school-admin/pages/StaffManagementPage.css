@@ -645,11 +645,8 @@
   }
 }
 
-/* Employment end controls use the same typography and dimensions as the surrounding staff form fields. */
-.staff-employment-end-fields>label{display:grid;align-content:start;gap:6px;min-width:0;color:var(--color-text);font-size:12px;font-weight:650;line-height:1.4}
-.staff-employment-end-fields>label>small{color:var(--color-text-muted);font-size:11px;font-weight:400}
-.staff-employment-end-fields .app-date-picker,.staff-employment-end-fields .app-select{width:100%;min-width:0}
-.staff-employment-end-fields .app-date-trigger,.staff-employment-end-fields .app-select-trigger{box-sizing:border-box;width:100%;min-height:40px;padding:9px 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit;font-size:13px;font-weight:500;line-height:1.35}
-.staff-employment-end-fields .app-date-trigger:hover,.staff-employment-end-fields .app-select-trigger:hover{border-color:var(--color-focus)}
-.staff-employment-end-fields .app-date-trigger:focus-visible,.staff-employment-end-fields .app-select-trigger:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
-.staff-employment-end-fields>label>small:last-child{font-size:11px;line-height:1.4}
+/* Match the surrounding staff modal fields; non-label wrappers prevent empty-area clicks opening controls. */
+.staff-action-panel .staff-employment-end-field{display:grid;gap:7px;min-width:0;color:var(--color-text);font-size:11px;font-weight:600;line-height:1.4}
+.staff-action-panel .staff-employment-end-label{display:block;color:var(--color-text);font-size:11px;font-weight:600;line-height:1.4}
+.staff-action-panel .staff-employment-end-label small,.staff-action-panel .staff-employment-end-help{display:block;margin-top:3px;color:var(--color-text-muted);font-size:10px;font-weight:400;line-height:1.5}
+.staff-action-panel .staff-employment-end-field .app-date-picker,.staff-action-panel .staff-employment-end-field .app-select{width:100%;min-width:0}
