@@ -551,20 +551,41 @@ func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolI
         if value == "" { remarks = nil } else { remarks = &value }
     }
 
-    var day time.Time
-    var staffID, leaveRequestID int64
+    var observedDay time.Time
+    var observedStaffID, observedLeaveRequestID int64
     err = tx.QueryRow(ctx, `
-        SELECT staff_principal_id, attendance_date, COALESCE(leave_request_id,0) FROM staff_attendance_records
-        WHERE id = $1 AND school_id = $2 FOR UPDATE
-    `, recordID, schoolID).Scan(&staffID, &day, &leaveRequestID)
+        SELECT staff_principal_id, attendance_date, COALESCE(leave_request_id,0)
+          FROM staff_attendance_records
+         WHERE id = $1 AND school_id = $2
+    `, recordID, schoolID).Scan(&observedStaffID, &observedDay, &observedLeaveRequestID)
     if errors.Is(err, pgx.ErrNoRows) {
-        // Only callers with both scopes can receive a definitive not-found
-        // result; partial-scope callers get the same denial as a wrong-date
-        // record, so record existence is not disclosed.
         if canUpdateSameDay && canCorrectPast { return nil, ErrStaffAttendanceNotFound }
         return nil, ErrStaffAttendanceAccessDenied
     }
-    if err != nil { return nil, fmt.Errorf("load staff attendance record: %w", err) }
+    if err != nil { return nil, fmt.Errorf("read staff attendance identity: %w", err) }
+
+    if _, err := tx.Exec(ctx, `
+        SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))
+    `, schoolID, observedStaffID); err != nil {
+        return nil, fmt.Errorf("lock staff leave timeline for attendance update: %w", err)
+    }
+
+    // The timeline lock is acquired before the attendance row lock, matching
+    // linked leave corrections and employment-date updates. Recheck identity
+    // after waiting so a stale record cannot be updated under the wrong lock.
+    var day time.Time
+    var staffID, leaveRequestID int64
+    err = tx.QueryRow(ctx, `
+        SELECT staff_principal_id, attendance_date, COALESCE(leave_request_id,0)
+          FROM staff_attendance_records
+         WHERE id = $1 AND school_id = $2
+         FOR UPDATE
+    `, recordID, schoolID).Scan(&staffID, &day, &leaveRequestID)
+    if errors.Is(err, pgx.ErrNoRows) { return nil, ErrStaffAttendanceNotFound }
+    if err != nil { return nil, fmt.Errorf("lock staff attendance record: %w", err) }
+    if staffID != observedStaffID || !day.Equal(observedDay) || leaveRequestID != observedLeaveRequestID {
+        return nil, ErrStaffAttendanceConflict
+    }
 
     if day.Format("2006-01-02") < schooltime.TodayDate() {
         if !canCorrectPast { return nil, ErrStaffAttendanceAccessDenied }
