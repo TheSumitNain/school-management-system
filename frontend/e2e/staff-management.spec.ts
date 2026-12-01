@@ -3646,7 +3646,7 @@ test("bulk attendance offers only all-present/all-absent actions and skips alrea
  await expect.poll(()=>submittedEntries.length).toBe(2);
  expect(submittedEntries).toEqual([{staff_principal_id:651,status:"absent"},{staff_principal_id:652,status:"absent"}]);
  expect(submittedEntries.some(entry=>entry.staff_principal_id===653)).toBe(false);
- await expect(page.getByText("Attendance marked for 2 staff members.")).toBeVisible();
+ await expect(page.getByText("Attendance marked for 2 staff members; 1 already-marked staff skipped.")).toBeVisible();
 });
 
 test("selecting a Sunday attendance date requires exceptional attendance confirmation", async ({ page }) => {
@@ -4059,7 +4059,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByRole("heading", { name: "Confirm bulk staff attendance" })).toBeVisible();
   const bulkConfirmation = page.getByRole("dialog", { name: "Confirm bulk staff attendance" });
   await expect(bulkConfirmation).toContainText("1 unmarked staff on this page");
-  await expect(bulkConfirmation).toContainText("1 already marked staff will be skipped");
+  await expect(bulkConfirmation).toContainText("0 already marked staff will be skipped");
   await expect(bulkConfirmation).toContainText("Absent");
   await page.getByRole("button", { name: "Mark 1 Absent", exact: true }).click();
   await expect.poll(() => bulkCreated).toBe(1);
