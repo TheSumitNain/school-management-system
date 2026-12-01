@@ -183,7 +183,7 @@ test("school onboarding refreshes the school list and delegated permissions can 
   await expect(page.getByRole("status").filter({ hasText: "School Sunrise Academy (SUNRISE02) created." })).toBeVisible();
   expect(onboardAttempts).toBe(2);
 
-  await page.getByRole("button", { name: "School permissions" }).click();
+  await page.getByRole("tab", { name: "School permissions" }).click();
   await expect.poll(() => schoolListResponses).toBeGreaterThan(1);
   const schoolSelect = page.getByRole("combobox", { name: "School" });
   await expect(schoolSelect).toBeVisible();
