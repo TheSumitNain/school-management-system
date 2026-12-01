@@ -94,7 +94,7 @@ func TestStaffLeaveUnauthenticatedRequestDoesNotExposeServiceAvailability(t *tes
 type nilStaffLeaveListService struct { StaffLeaveManagementService }
 func (nilStaffLeaveListService) ListTypes(context.Context,int64,int64)([]repository.StaffLeaveType,error){return nil,nil}
 func (nilStaffLeaveListService) ListRequests(context.Context,int64,int64,string,int64,string,string,string)([]repository.StaffLeaveRequest,error){return nil,nil}
-func (nilStaffLeaveListService) ListHolidays(context.Context,int64,int64,string,string,bool)([]repository.SchoolHoliday,error){return nil,nil}
+func (nilStaffLeaveListService) ListHolidays(context.Context,int64,int64,int64,string,string,bool)([]repository.SchoolHoliday,error){return nil,nil}
 
 func TestStaffLeaveListHandlersReturnEmptyArrays(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -104,7 +104,7 @@ func TestStaffLeaveListHandlersReturnEmptyArrays(t *testing.T) {
 	r.GET("/types",auth,h.ListTypes)
 	r.GET("/requests",auth,h.ListRequests)
 	r.GET("/holidays",auth,h.ListHolidays)
-	for _,path:=range []string{"/types","/requests","/holidays"} {
+	for _,path:=range []string{"/types","/requests","/holidays?academic_year_id=1&from=2027-01-01&to=2027-12-31"} {
 		rec:=httptest.NewRecorder();r.ServeHTTP(rec,httptest.NewRequest(http.MethodGet,path,nil))
 		if rec.Code!=http.StatusOK || !strings.Contains(rec.Body.String(),`"data":[]`) {t.Fatalf("%s: status=%d body=%s",path,rec.Code,rec.Body.String())}
 	}
