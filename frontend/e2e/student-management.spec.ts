@@ -1000,6 +1000,11 @@ test("student admission, profile navigation and parent details render without br
       tomorrow: label(1),
       year: part("year"),
       month: new Intl.DateTimeFormat("en", { month: "long", timeZone: "Asia/Kolkata" }).format(new Date()),
+      yesterdayMonth: (() => {
+        const date = new Date(today);
+        date.setDate(date.getDate() - 1);
+        return date.toLocaleDateString(undefined, { month: "long" });
+      })(),
     };
   });
   const dobCalendar = page.getByRole("dialog", { name: "Choose date of birth" });
@@ -1037,6 +1042,9 @@ test("student admission, profile navigation and parent details render without br
   await dobCalendar.getByRole("button", { name: "Choose month" }).click();
   await dobCalendar.getByRole("button", { name: dobLabels.month, exact: true }).click();
   await expect(dobCalendar.getByRole("button", { name: dobLabels.tomorrow })).toBeDisabled();
+  if (dobLabels.yesterdayMonth !== dobLabels.month) {
+    await dobCalendar.getByRole("button", { name: "Previous month" }).click();
+  }
   await dobCalendar.getByRole("button", { name: dobLabels.yesterday }).click();
   await expect(dobCalendar).toBeHidden();
   await expect(page.getByRole("button", { name: "Date of birth", exact: true })).toContainText(/\d{2} [A-Za-z]{3} \d{4}/);
