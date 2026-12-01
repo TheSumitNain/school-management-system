@@ -1921,3 +1921,10 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Manual leave attendance creation and linked leave-attendance correction now acquire the per-school/staff leave-timeline advisory lock before locking the staff profile row.
 - This matches employment-date updates and leave-request creation, preventing a lock-order inversion in which a profile update held the timeline lock while waiting for a profile row already shared-locked by a leave-attendance transaction.
 - Local tests remain deferred; CI verification is pending for the latest commit.
+
+
+### Follow-up — approval request-row lock order (2026-12-01)
+
+- Leave approval now reads the pending request's staff ID without taking a row lock, acquires the per-school/staff leave-timeline advisory lock, then locks and rechecks the pending request.
+- This aligns approval with attendance correction and other leave-timeline mutations, avoiding the request-row/advisory-lock inversion that could otherwise deadlock concurrent operations.
+- Local tests remain deferred; latest CI is pending.
