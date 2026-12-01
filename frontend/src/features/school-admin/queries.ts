@@ -476,6 +476,18 @@ export function useVerifyStaffCertificationMutation(principalID:number) {
   return useStaffRecordMutation(principalID,(input:{recordID:number;status:"verified"|"rejected";note?:string})=>verifyStaffCertification(principalID,input.recordID,{status:input.status,note:input.note}),"certifications");
 }
 
+export const holidayAcademicYearQueryKeys = {
+  all: [...schoolAdminQueryKeys.staff(), "holiday-academic-years"] as const,
+};
+export function useHolidayAcademicYearsQuery(enabled=true) {
+  return useQuery({
+    queryKey: holidayAcademicYearQueryKeys.all,
+    queryFn: ({signal}) => getHolidayAcademicYears(signal),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 export const staffLeaveQueryKeys = {
   all: [...schoolAdminQueryKeys.staff(), "leave"] as const,
   types: () => [...staffLeaveQueryKeys.all, "types"] as const,
