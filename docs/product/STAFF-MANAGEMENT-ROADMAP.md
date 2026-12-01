@@ -1881,3 +1881,13 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Reset remains limited to unsaved local drafts; it never deletes saved attendance.
 - Added browser coverage for the two-action UI, skip counts, all-absent batch behavior and a 51-record fixture proving that page 1 submits exactly its 50 visible staff rather than page 2.
 - Work only; main untouched. Local typecheck/build and focused/full Staff Management Playwright verification pending.
+
+
+## 2026-12-01 — Employment end-date eligibility consistency follow-up
+
+- Staff Attendance remains governed by the approved employment-period rule: joining date inclusive, employment end date inclusive, and no attendance after the end date. Student Attendance is a separate later task and was not changed in this batch.
+- Fixed a lifecycle edge case: when an employee has a recorded relieving/termination date and the profile is also changed to Employment Status = Inactive, the final working date remains eligible for attendance. The next date is rejected. Inactive profiles without an employment end date remain ineligible.
+- Applied the same date-aware eligibility to the Daily Attendance roster and count, individual/bulk attendance writes, and staff leave request/approval checks. Monthly summaries already retain ended employees' historical in-period attendance and continue to exclude records outside the employment period.
+- Added PostgreSQL integration coverage for an inactive ended employee: final-day roster visibility and marking succeed; post-end marking is rejected and the employee is absent from the post-end roster.
+- Product policy clarification added to [Calendar and Date Eligibility Policy](CALENDAR-DATE-ELIGIBILITY-POLICY.md).
+- Verification is intentionally deferred per user instruction; no local tests were run in this batch. Automated CI may run from the pushed commits. Do not mark Staff Attendance 100% complete until the later agreed testing/acceptance phase.
