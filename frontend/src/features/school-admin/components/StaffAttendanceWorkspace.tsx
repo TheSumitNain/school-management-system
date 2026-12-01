@@ -403,11 +403,17 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       setPendingExceptionalDate({ date: nextDate, reason: reasons.join(" and ") });
       return;
     }
+    setBulkStatus("");
+    setBulkAttempted(false);
+    setBulkConfirmOpen(false);
     setDate(nextDate);
     setDailyOffset(0);
   };
   const confirmExceptionalDate = () => {
     if (!pendingExceptionalDate) return;
+    setBulkStatus("");
+    setBulkAttempted(false);
+    setBulkConfirmOpen(false);
     setDate(pendingExceptionalDate.date);
     setDailyOffset(0);
     setPendingExceptionalDate(null);
