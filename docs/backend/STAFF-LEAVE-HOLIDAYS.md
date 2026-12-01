@@ -282,3 +282,26 @@ Migration V59 and the first end-to-end Leave & Holiday workflow are implemented 
 - Added route-level regression coverage for a manage-only principal reaching the holiday calendar handler.
 - Backend CI [45602173749](https://github.com/TheSumitNain/school-management-system/actions/runs/45602173749) **PASS** on `42ca6cf7709a742dd53029c284cae5c25d671a7c`: complete ephemeral PostgreSQL migration chain, full Go/PostgreSQL integration suite and `go vet`.
 - No schema migration or persistent school data change.
+
+
+---
+
+## 2026-12-01 — authoritative product specification: Academic-Year holiday calendar and date ranges
+
+**Canonical product contract:** [Staff Leave & Holiday Management Specification](../product/STAFF-LEAVE-HOLIDAYS-SPECIFICATION.md).
+
+This section supersedes the older single-date holiday model in §2.3 and any older wording that treats the holiday calendar as a calendar-year list. The product decision is now locked:
+
+- Staff Leave Year and School Holiday Calendar both follow the school's configured Academic Year.
+- Never use January–December as the default holiday year. Read AY boundaries from the existing school Academic Structure/Settings source; do not hard-code April–March.
+- A holiday is one named record with inclusive `start_date` and `end_date`. A one-day holiday uses equal endpoints.
+- Long consecutive summer/winter vacations are one range record; no per-day record generation.
+- The full range must be inside the selected AY. Crosses over 31 December/1 January are valid if the range remains inside that AY.
+- Holiday categories, range validation, duplicate/overlap policy, deactivate/reactivate, AY filters, CSV and attendance safety are defined in the canonical product specification.
+- Do not silently rewrite attendance or approved leave projections when a holiday is created, edited or deactivated.
+
+**Backend contract follow-up required before implementation:** inspect the existing `school_holidays` schema/API and all callers before changing date columns or endpoint payloads. A schema change may need an additive migration with safe backfill from `holiday_date` to equal start/end dates. Do not mutate a persistent local DB or run a migration without the established backup/restore rehearsal and explicit approval. Update repository/service/handler/frontend/API/query/tests together; preserve school isolation, permission gates and transactional audit rollback.
+
+**Leave/Attendance source-of-truth correction:** the older initial-scope paragraph that described leave as an independent informational record is superseded by [STAFF-LEAVE-ATTENDANCE-SYNCHRONIZATION.md](STAFF-LEAVE-ATTENDANCE-SYNCHRONIZATION.md). The current approved synchronization contract defines one canonical leave request plus linked Attendance projection rows for approved leave. Holiday entries remain separate calendar context and must not create or rewrite attendance rows.
+
+**No implementation or CI claim is made by this documentation entry.** The holiday range and Academic Year behavior are product requirements awaiting implementation and verification.
