@@ -1914,3 +1914,10 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - This closes the race where an in-flight approval could be invisible to the employment-date conflict query. The approval then rechecks the staff employment period before projecting leave attendance; an out-of-period approval is rejected.
 - The API client preserves the backend HTTP 409 message, and the existing Staff Profile edit error feedback displays that message. No additional frontend change was required.
 - Local tests remain deferred as requested; this is not a 100% completion claim.
+
+
+### Follow-up — consistent leave-timeline lock ordering (2026-12-01)
+
+- Manual leave attendance creation and linked leave-attendance correction now acquire the per-school/staff leave-timeline advisory lock before locking the staff profile row.
+- This matches employment-date updates and leave-request creation, preventing a lock-order inversion in which a profile update held the timeline lock while waiting for a profile row already shared-locked by a leave-attendance transaction.
+- Local tests remain deferred; CI verification is pending for the latest commit.
