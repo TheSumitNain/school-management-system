@@ -646,6 +646,8 @@
 }
 
 /* Match the surrounding staff modal fields; non-label wrappers prevent empty-area clicks opening controls. */
+.staff-action-panel .staff-employment-end-field[hidden]{display:none}
+
 .staff-action-panel .staff-employment-end-field{display:grid;gap:7px;min-width:0;color:var(--color-text);font-size:11px;font-weight:600;line-height:1.4}
 .staff-action-panel .staff-employment-end-label{display:block;color:var(--color-text);font-size:11px;font-weight:600;line-height:1.4}
 .staff-action-panel .staff-employment-end-label small,.staff-action-panel .staff-employment-end-help{display:block;margin-top:3px;color:var(--color-text-muted);font-size:10px;font-weight:400;line-height:1.5}
