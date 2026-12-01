@@ -33,7 +33,7 @@ func newStaffLeaveIntegrationFixture(t *testing.T) *staffLeaveIntegrationFixture
 	}
 	var academicYearID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status,is_current)
-		VALUES($1,$2,'2027-01-01','2027-12-31','active',TRUE) RETURNING id`, schoolID, "Leave Integration AY "+suffix).Scan(&academicYearID); err != nil {
+		VALUES($1,$2,'2027-01-01','2027-12-31','planned',FALSE) RETURNING id`, schoolID, "Leave Integration AY "+suffix).Scan(&academicYearID); err != nil {
 		t.Fatalf("create holiday Academic Year fixture: %v", err)
 	}
 	platformAdminID := ensurePlatformAdminLifecycleActor(t,pool)
