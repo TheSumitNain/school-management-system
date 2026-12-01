@@ -721,6 +721,13 @@ func TestStaffAttendanceRejectsDatesBeforeJoiningAndExcludesRosterPostgresIntegr
 	if !errors.Is(err, ErrStaffAttendanceBeforeJoiningDate) || created != 0 {
 		t.Fatalf("bulk mark before joining created=%d error=%v; want zero and ErrStaffAttendanceBeforeJoiningDate", created, err)
 	}
+	mixedCreated, mixedErr := f.repo.MarkBulkMixed(f.ctx, f.actorID, f.schoolID, []StaffAttendanceBulkEntry{
+		{StaffPrincipalID: f.staffIDs[0], Status: "present"},
+		{StaffPrincipalID: f.staffIDs[1], Status: "present"},
+	}, historicalDay)
+	if !errors.Is(mixedErr, ErrStaffAttendanceBeforeJoiningDate) || mixedCreated != 0 {
+		t.Fatalf("mixed bulk mark before joining created=%d error=%v; want zero and ErrStaffAttendanceBeforeJoiningDate", mixedCreated, mixedErr)
+	}
 	var records int
 	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM staff_attendance_records WHERE school_id=$1 AND attendance_date=$2::date`, f.schoolID, historicalDay.Format("2006-01-02")).Scan(&records); err != nil {
 		t.Fatalf("count records after rejected bulk: %v", err)
