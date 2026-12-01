@@ -317,3 +317,10 @@ Before implementation, inspect the Academic Year model/API to confirm how its id
 ### Holiday range validation follow-up — no fixed 366-day cap
 
 The canonical product requirement is that a holiday range is constrained by the selected Academic Year's actual configured start/end dates, not by a calendar-year duration. The legacy service regression recorded in §20 accepts 366 days but rejects longer ranges; this existing 366-day cap must be re-audited and removed/updated during the holiday-range implementation. Do not treat that old test as the final product rule. Retain malformed/reversed/missing/out-of-AY date rejection and database-safe date validation. Add regressions for 30–40 day summer, 15+ day winter, and a valid range longer than 366 days when the selected AY itself permits it.
+
+### Implementation batch 1 — remove calendar-derived holiday query cap (2026-12-01)
+
+- Removed the arbitrary 366-day maximum from the existing holiday-list date-range validation in both service and repository layers. The previous cap was derived from a calendar-year assumption and would reject valid long Academic Year spans.
+- Updated the service regression so a valid holiday-list query spanning more than 366 days is accepted; malformed, missing and reversed date validation remains.
+- This is an interim compatibility correction only. The endpoint still uses legacy `from`/`to` filters and the holiday record is still single-date at this checkpoint. Academic-Year ID scoping, range records, category and selected-AY containment are not implemented yet.
+- Tests/CI have not been run for this commit. Do not apply a migration or claim the Holiday Calendar page complete.
