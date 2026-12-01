@@ -195,7 +195,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       setBulkConfirmOpen(false);
       setBulkStatus("");
       clearDraftsFor(bulkTargets.map(item => `${date}:${item.staff_principal_id}`));
-      notifyToast("success", `Attendance marked for ${result.created} staff members.`);
+      const skipped = Math.max(0, bulkTargets.length - result.created);
+      notifyToast("success", `Attendance marked for ${result.created} staff members; ${skipped} already-marked staff skipped.`);
       await invalidate();
     },
     onError: error => notifyToast("error", error instanceof Error && error.message ? `Bulk attendance was not saved. No partial records were committed. ${error.message}` : "Bulk attendance was not saved. No partial records were committed. Refresh the register and try again."),
