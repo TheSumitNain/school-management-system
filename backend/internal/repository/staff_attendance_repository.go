@@ -195,6 +195,7 @@ func (r *StaffAttendanceRepository) ListDailyFilteredPage(ctx context.Context, a
         LEFT JOIN users marker ON marker.principal_id=a.marked_by_principal_id AND marker.school_id=a.school_id
         WHERE sp.school_id=$1 AND sp.employment_status='active'
           AND (sp.joining_date IS NULL OR sp.joining_date <= $2::date)
+          AND (sp.employment_end_date IS NULL OR sp.employment_end_date >= $2::date)
           AND ($3='' OR strpos(lower(sp.full_name),lower($3))>0
                     OR strpos(lower(sp.employee_code),lower($3))>0
                     OR strpos(lower(sp.designation),lower($3))>0)
