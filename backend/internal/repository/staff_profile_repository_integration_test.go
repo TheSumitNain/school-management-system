@@ -472,7 +472,7 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
     }
 
     decemberRows, decemberTotal, err := endedAttendanceRepo.ListMonthlyPage(
-        ctx, actorPrincipalID, schoolID, time.Date(2024, 12, 1, 0, 0, 0, 0, time.UTC), 100, 0,
+        ctx, actorPrincipalID, schoolID, time.Date(2024, 12, 1, 0, 0, 0, 0, time.UTC), 50, 0,
     )
     if err != nil {
         t.Fatalf("list monthly summary for final employment month: %v", err)
@@ -490,7 +490,7 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
         t.Fatalf("inactive ended employee missing from final employment month summary: found=%v total=%d", foundFinalMonth, decemberTotal)
     }
     januaryRows, _, err := endedAttendanceRepo.ListMonthlyPage(
-        ctx, actorPrincipalID, schoolID, time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC), 100, 0,
+        ctx, actorPrincipalID, schoolID, time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC), 50, 0,
     )
     if err != nil {
         t.Fatalf("list monthly summary after employment end: %v", err)
