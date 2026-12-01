@@ -1906,3 +1906,11 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - The API returns HTTP 409 with code `staff_has_conflicting_leave_requests`; the administrator must explicitly resolve or cancel the conflicting request before saving the employment dates. Existing leave and attendance history is not silently deleted or truncated.
 - Added PostgreSQL integration regression coverage for a pending leave request extending beyond the proposed employment end date.
 - Local tests remain deferred as requested. Do not mark Staff Attendance 100% complete until the agreed verification/acceptance phase.
+
+
+### Follow-up — serialize leave approval with employment-date changes (2026-12-01)
+
+- Staff leave approval now takes the same per-school/staff advisory transaction lock used by leave creation and employment-date updates.
+- This closes the race where an in-flight approval could be invisible to the employment-date conflict query. The approval then rechecks the staff employment period before projecting leave attendance; an out-of-period approval is rejected.
+- The API client preserves the backend HTTP 409 message, and the existing Staff Profile edit error feedback displays that message. No additional frontend change was required.
+- Local tests remain deferred as requested; this is not a 100% completion claim.
