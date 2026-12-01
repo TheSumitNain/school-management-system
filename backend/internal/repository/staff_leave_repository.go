@@ -162,6 +162,18 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
  comment,e=cleanOptional(comment,1000);if e!=nil{return e};if !approve&&comment==nil{return ErrInvalidStaffLeave}
 
  var applicant int64
+ // Read the employee ID without locking the request row first. All operations
+ // that mutate the leave timeline take the per-staff advisory lock before
+ // locking a leave request, preventing a request-row/timeline lock inversion.
+ e=tx.QueryRow(ctx,`
+  SELECT staff_principal_id
+    FROM staff_leave_requests
+   WHERE id=$1 AND school_id=$2 AND status='pending'
+ `,id,school).Scan(&applicant)
+ if errors.Is(e,pgx.ErrNoRows){return ErrStaffLeaveNotFound};if e!=nil{return e}
+ if applicant==actor{return ErrStaffLeaveAccessDenied}
+ if _,e=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`,school,applicant);e!=nil{return e}
+
  var startDate,endDate time.Time
  var duration,leaveCode string
  var session *string
@@ -176,11 +188,6 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
  `,id,school).Scan(&applicant,&startDate,&endDate,&duration,&session,&leaveCode,&systemTypeID)
  if errors.Is(e,pgx.ErrNoRows){return ErrStaffLeaveNotFound};if e!=nil{return e}
  if applicant==actor{return ErrStaffLeaveAccessDenied}
-
- // Serialize approval with employment-period edits and leave creation. Without
- // this lock, a concurrent profile update could miss an uncommitted approval
- // while checking for pending/approved leave outside the proposed dates.
- if _,e=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`,school,applicant);e!=nil{return e}
 
  // Check existing attendance before approval. The database V72 trigger acquires
  // every affected substitution slot lock during the status update below.
