@@ -4616,7 +4616,7 @@ test("read-only holiday permission shows the calendar without edit or inactive c
   await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Deactivate", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Reactivate", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Save holiday" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add holiday", exact: true })).toHaveCount(0);
 });
 
 test("school holiday deactivation and reactivation require explicit confirmation", async ({ page }) => {
@@ -4626,7 +4626,7 @@ test("school holiday deactivation and reactivation require explicit confirmation
     mobile_number: "9876543215", employment_status: "active", profile_complete: true,
     status: "active", must_change_password: false,
   }];
-  const permissions = ["users.read", "staff.holidays.manage"];
+  const permissions = ["users.read", "staff.holidays.read", "staff.holidays.manage"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
@@ -4637,20 +4637,16 @@ test("school holiday deactivation and reactivation require explicit confirmation
   await deactivate.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
 
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: "Deactivate" }).click();
   const confirmDeactivate = page.getByRole("dialog", { name: "Deactivate school holiday?" });
   await confirmDeactivate.getByRole("button", { name: "Deactivate holiday" }).click();
-  await expect(page.getByText("Inactive", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Holiday deactivated.")).toBeVisible();
   await expect(page.getByText("Inactive", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: "Reactivate" }).click();
   const reactivate = page.getByRole("dialog", { name: "Reactivate school holiday?" });
   await reactivate.getByRole("button", { name: "Reactivate holiday" }).click();
   await expect(page.getByText("Holiday reactivated.")).toBeVisible();
-  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Inactive", { exact: true })).toHaveCount(0);
 });
 
@@ -4680,24 +4676,28 @@ test("holiday save errors clear when the holiday details are corrected", async (
 
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
-  await page.getByRole("button", { name: "Save holiday" }).click();
-  await expect(page.getByText("Select the holiday date.")).toBeVisible();
+  await page.getByRole("button", { name: "Add holiday", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add school holiday" });
+  await dialog.getByRole("button", { name: "Save holiday" }).click();
+  await expect(page.getByText("Select a start date.")).toBeVisible();
+  await expect(page.getByText("Select an end date.")).toBeVisible();
+  await expect(page.getByText("Select a holiday category.")).toBeVisible();
   await expect(page.getByText("Enter a holiday name (at least 2 characters).")).toBeVisible();
-  await expect(page.getByLabel("Holiday date")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByLabel("Holiday date")).toHaveAttribute("aria-describedby", "holiday-date-error");
+  await expect(page.getByLabel("Holiday start date")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("Holiday end date")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("Holiday category")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel(/Holiday name/)).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByLabel(/Holiday name/)).toHaveAttribute("aria-describedby", "holiday-name-error");
 
-  await page.getByLabel("Holiday date").click();
-  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose holiday date" }), schoolDateOffset(1));
-  await expect(page.getByText("Select the holiday date.")).toHaveCount(0);
-  await expect(page.getByLabel("Holiday date")).not.toHaveAttribute("aria-invalid", "true");
+  await chooseDatePickerValue(page, "Holiday start date", schoolDateOffset(1).toISOString().slice(0, 10));
+  await chooseDatePickerValue(page, "Holiday end date", schoolDateOffset(1).toISOString().slice(0, 10));
+  await expect(page.getByText("Select a start date.")).toHaveCount(0);
+  await expect(page.getByText("Select an end date.")).toHaveCount(0);
+  await page.getByLabel("Holiday category").click();
+  await page.getByRole("option", { name: "School Closure / Special Holiday" }).click();
+  await expect(page.getByText("Select a holiday category.")).toHaveCount(0);
   await page.getByLabel(/Holiday name/).fill("School Event");
   await expect(page.getByText("Enter a holiday name (at least 2 characters).")).toHaveCount(0);
-  await expect(page.getByLabel(/Holiday name/)).not.toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByRole("dialog", { name: "Choose holiday date" })).toHaveCount(0);
-  await page.getByLabel(/Holiday name/).fill("School Event");
-  await page.getByRole("button", { name: "Save holiday" }).click();
+  await dialog.getByRole("button", { name: "Save holiday" }).click();
   await expect(page.getByRole("alert")).toHaveText("A holiday already exists on this date.");
 
   await page.getByLabel(/Holiday name/).fill("Updated School Event");
