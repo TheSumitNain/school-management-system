@@ -389,7 +389,7 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
         t.Fatalf("load leave type for employment-boundary regression: %v", err)
     }
     var conflictingLeaveID int64
-    if err := tx.QueryRow(ctx, `
+    if err := pool.QueryRow(ctx, `
         INSERT INTO staff_leave_requests
             (school_id, staff_principal_id, leave_type_id, system_leave_type_id,
              start_date, end_date, duration_type, reason, status, created_by_principal_id)
