@@ -3433,3 +3433,10 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Updated the backend contract and Staff Management roadmap to require the selected AY identity and exact stored bounds, with no calendar-year fallback or label-derived dates.
 - Holiday ranges remain inclusive, one record per continuous vacation, and must fit wholly within the selected AY. Summer 30–40 days and winter 15+ days are supported without arbitrary short caps.
 - Documentation-only correction on `work`; no application code, migration, local DB or school data changed. No tests/CI are claimed. `main` untouched.
+
+## 2026-12-01 — Leave & Holidays implementation started: Holiday Calendar audit and first backend correction
+
+- Audited the existing Academic Year module: `academic_years` already stores each school's admin-defined `name`, `starts_on`, `ends_on`, `status` and `is_current`; no fixed month or duration is imposed by the data model. The academic-years read endpoint currently uses the separate `academic_years.read` permission, so the Holiday Calendar integration must preserve the standalone `staff.holidays.read/manage` access model rather than accidentally requiring extra academic permissions.
+- Audited current Holiday Calendar: frontend computes January–December with `yearRange()`, holiday API/schema stores only `holiday_date`, and records have no Academic Year foreign key. Existing service and repository also rejected date-filter ranges longer than 366 days.
+- First backend correction committed: removed the calendar-derived 366-day maximum from holiday-list range validation and changed the service regression to accept a valid range longer than 366 days. This does not yet implement AY scoping or holiday date ranges.
+- Remaining in this page batch: design and add safe AY linkage/backfill, date-range/category persistence, AY-scoped list/save validation, permission-safe Academic Year options, overlap protection, range-aware frontend form/list, deactivation/reactivation preservation, CSV export and focused regression/CI. No local/persistent DB migration has been applied; latest tests/CI are pending. `main` untouched.
