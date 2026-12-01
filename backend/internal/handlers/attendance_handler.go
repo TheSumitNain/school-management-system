@@ -79,6 +79,10 @@ func writeAttendanceError(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, gin.H{"status":"error","message":"Attendance record not found"})
 	case errors.Is(err, repository.ErrAttendanceConflict):
 		c.JSON(http.StatusConflict, gin.H{"status":"error","message":"Attendance already exists for this student and date"})
+	case errors.Is(err, repository.ErrAttendanceDateOutsideAcademicYear):
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"The selected date is outside this academic year's attendance period"})
+	case errors.Is(err, repository.ErrAttendanceFutureDate):
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Future attendance dates cannot be marked"})
 	case errors.Is(err, repository.ErrInvalidAttendanceInput):
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid attendance data"})
 	default:
