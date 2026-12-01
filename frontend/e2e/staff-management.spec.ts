@@ -1810,6 +1810,9 @@ test("staff final working date requires explicit confirmation before saving", as
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await page.getByRole("button", { name: "Edit employee profile for teacher.final-date" }).click();
   const editDialog = page.getByRole("dialog", { name: "Edit employee profile" });
+  await editDialog.locator(".staff-employment-end-help").click();
+  await expect(page.getByRole("dialog", { name: "Choose employment end date" })).toHaveCount(0);
+  await expect(page.locator(".app-select-popup")).toHaveCount(0);
   await chooseDatePickerValue(editDialog, "Employment end date", "2026-11-30");
   await editDialog.getByRole("button", { name: "Employment end reason" }).click();
   await page.locator(".app-select-popup").getByRole("listbox", { name: "Employment end reason" }).getByRole("option", { name: "Relieved" }).click();
