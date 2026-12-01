@@ -102,7 +102,7 @@ For performance and correctness:
 - Daily roster, individual actions, bulk actions, eligible counts and monthly reports agree.
 - Ineligible staff are skipped by bulk actions; already-marked staff are never overwritten.
 - Historical records remain preserved after employment-date changes.
-- Updating joining/relieving dates is blocked while pending or approved leave would fall outside the new employment period; resolve or cancel those requests explicitly first.
+- Updating joining/relieving dates is blocked while pending or approved leave would fall outside the new employment period; resolve or cancel those requests explicitly first. Leave approval and employment-date updates are serialized per school/staff so a concurrent approval cannot bypass this check.
 - Tenant isolation, permission denial, exceptional days, pagination and large rosters.
 
 ## 7. Rules for other modules
