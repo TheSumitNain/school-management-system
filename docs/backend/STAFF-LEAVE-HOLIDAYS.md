@@ -351,3 +351,12 @@ The canonical product requirement is that a holiday range is constrained by the 
 - The V83 Academic Year relationship is a composite foreign key on `(academic_year_id, school_id)`, preventing cross-school AY references at the database layer as well as in repository validation.
 - The V83 down migration refuses to drop the new columns while any AY-linked or multi-day holiday rows exist. This avoids silently discarding range boundaries or AY identity during rollback; export/reconcile and an explicit recovery plan are required first.
 - Integration coverage also exercises a 17-day winter vacation spanning December/January inside a separately configured November–October Academic Year, and verifies that the record is visible only when querying its own AY identity.
+
+
+## Implementation batch — controlled School Holiday categories (V84)
+
+- Added V84 `school_holidays.category` with a constrained set of eight stable category keys. Existing holiday rows are backfilled to `other` without changing names, dates, Academic Year links, active state or descriptions.
+- The Holiday Calendar form now presents a required category selector: National / Public Holiday, State / Regional Holiday, Religious / Festival Holiday, Summer Vacation, Winter Vacation, Autumn / Mid-term Break, School Closure / Special Holiday and Other.
+- The selected category is returned by the holiday API, shown beside each calendar entry, and preserved during edit, deactivation and reactivation. The backend validates category values and includes category in the transactional audit metadata.
+- The V84 down migration refuses rollback if any record has a non-`other` category, preventing silent loss of category choices.
+- Added PostgreSQL integration coverage for category persistence and rejection of an unknown category. Local V84 migration, backend tests, frontend typecheck/build and manual category acceptance remain pending until verified by the user.
