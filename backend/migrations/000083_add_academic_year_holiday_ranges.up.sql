@@ -28,7 +28,7 @@ ALTER TABLE public.school_holidays
   ALTER COLUMN end_date SET NOT NULL,
   ADD CONSTRAINT ck_school_holiday_date_range CHECK (start_date <= end_date),
   ADD CONSTRAINT fk_school_holiday_academic_year
-    FOREIGN KEY (academic_year_id) REFERENCES public.academic_years(id) ON DELETE RESTRICT;
+    FOREIGN KEY (academic_year_id, school_id) REFERENCES public.academic_years(id, school_id) ON DELETE RESTRICT;
 
 CREATE INDEX ix_school_holidays_school_academic_year_dates
   ON public.school_holidays(school_id, academic_year_id, start_date, end_date);
