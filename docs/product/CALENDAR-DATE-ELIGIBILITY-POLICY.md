@@ -51,7 +51,7 @@
 - An Inactive employee without a recorded employment end date remains ineligible; do not infer an end date from the status alone.
 - Do not show staff as eligible for attendance before their employment start date or after their employment end date.
 - Apply this eligibility consistently to the Daily Register roster, individual marking/editing, bulk actions, eligible counts, monthly summaries and attendance reports.
-- Bulk actions must skip ineligible staff and must never overwrite already-marked records.
+- The Daily Register excludes ineligible staff before pagination, so page-level bulk actions only target the eligible staff shown on that page. The backend rechecks employment eligibility at write time and rejects a stale batch if a staff member is no longer eligible; already-marked records are safely skipped and never overwritten.
 - A staff member's employment period does not reset at an Academic Year boundary. A continuously employed staff member can be eligible across multiple academic years.
 - Sunday/holiday/exceptional-day behavior follows the shared school-calendar policy and existing confirmation workflow.
 - Do not delete historical attendance when employment dates or status change. Any correction to historical data must use an authorized, audited workflow.
