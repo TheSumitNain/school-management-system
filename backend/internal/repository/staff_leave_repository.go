@@ -58,6 +58,8 @@ type SchoolHoliday struct {
  ID int64 `json:"id"`
  AcademicYearID int64 `json:"academic_year_id,omitempty"`
  HolidayDate string `json:"holiday_date"`
+ StartDate string `json:"start_date"`
+ EndDate string `json:"end_date"`
  Name string `json:"name"`
  Description *string `json:"description,omitempty"`
  IsActive bool `json:"is_active"`
@@ -284,21 +286,26 @@ func(r *StaffLeaveRepository) ListHolidays(ctx context.Context,actor,school int6
  if r==nil||r.db==nil||actor<=0||school<=0{return nil,ErrInvalidStaffLeave}
  permission:="staff.holidays.read";if includeInactive{permission="staff.holidays.manage"};if authorizeGuardian(ctx,r.db,actor,school,permission)!=nil{return nil,ErrStaffLeaveAccessDenied}
  start,e:=parseStaffLeaveDate(from);if e!=nil{return nil,ErrInvalidStaffLeave};end,e:=parseStaffLeaveDate(to);if e!=nil||end.Before(start){return nil,ErrInvalidStaffLeave}
- rows,e:=r.db.Query(ctx,`SELECT id,holiday_date::text,name,description,is_active FROM school_holidays WHERE school_id=$1 AND holiday_date BETWEEN $2::date AND $3::date AND ($4::boolean=TRUE OR is_active=TRUE) ORDER BY holiday_date,name`,school,from,to,includeInactive);if e!=nil{return nil,e};defer rows.Close();out:=[]SchoolHoliday{}
- for rows.Next(){var x SchoolHoliday;if e=rows.Scan(&x.ID,&x.HolidayDate,&x.Name,&x.Description,&x.IsActive);e!=nil{return nil,e};out=append(out,x)};return out,rows.Err()
+ rows,e:=r.db.Query(ctx,`SELECT id,COALESCE(academic_year_id,0),holiday_date::text,start_date::text,end_date::text,name,description,is_active
+ FROM school_holidays WHERE school_id=$1 AND daterange(start_date,end_date,'[]') && daterange($2::date,$3::date,'[]')
+ AND ($4::boolean=TRUE OR is_active=TRUE) ORDER BY start_date,end_date,name`,school,from,to,includeInactive);if e!=nil{return nil,e};defer rows.Close();out:=[]SchoolHoliday{}
+ for rows.Next(){var x SchoolHoliday;if e=rows.Scan(&x.ID,&x.AcademicYearID,&x.HolidayDate,&x.StartDate,&x.EndDate,&x.Name,&x.Description,&x.IsActive);e!=nil{return nil,e};out=append(out,x)};return out,rows.Err()
 }
 func(r *StaffLeaveRepository) SaveHoliday(ctx context.Context,actor,school,id int64,x SchoolHoliday)(*SchoolHoliday,error){
  if r==nil||r.db==nil||actor<=0||school<=0{return nil,ErrInvalidStaffLeave}
  tx,e:=r.db.Begin(ctx);if e!=nil{return nil,e};defer func(){_=tx.Rollback(ctx)}()
  if authorizeGuardian(ctx,tx,actor,school,"staff.holidays.manage")!=nil{return nil,ErrStaffLeaveAccessDenied}
- holidayDate,e:=parseStaffLeaveDate(x.HolidayDate);if e!=nil||x.AcademicYearID<=0{return nil,ErrInvalidStaffLeave}
+ if x.StartDate=="" { x.StartDate=x.HolidayDate }; if x.EndDate=="" { x.EndDate=x.StartDate }
+ startDate,e:=parseStaffLeaveDate(x.StartDate);if e!=nil||x.AcademicYearID<=0{return nil,ErrInvalidStaffLeave}
+ endDate,e:=parseStaffLeaveDate(x.EndDate);if e!=nil||endDate.Before(startDate){return nil,ErrInvalidStaffLeave}
  var yearStart,yearEnd time.Time
  e=tx.QueryRow(ctx,`SELECT starts_on,ends_on FROM academic_years WHERE id=$1 AND school_id=$2`,x.AcademicYearID,school).Scan(&yearStart,&yearEnd)
  if errors.Is(e,pgx.ErrNoRows){return nil,ErrInvalidStaffLeave};if e!=nil{return nil,e}
- if holidayDate.Before(yearStart)||holidayDate.After(yearEnd){return nil,ErrInvalidStaffLeave}
+ if startDate.Before(yearStart)||endDate.After(yearEnd){return nil,ErrInvalidStaffLeave}
+ x.HolidayDate=x.StartDate
  x.Name=strings.TrimSpace(x.Name);if len([]rune(x.Name))<2||len([]rune(x.Name))>160{return nil,ErrInvalidStaffLeave};desc,e:=cleanOptional(x.Description,1000);if e!=nil{return nil,e};x.Description=desc
- if id==0{e=tx.QueryRow(ctx,`INSERT INTO school_holidays(school_id,holiday_date,name,description,is_active,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,$4,$5,$6,$6) RETURNING id`,school,x.HolidayDate,x.Name,x.Description,x.IsActive,actor).Scan(&x.ID)}else{e=tx.QueryRow(ctx,`UPDATE school_holidays SET holiday_date=$3,name=$4,description=$5,is_active=$6,updated_by_principal_id=$7,updated_at=NOW() WHERE id=$1 AND school_id=$2 RETURNING id`,id,school,x.HolidayDate,x.Name,x.Description,x.IsActive,actor).Scan(&x.ID)}
+ if id==0{e=tx.QueryRow(ctx,`INSERT INTO school_holidays(school_id,academic_year_id,holiday_date,start_date,end_date,name,description,is_active,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9) RETURNING id`,school,x.AcademicYearID,x.HolidayDate,x.StartDate,x.EndDate,x.Name,x.Description,x.IsActive,actor).Scan(&x.ID)}else{e=tx.QueryRow(ctx,`UPDATE school_holidays SET academic_year_id=$3,holiday_date=$4,start_date=$5,end_date=$6,name=$7,description=$8,is_active=$9,updated_by_principal_id=$10,updated_at=NOW() WHERE id=$1 AND school_id=$2 RETURNING id`,id,school,x.AcademicYearID,x.HolidayDate,x.StartDate,x.EndDate,x.Name,x.Description,x.IsActive,actor).Scan(&x.ID)}
  if e!=nil{return nil,leaveWriteError(e)};action:="school.holiday.created";if id!=0{action="school.holiday.updated"}
- if _,e=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,$3,'school_holiday',$4,'success',jsonb_build_object('holiday_date',$5::date,'is_active',$6::boolean))`,actor,school,action,fmt.Sprint(x.ID),x.HolidayDate,x.IsActive);e!=nil{return nil,e}
+ if _,e=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,$3,'school_holiday',$4,'success',jsonb_build_object('holiday_date',$5::date,'start_date',$5::date,'end_date',$6::date,'academic_year_id',$7::bigint,'is_active',$8::boolean))`,actor,school,action,fmt.Sprint(x.ID),x.StartDate,x.EndDate,x.AcademicYearID,x.IsActive);e!=nil{return nil,e}
  if e=tx.Commit(ctx);e!=nil{return nil,e};return &x,nil
 }
