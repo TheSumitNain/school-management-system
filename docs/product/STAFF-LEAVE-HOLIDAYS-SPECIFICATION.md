@@ -24,11 +24,11 @@ This is the canonical product specification for the Staff Leave & Holidays page.
 
 - Staff Leave Year = the school's configured Academic Year.
 - School Holiday Calendar = the same school's configured Academic Year.
-- Read AY start/end dates from the existing Academic Structure/School Settings source. Do not hard-code April–March; different schools may configure different dates.
-- Display the selected AY label and its exact date boundaries, for example **Academic Year 2027–28 · 01 Apr 2027 – 31 Mar 2028**.
-- The calendar must include dates across both calendar years. A December–January winter vacation is one continuous range if it falls within the selected AY.
-- A holiday range must be wholly contained in its selected AY: `AY.start_date <= holiday.start_date <= holiday.end_date <= AY.end_date`.
-- The user may view current and historical AY calendars. Do not silently move old holidays to the new AY when the school creates/activates a new AY.
+- Read AY start date, end date and administrator-defined name/label from the existing Academic Structure/School Settings source. The administrator may choose any valid start date and end date; the AY may be shorter or longer than 12 months. Do not hard-code April–March, January–December, a particular month, or a fixed duration.
+- Display the exact configured AY name/label and its exact date boundaries. Do not derive the name, start month, end month or duration from a presumed national convention.
+- The calendar must cover the complete configured AY boundaries, even when they span calendar years or have a non-standard duration. Any holiday/vacation range crossing 31 December/1 January (or any month/year boundary) remains one continuous range if it falls within the selected AY.
+- A holiday range must be wholly contained in its selected AY: `AY.start_date <= holiday.start_date <= holiday.end_date <= AY.end_date`. The AY's actual configured dates—not a calendar-year or country-specific convention—are authoritative.
+- The user may view current and historical AY calendars. Do not silently move old holidays to the new AY when the school creates/activates a new AY. Do not assume consecutive AYs are exactly 12 months or that their dates follow a fixed template.
 - A new AY starts with its own holiday records; copying a previous AY's calendar may be considered later, but must be an explicit copy/review action and never an automatic duplication.
 - If no AY exists or the selected AY boundaries are invalid, fail clearly and direct the authorized admin to Academic Year setup. Do not fall back to calendar year.
 
@@ -104,7 +104,7 @@ Range behavior:
 - Default To Date to From Date when creating a new one-day holiday, so one-day entries remain quick.
 - Permit long consecutive periods such as 30–40 day summer vacations and 15+ day winter vacations. Do not impose a short arbitrary maximum such as 7 or 14 days.
 - Both endpoints are inclusive. Display the range clearly (for example, 18 May–30 June) and show the inclusive day count as helper information.
-- Date range must remain fully inside the selected AY. A winter break may cross 31 December / 1 January when both dates are within that AY.
+- Date range must remain fully inside the selected AY's configured start/end dates. A vacation may cross any month/year boundary when both endpoints remain within that AY.
 - Reject malformed dates, missing endpoints, reversed ranges and dates outside the selected AY before attempting a write.
 - On edit, preserve the holiday's AY and existing active/inactive state unless the user explicitly changes an allowed field or chooses Reactivate.
 - The list/calendar must show the full range, not just the first date. Support month navigation while keeping the selected AY context.
@@ -214,7 +214,9 @@ Use the existing dedicated permission keys; do not widen access to make navigati
 ### Academic Year
 - [ ] Current and historical AY can be selected.
 - [ ] Calendar and leave history display the selected AY label and exact boundaries.
-- [ ] December–January range works when contained in one AY.
+- [ ] A range crossing any month/year boundary works when contained in the selected AY.
+- [ ] Non-standard AY dates and durations configured by the School Admin are honoured exactly; no April–March or 12-month assumption exists.
+- [ ] AY display name/label is taken from the configured record, not inferred from dates.
 - [ ] No calendar-year fallback when AY is missing.
 - [ ] New AY creation does not move or erase historical records.
 
@@ -251,11 +253,30 @@ Use the existing dedicated permission keys; do not widen access to make navigati
 
 The following public documentation informed the workflow patterns. These are feature-pattern references, not a claim that every vendor's implementation has been independently audited.
 
-- **Delhi Directorate of Education, 2026–27 circular:** distinguishes the April–March academic year from January–December government holiday notifications and gives academic-session vacation date ranges. https://www.edudel.nic.in/upload/upload_2025_26/SchoolBranch_Mandatory220WorkingDaysinAcademicYear202627_dt_21012026_57.pdf
-- **Himachal Pradesh Secondary Education Code:** documents April–March academic year and extended school vacation periods for different school calendars. https://ddhehamirpur.in/wp-content/uploads/2021/08/The-Himachal-Pradesh-Secondary-Education-Code.pdf
+- **Regional policy examples (not system defaults):** Delhi DoE and Himachal Pradesh references illustrate that local school calendars may follow jurisdiction-specific academic-session and vacation patterns. Their April–March examples are not universal and must not be copied as application defaults. https://www.edudel.nic.in/upload/upload_2025_26/SchoolBranch_Mandatory220WorkingDaysinAcademicYear202627_dt_21012026_57.pdf ; https://ddhehamirpur.in/wp-content/uploads/2021/08/The-Himachal-Pradesh-Secondary-Education-Code.pdf
 - **SchoolAura ERP — Manage Holidays:** selected academic-year holiday list, named holiday with start/end dates, edit and overlap guidance. https://erp.schoolaura.com/help-documents/academic-management/holiday
+- **GridX academic sessions/calendar setup:** session creation captures an administrator-entered name, start date and end date; the example dates are not treated as a universal calendar. https://www.gridx.app/articles/school-academic-sessions-semesters-calendar-setup
+- **ampEducator Academic Sessions:** session start/end dates are configured to match the institution's academic calendar, with session-specific Holidays and Calendar settings. https://docs.ampeducator.com/academic-sessions-tutorial
+- **DHIS2 SEMIS education configuration:** an academic year is defined by explicit Start Date and End Date fields; terms and non-school days are configured within that year. https://docs.dhis2.org/temp/PR/custom-form-plugin/en/implement/education/semis/semis-configuartion.html
+- **4SCH Holidays & School Calendar:** session-year settings define the start/end boundaries used to validate holiday dates. https://docs.4sch.com/guides/holidays/
 - **e-Schooling — Holidays and Breaks:** single-day and multi-day breaks use start/end dates; optional partial-day closure and explicit copy-from-previous-year workflow. https://help.e-schooling.com/en/support/solutions/articles/202000098031-holidays-and-breaks
 - **MySchool — Holiday Management:** date-range event creation and school-specific scope. https://support.msm.io/hc/en-us/articles/360003561034-Core-Holiday-Management
 - **Stunov — Holiday List:** holiday list scoped to the active session year. https://docs.stunov.com/docs/holiday-list/
 
 **Design conclusion:** keep the School Academic Year as the source of truth, use one inclusive date-range model for one-day and multi-day holidays, preserve school-specific calendars and historical records, and keep attendance/leave effects transactional and explicit.
+
+
+## 10. Clarification — Academic Year is fully school-configurable (2026-12-01)
+
+This clarification is binding and overrides any example, regional reference or wording elsewhere in this document that could imply a fixed Academic Year convention.
+
+- An Academic Year is **not inherently April–March, January–December, 12 months, or any other fixed duration** in this product.
+- The School Admin defines the Academic Year record in the existing Academic Year setup: name/label, start date and end date. The product must consume those saved values exactly.
+- The School Admin may create an AY of any valid duration and with any valid start/end months. Do not calculate boundaries from the year label, current date, country, state, or a hard-coded calendar.
+- Leave-year filters and the School Holiday Calendar both reference the same selected AY record and its actual date boundaries.
+- Holiday ranges are inclusive and must satisfy the selected AY's configured bounds. The date-range selector supports one-day entries and long consecutive vacations (including 30–40 day summer and 15+ day winter breaks) as a single record.
+- The UI must show the AY's saved name and exact From–To boundaries. It must not generate a label such as "2027–28" unless that is the configured name.
+- AY edits after holidays/leave exist require a separately reviewed safety policy. Never silently shift, truncate, delete or reassign existing holidays, leave requests, attendance or historical reports. Until that policy is implemented, reject boundary changes that would strand linked records or require an explicit conflict-resolution workflow.
+- The application should validate `start_date <= end_date` for an AY and enforce the existing project's rule for overlapping AY records; it must not invent a fixed maximum/minimum duration unless the Academic Year module already has an approved constraint.
+
+Research interpretation: school ERP documentation commonly models an academic session as a named record with administrator-entered start/end dates and scopes holidays to that selected session. See GridX, ampEducator, DHIS2 SEMIS and 4SCH references above. These sources support configurable date boundaries and session-scoped calendars; they do not justify imposing one country's school-year convention on every tenant.
