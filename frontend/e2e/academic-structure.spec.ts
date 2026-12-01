@@ -122,7 +122,7 @@ test("section curriculum validates optional groups, edits in place, and confirms
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByLabel("Academics").click();
-  await page.getByRole("link", { name: "Subjects" }).click();
+  await page.getByRole("tab", { name: "Subjects" }).click();
   await page.getByRole("button", { name: "Add subject" }).click();
   const subjectDialog = page.getByRole("dialog", { name: "Add subject" });
   await subjectDialog.getByLabel("Name").fill("a");
@@ -354,9 +354,9 @@ test("all academic structure tabs remain navigable across responsive viewports",
         if (await menu.getAttribute("aria-expanded") !== "true") await menu.click();
         await expect(menu).toHaveAttribute("aria-expanded", "true");
       }
-      const tab = page.getByRole("link", { name });
+      const tab = page.getByRole("tab", { name });
       await tab.click();
-      await expect(tab).toHaveAttribute("aria-current", "page");
+      await expect(tab).toHaveAttribute("aria-selected", "true");
       await expect(tab).toBeInViewport();
       if (width <= 520) await expect(page.getByRole("button", { name: "Open navigation" })).toHaveAttribute("aria-expanded", "false");
       await expect.poll(
@@ -368,9 +368,9 @@ test("all academic structure tabs remain navigable across responsive viewports",
 
   await page.setViewportSize({ width: 844, height: 390 });
   for (const name of tabNames) {
-    const tab = page.getByRole("link", { name });
+    const tab = page.getByRole("tab", { name });
     await tab.click();
-    await expect(tab).toHaveAttribute("aria-current", "page");
+    await expect(tab).toHaveAttribute("aria-selected", "true");
     await expect(tab).toBeInViewport();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
