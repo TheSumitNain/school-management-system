@@ -4132,7 +4132,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(bulkConfirmation).toContainText("1 unmarked staff on this page");
   await expect(bulkConfirmation).toContainText("0 already marked staff will be skipped");
   await expect(bulkConfirmation).toContainText("Absent");
-  await page.getByRole("button", { name: "Mark 1 Absent", exact: true }).click();
+  await page.getByRole("button", { name: "Mark 1 staff", exact: true }).click();
   await expect.poll(() => bulkCreated).toBe(1);
   await expect(page.getByText("Attendance marked for 1 staff members; 0 already-marked staff skipped.")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("");
@@ -4280,8 +4280,8 @@ test("staff leave request field errors clear as each required field is corrected
   await page.getByRole("button", { name: "Submit leave request" }).click();
   await expect(page.getByText("Select one employee.")).toBeVisible();
   await expect(page.getByText("Select a leave type.")).toBeVisible();
-  await expect(page.getByText("Select the start date.")).toBeVisible();
-  await expect(page.getByText("Select the end date.")).toBeVisible();
+  await expect(page.getByText("Select a start date.")).toBeVisible();
+  await expect(page.getByText("Select an end date.")).toBeVisible();
   await expect(page.getByText("Enter the reason for leave.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Staff member", exact: true })).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("button", { name: "Staff member", exact: true })).toHaveAttribute("aria-describedby", "leave-staff-error");
@@ -4305,10 +4305,10 @@ test("staff leave request field errors clear as each required field is corrected
   const dayAfterTomorrow = schoolDateOffset(2);
   await page.getByLabel("Leave start date").click();
   await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave start date" }), tomorrow);
-  await expect(page.getByText("Select the start date.")).toHaveCount(0);
+  await expect(page.getByText("Select a start date.")).toHaveCount(0);
   await page.getByLabel("Leave end date").click();
   await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave end date" }), tomorrow);
-  await expect(page.getByText("Select the end date.")).toHaveCount(0);
+  await expect(page.getByText("Select an end date.")).toHaveCount(0);
 
   await page.getByLabel("Leave start date").click();
   await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave start date" }), dayAfterTomorrow);
