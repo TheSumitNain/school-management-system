@@ -104,14 +104,14 @@ test("custom roles can be created, granted delegated permissions and safely revo
   expect(grantDialogFits, "permission grant dialog should fit a mobile viewport").toBe(true);
   const permissionSelect = grantDialog.locator('button[aria-label="Permission to grant"]');
   await permissionSelect.click();
-  await grantDialog.getByRole("option", { name: /students.read_basic/ }).click();
+  await page.getByRole("option", { name: /students.read_basic/ }).click();
   if (await permissionSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await grantDialog.getByRole("button", { name: "Grant permission" }).click();
   await expect(grantDialog.getByText("Select an active permission delegated to this school.")).toBeVisible();
   expect(grantCalls).toBe(1);
 
   await permissionSelect.click();
-  await grantDialog.getByRole("option", { name: /students.read_basic/ }).click();
+  await page.getByRole("option", { name: /students.read_basic/ }).click();
   if (await permissionSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await grantDialog.getByRole("button", { name: "Grant permission" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Permission granted." })).toBeVisible();
