@@ -50,12 +50,13 @@ export function AttendanceManagementPage({ permissions }: Props) {
   const selectedYear = selectableYears.find(year => year.id === effectiveYearID);
   const attendanceDateMin = selectedYear?.starts_on ?? today;
   const attendanceDateMax = selectedYear ? (selectedYear.ends_on < today ? selectedYear.ends_on : today) : today;
+  const attendanceDate = date < attendanceDateMin ? attendanceDateMin : date > attendanceDateMax ? attendanceDateMax : date;
   const sectionsQuery = useSchoolStudentSectionsQuery(effectiveYearID, canReadSections && canRead);
   const sections = (sectionsQuery.data?.sections ?? []).filter(section => section.is_active);
   const enrollmentsQuery = useSchoolStudentEnrollmentsQuery(effectiveYearID, canReadRoster && canRead && sectionID > 0);
   const attendanceQuery = useSchoolAttendanceQuery(
-    { academicYearID: effectiveYearID, sectionID, date },
-    canRead && effectiveYearID > 0 && sectionID > 0 && date.length === 10,
+    { academicYearID: effectiveYearID, sectionID, date: attendanceDate },
+    canRead && effectiveYearID > 0 && sectionID > 0 && attendanceDate.length === 10,
   );
   const markMutation = useMarkSchoolAttendanceMutation();
   const updateMutation = useUpdateSchoolAttendanceMutation();
@@ -75,8 +76,8 @@ export function AttendanceManagementPage({ permissions }: Props) {
     .sort((a, b) => (a.roll_number ?? "").localeCompare(b.roll_number ?? "", undefined, { numeric: true }) || (a.student_name ?? "").localeCompare(b.student_name ?? ""));
   const attendance = attendanceQuery.data?.data ?? [];
   const attendanceByEnrollment = useMemo(() => new Map<number, AttendanceRecord>(attendance.map(item => [item.enrollment_id, item])), [attendance]);
-  const isPast = date < today;
-  const isFuture = date > today;
+  const isPast = attendanceDate < today;
+  const isFuture = attendanceDate > today;
   const busy = markMutation.isPending || updateMutation.isPending;
 
   function draftFor(enrollmentID: number): Draft {
@@ -98,7 +99,7 @@ export function AttendanceManagementPage({ permissions }: Props) {
       if (existing) {
         await updateMutation.mutateAsync({ attendanceID: existing.id, status: draft.status, remarks: draft.remarks });
       } else {
-        await markMutation.mutateAsync({ enrollment_id: enrollmentID, attendance_date: date, status: draft.status, remarks: draft.remarks || null });
+        await markMutation.mutateAsync({ enrollment_id: enrollmentID, attendance_date: attendanceDate, status: draft.status, remarks: draft.remarks || null });
       }
       setDrafts(current => { const next = { ...current }; delete next[enrollmentID]; return next; });
       notifyToast("success", "Attendance saved successfully.");
@@ -126,7 +127,7 @@ export function AttendanceManagementPage({ permissions }: Props) {
           <Select ariaLabel="Class / section" value={String(sectionID || "")} placeholder="Select section" onChange={value => { setSectionID(Number(value)); setDrafts({}); }} disabled={!canReadSections || !effectiveYearID || sectionsQuery.isLoading} options={sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))} />
         </label>
         <label>Attendance date
-          <DatePicker ariaLabel="Attendance date" placeholder="Choose the attendance date" value={date} min={attendanceDateMin} max={attendanceDateMax} onChange={value => { setDate(value); setDrafts({}); }} />
+          <DatePicker ariaLabel="Attendance date" placeholder="Choose the attendance date" value={attendanceDate} min={attendanceDateMin} max={attendanceDateMax} onChange={value => { setDate(value); setDrafts({}); }} />
         </label>
         <button type="button" className="attendance-refresh" onClick={() => { void yearsQuery.refetch(); if (effectiveYearID) void sectionsQuery.refetch(); if (sectionID) { void enrollmentsQuery.refetch(); void attendanceQuery.refetch(); } }} disabled={busy}><RefreshCw size={15}/> Refresh</button>
       </div>
