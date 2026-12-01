@@ -487,7 +487,7 @@ func TestSchoolHolidayInactiveListingRequiresManagePermissionPostgresIntegration
 	}); err != nil {
 		t.Fatalf("create active holiday: %v", err)
 	}
-	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
 		HolidayDate: "2027-01-11", Name: "Inactive integration holiday", IsActive: true,
 	}); err != nil {
 		t.Fatalf("create holiday to deactivate: %v", err)
@@ -496,7 +496,7 @@ func TestSchoolHolidayInactiveListingRequiresManagePermissionPostgresIntegration
 	if err := f.pool.QueryRow(f.ctx, `SELECT id FROM school_holidays WHERE school_id=$1 AND name='Inactive integration holiday'`, f.schoolID).Scan(&inactiveID); err != nil {
 		t.Fatalf("load holiday to deactivate: %v", err)
 	}
-	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, inactiveID, SchoolHoliday{
+	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, inactiveID, SchoolHoliday{AcademicYearID: f.academicYearID, 
 		HolidayDate: "2027-01-11", Name: "Inactive integration holiday", IsActive: false,
 	}); err != nil {
 		t.Fatalf("deactivate holiday: %v", err)
@@ -534,7 +534,7 @@ func TestSchoolHolidayInactiveListingRequiresManagePermissionPostgresIntegration
 
 func TestSchoolHolidayDuplicateAndConflictingUpdatePostgresIntegration(t *testing.T) {
 	f := newStaffLeaveIntegrationFixture(t)
-	first, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+	first, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
 		HolidayDate: "2027-01-26", Name: "Republic Day", IsActive: true,
 	})
 	if err != nil {
@@ -543,13 +543,13 @@ func TestSchoolHolidayDuplicateAndConflictingUpdatePostgresIntegration(t *testin
 
 	// The same school/date/name is a duplicate even when the name casing or
 	// surrounding whitespace differs.
-	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
 		HolidayDate: "2027-01-26", Name: "  republic day  ", IsActive: true,
 	}); !errors.Is(err, ErrStaffLeaveConflict) {
 		t.Fatalf("case-insensitive duplicate holiday error=%v; want conflict", err)
 	}
 
-	second, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+	second, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
 		HolidayDate: "2027-01-27", Name: "School Foundation Day", IsActive: true,
 	})
 	if err != nil {
@@ -558,7 +558,7 @@ func TestSchoolHolidayDuplicateAndConflictingUpdatePostgresIntegration(t *testin
 
 	// Updating another row into the first row's unique key must fail without
 	// changing the existing row or writing a success audit event.
-	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, second.ID, SchoolHoliday{
+	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, second.ID, SchoolHoliday{AcademicYearID: f.academicYearID, 
 		HolidayDate: "2027-01-26", Name: "REPUBLIC DAY", IsActive: true,
 	}); !errors.Is(err, ErrStaffLeaveConflict) {
 		t.Fatalf("conflicting holiday update error=%v; want conflict", err)
@@ -587,12 +587,12 @@ func TestSchoolHolidayDuplicateAndConflictingUpdatePostgresIntegration(t *testin
 func TestSchoolHolidayCrossSchoolWriteAndAuditRollbackPostgresIntegration(t *testing.T) {
 	f := newStaffLeaveIntegrationFixture(t)
 
-	updateTarget,err:=f.repo.SaveHoliday(f.ctx,f.adminPrincipalID,f.schoolID,0,SchoolHoliday{HolidayDate:"2027-08-16",Name:"Audit rollback update target",IsActive:true})
+	updateTarget,err:=f.repo.SaveHoliday(f.ctx,f.adminPrincipalID,f.schoolID,0,SchoolHoliday{AcademicYearID: f.academicYearID, HolidayDate:"2027-08-16",Name:"Audit rollback update target",IsActive:true})
 	if err!=nil{t.Fatalf("create holiday update target: %v",err)}
 	var updateAuditBefore int
 	if err:=f.pool.QueryRow(f.ctx,`SELECT COUNT(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='school_holiday' AND resource_id=$3`,f.schoolID,f.adminPrincipalID,fmt.Sprint(updateTarget.ID)).Scan(&updateAuditBefore);err!=nil{t.Fatalf("count holiday update audit before failure: %v",err)}
 
-	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID+999999, 0, SchoolHoliday{
+	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID+999999, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
 		HolidayDate: "2027-08-15", Name: "Cross-school holiday", IsActive: true,
 	}); !errors.Is(err, ErrStaffLeaveAccessDenied) {
 		t.Fatalf("cross-school holiday create error=%v; want access denied", err)
@@ -611,13 +611,13 @@ func TestSchoolHolidayCrossSchoolWriteAndAuditRollbackPostgresIntegration(t *tes
 		_, _ = f.pool.Exec(context.Background(), `DROP FUNCTION IF EXISTS public.test_school_holiday_audit_failure()`)
 	})
 
-	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
 		HolidayDate: "2027-08-15", Name: "Audit rollback holiday", IsActive: true,
 	}); err == nil {
 		t.Fatal("holiday create unexpectedly succeeded when audit insert failed")
 	}
 
-	if _,err:=f.repo.SaveHoliday(f.ctx,f.adminPrincipalID,f.schoolID,updateTarget.ID,SchoolHoliday{HolidayDate:"2027-08-17",Name:"Should Not Persist",IsActive:false});err==nil{t.Fatal("holiday update unexpectedly succeeded when audit insert failed")}
+	if _,err:=f.repo.SaveHoliday(f.ctx,f.adminPrincipalID,f.schoolID,updateTarget.ID,SchoolHoliday{AcademicYearID: f.academicYearID, HolidayDate:"2027-08-17",Name:"Should Not Persist",IsActive:false});err==nil{t.Fatal("holiday update unexpectedly succeeded when audit insert failed")}
 	var currentDate,currentName string
 	if err:=f.pool.QueryRow(f.ctx,`SELECT holiday_date::text,name FROM school_holidays WHERE id=$1 AND school_id=$2`,updateTarget.ID,f.schoolID).Scan(&currentDate,&currentName);err!=nil{t.Fatalf("read holiday after update audit failure: %v",err)}
 	var updateAuditAfter int
