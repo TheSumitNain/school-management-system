@@ -56,6 +56,7 @@ type HolidayAcademicYear struct {
 }
 type SchoolHoliday struct {
  ID int64 `json:"id"`
+ AcademicYearID int64 `json:"academic_year_id,omitempty"`
  HolidayDate string `json:"holiday_date"`
  Name string `json:"name"`
  Description *string `json:"description,omitempty"`
@@ -290,7 +291,11 @@ func(r *StaffLeaveRepository) SaveHoliday(ctx context.Context,actor,school,id in
  if r==nil||r.db==nil||actor<=0||school<=0{return nil,ErrInvalidStaffLeave}
  tx,e:=r.db.Begin(ctx);if e!=nil{return nil,e};defer func(){_=tx.Rollback(ctx)}()
  if authorizeGuardian(ctx,tx,actor,school,"staff.holidays.manage")!=nil{return nil,ErrStaffLeaveAccessDenied}
- if _,e=parseStaffLeaveDate(x.HolidayDate);e!=nil{return nil,ErrInvalidStaffLeave}
+ holidayDate,e:=parseStaffLeaveDate(x.HolidayDate);if e!=nil||x.AcademicYearID<=0{return nil,ErrInvalidStaffLeave}
+ var yearStart,yearEnd time.Time
+ e=tx.QueryRow(ctx,`SELECT starts_on,ends_on FROM academic_years WHERE id=$1 AND school_id=$2`,x.AcademicYearID,school).Scan(&yearStart,&yearEnd)
+ if errors.Is(e,pgx.ErrNoRows){return nil,ErrInvalidStaffLeave};if e!=nil{return nil,e}
+ if holidayDate.Before(yearStart)||holidayDate.After(yearEnd){return nil,ErrInvalidStaffLeave}
  x.Name=strings.TrimSpace(x.Name);if len([]rune(x.Name))<2||len([]rune(x.Name))>160{return nil,ErrInvalidStaffLeave};desc,e:=cleanOptional(x.Description,1000);if e!=nil{return nil,e};x.Description=desc
  if id==0{e=tx.QueryRow(ctx,`INSERT INTO school_holidays(school_id,holiday_date,name,description,is_active,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,$4,$5,$6,$6) RETURNING id`,school,x.HolidayDate,x.Name,x.Description,x.IsActive,actor).Scan(&x.ID)}else{e=tx.QueryRow(ctx,`UPDATE school_holidays SET holiday_date=$3,name=$4,description=$5,is_active=$6,updated_by_principal_id=$7,updated_at=NOW() WHERE id=$1 AND school_id=$2 RETURNING id`,id,school,x.HolidayDate,x.Name,x.Description,x.IsActive,actor).Scan(&x.ID)}
  if e!=nil{return nil,leaveWriteError(e)};action:="school.holiday.created";if id!=0{action="school.holiday.updated"}
