@@ -345,3 +345,9 @@ The canonical product requirement is that a holiday range is constrained by the 
 - Frontend supports separate Start Date and End Date pickers, with selected-AY min/max bounds, end-not-before-start validation, editing and deactivation/reactivation preserving both endpoints. One-day entries remain valid when both dates are equal.
 - Added PostgreSQL integration coverage for a 37-day summer vacation, date-window overlap visibility, no visibility after the end date, and rejection when a range crosses the selected AY end.
 - V83 has been added to migration files only. It has **not** been applied to any local database. Local tests and CI remain pending; do not claim this page complete yet.
+
+### Range batch safety notes
+
+- The V83 Academic Year relationship is a composite foreign key on `(academic_year_id, school_id)`, preventing cross-school AY references at the database layer as well as in repository validation.
+- The V83 down migration refuses to drop the new columns while any AY-linked or multi-day holiday rows exist. This avoids silently discarding range boundaries or AY identity during rollback; export/reconcile and an explicit recovery plan are required first.
+- Integration coverage also exercises a 17-day winter vacation spanning December/January inside a separately configured November–October Academic Year, and verifies that the record is visible only when querying its own AY identity.
