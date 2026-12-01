@@ -406,6 +406,25 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
         t.Fatalf("resolve conflicting leave request for regression: %v", err)
     }
 
+    var approvedConflictingLeaveID int64
+    if err := tx.QueryRow(ctx, `
+        INSERT INTO staff_leave_requests
+            (school_id, staff_principal_id, leave_type_id, system_leave_type_id,
+             start_date, end_date, duration_type, reason, status, created_by_principal_id,
+             decided_by_principal_id, decided_at)
+        VALUES ($1,$2,$3,$4,'2025-01-01','2025-01-02','full_day',
+                'Approved employment boundary regression','approved',$5,$5,NOW())
+        RETURNING id
+    `, schoolID, user.PrincipalID, leaveTypeID, systemLeaveTypeID, actorPrincipalID).Scan(&approvedConflictingLeaveID); err != nil {
+        t.Fatalf("create approved leave beyond employment end date: %v", err)
+    }
+    if _, err := repo.UpdateStaffProfile(ctx, actorPrincipalID, schoolID, user.PrincipalID, endedProfile); !errors.Is(err, ErrStaffProfileHasConflictingLeaveRequests) {
+        t.Fatalf("employment end-date update with approved leave error = %v, want ErrStaffProfileHasConflictingLeaveRequests", err)
+    }
+    if _, err := tx.Exec(ctx, `DELETE FROM staff_leave_requests WHERE id=$1 AND school_id=$2`, approvedConflictingLeaveID, schoolID); err != nil {
+        t.Fatalf("resolve approved conflicting leave request for regression: %v", err)
+    }
+
     // A relieving/termination action may also set Employment Status to
     // Inactive. The inclusive final working day must remain attendance-eligible.
     endedProfile.EmploymentStatus = "inactive"
