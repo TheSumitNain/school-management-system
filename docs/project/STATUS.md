@@ -3450,3 +3450,11 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Removed the calendar query's 366-day cap so unusual but valid configured Academic Year spans can be displayed.
 - Tests were updated/added for Academic Year-scoped holiday saves. CI/local execution is pending; no local database migration has been applied.
 - Still pending in the Holiday Calendar page: persist the AY relationship, date-range holiday records, category, overlap rules, and full page-level verification.
+
+### Holiday Calendar — inclusive date-range and AY identity implementation batch
+
+- Added migration V83 to persist Academic Year identity and inclusive holiday start/end dates; existing single-date records become one-day ranges. Backfill links only uniquely matching AY records and preserves ambiguous/unmatched historical records without guessing.
+- Backend save validation checks both endpoints against the selected school's exact configured AY boundaries. Backend listing requires the selected AY ID and filters by that identity plus date-range overlap.
+- Frontend now has separate Start Date and End Date controls, validates inclusive range ordering and AY boundaries, displays full date spans, and preserves the range when editing/deactivating/reactivating.
+- Added PostgreSQL integration regression for a 37-day summer break and range overlap/boundary behavior.
+- Migration V83 is committed but not applied locally. Backend/frontend verification and CI are pending. Holiday Calendar remains in progress; category, final overlap policy, CSV export, and end-to-end/manual page verification remain.
