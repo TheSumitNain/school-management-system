@@ -162,7 +162,7 @@ func (s *StaffLeaveService) ListHolidays(ctx context.Context, actor, school int6
 		return nil, ErrInvalidStaffLeave
 	}
 	end, err := parseStaffManagementDate(to)
-	if err != nil || end.Before(start) || end.Sub(start) > 366*24*time.Hour {
+	if err != nil || end.Before(start) {
 		return nil, ErrInvalidStaffLeave
 	}
 	return s.repo.ListHolidays(ctx, actor, school, from, to, includeInactive)
