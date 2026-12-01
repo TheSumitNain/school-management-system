@@ -702,7 +702,7 @@ export function getMonthlyStaffAttendance(month: string, limit = 50, offset = 0,
   return api<StaffAttendanceMonthlyPage>(`/school/staff-attendance/month?${params.toString()}`, { signal });
 }
 export async function getAllMonthlyStaffAttendance(month: string, signal?: AbortSignal): Promise<StaffAttendanceMonthlySummary[]> {
-  const pageSize = 100;
+  const pageSize = 50;
   const first = await getMonthlyStaffAttendance(month, pageSize, 0, signal);
   const firstPagination = first.pagination;
   if (!Array.isArray(first.data) || !firstPagination ||
