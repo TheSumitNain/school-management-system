@@ -82,5 +82,17 @@ func(h *StaffLeaveHandler) decision(c *gin.Context,approve bool){a,s,ok:=h.actor
 func(h *StaffLeaveHandler) Approve(c *gin.Context){h.decision(c,true)}
 func(h *StaffLeaveHandler) Reject(c *gin.Context){h.decision(c,false)}
 func(h *StaffLeaveHandler) Cancel(c *gin.Context){a,s,ok:=h.actor(c);if !ok{return};id,e:=strconv.ParseInt(c.Param("requestID"),10,64);if e!=nil||id<=0{c.JSON(400,gin.H{"status":"error","message":"Invalid leave request ID"});return};if e=h.service.Cancel(c,a,s,id);e!=nil{h.fail(c,e);return};c.JSON(200,gin.H{"status":"success","message":"Leave request cancelled"})}
+func(h *StaffLeaveHandler) ListHolidayAcademicYears(c *gin.Context) {
+ a, school, ok := h.actor(c); if !ok { return }
+ reader, ok := h.service.(interface {
+  ListHolidayAcademicYears(context.Context, int64, int64) ([]repository.HolidayAcademicYear, error)
+ })
+ if !ok { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Holiday Academic Year options are unavailable"}); return }
+ items, err := reader.ListHolidayAcademicYears(c, a, school)
+ if err != nil { h.fail(c, err); return }
+ if items == nil { items = []repository.HolidayAcademicYear{} }
+ c.JSON(http.StatusOK, gin.H{"status":"success","data":items})
+}
+
 func(h *StaffLeaveHandler) ListHolidays(c *gin.Context){a,s,ok:=h.actor(c);if !ok{return};from,to:=strings.TrimSpace(c.Query("from")),strings.TrimSpace(c.Query("to"));includeInactive:=strings.EqualFold(strings.TrimSpace(c.Query("include_inactive")),"true");v,e:=h.service.ListHolidays(c,a,s,from,to,includeInactive);if e!=nil{h.fail(c,e);return};if v==nil{v=[]repository.SchoolHoliday{}};c.JSON(200,gin.H{"status":"success","data":v})}
 func(h *StaffLeaveHandler) SaveHoliday(c *gin.Context){a,s,ok:=h.actor(c);if !ok{return};id:=int64(0);if c.Param("holidayID")!=""{v,e:=strconv.ParseInt(c.Param("holidayID"),10,64);if e!=nil||v<=0{c.JSON(400,gin.H{"status":"error","message":"Invalid holiday ID"});return};id=v};var x repository.SchoolHoliday;if c.ShouldBindJSON(&x)!=nil{c.JSON(400,gin.H{"status":"error","message":"Invalid holiday payload"});return};v,e:=h.service.SaveHoliday(c,a,s,id,x);if e!=nil{h.fail(c,e);return};if v==nil{c.JSON(http.StatusInternalServerError,gin.H{"status":"error","message":"Unable to save school holiday"});return};c.JSON(200,gin.H{"status":"success","data":v})}
