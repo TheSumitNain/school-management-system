@@ -3605,7 +3605,8 @@ test("staff attendance shows the safe server reason when a bulk batch is rejecte
  const records=[
   {id:null as number|null,school_id:10,staff_principal_id:614,employee_code:"EMP-CONFLICT-01",full_name:"Conflict One",designation:"Teacher",attendance_date:"",status:null as string|null},
  ];
- await signInAndOpenStaff(page,staffRows,undefined,["users.read","staff.attendance.read","staff.attendance.mark"]);
+ await signInAndOpenStaff(page,staffRows,undefined,["users.read","staff.attendance.read","staff.attendance.mark","staff.attendance.correct_past"]);
+ await page.route("**/api/school/holidays**",async route=>{await route.fulfill({json:{data:[]}});});
  await page.route("**/api/school/staff-attendance**",async route=>{
   const request=route.request();const url=new URL(request.url());
   if(request.method()==="GET"){for(const item of records)item.attendance_date=url.searchParams.get("date")??"";await route.fulfill({json:{date:url.searchParams.get("date"),data:records,pagination:{limit:50,offset:0,total:records.length}}});return;}
@@ -3681,6 +3682,14 @@ test("bulk attendance restores P/A draft controls and skips already marked staff
  await expect(page.getByRole("button",{name:"Mark All Absent"})).toHaveCount(0);
  await expect(page.getByRole("button",{name:"Bulk status Present"})).toBeVisible();
  await expect(page.getByRole("button",{name:"Bulk status Absent"})).toBeVisible();
+ await page.getByRole("button",{name:"Bulk status Absent"}).click();
+ const previousDate = new Date(schoolDateValue() + "T12:00:00");
+ previousDate.setDate(previousDate.getDate() - 1);
+ if (previousDate.getDay() === 0) previousDate.setDate(previousDate.getDate() - 1);
+ const previousDateValue = `${previousDate.getFullYear()}-${String(previousDate.getMonth()+1).padStart(2,"0")}-${String(previousDate.getDate()).padStart(2,"0")}`;
+ await chooseDatePickerValue(page,"Staff attendance date",previousDateValue);
+ await expect(page.getByRole("button",{name:"Bulk status Present"})).toHaveAttribute("aria-pressed","false");
+ await expect(page.getByRole("button",{name:"Bulk status Absent"})).toHaveAttribute("aria-pressed","false");
  await page.getByRole("button",{name:"Bulk status Present"}).click();
  await expect(page.getByRole("button",{name:"Present for Mixed Teacher One"})).toHaveAttribute("aria-pressed","true");
  await page.getByRole("button",{name:"Absent for Mixed Teacher One"}).click();
