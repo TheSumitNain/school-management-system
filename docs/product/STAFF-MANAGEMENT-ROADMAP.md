@@ -1944,3 +1944,10 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - If the attendance row's staff, date, or linked leave-request identity changed while waiting, the correction returns a conflict rather than applying a stale edit.
 - This aligns correction with leave approval's timeline-before-row order and removes the remaining attendance-row/timeline inversion.
 - Local tests remain deferred; CI is pending for the latest code changes.
+
+
+### Follow-up — leave approval staff identity recheck (2026-12-01)
+
+- After acquiring the timeline lock, approval now locks the pending leave request and verifies that its staff principal still matches the initially observed principal before proceeding.
+- This prevents applying an approval under a stale staff timeline lock if request ownership were ever changed concurrently.
+- No local tests have been run; latest CI verification is pending.
