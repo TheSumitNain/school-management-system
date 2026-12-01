@@ -195,7 +195,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       setBulkConfirmOpen(false);
       setBulkStatus("");
       clearDraftsFor(input.entries.map(item => `${input.attendance_date}:${item.staff_principal_id}`));
-      const skipped = Math.max(0, input.entries.length - result.created);
+      // Include staff already marked before submission plus any concurrent insert that won the race.
+      const skipped = Math.max(0, records.length - result.created);
       notifyToast("success", `Attendance marked for ${result.created} staff members; ${skipped} already-marked staff skipped.`);
       await invalidate();
     },
