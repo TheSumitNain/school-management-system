@@ -664,6 +664,16 @@ func TestSchoolHolidaySupportsInclusiveMultiDayRangesPostgresIntegration(t *test
 	after, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, "2027-06-26", "2027-06-30", false)
 	if err != nil { t.Fatalf("list dates after holiday range: %v", err) }
 	if len(after) != 0 { t.Fatalf("dates after holiday end returned holidays: %+v", after) }
+	var otherAcademicYearID int64
+	if err := f.pool.QueryRow(f.ctx, `
+		INSERT INTO academic_years(school_id,name,starts_on,ends_on,status,is_current)
+		VALUES($1,$2,'2028-01-01','2028-12-31','planned',FALSE) RETURNING id
+	`, f.schoolID, fmt.Sprintf("Other holiday AY %d", time.Now().UnixNano())).Scan(&otherAcademicYearID); err != nil {
+		t.Fatalf("create second Academic Year for identity-scope check: %v", err)
+	}
+	wrongYear, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, otherAcademicYearID, "2027-06-10", "2027-06-12", false)
+	if err != nil { t.Fatalf("list same dates under another Academic Year: %v", err) }
+	if len(wrongYear) != 0 { t.Fatalf("holiday leaked into another Academic Year: %+v", wrongYear) }
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
 		AcademicYearID: f.academicYearID, HolidayDate: "2027-12-20", StartDate: "2027-12-20",
 		EndDate: "2028-01-05", Name: "Outside Academic Year Range", IsActive: true,
