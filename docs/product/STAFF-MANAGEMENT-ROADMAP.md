@@ -1928,3 +1928,11 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Leave approval now reads the pending request's staff ID without taking a row lock, acquires the per-school/staff leave-timeline advisory lock, then locks and rechecks the pending request.
 - This aligns approval with attendance correction and other leave-timeline mutations, avoiding the request-row/advisory-lock inversion that could otherwise deadlock concurrent operations.
 - Local tests remain deferred; latest CI is pending.
+
+
+### Follow-up — bulk attendance race-safe skip behavior (2026-12-01)
+
+- Both bulk attendance repository paths now enforce a maximum of 50 staff IDs/entries, matching the server-paginated daily register page size.
+- Bulk inserts use conflict-safe insertion so a staff member whose attendance was marked after the page snapshot is skipped by the database; already existing attendance is never overwritten and does not abort the remaining unmarked entries.
+- Audit rows are written only for attendance rows actually inserted. The API returns the inserted count, and the UI reports how many entries were skipped as already marked.
+- Local tests remain deferred; Backend CI is running for the latest changes.
