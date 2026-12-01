@@ -402,7 +402,7 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
     if _, err := repo.UpdateStaffProfile(ctx, actorPrincipalID, schoolID, user.PrincipalID, endedProfile); !errors.Is(err, ErrStaffProfileHasConflictingLeaveRequests) {
         t.Fatalf("employment end-date update with pending leave error = %v, want ErrStaffProfileHasConflictingLeaveRequests", err)
     }
-    if _, err := pool.Exec(ctx, `UPDATE staff_leave_requests SET status='cancelled' WHERE id=$1 AND school_id=$2`, conflictingLeaveID, schoolID); err != nil {
+    if _, err := pool.Exec(ctx, `DELETE FROM staff_leave_requests WHERE id=$1 AND school_id=$2`, conflictingLeaveID, schoolID); err != nil {
         t.Fatalf("resolve conflicting leave request for regression: %v", err)
     }
 
