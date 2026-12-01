@@ -55,11 +55,26 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
       await route.fulfill({ json: { data: [] } });
       return;
     }
+    if (path === "/school/holidays/academic-years" && request.method() === "GET") {
+      await route.fulfill({ json: { data: [{
+        id: 2026,
+        name: "2026-2027",
+        starts_on: "2026-04-01",
+        ends_on: "2027-03-31",
+        status: "active",
+        is_current: true,
+      }] } });
+      return;
+    }
     if (path === "/school/holidays" && request.method() === "GET") {
       await route.fulfill({ json: { data: [{
         id: 901,
+        academic_year_id: 2026,
         holiday_date: "2026-12-25",
+        start_date: "2026-12-25",
+        end_date: "2026-12-25",
         name: "Annual School Foundation and Community Celebration Day",
+        category: "school_closure_special",
         description: "A school-wide celebration with families and community partners.",
         is_active: true,
       }] } });
