@@ -79,3 +79,29 @@ These are benchmark opportunities, not automatic scope additions. Prioritize onl
 - CampusCare 10X mobile app: https://www.entab.in/mobile-application.html
 
 *Vendor websites/manuals describe advertised capabilities. Before copying a workflow, verify it in a live demo, confirm actual API/security behavior, and assess fit with SchoolDesk's approved scope.*
+
+
+---
+
+## 2026-12-01 — Staff holiday-calendar workflow benchmark
+
+Public documentation reviewed for the Leave & Holidays specification confirms several recurring patterns:
+
+| Reference | Publicly documented pattern | SchoolDesk decision |
+|---|---|---|
+| Delhi DoE 2026–27 circular | Academic session is April–March while notified government holidays are calendar-year based; vacations are published as date ranges. | Keep each school's configured Academic Year as the calendar boundary; government holiday publication format must not dictate the product's year selector. |
+| Himachal Pradesh Secondary Education Code | Academic year and extended vacation schedules are explicitly defined for school types/regions. | Support school-specific AY boundaries and long vacation ranges; do not hard-code one national calendar. |
+| SchoolAura ERP | Holiday list is selected by academic year; entries have start/end dates; overlap avoidance is documented. | AY-scoped calendar, inclusive date-range entry and clear duplicate/overlap validation. |
+| e-Schooling | Supports single-day and multi-day breaks, optional partial-day closure and explicit copy-from-prior-year. | Use one range model for one-day and multi-day holidays. Keep partial-day closure and copy-year as later features requiring explicit scope. |
+| MySchool | Holiday events use a date range and can be scoped independently by school. | One named range per event, school isolation and no per-day record explosion. |
+| Stunov | Holiday list is scoped to the active session year. | Calendar selection follows the configured Academic Year, including historical AY views. |
+
+Sources:
+- Delhi DoE 2026–27 circular: https://www.edudel.nic.in/upload/upload_2025_26/SchoolBranch_Mandatory220WorkingDaysinAcademicYear202627_dt_21012026_57.pdf
+- Himachal Pradesh Secondary Education Code: https://ddhehamirpur.in/wp-content/uploads/2021/08/The-Himachal-Pradesh-Secondary-Education-Code.pdf
+- SchoolAura: https://erp.schoolaura.com/help-documents/academic-management/holiday
+- e-Schooling: https://help.e-schooling.com/en/support/solutions/articles/202000098031-holidays-and-breaks
+- MySchool: https://support.msm.io/hc/en-us/articles/360003561034-Core-Holiday-Management
+- Stunov: https://docs.stunov.com/docs/holiday-list/
+
+These are public product/documentation patterns, not an independent certification of vendor implementation quality. The complete field-level rules and acceptance checklist live in [STAFF-LEAVE-HOLIDAYS-SPECIFICATION.md](STAFF-LEAVE-HOLIDAYS-SPECIFICATION.md).
