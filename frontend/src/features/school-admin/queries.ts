@@ -496,7 +496,7 @@ export const staffLeaveQueryKeys = {
 };
 export function useStaffLeaveTypesQuery(enabled=true){return useQuery({queryKey:staffLeaveQueryKeys.types(),queryFn:({signal})=>getStaffLeaveTypes(signal),enabled,staleTime:15000});}
 export function useStaffLeaveRequestsQuery(filters:{status?:string;staffPrincipalID?:number;onDate?:string;fromDate?:string;toDate?:string;page?:number;pageSize?:number},enabled=true){return useQuery({queryKey:staffLeaveQueryKeys.requests(filters),queryFn:({signal})=>getStaffLeaveRequests(filters,signal),enabled,staleTime:10000});}
-export function useSchoolHolidaysQuery(from:string,to:string,enabled=true,includeInactive=false){return useQuery({queryKey:staffLeaveQueryKeys.holidays(from,to,includeInactive),queryFn:({signal})=>getSchoolHolidays(from,to,signal,includeInactive),enabled:enabled&&Boolean(from)&&Boolean(to),staleTime:30000});}
+export function useSchoolHolidaysQuery(academicYearID:number,from:string,to:string,enabled=true,includeInactive=false){return useQuery({queryKey:staffLeaveQueryKeys.holidays(String(academicYearID)+":"+from,to,includeInactive),queryFn:({signal})=>getSchoolHolidays(academicYearID,from,to,signal,includeInactive),enabled:enabled&&academicYearID>0&&Boolean(from)&&Boolean(to),staleTime:30000});}
 function useStaffLeaveMutation<T>(fn:(input:T)=>Promise<unknown>,refreshAuditHistory=false,refreshLeaveContext=false,refreshHolidayContext=false){
  const client=useQueryClient();
  return useMutation({mutationFn:fn,onSuccess:async()=>{
