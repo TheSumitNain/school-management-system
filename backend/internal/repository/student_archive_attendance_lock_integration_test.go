@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"school-management-system/internal/schooltime"
 )
 
 // TestStudentArchiveWinsQueuedAttendanceMarkPostgresIntegration proves that
@@ -168,5 +170,62 @@ func waitForStudentOperationLock(
 		case <-ctx.Done():
 			t.Fatalf("%s never waited for the held student row: %v", operation, ctx.Err())
 		}
+	}
+}
+
+func TestStudentAttendanceAllowsDatesBeforeAdmissionWithinAcademicYearPostgresIntegration(t *testing.T) {
+	_, pool, userID := newPostgresIntegrationRepository(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	var schoolID, actorID int64
+	if err := pool.QueryRow(ctx, `SELECT u.school_id,u.principal_id FROM users u WHERE u.id=$1`, userID).Scan(&schoolID,&actorID); err != nil {
+		t.Fatalf("load School Admin integration actor: %v", err)
+	}
+	var schoolAdminRoleID int64
+	if err := pool.QueryRow(ctx, `
+		SELECT id FROM roles WHERE school_id=$1 AND principal_type='staff'
+		  AND scope_type='school' AND role_key='school_admin' AND is_system=TRUE
+	`, schoolID).Scan(&schoolAdminRoleID); err != nil {
+		t.Fatalf("load School Admin role: %v", err)
+	}
+	platformAdminID := ensurePlatformAdminLifecycleActor(t, pool)
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)
+	`, actorID,schoolAdminRoleID,platformAdminID); err != nil {
+		t.Fatalf("grant School Admin role: %v", err)
+	}
+
+	today, err := time.Parse("2006-01-02", schooltime.TodayDate())
+	if err != nil { t.Fatalf("parse school-local today: %v", err) }
+	yesterday := today.AddDate(0,0,-1)
+	suffix := fmt.Sprint(time.Now().UnixNano())
+	var yearID, classID, sectionID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO academic_years(school_id,name,starts_on,ends_on,status,is_current)
+		VALUES($1,$2,$3::date,$4::date,'active',FALSE) RETURNING id
+	`,schoolID,"Pre-admission Attendance "+suffix,today.AddDate(0,0,-30).Format("2006-01-02"),today.AddDate(0,0,30).Format("2006-01-02")).Scan(&yearID); err != nil {
+		t.Fatalf("create academic year: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO classes(school_id,name) VALUES($1,$2) RETURNING id`,schoolID,"Pre-admission Class "+suffix).Scan(&classID); err != nil {
+		t.Fatalf("create class: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO sections(school_id,academic_year_id,class_id,name)
+		VALUES($1,$2,$3,$4) RETURNING id
+	`,schoolID,yearID,classID,"PreAdm"+suffix).Scan(&sectionID); err != nil {
+		t.Fatalf("create section: %v", err)
+	}
+
+	admission, err := NewAcademicRepository(pool).CreateStudentAdmission(ctx,actorID,schoolID,
+		"Pre-admission Attendance Student "+suffix,"PRE-ADM-"+suffix,yearID,sectionID,nil,today)
+	if err != nil || admission == nil { t.Fatalf("create student admission: admission=%+v err=%v",admission,err) }
+
+	// Admission is recorded today, but the selected date is earlier in the
+	// same configured Academic Year. Admission Date is not an attendance boundary.
+	marked, err := NewAcademicRepository(pool).MarkAttendance(ctx,actorID,schoolID,admission.Enrollment.ID,yesterday,"present",nil)
+	if err != nil { t.Fatalf("mark attendance before admission date within the same academic year: %v",err) }
+	if marked == nil || marked.AttendanceDate.Format("2006-01-02") != yesterday.Format("2006-01-02") {
+		t.Fatalf("marked attendance=%+v; want date %s",marked,yesterday.Format("2006-01-02"))
 	}
 }
