@@ -45,11 +45,12 @@ export function AttendanceManagementPage({ permissions }: Props) {
   const yearsQuery = useSchoolStudentAcademicYearsQuery(canReadYears && canRead);
   const years = yearsQuery.data?.academic_years ?? [];
   // Closed years remain selectable for authorized historical attendance corrections.
-  const selectableYears = useMemo(() => years.filter(year => year.starts_on <= today), [years, today]);
+  const selectableYears = useMemo(() => years.filter(year => year.starts_on.slice(0, 10) <= today), [years, today]);
   const effectiveYearID = academicYearID || selectableYears.find(year => year.is_current)?.id || selectableYears[0]?.id || 0;
   const selectedYear = selectableYears.find(year => year.id === effectiveYearID);
-  const attendanceDateMin = selectedYear?.starts_on ?? today;
-  const attendanceDateMax = selectedYear ? (selectedYear.ends_on < today ? selectedYear.ends_on : today) : today;
+  const attendanceDateMin = selectedYear?.starts_on.slice(0, 10) ?? today;
+  const attendanceYearEnd = selectedYear?.ends_on.slice(0, 10) ?? today;
+  const attendanceDateMax = selectedYear ? (attendanceYearEnd < today ? attendanceYearEnd : today) : today;
   const attendanceDate = date < attendanceDateMin ? attendanceDateMin : date > attendanceDateMax ? attendanceDateMax : date;
   const sectionsQuery = useSchoolStudentSectionsQuery(effectiveYearID, canReadSections && canRead);
   const sections = (sectionsQuery.data?.sections ?? []).filter(section => section.is_active);
