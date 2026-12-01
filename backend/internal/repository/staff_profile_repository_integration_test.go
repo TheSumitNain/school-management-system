@@ -8,6 +8,7 @@ import (
     "time"
 
     "school-management-system/internal/models"
+    "school-management-system/internal/schooltime"
 
     "github.com/jackc/pgx/v5"
 )
@@ -494,6 +495,26 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
     }
     if finalStatus != "active" || !mustChange {
         t.Fatalf("explicit enable did not activate temporary-password account: status=%q must_change=%v", finalStatus, mustChange)
+    }
+
+    // The paginated daily roster rows and COUNT must both exclude employees
+    // after their inclusive final working date.
+    finalWorkingDate := schooltime.Today().AddDate(0, 0, -1)
+    profile.EmploymentEndDate = &finalWorkingDate
+    profile.EmploymentEndReason = "relieved"
+    if _, err := repo.UpdateStaffProfile(ctx, actorPrincipalID, schoolID, user.PrincipalID, profile); err != nil {
+        t.Fatalf("set final working date for daily roster regression: %v", err)
+    }
+    attendanceRepo := NewStaffAttendanceRepository(tx)
+    dailyRows, dailyTotal, err := attendanceRepo.ListDailyFilteredPage(
+        ctx, actorPrincipalID, schoolID, schooltime.Today(),
+        StaffAttendanceDailyFilter{Search: profile.EmployeeCode, Status: "all"}, 50, 0,
+    )
+    if err != nil {
+        t.Fatalf("list daily attendance after employment end date: %v", err)
+    }
+    if dailyTotal != 0 || len(dailyRows) != 0 {
+        t.Fatalf("daily attendance after employment end date returned rows=%+v total=%d, want no rows and total=0", dailyRows, dailyTotal)
     }
 
     legacy, err := repo.CreateStaffAccount(ctx, actorPrincipalID, schoolID,
