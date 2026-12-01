@@ -668,33 +668,32 @@ func TestStaffAttendanceMixedBulkMarkRollsBackWhenAuditFailsPostgresIntegration(
 
 func TestStaffAttendanceRejectsDatesBeforeJoiningAndExcludesRosterPostgresIntegration(t *testing.T) {
 	f := newStaffAttendanceIntegrationFixture(t)
-	today, err := time.Parse("2006-01-02", schooltime.TodayDate())
-	if err != nil { t.Fatalf("parse school-local date: %v", err) }
-	joiningDate := today.AddDate(0, 0, 1).Format("2006-01-02")
+	joiningDate := "2024-04-01"
+	historicalDay := time.Date(2023, 12, 31, 0, 0, 0, 0, time.UTC)
 	targetID := f.staffIDs[0]
 	if _, err := f.pool.Exec(f.ctx, `UPDATE staff_profiles SET joining_date=$3::date WHERE school_id=$1 AND principal_id=$2`, f.schoolID, targetID, joiningDate); err != nil {
-		t.Fatalf("set future joining date: %v", err)
+		t.Fatalf("set staff joining date: %v", err)
 	}
 
-	page, total, err := f.repo.ListDailyFilteredPage(f.ctx, f.actorID, f.schoolID, today, StaffAttendanceDailyFilter{Status:"all"}, 50, 0)
+	page, total, err := f.repo.ListDailyFilteredPage(f.ctx, f.actorID, f.schoolID, historicalDay, StaffAttendanceDailyFilter{Status:"all"}, 50, 0)
 	if err != nil { t.Fatalf("list daily attendance before joining: %v", err) }
 	if total != 2 || len(page) != 2 {
-		t.Fatalf("daily roster total=%d rows=%d; future-joining employee must be excluded, want 2", total, len(page))
+		t.Fatalf("daily roster total=%d rows=%d; employee joining 2024-04-01 must be excluded from 2023-12-31, want 2", total, len(page))
 	}
 	for _, item := range page {
-		if item.StaffPrincipalID == targetID { t.Fatal("employee appeared in daily roster before joining date") }
+		if item.StaffPrincipalID == targetID { t.Fatal("employee appeared in 2023 roster before 2024-04-01 joining date") }
 	}
 
-	if _, err := f.repo.Mark(f.ctx, f.actorID, f.schoolID, targetID, today, "present", nil); !errors.Is(err, ErrStaffAttendanceBeforeJoiningDate) {
+	if _, err := f.repo.Mark(f.ctx, f.actorID, f.schoolID, targetID, historicalDay, "present", nil); !errors.Is(err, ErrStaffAttendanceBeforeJoiningDate) {
 		t.Fatalf("mark before joining error=%v; want ErrStaffAttendanceBeforeJoiningDate", err)
 	}
 
-	created, err := f.repo.MarkBulk(f.ctx, f.actorID, f.schoolID, f.staffIDs, today, "present", nil)
+	created, err := f.repo.MarkBulk(f.ctx, f.actorID, f.schoolID, f.staffIDs, historicalDay, "present", nil)
 	if !errors.Is(err, ErrStaffAttendanceBeforeJoiningDate) || created != 0 {
 		t.Fatalf("bulk mark before joining created=%d error=%v; want zero and ErrStaffAttendanceBeforeJoiningDate", created, err)
 	}
 	var records int
-	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM staff_attendance_records WHERE school_id=$1 AND attendance_date=$2::date`, f.schoolID, today.Format("2006-01-02")).Scan(&records); err != nil {
+	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM staff_attendance_records WHERE school_id=$1 AND attendance_date=$2::date`, f.schoolID, historicalDay.Format("2006-01-02")).Scan(&records); err != nil {
 		t.Fatalf("count records after rejected bulk: %v", err)
 	}
 	if records != 0 { t.Fatalf("rejected bulk created %d records; want 0", records) }
