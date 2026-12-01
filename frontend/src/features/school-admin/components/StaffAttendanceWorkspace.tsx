@@ -9,7 +9,7 @@ import { Modal } from "../../../shared/components/Modal";
 import { schoolDateValue } from "../../../shared/date/schoolDate";
 import {
   getDailyStaffAttendance, getMonthlyStaffAttendance, getAllMonthlyStaffAttendance, markStaffAttendance, updateStaffAttendance,
-  getAllStaffLeaveRequests, getSchoolHolidays, getStaffLeaveTypes, markStaffAttendanceBulkMixed,
+  getAllStaffLeaveRequests, getHolidayAcademicYears, getSchoolHolidays, getStaffLeaveTypes, markStaffAttendanceBulkMixed,
   type StaffAttendanceRecord, type StaffLeaveRequest,
 } from "../api";
 
@@ -130,7 +130,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   });
   const holidayContext = useQuery({
     queryKey: ["school-holiday-context", date],
-    queryFn: ({ signal }) => getSchoolHolidays(date, date, signal),
+    queryFn: async ({ signal }) => {\n      const years = (await getHolidayAcademicYears(signal)).data ?? [];\n      const year = years.find(item => date >= item.starts_on && date <= item.ends_on);\n      return year ? getSchoolHolidays(year.id, date, date, signal) : { data: [] };\n    },
     enabled: canRead && canReadHolidayContext && view === "daily",
     staleTime: 30_000,
   });
@@ -171,7 +171,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   });
   const monthHolidays = useQuery({
     queryKey: ["school-holiday-report", month],
-    queryFn: ({ signal }) => getSchoolHolidays(monthStart, monthEnd, signal),
+    queryFn: async ({ signal }) => {\n      const years = (await getHolidayAcademicYears(signal)).data ?? [];\n      const overlappingYears = years.filter(item => item.starts_on <= monthEnd && item.ends_on >= monthStart);\n      const results = await Promise.all(overlappingYears.map(item => getSchoolHolidays(item.id, monthStart, monthEnd, signal)));\n      return { data: results.flatMap(result => result.data ?? []) };\n    },
     enabled: canRead && canReadHolidayContext && view === "monthly" && validMonth,
     staleTime: 30_000,
   });
@@ -387,7 +387,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       try {
         const holidayResult = await queryClient.fetchQuery({
           queryKey: ["school-holiday-context", nextDate],
-          queryFn: ({ signal }) => getSchoolHolidays(nextDate, nextDate, signal),
+          queryFn: async ({ signal }) => {\n            const years = (await getHolidayAcademicYears(signal)).data ?? [];\n            const year = years.find(item => nextDate >= item.starts_on && nextDate <= item.ends_on);\n            return year ? getSchoolHolidays(year.id, nextDate, nextDate, signal) : { data: [] };\n          },
           staleTime: 30_000,
         });
         holidayName = holidayResult.data?.[0]?.name ?? "";
