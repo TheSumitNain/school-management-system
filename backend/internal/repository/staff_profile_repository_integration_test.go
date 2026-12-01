@@ -448,6 +448,21 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
     if _, err := endedAttendanceRepo.Mark(ctx, actorPrincipalID, schoolID, user.PrincipalID, dayAfterEmployment, "present", nil); !errors.Is(err, ErrStaffAttendanceAfterEmploymentEndDate) {
         t.Fatalf("inactive employee post-end attendance error = %v, want ErrStaffAttendanceAfterEmploymentEndDate", err)
     }
+
+    // Legacy/out-of-period rows must not become editable through the normal
+    // correction endpoint even if such a row exists from before the rule.
+    var postEndRecordID int64
+    if err := tx.QueryRow(ctx, `
+        INSERT INTO staff_attendance_records
+            (school_id, staff_principal_id, attendance_date, status, marked_by_principal_id, updated_by_principal_id)
+        VALUES ($1,$2,$3::date,'present',$4,$4)
+        RETURNING id
+    `, schoolID, user.PrincipalID, dayAfterEmployment.Format("2006-01-02"), actorPrincipalID).Scan(&postEndRecordID); err != nil {
+        t.Fatalf("create legacy post-employment attendance fixture: %v", err)
+    }
+    if _, err := endedAttendanceRepo.Update(ctx, actorPrincipalID, schoolID, postEndRecordID, "absent", nil); !errors.Is(err, ErrStaffAttendanceAfterEmploymentEndDate) {
+        t.Fatalf("normal correction after employment end error = %v, want ErrStaffAttendanceAfterEmploymentEndDate", err)
+    }
     afterEndRows, afterEndTotal, err := endedAttendanceRepo.ListDailyFilteredPage(
         ctx, actorPrincipalID, schoolID, dayAfterEmployment,
         StaffAttendanceDailyFilter{Search: endedProfile.EmployeeCode, Status: "all"}, 50, 0,
