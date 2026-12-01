@@ -3573,8 +3573,7 @@ test("staff attendance shows the safe server reason when a bulk batch is rejecte
  });
  await page.getByRole("button", { name: "Attendance",exact:true}).click();
    await page.getByRole("button",{name:"Daily register",exact:true}).click();
- await page.getByRole("button",{name:"Bulk status Present"}).click();
- await page.getByRole("button",{name:"Submit attendance for 1 staff",exact:true}).click();
+ await page.getByRole("button",{name:"Mark All Present"}).click();
  const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
  await dialog.locator("button.app-modal-confirm").click();
  await expect(page.getByText(/Bulk attendance was not saved.*Attendance is already marked for this employee and date/)).toBeVisible();
@@ -3604,8 +3603,7 @@ test("staff attendance ignores duplicate bulk submissions while the batch is pen
  });
  await page.getByRole("button", { name: "Attendance",exact:true}).click();
    await page.getByRole("button",{name:"Daily register",exact:true}).click();
- await page.getByRole("button",{name:"Bulk status Present"}).click();
- await page.getByRole("button",{name:"Submit attendance for 2 staff",exact:true}).click();
+ await page.getByRole("button",{name:"Mark All Present"}).click();
  const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
  const confirm=dialog.locator("button.app-modal-confirm");
  await confirm.click();await expect.poll(()=>bulkPosts).toBe(1);
@@ -3615,7 +3613,7 @@ test("staff attendance ignores duplicate bulk submissions while the batch is pen
  await expect(page.getByText("Attendance marked for 2 staff members.")).toBeVisible();
 });
 
-test("staff attendance bulk default can be overridden per employee and submits one mixed atomic batch", async ({ page }) => {
+test("bulk attendance offers only all-present/all-absent actions and skips already marked staff", async ({ page }) => {
  const staffRows: Array<Record<string, unknown>> = [
   {id:1,principal_id:651,school_id:10,username:"mixed.one",employee_code:"MIX-01",full_name:"Mixed Teacher One",designation:"Teacher",employment_status:"active",profile_complete:true,status:"active",must_change_password:false},
   {id:2,principal_id:652,school_id:10,username:"mixed.two",employee_code:"MIX-02",full_name:"Mixed Teacher Two",designation:"Teacher",employment_status:"active",profile_complete:true,status:"active",must_change_password:false},
@@ -3635,15 +3633,18 @@ test("staff attendance bulk default can be overridden per employee and submits o
   await route.fulfill({status:404,json:{message:"Unexpected attendance request"}});
  });
  await page.getByRole("button", { name: "Attendance",exact:true}).click();
-   await page.getByRole("button",{name:"Daily register",exact:true}).click();
- await page.getByRole("button",{name:"Bulk status Present"}).click();
- const secondRow=page.getByRole("row").filter({hasText:"Mixed Teacher Two"});
- await chooseStaffStatus(secondRow,"Mixed Teacher Two","Absent");
- await expect(secondRow.getByRole("button",{name:"Absent for Mixed Teacher Two"})).toHaveAttribute("aria-pressed","true");
- await page.getByRole("button",{name:"Submit attendance for 2 staff",exact:true}).click();
- await page.getByRole("dialog",{name:"Confirm bulk staff attendance"}).locator("button.app-modal-confirm").click();
+ await page.getByRole("button",{name:"Daily register",exact:true}).click();
+ await expect(page.getByRole("button",{name:"Mark All Present"})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Mark All Absent"})).toBeVisible();
+ await expect(page.getByRole("button",{name:/Bulk status/})).toHaveCount(0);
+ await page.getByRole("button",{name:"Mark All Absent"}).click();
+ const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
+ await expect(dialog).toContainText("2 unmarked staff on this page");
+ await expect(dialog).toContainText("1 already marked staff will be skipped");
+ await expect(dialog).toContainText("Absent");
+ await dialog.getByRole("button",{name:"Mark 2 Absent"}).click();
  await expect.poll(()=>submittedEntries.length).toBe(2);
- expect(submittedEntries).toEqual([{staff_principal_id:651,status:"present"},{staff_principal_id:652,status:"absent"}]);
+ expect(submittedEntries).toEqual([{staff_principal_id:651,status:"absent"},{staff_principal_id:652,status:"absent"}]);
  expect(submittedEntries.some(entry=>entry.staff_principal_id===653)).toBe(false);
  await expect(page.getByText("Attendance marked for 2 staff members.")).toBeVisible();
 });
@@ -4034,10 +4035,9 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   expect(statusHeight).toBeDefined();
   expect(Math.abs(dateHeight! - searchHeight!)).toBeLessThanOrEqual(1);
   expect(Math.abs(dateHeight! - statusHeight!)).toBeLessThanOrEqual(1);
-  await page.getByRole("button", { name: "Bulk status Present" }).click();
-  // A bulk default prepares every unmarked row; individual Mark actions remain available.
-  await expect(page.getByRole("button", { name: "Mark attendance for Attendance Teacher" })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Mark attendance for Bulk Attendance Teacher" })).toBeEnabled();
+  // Individual marking remains independent from the two page-level bulk actions.
+  await expect(page.getByRole("button", { name: "Mark attendance for Attendance Teacher" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Mark attendance for Bulk Attendance Teacher" })).toBeDisabled();
   const firstRow = page.getByRole("row").filter({ hasText: "Attendance Teacher" }).first();
   await chooseStaffStatus(firstRow, "Attendance Teacher", "Present");
   await firstRow.getByRole("button", { name: "Add remark for Attendance Teacher" }).click();
@@ -4055,22 +4055,13 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Staff attendance marked.")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("Bulk Attendance");
   await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Bulk status Absent" }).click();
-  const resetAttendanceButton = page.getByRole("button", { name: "Reset" });
-  await resetAttendanceButton.hover();
-  const resetHoverColors = await resetAttendanceButton.evaluate(element => {
-    const style = window.getComputedStyle(element);
-    return { color: style.color, backgroundColor: style.backgroundColor };
-  });
-  expect(resetHoverColors.color).not.toBe(resetHoverColors.backgroundColor);
-  await page.getByRole("button", { name: "Submit attendance for 1 staff", exact: true }).click();
+  await page.getByRole("button", { name: "Mark All Absent" }).click();
   await expect(page.getByRole("heading", { name: "Confirm bulk staff attendance" })).toBeVisible();
   const bulkConfirmation = page.getByRole("dialog", { name: "Confirm bulk staff attendance" });
-  await expect(bulkConfirmation.getByText("All records are saved together or none are saved.")).toBeVisible();
-  await expect(bulkConfirmation.getByText("1 unmarked employees", { exact: true })).toBeVisible();
-  await expect(bulkConfirmation.locator("strong").filter({ hasText: "1 Absent" })).toBeVisible();
-  await expect(page.getByText("Each row can have a different status. All records save together or none do.")).toHaveCount(0);
-  await page.getByRole("button", { name: "Mark 1 staff", exact: true }).click();
+  await expect(bulkConfirmation).toContainText("1 unmarked staff on this page");
+  await expect(bulkConfirmation).toContainText("1 already marked staff will be skipped");
+  await expect(bulkConfirmation).toContainText("Absent");
+  await page.getByRole("button", { name: "Mark 1 Absent", exact: true }).click();
   await expect.poll(() => bulkCreated).toBe(1);
   await expect(page.getByText("Attendance marked for 1 staff members.")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("");
@@ -5745,6 +5736,42 @@ test("staff daily attendance search and status filters apply across the full ros
   await chooseStaffSelect(page, "Filter staff attendance status", "Not marked");
   await expect(page.getByRole("row").filter({ hasText: "Attendance Staff 120" })).toBeVisible();
   await expect(page.getByLabel("Daily attendance pagination")).toHaveCount(0);
+});
+
+test("staff attendance bulk marking submits only unmarked staff on the current page", async ({ page }) => {
+ const all=Array.from({length:51},(_,index)=>({
+  id:null as number|null,school_id:10,staff_principal_id:700+index,
+  employee_code:"EMP-PAGE-"+String(index+1).padStart(3,"0"),
+  full_name:"Page Staff "+String(index+1).padStart(3,"0"),designation:"Teacher",
+  attendance_date:"",status:null as string|null,
+ }));
+ let submittedEntries:Array<{staff_principal_id:number;status:string}>=[];
+ await signInAndOpenStaff(page,[],undefined,["users.read","staff.attendance.read","staff.attendance.mark"]);
+ await page.route("**/api/school/staff-attendance**",async route=>{
+  const request=route.request();const url=new URL(request.url());
+  if(request.method()==="GET"){
+   for(const item of all)item.attendance_date=url.searchParams.get("date")??"";
+   const limit=Number(url.searchParams.get("limit")??50),offset=Number(url.searchParams.get("offset")??0);
+   await route.fulfill({json:{date:url.searchParams.get("date"),data:all.slice(offset,offset+limit),pagination:{limit,offset,total:all.length}}});return;
+  }
+  if(request.method()==="POST"&&url.pathname.endsWith("/bulk")){
+   const body=request.postDataJSON() as {entries:Array<{staff_principal_id:number;status:string}>};
+   submittedEntries=body.entries;
+   for(const entry of body.entries){const item=all.find(row=>row.staff_principal_id===entry.staff_principal_id);if(item){item.id=900+entry.staff_principal_id;item.status=entry.status;}}
+   await route.fulfill({status:201,json:{created:body.entries.length}});return;
+  }
+  await route.fulfill({status:404,json:{message:"Unexpected attendance request"}});
+ });
+ await page.getByRole("button",{name:"Attendance",exact:true}).click();
+ await page.getByRole("button",{name:"Daily register",exact:true}).click();
+ await expect(page.getByText("Showing 1–50 of 51 staff matching filters")).toBeVisible();
+ await page.getByRole("button",{name:"Mark All Present"}).click();
+ const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
+ await expect(dialog).toContainText("50 unmarked staff on this page");
+ await dialog.getByRole("button",{name:"Mark 50 Present"}).click();
+ await expect.poll(()=>submittedEntries.length).toBe(50);
+ expect(submittedEntries.map(item=>item.staff_principal_id)).toEqual(Array.from({length:50},(_,index)=>700+index));
+ expect(submittedEntries.every(item=>item.status==="present")).toBe(true);
 });
 
 test("staff attendance workspace remains usable on mobile, tablet and desktop", async ({ page }) => {

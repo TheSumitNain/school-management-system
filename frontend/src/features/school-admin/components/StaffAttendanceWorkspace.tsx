@@ -27,10 +27,6 @@ const statuses: Array<{ value: Status; label: string }> = [
   { value: "late", label: "Legacy late" },
 ];
 const individualStatuses = statuses.filter(item => item.value === "present" || item.value === "absent" || item.value === "half_day");
-const bulkStatuses: Array<{ value: BulkStatus; label: string }> = [
-  { value: "present", label: "Present" },
-  { value: "absent", label: "Absent" },
-];
 
 function csvCell(value: string | number | null | undefined) {
   let text = String(value ?? "");
@@ -83,7 +79,6 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "unmarked" | Status>("all");
   const [bulkStatus, setBulkStatus] = useState<BulkStatus | "">("");
-  const [bulkAttempted, setBulkAttempted] = useState(false);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [remarkEditorFor, setRemarkEditorFor] = useState<number | null>(null);
   const [remarkModalValue, setRemarkModalValue] = useState("");
@@ -199,7 +194,6 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     onSuccess: async result => {
       setBulkConfirmOpen(false);
       setBulkStatus("");
-      setBulkAttempted(false);
       clearDraftsFor(bulkTargets.map(item => `${date}:${item.staff_principal_id}`));
       notifyToast("success", `Attendance marked for ${result.created} staff members.`);
       await invalidate();
@@ -316,22 +310,11 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     const saved = drafts[`${date}:${item.staff_principal_id}`];
     if (saved) return !item.id && saved.status === "late" ? { ...saved, status: "" } : saved;
     return {
-      status: item.status ?? (item.id ? "" : bulkStatus),
+      status: item.status ?? "",
       remarks: item.remarks ?? "",
       attempted: false,
     };
   };
-  useEffect(() => {
-    if (!bulkStatus || !bulkTargets.length) return;
-    setDrafts(current => {
-      const next = { ...current }; let changed = false;
-      for (const item of bulkTargets) {
-        const key = `${date}:${item.staff_principal_id}`;
-        if (!next[key]) { next[key] = { status: bulkStatus, remarks: item.remarks ?? "", attempted: false }; changed = true; }
-      }
-      return changed ? next : current;
-    });
-  }, [bulkStatus, date, daily.data?.data]);
   const changeDraft = (id: number, patch: Partial<Draft>, item: StaffAttendanceRecord) => {
     setDrafts(current => ({ ...current, [`${date}:${id}`]: { ...draftFor(item), ...patch } }));
   };
@@ -442,9 +425,13 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       <div className="staff-attendance-totals" aria-live="polite" aria-label="Attendance totals for current page">
         <span>Current page totals</span><span>Present <strong>{totals.present}</strong></span><span>Absent <strong>{totals.absent}</strong></span><span>Half day <strong>{totals.half_day}</strong></span><span>Leave <strong>{totals.leave}</strong></span>{totals.late > 0 && <span>Legacy late <strong>{totals.late}</strong></span>}<span>Not marked <strong>{totals.unmarked}</strong></span>
       </div>
-      <div className="staff-attendance-bulk staff-attendance-bulk-composer">
-        <div className="staff-attendance-bulk-status"><span>Select a status for all unmarked staff</span><div className="staff-attendance-status-controls"><div className="staff-attendance-status-options" role="group" aria-label="Bulk attendance status">{bulkStatuses.map(status => <button key={status.value} type="button" className="staff-attendance-status-choice" aria-label={`Bulk status ${status.label}`} title={status.label} aria-pressed={bulkStatus === status.value} disabled={!canMark || writePending} onClick={() => { setBulkStatus(status.value); setBulkAttempted(false); setDrafts(current => { const next={...current}; for(const item of bulkTargets){const key=`${date}:${item.staff_principal_id}`;next[key]={...(next[key]??{status:"",remarks:item.remarks??"",attempted:false}),status:status.value,attempted:false};} return next; }); }}><strong>{statusShort(status.value)}</strong></button>)}</div><button type="button" className="staff-attendance-reset" disabled={(!canMark && !canUpdate) || writePending || (!bulkStatus && !hasDateDrafts)} title="Discard all unsaved attendance selections for this date" onClick={() => { setBulkStatus(""); setBulkAttempted(false); setDrafts(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${date}:`)))); }}><RefreshCw size={13}/> Reset</button></div>{bulkAttempted && !bulkStatus && <small id="staff-attendance-bulk-status-error" className="staff-attendance-field-error">Choose a default status first.</small>}</div>
-        <div className="staff-attendance-bulk-submit"><strong>{bulkTargets.length} unmarked staff on this page</strong><button type="button" className="staff-attendance-save staff-attendance-batch-submit-button" aria-label={`Submit attendance for ${bulkTargets.length} staff`} disabled={!canMark || writePending || bulkTargets.length===0 || bulkTargets.some(item=>!draftFor(item).status)} onClick={()=>{if(bulkTargets.some(item=>!draftFor(item).status)){setBulkAttempted(true);return;}setBulkConfirmOpen(true);}}>{bulkMark.isPending?"Submitting…":"Submit"}</button></div>
+      <div className="staff-attendance-bulk staff-attendance-bulk-actions" aria-label="Bulk attendance actions">
+        <div className="staff-attendance-bulk-summary"><strong>{bulkTargets.length} unmarked staff on this page</strong><small>{records.length - bulkTargets.length} already marked staff will be skipped</small></div>
+        <div className="staff-attendance-bulk-buttons">
+          <button type="button" disabled={!canMark || writePending || bulkTargets.length === 0} onClick={() => { setBulkStatus("present"); setBulkConfirmOpen(true); }}>Mark All Present</button>
+          <button type="button" disabled={!canMark || writePending || bulkTargets.length === 0} onClick={() => { setBulkStatus("absent"); setBulkConfirmOpen(true); }}>Mark All Absent</button>
+          <button type="button" className="staff-attendance-reset" disabled={(!canMark && !canUpdate) || writePending || !hasDateDrafts} title="Discard unsaved attendance selections for this date" onClick={() => { setDrafts(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${date}:`)))); }}><RefreshCw size={13}/> Reset</button>
+        </div>
       </div>
       {past && !permissions.includes("staff.attendance.correct_past") && <p className="staff-attendance-note">Historical attendance is read-only. Past corrections require separate permission.</p>}
       {canReadHolidayContext && holidayContext.data?.data.length ? <div className="staff-attendance-calendar-note"><strong>School holiday:</strong> {schoolHolidayNames.join(", ")}. Attendance records are not changed automatically.</div> : null}
@@ -639,11 +626,11 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     <ConfirmDialog
       open={bulkConfirmOpen}
       title="Confirm bulk staff attendance"
-      description={<>{`This will submit `}<strong>{bulkTargets.length} unmarked employees</strong>{` on `}<strong>{date}</strong>{`: `}{bulkStatuses.map(status => { const count=bulkTargets.filter(item=>draftFor(item).status===status.value).length; return count ? <span key={status.value}><strong>{count} {status.label}</strong>{", "}</span> : null; })}{`Each employee receives their selected row status. All records are saved together or none are saved. If any employee already has a mark or fails validation, `}<strong>no records will be saved</strong>.</>}
-      confirmLabel={`Mark ${bulkTargets.length} staff`}
+      description={bulkStatus ? <>This will mark <strong>{bulkTargets.length} unmarked staff on this page</strong> as <strong>{bulkStatus === "present" ? "Present" : "Absent"}</strong> for <strong>{date}</strong>. <strong>{records.length - bulkTargets.length} already marked staff will be skipped.</strong> All eligible records will be saved together or none will be saved.</> : ""}
+      confirmLabel={bulkStatus ? `Mark ${bulkTargets.length} ${bulkStatus === "present" ? "Present" : "Absent"}` : "Confirm"}
       pending={bulkMark.isPending}
-      onConfirm={() => { if (!canRead || !canMark) { setBulkConfirmOpen(false); return; } if (attendanceWriteInFlight.current || bulkTargets.length === 0 || bulkTargets.some(item => !draftFor(item).status)) return; attendanceWriteInFlight.current = true; bulkMark.mutate({ attendance_date: date, entries: bulkTargets.map(item => ({ staff_principal_id:item.staff_principal_id, status:draftFor(item).status as BulkStatus, remarks:draftFor(item).remarks.trim()||undefined })) }); }}
-      onCancel={() => setBulkConfirmOpen(false)}
+      onConfirm={() => { if (!canRead || !canMark) { setBulkConfirmOpen(false); setBulkStatus(""); return; } if (attendanceWriteInFlight.current || !bulkStatus || bulkTargets.length === 0) return; attendanceWriteInFlight.current = true; bulkMark.mutate({ attendance_date: date, entries: bulkTargets.map(item => ({ staff_principal_id: item.staff_principal_id, status: bulkStatus, remarks: item.remarks?.trim() || undefined })) }); }}
+      onCancel={() => { setBulkConfirmOpen(false); setBulkStatus(""); }}
     />
     <ConfirmDialog
       open={pendingExceptionalDate !== null}

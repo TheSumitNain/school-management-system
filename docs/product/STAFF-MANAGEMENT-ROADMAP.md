@@ -1871,3 +1871,13 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Added PostgreSQL schema and inclusive-boundary integration assertions. **Pending local verification:** V81 migration on the test database, full backend tests + vet, frontend typecheck/build, Staff Management Playwright suite, and visual review. Do not apply V81 to the application database until the pre-migration backup is verified.
 - Employment end dates do not delete attendance/leave/audit history. Existing login enable/disable controls remain separate from the employment date; automatic scheduled login revocation on a future end date is not part of this batch.
 - `main` remains untouched; all changes are on `work`. Document upload remains deferred and excluded from scope.
+
+
+## 2026-12-01 — Daily Staff Attendance: simplified page-level bulk actions
+
+- Replaced the configurable mixed-status bulk composer with the two approved school-facing actions: **Mark All Present** and **Mark All Absent**. Individual P/A/HD/L marking and historical correction remain separate row-level workflows.
+- Bulk actions apply only to unmarked staff in the currently displayed server-paginated page (50 rows maximum). Search and status filters continue to run before pagination. Existing P/A/L/HD records are skipped and never overwritten.
+- Confirmation names the selected status, current page's eligible count, and already-marked skipped count. Backend atomic bulk endpoint remains the source of truth for rechecking eligibility, duplicates, tenant scope and all-or-nothing persistence.
+- Reset remains limited to unsaved local drafts; it never deletes saved attendance.
+- Added browser coverage for the two-action UI, skip counts, all-absent batch behavior and a 51-record fixture proving that page 1 submits exactly its 50 visible staff rather than page 2.
+- Work only; main untouched. Local typecheck/build and focused/full Staff Management Playwright verification pending.
