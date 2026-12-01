@@ -1,0 +1,261 @@
+# Staff Leave & Holiday Management — Product and Implementation Specification
+
+**Status:** Product decisions approved; Phase 1 delivery/verification remains open.  
+**Owner area:** Staff Management → Leave & Holidays  
+**Target branch:** `work` only. `main` must remain untouched.  
+**Last reviewed:** 2026-12-01  
+**Related contracts:** [Backend Leave & Holidays](../backend/STAFF-LEAVE-HOLIDAYS.md), [Leave/Attendance Synchronization](../backend/STAFF-LEAVE-ATTENDANCE-SYNCHRONIZATION.md), [Staff Management Roadmap](STAFF-MANAGEMENT-ROADMAP.md).
+
+This is the canonical product specification for the Staff Leave & Holidays page. Where older notes conflict with this specification, this specification supersedes them for product scope and the linked synchronization contract governs the technical leave/attendance source of truth. This document does not authorize a database migration or a persistent local database change.
+
+## 1. Product principles
+
+1. Leave Applications, Leave Calendar, School Holiday Calendar and Leave Reports belong to the separate **Staff Management → Leave & Holidays** workspace. Daily Attendance remains a separate operational workspace.
+2. Staff leave records and school holiday records are different concepts and must never be merged into one table or workflow.
+3. The school's configured **Academic Year (AY)** is the common time boundary for the Staff Leave Year and the School Holiday Calendar. Never silently substitute January–December.
+4. Date ranges are first-class. A one-day holiday is represented by the same range model with identical start and end dates.
+5. Attendance integration must be explicit, transactional and auditable. No silent overwrite, retroactive bulk rewrite or duplicate leave source of truth.
+6. Every read/write is tenant-scoped and permission-checked by the backend. UI permission checks are not security boundaries.
+7. No leave balance, accrual, carry-forward, payroll calculation or paid/unpaid salary decision is to be introduced in Phase 1.
+
+## 2. Academic Year policy — locked
+
+### 2.1 Single source of truth
+
+- Staff Leave Year = the school's configured Academic Year.
+- School Holiday Calendar = the same school's configured Academic Year.
+- Read AY start/end dates from the existing Academic Structure/School Settings source. Do not hard-code April–March; different schools may configure different dates.
+- Display the selected AY label and its exact date boundaries, for example **Academic Year 2027–28 · 01 Apr 2027 – 31 Mar 2028**.
+- The calendar must include dates across both calendar years. A December–January winter vacation is one continuous range if it falls within the selected AY.
+- A holiday range must be wholly contained in its selected AY: `AY.start_date <= holiday.start_date <= holiday.end_date <= AY.end_date`.
+- The user may view current and historical AY calendars. Do not silently move old holidays to the new AY when the school creates/activates a new AY.
+- A new AY starts with its own holiday records; copying a previous AY's calendar may be considered later, but must be an explicit copy/review action and never an automatic duplication.
+- If no AY exists or the selected AY boundaries are invalid, fail clearly and direct the authorized admin to Academic Year setup. Do not fall back to calendar year.
+
+### 2.2 Leave-year relationship
+
+- Phase 1 Leave Applications and history are date-based; the selected AY filter is available for review/reporting.
+- Phase 2 leave entitlement, balance ledger and carry-forward use the same AY boundaries.
+- On AY transition, preserve every prior leave request and ledger entry. Never reset or rewrite history.
+- Mid-year joining proration, entitlement eligibility and carry-forward rules remain future policy decisions. Do not invent them in Phase 1.
+
+## 3. Phase 1 scope — School Admin workspace
+
+### 3.1 Leave Applications
+
+**Purpose:** create and manage staff leave applications with a controlled approval workflow.
+
+Required capabilities:
+- Create a request for an active same-school employee.
+- Select from the fixed, centrally maintained leave catalogue only. School Admins cannot create, rename, deactivate or delete leave types.
+- Inclusive start/end dates; Full Day is the default. Half Day is allowed for exactly one date and requires First Half or Second Half.
+- Required reason; trim whitespace and reject empty content.
+- List, search and filter by staff, leave type, status, date range and Academic Year.
+- Statuses: Pending, Approved, Rejected, Cancelled.
+- Approve/reject pending requests; rejection requires a non-empty decision remark. Approval remark is optional.
+- Cancel pending requests. Cancellation of an approved multi-day request must use the separately reviewed whole-request reversal workflow; do not expose a partial-day cancel shortcut.
+- Show decision maker, decision timestamp and decision remarks where permitted.
+- Server pagination: default 50 rows; stable ordering and exact total. Search/filter must be applied before pagination.
+- No balance/quota display in Phase 1.
+
+Validation and state rules:
+- Start date cannot be after end date.
+- Half Day must cover one date only and have a valid half-day session; Full Day must not retain a half-day session.
+- Reject overlapping pending/approved requests for the same staff member. Concurrent submissions must be serialized so both cannot succeed.
+- Staff must be active for the requested leave period; employment start/end boundaries must be respected.
+- A leave type must be active for new requests. Retired types remain readable in historical requests but cannot be newly selected.
+- Only Pending can transition to Approved/Rejected/Cancelled. Repeated or racing transitions must fail safely; never silently rewrite a decision.
+- Every mutation and its audit event must commit or roll back together.
+
+### 3.2 Leave Calendar
+
+- Provide month view with previous/next navigation and an Academic Year selector/filter.
+- Show staff name, canonical leave type, inclusive date span/duration and status.
+- Pending, Approved, Rejected and Cancelled states must be visually distinguishable; cancelled/rejected items must not appear as active absence.
+- Multi-day leave spans must render across month boundaries without duplicating the underlying request.
+- Selecting an item opens the canonical request details, subject to read permission.
+- Calendar is a view of leave requests, not a second editable leave store.
+
+### 3.3 School Holiday Calendar
+
+**Purpose:** manage whole-school closure dates and vacation periods for the selected Academic Year.
+
+Required form:
+- Academic Year (selected context; not a free-text year).
+- Holiday / break name (required).
+- Category (required; controlled list).
+- From Date (required).
+- To Date (required; may equal From Date for a single-day event).
+- Description / internal note (optional).
+- Active state managed through Deactivate / Reactivate, not destructive deletion.
+
+Recommended initial categories:
+- National / Public Holiday
+- State / Regional Holiday
+- Religious / Festival Holiday
+- Summer Vacation
+- Winter Vacation
+- Autumn / Mid-term Break
+- School Closure / Special Holiday
+- Other
+
+Range behavior:
+- Use two date pickers (From Date and To Date) with clear labels; do not use a single free-text field.
+- Default To Date to From Date when creating a new one-day holiday, so one-day entries remain quick.
+- Permit long consecutive periods such as 30–40 day summer vacations and 15+ day winter vacations. Do not impose a short arbitrary maximum such as 7 or 14 days.
+- Both endpoints are inclusive. Display the range clearly (for example, 18 May–30 June) and show the inclusive day count as helper information.
+- Date range must remain fully inside the selected AY. A winter break may cross 31 December / 1 January when both dates are within that AY.
+- Reject malformed dates, missing endpoints, reversed ranges and dates outside the selected AY before attempting a write.
+- On edit, preserve the holiday's AY and existing active/inactive state unless the user explicitly changes an allowed field or chooses Reactivate.
+- The list/calendar must show the full range, not just the first date. Support month navigation while keeping the selected AY context.
+
+Category and overlap policy:
+- Do not create one record per vacation day. One named vacation range is one holiday record.
+- Prevent duplicate active entries with the same normalized name and identical range for the same school/AY.
+- Prevent accidental overlapping closure ranges of the same category by default; return a clear conflict that identifies the existing holiday. Do not silently merge records.
+- A distinct public/religious observance may fall inside a vacation range. It may be stored as a separate named observance; the calendar should display both labels while the operational closure calculation treats the date as closed only once.
+- If an overlap is allowed as a distinct observance, preserve both records and their categories. Do not count the overlapping date twice in any future working-day/closure summary.
+- Deactivation removes the entry from the active calendar/closure context but preserves its history and audit trail. Reactivation re-runs all date/range/overlap validations.
+- No automatic government holiday import or recurrence is assumed in Phase 1. Admins enter and verify the school's approved list.
+
+Calendar presentation:
+- Provide month grid and a readable list/table view for the selected AY.
+- Show name, category, From–To dates, inclusive duration and active state.
+- Make long vacations easy to identify without rendering dozens of separate daily entries.
+- On small screens, preserve all information with wrapping or a list layout; do not hide dates or category.
+- Export active and (for managers) inactive records as CSV, scoped to the selected AY.
+
+Attendance interaction:
+- Holiday records are school-wide calendar context, not staff leave applications.
+- Do not create synthetic Present/Absent/Leave attendance rows for holidays and do not silently rewrite historical attendance.
+- Daily Attendance must use the same AY/calendar source when determining holiday context and display a clear holiday indicator.
+- If a holiday is added/edited over dates that already contain saved attendance, surface the affected-date/record count and require an explicit confirmation or reject the change according to the reviewed backend rule. Never overwrite attendance silently.
+- Approved staff leave remains governed by the canonical leave-to-attendance projection contract in [STAFF-LEAVE-ATTENDANCE-SYNCHRONIZATION.md](../backend/STAFF-LEAVE-ATTENDANCE-SYNCHRONIZATION.md). Holiday handling must not detach, cancel or mutate approved leave projections.
+
+### 3.4 Leave Reports
+
+Phase 1 reports:
+- Staff-wise leave request summary.
+- Month-wise summary.
+- Leave-type-wise summary.
+- Status counts: Pending, Approved, Rejected, Cancelled.
+- Filters: Academic Year, date range, staff, leave type and status.
+- CSV export must include all filtered records, not only the visible 50-row page.
+- Report totals must use the same date/status definitions as the request list and calendar.
+- Do not label counts as paid/unpaid days or remaining balance. Payroll owns salary treatment in a future phase.
+
+## 4. Permissions and tenant isolation
+
+Use the existing dedicated permission keys; do not widen access to make navigation convenient.
+
+| Permission | Scope |
+|---|---|
+| `staff.leave.read` | Read leave catalogue, applications, calendar and reports |
+| `staff.leave.manage_requests` | Create/cancel requests allowed by state policy |
+| `staff.leave.decide` | Approve/reject pending requests |
+| `staff.holidays.read` | Read active school holiday calendar |
+| `staff.holidays.manage` | Create/edit/deactivate/reactivate and view inactive holidays |
+
+- The leave catalogue is system-owned. Legacy `staff.leave.manage_types` must not grant school users catalogue mutation capability.
+- Holiday managers may read the calendar needed for management even if their role has manage without a separate read grant, following the established route policy.
+- Every endpoint derives `school_id` from the authenticated actor. Reject cross-school staff, leave and holiday references.
+- Apply permissions at route, service and repository boundaries; preserve explicit DENY precedence and non-delegable policy.
+- Keep read-only navigation visible/understandable where the existing UX standard requires it, but remove mutation controls when manage permission is absent.
+
+## 5. Audit, concurrency and data safety
+
+- Every create, edit, decision, cancellation, deactivation and reactivation writes append-only audit history in the same database transaction.
+- Store actor and timestamps server-side. Never trust client-supplied school, actor, decision time or active state transitions.
+- Audit failure must roll back the corresponding business mutation.
+- Use date-only values interpreted in the school's Asia/Kolkata business timezone; avoid UTC timestamp conversion shifting a holiday to the prior/next date.
+- Use stable ordering for pagination and snapshot-consistent count/page reads.
+- Protect concurrent overlap checks and state transitions with appropriate transaction locks/constraints.
+- Deactivation is reversible; historical rows and audit events remain.
+- No hard delete for a holiday with operational/audit history.
+- No migration or persistent database change without the established backup/restore rehearsal and explicit approval.
+
+## 6. Phase roadmap
+
+### Phase 1 — current page completion
+- Leave Applications, approval/rejection/cancellation safety.
+- Leave Calendar and Academic Year filters.
+- Academic-Year-based School Holiday Calendar with single-day and long date-range entries.
+- Holiday categories, validation, overlap rules, deactivate/reactivate, CSV export.
+- Leave Reports and complete filtered CSV export.
+- Approved leave/Attendance integration and holiday context without silent attendance mutation.
+- 50-row page navigation, permissions, responsive layouts, audit rollback and backend/browser regression coverage.
+
+### Phase 2 — employee self-service and leave policy
+- Teacher/staff My Leave, own application history and request submission.
+- School-configurable entitlement policy only after product/legal policy review.
+- Leave balance ledger tied to School Academic Year.
+- Mid-year joining/proration policy, carry-forward rules and year-transition processing.
+- Notifications and approval delegation.
+- Preserve historical ledger snapshots; no retroactive recalculation on AY edits.
+
+### Phase 3 — advanced operations
+- Compensatory off and more advanced leave policy workflows.
+- Payroll/LWP integration only after a separate payroll contract.
+- Supporting document upload only after a secure storage service, private access and authenticated download authorization are selected.
+- Department/designation-specific or staff-group holiday assignment, half-day closures, timetable/substitution integration and trend analytics, each behind a separate reviewed scope.
+
+## 7. Explicit exclusions
+
+- No leave balances, accrual, carry-forward, encashment or entitlement proration in Phase 1.
+- No payroll, salary deduction, paid/unpaid decision or fee/payment gateway.
+- No paid SMS/OTP or notification provider dependency.
+- No supporting document upload in current Staff Management completion; the user explicitly deferred it until a service is purchased / go-live.
+- No automatic national/state holiday import, recurring rules or auto-copy from previous AY in Phase 1.
+- No per-class/department holiday scope in the initial whole-school calendar.
+- No destructive attendance rewrite when a holiday changes.
+
+## 8. Acceptance checklist
+
+### Academic Year
+- [ ] Current and historical AY can be selected.
+- [ ] Calendar and leave history display the selected AY label and exact boundaries.
+- [ ] December–January range works when contained in one AY.
+- [ ] No calendar-year fallback when AY is missing.
+- [ ] New AY creation does not move or erase historical records.
+
+### Holiday ranges
+- [ ] One-day holiday saves with From Date = To Date.
+- [ ] 30–40 day summer break saves as one range record.
+- [ ] 15+ day winter break saves as one range record.
+- [ ] Range is inclusive and displayed with both endpoints and day count.
+- [ ] Reversed, malformed, missing and out-of-AY dates are rejected.
+- [ ] Duplicate and conflicting same-category overlaps are handled clearly.
+- [ ] A distinct public/religious observance inside a vacation can be shown without double-counting closure days.
+- [ ] Edit, deactivate and reactivate preserve audit/history and rerun validation.
+- [ ] Calendar and CSV show the complete range and selected AY.
+
+### Leave and attendance
+- [ ] Fixed global leave catalogue is read-only to school users.
+- [ ] Full Day and one-day Half Day validation is correct.
+- [ ] Overlap and concurrent duplicate requests are rejected safely.
+- [ ] Approval writes canonical leave and Attendance projections atomically; rejection writes no projection.
+- [ ] Existing attendance is never silently overwritten.
+- [ ] Holiday changes do not create or rewrite attendance rows or mutate approved leave projections.
+- [ ] 50-row pagination and complete filtered CSV export work.
+
+### Security, quality and UX
+- [ ] Cross-school access is denied.
+- [ ] Each permission is tested independently, including read-only and manage-only users.
+- [ ] Audit failure rolls back every mutation.
+- [ ] Loading, empty, error, retry, no-change, duplicate-click and validation states are covered.
+- [ ] Desktop, tablet, Android and iOS widths preserve all data and controls.
+- [ ] Design-token check, TypeScript, production build, backend tests, PostgreSQL integration tests, go vet and relevant Playwright suites pass on the same checkpoint.
+- [ ] Authenticated manual acceptance is recorded before declaring the page complete.
+
+## 9. Research notes and source basis
+
+The following public documentation informed the workflow patterns. These are feature-pattern references, not a claim that every vendor's implementation has been independently audited.
+
+- **Delhi Directorate of Education, 2026–27 circular:** distinguishes the April–March academic year from January–December government holiday notifications and gives academic-session vacation date ranges. https://www.edudel.nic.in/upload/upload_2025_26/SchoolBranch_Mandatory220WorkingDaysinAcademicYear202627_dt_21012026_57.pdf
+- **Himachal Pradesh Secondary Education Code:** documents April–March academic year and extended school vacation periods for different school calendars. https://ddhehamirpur.in/wp-content/uploads/2021/08/The-Himachal-Pradesh-Secondary-Education-Code.pdf
+- **SchoolAura ERP — Manage Holidays:** selected academic-year holiday list, named holiday with start/end dates, edit and overlap guidance. https://erp.schoolaura.com/help-documents/academic-management/holiday
+- **e-Schooling — Holidays and Breaks:** single-day and multi-day breaks use start/end dates; optional partial-day closure and explicit copy-from-previous-year workflow. https://help.e-schooling.com/en/support/solutions/articles/202000098031-holidays-and-breaks
+- **MySchool — Holiday Management:** date-range event creation and school-specific scope. https://support.msm.io/hc/en-us/articles/360003561034-Core-Holiday-Management
+- **Stunov — Holiday List:** holiday list scoped to the active session year. https://docs.stunov.com/docs/holiday-list/
+
+**Design conclusion:** keep the School Academic Year as the source of truth, use one inclusive date-range model for one-day and multi-day holidays, preserve school-specific calendars and historical records, and keep attendance/leave effects transactional and explicit.
