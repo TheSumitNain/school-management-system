@@ -66,9 +66,11 @@ All tables carry `school_id`; every staff/leave-type relationship uses a composi
 
 ### 2.3 `school_holidays`
 
-- `id`, `school_id`, `holiday_date`, `name`, optional `description`, `is_active`, `created_by`, timestamps.
-- Date-only in Asia/Kolkata. Multiple named observances may share a date; prevent duplicate normalized names for the same school/date.
-- No automatic national/state holiday import or assumed recurring holiday rules.
+- `id`, `school_id`, `academic_year_id`, legacy-compatible `holiday_date` (equal to `start_date`), inclusive `start_date` / `end_date`, `name`, controlled `category`, optional `description`, `is_active`, audit actor fields and timestamps.
+- Date-only in Asia/Kolkata. The selected school's configured Academic Year is authoritative; a holiday range must be fully contained within that exact AY.
+- Categories are broad: `national_public`, `state_regional`, `religious_festival`, `vacation_break`, `school_closure_special`, `other`. Specific names such as Summer Vacation, Winter Vacation, Autumn Break or simply Vacation belong in `name`, not in separate category keys.
+- V84 adds the category column and CHECK constraint. Existing rows receive `other`; rollback refuses once a non-`other` category is stored.
+- Multiple named observances may share dates where the overlap policy permits them. No automatic national/state holiday import or assumed recurring holiday rules.
 
 ## 3. Invariants and transactional behavior
 
