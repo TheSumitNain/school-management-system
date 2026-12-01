@@ -502,7 +502,7 @@ test("student admission, profile navigation and parent details render without br
   await expect(page.getByRole("heading", { name: "Students", exact: true })).toBeVisible({ timeout: 15_000 });
   const studentDirectoryTab = page.getByRole("button", { name: "Student directory" });
   await expect(studentDirectoryTab).toBeVisible({ timeout: 15_000 });
-  await expect(studentDirectoryTab).toHaveAttribute("aria-current", "page");
+  await expect(studentDirectoryTab).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Filter students by academic year" })).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => studentDirectoryQueries.at(-1), { timeout: 15_000 }).toBe(String(academicYear.id));
   const directoryYearFilter = page.getByRole("button", { name: "Filter students by academic year" });
@@ -2232,7 +2232,7 @@ test("student promotion validates required fields and preserves prior enrollment
   await expect(destinationSection).toHaveAttribute("aria-describedby", "promotion-section-error");
   await expect(dialog.locator('#promotion-section-error[role="alert"]')).toBeVisible();
   await destinationSection.click();
-  await dialog.getByRole("option", { name: "Class 2 · B" }).click();
+  await page.getByRole("option", { name: "Class 2 · B" }).click();
   await promoteButton.evaluate(button => {
     const form = (button as HTMLButtonElement).form;
     if (!form) throw new Error("Promotion submit button is not associated with its form.");
@@ -2735,10 +2735,10 @@ test("staff can create a guardian contact and link it to a student with relation
 
   const linkRelationshipSelect = familyDialog.locator("form.student-family-link-form").getByRole("button", { name: "Relationship to student", exact: true });
   await linkRelationshipSelect.click();
-  const linkRelationshipOptions = familyDialog.getByRole("listbox", { name: "Relationship to student" }).getByRole("option");
+  const linkRelationshipOptions = page.getByRole("listbox", { name: "Relationship to student" }).getByRole("option");
   await expect(linkRelationshipOptions).toHaveCount(8);
-  await expect(familyDialog.getByRole("option", { name: "Other", exact: true })).toHaveCount(0);
-  await familyDialog.getByRole("option", { name: "Mother", exact: true }).click();
+  await expect(page.getByRole("option", { name: "Other", exact: true })).toHaveCount(0);
+  await page.getByRole("option", { name: "Mother", exact: true }).click();
   await expect(page.getByText("First person the school should contact for routine communication.", { exact: false })).toBeVisible();
   await expect(page.getByText("Person the school may contact if the student is ill, injured, or there is an urgent situation.", { exact: false })).toBeVisible();
   const linkPrimaryRole = familyDialog.getByRole("checkbox", { name: /Primary contact/ });
@@ -2767,7 +2767,7 @@ test("staff can create a guardian contact and link it to a student with relation
   await page.getByRole("button", { name: "Link guardian", exact: true }).click();
   await expect.poll(() => guardianLinks.length).toBe(2);
   await linkRelationshipSelect.click();
-  await expect(familyDialog.getByRole("option", { name: "Mother (already linked)", exact: true })).toBeDisabled();
+  await expect(page.getByRole("option", { name: "Mother (already linked)", exact: true })).toBeDisabled();
   await page.keyboard.press("Escape");
   expect(guardianLinks.find(link => Number(link.student_id) === 93)).toMatchObject({
     guardian_id: 45, relationship_type: "Mother",
@@ -3682,7 +3682,7 @@ test("student directory pagination resets when search, status or academic-year f
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator(".student-tabs")).toBeVisible();
     await expect(page.getByRole("button", { name: "Student directory", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Enrollments", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enrollments", exact: true })).toHaveCount(0); // This fixture intentionally lacks students.read_basic.
     await expect.poll(() => page.evaluate(() =>
       document.documentElement.scrollWidth <= window.innerWidth
     ), { message: `Student directory must not overflow the page at ${width}px` }).toBe(true);
