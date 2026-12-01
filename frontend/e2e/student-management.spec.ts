@@ -1173,7 +1173,7 @@ test("student admission, profile navigation and parent details render without br
   const relationshipForm = page.locator(".student-family-create-form").filter({ has: page.getByRole("heading", { name: "Edit relationship for this student" }) });
   const relationshipSelect = relationshipForm.getByRole("button", { name: "Relationship to student", exact: true });
   await relationshipSelect.click();
-  const editRelationshipList = relationshipForm.getByRole("listbox", { name: "Relationship to student" });
+  const editRelationshipList = page.getByRole("listbox", { name: "Relationship to student" });
   await expect(editRelationshipList).toBeVisible();
   await expect(editRelationshipList.getByRole("option", { name: "Father (already linked)", exact: true })).toBeDisabled();
   await expect(editRelationshipList.getByRole("option", { name: "Father (already linked)", exact: true })).toHaveAttribute("aria-selected", "true");
@@ -1181,9 +1181,9 @@ test("student admission, profile navigation and parent details render without br
   await expect(page.getByRole("dialog", { name: /Parents & Siblings/i })).toBeVisible();
   await expect(relationshipSelect).toHaveAttribute("aria-expanded", "false");
   await relationshipSelect.click();
-  const editRelationshipOptions = relationshipForm.getByRole("listbox", { name: "Relationship to student" }).getByRole("option");
+  const editRelationshipOptions = page.getByRole("listbox", { name: "Relationship to student" }).getByRole("option");
   await expect(editRelationshipOptions).toHaveCount(8);
-  await expect(relationshipForm.getByRole("option", { name: "Other", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: "Other", exact: true })).toHaveCount(0);
   const saveRelationship = relationshipForm.getByRole("button", { name: "Save relationship" });
   await expect(saveRelationship).toBeDisabled();
   await saveRelationship.evaluate(button => {
