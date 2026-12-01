@@ -4305,10 +4305,10 @@ test("staff leave request field errors clear as each required field is corrected
   const dayAfterTomorrow = schoolDateOffset(2);
   await page.getByLabel("Leave start date").click();
   await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave start date" }), tomorrow);
-  await expect(page.getByText("Select a start date.")).toHaveCount(0);
+  await expect(page.getByText("Select the start date.")).toHaveCount(0);
   await page.getByLabel("Leave end date").click();
   await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave end date" }), tomorrow);
-  await expect(page.getByText("Select an end date.")).toHaveCount(0);
+  await expect(page.getByText("Select the end date.")).toHaveCount(0);
 
   await page.getByLabel("Leave start date").click();
   await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave start date" }), dayAfterTomorrow);
@@ -4679,8 +4679,8 @@ test("holiday save errors clear when the holiday details are corrected", async (
   await page.getByRole("button", { name: "Add holiday", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add school holiday" });
   await dialog.getByRole("button", { name: "Save holiday" }).click();
-  await expect(page.getByText("Select a start date.")).toBeVisible();
-  await expect(page.getByText("Select an end date.")).toBeVisible();
+  await expect(page.getByText("Select the start date.")).toBeVisible();
+  await expect(page.getByText("Select the end date.")).toBeVisible();
   await expect(page.getByText("Select a holiday category.")).toBeVisible();
   await expect(page.getByText("Enter a holiday name (at least 2 characters).")).toBeVisible();
   await expect(page.getByLabel("Holiday start date")).toHaveAttribute("aria-invalid", "true");
@@ -4690,8 +4690,8 @@ test("holiday save errors clear when the holiday details are corrected", async (
 
   await chooseDatePickerValue(page, "Holiday start date", schoolDateOffset(1).toISOString().slice(0, 10));
   await chooseDatePickerValue(page, "Holiday end date", schoolDateOffset(1).toISOString().slice(0, 10));
-  await expect(page.getByText("Select a start date.")).toHaveCount(0);
-  await expect(page.getByText("Select an end date.")).toHaveCount(0);
+  await expect(page.getByText("Select the start date.")).toHaveCount(0);
+  await expect(page.getByText("Select the end date.")).toHaveCount(0);
   await page.getByLabel("Holiday category").click();
   await page.getByRole("option", { name: "School Closure / Special Holiday" }).click();
   await expect(page.getByText("Select a holiday category.")).toHaveCount(0);
