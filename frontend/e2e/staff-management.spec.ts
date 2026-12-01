@@ -4280,8 +4280,8 @@ test("staff leave request field errors clear as each required field is corrected
   await page.getByRole("button", { name: "Submit leave request" }).click();
   await expect(page.getByText("Select one employee.")).toBeVisible();
   await expect(page.getByText("Select a leave type.")).toBeVisible();
-  await expect(page.getByText("Select a start date.")).toBeVisible();
-  await expect(page.getByText("Select an end date.")).toBeVisible();
+  await expect(page.getByText("Select the start date.")).toBeVisible();
+  await expect(page.getByText("Select the end date.")).toBeVisible();
   await expect(page.getByText("Enter the reason for leave.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Staff member", exact: true })).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("button", { name: "Staff member", exact: true })).toHaveAttribute("aria-describedby", "leave-staff-error");
