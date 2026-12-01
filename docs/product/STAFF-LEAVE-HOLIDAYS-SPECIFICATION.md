@@ -103,6 +103,7 @@ Range behavior:
 - Use two date pickers (From Date and To Date) with clear labels; do not use a single free-text field.
 - Default To Date to From Date when creating a new one-day holiday, so one-day entries remain quick.
 - Permit long consecutive periods such as 30–40 day summer vacations and 15+ day winter vacations. Do not impose a short arbitrary maximum such as 7 or 14 days.
+- Do not impose a fixed 366-day (or other calendar-year-derived) maximum either. The selected AY's configured boundaries are the governing range limit; the date type/database's representable range is the only technical limit. A long holiday must still be wholly contained within the selected AY.
 - Both endpoints are inclusive. Display the range clearly (for example, 18 May–30 June) and show the inclusive day count as helper information.
 - Date range must remain fully inside the selected AY's configured start/end dates. A vacation may cross any month/year boundary when both endpoints remain within that AY.
 - Reject malformed dates, missing endpoints, reversed ranges and dates outside the selected AY before attempting a write.
