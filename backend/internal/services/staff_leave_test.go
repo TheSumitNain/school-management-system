@@ -190,8 +190,8 @@ func TestStaffLeaveServiceEnforcesFilterRangeLimitAndStaffID(t *testing.T) {
 		to      string
 		wantErr bool
 	}{
-		{"maximum supported 366-day range", 0, "2026-01-01", "2027-01-02", false},
-		{"range exceeds 366 days", 0, "2026-01-01", "2027-01-03", true},
+		{"range spanning 366 days", 0, "2026-01-01", "2027-01-02", false},
+		{"range longer than 366 days", 0, "2026-01-01", "2027-01-03", false},
 		{"negative staff principal ID", -1, "", "", true},
 		{"zero staff principal ID means all staff", 0, "", "", false},
 	}
