@@ -335,3 +335,13 @@ The canonical product requirement is that a holiday range is constrained by the 
 - Regression coverage updated for service date-range validation and repository integration coverage rejects a holiday outside the selected Academic Year.
 - This batch does not yet persist the Academic Year foreign key on each holiday record and does not implement multi-day holiday ranges or categories. Those remain separate Holiday Calendar work.
 - Automated CI and local PostgreSQL integration tests have not yet been run for this batch.
+
+## Implementation batch — persisted Academic Year identity and inclusive holiday ranges
+
+- Added migration V83 with nullable `school_holidays.academic_year_id`, `start_date`, and `end_date`. Existing single-date rows are converted to equal start/end dates. Academic Year is backfilled only where exactly one configured year for that school contains the legacy holiday date; ambiguous/unmatched legacy rows remain preserved with a null AY link for explicit future reconciliation.
+- New/updated holiday saves require a school-owned Academic Year, validate both inclusive endpoints against its saved boundaries, and persist the AY identity and complete date range in the same transaction as the audit event.
+- The legacy `holiday_date` field remains synchronized to `start_date` for API/backward compatibility and existing uniqueness behavior.
+- Holiday list reads now require the selected Academic Year ID and query only rows linked to that exact AY whose date ranges overlap the requested calendar window. This prevents holidays from leaking between overlapping Academic Year records.
+- Frontend supports separate Start Date and End Date pickers, with selected-AY min/max bounds, end-not-before-start validation, editing and deactivation/reactivation preserving both endpoints. One-day entries remain valid when both dates are equal.
+- Added PostgreSQL integration coverage for a 37-day summer vacation, date-window overlap visibility, no visibility after the end date, and rejection when a range crosses the selected AY end.
+- V83 has been added to migration files only. It has **not** been applied to any local database. Local tests and CI remain pending; do not claim this page complete yet.
