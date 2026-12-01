@@ -39,7 +39,8 @@ function csvCell(value: string | number | null | undefined) {
 }
 
 function downloadCSV(filename: string, rows: Array<Array<string | number | null | undefined>>) {
-  const csv = rows.map(row => row.map(csvCell).join(",")).join("\r\n");
+  const csv = rows.map(row => row.map(csvCell).join(",")).join("\r
+");
   const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -130,7 +131,11 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   });
   const holidayContext = useQuery({
     queryKey: ["school-holiday-context", date],
-    queryFn: async ({ signal }) => {\n      const years = (await getHolidayAcademicYears(signal)).data ?? [];\n      const year = years.find(item => date >= item.starts_on && date <= item.ends_on);\n      return year ? getSchoolHolidays(year.id, date, date, signal) : { data: [] };\n    },
+    queryFn: async ({ signal }) => {
+      const years = (await getHolidayAcademicYears(signal)).data ?? [];
+      const year = years.find(item => date >= item.starts_on && date <= item.ends_on);
+      return year ? getSchoolHolidays(year.id, date, date, signal) : { data: [] };
+    },
     enabled: canRead && canReadHolidayContext && view === "daily",
     staleTime: 30_000,
   });
@@ -171,7 +176,12 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   });
   const monthHolidays = useQuery({
     queryKey: ["school-holiday-report", month],
-    queryFn: async ({ signal }) => {\n      const years = (await getHolidayAcademicYears(signal)).data ?? [];\n      const overlappingYears = years.filter(item => item.starts_on <= monthEnd && item.ends_on >= monthStart);\n      const results = await Promise.all(overlappingYears.map(item => getSchoolHolidays(item.id, monthStart, monthEnd, signal)));\n      return { data: results.flatMap(result => result.data ?? []) };\n    },
+    queryFn: async ({ signal }) => {
+      const years = (await getHolidayAcademicYears(signal)).data ?? [];
+      const overlappingYears = years.filter(item => item.starts_on <= monthEnd && item.ends_on >= monthStart);
+      const results = await Promise.all(overlappingYears.map(item => getSchoolHolidays(item.id, monthStart, monthEnd, signal)));
+      return { data: results.flatMap(result => result.data ?? []) };
+    },
     enabled: canRead && canReadHolidayContext && view === "monthly" && validMonth,
     staleTime: 30_000,
   });
@@ -387,7 +397,11 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       try {
         const holidayResult = await queryClient.fetchQuery({
           queryKey: ["school-holiday-context", nextDate],
-          queryFn: async ({ signal }) => {\n            const years = (await getHolidayAcademicYears(signal)).data ?? [];\n            const year = years.find(item => nextDate >= item.starts_on && nextDate <= item.ends_on);\n            return year ? getSchoolHolidays(year.id, nextDate, nextDate, signal) : { data: [] };\n          },
+          queryFn: async ({ signal }) => {
+            const years = (await getHolidayAcademicYears(signal)).data ?? [];
+            const year = years.find(item => nextDate >= item.starts_on && nextDate <= item.ends_on);
+            return year ? getSchoolHolidays(year.id, nextDate, nextDate, signal) : { data: [] };
+          },
           staleTime: 30_000,
         });
         holidayName = holidayResult.data?.[0]?.name ?? "";
