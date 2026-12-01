@@ -178,6 +178,14 @@ func (s *StaffLeaveService) SaveHoliday(ctx context.Context, actor, school, id i
 	if _, err := parseStaffManagementDate(item.EndDate); err != nil { return nil, ErrInvalidStaffLeave }
 	if item.EndDate < item.StartDate { return nil, ErrInvalidStaffLeave }
 	item.HolidayDate = item.StartDate
+	if item.Category == "" {
+		item.Category = "other"
+	}
+	switch item.Category {
+	case "national_public", "state_regional", "religious_festival", "summer_vacation", "winter_vacation", "autumn_midterm_break", "school_closure_special", "other":
+	default:
+		return nil, ErrInvalidStaffLeave
+	}
 	item.Name = strings.TrimSpace(item.Name)
 	if len([]rune(item.Name)) < 2 || len([]rune(item.Name)) > 160 {
 		return nil, ErrInvalidStaffLeave
