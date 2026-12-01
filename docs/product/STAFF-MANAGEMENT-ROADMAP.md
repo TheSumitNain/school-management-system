@@ -1988,3 +1988,10 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Phase 2 remains employee self-service, AY-based entitlement/balance ledger, mid-year joining policy, carry-forward, notifications and delegation. No balance/carry-forward is added to Phase 1.
 - Supporting document upload remains explicitly deferred until secure storage is purchased/selected and go-live; it is excluded from current completion percentage. Payroll remains out of scope.
 - **Implementation status:** documentation only. Existing single-date holiday implementation is not yet claimed to satisfy the new date-range requirement. Inspect schema, API, UI and tests before implementation; no migration or persistent DB change was made. Continue one page at a time on `work`; `main` untouched.
+
+### Correction — Academic Year has no fixed calendar convention (2026-12-01)
+
+- School Admin controls the Academic Year name, start date and end date in the existing Academic Year setup. Valid duration and month boundaries are school-configurable; the product must not assume April–March, January–December or exactly 12 months.
+- Staff Leave Year and School Holiday Calendar use the selected Academic Year record and its exact stored boundaries. No year-label parsing or calendar-year fallback.
+- Holiday ranges are inclusive and must be fully contained within that AY. One-day holidays use the same start/end date; long summer/winter vacations remain one range record. Crossing calendar boundaries is valid when contained in the selected AY.
+- This correction supersedes any roadmap example or regional research reference that might imply April–March as a product default. See the canonical specification §2 and §10.
