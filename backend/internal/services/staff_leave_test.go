@@ -115,7 +115,7 @@ func TestStaffLeaveServiceValidatesHolidayInput(t *testing.T) {
 	repo := &staffLeaveRepositoryStub{}
 	service := NewStaffLeaveService(repo)
 	description := "  School annual day  "
-	item := repository.SchoolHoliday{HolidayDate: "2026-11-22", Name: "  Annual Day  ", Description: &description}
+	item := repository.SchoolHoliday{AcademicYearID: 1, HolidayDate: "2026-11-22", Name: "  Annual Day  ", Description: &description}
 
 	_, err := service.SaveHoliday(context.Background(), 1, 1, 0, item)
 	if err != nil {
