@@ -1951,3 +1951,11 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - After acquiring the timeline lock, approval now locks the pending leave request and verifies that its staff principal still matches the initially observed principal before proceeding.
 - This prevents applying an approval under a stale staff timeline lock if request ownership were ever changed concurrently.
 - No local tests have been run; latest CI verification is pending.
+
+
+### Follow-up — normal attendance correction lock order and end-date regression (2026-12-01)
+
+- The standard P/A/L/HD attendance correction path now reads the attendance identity, takes the per-school/staff timeline advisory lock, then locks and rechecks the attendance row before validating the employment period and changing the record.
+- This brings normal corrections into the same timeline-before-row lock order as linked leave corrections and leave approval.
+- Added a PostgreSQL integration regression that creates a legacy attendance row after the employee's end date and asserts that the normal correction endpoint rejects it with the employment-end-date error.
+- Local tests remain deferred; CI for the latest code commit is pending.
