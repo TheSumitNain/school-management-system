@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"school-management-system/internal/models"
 	"school-management-system/internal/repository"
@@ -391,7 +392,7 @@ func TestStaffHandlerUpdateProfileParsesAndPassesCompleteProfile(t *testing.T) {
 	}, NewStaffHandler(service).Update)
 
 	req := httptest.NewRequest(http.MethodPatch, "/school/staff/27", strings.NewReader(
-		`{"username":"teacher.one","employee_code":"EMP-001","full_name":"Teacher One","designation":"Class Teacher","mobile_number":"9876543210","staff_type":"teaching","email":"teacher@example.com","joining_date":"2026-04-01","employment_status":"inactive"}`))
+		`{"username":"teacher.one","employee_code":"EMP-001","full_name":"Teacher One","designation":"Class Teacher","mobile_number":"9876543210","staff_type":"teaching","email":"teacher@example.com","joining_date":"2026-04-01","employment_end_date":"2026-04-15","employment_end_reason":"relieved","employment_status":"inactive"}`))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
@@ -399,6 +400,10 @@ func TestStaffHandlerUpdateProfileParsesAndPassesCompleteProfile(t *testing.T) {
 	if rec.Code != http.StatusOK || service.profileCalls != 1 ||
 		service.actorID != 31 || service.schoolID != 8 || service.profileTargetID != 27 {
 		t.Fatalf("profile update status=%d calls=%d service=%+v body=%s", rec.Code, service.profileCalls, service, rec.Body.String())
+	}
+	if service.profile.EmploymentEndDate == nil || service.profile.EmploymentEndDate.Format("2006-01-02") != "2026-04-15" ||
+		service.profile.EmploymentEndReason != "relieved" {
+		t.Fatalf("employment end payload was not parsed intact: date=%v reason=%q", service.profile.EmploymentEndDate, service.profile.EmploymentEndReason)
 	}
 	if service.profile.EmployeeCode != "EMP-001" || service.profile.FullName != "Teacher One" ||
 		service.profile.Designation != "Class Teacher" || service.profile.StaffType != "teaching" || service.profile.MobileNumber != "9876543210" ||
@@ -456,6 +461,34 @@ func TestStaffHandlerUpdateProfileRejectsMalformedJoiningDateBeforeService(t *te
 	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadRequest || service.profileCalls != 0 {
 		t.Fatalf("malformed joining date status=%d service calls=%d body=%s", rec.Code, service.profileCalls, rec.Body.String())
+	}
+}
+
+func TestStaffHandlerUpdateProfileRejectsInvalidEmploymentEndDetailsBeforeService(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cases := []struct { name, body string }{
+		{name: "malformed end date", body: `{"employee_code":"EMP-001","full_name":"Teacher One","designation":"Class Teacher","mobile_number":"9876543210","staff_type":"teaching","joining_date":"2026-04-01","employment_end_date":"2026-02-30","employment_end_reason":"relieved","employment_status":"active"}`},
+		{name: "missing exit reason", body: `{"employee_code":"EMP-001","full_name":"Teacher One","designation":"Class Teacher","mobile_number":"9876543210","staff_type":"teaching","joining_date":"2026-04-01","employment_end_date":"2026-04-15","employment_status":"active"}`},
+		{name: "unsupported exit reason", body: `{"employee_code":"EMP-001","full_name":"Teacher One","designation":"Class Teacher","mobile_number":"9876543210","staff_type":"teaching","joining_date":"2026-04-01","employment_end_date":"2026-04-15","employment_end_reason":"resigned","employment_status":"active"}`},
+		{name: "end date before joining", body: `{"employee_code":"EMP-001","full_name":"Teacher One","designation":"Class Teacher","mobile_number":"9876543210","staff_type":"teaching","joining_date":"2026-04-01","employment_end_date":"2026-03-31","employment_end_reason":"relieved","employment_status":"active"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &fakeStaffAccountService{user: &models.User{}}
+			router := gin.New()
+			router.PATCH("/school/staff/:principalID", func(c *gin.Context) {
+				c.Set("auth_principal_id", int64(31))
+				c.Set("auth_school_id", int64(8))
+				c.Next()
+			}, NewStaffHandler(service).Update)
+			req := httptest.NewRequest(http.MethodPatch, "/school/staff/27", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusBadRequest || service.profileCalls != 0 {
+				t.Fatalf("invalid employment end details status=%d service calls=%d body=%s", rec.Code, service.profileCalls, rec.Body.String())
+			}
+		})
 	}
 }
 

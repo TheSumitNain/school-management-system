@@ -786,3 +786,40 @@ func TestStaffLeaveRequestSerializesWithEmploymentInactivationPostgresIntegratio
     if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM staff_leave_requests WHERE school_id=$1 AND staff_principal_id=$2 AND start_date=$3::date`, f.schoolID, f.staffPrincipalID, day).Scan(&requests); err != nil { t.Fatalf("count leave requests after inactivation: %v", err) }
     if requests != 0 { t.Fatalf("leave requests for inactive employee=%d; want 0", requests) }
 }
+
+func TestStaffLeaveRequestRejectsDatesAfterEmploymentEndDatePostgresIntegration(t *testing.T) {
+	f := newStaffLeaveIntegrationFixture(t)
+	finalWorkingDate := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+	if _, err := f.pool.Exec(f.ctx, `
+		UPDATE staff_profiles
+		   SET employment_end_date=$3::date, employment_end_reason='terminated'
+		 WHERE school_id=$1 AND principal_id=$2
+	`, f.schoolID, f.staffPrincipalID, finalWorkingDate.Format("2006-01-02")); err != nil {
+		t.Fatalf("set employee final working date: %v", err)
+	}
+	afterFinalDate := finalWorkingDate.AddDate(0, 0, 1).Format("2006-01-02")
+	cases := []struct { name, start, end string }{
+		{name: "request starts after final working date", start: afterFinalDate, end: afterFinalDate},
+		{name: "request range extends beyond final working date", start: finalWorkingDate.Format("2006-01-02"), end: afterFinalDate},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := f.repo.CreateRequest(f.ctx, f.adminPrincipalID, f.schoolID, StaffLeaveRequest{
+				StaffPrincipalID: f.staffPrincipalID, LeaveTypeID: f.leaveTypeID,
+				StartDate: tc.start, EndDate: tc.end, DurationType: "full_day", Reason: "Employment end boundary test",
+			})
+			if !errors.Is(err, ErrStaffAttendanceAfterEmploymentEndDate) {
+				t.Fatalf("CreateRequest error=%v; want ErrStaffAttendanceAfterEmploymentEndDate", err)
+			}
+		})
+	}
+	var requests int
+	if err := f.pool.QueryRow(f.ctx, `
+		SELECT COUNT(*) FROM staff_leave_requests
+		 WHERE school_id=$1 AND staff_principal_id=$2
+		   AND start_date >= $3::date
+	`, f.schoolID, f.staffPrincipalID, finalWorkingDate.Format("2006-01-02")).Scan(&requests); err != nil {
+		t.Fatalf("count leave requests after rejected employment-end writes: %v", err)
+	}
+	if requests != 0 { t.Fatalf("leave requests after rejected employment-end writes=%d; want 0", requests) }
+}

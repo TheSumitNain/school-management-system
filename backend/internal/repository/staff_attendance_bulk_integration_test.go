@@ -45,6 +45,34 @@ func newStaffAttendanceIntegrationFixture(t *testing.T) *staffAttendanceIntegrat
 	return f
 }
 
+func TestStaffAttendanceRejectsDatesAfterEmploymentEndDatePostgresIntegration(t *testing.T) {
+	f := newStaffAttendanceIntegrationFixture(t)
+	today, err := time.Parse("2006-01-02", schooltime.TodayDate())
+	if err != nil { t.Fatalf("parse school date: %v", err) }
+	finalWorkingDate := today.AddDate(0, 0, -1)
+	if _, err := f.pool.Exec(f.ctx, `
+		UPDATE staff_profiles
+		   SET employment_end_date=$3::date, employment_end_reason='relieved'
+		 WHERE school_id=$1 AND principal_id=$2
+	`, f.schoolID, f.staffIDs[0], finalWorkingDate.Format("2006-01-02")); err != nil {
+		t.Fatalf("set inclusive final working date: %v", err)
+	}
+	if _, err := f.repo.Mark(f.ctx, f.actorID, f.schoolID, f.staffIDs[0], today, "present", nil); !errors.Is(err, ErrStaffAttendanceAfterEmploymentEndDate) {
+		t.Fatalf("individual attendance after employment end error=%v; want ErrStaffAttendanceAfterEmploymentEndDate", err)
+	}
+	if created, err := f.repo.MarkBulk(f.ctx, f.actorID, f.schoolID, f.staffIDs, today, "present", nil); !errors.Is(err, ErrStaffAttendanceAfterEmploymentEndDate) || created != 0 {
+		t.Fatalf("bulk attendance after employment end created=%d error=%v; want zero and ErrStaffAttendanceAfterEmploymentEndDate", created, err)
+	}
+	var records int
+	if err := f.pool.QueryRow(f.ctx, `
+		SELECT COUNT(*) FROM staff_attendance_records
+		 WHERE school_id=$1 AND attendance_date=$2::date
+	`, f.schoolID, schooltime.TodayDate()).Scan(&records); err != nil {
+		t.Fatalf("count attendance after rejected employment-end writes: %v", err)
+	}
+	if records != 0 { t.Fatalf("attendance rows after rejected employment-end writes=%d; want 0", records) }
+}
+
 func TestStaffAttendanceBulkMarkIsAtomicAndAuditedPostgresIntegration(t *testing.T) {
 	f := newStaffAttendanceIntegrationFixture(t)
 	day, err := time.Parse("2006-01-02", schooltime.TodayDate())
