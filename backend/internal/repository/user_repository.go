@@ -25,6 +25,7 @@ var (
 	ErrStaffProfileIncomplete = errors.New("staff employee profile is incomplete")
 	ErrStaffProfileHasActiveAssignments = errors.New("staff profile has active teaching assignments")
 	ErrStaffProfileHasActiveSubstitutions = errors.New("staff profile has active substitutions")
+	ErrStaffProfileHasConflictingLeaveRequests = errors.New("staff profile has pending or approved leave outside the employment period")
 	ErrStaffTeacherRoleMustBeRevoked = errors.New("remove the Teacher role before changing this employee from Teaching to another staff type")
 )
 
@@ -470,6 +471,15 @@ func (r *UserRepository) UpdateStaffProfile(ctx context.Context, actorPrincipalI
         return nil, fmt.Errorf("lock target staff profile update: %w", err)
     }
 
+    // Serialize employment-period changes with leave creation for this employee.
+    // Leave creation takes this same lock before reading the staff profile.
+    if _, err := tx.Exec(ctx,
+        `SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`,
+        schoolID, targetPrincipalID,
+    ); err != nil {
+        return nil, fmt.Errorf("lock staff leave timeline for profile update: %w", err)
+    }
+
     var targetUserID int64
     err = tx.QueryRow(ctx, `
         SELECT target.id
@@ -516,6 +526,28 @@ func (r *UserRepository) UpdateStaffProfile(ctx context.Context, actorPrincipalI
     `, targetPrincipalID, schoolID, actorPrincipalID).Scan(&targetUserID)
     if errors.Is(err, pgx.ErrNoRows) { return nil, ErrUserNotFound }
     if err != nil { return nil, fmt.Errorf("authorize staff profile update: %w", err) }
+
+    // Do not shorten or move the employment period across existing pending or
+    // approved leave. The administrator must resolve those requests explicitly.
+    var conflictingLeave bool
+    if err := tx.QueryRow(ctx, `
+        SELECT EXISTS (
+            SELECT 1
+              FROM staff_leave_requests
+             WHERE school_id = $1
+               AND staff_principal_id = $2
+               AND status IN ('pending', 'approved')
+               AND (
+                    ($3::date IS NOT NULL AND start_date < $3::date)
+                    OR ($4::date IS NOT NULL AND end_date > $4::date)
+               )
+        )
+    `, schoolID, targetPrincipalID, profile.JoiningDate, profile.EmploymentEndDate).Scan(&conflictingLeave); err != nil {
+        return nil, fmt.Errorf("check leave requests against updated employment period: %w", err)
+    }
+    if conflictingLeave {
+        return nil, ErrStaffProfileHasConflictingLeaveRequests
+    }
 
     _, err = tx.Exec(ctx, `
         INSERT INTO staff_profiles
