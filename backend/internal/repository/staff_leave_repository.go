@@ -174,6 +174,7 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
  if applicant==actor{return ErrStaffLeaveAccessDenied}
  if _,e=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`,school,applicant);e!=nil{return e}
 
+ var lockedApplicant int64
  var startDate,endDate time.Time
  var duration,leaveCode string
  var session *string
@@ -185,9 +186,9 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
     JOIN system_staff_leave_types global_type ON global_type.id=q.system_leave_type_id
    WHERE q.id=$1 AND q.school_id=$2 AND q.status='pending' AND global_type.is_active=TRUE
    FOR UPDATE OF q
- `,id,school).Scan(&applicant,&startDate,&endDate,&duration,&session,&leaveCode,&systemTypeID)
+ `,id,school).Scan(&lockedApplicant,&startDate,&endDate,&duration,&session,&leaveCode,&systemTypeID)
  if errors.Is(e,pgx.ErrNoRows){return ErrStaffLeaveNotFound};if e!=nil{return e}
- if applicant==actor{return ErrStaffLeaveAccessDenied}
+ if lockedApplicant!=applicant{return ErrStaffLeaveConflict}
 
  // Check existing attendance before approval. The database V72 trigger acquires
  // every affected substitution slot lock during the status update below.
