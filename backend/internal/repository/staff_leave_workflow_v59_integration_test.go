@@ -896,22 +896,22 @@ func TestSchoolHolidayCategoryPersistsAndRejectsUnknownValuesPostgresIntegration
 		AcademicYearID: f.academicYearID,
 		StartDate:      "2027-01-10",
 		EndDate:        "2027-01-10",
-		Name:           "Category integration holiday",
-		Category:       "national_public",
+		Name:           "Summer Vacation",
+		Category:       "vacation_break",
 		IsActive:       true,
 	})
 	if err != nil {
 		t.Fatalf("create categorized holiday: %v", err)
 	}
-	if created.Category != "national_public" {
-		t.Fatalf("created category = %q; want national_public", created.Category)
+	if created.Category != "vacation_break" {
+		t.Fatalf("created category = %q; want vacation_break", created.Category)
 	}
 
 	items, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, "2027-01-01", "2027-01-31", false)
 	if err != nil {
 		t.Fatalf("list categorized holiday: %v", err)
 	}
-	if len(items) != 1 || items[0].Category != "national_public" {
+	if len(items) != 1 || items[0].Category != "vacation_break" {
 		t.Fatalf("listed holidays = %+v; want one national_public holiday", items)
 	}
 
