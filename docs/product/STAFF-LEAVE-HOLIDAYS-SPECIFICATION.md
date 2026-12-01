@@ -281,3 +281,11 @@ This clarification is binding and overrides any example, regional reference or w
 - The application should validate `start_date <= end_date` for an AY and enforce the existing project's rule for overlapping AY records; it must not invent a fixed maximum/minimum duration unless the Academic Year module already has an approved constraint.
 
 Research interpretation: school ERP documentation commonly models an academic session as a named record with administrator-entered start/end dates and scopes holidays to that selected session. See GridX, ampEducator, DHIS2 SEMIS and 4SCH references above. These sources support configurable date boundaries and session-scoped calendars; they do not justify imposing one country's school-year convention on every tenant.
+
+## 11. Implemented Holiday Calendar range contract (2026-12-01)
+
+- Holiday records now use inclusive `start_date` and `end_date`; a one-day holiday has equal endpoints. Continuous summer/winter breaks are stored as one record, not one row per day.
+- Every new or updated holiday is linked to the exact configured `academic_year_id` and both endpoints must fall within that record's saved boundaries. Listing is filtered by the selected AY identity, not only by calendar dates.
+- Existing single-day records are backfilled as equal start/end dates. A legacy AY link is populated only when exactly one school Academic Year contains the old holiday date. Ambiguous or unmatched rows remain preserved but unlinked and require explicit reconciliation; the migration does not guess an AY.
+- The existing `holiday_date` API/database field is retained as a compatibility value equal to `start_date`.
+- This implementation does not yet add holiday categories, overlap/conflict policy beyond existing duplicate key protection, calendar visualization enhancements, CSV export, or full end-to-end/manual verification. Those remain part of Holiday Calendar completion.
