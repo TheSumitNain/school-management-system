@@ -227,7 +227,7 @@ func (r *StaffAttendanceRepository) ListMonthly(ctx context.Context, actorID, sc
 }
 
 func (r *StaffAttendanceRepository) ListMonthlyPage(ctx context.Context, actorID, schoolID int64, month time.Time, limit, offset int) ([]StaffAttendanceMonthlySummary, int, error) {
-	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || month.Year() < 1 || limit < 1 || limit > 100 || offset < 0 || offset > 1000000 {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || month.Year() < 1 || limit < 1 || limit > 50 || offset < 0 || offset > 1000000 {
 		return nil, 0, ErrInvalidStaffAttendance
 	}
 	tx, err := r.db.Begin(ctx)
