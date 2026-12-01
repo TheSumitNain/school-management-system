@@ -6180,6 +6180,14 @@ test("staff attendance monthly context uses the selected month boundaries", asyn
   await signInAndOpenStaff(page, [], undefined, [
     "staff.attendance.read", "staff.leave.read", "staff.holidays.read",
   ]);
+  // This test deliberately browses February/March 2025. Provide a matching
+  // school-configured Academic Year so holiday context is fetched for those dates.
+  await page.route("**/api/school/holidays/academic-years", async route => {
+    await route.fulfill({ json: { data: [{
+      id: 2025, name: "Custom 2025", starts_on: "2025-01-01", ends_on: "2025-12-31",
+      status: "active", is_current: false,
+    }] } });
+  });
   const requested: string[] = [];
   let leaveTypeRequests = 0;
   await page.route("**/api/school/staff-leave/types", async route => {
@@ -6436,6 +6444,14 @@ test("staff monthly calendar context refreshes to the newly selected month witho
   await signInAndOpenStaff(page, [], undefined, [
     "staff.attendance.read", "staff.leave.read", "staff.holidays.read",
   ]);
+  // This test deliberately browses February/March 2025. Provide a matching
+  // school-configured Academic Year so holiday context is fetched for those dates.
+  await page.route("**/api/school/holidays/academic-years", async route => {
+    await route.fulfill({ json: { data: [{
+      id: 2025, name: "Custom 2025", starts_on: "2025-01-01", ends_on: "2025-12-31",
+      status: "active", is_current: false,
+    }] } });
+  });
   const requested: string[] = [];
   await page.route("**/api/school/staff-attendance/month?*", async route => {
     const url = new URL(route.request().url());
