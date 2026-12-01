@@ -642,6 +642,36 @@ func TestSchoolHolidayCrossSchoolWriteAndAuditRollbackPostgresIntegration(t *tes
 	}
 }
 
+func TestSchoolHolidaySupportsInclusiveMultiDayRangesPostgresIntegration(t *testing.T) {
+	f := newStaffLeaveIntegrationFixture(t)
+	item, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+		AcademicYearID: f.academicYearID,
+		HolidayDate: "2027-05-20",
+		StartDate: "2027-05-20",
+		EndDate: "2027-06-25",
+		Name: "Summer Vacation",
+		IsActive: true,
+	})
+	if err != nil { t.Fatalf("create multi-day summer vacation: %v", err) }
+	if item.StartDate != "2027-05-20" || item.EndDate != "2027-06-25" || item.HolidayDate != item.StartDate {
+		t.Fatalf("saved range = %+v; want inclusive May 20 through June 25", item)
+	}
+	inside, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, "2027-06-10", "2027-06-12", false)
+	if err != nil { t.Fatalf("list a date window inside holiday range: %v", err) }
+	if len(inside) != 1 || inside[0].ID != item.ID || inside[0].StartDate != "2027-05-20" || inside[0].EndDate != "2027-06-25" {
+		t.Fatalf("overlapping date-window list = %+v; want the complete matching range", inside)
+	}
+	after, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, "2027-06-26", "2027-06-30", false)
+	if err != nil { t.Fatalf("list dates after holiday range: %v", err) }
+	if len(after) != 0 { t.Fatalf("dates after holiday end returned holidays: %+v", after) }
+	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+		AcademicYearID: f.academicYearID, HolidayDate: "2027-12-20", StartDate: "2027-12-20",
+		EndDate: "2028-01-05", Name: "Outside Academic Year Range", IsActive: true,
+	}); !errors.Is(err, ErrInvalidStaffLeave) {
+		t.Fatalf("range extending beyond selected Academic Year error=%v; want ErrInvalidStaffLeave", err)
+	}
+}
+
 func TestStaffLeaveDecisionAndCancellationRaceHasOneAuditedWinnerPostgresIntegration(t *testing.T) {
 	f := newStaffLeaveIntegrationFixture(t)
 	day := time.Now().AddDate(0, 0, 70).Format("2006-01-02")
