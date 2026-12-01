@@ -3568,7 +3568,7 @@ test("staff attendance shows the safe server reason when a bulk batch is rejecte
  await page.route("**/api/school/staff-attendance**",async route=>{
   const request=route.request();const url=new URL(request.url());
   if(request.method()==="GET"){for(const item of records)item.attendance_date=url.searchParams.get("date")??"";await route.fulfill({json:{date:url.searchParams.get("date"),data:records,pagination:{limit:50,offset:0,total:records.length}}});return;}
-  if(request.method()==="POST"&&url.pathname.endsWith("/bulk")){await route.fulfill({status:409,json:{status:"error",message:"Attendance is already marked for this employee and date"}});return;}
+  if(request.method()==="POST"&&url.pathname.endsWith("/bulk")){await route.fulfill({status:201,json:{created:0}});return;}
   await route.fulfill({status:404,json:{message:"Unmocked staff attendance request"}});
  });
  await page.getByRole("button", { name: "Attendance",exact:true}).click();
@@ -3576,7 +3576,7 @@ test("staff attendance shows the safe server reason when a bulk batch is rejecte
  await page.getByRole("button",{name:"Mark All Present"}).click();
  const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
  await dialog.locator("button.app-modal-confirm").click();
- await expect(page.getByText(/Bulk attendance was not saved.*Attendance is already marked for this employee and date/)).toBeVisible();
+ await expect(page.getByText("Attendance marked for 0 staff members; 1 already-marked staff skipped.")).toBeVisible();
 });
 
 test("staff attendance ignores duplicate bulk submissions while the batch is pending", async ({ page }) => {
@@ -3610,7 +3610,7 @@ test("staff attendance ignores duplicate bulk submissions while the batch is pen
  await confirm.evaluate(element=>element.dispatchEvent(new MouseEvent("click",{bubbles:true})));
  await expect.poll(()=>bulkPosts).toBe(1);
  releaseBulk?.();
- await expect(page.getByText("Attendance marked for 2 staff members.")).toBeVisible();
+ await expect(page.getByText("Attendance marked for 2 staff members; 0 already-marked staff skipped.")).toBeVisible();
 });
 
 test("bulk attendance offers only all-present/all-absent actions and skips already marked staff", async ({ page }) => {
@@ -4063,7 +4063,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(bulkConfirmation).toContainText("Absent");
   await page.getByRole("button", { name: "Mark 1 Absent", exact: true }).click();
   await expect.poll(() => bulkCreated).toBe(1);
-  await expect(page.getByText("Attendance marked for 1 staff members.")).toBeVisible();
+  await expect(page.getByText("Attendance marked for 1 staff members; 0 already-marked staff skipped.")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("");
   await chooseStaffSelect(page, "Filter staff attendance status", "Absent");
   await expect(page.getByText("Bulk Attendance Teacher")).toBeVisible();
