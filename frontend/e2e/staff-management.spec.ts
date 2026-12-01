@@ -4059,7 +4059,8 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Staff attendance marked.")).toBeVisible();
   await page.getByLabel("Search staff attendance").fill("Bulk Attendance");
   await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Mark All Absent" }).click();
+  await page.getByRole("button",{name:"Bulk status Absent"}).click();
+  await page.getByRole("button",{name:"Submit"}).click();
   await expect(page.getByRole("heading", { name: "Confirm bulk staff attendance" })).toBeVisible();
   const bulkConfirmation = page.getByRole("dialog", { name: "Confirm bulk staff attendance" });
   await expect(bulkConfirmation).toContainText("1 unmarked staff on this page");
