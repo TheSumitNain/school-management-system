@@ -139,40 +139,37 @@ func TestStaffAttendanceBulkMarkRollsBackWhenAnyTargetIsInvalidPostgresIntegrati
 	if records != 0 { t.Fatalf("records after invalid-target rollback=%d want=0", records) }
 }
 
-func TestStaffAttendanceConcurrentBulkMarksSerializeThroughUniqueConstraintPostgresIntegration(t *testing.T) {
+func TestStaffAttendanceConcurrentBulkMarksSkipAlreadyMarkedRowsPostgresIntegration(t *testing.T) {
 	f := newStaffAttendanceIntegrationFixture(t)
 	day, err := time.Parse("2006-01-02", schooltime.TodayDate())
 	if err != nil { t.Fatalf("parse school date: %v", err) }
 
 	start := make(chan struct{})
-	errs := make(chan error, 2)
+	type result struct { created int; err error }
+	results := make(chan result, 2)
 	var wg sync.WaitGroup
 	for i := 0; i < 2; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			<-start
-			_, markErr := f.repo.MarkBulk(f.ctx, f.actorID, f.schoolID, f.staffIDs, day, "present", nil)
-			errs <- markErr
+			created, markErr := f.repo.MarkBulk(f.ctx, f.actorID, f.schoolID, f.staffIDs, day, "present", nil)
+			results <- result{created: created, err: markErr}
 		}()
 	}
 	close(start)
 	wg.Wait()
-	close(errs)
+	close(results)
 
-	successes, conflicts := 0, 0
-	for markErr := range errs {
-		switch {
-		case markErr == nil:
-			successes++
-		case errors.Is(markErr, ErrStaffAttendanceConflict):
-			conflicts++
-		default:
-			t.Fatalf("unexpected concurrent bulk mark error: %v", markErr)
+	totalCreated := 0
+	for result := range results {
+		if result.err != nil {
+			t.Fatalf("concurrent bulk mark returned error instead of skipping existing rows: %v", result.err)
 		}
+		totalCreated += result.created
 	}
-	if successes != 1 || conflicts != 1 {
-		t.Fatalf("concurrent results successes=%d conflicts=%d; want 1 each", successes, conflicts)
+	if totalCreated != len(f.staffIDs) {
+		t.Fatalf("concurrent bulk created=%d; want exactly %d total new records", totalCreated, len(f.staffIDs))
 	}
 
 	var records, audits int
@@ -183,7 +180,7 @@ func TestStaffAttendanceConcurrentBulkMarksSerializeThroughUniqueConstraintPostg
 		t.Fatalf("count audits after concurrent bulk marks: %v", err)
 	}
 	if records != len(f.staffIDs) || audits != len(f.staffIDs) {
-		t.Fatalf("records=%d audits=%d want=%d each; losing transaction must leave no partial rows", records, audits, len(f.staffIDs))
+		t.Fatalf("records=%d audits=%d want=%d each; concurrent duplicate attempts must be skipped", records, audits, len(f.staffIDs))
 	}
 }
 
@@ -651,6 +648,38 @@ func TestStaffAttendanceMixedBulkMarkIsAtomicAndAuditedPostgresIntegration(t *te
  if err:=f.pool.QueryRow(f.ctx,`SELECT COUNT(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='school.staff_attendance.marked' AND metadata->>'bulk'='true' AND metadata->>'attendance_date'=$3`,f.schoolID,f.actorID,schooltime.TodayDate()).Scan(&audits);err!=nil{t.Fatal(err)}
  if present!=1||halfDay!=1||audits!=2{t.Fatalf("present=%d half_day=%d audits=%d",present,halfDay,audits)}
  var stored string;if err:=f.pool.QueryRow(f.ctx,`SELECT remarks FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date`,f.schoolID,f.staffIDs[1],schooltime.TodayDate()).Scan(&stored);err!=nil||stored!=note{t.Fatalf("remark=%q err=%v",stored,err)}
+}
+
+func TestStaffAttendanceMixedBulkMarkSkipsAlreadyMarkedStaffPostgresIntegration(t *testing.T) {
+	f := newStaffAttendanceIntegrationFixture(t)
+	day, err := time.Parse("2006-01-02", schooltime.TodayDate())
+	if err != nil { t.Fatalf("parse school date: %v", err) }
+
+	if _, err := f.repo.Mark(f.ctx, f.actorID, f.schoolID, f.staffIDs[0], day, "present", nil); err != nil {
+		t.Fatalf("create existing attendance row: %v", err)
+	}
+	created, err := f.repo.MarkBulkMixed(f.ctx, f.actorID, f.schoolID, []StaffAttendanceBulkEntry{
+		{StaffPrincipalID: f.staffIDs[0], Status: "absent"},
+		{StaffPrincipalID: f.staffIDs[1], Status: "absent"},
+	}, day)
+	if err != nil || created != 1 {
+		t.Fatalf("mixed bulk created=%d err=%v; want one new row and one skipped existing row", created, err)
+	}
+
+	var firstStatus, secondStatus string
+	if err := f.pool.QueryRow(f.ctx, `SELECT status FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date`, f.schoolID, f.staffIDs[0], schooltime.TodayDate()).Scan(&firstStatus); err != nil {
+		t.Fatalf("read pre-existing attendance: %v", err)
+	}
+	if err := f.pool.QueryRow(f.ctx, `SELECT status FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date`, f.schoolID, f.staffIDs[1], schooltime.TodayDate()).Scan(&secondStatus); err != nil {
+		t.Fatalf("read newly marked attendance: %v", err)
+	}
+	var bulkAudits int
+	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='school.staff_attendance.marked' AND metadata->>'bulk'='true' AND metadata->>'attendance_date'=$3`, f.schoolID, f.actorID, schooltime.TodayDate()).Scan(&bulkAudits); err != nil {
+		t.Fatalf("count mixed bulk audit events: %v", err)
+	}
+	if firstStatus != "present" || secondStatus != "absent" || bulkAudits != 1 {
+		t.Fatalf("first status=%q second status=%q bulk audits=%d; want existing present unchanged, new absent, one audit", firstStatus, secondStatus, bulkAudits)
+	}
 }
 
 func TestStaffAttendanceMixedBulkMarkRollsBackWhenAuditFailsPostgresIntegration(t *testing.T) {
