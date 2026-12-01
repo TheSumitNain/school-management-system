@@ -100,7 +100,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff}:Props){
    setHolidayAcademicYearID(String(preferred.id));
   }
  },[holidayAcademicYears.data?.data,holidayAcademicYearID]);
- const holidays=useSchoolHolidaysQuery(holidayAcademicYear?.starts_on??"",holidayAcademicYear?.ends_on??"",Boolean(holidayAcademicYear)&&(canReadHolidays||canManageHolidays),canManageHolidays);
+ const holidays=useSchoolHolidaysQuery(holidayAcademicYear?.id??0,holidayAcademicYear?.starts_on??"",holidayAcademicYear?.ends_on??"",Boolean(holidayAcademicYear)&&(canReadHolidays||canManageHolidays),canManageHolidays);
  const createRequest=useCreateStaffLeaveRequestMutation();
  const saveType=useSaveStaffLeaveTypeMutation();
  const decide=useDecideStaffLeaveRequestMutation();
