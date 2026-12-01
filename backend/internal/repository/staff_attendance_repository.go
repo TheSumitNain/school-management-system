@@ -636,7 +636,7 @@ func (r *StaffAttendanceRepository) get(ctx context.Context, schoolID, recordID 
 }
 
 func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, schoolID int64, entries []StaffAttendanceBulkEntry, day time.Time) (int, error) {
- if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || len(entries)==0 || len(entries)>50 || day.Year()<1 { return 0, ErrInvalidStaffAttendance }
+ if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || len(entries)==0 || len(entries)>1000 || day.Year()<1 { return 0, ErrInvalidStaffAttendance }
  date:=day.Format("2006-01-02"); today:=schooltime.TodayDate()
  tx,err:=r.db.Begin(ctx); if err!=nil{return 0,fmt.Errorf("begin mixed bulk staff attendance mark: %w",err)}
  defer func(){_=tx.Rollback(ctx)}()
@@ -654,7 +654,6 @@ func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, 
  ), inserted AS (
   INSERT INTO staff_attendance_records(school_id,staff_principal_id,attendance_date,status,remarks,marked_by_principal_id,updated_by_principal_id)
   SELECT $1,requested.staff_principal_id,$3::date,requested.status,requested.remarks,$4,$4 FROM requested
-  ON CONFLICT DO NOTHING
   RETURNING id,staff_principal_id,status
  ), audited AS (
   INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
@@ -685,7 +684,7 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
         return 0, ErrStaffAttendanceAccessDenied
     }
     if date > today { return 0, ErrStaffAttendanceFutureDate }
-    if len(staffIDs) == 0 || len(staffIDs) > 50 || day.Year() < 1 || !validStaffAttendanceWriteStatus(status) {
+    if len(staffIDs) == 0 || len(staffIDs) > 1000 || day.Year() < 1 || !validStaffAttendanceWriteStatus(status) {
         return 0, ErrInvalidStaffAttendance
     }
     seen := make(map[int64]struct{}, len(staffIDs))
@@ -714,7 +713,6 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
                 (school_id, staff_principal_id, attendance_date, status, remarks, marked_by_principal_id, updated_by_principal_id)
             SELECT $1, target.staff_principal_id, $3::date, $4, $5, $6, $6
               FROM unnest($2::bigint[]) AS target(staff_principal_id)
-            ON CONFLICT DO NOTHING
             RETURNING id, staff_principal_id
         ), audited AS (
             INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
@@ -727,5 +725,5 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
     `, schoolID, staffIDs, date, status, remarks, actorID).Scan(&created)
     if err != nil { return 0, staffAttendanceWriteError(fmt.Errorf("insert and audit bulk staff attendance: %w", err)) }
     if err := tx.Commit(ctx); err != nil { return 0, fmt.Errorf("commit bulk staff attendance mark: %w", err) }
-    return len(staffIDs), nil
+    return created, nil
 }
