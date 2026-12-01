@@ -1793,6 +1793,47 @@ test("staff profile edit uses the shared employment-status select and sends the 
 });
 
 
+test("staff final working date requires explicit confirmation before saving", async ({ page }) => {
+  const updates: Array<Record<string, unknown>> = [];
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 305, school_id: 10, username: "teacher.final-date",
+    employee_code: "EMP-FINAL-01", full_name: "Final Date Teacher", designation: "Science Teacher",
+    mobile_number: "9876543215", email: "final.date@example.com", joining_date: "2024-04-01",
+    employment_status: "active", staff_type: "teaching", profile_complete: true, status: "active",
+    must_change_password: false,
+  }];
+  await signInAndOpenStaff(page, rows, async (_path, route) => {
+    updates.push(route.request().postDataJSON() as Record<string, unknown>);
+    await route.fulfill({ json: { staff: { ...rows[0], ...(updates[0] ?? {}) }, message: "Updated" } });
+  }, ["users.read", "users.update"]);
+
+  await page.getByRole("button", { name: /Staff Directory/ }).click();
+  await page.getByRole("button", { name: "Edit employee profile for teacher.final-date" }).click();
+  const editDialog = page.getByRole("dialog", { name: "Edit employee profile" });
+  await chooseDatePickerValue(editDialog, "Employment end date", "2026-11-30");
+  await editDialog.getByRole("button", { name: "Employment end reason" }).click();
+  await page.locator(".app-select-popup").getByRole("listbox", { name: "Employment end reason" }).getByRole("option", { name: "Relieved" }).click();
+  await editDialog.getByRole("button", { name: "Save changes" }).click();
+
+  const confirmation = page.getByRole("dialog", { name: "Confirm final working date" });
+  await expect(confirmation).toContainText("Final Date Teacher");
+  await expect(confirmation).toContainText("2026-11-30");
+  await expect(confirmation).toContainText("Relieved");
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await expect(editDialog).toBeVisible();
+  expect(updates).toHaveLength(0);
+
+  await editDialog.getByRole("button", { name: "Save changes" }).click();
+  const secondConfirmation = page.getByRole("dialog", { name: "Confirm final working date" });
+  await secondConfirmation.getByRole("button", { name: "Confirm and save" }).click();
+
+  await expect.poll(() => updates.length).toBe(1);
+  expect(updates[0].employment_end_date).toBe("2026-11-30");
+  expect(updates[0].employment_end_reason).toBe("relieved");
+  await expect(editDialog).toHaveCount(0);
+});
+
+
 test("staff profile explains that Teacher role must be revoked before changing staff type", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 304, school_id: 10, username: "teacher.guard",
