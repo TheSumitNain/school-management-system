@@ -65,6 +65,24 @@ async function chooseDatePickerValue(scope: Locator, ariaLabel: string, value: s
   await calendar.getByRole("button", { name: schoolDateLabel(selectedDate) }).click();
 }
 
+async function chooseMonthPickerValue(scope: Locator, ariaLabel: string, value: string) {
+  const [year, month] = value.split("-").map(Number);
+  await scope.getByRole("button", { name: ariaLabel }).click();
+  const calendar = scope.getByRole("dialog", { name: "Choose " + ariaLabel.toLowerCase() });
+  await calendar.getByRole("button", { name: "Choose year" }).click();
+  while (true) {
+    const range = await calendar.locator(".app-date-header strong").innerText();
+    const [first, last] = range.split("–").map(Number);
+    if (year < first) await calendar.getByRole("button", { name: "Previous decade" }).click();
+    else if (year > last) await calendar.getByRole("button", { name: "Next decade" }).click();
+    else break;
+  }
+  await calendar.locator(".app-date-year-grid button").filter({ hasText: new RegExp("^" + year + "$") }).click();
+  await calendar.getByRole("button", { name: "Choose month" }).click();
+  const monthLabel = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1];
+  await calendar.locator(".app-date-month-grid button").filter({ hasText: new RegExp("^" + monthLabel + "$") }).click();
+}
+
 const staffUser = {
   principal_id: 101,
   principal_type: "staff",
@@ -3868,9 +3886,11 @@ test("staff attendance updates existing records, retries failed writes, and conf
   await expect(row.getByRole("button", { name: "Absent for Lifecycle Teacher" })).toBeEnabled(); // Mutation settlement waits for query invalidation before releasing the shared write lock.
 
   // Move to a past date, then verify the explicit correction confirmation and duplicate guard.
+  const correctionDate = schoolDateOffset(-1);
+  if (correctionDate.getDay() === 0) correctionDate.setDate(correctionDate.getDate() - 1);
   await page.getByLabel("Staff attendance date").click();
-  await page.getByRole("button", { name: "Previous month" }).click();
-  await page.locator(".app-date-day").first().click();
+  const attendanceCalendar = page.getByRole("dialog", { name: "Choose staff attendance date" });
+  await chooseCalendarDate(attendanceCalendar, correctionDate);
   const historicalRow = page.getByRole("row").filter({ hasText: "Lifecycle Teacher" });
   await expect(historicalRow).toBeVisible();
   await chooseStaffStatus(historicalRow, "Lifecycle Teacher", "Half day");
@@ -4059,6 +4079,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await chooseMonthPickerValue(page.locator(".staff-attendance-panel"), "Attendance month", "2026-11");
   await expect(page.getByText("Attendance Teacher").first()).toBeVisible();
   await expect(page.locator('[aria-label="2026-11-03: Present"]')).toBeVisible();
   await expect(page.locator('[aria-label="2026-11-04: Legacy late"]')).toBeVisible();
@@ -5483,7 +5504,13 @@ test("staff ID cards select complete active employees regardless of login status
   await expect(page.locator('.staff-id-controls input[type="date"]')).toHaveCount(0);
   await validUntilPicker.click();
   const expiryCalendar = page.getByRole("dialog", { name: "Choose id card valid until" });
-  await expect(expiryCalendar.getByRole("button", { name: schoolDateLabel(schoolDateOffset(-1)) })).toBeDisabled();
+  const yesterday = schoolDateOffset(-1);
+  const today = new Date(schoolDateValue() + "T12:00:00");
+  if (yesterday.getFullYear() === today.getFullYear() && yesterday.getMonth() === today.getMonth()) {
+    await expect(expiryCalendar.getByRole("button", { name: schoolDateLabel(yesterday) })).toBeDisabled();
+  } else {
+    await expect(expiryCalendar.getByRole("button", { name: "Previous month" })).toBeDisabled();
+  }
   await expiryCalendar.getByRole("button", { name: "Today", exact: true }).click();
   await expect(validUntilPicker).toContainText(new Date(schoolDateValue() + "T12:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }));
   await expect(page.getByText("private@example.test")).toHaveCount(0);
@@ -5845,6 +5872,7 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
   const workspace = page.locator(".staff-attendance-panel");
+  await chooseMonthPickerValue(workspace, "Attendance month", "2026-11");
   const table = workspace.locator(".staff-attendance-monthly-table");
   await expect(table).toBeVisible();
   await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "30");
@@ -5987,6 +6015,7 @@ test("staff monthly calendar context renders every approved leave record respons
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
   const workspace = page.locator(".staff-attendance-panel");
+  await chooseMonthPickerValue(workspace, "Attendance month", "2026-11");
   const context = workspace.getByRole("region", { name: "Monthly leave and holiday context" });
   await expect(context.getByText("Calendar Context Staff 001")).toBeVisible();
   await expect(context.getByText("Calendar Context Staff 120")).toBeVisible();
