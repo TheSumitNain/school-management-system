@@ -19,7 +19,7 @@ type StaffLeaveManagementService interface {
 	CreateRequest(context.Context,int64,int64,repository.StaffLeaveRequest)(*repository.StaffLeaveRequest,error)
 	Decide(context.Context,int64,int64,int64,bool,*string)error
 	Cancel(context.Context,int64,int64,int64)error
-	ListHolidays(context.Context,int64,int64,string,string,bool)([]repository.SchoolHoliday,error)
+	ListHolidays(context.Context,int64,int64,int64,string,string,bool)([]repository.SchoolHoliday,error)
 	SaveHoliday(context.Context,int64,int64,int64,repository.SchoolHoliday)(*repository.SchoolHoliday,error)
 }
 type staffLeavePageService interface {
