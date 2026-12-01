@@ -15,6 +15,7 @@ type staffLeaveIntegrationFixture struct {
 	repo *StaffLeaveRepository
 	ctx context.Context
 	schoolID int64
+	academicYearID int64
 	adminPrincipalID int64
 	staffPrincipalID int64
 	leaveTypeID int64
@@ -29,6 +30,11 @@ func newStaffLeaveIntegrationFixture(t *testing.T) *staffLeaveIntegrationFixture
 	var adminPrincipalID, schoolID int64
 	if err := pool.QueryRow(ctx, `SELECT principal_id,school_id FROM users WHERE id=$1`, userID).Scan(&adminPrincipalID,&schoolID); err != nil {
 		t.Fatalf("load School Admin fixture identity: %v",err)
+	}
+	var academicYearID int64
+	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status,is_current)
+		VALUES($1,$2,'2027-01-01','2027-12-31','active',TRUE) RETURNING id`, schoolID, "Leave Integration AY "+suffix).Scan(&academicYearID); err != nil {
+		t.Fatalf("create holiday Academic Year fixture: %v", err)
 	}
 	platformAdminID := ensurePlatformAdminLifecycleActor(t,pool)
 	var roleID int64
@@ -54,7 +60,7 @@ func newStaffLeaveIntegrationFixture(t *testing.T) *staffLeaveIntegrationFixture
 	if err:=pool.QueryRow(ctx,`SELECT id FROM staff_leave_types WHERE school_id=$1 AND system_code='CL' AND is_active=TRUE`,schoolID).Scan(&leaveTypeID);err!=nil{
 		t.Fatalf("load shared Casual Leave catalogue mapping: %v",err)
 	}
-	return &staffLeaveIntegrationFixture{pool:pool,repo:repo,ctx:ctx,schoolID:schoolID,adminPrincipalID:adminPrincipalID,staffPrincipalID:staffPrincipalID,leaveTypeID:leaveTypeID}
+	return &staffLeaveIntegrationFixture{pool:pool,repo:repo,ctx:ctx,schoolID:schoolID,academicYearID:academicYearID,adminPrincipalID:adminPrincipalID,staffPrincipalID:staffPrincipalID,leaveTypeID:leaveTypeID}
 }
 
 func (f *staffLeaveIntegrationFixture) request(t *testing.T,staffID int64,start,end string) *StaffLeaveRequest {
@@ -476,6 +482,7 @@ func TestStaffLeaveReportDateRangePostgresIntegration(t *testing.T) {
 func TestSchoolHolidayInactiveListingRequiresManagePermissionPostgresIntegration(t *testing.T) {
 	f := newStaffLeaveIntegrationFixture(t)
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+		AcademicYearID: f.academicYearID,
 		HolidayDate: "2027-01-10", Name: "Active integration holiday", IsActive: true,
 	}); err != nil {
 		t.Fatalf("create active holiday: %v", err)
