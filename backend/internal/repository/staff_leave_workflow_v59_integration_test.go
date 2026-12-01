@@ -667,13 +667,24 @@ func TestSchoolHolidaySupportsInclusiveMultiDayRangesPostgresIntegration(t *test
 	var otherAcademicYearID int64
 	if err := f.pool.QueryRow(f.ctx, `
 		INSERT INTO academic_years(school_id,name,starts_on,ends_on,status,is_current)
-		VALUES($1,$2,'2028-01-01','2028-12-31','planned',FALSE) RETURNING id
+		VALUES($1,$2,'2028-11-01','2029-10-31','planned',FALSE) RETURNING id
 	`, f.schoolID, fmt.Sprintf("Other holiday AY %d", time.Now().UnixNano())).Scan(&otherAcademicYearID); err != nil {
 		t.Fatalf("create second Academic Year for identity-scope check: %v", err)
 	}
 	wrongYear, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, otherAcademicYearID, "2027-06-10", "2027-06-12", false)
 	if err != nil { t.Fatalf("list same dates under another Academic Year: %v", err) }
 	if len(wrongYear) != 0 { t.Fatalf("holiday leaked into another Academic Year: %+v", wrongYear) }
+	winter, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+		AcademicYearID: otherAcademicYearID,
+		HolidayDate: "2028-12-20", StartDate: "2028-12-20", EndDate: "2029-01-05",
+		Name: "Winter Vacation", IsActive: true,
+	})
+	if err != nil { t.Fatalf("create winter vacation across December/January: %v", err) }
+	winterWindow, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, otherAcademicYearID, "2028-12-31", "2029-01-02", false)
+	if err != nil { t.Fatalf("list date window inside winter vacation: %v", err) }
+	if len(winterWindow) != 1 || winterWindow[0].ID != winter.ID {
+		t.Fatalf("cross-year winter vacation was not returned for its AY: %+v", winterWindow)
+	}
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
 		AcademicYearID: f.academicYearID, HolidayDate: "2027-12-20", StartDate: "2027-12-20",
 		EndDate: "2028-01-05", Name: "Outside Academic Year Range", IsActive: true,
