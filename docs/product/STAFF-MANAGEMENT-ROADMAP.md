@@ -1974,3 +1974,17 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Replaced the obsolete 1,000-target bulk integration scenario with a regression asserting that both bulk write paths reject 51 targets without creating attendance rows.
 - The PostgreSQL scale regression still creates more than 1,000 staff to verify that daily and monthly pagination can traverse the complete result set in 50-row pages. This is pagination coverage, not a 1,000-person bulk feature.
 - Local tests remain deferred until the user starts the testing phase.
+
+
+---
+
+## 2026-12-01 — Staff Leave & Holidays product scope locked
+
+- Added the canonical [Staff Leave & Holiday Management Specification](STAFF-LEAVE-HOLIDAYS-SPECIFICATION.md), based on public school ERP documentation and Indian school-calendar references.
+- **Locked:** Staff Leave Year = School Academic Year; School Holiday Calendar = School Academic Year. Both use the school's configured AY start/end dates; neither defaults to January–December.
+- **Locked:** holiday create/edit uses inclusive From Date–To Date. One-day holidays use equal endpoints; long summer/winter vacations are stored as one range, not dozens of daily rows. A December–January range is allowed when wholly inside the selected AY.
+- Phase 1 page scope: Leave Applications, Leave Calendar, School Holiday Calendar, Leave Reports, Attendance integration, 50-row pagination, permission isolation, audit/rollback and responsive acceptance.
+- Holiday categories, range/AY/overlap validation, deactivate/reactivate, selected-AY list/calendar and complete filtered CSV export are specified. Holidays remain separate from staff leave and must not silently mutate attendance or approved leave projections.
+- Phase 2 remains employee self-service, AY-based entitlement/balance ledger, mid-year joining policy, carry-forward, notifications and delegation. No balance/carry-forward is added to Phase 1.
+- Supporting document upload remains explicitly deferred until secure storage is purchased/selected and go-live; it is excluded from current completion percentage. Payroll remains out of scope.
+- **Implementation status:** documentation only. Existing single-date holiday implementation is not yet claimed to satisfy the new date-range requirement. Inspect schema, API, UI and tests before implementation; no migration or persistent DB change was made. Continue one page at a time on `work`; `main` untouched.
