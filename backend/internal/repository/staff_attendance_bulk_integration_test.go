@@ -520,68 +520,39 @@ func TestStaffAttendanceWritesSerializeWithEmploymentInactivationPostgresIntegra
     }
 }
 
-func TestStaffAttendanceBulkMarkSupportsOneThousandRecordsPostgresIntegration(t *testing.T) {
+func TestStaffAttendanceBulkMarkRejectsMoreThanFiftyTargetsPostgresIntegration(t *testing.T) {
 	f := newStaffAttendanceIntegrationFixture(t)
 	day, err := time.Parse("2006-01-02", schooltime.TodayDate())
 	if err != nil {
 		t.Fatalf("parse school date: %v", err)
 	}
-	suffix := fmt.Sprintf("%08d", time.Now().UnixNano()%100000000)
-	_, err = f.pool.Exec(f.ctx, `
-		WITH created_users AS (
-			INSERT INTO users (school_id, username, password_hash, status)
-			SELECT $1, 'b1000-' || $2 || '-' || lpad(n::text, 4, '0'),
-			       'integration-password-hash', 'active'
-			  FROM generate_series(1, 1000) AS n
-			RETURNING principal_id
-		)
-		INSERT INTO staff_profiles
-			(principal_id, school_id, employee_code, full_name, designation, mobile_number)
-		SELECT principal_id, $1, 'B1000-' || $2 || '-' || lpad(principal_id::text, 10, '0'),
-		       'Bulk Attendance ' || principal_id, 'Teacher', '9876543212'
-		  FROM created_users
-	`, f.schoolID, suffix)
-	if err != nil {
-		t.Fatalf("create 1000 staff profiles for bulk attendance: %v", err)
+
+	// The batch-size guard runs before target lookup. The same ID is repeated
+	// intentionally: this test isolates the hard 50-target API ceiling.
+	staffIDs := make([]int64, 51)
+	for i := range staffIDs {
+		staffIDs[i] = f.staffIDs[0]
 	}
-	var staffIDs []int64
-	if err := f.pool.QueryRow(f.ctx, `
-		SELECT array_agg(principal_id ORDER BY principal_id)
-		  FROM staff_profiles
-		 WHERE school_id=$1 AND employee_code LIKE 'B1000-' || $2 || '-%'
-	`, f.schoolID, suffix).Scan(&staffIDs); err != nil {
-		t.Fatalf("load 1000 staff IDs: %v", err)
+	if created, err := f.repo.MarkBulk(f.ctx, f.actorID, f.schoolID, staffIDs, day, "present", nil); !errors.Is(err, ErrInvalidStaffAttendance) || created != 0 {
+		t.Fatalf("51-target bulk attendance created=%d error=%v; want zero and ErrInvalidStaffAttendance", created, err)
 	}
-	if len(staffIDs) != 1000 {
-		t.Fatalf("staff fixture count=%d; want 1000", len(staffIDs))
+
+	entries := make([]StaffAttendanceBulkEntry, 51)
+	for i := range entries {
+		entries[i] = StaffAttendanceBulkEntry{StaffPrincipalID: f.staffIDs[0], Status: "present"}
 	}
-	created, err := f.repo.MarkBulk(f.ctx, f.actorID, f.schoolID, staffIDs, day, "present", nil)
-	if err != nil {
-		t.Fatalf("mark attendance for 1000 staff in one batch: %v", err)
+	if created, err := f.repo.MarkBulkMixed(f.ctx, f.actorID, f.schoolID, entries, day); !errors.Is(err, ErrInvalidStaffAttendance) || created != 0 {
+		t.Fatalf("51-entry mixed bulk attendance created=%d error=%v; want zero and ErrInvalidStaffAttendance", created, err)
 	}
-	if created != 1000 {
-		t.Fatalf("bulk attendance created=%d; want 1000", created)
+
+	var records int
+	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM staff_attendance_records WHERE school_id=$1 AND attendance_date=$2::date`, f.schoolID, schooltime.TodayDate()).Scan(&records); err != nil {
+		t.Fatalf("count attendance records after rejected oversized batches: %v", err)
 	}
-	var records, audits int
-	if err := f.pool.QueryRow(f.ctx, `
-		SELECT COUNT(*) FROM staff_attendance_records
-		 WHERE school_id=$1 AND staff_principal_id=ANY($2::bigint[]) AND attendance_date=$3::date
-	`, f.schoolID, staffIDs, schooltime.TodayDate()).Scan(&records); err != nil {
-		t.Fatalf("count 1000 attendance records: %v", err)
-	}
-	if err := f.pool.QueryRow(f.ctx, `
-		SELECT COUNT(*) FROM audit_events
-		 WHERE school_id=$1 AND actor_principal_id=$2 AND action='school.staff_attendance.marked'
-		   AND resource_type='staff_attendance_record' AND metadata->>'bulk'='true'
-		   AND metadata->>'attendance_date'=$3
-	`, f.schoolID, f.actorID, schooltime.TodayDate()).Scan(&audits); err != nil {
-		t.Fatalf("count 1000 attendance audit events: %v", err)
-	}
-	if records != 1000 || audits != 1000 {
-		t.Fatalf("1000-record batch left records=%d audits=%d; want exactly 1000 each", records, audits)
+	if records != 0 {
+		t.Fatalf("oversized batches created %d attendance records; want zero", records)
 	}
 }
-
 
 // Exercise the real PostgreSQL count/page queries across more than 1,000
 // employees. This protects against accidental hard LIMITs and unstable page
@@ -621,7 +592,7 @@ func TestStaffAttendanceDailyAndMonthlyPaginationAcrossThousandStaffPostgresInte
 	}
 	// The fixture itself contributes one School Admin and two staff profiles.
 	const expectedTotal = 1004
-	const pageSize = 100
+	const pageSize = 50
 
 	dailySeen := make(map[int64]struct{}, expectedTotal)
 	for offset := 0; offset < expectedTotal; offset += pageSize {
