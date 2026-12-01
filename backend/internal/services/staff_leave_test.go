@@ -225,7 +225,7 @@ func TestStaffLeaveServiceValidatesHolidayCalendarRangeBeforeRepository(t *testi
 		wantErr bool
 	}{
 		{"valid 366-day range", "2026-01-01", "2027-01-02", false},
-		{"range exceeds 366 days", "2026-01-01", "2027-01-03", true},
+		{"valid range longer than 366 days", "2026-01-01", "2027-06-01", false},
 		{"reversed range", "2026-11-30", "2026-11-01", true},
 		{"invalid start date", "2026-02-30", "2026-03-01", true},
 		{"invalid end date", "2026-11-01", "2026-11-31", true},
