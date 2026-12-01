@@ -1932,9 +1932,9 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 
 ### Follow-up — bulk attendance race-safe skip behavior (2026-12-01)
 
-- Both bulk attendance repository paths now enforce a maximum of 50 staff IDs/entries, matching the server-paginated daily register page size.
-- Bulk inserts use conflict-safe insertion so a staff member whose attendance was marked after the page snapshot is skipped by the database; already existing attendance is never overwritten and does not abort the remaining unmarked entries.
-- Audit rows are written only for attendance rows actually inserted. The API returns the inserted count, and the UI reports how many entries were skipped as already marked.
+- The daily attendance UI sends only eligible, unmarked staff from the currently visible server-paginated page (maximum 50); it does not submit staff from other pages.
+- The backend repository retains its existing 1,000-record capacity for non-UI callers and preserves atomic batch semantics: if a concurrent request has already marked one of the requested staff, the unique constraint rejects the batch rather than overwriting or partially applying it.
+- Already-marked staff visible in the UI are excluded before submission. A concurrent conflict is returned as an error and the register can be refreshed; it is not reported as a successful partial skip.
 - Local tests remain deferred; Backend CI is running for the latest changes.
 
 
@@ -1959,3 +1959,10 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - This brings normal corrections into the same timeline-before-row lock order as linked leave corrections and leave approval.
 - Added a PostgreSQL integration regression that creates a legacy attendance row after the employee's end date and asserts that the normal correction endpoint rejects it with the employment-end-date error.
 - Local tests remain deferred; CI for the latest code commit is pending.
+
+
+### Correction — bulk attendance API contract (2026-12-01)
+
+- CI exposed that applying the UI's 50-row page limit to the general repository API broke an existing 1,000-record integration contract. The repository capacity is restored to 1,000; only the UI request remains page-scoped to at most 50 staff.
+- CI also confirmed that the established atomic conflict behaviour is relied upon by concurrent-write and existing-record regression tests. Conflict-safe partial insertion was reverted. The database unique constraint continues to prevent overwrites; concurrent conflicts fail the whole transaction atomically.
+- The UI success toast reports only the actual successful created count; it does not claim a concurrent conflicting batch was partially skipped.
