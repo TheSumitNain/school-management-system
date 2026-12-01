@@ -3440,3 +3440,13 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Audited current Holiday Calendar: frontend computes January–December with `yearRange()`, holiday API/schema stores only `holiday_date`, and records have no Academic Year foreign key. Existing service and repository also rejected date-filter ranges longer than 366 days.
 - First backend correction committed: removed the calendar-derived 366-day maximum from holiday-list range validation and changed the service regression to accept a valid range longer than 366 days. This does not yet implement AY scoping or holiday date ranges.
 - Remaining in this page batch: design and add safe AY linkage/backfill, date-range/category persistence, AY-scoped list/save validation, permission-safe Academic Year options, overlap protection, range-aware frontend form/list, deactivation/reactivation preservation, CSV export and focused regression/CI. No local/persistent DB migration has been applied; latest tests/CI are pending. `main` untouched.
+
+
+### Holiday Calendar — Academic Year date-boundary batch
+
+- Added a holiday-permission-scoped Academic Year options endpoint and connected the Holiday Calendar selector to the school's configured Academic Year records.
+- Holiday date selection is bounded inclusively by the selected Academic Year's saved `starts_on` and `ends_on`; dates outside the range cannot be selected in the calendar.
+- Backend holiday save validation verifies the selected Academic Year belongs to the same school and rejects dates outside its boundaries.
+- Removed the calendar query's 366-day cap so unusual but valid configured Academic Year spans can be displayed.
+- Tests were updated/added for Academic Year-scoped holiday saves. CI/local execution is pending; no local database migration has been applied.
+- Still pending in the Holiday Calendar page: persist the AY relationship, date-range holiday records, category, overlap rules, and full page-level verification.
