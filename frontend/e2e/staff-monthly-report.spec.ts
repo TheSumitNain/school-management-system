@@ -64,6 +64,10 @@ test("monthly staff report downloads attendance, approved leave and holidays as 
       await route.fulfill({ json: omitPagination ? payload : { ...payload, pagination: { limit, offset, total: allRows.length } } });
       return;
     }
+    if (path === "/school/staff-leave/types" && request.method() === "GET") {
+      await route.fulfill({ json: { data: [{ id: 4, code: "CL", name: "Casual Leave", is_active: true }] } });
+      return;
+    }
     if (path === "/school/staff-leave/requests" && request.method() === "GET") {
       const page = Number(url.searchParams.get("page") ?? 1);
       const pageSize = Number(url.searchParams.get("page_size") ?? 100);
@@ -93,8 +97,15 @@ test("monthly staff report downloads attendance, approved leave and holidays as 
   await page.getByRole("button", { name: "Staff", exact: true }).click();
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  const monthPicker = page.getByRole("button", { name: "Attendance month" });
+  await monthPicker.click();
+  const monthCalendar = page.getByRole("dialog", { name: "Choose attendance month" });
+  await monthCalendar.getByRole("button", { name: "Choose year" }).click();
+  await monthCalendar.getByRole("button", { name: "2026", exact: true }).click();
+  await monthCalendar.getByRole("button", { name: "Choose month" }).click();
+  await monthCalendar.getByRole("button", { name: "Nov", exact: true }).click();
 
-  await expect.poll(() => requestedMonth).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/);
+  await expect.poll(() => requestedMonth).toBe("2026-11");
   const month = requestedMonth;
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download complete monthly report" }).click();
