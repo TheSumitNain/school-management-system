@@ -467,6 +467,16 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
         }
     }
 
+    // Restore the original active fixture for the remaining login/session tests.
+    // Employment remains ended; only the test's employment-status dimension is reset.
+    endedProfile.EmploymentStatus = "active"
+    if _, err := repo.UpdateStaffProfile(ctx, actorPrincipalID, schoolID, user.PrincipalID, endedProfile); err != nil {
+        t.Fatalf("restore active employment fixture after end-date assertions: %v", err)
+    }
+    if _, err := tx.Exec(ctx, `UPDATE users SET status='active' WHERE id=$1 AND school_id=$2`, user.ID, schoolID); err != nil {
+        t.Fatalf("restore active login fixture after end-date assertions: %v", err)
+    }
+
     listed, err := repo.ListStaffAccounts(ctx, actorPrincipalID, schoolID)
     if err != nil { t.Fatalf("list school staff profiles: %v", err) }
     found := false
