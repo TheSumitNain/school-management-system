@@ -286,6 +286,8 @@ export function StaffManagementPage({ permissions }: Props) {
   const [joiningDate, setJoiningDate] = useState("");
   const [employmentEndDate, setEmploymentEndDate] = useState("");
   const [employmentEndReason, setEmploymentEndReason] = useState<"relieved" | "terminated" | "">("");
+  const [employmentEndConfirmOpen, setEmploymentEndConfirmOpen] = useState(false);
+  const employmentEndConfirmedRef = useRef(false);
   const [employmentStatus, setEmploymentStatus] = useState<"active" | "inactive">("active");
   const [staffType, setStaffType] = useState<"teaching" | "non_teaching" | "">("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -496,7 +498,13 @@ export function StaffManagementPage({ permissions }: Props) {
         notifyToast("info", "No changes to save.");
         return;
       }
+      const previousEndDate = (selected.employment_end_date ?? "").slice(0, 10);
+      if (employmentEndDate !== previousEndDate && (employmentEndDate || previousEndDate) && !employmentEndConfirmedRef.current) {
+        setEmploymentEndConfirmOpen(true);
+        return;
+      }
     }
+    employmentEndConfirmedRef.current = false;
     setFeedback(null);
     accountSubmitInFlight.current = true;
     try {
@@ -967,6 +975,15 @@ export function StaffManagementPage({ permissions }: Props) {
       </Modal>}
       {rolesForPrincipal !== null && canReadRoles && (() => { const target=directoryQuery.data?.staff.find(item=>item.principal_id===rolesForPrincipal) ?? staff.find(item=>item.principal_id===rolesForPrincipal); return target ? <Modal open title={`Access roles · ${target.username}`} description="Review the roles assigned to this staff account. Add or remove roles here; changes take effect on the next protected request." onClose={closeStandaloneRoleAssignments}><StaffRoleAssignments key={target.principal_id} staff={target} canAssign={canAssignRoles}/></Modal> : null; })()}
       {overridesForPrincipal !== null && canManageOverrides && (() => { const target=directoryQuery.data?.staff.find(item=>item.principal_id===overridesForPrincipal) ?? staff.find(item=>item.principal_id===overridesForPrincipal); return target ? <Modal open title={`Permission overrides · ${target.username}`} description="Review individual access exceptions. Use an override only when the staff member's role permissions need a documented exception." onClose={closeStandalonePermissionOverrides}><StaffPermissionOverrides key={target.principal_id} staff={target}/></Modal> : null; })()}
+      <ConfirmDialog
+        open={employmentEndConfirmOpen && action === "edit" && Boolean(selected)}
+        title="Confirm final working date"
+        description={selected ? <>You are setting <strong>{selected.full_name || selected.username}</strong>'s final working date to <strong>{employmentEndDate || "No final working date"}</strong> with reason <strong>{employmentEndReason === "terminated" ? "Terminated" : employmentEndReason === "relieved" ? "Relieved" : "not selected"}</strong>. The final working date is inclusive. Attendance and leave will be blocked from the following day. Please confirm this employment change.</> : ""}
+        confirmLabel="Confirm and save"
+        pending={update.isPending}
+        onCancel={() => { employmentEndConfirmedRef.current = false; setEmploymentEndConfirmOpen(false); }}
+        onConfirm={() => { employmentEndConfirmedRef.current = true; setEmploymentEndConfirmOpen(false); wizardFormRef.current?.requestSubmit(); }}
+      />
       <ConfirmDialog open={Boolean(staffToDisable && canDisable && canReadStaff)} title="Disable staff account?" description={staffToDisable ? `Disable ${staffToDisable.username}? Their active sessions will be revoked and they will no longer be able to sign in.` : ""} confirmLabel="Disable account" pending={disable.isPending} error={disableError || undefined} onCancel={() => {setStaffToDisable(null);setDisableError("");}} onConfirm={() => void confirmDeactivate()}/>
     </div>
   );
