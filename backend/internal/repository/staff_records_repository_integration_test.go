@@ -236,8 +236,14 @@ func TestStaffRecordsRepositoryPostgresIntegration(t *testing.T) {
     if _, err := tx.Exec(ctx, "ROLLBACK TO SAVEPOINT staff_attendance_future_date"); err != nil { t.Fatalf("rollback future-date savepoint: %v", err) }
     if _, err := tx.Exec(ctx, "RELEASE SAVEPOINT staff_attendance_future_date"); err != nil { t.Fatalf("release future-date savepoint: %v", err) }
     monthRows, err := attendanceRepo.ListMonthly(ctx, actorID, schoolID, today)
-    if err != nil || len(monthRows) != 1 || monthRows[0].HalfDays != 1 || monthRows[0].AbsentDays != 1 || len(monthRows[0].Records) == 0 {
-        t.Fatalf("monthly staff attendance half-day/absence totals: records=%+v err=%v", monthRows, err)
+    wantAbsentDays := 1
+    if today.Day() == 1 {
+        // Yesterday belongs to the previous calendar month on day one; it must not
+        // leak into this month\x27s totals merely to satisfy a same-month fixture.
+        wantAbsentDays = 0
+    }
+    if err != nil || len(monthRows) != 1 || monthRows[0].HalfDays != 1 || monthRows[0].AbsentDays != wantAbsentDays || len(monthRows[0].Records) == 0 {
+        t.Fatalf("monthly staff attendance half-day/absence totals: records=%+v wantAbsentDays=%d err=%v", monthRows, wantAbsentDays, err)
     }
     if _, err := attendanceRepo.ListDaily(ctx, actorID, schoolID+1, today); !errors.Is(err, ErrStaffAttendanceAccessDenied) {
         t.Fatalf("cross-school daily attendance error=%v want access denied", err)
