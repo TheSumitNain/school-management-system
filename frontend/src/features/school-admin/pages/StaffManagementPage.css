@@ -632,18 +632,16 @@
 @media(max-width:640px){.staff-attendance-calendar-context-grid{grid-template-columns:minmax(0,1fr)}.staff-attendance-calendar-context-list{grid-template-columns:minmax(0,1fr)}.staff-attendance-calendar-context-list li{font-size:12px}}
 
 
-/* Let employment fields participate directly in the same modal form grid as every other field.
-   This keeps their width, vertical rhythm and alignment identical at every breakpoint. */
+/* Employment fields use the same label-to-control spacing and typography as Email address.
+   Keep the existing shared picker/select control dimensions and padding unchanged. */
 .staff-employment-end-fields{display:contents}
-
-/* Non-label wrappers prevent empty-area clicks opening controls while retaining the
-   standard staff modal label typography and spacing (11px / 600 / 7px). */
 .staff-action-panel .staff-employment-end-field[hidden]{display:none}
-.staff-action-panel .staff-employment-end-field{display:grid;gap:7px;min-width:0;color:var(--color-text);font-size:11px;font-weight:600;line-height:normal}
-.staff-action-panel .staff-employment-end-label{display:block;margin:0;color:var(--color-text);font-size:11px;font-weight:600;line-height:normal}
-.staff-action-panel .staff-employment-end-label small{display:inline;margin:0 0 0 3px;color:var(--color-text-muted);font-size:10px;font-weight:400;line-height:normal}
+.staff-action-panel .staff-employment-end-field{display:grid;gap:7px;min-width:0;color:var(--color-text);font-size:11px;font-weight:600}
+.staff-action-panel .staff-employment-end-label{display:block;margin:0;color:var(--color-text);font-size:11px;font-weight:600}
+.staff-action-panel .staff-employment-end-label small{display:inline;margin-left:3px;color:var(--color-text-muted);font-size:10px;font-weight:400}
 .staff-action-panel .staff-employment-end-help{display:block;margin:0;color:var(--color-text-muted);font-size:10px;font-weight:400;line-height:1.5}
 .staff-action-panel .staff-employment-end-field .app-date-picker,.staff-action-panel .staff-employment-end-field .app-select{width:100%;min-width:0}
-.staff-action-panel .staff-employment-end-field .app-date-trigger,.staff-action-panel .staff-employment-end-field .app-select-trigger{box-sizing:border-box;width:100%;min-height:var(--control-height);padding:10px 12px;border-radius:8px;font:inherit;font-size:11px;line-height:normal}
-.staff-action-panel .staff-employment-end-field .app-date-placeholder,.staff-action-panel .staff-employment-end-field .app-select-placeholder{font:inherit;font-size:11px;font-weight:400;line-height:normal}
-.staff-action-panel .staff-employment-end-field .app-date-trigger svg,.staff-action-panel .staff-employment-end-field .app-select-trigger svg{flex:none}
+.staff-action-panel .staff-employment-end-field .app-date-trigger,.staff-action-panel .staff-employment-end-field .app-select-trigger{font:inherit;font-size:inherit;font-weight:inherit}
+.app-select-popup:has(.app-select-options[aria-label="Employment status"]),.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]){font-size:11px;font-weight:600}
+.app-select-popup:has(.app-select-options[aria-label="Employment status"]) .app-select-option,.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]) .app-select-option{font:inherit;font-size:inherit;font-weight:inherit}
+.app-select-popup:has(.app-select-options[aria-label="Employment status"]) .app-select-option[aria-selected="true"],.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]) .app-select-option[aria-selected="true"]{font-weight:600}
