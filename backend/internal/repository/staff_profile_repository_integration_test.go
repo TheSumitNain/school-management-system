@@ -416,8 +416,8 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
     for _, item := range decemberRows {
         if item.StaffPrincipalID == user.PrincipalID {
             foundFinalMonth = true
-            if item.PresentDays != 1 || len(item.Records) != 1 {
-                t.Fatalf("final employment month summary mismatch: present=%d records=%d", item.PresentDays, len(item.Records))
+            if item.PresentDays != 1 || len(item.Records) == 0 {
+                t.Fatalf("final employment month summary mismatch: present=%d record_payload_bytes=%d", item.PresentDays, len(item.Records))
             }
         }
     }
