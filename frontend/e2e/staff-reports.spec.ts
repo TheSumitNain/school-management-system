@@ -225,7 +225,7 @@ test("staff operational reports are reachable with report-only permissions witho
   await page.getByLabel("Username").fill("attendance-reports-admin");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Staff", exact: true }).click();
+  await page.getByLabel("Staff").click();
 
   await expect(page.getByRole("button", { name: "Reports", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
@@ -283,7 +283,7 @@ test("staff leave reports are reachable with leave-only permissions without load
   await page.getByLabel("Username").fill("leave-reports-admin");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Staff", exact: true }).click();
+  await page.getByLabel("Staff").click();
 
   await expect(page.getByRole("button", { name: "Reports", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
@@ -346,7 +346,7 @@ test("academic assignment report respects teacher-subject-only permission", asyn
   await page.getByLabel("Username").fill("subject-report-admin");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Staff", exact: true }).click();
+  await page.getByLabel("Staff").click();
 
   await expect(page.getByRole("button", { name: "Reports", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
@@ -410,7 +410,7 @@ test("academic assignment report respects class-in-charge-only permission", asyn
   await page.getByLabel("Username").fill("incharge-report-admin");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Staff", exact: true }).click();
+  await page.getByLabel("Staff").click();
 
   await expect(page.getByRole("button", { name: "Reports", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
