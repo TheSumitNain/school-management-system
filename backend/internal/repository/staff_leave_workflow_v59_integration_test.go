@@ -32,6 +32,7 @@ func newStaffLeaveIntegrationFixture(t *testing.T) *staffLeaveIntegrationFixture
 		t.Fatalf("load School Admin fixture identity: %v",err)
 	}
 	var academicYearID int64
+	suffix:=fmt.Sprint(time.Now().UnixNano())
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status,is_current)
 		VALUES($1,$2,'2027-01-01','2027-12-31','planned',FALSE) RETURNING id`, schoolID, "Leave Integration AY "+suffix).Scan(&academicYearID); err != nil {
 		t.Fatalf("create holiday Academic Year fixture: %v", err)
@@ -44,7 +45,6 @@ func newStaffLeaveIntegrationFixture(t *testing.T) *staffLeaveIntegrationFixture
 	if _,err := pool.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`,adminPrincipalID,roleID,platformAdminID);err!=nil{
 		t.Fatalf("grant School Admin fixture role: %v",err)
 	}
-	suffix:=fmt.Sprint(time.Now().UnixNano())
 	if _,err:=pool.Exec(ctx,`INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,employment_status) VALUES($1,$2,$3,$4,'School Administrator','9876543210','active')`,adminPrincipalID,schoolID,"LEAVE-ADMIN-"+suffix,"Leave Test Admin");err!=nil{
 		t.Fatalf("create admin employee profile: %v",err)
 	}
