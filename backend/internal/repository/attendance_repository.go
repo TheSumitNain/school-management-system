@@ -17,6 +17,8 @@ var (
 	ErrAttendanceAccessDenied = errors.New("attendance operation is not authorized")
 	ErrAttendanceNotFound = errors.New("attendance record not found")
 	ErrAttendanceConflict = errors.New("attendance already exists for this enrollment and date")
+	ErrAttendanceDateOutsideAcademicYear = errors.New("attendance date is outside the selected academic year")
+	ErrAttendanceFutureDate = errors.New("future attendance dates cannot be marked")
 	ErrInvalidAttendanceInput = errors.New("invalid attendance data")
 )
 
@@ -100,9 +102,27 @@ func attendanceWriteError(err error) error {
 	return err
 }
 
+func validateAttendanceAcademicYearDate(ctx context.Context, db repositoryDB, schoolID, yearID int64, day time.Time, lock bool) error {
+	if schoolID <= 0 || yearID <= 0 || day.IsZero() { return ErrInvalidAttendanceInput }
+	var startsOn, endsOn time.Time
+	query := `SELECT starts_on, ends_on FROM academic_years WHERE id=$1 AND school_id=$2`
+	if lock { query += " FOR SHARE" }
+	err := db.QueryRow(ctx, query, yearID, schoolID).Scan(&startsOn, &endsOn)
+	if errors.Is(err, pgx.ErrNoRows) { return ErrAttendanceDateOutsideAcademicYear }
+	if err != nil { return fmt.Errorf("load attendance academic-year boundaries: %w", err) }
+	date := day.Format("2006-01-02")
+	if date < startsOn.Format("2006-01-02") || date > endsOn.Format("2006-01-02") { return ErrAttendanceDateOutsideAcademicYear }
+	if date > schooltime.TodayDate() { return ErrAttendanceFutureDate }
+	return nil
+}
+
 func (r *AcademicRepository) ListAttendance(ctx context.Context,actorID,schoolID,yearID,sectionID int64,day time.Time)([]AttendanceRecord,error) {
 	if r==nil||r.db==nil{return nil,ErrAttendanceAccessDenied}
 	if yearID<0||sectionID<0{return nil,ErrInvalidAttendanceInput}
+	if !day.IsZero() {
+		if yearID <= 0 { return nil, ErrInvalidAttendanceInput }
+		if err := validateAttendanceAcademicYearDate(ctx, r.db, schoolID, yearID, day, false); err != nil { return nil, err }
+	}
 	if err:=attendancePermission(ctx,r.db,actorID,schoolID,"attendance.read");err!=nil{return nil,err}
 	if sectionID>0 {
 		allowed,err:=attendanceSectionAllowed(ctx,r.db,actorID,schoolID,sectionID);if err!=nil{return nil,err};if !allowed{return nil,ErrAttendanceAccessDenied}
@@ -152,13 +172,14 @@ func (r *AcademicRepository) MarkAttendance(ctx context.Context,actorID,schoolID
 	status=strings.TrimSpace(status);if enrollmentID<=0||day.IsZero()||!validAttendanceStatus(status){return nil,ErrInvalidAttendanceInput}
 	if remarks!=nil{v:=strings.TrimSpace(*remarks);if len([]rune(v))>500{return nil,ErrInvalidAttendanceInput};if v==""{remarks=nil}else{remarks=&v}}
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin attendance mark: %w",err)};defer func(){_=tx.Rollback(ctx)}()
-	var sectionID int64
-	err=tx.QueryRow(ctx,`SELECT e.section_id
+	var sectionID, yearID int64
+	err=tx.QueryRow(ctx,`SELECT e.section_id, e.academic_year_id
 		FROM student_enrollments e
 		JOIN students st ON st.id=e.student_id AND st.school_id=e.school_id
 		WHERE e.id=$1 AND e.school_id=$2 AND st.status='active'
-		FOR UPDATE OF st`,enrollmentID,schoolID).Scan(&sectionID)
+		FOR UPDATE OF st`,enrollmentID,schoolID).Scan(&sectionID,&yearID)
 	if errors.Is(err,pgx.ErrNoRows){return nil,ErrAttendanceNotFound};if err!=nil{return nil,fmt.Errorf("load attendance enrollment: %w",err)}
+	if err := validateAttendanceAcademicYearDate(ctx, tx, schoolID, yearID, day, true); err != nil { return nil, err }
 	var isPast bool
 	if err=tx.QueryRow(ctx,`SELECT $1::date < $2::date`,day.Format("2006-01-02"),schooltime.TodayDate()).Scan(&isPast);err!=nil{return nil,fmt.Errorf("classify attendance date: %w",err)}
 	permission:="attendance.mark";if isPast{permission="attendance.correct_past"}
@@ -183,11 +204,12 @@ func (r *AcademicRepository) UpdateAttendance(ctx context.Context,actorID,school
 	status=strings.TrimSpace(status);if !validAttendanceStatus(status){return nil,ErrInvalidAttendanceInput}
 	if remarks!=nil{v:=strings.TrimSpace(*remarks);if len([]rune(v))>500{return nil,ErrInvalidAttendanceInput};if v==""{remarks=nil}else{remarks=&v}}
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin attendance update: %w",err)};defer func(){_=tx.Rollback(ctx)}()
-	var sectionID int64;var day time.Time
-	err=tx.QueryRow(ctx,`SELECT e.section_id,a.attendance_date FROM attendance_records a
+	var sectionID, yearID int64;var day time.Time
+	err=tx.QueryRow(ctx,`SELECT e.section_id,e.academic_year_id,a.attendance_date FROM attendance_records a
 		JOIN student_enrollments e ON e.id=a.enrollment_id AND e.school_id=a.school_id
-		WHERE a.id=$1 AND a.school_id=$2 FOR UPDATE OF a`,recordID,schoolID).Scan(&sectionID,&day)
+		WHERE a.id=$1 AND a.school_id=$2 FOR UPDATE OF a`,recordID,schoolID).Scan(&sectionID,&yearID,&day)
 	if errors.Is(err,pgx.ErrNoRows){return nil,ErrAttendanceNotFound};if err!=nil{return nil,fmt.Errorf("load attendance for update: %w",err)}
+	if err := validateAttendanceAcademicYearDate(ctx, tx, schoolID, yearID, day, true); err != nil { return nil, err }
 	var isPast bool
 	if err=tx.QueryRow(ctx,`SELECT $1::date < $2::date`,day.Format("2006-01-02"),schooltime.TodayDate()).Scan(&isPast);err!=nil{return nil,fmt.Errorf("classify attendance date: %w",err)}
 	permission:="attendance.update_same_day";if isPast{permission="attendance.correct_past"}
