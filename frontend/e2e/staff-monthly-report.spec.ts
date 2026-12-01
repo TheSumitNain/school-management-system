@@ -130,6 +130,6 @@ test("monthly staff report downloads attendance, approved leave and holidays as 
   omitAttendancePaginationForExport = true;
   const missingMetadataDownload = page.waitForEvent("download", { timeout: 1000 }).catch(() => null);
   await page.getByRole("button", { name: "Download complete monthly report" }).click();
-  await expect(page.getByRole("alert")).toContainText("complete monthly report could not be verified");
+  await expect(page.getByText("The complete monthly report could not be verified.", { exact: false })).toBeVisible();
   expect(await missingMetadataDownload).toBeNull();
 });
