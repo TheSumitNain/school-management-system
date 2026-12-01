@@ -169,7 +169,7 @@ func (s *StaffLeaveService) ListHolidays(ctx context.Context, actor, school int6
 }
 
 func (s *StaffLeaveService) SaveHoliday(ctx context.Context, actor, school, id int64, item repository.SchoolHoliday) (*repository.SchoolHoliday, error) {
-	if s == nil || s.repo == nil || actor <= 0 || school <= 0 || id < 0 {
+	if s == nil || s.repo == nil || actor <= 0 || school <= 0 || id < 0 || item.AcademicYearID <= 0 {
 		return nil, ErrInvalidStaffLeave
 	}
 	if _, err := parseStaffManagementDate(item.HolidayDate); err != nil {
