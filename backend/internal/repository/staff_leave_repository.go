@@ -177,6 +177,11 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
  if errors.Is(e,pgx.ErrNoRows){return ErrStaffLeaveNotFound};if e!=nil{return e}
  if applicant==actor{return ErrStaffLeaveAccessDenied}
 
+ // Serialize approval with employment-period edits and leave creation. Without
+ // this lock, a concurrent profile update could miss an uncommitted approval
+ // while checking for pending/approved leave outside the proposed dates.
+ if _,e=tx.Exec(ctx,\`SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))\`,school,applicant);e!=nil{return e}
+
  // Check existing attendance before approval. The database V72 trigger acquires
  // every affected substitution slot lock during the status update below.
  if approve {
