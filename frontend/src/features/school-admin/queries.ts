@@ -5,7 +5,7 @@ import {
   createSchoolStaff, disableSchoolStaff, enableSchoolStaff, getSchoolStaff, getSchoolStaffProfile, getSchoolStaffDirectory, getSchoolStaffDirectorySummary,
   resetSchoolStaffPassword, updateSchoolStaff,
   getStaffQualifications, createStaffQualification, updateStaffQualification, verifyStaffQualification, getStaffCertifications, createStaffCertification, updateStaffCertification, verifyStaffCertification, getStaffExperience, createStaffExperience, updateStaffExperience,
-  getStaffLeaveTypes, saveStaffLeaveType, getStaffLeaveRequests, createStaffLeaveRequest, decideStaffLeaveRequest, cancelStaffLeaveRequest, getSchoolHolidays, saveSchoolHoliday,
+  getStaffLeaveTypes, saveStaffLeaveType, getStaffLeaveRequests, createStaffLeaveRequest, decideStaffLeaveRequest, cancelStaffLeaveRequest, getHolidayAcademicYears, getSchoolHolidays, saveSchoolHoliday,
   getStaffSubstitutions, createStaffSubstitution, cancelStaffSubstitution, getCurrentTimetableYear, getTimetableEntries,
   getTeacherWorkloadReport,
 } from "./api";
