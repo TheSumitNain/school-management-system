@@ -10,9 +10,7 @@ ALTER TABLE public.school_holidays
       'national_public',
       'state_regional',
       'religious_festival',
-      'summer_vacation',
-      'winter_vacation',
-      'autumn_midterm_break',
+      'vacation_break',
       'school_closure_special',
       'other'
     )
