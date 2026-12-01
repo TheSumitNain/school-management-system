@@ -191,11 +191,11 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   });
   const bulkMark = useMutation({
     mutationFn: markStaffAttendanceBulkMixed,
-    onSuccess: async result => {
+    onSuccess: async (result, input) => {
       setBulkConfirmOpen(false);
       setBulkStatus("");
-      clearDraftsFor(bulkTargets.map(item => `${date}:${item.staff_principal_id}`));
-      const skipped = Math.max(0, bulkTargets.length - result.created);
+      clearDraftsFor(input.entries.map(item => `${input.attendance_date}:${item.staff_principal_id}`));
+      const skipped = Math.max(0, input.entries.length - result.created);
       notifyToast("success", `Attendance marked for ${result.created} staff members; ${skipped} already-marked staff skipped.`);
       await invalidate();
     },
