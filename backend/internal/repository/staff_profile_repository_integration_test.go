@@ -375,6 +375,37 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
         t.Fatalf("single-record attendance after employment end error = %v, want ErrStaffAttendanceAfterEmploymentEndDate", err)
     }
 
+    // A relieving/termination action may also set Employment Status to
+    // Inactive. The inclusive final working day must remain attendance-eligible.
+    endedProfile.EmploymentStatus = "inactive"
+    if _, err := repo.UpdateStaffProfile(ctx, actorPrincipalID, schoolID, user.PrincipalID, endedProfile); err != nil {
+        t.Fatalf("mark ended employee inactive: %v", err)
+    }
+    if err := lockActiveStaffProfiles(ctx, tx, schoolID, []int64{user.PrincipalID}, finalWorkingDate); err != nil {
+        t.Fatalf("inactive employee final working date should remain eligible: %v", err)
+    }
+    endedAttendanceRepo := NewStaffAttendanceRepository(tx)
+    if _, err := endedAttendanceRepo.Mark(ctx, actorPrincipalID, schoolID, user.PrincipalID, finalWorkingDate, "present", nil); err != nil {
+        t.Fatalf("mark attendance on inactive employee final working date: %v", err)
+    }
+    finalDayRows, finalDayTotal, err := endedAttendanceRepo.ListDailyFilteredPage(
+        ctx, actorPrincipalID, schoolID, finalWorkingDate,
+        StaffAttendanceDailyFilter{Search: endedProfile.EmployeeCode, Status: "all"}, 50, 0,
+    )
+    if err != nil || finalDayTotal != 1 || len(finalDayRows) != 1 {
+        t.Fatalf("inactive employee missing from final-day roster: rows=%d total=%d err=%v", len(finalDayRows), finalDayTotal, err)
+    }
+    if _, err := endedAttendanceRepo.Mark(ctx, actorPrincipalID, schoolID, user.PrincipalID, dayAfterEmployment, "present", nil); !errors.Is(err, ErrStaffAttendanceAfterEmploymentEndDate) {
+        t.Fatalf("inactive employee post-end attendance error = %v, want ErrStaffAttendanceAfterEmploymentEndDate", err)
+    }
+    afterEndRows, afterEndTotal, err := endedAttendanceRepo.ListDailyFilteredPage(
+        ctx, actorPrincipalID, schoolID, dayAfterEmployment,
+        StaffAttendanceDailyFilter{Search: endedProfile.EmployeeCode, Status: "all"}, 50, 0,
+    )
+    if err != nil || afterEndTotal != 0 || len(afterEndRows) != 0 {
+        t.Fatalf("inactive employee appeared after final working date: rows=%d total=%d err=%v", len(afterEndRows), afterEndTotal, err)
+    }
+
     listed, err := repo.ListStaffAccounts(ctx, actorPrincipalID, schoolID)
     if err != nil { t.Fatalf("list school staff profiles: %v", err) }
     found := false
