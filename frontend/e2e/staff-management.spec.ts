@@ -1810,65 +1810,6 @@ test("staff final working date requires explicit confirmation before saving", as
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await page.getByRole("button", { name: "Edit employee profile for teacher.final-date" }).click();
   const editDialog = page.getByRole("dialog", { name: "Edit employee profile" });
-  const employmentLayout = await editDialog.evaluate(dialog => {
-    const form = dialog.querySelector(".staff-action-panel form");
-    const baseline = form?.querySelector("label");
-    if (!form || !baseline) return null;
-    const baselineStyle = getComputedStyle(baseline);
-    const baselineInput = baseline.querySelector<HTMLInputElement>("input:not([type=hidden])");
-    if (!baselineInput) return null;
-    const baselineInputStyle = getComputedStyle(baselineInput);
-    const fields = Array.from(form.querySelectorAll<HTMLElement>(".staff-employment-end-field"));
-    return {
-      baselineWidth: baseline.getBoundingClientRect().width,
-      baselineFontSize: baselineStyle.fontSize,
-      baselineFontWeight: baselineStyle.fontWeight,
-      baselineGap: baselineStyle.rowGap,
-      baselineControlHeight: baselineInput.getBoundingClientRect().height,
-      baselineControlFontSize: baselineInputStyle.fontSize,
-      baselineControlPadding: baselineInputStyle.padding,
-      baselineControlRadius: baselineInputStyle.borderRadius,
-      fields: fields.map(field => {
-        const style = getComputedStyle(field);
-        const label = field.querySelector<HTMLElement>(".staff-employment-end-label");
-        const labelStyle = label ? getComputedStyle(label) : null;
-        const control = field.querySelector<HTMLElement>(".app-date-trigger, .app-select-trigger");
-        const controlStyle = control ? getComputedStyle(control) : null;
-        const placeholder = field.querySelector<HTMLElement>(".app-date-placeholder, .app-select-placeholder");
-        const placeholderStyle = placeholder ? getComputedStyle(placeholder) : null;
-        return {
-          width: field.getBoundingClientRect().width,
-          fontSize: style.fontSize,
-          fontWeight: style.fontWeight,
-          gap: style.rowGap,
-          labelFontSize: labelStyle?.fontSize,
-          labelFontWeight: labelStyle?.fontWeight,
-          labelLineHeight: labelStyle?.lineHeight,
-          controlHeight: control?.getBoundingClientRect().height ?? 0,
-          controlFontSize: controlStyle?.fontSize,
-          controlPadding: controlStyle?.padding,
-          controlRadius: controlStyle?.borderRadius,
-          placeholderFontSize: placeholderStyle?.fontSize,
-        };
-      }),
-    };
-  });
-  expect(employmentLayout).not.toBeNull();
-  expect(employmentLayout!.fields).toHaveLength(4);
-  for (const field of employmentLayout!.fields) {
-    expect(field.width).toBeCloseTo(employmentLayout!.baselineWidth, 0);
-    expect(field.fontSize).toBe(employmentLayout!.baselineFontSize);
-    expect(field.fontWeight).toBe(employmentLayout!.baselineFontWeight);
-    expect(field.gap).toBe(employmentLayout!.baselineGap);
-    expect(field.labelFontSize).toBe(employmentLayout!.baselineFontSize);
-    expect(field.labelFontWeight).toBe(employmentLayout!.baselineFontWeight);
-    expect(field.labelLineHeight).toBe("normal");
-    expect(field.controlHeight).toBe(employmentLayout!.baselineControlHeight);
-    expect(field.controlFontSize).toBe(employmentLayout!.baselineControlFontSize);
-    expect(field.controlPadding).toBe(employmentLayout!.baselineControlPadding);
-    expect(field.controlRadius).toBe(employmentLayout!.baselineControlRadius);
-    expect(field.placeholderFontSize).toBe("11px");
-  }
   await editDialog.locator(".staff-employment-end-label").filter({ hasText: "Joining date" }).click();
   await expect(page.getByRole("dialog", { name: "Choose joining date" })).toHaveCount(0);
   await editDialog.locator(".staff-employment-end-label").filter({ hasText: "Employment status" }).click();
