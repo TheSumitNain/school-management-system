@@ -3466,3 +3466,11 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Added the required category selector and visible category label to the Holiday Calendar UI. The eight options follow the approved product specification.
 - Category is persisted in repository writes, returned in list results, retained on edit/deactivate/reactivate, and included in audit metadata. Unknown values are rejected; rollback refuses to discard non-default category data.
 - Added a PostgreSQL integration test for persistence and invalid-category rejection. V84 and all related tests are pending local verification; Holiday Calendar is not yet declared complete.
+
+
+## 2026-12-01 — Holiday Calendar category taxonomy correction
+
+- Simplified the controlled holiday categories to broad classifications: National / Public, State / Regional, Religious / Festival, Vacation / Break, School Closure / Special, and Other.
+- Summer Vacation, Winter Vacation, Autumn Break and a generic Vacation are holiday names under the single Vacation / Break category; they are not separate category values.
+- Updated frontend category options, backend allowlist, V84 database CHECK constraint, PostgreSQL integration coverage and product/backend specifications. Regression coverage rejects the retired seasonal category keys.
+- Changes remain on `work`; V84 has not been applied to local persistent databases. Wait for CI and local verification before migration.
