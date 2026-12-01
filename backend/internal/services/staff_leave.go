@@ -78,7 +78,7 @@ func (s *StaffLeaveService) ListRequests(ctx context.Context, actor, school int6
 	if fromDate != "" {
 		start, startErr := parseStaffManagementDate(fromDate)
 		end, endErr := parseStaffManagementDate(toDate)
-		if startErr != nil || endErr != nil || end.Before(start) || end.Sub(start) > 366*24*time.Hour {
+		if startErr != nil || endErr != nil || end.Before(start) {
 			return nil, ErrInvalidStaffLeave
 		}
 	}
