@@ -305,3 +305,11 @@ This section supersedes the older single-date holiday model in §2.3 and any old
 **Leave/Attendance source-of-truth correction:** the older initial-scope paragraph that described leave as an independent informational record is superseded by [STAFF-LEAVE-ATTENDANCE-SYNCHRONIZATION.md](STAFF-LEAVE-ATTENDANCE-SYNCHRONIZATION.md). The current approved synchronization contract defines one canonical leave request plus linked Attendance projection rows for approved leave. Holiday entries remain separate calendar context and must not create or rewrite attendance rows.
 
 **No implementation or CI claim is made by this documentation entry.** The holiday range and Academic Year behavior are product requirements awaiting implementation and verification.
+
+## 2026-12-01 — Correction: Academic Year boundaries are tenant-configurable
+
+The canonical product specification's §10 is binding. Academic Year must be treated as a school-owned record whose saved name, `start_date` and `end_date` are authoritative. Do not hard-code April–March, January–December, 12 months, a particular month, or derive boundaries from a display label. A school may configure any valid date span supported by its existing Academic Year module.
+
+Staff Leave Year filters and School Holiday Calendar records must reference the selected Academic Year identity and validate against its exact stored boundaries. Holiday ranges are inclusive; a single-day holiday uses equal endpoints, and long vacation periods remain one range record. Crossing any calendar month/year boundary is allowed only when the full range remains inside that selected AY. Do not fall back to calendar year if no valid AY exists.
+
+Before implementation, inspect the Academic Year model/API to confirm how its identity and boundaries are represented. Holiday schema/API must persist an AY foreign-key/reference where supported, not merely infer AY from the holiday's calendar year. Preserve historical links. If an AY's dates are edited after dependent records exist, reject unsafe changes or use an explicit conflict-resolution workflow; never silently reassign/truncate records. No migration is authorized by this documentation correction.
