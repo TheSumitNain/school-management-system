@@ -502,7 +502,7 @@ func TestSchoolHolidayInactiveListingRequiresManagePermissionPostgresIntegration
 		t.Fatalf("deactivate holiday: %v", err)
 	}
 
-	activeOnly, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, "2027-01-01", "2027-01-31", false)
+	activeOnly, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, "2027-01-01", "2027-01-31", false)
 	if err != nil {
 		t.Fatalf("list active holidays: %v", err)
 	}
@@ -510,7 +510,7 @@ func TestSchoolHolidayInactiveListingRequiresManagePermissionPostgresIntegration
 		t.Fatalf("active-only list = %+v; want only the active holiday", activeOnly)
 	}
 
-	all, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, "2027-01-01", "2027-01-31", true)
+	all, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, "2027-01-01", "2027-01-31", true)
 	if err != nil {
 		t.Fatalf("list all holidays as manager: %v", err)
 	}
@@ -527,7 +527,7 @@ func TestSchoolHolidayInactiveListingRequiresManagePermissionPostgresIntegration
 		t.Fatalf("manager holiday list did not include inactive entry: %+v", all)
 	}
 
-	if _, err := f.repo.ListHolidays(f.ctx, f.staffPrincipalID, f.schoolID, "2027-01-01", "2027-01-31", true); !errors.Is(err, ErrStaffLeaveAccessDenied) {
+	if _, err := f.repo.ListHolidays(f.ctx, f.staffPrincipalID, f.schoolID, f.academicYearID, "2027-01-01", "2027-01-31", true); !errors.Is(err, ErrStaffLeaveAccessDenied) {
 		t.Fatalf("non-manager inactive holiday listing error=%v; want access denied", err)
 	}
 }
@@ -656,12 +656,12 @@ func TestSchoolHolidaySupportsInclusiveMultiDayRangesPostgresIntegration(t *test
 	if item.StartDate != "2027-05-20" || item.EndDate != "2027-06-25" || item.HolidayDate != item.StartDate {
 		t.Fatalf("saved range = %+v; want inclusive May 20 through June 25", item)
 	}
-	inside, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, "2027-06-10", "2027-06-12", false)
+	inside, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, "2027-06-10", "2027-06-12", false)
 	if err != nil { t.Fatalf("list a date window inside holiday range: %v", err) }
 	if len(inside) != 1 || inside[0].ID != item.ID || inside[0].StartDate != "2027-05-20" || inside[0].EndDate != "2027-06-25" {
 		t.Fatalf("overlapping date-window list = %+v; want the complete matching range", inside)
 	}
-	after, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, "2027-06-26", "2027-06-30", false)
+	after, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, "2027-06-26", "2027-06-30", false)
 	if err != nil { t.Fatalf("list dates after holiday range: %v", err) }
 	if len(after) != 0 { t.Fatalf("dates after holiday end returned holidays: %+v", after) }
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
