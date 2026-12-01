@@ -324,3 +324,14 @@ The canonical product requirement is that a holiday range is constrained by the 
 - Updated the service regression so a valid holiday-list query spanning more than 366 days is accepted; malformed, missing and reversed date validation remains.
 - This is an interim compatibility correction only. The endpoint still uses legacy `from`/`to` filters and the holiday record is still single-date at this checkpoint. Academic-Year ID scoping, range records, category and selected-AY containment are not implemented yet.
 - Tests/CI have not been run for this commit. Do not apply a migration or claim the Holiday Calendar page complete.
+
+
+## Implementation batch — Academic Year date boundaries
+
+- Holiday Calendar loads Academic Year options through `GET /school/holidays/academic-years`, authorized by the holiday read/manage permissions rather than requiring `academic_years.read`.
+- The selected Academic Year is the source of the exact allowed date boundaries. The date picker disables dates before `starts_on` and after `ends_on`; changing the Academic Year clears the in-progress holiday form.
+- Holiday save requests include `academic_year_id`. The backend checks that the Academic Year belongs to the same school and rejects a holiday date outside its configured inclusive start/end dates.
+- Holiday list queries use the selected Academic Year's exact date boundaries. The calendar query no longer has a 366-day maximum; configured Academic Year lengths are not assumed to be 12 months.
+- Regression coverage updated for service date-range validation and repository integration coverage rejects a holiday outside the selected Academic Year.
+- This batch does not yet persist the Academic Year foreign key on each holiday record and does not implement multi-day holiday ranges or categories. Those remain separate Holiday Calendar work.
+- Automated CI and local PostgreSQL integration tests have not yet been run for this batch.
