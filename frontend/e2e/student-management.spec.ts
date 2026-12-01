@@ -999,7 +999,7 @@ test("student admission, profile navigation and parent details render without br
       yesterday: label(-1),
       tomorrow: label(1),
       year: part("year"),
-      month: new Intl.DateTimeFormat("en", { month: "short", timeZone: "Asia/Kolkata" }).format(new Date()),
+      month: new Intl.DateTimeFormat("en", { month: "long", timeZone: "Asia/Kolkata" }).format(new Date()),
     };
   });
   const dobCalendar = page.getByRole("dialog", { name: "Choose date of birth" });
