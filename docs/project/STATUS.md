@@ -3458,3 +3458,11 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Frontend now has separate Start Date and End Date controls, validates inclusive range ordering and AY boundaries, displays full date spans, and preserves the range when editing/deactivating/reactivating.
 - Added PostgreSQL integration regression for a 37-day summer break and range overlap/boundary behavior.
 - Migration V83 is committed but not applied locally. Backend/frontend verification and CI are pending. Holiday Calendar remains in progress; category, final overlap policy, CSV export, and end-to-end/manual page verification remain.
+
+
+### Holiday Calendar — controlled category follow-up (V84)
+
+- Added migration V84 for a controlled `school_holidays.category` field; existing records are retained and assigned `other`.
+- Added the required category selector and visible category label to the Holiday Calendar UI. The eight options follow the approved product specification.
+- Category is persisted in repository writes, returned in list results, retained on edit/deactivate/reactivate, and included in audit metadata. Unknown values are rejected; rollback refuses to discard non-default category data.
+- Added a PostgreSQL integration test for persistence and invalid-category rejection. V84 and all related tests are pending local verification; Holiday Calendar is not yet declared complete.
