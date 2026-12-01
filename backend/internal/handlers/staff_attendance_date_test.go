@@ -56,9 +56,9 @@ func TestParseStaffAttendanceMonth(t *testing.T) {
 func TestParseStaffAttendancePagination(t *testing.T) {
     tests := []struct { name, limit, offset string; wantLimit, wantOffset int; wantOK bool }{
         {name:"defaults",wantLimit:50,wantOffset:0,wantOK:true},
-        {name:"custom",limit:"100",offset:"250",wantLimit:100,wantOffset:250,wantOK:true},
+        {name:"custom",limit:"50",offset:"250",wantLimit:50,wantOffset:250,wantOK:true},
         {name:"zero limit",limit:"0"},
-        {name:"oversized limit",limit:"101"},
+        {name:"oversized limit",limit:"51"},
         {name:"non numeric limit",limit:"many"},
         {name:"negative offset",limit:"50",offset:"-1"},
         {name:"oversized offset",limit:"50",offset:"1000001"},
