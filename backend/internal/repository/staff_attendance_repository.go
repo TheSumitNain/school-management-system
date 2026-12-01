@@ -432,8 +432,10 @@ func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, scho
     permission := "staff.attendance.mark"; if date < today { permission = "staff.attendance.correct_past" }
     if err := authorizeGuardian(ctx, tx, actorID, schoolID, permission); err != nil { return nil, ErrStaffAttendanceAccessDenied }
     if err := ensureStaffLeaveTypeForSchool(ctx, tx, schoolID, leaveCode); err != nil { return nil, err }
-    if err := lockActiveStaffProfiles(ctx, tx, schoolID, []int64{staffID}, day); err != nil { return nil, err }
+    // Take the leave-timeline lock before the profile row lock, matching
+    // employment-date updates and leave request creation to avoid lock inversion.
     if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`, schoolID, staffID); err != nil { return nil, fmt.Errorf("lock staff leave timeline: %w", err) }
+    if err := lockActiveStaffProfiles(ctx, tx, schoolID, []int64{staffID}, day); err != nil { return nil, err }
     var overlap bool
     if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM staff_leave_requests WHERE school_id=$1 AND staff_principal_id=$2 AND status IN ('pending','approved') AND daterange(start_date,end_date,'[]') && daterange($3::date,$3::date,'[]'))`, schoolID, staffID, date).Scan(&overlap); err != nil { return nil, fmt.Errorf("check existing staff leave requests: %w", err) }
     if overlap { return nil, ErrStaffAttendanceConflict }
@@ -473,8 +475,8 @@ func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, sc
     dayText:=day.Format("2006-01-02")
     if dayText<schooltime.TodayDate()&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
     if dayText>=schooltime.TodayDate()&&!canSame{return nil,ErrStaffAttendanceAccessDenied}
-    if err:=ensureStaffAttendanceNotBeforeJoining(ctx,tx,schoolID,staffID,day);err!=nil{return nil,err}
     if _,err:=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`,schoolID,staffID);err!=nil{return nil,fmt.Errorf("lock staff leave timeline for correction: %w",err)}
+    if err:=ensureStaffAttendanceNotBeforeJoining(ctx,tx,schoolID,staffID,day);err!=nil{return nil,err}
     var leaveTypeID,systemLeaveTypeID int64
     if err:=tx.QueryRow(ctx,`SELECT school_type.id,global_type.id FROM staff_leave_types school_type JOIN system_staff_leave_types global_type ON global_type.id=school_type.system_leave_type_id WHERE school_type.school_id=$1 AND global_type.code=$2 AND global_type.is_active=TRUE`,schoolID,leaveCode).Scan(&leaveTypeID,&systemLeaveTypeID);err!=nil{return nil,staffAttendanceWriteError(err)}
     createdCanonicalRequest := false
