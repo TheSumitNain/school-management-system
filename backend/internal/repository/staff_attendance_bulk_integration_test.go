@@ -676,7 +676,7 @@ func TestStaffAttendanceRejectsDatesBeforeJoiningAndExcludesRosterPostgresIntegr
 		t.Fatalf("set future joining date: %v", err)
 	}
 
-	page, total, err := f.repo.ListDailyFilteredPage(f.ctx, f.actorID, f.schoolID, today, StaffAttendanceDailyFilter{Status:"all"}, 100, 0)
+	page, total, err := f.repo.ListDailyFilteredPage(f.ctx, f.actorID, f.schoolID, today, StaffAttendanceDailyFilter{Status:"all"}, 50, 0)
 	if err != nil { t.Fatalf("list daily attendance before joining: %v", err) }
 	if total != 2 || len(page) != 2 {
 		t.Fatalf("daily roster total=%d rows=%d; future-joining employee must be excluded, want 2", total, len(page))
