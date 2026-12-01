@@ -645,16 +645,6 @@
   }
 }
 
-/* Daily attendance bulk actions: only the two school-friendly page-level actions. */
-.staff-attendance-bulk.staff-attendance-bulk-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;grid-template-columns:none;padding:12px 14px;background:var(--color-surface-muted);border:1px solid var(--color-border);border-radius:10px}
-.staff-attendance-bulk-summary{display:grid;gap:3px;min-width:0}
-.staff-attendance-bulk-summary strong{color:var(--color-text);font-size:12px;font-weight:700}
-.staff-attendance-bulk-summary small{color:var(--color-text-muted);font-size:11px;line-height:1.35}
-.staff-attendance-bulk-buttons{display:flex!important;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-left:auto}
-.staff-attendance-bulk-buttons>button:not(.staff-attendance-reset){min-height:38px;padding:8px 13px;border:1px solid var(--color-primary);border-radius:8px;background:var(--color-primary);color:var(--color-on-primary,var(--color-surface));font:inherit;font-size:12px;font-weight:700}
-.staff-attendance-bulk-buttons>button:not(.staff-attendance-reset):hover:not(:disabled){filter:brightness(.96)}
-@media(max-width:640px){.staff-attendance-bulk.staff-attendance-bulk-actions{align-items:stretch;padding:11px}.staff-attendance-bulk-buttons{display:grid!important;grid-template-columns:1fr 1fr;width:100%!important;margin-left:0}.staff-attendance-bulk-buttons>button{width:100%!important}.staff-attendance-bulk-buttons>.staff-attendance-reset{grid-column:1/-1;justify-self:start;width:auto!important}}
-
 /* Employment end controls use the same typography and dimensions as the surrounding staff form fields. */
 .staff-employment-end-fields>label{display:grid;align-content:start;gap:6px;min-width:0;color:var(--color-text);font-size:12px;font-weight:650;line-height:1.4}
 .staff-employment-end-fields>label>small{color:var(--color-text-muted);font-size:11px;font-weight:400}
