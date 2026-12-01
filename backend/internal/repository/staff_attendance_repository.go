@@ -154,7 +154,7 @@ func (r *StaffAttendanceRepository) ListDailyPage(ctx context.Context, actorID, 
 func (r *StaffAttendanceRepository) ListDailyFilteredPage(ctx context.Context, actorID, schoolID int64, day time.Time, filter StaffAttendanceDailyFilter, limit, offset int) ([]StaffAttendanceRecord, int, error) {
     filter.Search = strings.TrimSpace(filter.Search)
     if filter.Status == "" { filter.Status = "all" }
-    if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || day.Year() < 1 || limit < 1 || limit > 100 || offset < 0 || offset > 1000000 ||
+    if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || day.Year() < 1 || limit < 1 || limit > 50 || offset < 0 || offset > 1000000 ||
         len([]rune(filter.Search)) > 100 ||
         (filter.Status != "all" && filter.Status != "unmarked" && filter.Status != "leave" && !validStaffAttendanceStatus(filter.Status)) {
         return nil, 0, ErrInvalidStaffAttendance
@@ -636,7 +636,7 @@ func (r *StaffAttendanceRepository) get(ctx context.Context, schoolID, recordID 
 }
 
 func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, schoolID int64, entries []StaffAttendanceBulkEntry, day time.Time) (int, error) {
- if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || len(entries)==0 || len(entries)>1000 || day.Year()<1 { return 0, ErrInvalidStaffAttendance }
+ if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || len(entries)==0 || len(entries)>50 || day.Year()<1 { return 0, ErrInvalidStaffAttendance }
  date:=day.Format("2006-01-02"); today:=schooltime.TodayDate()
  tx,err:=r.db.Begin(ctx); if err!=nil{return 0,fmt.Errorf("begin mixed bulk staff attendance mark: %w",err)}
  defer func(){_=tx.Rollback(ctx)}()
@@ -684,7 +684,7 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
         return 0, ErrStaffAttendanceAccessDenied
     }
     if date > today { return 0, ErrStaffAttendanceFutureDate }
-    if len(staffIDs) == 0 || len(staffIDs) > 1000 || day.Year() < 1 || !validStaffAttendanceWriteStatus(status) {
+    if len(staffIDs) == 0 || len(staffIDs) > 50 || day.Year() < 1 || !validStaffAttendanceWriteStatus(status) {
         return 0, ErrInvalidStaffAttendance
     }
     seen := make(map[int64]struct{}, len(staffIDs))
