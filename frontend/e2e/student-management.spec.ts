@@ -999,11 +999,11 @@ test("student admission, profile navigation and parent details render without br
       yesterday: label(-1),
       tomorrow: label(1),
       year: part("year"),
-      month: new Intl.DateTimeFormat("en", { month: "long", timeZone: "Asia/Kolkata" }).format(new Date()),
+      month: new Intl.DateTimeFormat("en", { month: "short", timeZone: "Asia/Kolkata" }).format(new Date()),
       yesterdayMonth: (() => {
         const date = new Date(today);
         date.setDate(date.getDate() - 1);
-        return date.toLocaleDateString(undefined, { month: "long" });
+        return date.toLocaleDateString(undefined, { month: "short" });
       })(),
     };
   });
