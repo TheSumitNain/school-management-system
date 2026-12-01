@@ -35,6 +35,7 @@ export function AttendanceManagementPage({ permissions }: Props) {
   const canUpdateSameDay = permissions.includes("attendance.update_same_day");
   const canCorrectPast = permissions.includes("attendance.correct_past");
 
+  const today = localDateValue();
   const [academicYearID, setAcademicYearID] = useState(0);
   const [sectionID, setSectionID] = useState(0);
   const [date, setDate] = useState(localDateValue);
@@ -43,8 +44,12 @@ export function AttendanceManagementPage({ permissions }: Props) {
 
   const yearsQuery = useSchoolStudentAcademicYearsQuery(canReadYears && canRead);
   const years = yearsQuery.data?.academic_years ?? [];
-  const activeYears = useMemo(() => years.filter(year => year.status === "active"), [years]);
-  const effectiveYearID = academicYearID || activeYears.find(year => year.is_current)?.id || activeYears[0]?.id || 0;
+  // Closed years remain selectable for authorized historical attendance corrections.
+  const selectableYears = useMemo(() => years.filter(year => year.starts_on <= today), [years, today]);
+  const effectiveYearID = academicYearID || selectableYears.find(year => year.is_current)?.id || selectableYears[0]?.id || 0;
+  const selectedYear = selectableYears.find(year => year.id === effectiveYearID);
+  const attendanceDateMin = selectedYear?.starts_on ?? today;
+  const attendanceDateMax = selectedYear ? (selectedYear.ends_on < today ? selectedYear.ends_on : today) : today;
   const sectionsQuery = useSchoolStudentSectionsQuery(effectiveYearID, canReadSections && canRead);
   const sections = (sectionsQuery.data?.sections ?? []).filter(section => section.is_active);
   const enrollmentsQuery = useSchoolStudentEnrollmentsQuery(effectiveYearID, canReadRoster && canRead && sectionID > 0);
@@ -59,12 +64,17 @@ export function AttendanceManagementPage({ permissions }: Props) {
     if (sectionID > 0 && !sections.some(section => section.id === sectionID)) setSectionID(0);
   }, [sectionID, sections]);
 
+  useEffect(() => {
+    if (!selectedYear) return;
+    if (date < attendanceDateMin) setDate(attendanceDateMin);
+    else if (date > attendanceDateMax) setDate(attendanceDateMax);
+  }, [selectedYear?.id, attendanceDateMin, attendanceDateMax, date]);
+
   const enrollments = (enrollmentsQuery.data?.enrollments ?? [])
     .filter(item => item.section_id === sectionID && item.status === "active")
     .sort((a, b) => (a.roll_number ?? "").localeCompare(b.roll_number ?? "", undefined, { numeric: true }) || (a.student_name ?? "").localeCompare(b.student_name ?? ""));
   const attendance = attendanceQuery.data?.data ?? [];
   const attendanceByEnrollment = useMemo(() => new Map<number, AttendanceRecord>(attendance.map(item => [item.enrollment_id, item])), [attendance]);
-  const today = localDateValue();
   const isPast = date < today;
   const isFuture = date > today;
   const busy = markMutation.isPending || updateMutation.isPending;
@@ -110,13 +120,13 @@ export function AttendanceManagementPage({ permissions }: Props) {
 
       <div className="attendance-filters">
         <label>Academic year
-          <Select ariaLabel="Academic year" value={String(effectiveYearID || "")} placeholder="Select academic year" onChange={value => { setAcademicYearID(Number(value)); setSectionID(0); setDrafts({}); }} disabled={!canReadYears || yearsQuery.isLoading} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
+          <Select ariaLabel="Academic year" value={String(effectiveYearID || "")} placeholder="Select academic year" onChange={value => { setAcademicYearID(Number(value)); setSectionID(0); setDrafts({}); }} disabled={!canReadYears || yearsQuery.isLoading} options={selectableYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : year.status === "closed" ? " · Closed" : "") }))} />
         </label>
         <label>Class / section
           <Select ariaLabel="Class / section" value={String(sectionID || "")} placeholder="Select section" onChange={value => { setSectionID(Number(value)); setDrafts({}); }} disabled={!canReadSections || !effectiveYearID || sectionsQuery.isLoading} options={sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))} />
         </label>
         <label>Attendance date
-          <DatePicker ariaLabel="Attendance date" placeholder="Choose the attendance date" value={date} max={today} onChange={value => { setDate(value); setDrafts({}); }} />
+          <DatePicker ariaLabel="Attendance date" placeholder="Choose the attendance date" value={date} min={attendanceDateMin} max={attendanceDateMax} onChange={value => { setDate(value); setDrafts({}); }} />
         </label>
         <button type="button" className="attendance-refresh" onClick={() => { void yearsQuery.refetch(); if (effectiveYearID) void sectionsQuery.refetch(); if (sectionID) { void enrollmentsQuery.refetch(); void attendanceQuery.refetch(); } }} disabled={busy}><RefreshCw size={15}/> Refresh</button>
       </div>
@@ -129,7 +139,7 @@ export function AttendanceManagementPage({ permissions }: Props) {
       ) : yearsQuery.isError ? (
         <div className="attendance-state error"><b>Could not load academic years</b><span>{errorMessage(yearsQuery.error)}</span><button type="button" onClick={() => void yearsQuery.refetch()}>Try again</button></div>
       ) : !effectiveYearID ? (
-        <div className="attendance-state"><b>No active academic year</b><span>Create or activate an academic year before recording attendance.</span></div>
+        <div className="attendance-state"><b>No eligible academic year</b><span>Attendance is available for academic years that have started. Check the configured academic-year dates.</span></div>
       ) : sectionsQuery.isLoading ? (
         <div className="attendance-state"><span className="attendance-spinner"/>Loading sections…</div>
       ) : sectionsQuery.isError ? (
