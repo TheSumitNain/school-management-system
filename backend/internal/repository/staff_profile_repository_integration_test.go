@@ -499,8 +499,8 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
 
     // The paginated daily roster rows and COUNT must both exclude employees
     // after their inclusive final working date.
-    finalWorkingDate := schooltime.Today().AddDate(0, 0, -1)
-    profile.EmploymentEndDate = &finalWorkingDate
+    dailyRosterFinalWorkingDate := schooltime.Today().AddDate(0, 0, -1)
+    profile.EmploymentEndDate = &dailyRosterFinalWorkingDate
     profile.EmploymentEndReason = "relieved"
     if _, err := repo.UpdateStaffProfile(ctx, actorPrincipalID, schoolID, user.PrincipalID, profile); err != nil {
         t.Fatalf("set final working date for daily roster regression: %v", err)
