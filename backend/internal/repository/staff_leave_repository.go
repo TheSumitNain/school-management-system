@@ -282,13 +282,13 @@ func(r *StaffLeaveRepository) Cancel(ctx context.Context,actor,school,id int64)e
  tag,e:=tx.Exec(ctx,`UPDATE staff_leave_requests SET status='cancelled',updated_at=NOW() WHERE id=$1 AND school_id=$2 AND status='pending'`,id,school);if e!=nil{return e};if tag.RowsAffected()!=1{return ErrStaffLeaveNotFound}
  if _,e=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome) VALUES($1,$2,'staff.leave.cancelled','staff_leave_request',$3,'success')`,actor,school,fmt.Sprint(id));e!=nil{return e};return tx.Commit(ctx)
 }
-func(r *StaffLeaveRepository) ListHolidays(ctx context.Context,actor,school int64,from,to string,includeInactive bool)([]SchoolHoliday,error){
- if r==nil||r.db==nil||actor<=0||school<=0{return nil,ErrInvalidStaffLeave}
+func(r *StaffLeaveRepository) ListHolidays(ctx context.Context,actor,school,academicYearID int64,from,to string,includeInactive bool)([]SchoolHoliday,error){
+ if r==nil||r.db==nil||actor<=0||school<=0||academicYearID<=0{return nil,ErrInvalidStaffLeave}
  permission:="staff.holidays.read";if includeInactive{permission="staff.holidays.manage"};if authorizeGuardian(ctx,r.db,actor,school,permission)!=nil{return nil,ErrStaffLeaveAccessDenied}
  start,e:=parseStaffLeaveDate(from);if e!=nil{return nil,ErrInvalidStaffLeave};end,e:=parseStaffLeaveDate(to);if e!=nil||end.Before(start){return nil,ErrInvalidStaffLeave}
  rows,e:=r.db.Query(ctx,`SELECT id,COALESCE(academic_year_id,0),holiday_date::text,start_date::text,end_date::text,name,description,is_active
- FROM school_holidays WHERE school_id=$1 AND daterange(start_date,end_date,'[]') && daterange($2::date,$3::date,'[]')
- AND ($4::boolean=TRUE OR is_active=TRUE) ORDER BY start_date,end_date,name`,school,from,to,includeInactive);if e!=nil{return nil,e};defer rows.Close();out:=[]SchoolHoliday{}
+ FROM school_holidays WHERE school_id=$1 AND academic_year_id=$2 AND daterange(start_date,end_date,'[]') && daterange($3::date,$4::date,'[]')
+ AND ($5::boolean=TRUE OR is_active=TRUE) ORDER BY start_date,end_date,name`,school,academicYearID,from,to,includeInactive);if e!=nil{return nil,e};defer rows.Close();out:=[]SchoolHoliday{}
  for rows.Next(){var x SchoolHoliday;if e=rows.Scan(&x.ID,&x.AcademicYearID,&x.HolidayDate,&x.StartDate,&x.EndDate,&x.Name,&x.Description,&x.IsActive);e!=nil{return nil,e};out=append(out,x)};return out,rows.Err()
 }
 func(r *StaffLeaveRepository) SaveHoliday(ctx context.Context,actor,school,id int64,x SchoolHoliday)(*SchoolHoliday,error){
