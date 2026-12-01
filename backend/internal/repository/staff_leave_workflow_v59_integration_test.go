@@ -887,3 +887,42 @@ func TestStaffLeaveRequestRejectsDatesAfterEmploymentEndDatePostgresIntegration(
 	}
 	if requests != 0 { t.Fatalf("leave requests after rejected employment-end writes=%d; want 0", requests) }
 }
+
+
+func TestSchoolHolidayCategoryPersistsAndRejectsUnknownValuesPostgresIntegration(t *testing.T) {
+	f := newStaffLeaveIntegrationFixture(t)
+
+	created, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+		AcademicYearID: f.academicYearID,
+		StartDate:      "2027-01-10",
+		EndDate:        "2027-01-10",
+		Name:           "Category integration holiday",
+		Category:       "national_public",
+		IsActive:       true,
+	})
+	if err != nil {
+		t.Fatalf("create categorized holiday: %v", err)
+	}
+	if created.Category != "national_public" {
+		t.Fatalf("created category = %q; want national_public", created.Category)
+	}
+
+	items, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, "2027-01-01", "2027-01-31", false)
+	if err != nil {
+		t.Fatalf("list categorized holiday: %v", err)
+	}
+	if len(items) != 1 || items[0].Category != "national_public" {
+		t.Fatalf("listed holidays = %+v; want one national_public holiday", items)
+	}
+
+	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+		AcademicYearID: f.academicYearID,
+		StartDate:      "2027-01-11",
+		EndDate:        "2027-01-11",
+		Name:           "Invalid category holiday",
+		Category:       "unapproved_category",
+		IsActive:       true,
+	}); !errors.Is(err, ErrInvalidStaffLeave) {
+		t.Fatalf("invalid category error = %v; want ErrInvalidStaffLeave", err)
+	}
+}
