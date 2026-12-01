@@ -72,10 +72,15 @@ func TestStudentAttendanceAcademicYearDateBoundariesPostgresIntegration(t *testi
 		t.Fatalf("load attendance academic-year boundaries: %v", err)
 	}
 
-	for _, day := range []time.Time{startsOn, endsOn, today} {
+	for _, day := range []time.Time{startsOn, today} {
 		if err := validateAttendanceAcademicYearDate(ctx, pool, schoolID, yearID, day, false); err != nil {
 			t.Errorf("date %s should be eligible within academic year: %v", day.Format("2006-01-02"), err)
 		}
+	}
+	// The academic-year end is in the future in this fixture. It is inside
+	// the year boundary, but the independent future-date rule must still reject it.
+	if err := validateAttendanceAcademicYearDate(ctx, pool, schoolID, yearID, endsOn, false); !errors.Is(err, ErrAttendanceFutureDate) {
+		t.Errorf("future academic-year end date error = %v; want ErrAttendanceFutureDate", err)
 	}
 	for _, day := range []time.Time{startsOn.AddDate(0,0,-1), endsOn.AddDate(0,0,1)} {
 		if err := validateAttendanceAcademicYearDate(ctx, pool, schoolID, yearID, day, false); !errors.Is(err, ErrAttendanceDateOutsideAcademicYear) {
