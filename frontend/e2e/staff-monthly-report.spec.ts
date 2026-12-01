@@ -79,9 +79,18 @@ test("monthly staff report downloads attendance, approved leave and holidays as 
       }], pagination: { page, page_size: pageSize, total: 1 } } });
       return;
     }
+    if (path === "/school/holidays/academic-years" && request.method() === "GET") {
+      await route.fulfill({ json: { data: [{
+        id: 2026, name: "2026-2027", starts_on: "2026-04-01", ends_on: "2027-03-31",
+        status: "active", is_current: true,
+      }] } });
+      return;
+    }
     if (path === "/school/holidays" && request.method() === "GET") {
       await route.fulfill({ json: { data: [{
-        id: 91, holiday_date: "2026-11-14", name: "Children's Day", description: null, is_active: true,
+        id: 91, academic_year_id: 2026, holiday_date: "2026-11-14",
+        start_date: "2026-11-14", end_date: "2026-11-14",
+        category: "religious_festival", name: "Children's Day", description: null, is_active: true,
       }] } });
       return;
     }
