@@ -65,7 +65,7 @@ func (h *StaffAttendanceHandler) unavailable(c *gin.Context) bool {
 func parseStaffAttendancePagination(c *gin.Context) (int, int, bool) {
     limit, offset := 50, 0
     if raw := strings.TrimSpace(c.Query("limit")); raw != "" {
-        n, err := strconv.Atoi(raw); if err != nil || n < 1 || n > 100 { return 0,0,false }; limit=n
+        n, err := strconv.Atoi(raw); if err != nil || n < 1 || n > 50 { return 0,0,false }; limit=n
     }
     if raw := strings.TrimSpace(c.Query("offset")); raw != "" {
         n, err := strconv.Atoi(raw); if err != nil || n < 0 || n > 1000000 { return 0,0,false }; offset=n
@@ -82,7 +82,7 @@ func (h *StaffAttendanceHandler) ListDaily(c *gin.Context) {
     day, valid := parseStaffAttendanceDate(raw)
     if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"date must use YYYY-MM-DD"}); return }
     limit, offset, ok := parseStaffAttendancePagination(c)
-    if !ok { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"limit must be 1-100 and offset must be between 0 and 1000000"}); return }
+    if !ok { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"limit must be 1-50 and offset must be between 0 and 1000000"}); return }
     filter := repository.StaffAttendanceDailyFilter{
         Search: strings.TrimSpace(c.Query("search")),
         Status: strings.TrimSpace(c.Query("status")),
@@ -102,7 +102,7 @@ func (h *StaffAttendanceHandler) ListMonthly(c *gin.Context) {
     month, valid := parseStaffAttendanceMonth(raw)
     if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"month must use YYYY-MM"}); return }
     limit, offset, ok := parseStaffAttendancePagination(c)
-    if !ok { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"limit must be 1-100 and offset must be a non-negative integer"}); return }
+    if !ok { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"limit must be 1-50 and offset must be a non-negative integer"}); return }
     items, total, err := h.service.ListMonthlyPage(c.Request.Context(), actor, school, month, limit, offset)
     if err != nil { writeStaffAttendanceError(c, err); return }
     if items == nil { items = []repository.StaffAttendanceMonthlySummary{} }
