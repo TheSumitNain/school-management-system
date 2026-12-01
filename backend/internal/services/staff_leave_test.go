@@ -20,6 +20,7 @@ type staffLeaveRepositoryStub struct {
 	pageNumber int
 	pageSize int
 	listHolidaysCalls int
+	listedHolidayAcademicYearID int64
 	listedHolidayFrom string
 	listedHolidayTo string
 	listedHolidayIncludeInactive bool
@@ -51,8 +52,9 @@ func (s *staffLeaveRepositoryStub) Decide(context.Context, int64, int64, int64, 
 func (s *staffLeaveRepositoryStub) Cancel(context.Context, int64, int64, int64) error {
 	return nil
 }
-func (s *staffLeaveRepositoryStub) ListHolidays(_ context.Context, _, _ int64, from, to string, includeInactive bool) ([]repository.SchoolHoliday, error) {
+func (s *staffLeaveRepositoryStub) ListHolidays(_ context.Context, _, _, academicYearID int64, from, to string, includeInactive bool) ([]repository.SchoolHoliday, error) {
 	s.listHolidaysCalls++
+	s.listedHolidayAcademicYearID = academicYearID
 	s.listedHolidayFrom, s.listedHolidayTo, s.listedHolidayIncludeInactive = from, to, includeInactive
 	return []repository.SchoolHoliday{}, nil
 }
@@ -236,7 +238,7 @@ func TestStaffLeaveServiceValidatesHolidayCalendarRangeBeforeRepository(t *testi
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			before := repo.listHolidaysCalls
-			_, err := service.ListHolidays(context.Background(), 1, 2, tt.from, tt.to, false)
+			_, err := service.ListHolidays(context.Background(), 1, 2, 1, tt.from, tt.to, false)
 			if tt.wantErr && !errors.Is(err, ErrInvalidStaffLeave) {
 				t.Fatalf("error=%v want ErrInvalidStaffLeave", err)
 			}
@@ -255,9 +257,9 @@ func TestStaffLeaveServiceValidatesHolidayCalendarRangeBeforeRepository(t *testi
 func TestStaffLeaveServiceForwardsHolidayCalendarScope(t *testing.T) {
 	repo := &staffLeaveRepositoryStub{}
 	service := NewStaffLeaveService(repo)
-	_, err := service.ListHolidays(context.Background(), 17, 29, "2026-11-01", "2026-11-30", true)
+	_, err := service.ListHolidays(context.Background(), 17, 29, 4, "2026-11-01", "2026-11-30", true)
 	if err != nil { t.Fatalf("ListHolidays returned error: %v", err) }
-	if repo.listHolidaysCalls != 1 || repo.listedHolidayFrom != "2026-11-01" || repo.listedHolidayTo != "2026-11-30" || !repo.listedHolidayIncludeInactive {
+	if repo.listHolidaysCalls != 1 || repo.listedHolidayAcademicYearID != 4 || repo.listedHolidayFrom != "2026-11-01" || repo.listedHolidayTo != "2026-11-30" || !repo.listedHolidayIncludeInactive {
 		t.Fatalf("holiday query forwarding mismatch: calls=%d from=%q to=%q includeInactive=%v", repo.listHolidaysCalls, repo.listedHolidayFrom, repo.listedHolidayTo, repo.listedHolidayIncludeInactive)
 	}
 }
