@@ -466,16 +466,31 @@ func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, sc
     canSame,canPast:=sameDayErr==nil,pastErr==nil
     if !canSame&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
     if err:=ensureStaffLeaveTypeForSchool(ctx,tx,schoolID,leaveCode);err!=nil{return nil,err}
+    var observedDay time.Time
+    var observedStaffID,observedLeaveRequestID int64
+    if err:=tx.QueryRow(ctx,`SELECT staff_principal_id,attendance_date,COALESCE(leave_request_id,0) FROM staff_attendance_records WHERE id=$1 AND school_id=$2`,recordID,schoolID).Scan(&observedStaffID,&observedDay,&observedLeaveRequestID);err!=nil{
+        if errors.Is(err,pgx.ErrNoRows)&&canSame&&canPast{return nil,ErrStaffAttendanceNotFound}
+        if errors.Is(err,pgx.ErrNoRows){return nil,ErrStaffAttendanceAccessDenied};return nil,err
+    }
+    observedDayText:=observedDay.Format("2006-01-02")
+    if observedDayText<schooltime.TodayDate()&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
+    if observedDayText>=schooltime.TodayDate()&&!canSame{return nil,ErrStaffAttendanceAccessDenied}
+    if _,err:=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`,schoolID,observedStaffID);err!=nil{return nil,fmt.Errorf("lock staff leave timeline for correction: %w",err)}
+
+    // Lock the attendance row only after the timeline lock, matching leave
+    // approval's order. Recheck its identity fields in case it changed while
+    // this transaction waited for the timeline lock.
     var day time.Time
     var staffID,leaveRequestID int64
     if err:=tx.QueryRow(ctx,`SELECT staff_principal_id,attendance_date,COALESCE(leave_request_id,0) FROM staff_attendance_records WHERE id=$1 AND school_id=$2 FOR UPDATE`,recordID,schoolID).Scan(&staffID,&day,&leaveRequestID);err!=nil{
-        if errors.Is(err,pgx.ErrNoRows)&&canSame&&canPast{return nil,ErrStaffAttendanceNotFound}
-        if errors.Is(err,pgx.ErrNoRows){return nil,ErrStaffAttendanceAccessDenied};return nil,err
+        if errors.Is(err,pgx.ErrNoRows){return nil,ErrStaffAttendanceNotFound};return nil,err
+    }
+    if staffID!=observedStaffID || !day.Equal(observedDay) || leaveRequestID!=observedLeaveRequestID {
+        return nil,ErrStaffAttendanceConflict
     }
     dayText:=day.Format("2006-01-02")
     if dayText<schooltime.TodayDate()&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
     if dayText>=schooltime.TodayDate()&&!canSame{return nil,ErrStaffAttendanceAccessDenied}
-    if _,err:=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`,schoolID,staffID);err!=nil{return nil,fmt.Errorf("lock staff leave timeline for correction: %w",err)}
     if err:=ensureStaffAttendanceNotBeforeJoining(ctx,tx,schoolID,staffID,day);err!=nil{return nil,err}
     var leaveTypeID,systemLeaveTypeID int64
     if err:=tx.QueryRow(ctx,`SELECT school_type.id,global_type.id FROM staff_leave_types school_type JOIN system_staff_leave_types global_type ON global_type.id=school_type.system_leave_type_id WHERE school_type.school_id=$1 AND global_type.code=$2 AND global_type.is_active=TRUE`,schoolID,leaveCode).Scan(&leaveTypeID,&systemLeaveTypeID);err!=nil{return nil,staffAttendanceWriteError(err)}
