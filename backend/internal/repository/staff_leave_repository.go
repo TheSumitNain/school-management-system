@@ -46,6 +46,14 @@ type StaffLeaveRequest struct {
  DecidedAt *time.Time `json:"decided_at,omitempty"`
  CreatedAt time.Time `json:"created_at"`
 }
+type HolidayAcademicYear struct {
+ ID int64 `json:"id"`
+ Name string `json:"name"`
+ StartsOn string `json:"starts_on"`
+ EndsOn string `json:"ends_on"`
+ Status string `json:"status"`
+ IsCurrent bool `json:"is_current"`
+}
 type SchoolHoliday struct {
  ID int64 `json:"id"`
  HolidayDate string `json:"holiday_date"`
@@ -68,6 +76,26 @@ func leaveWriteError(err error)error{
 func cleanOptional(v *string,max int)(*string,error){
  if v==nil{return nil,nil}; s:=strings.TrimSpace(*v);if s==""{return nil,nil};if len([]rune(s))>max{return nil,ErrInvalidStaffLeave};return &s,nil
 }
+func(r *StaffLeaveRepository) ListHolidayAcademicYears(ctx context.Context, actor, school int64) ([]HolidayAcademicYear, error) {
+ if r == nil || r.db == nil || actor <= 0 || school <= 0 { return nil, ErrInvalidStaffLeave }
+ if err := authorizeGuardian(ctx, r.db, actor, school, "staff.holidays.read"); err != nil {
+  if !errors.Is(err, ErrGuardianAccessDenied) { return nil, err }
+  if manageErr := authorizeGuardian(ctx, r.db, actor, school, "staff.holidays.manage"); manageErr != nil { return nil, ErrStaffLeaveAccessDenied }
+ }
+ rows, err := r.db.Query(ctx, `SELECT id, name, starts_on::text, ends_on::text, status, is_current
+ FROM academic_years WHERE school_id=$1 ORDER BY starts_on DESC, id DESC`, school)
+ if err != nil { return nil, fmt.Errorf("list holiday academic years: %w", err) }
+ defer rows.Close()
+ items := make([]HolidayAcademicYear, 0)
+ for rows.Next() {
+  var item HolidayAcademicYear
+  if err := rows.Scan(&item.ID, &item.Name, &item.StartsOn, &item.EndsOn, &item.Status, &item.IsCurrent); err != nil { return nil, fmt.Errorf("scan holiday academic year: %w", err) }
+  items = append(items, item)
+ }
+ if err := rows.Err(); err != nil { return nil, fmt.Errorf("iterate holiday academic years: %w", err) }
+ return items, nil
+}
+
 func(r *StaffLeaveRepository) ListTypes(ctx context.Context,actor,school int64)([]StaffLeaveType,error){
  if r==nil||r.db==nil{return nil,ErrInvalidStaffLeave}
  if err := authorizeGuardian(ctx,r.db,actor,school,"staff.leave.read"); err != nil {
