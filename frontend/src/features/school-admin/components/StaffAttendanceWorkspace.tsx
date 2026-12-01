@@ -485,7 +485,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
                 </form>
               </Modal>
             </td>
-            <td>{item.id ? <button type="button" className="staff-attendance-save" disabled={!allowed || busy || unchanged} onClick={() => save(item)}>Update</button> : <div className="staff-attendance-row-submit"><button type="button" className="staff-attendance-save" aria-label={`Mark attendance for ${item.full_name}`} disabled={!allowed || busy || !draft.status} onClick={() => save(item)}>Mark</button><small className="staff-attendance-batch-included staff-attendance-compact-hint">Or include in batch</small></div>}{!allowed && <small className="staff-attendance-field-error">No permission</small>}</td>
+            <td>{item.id ? <button type="button" className="staff-attendance-save" disabled={!allowed || busy || unchanged} onClick={() => save(item)}>Update</button> : <div className="staff-attendance-row-submit"><button type="button" className="staff-attendance-save" aria-label={`Mark attendance for ${item.full_name}`} disabled={!allowed || busy || !draft.status} onClick={() => save(item)}>Mark</button></div>}{!allowed && <small className="staff-attendance-field-error">No permission</small>}</td>
           </tr>;
         })}</tbody>
       </table></div>}
