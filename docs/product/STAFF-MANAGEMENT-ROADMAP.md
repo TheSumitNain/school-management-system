@@ -1936,3 +1936,11 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Bulk inserts use conflict-safe insertion so a staff member whose attendance was marked after the page snapshot is skipped by the database; already existing attendance is never overwritten and does not abort the remaining unmarked entries.
 - Audit rows are written only for attendance rows actually inserted. The API returns the inserted count, and the UI reports how many entries were skipped as already marked.
 - Local tests remain deferred; Backend CI is running for the latest changes.
+
+
+### Follow-up — correction attendance-row lock order (2026-12-01)
+
+- Linked leave-attendance correction now reads the attendance identity without a row lock, acquires the per-school/staff timeline advisory lock, then locks and rechecks the attendance row.
+- If the attendance row's staff, date, or linked leave-request identity changed while waiting, the correction returns a conflict rather than applying a stale edit.
+- This aligns correction with leave approval's timeline-before-row order and removes the remaining attendance-row/timeline inversion.
+- Local tests remain deferred; CI is pending for the latest code changes.
