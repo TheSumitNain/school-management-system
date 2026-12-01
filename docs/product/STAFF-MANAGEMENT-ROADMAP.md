@@ -1966,3 +1966,11 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - CI exposed that applying the UI's 50-row page limit to the general repository API broke an existing 1,000-record integration contract. The repository capacity is restored to 1,000; only the UI request remains page-scoped to at most 50 staff.
 - CI also confirmed that the established atomic conflict behaviour is relied upon by concurrent-write and existing-record regression tests. Conflict-safe partial insertion was reverted. The database unique constraint continues to prevent overwrites; concurrent conflicts fail the whole transaction atomically.
 - The UI success toast reports only the actual successful created count; it does not claim a concurrent conflicting batch was partially skipped.
+
+## 2026-12-01 — Staff attendance pagination and bulk ceiling
+
+- Daily and monthly staff attendance pages are limited to 50 rows per server request. Staff beyond the first 50 remain available through subsequent pages; pagination remains database-backed and does not load the whole staff directory into one request.
+- Both attendance bulk repository paths now reject batches above 50 targets. The UI's existing page size is 50, so a bulk action is naturally confined to the current page.
+- Replaced the obsolete 1,000-target bulk integration scenario with a regression asserting that both bulk write paths reject 51 targets without creating attendance rows.
+- The PostgreSQL scale regression still creates more than 1,000 staff to verify that daily and monthly pagination can traverse the complete result set in 50-row pages. This is pagination coverage, not a 1,000-person bulk feature.
+- Local tests remain deferred until the user starts the testing phase.
