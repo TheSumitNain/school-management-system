@@ -138,7 +138,7 @@ func staffAttendanceWriteError(err error) error {
 }
 
 func (r *StaffAttendanceRepository) ListDaily(ctx context.Context, actorID, schoolID int64, day time.Time) ([]StaffAttendanceRecord, error) {
-    items, _, err := r.ListDailyPage(ctx, actorID, schoolID, day, 100, 0)
+    items, _, err := r.ListDailyPage(ctx, actorID, schoolID, day, 50, 0)
     return items, err
 }
 
@@ -222,7 +222,7 @@ func (r *StaffAttendanceRepository) ListDailyFilteredPage(ctx context.Context, a
 }
 
 func (r *StaffAttendanceRepository) ListMonthly(ctx context.Context, actorID, schoolID int64, month time.Time) ([]StaffAttendanceMonthlySummary, error) {
-    items, _, err := r.ListMonthlyPage(ctx, actorID, schoolID, month, 100, 0)
+    items, _, err := r.ListMonthlyPage(ctx, actorID, schoolID, month, 50, 0)
     return items, err
 }
 
