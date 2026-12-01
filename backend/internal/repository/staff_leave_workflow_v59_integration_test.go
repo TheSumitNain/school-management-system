@@ -912,17 +912,19 @@ func TestSchoolHolidayCategoryPersistsAndRejectsUnknownValuesPostgresIntegration
 		t.Fatalf("list categorized holiday: %v", err)
 	}
 	if len(items) != 1 || items[0].Category != "vacation_break" {
-		t.Fatalf("listed holidays = %+v; want one national_public holiday", items)
+		t.Fatalf("listed holidays = %+v; want one vacation_break holiday", items)
 	}
 
-	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
-		AcademicYearID: f.academicYearID,
-		StartDate:      "2027-01-11",
-		EndDate:        "2027-01-11",
-		Name:           "Invalid category holiday",
-		Category:       "unapproved_category",
-		IsActive:       true,
-	}); !errors.Is(err, ErrInvalidStaffLeave) {
-		t.Fatalf("invalid category error = %v; want ErrInvalidStaffLeave", err)
+	for _, invalidCategory := range []string{"unapproved_category", "summer_vacation", "winter_vacation", "autumn_midterm_break"} {
+		if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+			AcademicYearID: f.academicYearID,
+			StartDate:      "2027-01-11",
+			EndDate:        "2027-01-11",
+			Name:           "Invalid category holiday",
+			Category:       invalidCategory,
+			IsActive:       true,
+		}); !errors.Is(err, ErrInvalidStaffLeave) {
+			t.Fatalf("invalid category %q error = %v; want ErrInvalidStaffLeave", invalidCategory, err)
+		}
 	}
 }
