@@ -389,7 +389,7 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
         t.Fatalf("load leave type for employment-boundary regression: %v", err)
     }
     var conflictingLeaveID int64
-    if err := pool.QueryRow(ctx, `
+    if err := tx.QueryRow(ctx, `
         INSERT INTO staff_leave_requests
             (school_id, staff_principal_id, leave_type_id, system_leave_type_id,
              start_date, end_date, duration_type, reason, status, created_by_principal_id)
@@ -402,7 +402,7 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
     if _, err := repo.UpdateStaffProfile(ctx, actorPrincipalID, schoolID, user.PrincipalID, endedProfile); !errors.Is(err, ErrStaffProfileHasConflictingLeaveRequests) {
         t.Fatalf("employment end-date update with pending leave error = %v, want ErrStaffProfileHasConflictingLeaveRequests", err)
     }
-    if _, err := pool.Exec(ctx, `DELETE FROM staff_leave_requests WHERE id=$1 AND school_id=$2`, conflictingLeaveID, schoolID); err != nil {
+    if _, err := tx.Exec(ctx, `DELETE FROM staff_leave_requests WHERE id=$1 AND school_id=$2`, conflictingLeaveID, schoolID); err != nil {
         t.Fatalf("resolve conflicting leave request for regression: %v", err)
     }
 
