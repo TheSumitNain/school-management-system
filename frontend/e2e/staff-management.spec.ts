@@ -1814,7 +1814,7 @@ test("staff final working date requires explicit confirmation before saving", as
   await expect(page.getByRole("dialog", { name: "Choose joining date" })).toHaveCount(0);
   await editDialog.locator(".staff-employment-end-label").filter({ hasText: "Employment status" }).click();
   await expect(page.locator(".app-select-popup")).toHaveCount(0);
-  await editDialog.locator(".staff-employment-end-help").click();
+  await editDialog.locator(".staff-employment-end-help").filter({ hasText: "Final working date is inclusive" }).click();
   await expect(page.getByRole("dialog", { name: "Choose employment end date" })).toHaveCount(0);
   await expect(page.locator(".app-select-popup")).toHaveCount(0);
   await chooseDatePickerValue(editDialog, "Employment end date", "2026-11-30");
