@@ -654,6 +654,7 @@ func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, 
  ), inserted AS (
   INSERT INTO staff_attendance_records(school_id,staff_principal_id,attendance_date,status,remarks,marked_by_principal_id,updated_by_principal_id)
   SELECT $1,requested.staff_principal_id,$3::date,requested.status,requested.remarks,$4,$4 FROM requested
+  ON CONFLICT (school_id,staff_principal_id,attendance_date) DO NOTHING
   RETURNING id,staff_principal_id,status
  ), audited AS (
   INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
@@ -713,6 +714,7 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
                 (school_id, staff_principal_id, attendance_date, status, remarks, marked_by_principal_id, updated_by_principal_id)
             SELECT $1, target.staff_principal_id, $3::date, $4, $5, $6, $6
               FROM unnest($2::bigint[]) AS target(staff_principal_id)
+            ON CONFLICT (school_id, staff_principal_id, attendance_date) DO NOTHING
             RETURNING id, staff_principal_id
         ), audited AS (
             INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
