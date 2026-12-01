@@ -764,7 +764,7 @@ export type StaffLeaveRequest = {
   decided_by_username?:string|null; decided_at?:string|null; created_at:string;
 };
 export type HolidayAcademicYear = {id:number;name:string;starts_on:string;ends_on:string;status:string;is_current:boolean};
-export type SchoolHoliday = { id:number; academic_year_id?:number; holiday_date:string; start_date:string; end_date:string; name:string; description?:string|null; is_active:boolean };
+export type SchoolHoliday = { id:number; academic_year_id:number; holiday_date:string; start_date:string; end_date:string; name:string; description?:string|null; is_active:boolean };
 export function getStaffLeaveTypes(signal?:AbortSignal){return api<{data:StaffLeaveType[]}>("/school/staff-leave/types",{signal});}
 export function saveStaffLeaveType(input:Omit<StaffLeaveType,"id"> & {id?:number}) {
  const {id,...body}=input;return api<{data:StaffLeaveType}>(id?("/school/staff-leave/types/"+id):"/school/staff-leave/types",{method:id?"PATCH":"POST",body:JSON.stringify(body)});
