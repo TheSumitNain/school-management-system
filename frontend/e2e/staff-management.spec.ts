@@ -3605,8 +3605,7 @@ test("staff attendance shows the safe server reason when a bulk batch is rejecte
  const records=[
   {id:null as number|null,school_id:10,staff_principal_id:614,employee_code:"EMP-CONFLICT-01",full_name:"Conflict One",designation:"Teacher",attendance_date:"",status:null as string|null},
  ];
- await signInAndOpenStaff(page,staffRows,undefined,["users.read","staff.attendance.read","staff.attendance.mark","staff.attendance.correct_past"]);
- await page.route("**/api/school/holidays**",async route=>{await route.fulfill({json:{data:[]}});});
+ await signInAndOpenStaff(page,staffRows,undefined,["users.read","staff.attendance.read","staff.attendance.mark"]);
  await page.route("**/api/school/staff-attendance**",async route=>{
   const request=route.request();const url=new URL(request.url());
   if(request.method()==="GET"){for(const item of records)item.attendance_date=url.searchParams.get("date")??"";await route.fulfill({json:{date:url.searchParams.get("date"),data:records,pagination:{limit:50,offset:0,total:records.length}}});return;}
@@ -3669,7 +3668,8 @@ test("bulk attendance restores P/A draft controls and skips already marked staff
   {id:99 as number|null,school_id:10,staff_principal_id:653,employee_code:"MIX-03",full_name:"Already Marked Teacher",designation:"Teacher",attendance_date:"",status:"late" as string|null},
  ];
  let submittedEntries:Array<{staff_principal_id:number;status:string}>=[];
- await signInAndOpenStaff(page,staffRows,undefined,["users.read","staff.attendance.read","staff.attendance.mark"]);
+ await signInAndOpenStaff(page,staffRows,undefined,["users.read","staff.attendance.read","staff.attendance.mark","staff.attendance.correct_past","staff.holidays.read"]);
+ await page.route("**/api/school/holidays**",async route=>{await route.fulfill({json:{data:[]}});});
  await page.route("**/api/school/staff-attendance**",async route=>{
   const request=route.request();const url=new URL(request.url());
   if(request.method()==="GET"){for(const item of records)item.attendance_date=url.searchParams.get("date")??"";await route.fulfill({json:{date:url.searchParams.get("date"),data:records,pagination:{limit:50,offset:0,total:records.length}}});return;}
