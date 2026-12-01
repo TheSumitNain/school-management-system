@@ -57,7 +57,50 @@ async function chooseDatePickerValue(scope: Locator, ariaLabel: string, value: s
       await expect(calendar.locator(".app-date-year-grid button[aria-pressed='true']")).toBeFocused();
     } else break;
   }
-  await calendar.locator(".app-date-year-grid button").filter({ hasText: new RegExp(`^${year}$`) }).click();
+  await calendar.locator(".app-date-year-grid button").filter({ hasText: new RegExp(`^${year}import { readFile } from "node:fs/promises";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { schoolDateValue } from "../src/shared/date/schoolDate";
+
+function schoolDateOffset(days: number) {
+  const [year, month, day] = schoolDateValue().split("-").map(Number);
+  const date = new Date(year, month - 1, day, 12);
+  date.setDate(date.getDate() + days);
+  return date;
+}
+
+function schoolDateLabel(date: Date) {
+  // Match Chromium's default en-US locale; Node may use the host OS locale.
+  return date.toLocaleDateString("en-US", {
+    weekday: "long", month: "long", day: "numeric", year: "numeric",
+  });
+}
+
+async function chooseStaffSelect(scope: Page, ariaLabel: string, optionLabel: string) {
+  const trigger = scope.getByRole("button", { name: ariaLabel });
+  await trigger.click();
+  await scope.locator(".app-select-popup").getByRole("option", { name: optionLabel, exact: true }).click();
+  return trigger;
+}
+
+async function chooseStaffStatus(scope: Locator, staffName: string, statusLabel: string) {
+  await scope.getByRole("button", { name: `${statusLabel} for ${staffName}` }).click();
+}
+
+async function chooseCalendarDate(calendar: Locator, date: Date) {
+  const targetMonth = date.getFullYear() * 12 + date.getMonth();
+  while (true) {
+    const monthLabel = await calendar.getByRole("button", { name: "Choose month" }).innerText();
+    const yearLabel = Number(await calendar.getByRole("button", { name: "Choose year" }).innerText());
+    const visibleMonth = yearLabel * 12 + new Date(`${monthLabel} 1, ${yearLabel}`).getMonth();
+    if (visibleMonth === targetMonth) break;
+    await calendar.getByRole("button", { name: visibleMonth < targetMonth ? "Next month" : "Previous month" }).click();
+  }
+  const day = calendar.getByRole("button", { name: schoolDateLabel(date) });
+  await expect(day).toBeVisible();
+  await day.click();
+}
+
+) }).click();
   await calendar.getByRole("button", { name: "Choose month" }).click();
   const monthDate = new Date(year, month - 1, 1, 12);
   await calendar.locator(".app-date-month-grid button").filter({ hasText: monthDate.toLocaleDateString(undefined, { month: "short" }) }).click();
@@ -68,7 +111,7 @@ async function chooseDatePickerValue(scope: Locator, ariaLabel: string, value: s
 async function chooseMonthPickerValue(scope: Locator, ariaLabel: string, value: string) {
   const [year, month] = value.split("-").map(Number);
   await scope.getByRole("button", { name: ariaLabel }).click();
-  const calendar = scope.getByRole("dialog", { name: "Choose " + ariaLabel.toLowerCase() });
+  const calendar = scope.getByRole("dialog", { name: `Choose ${ariaLabel.toLowerCase()}` });
   await calendar.getByRole("button", { name: "Choose year" }).click();
   while (true) {
     const range = await calendar.locator(".app-date-header strong").innerText();
@@ -77,10 +120,97 @@ async function chooseMonthPickerValue(scope: Locator, ariaLabel: string, value: 
     else if (year > last) await calendar.getByRole("button", { name: "Next decade" }).click();
     else break;
   }
-  await calendar.locator(".app-date-year-grid button").filter({ hasText: new RegExp("^" + year + "$") }).click();
-  const monthLabel = new Date(year, month - 1, 1, 12).toLocaleDateString("en-US", { month: "short" });
-  await calendar.locator(".app-date-month-grid button").filter({ hasText: new RegExp("^" + monthLabel + "$") }).click();
+  await calendar.locator(".app-date-year-grid button").filter({ hasText: new RegExp(`^${year}import { readFile } from "node:fs/promises";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { schoolDateValue } from "../src/shared/date/schoolDate";
+
+function schoolDateOffset(days: number) {
+  const [year, month, day] = schoolDateValue().split("-").map(Number);
+  const date = new Date(year, month - 1, day, 12);
+  date.setDate(date.getDate() + days);
+  return date;
 }
+
+function schoolDateLabel(date: Date) {
+  // Match Chromium's default en-US locale; Node may use the host OS locale.
+  return date.toLocaleDateString("en-US", {
+    weekday: "long", month: "long", day: "numeric", year: "numeric",
+  });
+}
+
+async function chooseStaffSelect(scope: Page, ariaLabel: string, optionLabel: string) {
+  const trigger = scope.getByRole("button", { name: ariaLabel });
+  await trigger.click();
+  await scope.locator(".app-select-popup").getByRole("option", { name: optionLabel, exact: true }).click();
+  return trigger;
+}
+
+async function chooseStaffStatus(scope: Locator, staffName: string, statusLabel: string) {
+  await scope.getByRole("button", { name: `${statusLabel} for ${staffName}` }).click();
+}
+
+async function chooseCalendarDate(calendar: Locator, date: Date) {
+  const targetMonth = date.getFullYear() * 12 + date.getMonth();
+  while (true) {
+    const monthLabel = await calendar.getByRole("button", { name: "Choose month" }).innerText();
+    const yearLabel = Number(await calendar.getByRole("button", { name: "Choose year" }).innerText());
+    const visibleMonth = yearLabel * 12 + new Date(`${monthLabel} 1, ${yearLabel}`).getMonth();
+    if (visibleMonth === targetMonth) break;
+    await calendar.getByRole("button", { name: visibleMonth < targetMonth ? "Next month" : "Previous month" }).click();
+  }
+  const day = calendar.getByRole("button", { name: schoolDateLabel(date) });
+  await expect(day).toBeVisible();
+  await day.click();
+}
+
+) }).click();
+  const monthLabel = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1];
+  await calendar.locator(".app-date-month-grid button").filter({ hasText: new RegExp(`^${monthLabel}import { readFile } from "node:fs/promises";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { schoolDateValue } from "../src/shared/date/schoolDate";
+
+function schoolDateOffset(days: number) {
+  const [year, month, day] = schoolDateValue().split("-").map(Number);
+  const date = new Date(year, month - 1, day, 12);
+  date.setDate(date.getDate() + days);
+  return date;
+}
+
+function schoolDateLabel(date: Date) {
+  // Match Chromium's default en-US locale; Node may use the host OS locale.
+  return date.toLocaleDateString("en-US", {
+    weekday: "long", month: "long", day: "numeric", year: "numeric",
+  });
+}
+
+async function chooseStaffSelect(scope: Page, ariaLabel: string, optionLabel: string) {
+  const trigger = scope.getByRole("button", { name: ariaLabel });
+  await trigger.click();
+  await scope.locator(".app-select-popup").getByRole("option", { name: optionLabel, exact: true }).click();
+  return trigger;
+}
+
+async function chooseStaffStatus(scope: Locator, staffName: string, statusLabel: string) {
+  await scope.getByRole("button", { name: `${statusLabel} for ${staffName}` }).click();
+}
+
+async function chooseCalendarDate(calendar: Locator, date: Date) {
+  const targetMonth = date.getFullYear() * 12 + date.getMonth();
+  while (true) {
+    const monthLabel = await calendar.getByRole("button", { name: "Choose month" }).innerText();
+    const yearLabel = Number(await calendar.getByRole("button", { name: "Choose year" }).innerText());
+    const visibleMonth = yearLabel * 12 + new Date(`${monthLabel} 1, ${yearLabel}`).getMonth();
+    if (visibleMonth === targetMonth) break;
+    await calendar.getByRole("button", { name: visibleMonth < targetMonth ? "Next month" : "Previous month" }).click();
+  }
+  const day = calendar.getByRole("button", { name: schoolDateLabel(date) });
+  await expect(day).toBeVisible();
+  await day.click();
+}
+
+) }).click();
+}
+
 const staffUser = {
   principal_id: 101,
   principal_type: "staff",
@@ -430,6 +560,7 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: /^(Staff|My Workload)$/ }).click();
+  await expect(page.getByRole("heading", { name: /^(Staff Management|My Workload)$/ })).toBeVisible();
 }
 
 test("teacher-only timetable access opens a personal My Workload workspace", async ({ page }) => {
@@ -3884,11 +4015,11 @@ test("staff attendance updates existing records, retries failed writes, and conf
   await expect(row.getByRole("button", { name: "Absent for Lifecycle Teacher" })).toBeEnabled(); // Mutation settlement waits for query invalidation before releasing the shared write lock.
 
   // Move to a past date, then verify the explicit correction confirmation and duplicate guard.
-  const historicalDate = schoolDateOffset(-1);
-  if (historicalDate.getDay() === 0) historicalDate.setDate(historicalDate.getDate() - 1);
+  const correctionDate = schoolDateOffset(-1);
+  if (correctionDate.getDay() === 0) correctionDate.setDate(correctionDate.getDate() - 1);
   await page.getByLabel("Staff attendance date").click();
-  const historicalCalendar = page.getByRole("dialog", { name: "Choose staff attendance date" });
-  await chooseCalendarDate(historicalCalendar, historicalDate);
+  const attendanceCalendar = page.getByRole("dialog", { name: "Choose staff attendance date" });
+  await chooseCalendarDate(attendanceCalendar, correctionDate);
   const historicalRow = page.getByRole("row").filter({ hasText: "Lifecycle Teacher" });
   await expect(historicalRow).toBeVisible();
   await chooseStaffStatus(historicalRow, "Lifecycle Teacher", "Half day");
@@ -5503,7 +5634,7 @@ test("staff ID cards select complete active employees regardless of login status
   await validUntilPicker.click();
   const expiryCalendar = page.getByRole("dialog", { name: "Choose id card valid until" });
   const yesterday = schoolDateOffset(-1);
-  const today = new Date(schoolDateValue() + "T12:00:00");
+  const today = new Date(`${schoolDateValue()}T12:00:00`);
   if (yesterday.getFullYear() === today.getFullYear() && yesterday.getMonth() === today.getMonth()) {
     await expect(expiryCalendar.getByRole("button", { name: schoolDateLabel(yesterday) })).toBeDisabled();
   } else {
