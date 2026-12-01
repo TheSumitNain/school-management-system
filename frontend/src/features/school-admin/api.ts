@@ -768,9 +768,7 @@ export const SCHOOL_HOLIDAY_CATEGORIES = [
  {value:"national_public",label:"National / Public Holiday"},
  {value:"state_regional",label:"State / Regional Holiday"},
  {value:"religious_festival",label:"Religious / Festival Holiday"},
- {value:"summer_vacation",label:"Summer Vacation"},
- {value:"winter_vacation",label:"Winter Vacation"},
- {value:"autumn_midterm_break",label:"Autumn / Mid-term Break"},
+ {value:"vacation_break",label:"Vacation / Break"},
  {value:"school_closure_special",label:"School Closure / Special Holiday"},
  {value:"other",label:"Other"},
 ] as const;
