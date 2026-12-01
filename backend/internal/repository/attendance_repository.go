@@ -119,11 +119,11 @@ func validateAttendanceAcademicYearDate(ctx context.Context, db repositoryDB, sc
 func (r *AcademicRepository) ListAttendance(ctx context.Context,actorID,schoolID,yearID,sectionID int64,day time.Time)([]AttendanceRecord,error) {
 	if r==nil||r.db==nil{return nil,ErrAttendanceAccessDenied}
 	if yearID<0||sectionID<0{return nil,ErrInvalidAttendanceInput}
+	if err:=attendancePermission(ctx,r.db,actorID,schoolID,"attendance.read");err!=nil{return nil,err}
 	if !day.IsZero() {
 		if yearID <= 0 { return nil, ErrInvalidAttendanceInput }
 		if err := validateAttendanceAcademicYearDate(ctx, r.db, schoolID, yearID, day, false); err != nil { return nil, err }
 	}
-	if err:=attendancePermission(ctx,r.db,actorID,schoolID,"attendance.read");err!=nil{return nil,err}
 	if sectionID>0 {
 		allowed,err:=attendanceSectionAllowed(ctx,r.db,actorID,schoolID,sectionID);if err!=nil{return nil,err};if !allowed{return nil,ErrAttendanceAccessDenied}
 	}
