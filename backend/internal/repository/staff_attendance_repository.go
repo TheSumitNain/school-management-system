@@ -175,7 +175,7 @@ func (r *StaffAttendanceRepository) ListDailyFilteredPage(ctx context.Context, a
         FROM staff_profiles sp
         LEFT JOIN staff_attendance_records a
           ON a.school_id=sp.school_id AND a.staff_principal_id=sp.principal_id AND a.attendance_date=$2::date
-        WHERE sp.school_id=$1 AND sp.employment_status='active'
+        WHERE sp.school_id=$1 AND (sp.employment_status='active' OR sp.employment_end_date IS NOT NULL)
           AND (sp.joining_date IS NULL OR sp.joining_date <= $2::date)
           AND (sp.employment_end_date IS NULL OR sp.employment_end_date >= $2::date)
           AND ($3='' OR strpos(lower(sp.full_name),lower($3))>0
@@ -193,7 +193,7 @@ func (r *StaffAttendanceRepository) ListDailyFilteredPage(ctx context.Context, a
           ON a.school_id=sp.school_id AND a.staff_principal_id=sp.principal_id AND a.attendance_date=$2::date
         LEFT JOIN staff_leave_requests request ON request.id=a.leave_request_id AND request.school_id=a.school_id
         LEFT JOIN users marker ON marker.principal_id=a.marked_by_principal_id AND marker.school_id=a.school_id
-        WHERE sp.school_id=$1 AND sp.employment_status='active'
+        WHERE sp.school_id=$1 AND (sp.employment_status='active' OR sp.employment_end_date IS NOT NULL)
           AND (sp.joining_date IS NULL OR sp.joining_date <= $2::date)
           AND (sp.employment_end_date IS NULL OR sp.employment_end_date >= $2::date)
           AND ($3='' OR strpos(lower(sp.full_name),lower($3))>0
@@ -326,24 +326,27 @@ func (r *StaffAttendanceRepository) ListMonthlyPage(ctx context.Context, actorID
 func lockActiveStaffProfiles(ctx context.Context, tx pgx.Tx, schoolID int64, staffIDs []int64, day time.Time) error {
     rows, err := tx.Query(ctx, `
         SELECT principal_id,
+               (employment_status='active' OR employment_end_date IS NOT NULL),
                (joining_date IS NULL OR joining_date <= $3::date),
                (employment_end_date IS NULL OR employment_end_date >= $3::date)
           FROM staff_profiles
-         WHERE school_id=$1 AND principal_id=ANY($2::bigint[]) AND employment_status='active'
+         WHERE school_id=$1 AND principal_id=ANY($2::bigint[])
          ORDER BY principal_id FOR SHARE
     `, schoolID, staffIDs, day.Format("2006-01-02"))
     if err != nil { return fmt.Errorf("lock active staff profiles for attendance: %w", err) }
     defer rows.Close()
-    locked, beforeJoining, afterEmploymentEnd := 0, false, false
+    locked, ineligible, beforeJoining, afterEmploymentEnd := 0, false, false, false
     for rows.Next() {
         var principalID int64
-        var joined, employed bool
-        if err := rows.Scan(&principalID, &joined, &employed); err != nil { return err }
+        var eligible, joined, employed bool
+        if err := rows.Scan(&principalID, &eligible, &joined, &employed); err != nil { return err }
         locked++
+        if !eligible { ineligible = true }
         if !joined { beforeJoining = true }
         if !employed { afterEmploymentEnd = true }
     }
     if err := rows.Err(); err != nil { return err }
+    if ineligible { return ErrStaffAttendanceNotFound }
     if beforeJoining { return ErrStaffAttendanceBeforeJoiningDate }
     if afterEmploymentEnd { return ErrStaffAttendanceAfterEmploymentEndDate }
     if locked != len(staffIDs) { return ErrStaffAttendanceNotFound }
@@ -351,16 +354,18 @@ func lockActiveStaffProfiles(ctx context.Context, tx pgx.Tx, schoolID int64, sta
 }
 
 func ensureStaffAttendanceNotBeforeJoining(ctx context.Context, tx pgx.Tx, schoolID, staffID int64, day time.Time) error {
-    var joined, employed bool
+    var eligible, joined, employed bool
     err := tx.QueryRow(ctx, `
-        SELECT (joining_date IS NULL OR joining_date <= $3::date),
+        SELECT (employment_status='active' OR employment_end_date IS NOT NULL),
+               (joining_date IS NULL OR joining_date <= $3::date),
                (employment_end_date IS NULL OR employment_end_date >= $3::date)
           FROM staff_profiles
          WHERE school_id=$1 AND principal_id=$2
          FOR SHARE
-    `, schoolID, staffID, day.Format("2006-01-02")).Scan(&joined, &employed)
+    `, schoolID, staffID, day.Format("2006-01-02")).Scan(&eligible, &joined, &employed)
     if errors.Is(err, pgx.ErrNoRows) { return ErrStaffAttendanceNotFound }
     if err != nil { return fmt.Errorf("check staff employment date range: %w", err) }
+    if !eligible { return ErrStaffAttendanceNotFound }
     if !joined { return ErrStaffAttendanceBeforeJoiningDate }
     if !employed { return ErrStaffAttendanceAfterEmploymentEndDate }
     return nil
