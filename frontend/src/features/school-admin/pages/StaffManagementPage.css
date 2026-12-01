@@ -639,7 +639,11 @@
 /* Non-label wrappers prevent empty-area clicks opening controls while retaining the
    standard staff modal label typography and spacing (11px / 600 / 7px). */
 .staff-action-panel .staff-employment-end-field[hidden]{display:none}
-.staff-action-panel .staff-employment-end-field{display:grid;gap:7px;min-width:0;color:var(--color-text);font-size:11px;font-weight:600;line-height:1.4}
-.staff-action-panel .staff-employment-end-label{display:block;color:var(--color-text);font-size:11px;font-weight:600;line-height:1.4}
-.staff-action-panel .staff-employment-end-label small,.staff-action-panel .staff-employment-end-help{display:block;margin-top:3px;color:var(--color-text-muted);font-size:10px;font-weight:400;line-height:1.5}
+.staff-action-panel .staff-employment-end-field{display:grid;gap:7px;min-width:0;color:var(--color-text);font-size:11px;font-weight:600;line-height:normal}
+.staff-action-panel .staff-employment-end-label{display:block;margin:0;color:var(--color-text);font-size:11px;font-weight:600;line-height:normal}
+.staff-action-panel .staff-employment-end-label small{display:inline;margin:0 0 0 3px;color:var(--color-text-muted);font-size:10px;font-weight:400;line-height:normal}
+.staff-action-panel .staff-employment-end-help{display:block;margin:0;color:var(--color-text-muted);font-size:10px;font-weight:400;line-height:1.5}
 .staff-action-panel .staff-employment-end-field .app-date-picker,.staff-action-panel .staff-employment-end-field .app-select{width:100%;min-width:0}
+.staff-action-panel .staff-employment-end-field .app-date-trigger,.staff-action-panel .staff-employment-end-field .app-select-trigger{box-sizing:border-box;width:100%;min-height:var(--control-height);padding:10px 12px;border-radius:8px;font:inherit;font-size:11px;line-height:normal}
+.staff-action-panel .staff-employment-end-field .app-date-placeholder,.staff-action-panel .staff-employment-end-field .app-select-placeholder{font:inherit;font-size:11px;font-weight:400;line-height:normal}
+.staff-action-panel .staff-employment-end-field .app-date-trigger svg,.staff-action-panel .staff-employment-end-field .app-select-trigger svg{flex:none}
