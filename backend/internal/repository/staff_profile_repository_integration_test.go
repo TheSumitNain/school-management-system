@@ -375,6 +375,37 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
         t.Fatalf("single-record attendance after employment end error = %v, want ErrStaffAttendanceAfterEmploymentEndDate", err)
     }
 
+    // A profile end-date change must not silently strand pending/approved leave.
+    // Simulate a pre-existing request that extends beyond the newly saved end date.
+    var leaveTypeID, systemLeaveTypeID int64
+    if err := tx.QueryRow(ctx, `
+        SELECT school_type.id, global_type.id
+          FROM staff_leave_types school_type
+          JOIN system_staff_leave_types global_type ON global_type.id = school_type.system_leave_type_id
+         WHERE school_type.school_id = $1 AND global_type.is_active = TRUE
+         ORDER BY global_type.id
+         LIMIT 1
+    `, schoolID).Scan(&leaveTypeID, &systemLeaveTypeID); err != nil {
+        t.Fatalf("load leave type for employment-boundary regression: %v", err)
+    }
+    var conflictingLeaveID int64
+    if err := tx.QueryRow(ctx, `
+        INSERT INTO staff_leave_requests
+            (school_id, staff_principal_id, leave_type_id, system_leave_type_id,
+             start_date, end_date, duration_type, reason, status, created_by_principal_id)
+        VALUES ($1,$2,$3,$4,'2025-01-01','2025-01-02','full_day',
+                'Employment boundary regression','pending',$5)
+        RETURNING id
+    `, schoolID, user.PrincipalID, leaveTypeID, systemLeaveTypeID, actorPrincipalID).Scan(&conflictingLeaveID); err != nil {
+        t.Fatalf("create pending leave beyond employment end date: %v", err)
+    }
+    if _, err := repo.UpdateStaffProfile(ctx, actorPrincipalID, schoolID, user.PrincipalID, endedProfile); !errors.Is(err, ErrStaffProfileHasConflictingLeaveRequests) {
+        t.Fatalf("employment end-date update with pending leave error = %v, want ErrStaffProfileHasConflictingLeaveRequests", err)
+    }
+    if _, err := tx.Exec(ctx, `UPDATE staff_leave_requests SET status='cancelled' WHERE id=$1 AND school_id=$2`, conflictingLeaveID, schoolID); err != nil {
+        t.Fatalf("resolve conflicting leave request for regression: %v", err)
+    }
+
     // A relieving/termination action may also set Employment Status to
     // Inactive. The inclusive final working day must remain attendance-eligible.
     endedProfile.EmploymentStatus = "inactive"
