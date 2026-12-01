@@ -47,6 +47,8 @@
 - A staff member is eligible only within their employment period:
   - Start: Joining/Employment Start Date, inclusive.
   - End: Relieving/Termination/Employment End Date, inclusive, when present.
+- When an employee has a recorded employment end date, that date remains eligible even if the profile's Employment Status is set to Inactive as part of the relieving/termination workflow. The following date is ineligible.
+- An Inactive employee without a recorded employment end date remains ineligible; do not infer an end date from the status alone.
 - Do not show staff as eligible for attendance before their employment start date or after their employment end date.
 - Apply this eligibility consistently to the Daily Register roster, individual marking/editing, bulk actions, eligible counts, monthly summaries and attendance reports.
 - Bulk actions must skip ineligible staff and must never overwrite already-marked records.
@@ -94,8 +96,8 @@ For performance and correctness:
 
 ### Staff Attendance
 - Date before joining is ineligible; joining date is eligible.
-- Relieving/termination date is eligible; dates after it are ineligible.
-- No end date means employment has no configured end boundary.
+- Relieving/termination date is eligible; dates after it are ineligible, including when the employee profile is also Inactive.
+- An Inactive employee with no end date remains ineligible; no end date must not be inferred from status.
 - Employment spanning multiple academic years remains continuous.
 - Daily roster, individual actions, bulk actions, eligible counts and monthly reports agree.
 - Ineligible staff are skipped by bulk actions; already-marked staff are never overwritten.
