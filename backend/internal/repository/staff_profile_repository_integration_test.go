@@ -406,6 +406,36 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
         t.Fatalf("inactive employee appeared after final working date: rows=%d total=%d err=%v", len(afterEndRows), afterEndTotal, err)
     }
 
+    decemberRows, decemberTotal, err := endedAttendanceRepo.ListMonthlyPage(
+        ctx, actorPrincipalID, schoolID, time.Date(2024, 12, 1, 0, 0, 0, 0, time.UTC), 100, 0,
+    )
+    if err != nil {
+        t.Fatalf("list monthly summary for final employment month: %v", err)
+    }
+    foundFinalMonth := false
+    for _, item := range decemberRows {
+        if item.StaffPrincipalID == user.PrincipalID {
+            foundFinalMonth = true
+            if item.PresentDays != 1 || len(item.Records) != 1 {
+                t.Fatalf("final employment month summary mismatch: present=%d records=%d", item.PresentDays, len(item.Records))
+            }
+        }
+    }
+    if !foundFinalMonth || decemberTotal < 1 {
+        t.Fatalf("inactive ended employee missing from final employment month summary: found=%v total=%d", foundFinalMonth, decemberTotal)
+    }
+    januaryRows, _, err := endedAttendanceRepo.ListMonthlyPage(
+        ctx, actorPrincipalID, schoolID, time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC), 100, 0,
+    )
+    if err != nil {
+        t.Fatalf("list monthly summary after employment end: %v", err)
+    }
+    for _, item := range januaryRows {
+        if item.StaffPrincipalID == user.PrincipalID {
+            t.Fatal("inactive ended employee appeared in monthly summary after final working date")
+        }
+    }
+
     listed, err := repo.ListStaffAccounts(ctx, actorPrincipalID, schoolID)
     if err != nil { t.Fatalf("list school staff profiles: %v", err) }
     found := false
