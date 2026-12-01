@@ -147,10 +147,10 @@ test("section curriculum validates optional groups, edits in place, and confirms
   expect(subjectWriteCount).toBe(0);
   await editSubjectDialog.getByRole("button", { name: "Cancel" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("link", { name: "Class curriculum" }).click();
+  await page.getByRole("tab", { name: "Class curriculum" }).click();
   const academicTabs = page.getByRole("tablist", { name: "Academic structure" });
   await expect.poll(() => academicTabs.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
-  await expect(page.getByRole("link", { name: "Class curriculum" })).toBeInViewport();
+  await expect(page.getByRole("tab", { name: "Class curriculum" })).toBeInViewport();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   const yearSelect = page.getByLabel("Academic year");
@@ -349,16 +349,14 @@ test("all academic structure tabs remain navigable across responsive viewports",
   for (const width of [320, 360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     for (const name of tabNames) {
-      if (width <= 520) {
-        const menu = page.getByRole("button", { name: "Open navigation" });
-        if (await menu.getAttribute("aria-expanded") !== "true") await menu.click();
-        await expect(menu).toHaveAttribute("aria-expanded", "true");
-      }
       const tab = page.getByRole("tab", { name });
+      if (width <= 520) {
+        const tabList = page.getByRole("tablist", { name: "Academic structure" });
+        await expect.poll(() => tabList.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+      }
       await tab.click();
       await expect(tab).toHaveAttribute("aria-selected", "true");
       await expect(tab).toBeInViewport();
-      if (width <= 520) await expect(page.getByRole("button", { name: "Open navigation" })).toHaveAttribute("aria-expanded", "false");
       await expect.poll(
         () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
         { message: `Academic structure should not cause page-level horizontal overflow at ${width}px on the ${name} section` },
