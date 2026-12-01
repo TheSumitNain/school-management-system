@@ -384,6 +384,8 @@ export function StaffManagementPage({ permissions }: Props) {
     setJoiningDate("");
     setEmploymentEndDate("");
     setEmploymentEndReason("");
+    employmentEndConfirmedRef.current = false;
+    setEmploymentEndConfirmOpen(false);
     setEmploymentStatus("active");
     setStaffType("");
     setShowPassword(false);
