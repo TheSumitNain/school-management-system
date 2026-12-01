@@ -38,6 +38,15 @@ func NewStaffLeaveService(repo staffLeaveRepository) *StaffLeaveService {
 	return &StaffLeaveService{repo: repo}
 }
 
+func (s *StaffLeaveService) ListHolidayAcademicYears(ctx context.Context, actor, school int64) ([]repository.HolidayAcademicYear, error) {
+ if s == nil || s.repo == nil || actor <= 0 || school <= 0 { return nil, ErrInvalidStaffLeave }
+ reader, ok := s.repo.(interface {
+  ListHolidayAcademicYears(context.Context, int64, int64) ([]repository.HolidayAcademicYear, error)
+ })
+ if !ok { return nil, ErrInvalidStaffLeave }
+ return reader.ListHolidayAcademicYears(ctx, actor, school)
+}
+
 func (s *StaffLeaveService) ListTypes(ctx context.Context, actor, school int64) ([]repository.StaffLeaveType, error) {
 	if s == nil || s.repo == nil || actor <= 0 || school <= 0 {
 		return nil, ErrInvalidStaffLeave
