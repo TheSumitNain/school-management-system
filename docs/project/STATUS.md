@@ -3425,3 +3425,11 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Public research references include Delhi DoE's 2026–27 circular and Himachal Pradesh Secondary Education Code (academic-year/vacation planning), plus SchoolAura, e-Schooling, MySchool and Stunov holiday-management documentation.
 - **Docs-only update.** No application code, migration, local database or school data changed. No test/CI pass is claimed. Existing holiday UI/API is still single-date until a separate implementation batch changes and verifies it.
 - Next: audit the current holiday schema, API, frontend form/list/calendar and test fixtures against the new specification; then implement Academic Year selection + date-range support as one Leave & Holidays page batch. Update backend contract, product roadmap and this status after implementation. Keep `main` untouched. Supporting document upload remains deferred/excluded.
+
+## 2026-12-01 — Academic Year configurability correction
+
+- User clarified that Academic Year is configured independently by each School Admin; it is not fixed to April–March or any standard 12-month duration. Admin chooses the Academic Year name, start date and end date and may configure any valid span/month boundaries supported by the existing Academic Year module.
+- Updated the canonical Staff Leave & Holidays specification to make the saved Academic Year record and exact date boundaries authoritative, remove fixed-calendar assumptions from examples, strengthen acceptance criteria, and add broader ERP/session-calendar research references.
+- Updated the backend contract and Staff Management roadmap to require the selected AY identity and exact stored bounds, with no calendar-year fallback or label-derived dates.
+- Holiday ranges remain inclusive, one record per continuous vacation, and must fit wholly within the selected AY. Summer 30–40 days and winter 15+ days are supported without arbitrary short caps.
+- Documentation-only correction on `work`; no application code, migration, local DB or school data changed. No tests/CI are claimed. `main` untouched.
