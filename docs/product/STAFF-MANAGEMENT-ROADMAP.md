@@ -1898,3 +1898,11 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Added a PostgreSQL integration scenario for an employee whose profile is Inactive and whose relieving date is 31 December 2024.
 - Confirms the employee's final-day attendance remains visible in the December monthly summary, while the employee is absent from the January summary after the employment end date.
 - This is regression coverage only; testing remains deferred until the user starts the agreed test phase.
+
+
+### Follow-up — employment-date changes versus existing leave (2026-12-01)
+
+- Staff profile updates now serialize against leave-request creation for the same school/staff pair and reject a new Joining Date or Employment End Date that would place an existing Pending or Approved leave request outside the employment period.
+- The API returns HTTP 409 with code `staff_has_conflicting_leave_requests`; the administrator must explicitly resolve or cancel the conflicting request before saving the employment dates. Existing leave and attendance history is not silently deleted or truncated.
+- Added PostgreSQL integration regression coverage for a pending leave request extending beyond the proposed employment end date.
+- Local tests remain deferred as requested. Do not mark Staff Attendance 100% complete until the agreed verification/acceptance phase.
