@@ -534,6 +534,12 @@ func TestSchoolHolidayInactiveListingRequiresManagePermissionPostgresIntegration
 
 func TestSchoolHolidayDuplicateAndConflictingUpdatePostgresIntegration(t *testing.T) {
 	f := newStaffLeaveIntegrationFixture(t)
+
+	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
+		AcademicYearID: f.academicYearID, HolidayDate: "2028-01-01", Name: "Outside Academic Year", IsActive: true,
+	}); !errors.Is(err, ErrInvalidStaffLeave) {
+		t.Fatalf("holiday outside selected Academic Year error=%v; want ErrInvalidStaffLeave", err)
+	}
 	first, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
 		HolidayDate: "2027-01-26", Name: "Republic Day", IsActive: true,
 	})
