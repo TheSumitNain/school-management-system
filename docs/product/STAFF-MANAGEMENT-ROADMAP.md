@@ -1891,3 +1891,10 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Added PostgreSQL integration coverage for an inactive ended employee: final-day roster visibility and marking succeed; post-end marking is rejected and the employee is absent from the post-end roster.
 - Product policy clarification added to [Calendar and Date Eligibility Policy](CALENDAR-DATE-ELIGIBILITY-POLICY.md).
 - Verification is intentionally deferred per user instruction; no local tests were run in this batch. Automated CI may run from the pushed commits. Do not mark Staff Attendance 100% complete until the later agreed testing/acceptance phase.
+
+
+### Follow-up — monthly summary employment-boundary regression coverage (2026-12-01)
+
+- Added a PostgreSQL integration scenario for an employee whose profile is Inactive and whose relieving date is 31 December 2024.
+- Confirms the employee's final-day attendance remains visible in the December monthly summary, while the employee is absent from the January summary after the employment end date.
+- This is regression coverage only; testing remains deferred until the user starts the agreed test phase.
