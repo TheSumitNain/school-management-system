@@ -763,6 +763,7 @@ export type StaffLeaveRequest = {
   reason:string; status:"pending"|"approved"|"rejected"|"cancelled"; decision_comment?:string|null;
   decided_by_username?:string|null; decided_at?:string|null; created_at:string;
 };
+export type HolidayAcademicYear = {id:number;name:string;starts_on:string;ends_on:string;status:string;is_current:boolean};
 export type SchoolHoliday = { id:number; holiday_date:string; name:string; description?:string|null; is_active:boolean };
 export function getStaffLeaveTypes(signal?:AbortSignal){return api<{data:StaffLeaveType[]}>("/school/staff-leave/types",{signal});}
 export function saveStaffLeaveType(input:Omit<StaffLeaveType,"id"> & {id?:number}) {
@@ -802,6 +803,7 @@ export function decideStaffLeaveRequest(requestID:number,decision:"approve"|"rej
  return api<{message:string}>("/school/staff-leave/requests/"+requestID+"/"+decision,{method:"POST",body:JSON.stringify(comment?{comment}:{})});
 }
 export function cancelStaffLeaveRequest(requestID:number){return api<{message:string}>("/school/staff-leave/requests/"+requestID+"/cancel",{method:"POST"});}
+export function getHolidayAcademicYears(signal?:AbortSignal){return api<{data:HolidayAcademicYear[]}>("/school/holidays/academic-years",{signal});}
 export function getSchoolHolidays(from:string,to:string,signal?:AbortSignal,includeInactive=false){const params=new URLSearchParams({from,to});if(includeInactive)params.set("include_inactive","true");return api<{data:SchoolHoliday[]}>("/school/holidays?"+params.toString(),{signal});}
 export function saveSchoolHoliday(input:Omit<SchoolHoliday,"id"> & {id?:number}){
  const {id,...body}=input;return api<{data:SchoolHoliday}>(id?("/school/holidays/"+id):"/school/holidays",{method:id?"PATCH":"POST",body:JSON.stringify(body)});
