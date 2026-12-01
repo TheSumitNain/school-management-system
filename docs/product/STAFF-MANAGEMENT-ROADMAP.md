@@ -1970,7 +1970,7 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 ## 2026-12-01 — Staff attendance pagination and bulk ceiling
 
 - Daily and monthly staff attendance pages are limited to 50 rows per server request. Staff beyond the first 50 remain available through subsequent pages; pagination remains database-backed and does not load the whole staff directory into one request.
-- Both attendance bulk repository paths now reject batches above 50 targets. The UI's existing page size is 50, so a bulk action is naturally confined to the current page.
+- Both attendance bulk repository paths now reject batches above 50 targets. The UI's existing page size is 50, so a bulk action is naturally confined to the current page. The backend uses `ON CONFLICT DO NOTHING` for an attendance row already created for the same staff/date, preserving the original status; the audit CTE records only newly inserted rows. The UI reports how many page targets were marked and how many were skipped.
 - Replaced the obsolete 1,000-target bulk integration scenario with a regression asserting that both bulk write paths reject 51 targets without creating attendance rows.
 - The PostgreSQL scale regression still creates more than 1,000 staff to verify that daily and monthly pagination can traverse the complete result set in 50-row pages. This is pagination coverage, not a 1,000-person bulk feature.
 - Local tests remain deferred until the user starts the testing phase.
