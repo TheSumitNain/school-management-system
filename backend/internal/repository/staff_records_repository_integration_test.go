@@ -287,18 +287,34 @@ func TestStaffRecordsRepositoryPostgresIntegration(t *testing.T) {
     }
 
 
-    if _, err := attendanceRepo.MarkBulk(ctx, actorID, schoolID, []int64{secondStaff.PrincipalID, staff.PrincipalID}, today, "absent", nil); !errors.Is(err, ErrStaffAttendanceConflict) {
-        t.Fatalf("bulk attendance with an existing daily mark error=%v want conflict", err)
-    }
-    var partialBulkCreated bool
+    var existingStatusBefore string
     if err := tx.QueryRow(ctx, `
-        SELECT EXISTS(SELECT 1 FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date)
-    `, schoolID, secondStaff.PrincipalID, today.Format("2006-01-02")).Scan(&partialBulkCreated); err != nil {
-        t.Fatalf("check atomic bulk rollback: %v", err)
+        SELECT status FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date
+    `, schoolID, staff.PrincipalID, today.Format("2006-01-02")).Scan(&existingStatusBefore); err != nil {
+        t.Fatalf("read pre-existing daily attendance before bulk: %v", err)
     }
-    if partialBulkCreated { t.Fatal("bulk attendance left a partial record after duplicate conflict") }
+    bulkCreated, err := attendanceRepo.MarkBulk(ctx, actorID, schoolID, []int64{secondStaff.PrincipalID, staff.PrincipalID}, today, "absent", nil)
+    if err != nil || bulkCreated != 1 {
+        t.Fatalf("bulk attendance with one existing daily mark created=%d error=%v; want one new row and one skipped row", bulkCreated, err)
+    }
+    var existingStatusAfter, newStaffStatus string
+    if err := tx.QueryRow(ctx, `
+        SELECT status FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date
+    `, schoolID, staff.PrincipalID, today.Format("2006-01-02")).Scan(&existingStatusAfter); err != nil {
+        t.Fatalf("read pre-existing daily attendance after bulk: %v", err)
+    }
+    if err := tx.QueryRow(ctx, `
+        SELECT status FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date
+    `, schoolID, secondStaff.PrincipalID, today.Format("2006-01-02")).Scan(&newStaffStatus); err != nil {
+        t.Fatalf("read newly marked daily attendance: %v", err)
+    }
+    if existingStatusAfter != existingStatusBefore || newStaffStatus != "absent" {
+        t.Fatalf("existing status changed from %q to %q; new staff status=%q; want existing unchanged and new absent", existingStatusBefore, existingStatusAfter, newStaffStatus)
+    }
     bulkCount, err := attendanceRepo.MarkBulk(ctx, actorID, schoolID, []int64{secondStaff.PrincipalID}, today, "present", nil)
-    if err != nil || bulkCount != 1 { t.Fatalf("bulk attendance success count=%d err=%v", bulkCount, err) }
+    if err != nil || bulkCount != 0 {
+        t.Fatalf("bulk attendance repeat created=%d err=%v; want already-marked row skipped", bulkCount, err)
+    }
 
     // A failed audit insert must roll back the attendance row in the same
     // transaction, for both individual and bulk writes.
