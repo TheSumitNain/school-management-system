@@ -83,7 +83,7 @@ Validation and state rules:
 Required form:
 - Academic Year (selected context; not a free-text year).
 - Holiday / break name (required).
-- Category (required; controlled list).
+- Category (required; controlled broad list). The category is not the holiday name. Use Vacation / Break for any named vacation period; do not create separate Summer, Winter or Autumn category values.
 - From Date (required).
 - To Date (required; may equal From Date for a single-day event).
 - Description / internal note (optional).
@@ -93,9 +93,7 @@ Recommended initial categories:
 - National / Public Holiday
 - State / Regional Holiday
 - Religious / Festival Holiday
-- Summer Vacation
-- Winter Vacation
-- Autumn / Mid-term Break
+- Vacation / Break (the holiday name carries the specific label, e.g. Summer Vacation, Winter Vacation, Autumn Break or simply Vacation)
 - School Closure / Special Holiday
 - Other
 
