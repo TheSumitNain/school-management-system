@@ -109,7 +109,7 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
     leave_type_id: 1, leave_type_name: "Casual Leave", start_date: schoolDateValue(), end_date: schoolDateValue(),
     duration_type: "full_day", reason: "Family commitment", status: "pending", created_at: "2026-11-21T00:00:00.000Z",
   }];
-  const schoolHolidays: Array<Record<string, unknown>> = [{ id: 31, holiday_date: schoolDateOffset(2).toISOString().slice(0, 10), name: "School Foundation Day", description: "Annual school holiday", is_active: true }];
+  const schoolHolidays: Array<Record<string, unknown>> = [{ id: 31, academic_year_id: 2026, start_date: schoolDateOffset(2).toISOString().slice(0, 10), end_date: schoolDateOffset(2).toISOString().slice(0, 10), holiday_date: schoolDateOffset(2).toISOString().slice(0, 10), category: "school_closure_special", name: "School Foundation Day", description: "Annual school holiday", is_active: true }];
   const substitutions: Array<Record<string, unknown>> = [];
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -344,6 +344,10 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
         teacher_subject_assignment_id: 12, period_id: 4, period_number: 2, period_name: "Period 2",
         starts_at: "09:40", ends_at: "10:20", day_of_week: 1, room: "Room 12",
       }] } });
+      return;
+    }
+    if (path === "/school/holidays/academic-years" && method === "GET") {
+      await route.fulfill({ json: { data: [{ id: 2026, name: "2026–27", starts_on: "2026-01-01", ends_on: "2027-12-31", status: "active", is_current: true }] } });
       return;
     }
     if (path === "/school/holidays" && method === "GET") {
@@ -4513,22 +4517,28 @@ test("school holiday creation suppresses duplicate form submissions while saving
     attempts += 1;
     await requestGate;
     await route.fulfill({ status: 201, json: { data: {
-      id: 92, holiday_date: schoolDateValue(), name: "One-time School Event",
+      id: 92, academic_year_id: 2026, start_date: schoolDateValue(), end_date: schoolDateValue(), holiday_date: schoolDateValue(), category: "school_closure_special", name: "One-time School Event",
       description: null, is_active: true,
     } } });
   });
 
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
-  await chooseDatePickerValue(page, "Holiday date", schoolDateValue());
-  await page.getByLabel(/Holiday name/).fill("One-time School Event");
-  const form = page.locator("form.staff-leave-form").first();
+  await page.getByRole("button", { name: "Add holiday", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add school holiday" });
+  await chooseDatePickerValue(page, "Holiday start date", schoolDateValue());
+  await chooseDatePickerValue(page, "Holiday end date", schoolDateValue());
+  await page.getByLabel("Holiday category").click();
+  await page.getByRole("option", { name: "School Closure / Special Holiday" }).click();
+  await dialog.getByLabel(/Holiday name/).fill("One-time School Event");
+  const form = dialog.locator("form.staff-leave-modal-form");
   await form.getByRole("button", { name: "Save holiday" }).click();
   await expect.poll(() => attempts).toBe(1);
   await form.evaluate(element => (element as HTMLFormElement).requestSubmit());
   expect(attempts).toBe(1);
   releaseRequest();
   await expect(page.getByText("School holiday saved.")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
 });
 
 test("staff leave rejection requires a comment before the pending request can be rejected", async ({ page }) => {
