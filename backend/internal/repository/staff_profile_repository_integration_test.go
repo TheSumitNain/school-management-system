@@ -378,7 +378,7 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
     // A profile end-date change must not silently strand pending/approved leave.
     // Simulate a pre-existing request that extends beyond the newly saved end date.
     var leaveTypeID, systemLeaveTypeID int64
-    if err := tx.QueryRow(ctx, `
+    if err := pool.QueryRow(ctx, `
         SELECT school_type.id, global_type.id
           FROM staff_leave_types school_type
           JOIN system_staff_leave_types global_type ON global_type.id = school_type.system_leave_type_id
@@ -402,7 +402,7 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
     if _, err := repo.UpdateStaffProfile(ctx, actorPrincipalID, schoolID, user.PrincipalID, endedProfile); !errors.Is(err, ErrStaffProfileHasConflictingLeaveRequests) {
         t.Fatalf("employment end-date update with pending leave error = %v, want ErrStaffProfileHasConflictingLeaveRequests", err)
     }
-    if _, err := tx.Exec(ctx, `UPDATE staff_leave_requests SET status='cancelled' WHERE id=$1 AND school_id=$2`, conflictingLeaveID, schoolID); err != nil {
+    if _, err := pool.Exec(ctx, `UPDATE staff_leave_requests SET status='cancelled' WHERE id=$1 AND school_id=$2`, conflictingLeaveID, schoolID); err != nil {
         t.Fatalf("resolve conflicting leave request for regression: %v", err)
     }
 
