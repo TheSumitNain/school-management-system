@@ -67,7 +67,7 @@ type SchoolHoliday struct {
 }
 func validSchoolHolidayCategory(category string) bool {
  switch category {
- case "national_public", "state_regional", "religious_festival", "summer_vacation", "winter_vacation", "autumn_midterm_break", "school_closure_special", "other":
+ case "national_public", "state_regional", "religious_festival", "vacation_break", "school_closure_special", "other":
   return true
  default:
   return false
