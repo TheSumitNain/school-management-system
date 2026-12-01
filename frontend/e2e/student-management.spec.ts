@@ -995,7 +995,12 @@ test("student admission, profile navigation and parent details render without br
       date.setDate(date.getDate() + offset);
       return date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     };
-    return { yesterday: label(-1), tomorrow: label(1) };
+    return {
+      yesterday: label(-1),
+      tomorrow: label(1),
+      year: part("year"),
+      month: new Intl.DateTimeFormat("en", { month: "short", timeZone: "Asia/Kolkata" }).format(new Date()),
+    };
   });
   const dobCalendar = page.getByRole("dialog", { name: "Choose date of birth" });
   await dobCalendar.getByRole("button", { name: "Choose year" }).click();
@@ -1019,6 +1024,18 @@ test("student admission, profile navigation and parent details render without br
   const dobTrigger = page.getByRole("button", { name: "Date of birth", exact: true });
   await expect(dobTrigger).toBeFocused();
   await dobTrigger.click();
+  await dobCalendar.getByRole("button", { name: "Choose year" }).click();
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const rangeText = await dobCalendar.locator(".app-date-header strong").innerText();
+    const [rangeStart, rangeEnd] = rangeText.split("–").map(Number);
+    if (dobLabels.year >= rangeStart && dobLabels.year <= rangeEnd) break;
+    await dobCalendar.getByRole("button", {
+      name: dobLabels.year > rangeEnd ? "Next decade" : "Previous decade",
+    }).click();
+  }
+  await dobCalendar.getByRole("button", { name: String(dobLabels.year), exact: true }).click();
+  await dobCalendar.getByRole("button", { name: "Choose month" }).click();
+  await dobCalendar.getByRole("button", { name: dobLabels.month, exact: true }).click();
   await expect(dobCalendar.getByRole("button", { name: dobLabels.tomorrow })).toBeDisabled();
   await dobCalendar.getByRole("button", { name: dobLabels.yesterday }).click();
   await expect(dobCalendar).toBeHidden();
@@ -2272,7 +2289,9 @@ test("student promotion validates required fields and preserves prior enrollment
   await expect.poll(() => promotionRequests.length).toBe(1);
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Admission and promotion date" }).click();
-  await dialog.getByRole("button", { name: /November 17, 2026/ }).click();
+  const promotionCalendar = dialog.getByRole("dialog", { name: "Choose admission and promotion date" });
+  await promotionCalendar.getByRole("button", { name: "Previous month" }).click();
+  await promotionCalendar.getByRole("button", { name: /November 17, 2026/ }).click();
   await expect(dialog.getByText("Choose a promotion date on or after the latest attendance recorded for this enrollment.")).toHaveCount(0);
   await promoteButton.evaluate(button => {
     const form = (button as HTMLButtonElement).form;
@@ -2854,7 +2873,7 @@ test("staff can create a guardian contact and link it to a student with relation
   await page.getByRole("button", { name: "Edit relationship" }).click();
   const editRelationshipForm = page.locator("form.student-family-create-form").filter({ hasText: "Edit relationship for this student" });
   await editRelationshipForm.getByRole("button", { name: "Relationship to student", exact: true }).click();
-  await editRelationshipForm.getByRole("option", { name: "Aunt", exact: true }).click();
+  await page.getByRole("option", { name: "Aunt", exact: true }).click();
   await page.getByRole("checkbox", { name: /Primary contact/ }).first().uncheck();
   await page.getByRole("button", { name: "Save relationship" }).click();
   await expect(page.getByText("Aunt · Emergency contact")).toBeVisible();
