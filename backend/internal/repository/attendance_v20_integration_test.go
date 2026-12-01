@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -45,6 +46,46 @@ func TestAttendanceUsesAsiaKolkataCalendarPostgresIntegration(t *testing.T) {
 }
 
 
+
+func TestStudentAttendanceAcademicYearDateBoundariesPostgresIntegration(t *testing.T) {
+	_, pool, userID := newPostgresIntegrationRepository(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	var schoolID int64
+	if err := pool.QueryRow(ctx, `SELECT school_id FROM users WHERE id=$1`, userID).Scan(&schoolID); err != nil {
+		t.Fatalf("load integration school: %v", err)
+	}
+	var yearID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO academic_years(school_id,name,starts_on,ends_on,status,is_current)
+		VALUES($1,$2,CURRENT_DATE-10,CURRENT_DATE+10,'active',FALSE)
+		RETURNING id
+	`, schoolID, t.Name()).Scan(&yearID); err != nil {
+		t.Fatalf("create attendance academic year: %v", err)
+	}
+	var startsOn, endsOn, today, future time.Time
+	if err := pool.QueryRow(ctx, `
+		SELECT starts_on,ends_on,CURRENT_DATE,CURRENT_DATE+1
+		FROM academic_years WHERE school_id=$1 AND id=$2
+	`, schoolID, yearID).Scan(&startsOn,&endsOn,&today,&future); err != nil {
+		t.Fatalf("load attendance academic-year boundaries: %v", err)
+	}
+
+	for _, day := range []time.Time{startsOn, endsOn, today} {
+		if err := validateAttendanceAcademicYearDate(ctx, pool, schoolID, yearID, day, false); err != nil {
+			t.Errorf("date %s should be eligible within academic year: %v", day.Format("2006-01-02"), err)
+		}
+	}
+	for _, day := range []time.Time{startsOn.AddDate(0,0,-1), endsOn.AddDate(0,0,1)} {
+		if err := validateAttendanceAcademicYearDate(ctx, pool, schoolID, yearID, day, false); !errors.Is(err, ErrAttendanceDateOutsideAcademicYear) {
+			t.Errorf("date %s error = %v; want ErrAttendanceDateOutsideAcademicYear", day.Format("2006-01-02"), err)
+		}
+	}
+	if err := validateAttendanceAcademicYearDate(ctx, pool, schoolID, yearID, future, false); !errors.Is(err, ErrAttendanceFutureDate) {
+		t.Errorf("future date error = %v; want ErrAttendanceFutureDate", err)
+	}
+}
 
 func TestAdminIdleTimeoutV21SchemaPostgresIntegration(t *testing.T) {
 	_, pool, _ := newPostgresIntegrationRepository(t)
