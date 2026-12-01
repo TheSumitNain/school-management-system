@@ -1810,6 +1810,42 @@ test("staff final working date requires explicit confirmation before saving", as
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await page.getByRole("button", { name: "Edit employee profile for teacher.final-date" }).click();
   const editDialog = page.getByRole("dialog", { name: "Edit employee profile" });
+  const employmentLayout = await editDialog.evaluate(dialog => {
+    const form = dialog.querySelector(".staff-action-panel form");
+    const baseline = form?.querySelector("label");
+    if (!form || !baseline) return null;
+    const baselineStyle = getComputedStyle(baseline);
+    const baselineInput = baseline.querySelector("input:not([type=hidden])");
+    const baselineHeight = baselineInput?.getBoundingClientRect().height ?? 0;
+    const fields = Array.from(form.querySelectorAll<HTMLElement>(".staff-employment-end-field"));
+    return {
+      baselineWidth: baseline.getBoundingClientRect().width,
+      baselineFontSize: baselineStyle.fontSize,
+      baselineFontWeight: baselineStyle.fontWeight,
+      baselineGap: baselineStyle.rowGap,
+      baselineControlHeight: baselineHeight,
+      fields: fields.map(field => {
+        const style = getComputedStyle(field);
+        const control = field.querySelector<HTMLElement>(".app-date-trigger, .app-select-trigger");
+        return {
+          width: field.getBoundingClientRect().width,
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          gap: style.rowGap,
+          controlHeight: control?.getBoundingClientRect().height ?? 0,
+        };
+      }),
+    };
+  });
+  expect(employmentLayout).not.toBeNull();
+  expect(employmentLayout!.fields).toHaveLength(4);
+  for (const field of employmentLayout!.fields) {
+    expect(field.width).toBeCloseTo(employmentLayout!.baselineWidth, 0);
+    expect(field.fontSize).toBe(employmentLayout!.baselineFontSize);
+    expect(field.fontWeight).toBe(employmentLayout!.baselineFontWeight);
+    expect(field.gap).toBe(employmentLayout!.baselineGap);
+    expect(field.controlHeight).toBe(employmentLayout!.baselineControlHeight);
+  }
   await editDialog.locator(".staff-employment-end-label").filter({ hasText: "Joining date" }).click();
   await expect(page.getByRole("dialog", { name: "Choose joining date" })).toHaveCount(0);
   await editDialog.locator(".staff-employment-end-label").filter({ hasText: "Employment status" }).click();
