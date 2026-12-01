@@ -60,7 +60,7 @@ test("monthly staff report downloads attendance, approved leave and holidays as 
         ] : [],
       }));
       const payload = { month, data: allRows.slice(offset, offset + limit) };
-      const omitPagination = url.searchParams.get("limit") === "100" && omitAttendancePaginationForExport;
+      const omitPagination = url.searchParams.get("limit") === "50" && omitAttendancePaginationForExport;
       await route.fulfill({ json: omitPagination ? payload : { ...payload, pagination: { limit, offset, total: allRows.length } } });
       return;
     }
