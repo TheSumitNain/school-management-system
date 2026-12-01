@@ -63,6 +63,13 @@ func TestStaffAttendanceRejectsDatesAfterEmploymentEndDatePostgresIntegration(t 
 	if created, err := f.repo.MarkBulk(f.ctx, f.actorID, f.schoolID, f.staffIDs, today, "present", nil); !errors.Is(err, ErrStaffAttendanceAfterEmploymentEndDate) || created != 0 {
 		t.Fatalf("bulk attendance after employment end created=%d error=%v; want zero and ErrStaffAttendanceAfterEmploymentEndDate", created, err)
 	}
+	mixedCreated, mixedErr := f.repo.MarkBulkMixed(f.ctx, f.actorID, f.schoolID, []StaffAttendanceBulkEntry{
+		{StaffPrincipalID: f.staffIDs[0], Status: "present"},
+		{StaffPrincipalID: f.staffIDs[1], Status: "present"},
+	}, today)
+	if !errors.Is(mixedErr, ErrStaffAttendanceAfterEmploymentEndDate) || mixedCreated != 0 {
+		t.Fatalf("mixed bulk attendance after employment end created=%d error=%v; want zero and ErrStaffAttendanceAfterEmploymentEndDate", mixedCreated, mixedErr)
+	}
 	var records int
 	if err := f.pool.QueryRow(f.ctx, `
 		SELECT COUNT(*) FROM staff_attendance_records
