@@ -3412,3 +3412,16 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Backend integration verifies Monday/Wednesday workload rows, teacher self-scope, school-wide staff inclusion and cross-school/academic-year isolation. The report does not infer teacher availability from unscheduled periods and excludes approved leave/substitute coverage from regular workload totals as specified.
 - **Staff Profile → Workload & Timetable: 100% complete for the implemented/approved code scope.** Real-school-data acceptance is still pending until the school has actual timetable entries; no test fixtures were inserted into live school data. Recheck teacher schedules and report values after timetable setup.
 - Qualifications & Experience, Account & Access, History & Activity and Workload & Timetable are now signed off individually. This is not a claim that the entire Staff Management area is complete; continue with the next page one at a time. Document upload/storage/download remains deferred/excluded. Work branch only; `main` untouched.
+
+
+---
+
+## 2026-12-01 — Staff Leave & Holidays specification approved; implementation pending
+
+- Added [STAFF-LEAVE-HOLIDAYS-SPECIFICATION.md](../product/STAFF-LEAVE-HOLIDAYS-SPECIFICATION.md) as the canonical product and acceptance contract.
+- User-locked decisions: **Staff Leave Year = School Academic Year** and **School Holiday Calendar = School Academic Year**. Calendar must not reset to January–December or infer a fixed April–March range; it must use each school's configured AY boundaries.
+- Holiday creation/edit must support inclusive From Date–To Date. Single-day entries use the same date in both fields. Long summer vacation (30–40 days) and winter vacation (15+ days) are single range records. Winter range may cross December/January if it remains within the selected AY.
+- Specification covers Leave Applications, Leave Calendar, Holiday Calendar, Leave Reports, fixed leave catalogue, permissions, audit rollback, pagination, CSV, overlap/date validation, Attendance interaction, phases and explicit exclusions.
+- Public research references include Delhi DoE's 2026–27 circular and Himachal Pradesh Secondary Education Code (academic-year/vacation planning), plus SchoolAura, e-Schooling, MySchool and Stunov holiday-management documentation.
+- **Docs-only update.** No application code, migration, local database or school data changed. No test/CI pass is claimed. Existing holiday UI/API is still single-date until a separate implementation batch changes and verifies it.
+- Next: audit the current holiday schema, API, frontend form/list/calendar and test fixtures against the new specification; then implement Academic Year selection + date-range support as one Leave & Holidays page batch. Update backend contract, product roadmap and this status after implementation. Keep `main` untouched. Supporting document upload remains deferred/excluded.
