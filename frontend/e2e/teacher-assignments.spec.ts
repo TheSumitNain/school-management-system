@@ -59,19 +59,19 @@ test("subject teacher assignment validates fields, maps server errors and preser
 
   const subjectYearSelect = dialog.locator('button[aria-label="Subject assignment academic year"]');
   await subjectYearSelect.click();
-  await dialog.getByRole("option", { name: "2026–2027" }).click();
+  await page.getByRole("option", { name: "2026–2027" }).click();
   if (await subjectYearSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   const subjectSectionSelect = dialog.locator('button[aria-label="Subject assignment section"]');
   await subjectSectionSelect.click();
-  await dialog.getByRole("option", { name: "Class 4 · A" }).click();
+  await page.getByRole("option", { name: "Class 4 · A" }).click();
   if (await subjectSectionSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   const subjectSelect = dialog.getByRole("button", { name: "Subject", exact: true });
   await subjectSelect.click();
-  await dialog.getByRole("option", { name: "Mathematics" }).click();
+  await page.getByRole("option", { name: "Mathematics" }).click();
   if (await subjectSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   const subjectTeacherSelect = dialog.locator('button[aria-label="Subject assignment teacher"]');
   await subjectTeacherSelect.click();
-  await dialog.getByRole("option", { name: "teacher.one" }).click();
+  await page.getByRole("option", { name: "teacher.one" }).click();
   if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Assign subject" }).click();
 
@@ -80,7 +80,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   expect(createCalls).toBe(1);
 
   await subjectTeacherSelect.click();
-  await dialog.getByRole("option", { name: "teacher.two" }).click();
+  await page.getByRole("option", { name: "teacher.two" }).click();
   if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Assign subject" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Teacher assigned to the subject and section." })).toBeVisible();
@@ -193,15 +193,15 @@ test("class in-charge assignment validates fields, recovers from server errors a
 
   const inchargeYearSelect = dialog.locator('button[aria-label="Class in-charge academic year"]');
   await inchargeYearSelect.click();
-  await dialog.getByRole("option", { name: "2026–2027" }).click();
+  await page.getByRole("option", { name: "2026–2027" }).click();
   if (await inchargeYearSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   const inchargeSectionSelect = dialog.locator('button[aria-label="Class in-charge section"]');
   await inchargeSectionSelect.click();
-  await dialog.getByRole("option", { name: "Class 4 · A" }).click();
+  await page.getByRole("option", { name: "Class 4 · A" }).click();
   if (await inchargeSectionSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   const inchargeTeacherSelect = dialog.locator('button[aria-label="Class in-charge teacher"]');
   await inchargeTeacherSelect.click();
-  await dialog.getByRole("option", { name: "teacher.one" }).click();
+  await page.getByRole("option", { name: "teacher.one" }).click();
   if (await inchargeTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Assign in-charge" }).click();
   await expect(dialog.getByText("Choose an eligible teacher for this section.")).toBeVisible();
