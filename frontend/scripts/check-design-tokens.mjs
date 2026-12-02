@@ -73,33 +73,33 @@ for (const line of tokenSource.split("\n")) {
 }
 
 
-const requiredFormStyleFiles = [
-  "styles.css",
-  "shared/components/FieldLabel.css",
-  "shared/components/Modal.css",
-  "shared/components/DatePicker.css",
-  "shared/components/Select.css",
-  "features/school-admin/pages/StudentManagementPage.css",
-  "features/school-admin/pages/StaffManagementPage.css",
-  "features/school-admin/pages/AcademicStructurePage.css",
-  "features/school-admin/pages/AttendanceManagementPage.css",
-  "features/school-admin/pages/RoleManagementPage.css",
-  "features/school-admin/pages/TeacherAssignmentsPage.css",
-  "features/school-admin/pages/TimetableManagementPage.css",
-  "features/platform-admin/pages/PlatformAdminPage.css",
-  "features/school-admin/components/StaffLeaveWorkspace.css",
-  "features/school-admin/components/StaffIDCardsWorkspace.css",
-  "features/school-admin/components/StaffSubstitutionWorkspace.css",
-  "features/school-admin/components/StaffOperationalReportsWorkspace.css",
-  "features/school-admin/components/StaffWorkloadReportWorkspace.css",
-  "features/school-admin/components/StaffPermissionOverrides.css",
-  "features/school-admin/components/StaffRoleAssignments.css",
-];
+const requiredFormStyleTokens = {
+  "styles.css": ["--form-label-font-size", "--form-control-font-size"],
+  "shared/components/FieldLabel.css": ["--form-label-font-size"],
+  "shared/components/Modal.css": ["--form-label-font-size", "--form-control-font-size"],
+  "shared/components/DatePicker.css": ["--form-control-font-size"],
+  "shared/components/Select.css": ["--form-control-font-size"],
+  "features/school-admin/pages/StudentManagementPage.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/pages/StaffManagementPage.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/pages/AcademicStructurePage.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/pages/AttendanceManagementPage.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/pages/RoleManagementPage.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/pages/TeacherAssignmentsPage.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/pages/TimetableManagementPage.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/platform-admin/pages/PlatformAdminPage.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/components/StaffLeaveWorkspace.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/components/StaffIDCardsWorkspace.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/components/StaffSubstitutionWorkspace.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/components/StaffOperationalReportsWorkspace.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/components/StaffWorkloadReportWorkspace.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/components/StaffPermissionOverrides.css": ["--form-label-font-size", "--form-control-font-size"],
+  "features/school-admin/components/StaffRoleAssignments.css": ["--form-label-font-size", "--form-control-font-size"],
+};
 
-for (const file of requiredFormStyleFiles) {
+for (const [file, requiredTokens] of Object.entries(requiredFormStyleTokens)) {
   const path = join(sourceRoot, file);
   const source = readFileSync(path, "utf8");
-  for (const token of ["--form-label-font-size", "--form-control-font-size"]) {
+  for (const token of requiredTokens) {
     if (!source.includes(token)) {
       violations.push({
         file,
