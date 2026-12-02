@@ -103,3 +103,27 @@ The theme selector offers exactly eight palettes with intentionally distinct col
 Terracotta, Saffron, Dune, Glacier, Obsidian, Graphite, Ruby, Copper, Cobalt, Alpine, Evergreen, and Lagoon are retired. Older Iris and Blush preferences are migrated as well. The store migration preserves a valid palette for existing users; retired identifiers are not exposed in the selector or CSS palette definitions.
 
 Premium palettes must not look faded or disabled. Blue, teal, slate/grey, and green are reserved for the dark-sidebar group; premium light-sidebar palettes use purple, mauve, gold, and rose. All eight palettes support Light and Dark appearance modes. Dark appearance mode keeps contrast-safe dark surfaces, while semantic status colours retain their universal meanings.
+
+
+## Independent visual theme system
+
+The theme engine separates three preferences. They are stored independently and may be combined freely:
+
+| Preference | Options | Responsibility |
+|---|---|---|
+| Appearance mode | Light, Dark, System, Automatic Schedule | Neutral page/workspace/surface/sidebar/input colours, text, borders and colour scheme |
+| Theme style | Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, Midnight Glow | Surface effects, blur, gradients, elevation, radius and decorative treatment |
+| Accent palette | Royal Blue, Ocean Teal, Slate, Forest, Amethyst, Mauve, Champagne Gold, Soft Rose | Brand, primary action, focus, selected navigation and restrained highlights only |
+
+### Theme-style constraints
+- Glassmorphism uses selective translucent surfaces and blur; never reduce text, form, table or modal readability. Respect reduced-transparency preferences and use a solid-surface fallback.
+- Linear Gradient uses controlled gradients for primary actions and selected decorative areas, not as a blanket page or table background.
+- Minimal Professional is the default and uses clean surfaces and crisp borders.
+- Soft Depth uses restrained elevation and shadows, not excessive floating panels.
+- Elegant Executive uses refined neutral surfaces and understated borders.
+- Midnight Glow uses restrained accent glow, not bright neon across the application.
+- Every style supports both Light and Dark appearance modes and all accent palettes.
+- Theme styles must not change shared form typography, control geometry, spacing, semantic status colours, or responsive layout.
+
+### Migration
+The persisted theme store is version 8. Existing palette values migrate to accentPalette, including legacy retired identifiers. Existing Light/Dark/System/Schedule preferences and schedule times are retained. Existing users receive minimal as the initial theme style. The accent palette no longer controls sidebar or workspace surfaces.
