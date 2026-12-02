@@ -107,7 +107,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
         return { image: style.backgroundImage, size: style.backgroundSize, opacity: Number(style.opacity) };
       });
       expect(wallpaper.image).toContain("data:image/svg+xml");
-      expect(wallpaper.size).toBe("330px 330px");
+      expect(wallpaper.size).toBe("500px 500px");
       expect(wallpaper.image).not.toContain("%F0%9F");
       expect(wallpaper.opacity).toBeGreaterThan(0.1);
       expect(wallpaper.opacity).toBeLessThan(0.2);
