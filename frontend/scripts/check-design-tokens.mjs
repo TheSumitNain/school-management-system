@@ -17,46 +17,34 @@ const requiredSemanticTokens = [
   "--color-disabled", "--color-disabled-soft",
   "--color-action-danger", "--color-action-danger-hover",
 ];
+
 for (const token of requiredSemanticTokens) {
   if (!tokenSource.includes(token + ":")) {
-    violations.push({ file: "styles/tokens.css", declaration: "Missing required semantic token " + token });
+    violations.push({
+      file: "styles/tokens.css",
+      declaration: "Missing required semantic token " + token,
+    });
   }
 }
+
+// Semantic status colours must not be redefined inside any theme palette block.
 let insidePaletteBlock = false;
 for (const line of tokenSource.split("\n")) {
   if (line.includes("data-palette")) insidePaletteBlock = true;
-  if (insidePaletteBlock && /--color-(info|success|warning|danger|status-|disabled|action-danger)\\s*:/.test(line)) {
-    violations.push({ file: "styles/tokens.css", declaration: "A theme palette block overrides a universal semantic token." });
+  if (
+    insidePaletteBlock &&
+    /--color-(info|success|warning|danger|status-|disabled|action-danger)\s*:/.test(line)
+  ) {
+    violations.push({
+      file: "styles/tokens.css",
+      declaration: "A theme palette block overrides a universal semantic token.",
+    });
   }
   if (insidePaletteBlock && line.includes("}")) insidePaletteBlock = false;
 }
 
-
 const colorProperties = /(?:^|[;{])\s*(?:color|background(?:-color)?|border(?:-[a-z-]+)?-color|outline-color|fill|stroke|box-shadow|text-shadow)\s*:\s*([^;}]+)/gim;
 const rawColor = /#[\da-f]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\s*\(|\b(?:white|black|red|blue|green|purple|orange|yellow|gray|grey|silver|maroon|navy|teal)\b/i;
-const requiredSemanticTokens = [
-  "--color-info", "--color-info-soft", "--color-info-border",
-  "--color-success", "--color-success-soft", "--color-success-border",
-  "--color-warning", "--color-warning-soft", "--color-warning-border",
-  "--color-danger", "--color-danger-soft", "--color-danger-border",
-  "--color-status-active", "--color-status-active-soft",
-  "--color-status-inactive", "--color-status-inactive-soft",
-  "--color-status-pending", "--color-status-pending-soft",
-  "--color-disabled", "--color-disabled-soft",
-  "--color-action-danger", "--color-action-danger-hover",
-];
-
-for (const token of requiredSemanticTokens) {
-  if (!tokenSource.includes(`${token}:`)) {
-    violations.push({ file: "styles/tokens.css", declaration: `Missing required semantic token ${token}` });
-  }
-}
-
-for (const match of tokenSource.matchAll(/[^{}]*data-palette[^{}]*\{([^}]*)\}/g)) {
-  if (/--color-(?:info|success|warning|danger|status-|disabled|action-danger)/.test(match[1])) {
-    violations.push({ file: "styles/tokens.css", declaration: "A theme palette block overrides a universal semantic token." });
-  }
-}
 
 function visit(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -84,7 +72,7 @@ visit(sourceRoot);
 if (violations.length > 0) {
   console.error("Design-token check failed:");
   for (const violation of violations) {
-    console.error(`- ${violation.file}: ${violation.declaration}`);
+    console.error(\`- \${violation.file}: \${violation.declaration}\`);
   }
   process.exitCode = 1;
 } else {
