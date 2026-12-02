@@ -17,7 +17,7 @@ for (const palette of requiredAccentPalettes) {
 if (hasLegacyPaletteSelectors) {
   violations.push({ file: "styles/tokens.css", declaration: "Legacy palette selectors must not control surfaces or navigation." });
 }
-const requiredThemeStyles = ["glass", "gradient", "minimal", "soft-depth", "executive", "midnight-glow", "aurora", "paper", "neumorphic"];
+const requiredThemeStyles = ["glass", "gradient", "minimal", "soft-depth", "executive", "midnight-glow", "aurora", "school-doodles", "neumorphic"];
 const themeStyleSource = readFileSync(join(sourceRoot, "styles/theme-overrides.css"), "utf8");
 for (const style of requiredThemeStyles) {
   if (!themeStyleSource.includes(`data-theme-style="${style}"`)) {
