@@ -89,7 +89,17 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
     const option = page.getByRole("button", { name: new RegExp(name) });
     await option.click();
     await expect(option).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("html")).toHaveAttribute("data-theme-style", value);\n    const styleRadius = await page.locator("html").evaluate(element => getComputedStyle(element).getPropertyValue("--radius-lg").trim());\n    expect(styleRadius).toBe(radius);\n    if (value === "glass") {\n      const blur = await page.locator(".appearance-section").first().evaluate(element => getComputedStyle(element).backdropFilter);\n      expect(blur).toContain("blur");\n    }\n    if (value === "gradient") {\n      const gradient = await page.locator(".appearance-section").first().evaluate(element => getComputedStyle(element).backgroundImage);\n      expect(gradient).toContain("linear-gradient");\n    }
+    await expect(page.locator("html")).toHaveAttribute("data-theme-style", value);
+    const styleRadius = await page.locator("html").evaluate(element => getComputedStyle(element).getPropertyValue("--radius-lg").trim());
+    expect(styleRadius).toBe(radius);
+    if (value === "glass") {
+      const blur = await page.locator(".appearance-section").first().evaluate(element => getComputedStyle(element).backdropFilter);
+      expect(blur).toContain("blur");
+    }
+    if (value === "gradient") {
+      const gradient = await page.locator(".appearance-section").first().evaluate(element => getComputedStyle(element).backgroundImage);
+      expect(gradient).toContain("linear-gradient");
+    }
   }
   await page.getByRole("button", { name: /Minimal Professional/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "Theme style updated." })).toBeVisible();
