@@ -72,7 +72,7 @@ visit(sourceRoot);
 if (violations.length > 0) {
   console.error("Design-token check failed:");
   for (const violation of violations) {
-    console.error(\`- \${violation.file}: \${violation.declaration}\`);
+    console.error("- " + violation.file + ": " + violation.declaration);
   }
   process.exitCode = 1;
 } else {
