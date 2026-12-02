@@ -851,3 +851,47 @@
   .student-enrollment-subjects>.student-profile-enrollment-heading{flex-wrap:wrap;min-width:0}
   .student-enrollment-subjects>.student-profile-enrollment-heading .student-link-button{margin-left:auto}
 }
+
+/* Project-wide form uniformity: student forms consume the shared field contract. */
+.student-form-panel form > label,
+.student-address-form > label,
+.student-location-grid .student-location-field,
+.student-family-link-form > label,
+.student-family-create-form > label,
+.student-basic-details-form > label {
+  gap: var(--form-label-control-gap);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--form-label-font-size);
+  font-weight: var(--form-label-font-weight);
+  line-height: var(--form-label-line-height);
+}
+.student-form-panel input:not([type="checkbox"]):not([type="radio"]),
+.student-form-panel select,
+.student-address-form input:not([type="checkbox"]):not([type="radio"]),
+.student-address-form select,
+.student-address-form textarea,
+.student-location-grid input:not([type="checkbox"]):not([type="radio"]),
+.student-location-grid select,
+.student-family-link-form input:not([type="checkbox"]):not([type="radio"]),
+.student-family-link-form select,
+.student-family-create-form input:not([type="checkbox"]):not([type="radio"]),
+.student-family-create-form select,
+.student-basic-details-form input:not([type="checkbox"]):not([type="radio"]),
+.student-basic-details-form select,
+.student-basic-details-form textarea {
+  box-sizing: border-box;
+  min-height: var(--control-height-md);
+  font-family: var(--font-family);
+  font-size: var(--form-control-font-size);
+  font-weight: var(--form-control-font-weight);
+  line-height: var(--form-control-line-height);
+}
+.student-form-panel label small,
+.student-address-form label small,
+.student-family-link-form label small,
+.student-family-create-form label small,
+.student-basic-details-form label small {
+  font-size: var(--form-helper-font-size);
+  line-height: 1.5;
+}
