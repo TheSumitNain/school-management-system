@@ -130,7 +130,7 @@ test("section curriculum validates optional groups, edits in place, and confirms
   await subjectDialog.getByRole("button", { name: "Save changes" }).click();
   const subjectNameError = subjectDialog.getByText("Subject name must contain at least 2 characters.");
   await expect(subjectNameError).toBeVisible();
-  await expect(subjectNameError).toHaveCSS("color", "rgb(168, 70, 70)");
+  await expect(subjectNameError).toHaveCSS("color", "rgb(180, 35, 24)");
   await expect(subjectDialog.getByLabel("Name")).toHaveAttribute("aria-invalid", "true");
   expect(subjectWriteCount).toBe(0);
   await subjectDialog.getByRole("button", { name: "Cancel" }).click();
@@ -180,7 +180,7 @@ test("section curriculum validates optional groups, edits in place, and confirms
   await page.getByRole("button", { name: "Save curriculum" }).click();
   const emptyGroupError = page.getByText("Assign at least one subject to this optional group.", { exact: true });
   await expect(emptyGroupError).toBeVisible();
-  await expect(emptyGroupError).toHaveCSS("color", "rgb(168, 70, 70)");
+  await expect(emptyGroupError).toHaveCSS("color", "rgb(180, 35, 24)");
   await expect(page.locator(".curriculum-group-editor")).toHaveAttribute("aria-invalid", "true");
   const groupCard = page.locator(".curriculum-group-editor");
   const assignmentBox = groupCard.locator(".curriculum-group-subject-assignment");
