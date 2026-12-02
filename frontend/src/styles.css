@@ -845,7 +845,15 @@ td b {
 .palette-swatch-royal { background: var(--palette-preview-royal); }
 .palette-swatch-ocean { background: var(--palette-preview-ocean); }
 .palette-swatch-slate { background: var(--palette-preview-slate); }
-.palette-swatch-forest { background: var(--palette-preview-forest); }
+.palette-swatch-indigo { background: var(--palette-preview-indigo); }
+.palette-swatch-sky { background: var(--palette-preview-sky); }
+.palette-swatch-cyan { background: var(--palette-preview-cyan); }
+.palette-swatch-jade { background: var(--palette-preview-jade); }
+.palette-swatch-fuchsia { background: var(--palette-preview-fuchsia); }
+.palette-swatch-plum { background: var(--palette-preview-plum); }
+.palette-swatch-burgundy { background: var(--palette-preview-burgundy); }
+.palette-swatch-crimson { background: var(--palette-preview-crimson); }
+.palette-swatch-tangerine { background: var(--palette-preview-tangerine); }
 .palette-swatch-amethyst { background: var(--palette-preview-amethyst); }
 .palette-swatch-mauve { background: var(--palette-preview-mauve); }
 .palette-swatch-champagne { background: var(--palette-preview-champagne); }
