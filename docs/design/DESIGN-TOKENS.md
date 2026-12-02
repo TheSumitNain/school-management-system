@@ -46,3 +46,16 @@ Theme colours are reserved for brand identity and restrained interaction accents
 - Use central CSS variables/design tokens only. No component-level hard-coded colour values.
 - Check contrast in both light and dark themes.
 - Automated design-token checks must fail if semantic tokens are missing or a palette block overrides them.
+
+## Complete UI foundation scales
+
+The following values are central contracts, not page-local styling choices:
+
+- **Spacing:** `--space-0` through `--space-12`, plus page, section, card, field, and control-gap aliases. Use these for margin, padding, grid/flex gaps, and section rhythm.
+- **Typography:** shared font-size, weight, line-height, and letter-spacing scales. Page-specific arbitrary font sizes are not allowed for standard UI.
+- **Control geometry:** small/medium/large control and button heights, checkbox/radio dimensions, and icon-size scale.
+- **Shape and elevation:** shared border widths, radius scale, and shadow levels.
+- **Motion and layering:** standard transition durations/easing and z-index layers for dropdowns, sticky content, overlays, toasts, and tooltips.
+- **Semantic actions:** delete/revoke/permanent removal use `--color-action-danger*`; validation and operation errors use `--color-danger*`. Disabled/inactive stays neutral and is never styled as destructive.
+
+The token checker verifies required foundation and semantic token coverage. New values must be added here and to the checker before component adoption.
