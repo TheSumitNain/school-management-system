@@ -83,3 +83,21 @@ Use the compact typography already established in the Class / Section / Subject 
 - Validation errors: **11px**
 
 These values are centrally defined by the form tokens. Do not increase standard form typography to 13–14px on individual pages. Headings, table content, badges, and explanatory page copy have their own hierarchy and should not be mistaken for field typography.
+
+
+## Curated professional theme palettes
+
+The theme selector offers exactly eight restrained palettes:
+
+| Group | Palette | Navigation treatment |
+|---|---|---|
+| Dark sidebar | Royal Blue | Deep navy sidebar with blue brand accents |
+| Dark sidebar | Ocean Teal | Deep teal sidebar with calm teal accents |
+| Dark sidebar | Slate | Deep slate sidebar with neutral blue-grey accents |
+| Dark sidebar | Forest | Deep forest sidebar with muted green accents |
+| Premium | Cobalt | Light blue-tinted sidebar and restrained blue accents |
+| Premium | Alpine | Light neutral slate sidebar and restrained slate accents |
+| Premium | Evergreen | Light green-tinted sidebar and restrained green accents |
+| Premium | Lagoon | Light teal-tinted sidebar and restrained teal accents |
+
+Terracotta, Saffron, Dune, Glacier, Obsidian, Graphite, Ruby, and Copper are retired. The previous Iris, Amethyst, and Blush choices are also retired to keep the selector focused on calm, professional palettes. Existing saved choices are migrated to the closest retained palette on the next persisted-store upgrade. Each palette supports both Light and Dark appearance modes; the four Dark sidebar choices retain their dark navigation treatment in Light mode.

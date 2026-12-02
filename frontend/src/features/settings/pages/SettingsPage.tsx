@@ -8,22 +8,17 @@ const modes: { value: ThemePreference; label: string; description: string; icon:
   { value: "system", label: "System", description: "Follow your device appearance setting.", icon: Monitor },
   { value: "schedule", label: "Automatic schedule", description: "Switch between Light and Dark at set times.", icon: Clock3 },
 ];
-const palettes: { value: ThemePalette; label: string }[] = [
+const darkSidebarPalettes: { value: ThemePalette; label: string }[] = [
+  { value: "royal", label: "Royal Blue" },
+  { value: "ocean", label: "Ocean Teal" },
+  { value: "slate", label: "Slate" },
+  { value: "forest", label: "Forest" },
+];
+const premiumPalettes: { value: ThemePalette; label: string }[] = [
   { value: "cobalt", label: "Cobalt" },
   { value: "alpine", label: "Alpine" },
   { value: "evergreen", label: "Evergreen" },
   { value: "lagoon", label: "Lagoon" },
-  { value: "iris", label: "Iris" },
-  { value: "amethyst", label: "Amethyst" },
-  { value: "blush", label: "Blush" },
-  { value: "terracotta", label: "Terracotta" },
-  { value: "saffron", label: "Saffron" },
-  { value: "dune", label: "Dune" },
-  { value: "glacier", label: "Glacier" },
-  { value: "obsidian", label: "Obsidian" },
-  { value: "graphite", label: "Graphite" },
-  { value: "ruby", label: "Ruby" },
-  { value: "copper", label: "Copper" },
 ];
 
 export function SettingsPage() {
@@ -101,13 +96,29 @@ export function SettingsPage() {
       <section className="appearance-section" aria-labelledby="brand-palette-title">
         <h2 id="brand-palette-title">Brand palette</h2>
         <p>Choose a coordinated color system for the workspace, header, navigation and interface accents.</p>
-        <div className="palette-options">
-          {palettes.map(({ value, label }) => (
-            <button key={value} type="button" className="palette-option" aria-pressed={palette === value} onClick={() => changePalette(value)}>
-              <span className={`palette-swatch palette-swatch-${value}`} aria-hidden="true" />
-              {label}
-            </button>
-          ))}
+        <div className="palette-group">
+          <h3>Dark sidebar</h3>
+          <p>Deep, calm navigation colours with a clear light workspace.</p>
+          <div className="palette-options">
+            {darkSidebarPalettes.map(({ value, label }) => (
+              <button key={value} type="button" className="palette-option" aria-pressed={palette === value} onClick={() => changePalette(value)}>
+                <span className={`palette-swatch palette-swatch-${value}`} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="palette-group">
+          <h3>Premium palettes</h3>
+          <p>Restrained colour accents with a light, neutral navigation style.</p>
+          <div className="palette-options">
+            {premiumPalettes.map(({ value, label }) => (
+              <button key={value} type="button" className="palette-option" aria-pressed={palette === value} onClick={() => changePalette(value)}>
+                <span className={`palette-swatch palette-swatch-${value}`} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
     </div>

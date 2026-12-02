@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 export type ThemePreference = "light" | "dark" | "system" | "schedule";
-export type ThemePalette = "cobalt" | "alpine" | "evergreen" | "lagoon" | "iris" | "amethyst" | "blush" | "terracotta" | "saffron" | "dune" | "glacier" | "obsidian" | "graphite" | "ruby" | "copper";
+export type ThemePalette = "royal" | "ocean" | "slate" | "forest" | "cobalt" | "alpine" | "evergreen" | "lagoon";
 
 type ThemeState = {
   preference: ThemePreference;
@@ -34,15 +34,23 @@ export const useThemeStore = create<ThemeState>()(
         darkStart: state.darkStart,
         lightStart: state.lightStart,
       }),
-      version: 5,
+      version: 6,
       migrate: (persistedState) => {
         const state = persistedState as { preference?: string; palette?: string; darkStart?: string; lightStart?: string };
-        const validPalettes: ThemePalette[] = ["cobalt", "alpine", "evergreen", "lagoon", "iris", "amethyst", "blush", "terracotta", "saffron", "dune", "glacier", "obsidian", "graphite", "ruby", "copper"];
+        const validPalettes: ThemePalette[] = ["royal", "ocean", "slate", "forest", "cobalt", "alpine", "evergreen", "lagoon"];
+        const legacyPaletteMap: Record<string, ThemePalette> = {
+          royal: "royal", ocean: "ocean", slate: "slate", forest: "forest",
+          cobalt: "cobalt", alpine: "alpine", evergreen: "evergreen", lagoon: "lagoon",
+          iris: "cobalt", amethyst: "royal", blush: "lagoon",
+          terracotta: "alpine", saffron: "alpine", dune: "alpine", copper: "alpine",
+          glacier: "cobalt", ruby: "royal", obsidian: "slate", graphite: "slate",
+        };
         const validPreferences: ThemePreference[] = ["light", "dark", "system", "schedule"];
+        const migratedPalette = legacyPaletteMap[state.palette ?? ""] ?? "cobalt";
         return {
           ...state,
           preference: validPreferences.includes(state.preference as ThemePreference) ? state.preference as ThemePreference : "system",
-          palette: validPalettes.includes(state.palette as ThemePalette) ? state.palette as ThemePalette : "cobalt",
+          palette: validPalettes.includes(migratedPalette) ? migratedPalette : "cobalt",
           darkStart: /^([01]\d|2[0-3]):[0-5]\d$/.test(state.darkStart ?? "") ? state.darkStart! : "19:00",
           lightStart: /^([01]\d|2[0-3]):[0-5]\d$/.test(state.lightStart ?? "") ? state.lightStart! : "06:00",
         };

@@ -49,7 +49,7 @@ test("appearance mode, palette and automatic schedule save safely on this device
     });
     expect(layout.pageFits, `Settings should not overflow at ${viewport.width}×${viewport.height}`).toBe(true);
     expect(layout.controlsFit, `Settings controls should fit at ${viewport.width}×${viewport.height}`).toBe(true);
-    expect(layout.optionCounts).toEqual({ modes: 4, palettes: 15 });
+    expect(layout.optionCounts).toEqual({ modes: 4, palettes: 8 });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -66,13 +66,27 @@ test("appearance mode, palette and automatic schedule save safely on this device
 
   // Every documented palette must be selectable, with exactly one active
   // selection; restore Evergreen for the persistence assertion below.
-  const paletteNames = ["Cobalt", "Alpine", "Evergreen", "Lagoon", "Iris", "Amethyst", "Blush", "Terracotta", "Saffron", "Dune", "Glacier", "Obsidian", "Graphite", "Ruby", "Copper"];
+  await page.getByRole("button", { name: /^Light\\b/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  const darkSidebarNames = ["Royal Blue", "Ocean Teal", "Slate", "Forest"];
+  const premiumNames = ["Cobalt", "Alpine", "Evergreen", "Lagoon"];
+  const paletteNames = [...darkSidebarNames, ...premiumNames];
   await expect(page.locator(".palette-option")).toHaveCount(paletteNames.length);
   for (const name of paletteNames) {
     const option = page.getByRole("button", { name, exact: true });
     await option.click();
     await expect(option).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".palette-option[aria-pressed='true']")).toHaveCount(1);
+    const sidebarColor = await page.locator("html").evaluate(element =>
+      getComputedStyle(element).getPropertyValue("--color-sidebar-bg").trim(),
+    );
+    const [red, green, blue] = sidebarColor.match(/[\\d.]+/g)?.slice(0, 3).map(Number) ?? [];
+    const brightness = (red + green + blue) / 3;
+    if (darkSidebarNames.includes(name)) {
+      expect(brightness, `${name} should keep a dark sidebar in Light mode`).toBeLessThan(120);
+    } else {
+      expect(brightness, `${name} should keep a light sidebar in Light mode`).toBeGreaterThan(190);
+    }
   }
   await evergreen.click();
   await expect(evergreen).toHaveAttribute("aria-pressed", "true");
