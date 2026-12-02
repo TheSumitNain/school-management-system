@@ -663,7 +663,7 @@ input[type="radio"] {
   border-color: color-mix(in srgb, var(--color-brand) 16%, var(--color-border));
   box-shadow: 0 12px 34px color-mix(in srgb, var(--color-brand) 7%, transparent);
 }
-/* School Doodles: small, emoji-style school objects scattered like a subtle chat wallpaper. */
+/* School Doodles: monochrome hand-drawn school-object wallpaper inspired by chat doodle patterns. */
 :root[data-theme-style="school-doodles"] .main > .content {
   position: relative;
   isolation: isolate;
@@ -674,10 +674,14 @@ input[type="radio"] {
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22190%22%20height%3D%22170%22%20viewBox%3D%220%200%20190%20170%22%3E%3Cg%20font-family%3D%22Apple%20Color%20Emoji%2CSegoe%20UI%20Emoji%2CNoto%20Color%20Emoji%2Csans-serif%22%20font-size%3D%2221%22%3E%3Ctext%20x%3D%2212%22%20y%3D%2231%22%20transform%3D%22rotate(-13%2012%2031)%22%3E%F0%9F%8F%AB%3C%2Ftext%3E%3Ctext%20x%3D%2288%22%20y%3D%2225%22%20transform%3D%22rotate(11%2088%2025)%22%3E%E2%9C%8F%EF%B8%8F%3C%2Ftext%3E%3Ctext%20x%3D%22150%22%20y%3D%2254%22%20transform%3D%22rotate(-8%20150%2054)%22%3E%F0%9F%93%9A%3C%2Ftext%3E%3Ctext%20x%3D%2238%22%20y%3D%22103%22%20transform%3D%22rotate(14%2038%20103)%22%3E%F0%9F%8E%92%3C%2Ftext%3E%3Ctext%20x%3D%22112%22%20y%3D%22105%22%20transform%3D%22rotate(-16%20112%20105)%22%3E%F0%9F%93%90%3C%2Ftext%3E%3Ctext%20x%3D%22158%22%20y%3D%22151%22%20transform%3D%22rotate(9%20158%20151)%22%3E%F0%9F%9A%8C%3C%2Ftext%3E%3Ctext%20x%3D%224%22%20y%3D%22158%22%20transform%3D%22rotate(-10%204%20158)%22%3E%F0%9F%8E%93%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22260%22%20height%3D%22220%22%20viewBox%3D%220%200%20260%20220%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23817b70%22%20stroke-width%3D%221.55%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%0A%3Cg%20transform%3D%22translate(8%208)%20rotate(-13%2022%2020)%22%3E%3Cpath%20d%3D%22M7%2034%2031%205l8%207-24%2029-10%203zM7%2034l8%2010M31%205l8%207M5%2044l10-3%22%2F%3E%3C%2Fg%3E%0A%3Cg%20transform%3D%22translate(88%205)%20rotate(9%2024%2020)%22%3E%3Cpath%20d%3D%22M3%2010q20-10%2040%200v29q-20-10-40%200zM23%2010v29M8%2015q7-3%2012%200M29%2015q6-3%2010%200M8%2022q7-3%2012%200M29%2022q6-3%2010%200%22%2F%3E%3C%2Fg%3E%0A%3Cg%20transform%3D%22translate(190%208)%20rotate(-8%2025%2020)%22%3E%3Cpath%20d%3D%22M8%2013%2025%204l17%209v24l-17%209L8%2037zM8%2013l17%209%2017-9M25%2022v21M15%2017l17-8%22%2F%3E%3C%2Fg%3E%0A%3Cg%20transform%3D%22translate(43%2078)%20rotate(12%2025%2020)%22%3E%3Cpath%20d%3D%22M8%2013%2025%205l17%208v26q-17%208-34%200zM8%2013q17%208%2034%200M17%2018v9M33%2018v9M17%2031q8%206%2016%200M13%209%2018%203h14l5%206%22%2F%3E%3C%2Fg%3E%0A%3Cg%20transform%3D%22translate(142%2072)%20rotate(-10%2029%2021)%22%3E%3Crect%20x%3D%224%22%20y%3D%228%22%20width%3D%2249%22%20height%3D%2229%22%20rx%3D%223%22%2F%3E%3Cpath%20d%3D%22M9%2013h39M17%2037v5M41%2037v5M21%2018h16M21%2024h11%22%2F%3E%3C%2Fg%3E%0A%3Cg%20transform%3D%22translate(218%2084)%20rotate(17%2018%2020)%22%3E%3Cpath%20d%3D%22M5%207h34v7H5zM5%2014v25M12%2014v5M20%2014v5M28%2014v5M36%2014v5%22%2F%3E%3C%2Fg%3E%0A%3Cg%20transform%3D%22translate(2%20158)%20rotate(-7%2025%2020)%22%3E%3Cpath%20d%3D%22M5%2016h40v22H5zM12%2016V8h26v8M12%2038v5M38%2038v5M11%2024h8M24%2024h8M36%2024h4%22%2F%3E%3C%2Fg%3E%0A%3Cg%20transform%3D%22translate(91%20151)%20rotate(11%2025%2020)%22%3E%3Ccircle%20cx%3D%2225%22%20cy%3D%2224%22%20r%3D%2217%22%2F%3E%3Cpath%20d%3D%22M8%2024h34M25%207q-12%2017%200%2034M25%207q12%2017%200%2034M11%2014h28M11%2034h28%22%2F%3E%3C%2Fg%3E%0A%3Cg%20transform%3D%22translate(173%20155)%20rotate(-14%2025%2020)%22%3E%3Cpath%20d%3D%22M7%2039V14l18-9%2018%209v25zM7%2014l18%2010%2018-10M25%2024v15M15%2019v7M35%2019v7M17%205l8-4%208%204%22%2F%3E%3C%2Fg%3E%0A%3Cg%20transform%3D%22translate(51%2032)%20rotate(18%2012%2012)%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M8%2012h8M12%208v8%22%2F%3E%3C%2Fg%3E%0A%3Cg%20transform%3D%22translate(149%2031)%20rotate(-16%2014%2014)%22%3E%3Cpath%20d%3D%22M3%2017q11-20%2022%200M7%2017v8h14v-8M11%2025v4h6v-4%22%2F%3E%3C%2Fg%3E%0A%3Cg%20transform%3D%22translate(119%20112)%20rotate(8%2014%2014)%22%3E%3Cpath%20d%3D%22M4%2025%2014%204l10%2021zM14%204v21M9%2017h10%22%2F%3E%3C%2Fg%3E%0A%3C%2Fg%3E%3C%2Fsvg%3E");
   background-repeat: repeat;
-  background-size: 190px 170px;
-  opacity: .055;
+  background-size: 260px 220px;
+  opacity: .14;
+}
+:root[data-theme="dark"][data-theme-style="school-doodles"] .main > .content::before {
+  filter: invert(1);
+  opacity: .12;
 }
 :root[data-theme-style="school-doodles"] :where(.appearance-section, .card, .panel, .stat-card, .table-container, .table-wrap, .form-panel) {
   border-color: var(--color-border);
