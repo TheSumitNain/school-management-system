@@ -1212,7 +1212,8 @@ test("student admission, profile navigation and parent details render without br
   expect(guardianLink.relationship_type).toBe(" father ");
   failGuardianRelationshipUpdateConflict = false;
   await relationshipSelect.click();
-  await relationshipForm.getByRole("option", { name: "Grandfather", exact: true }).click();
+  await expect(editRelationshipList).toBeVisible();
+  await editRelationshipList.getByRole("option", { name: "Grandfather", exact: true }).click();
   const guardianReadsBeforeFocus = guardianHistoryRequests.length;
   await invalidateProfileQueries(page, "guardians");
   await expect.poll(() => guardianHistoryRequests.length).toBeGreaterThan(guardianReadsBeforeFocus);
