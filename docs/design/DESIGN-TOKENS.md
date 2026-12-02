@@ -103,7 +103,7 @@ The theme engine separates three preferences. They are stored independently and 
 - Elegant Executive uses refined neutral surfaces and understated borders.
 - Midnight Glow uses restrained accent glow, not bright neon across the application.
 - Aurora Atmosphere uses layered radial background light; keep content surfaces readable and animation non-essential.
-- School Doodles uses a repeating, WhatsApp-inspired monochrome outline wallpaper: school objects (pencil, open book, school bag, blackboard, ruler, school bus, globe, school building and learning symbols) drawn with one muted stroke colour, varied rotations and compact spacing. Do not use multicolour emoji or filled pictograms. Use a compact 260×220px repeat tile and restrained opacity (14% Light / 12% Dark); keep cards, forms, tables and other content surfaces clear and readable.
+- School Doodles uses a repeating, WhatsApp-inspired monochrome outline wallpaper with 36 distinct school-related icons (stationery, books, bags, classroom furniture, learning tools, transport, science and school-building symbols). Each icon is designed in a 50×50px cell with 5px spacing, one muted stroke colour, and varied positive/negative rotations for an irregular scattered feel. Do not use multicolour emoji or filled pictograms. Repeat a 330×330px tile and use restrained opacity (14% Light / 12% Dark); keep cards, forms, tables and other content surfaces clear and readable.
 - Soft Neumorphic uses subtle raised/inset depth with visible borders and accessible contrast; avoid low-contrast controls.
 - Every style supports both Light and Dark appearance modes and all accent palettes.
 - Theme styles must not change shared form typography, control geometry, spacing, semantic status colours, or responsive layout.
