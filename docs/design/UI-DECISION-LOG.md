@@ -56,3 +56,22 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 - Saved preferences for retired palettes are migrated to the nearest retained palette.
 
 **Retired:** Terracotta, Saffron, Dune, Glacier, Obsidian, Graphite, Ruby, Copper, Cobalt, Alpine, Evergreen, and Lagoon. The older Iris and Blush names are also migrated rather than exposed as selectable options.
+
+
+## 2026-12-02 — Appearance, visual theme style and accent are independent
+
+**Decision:** The application has three independent user preferences:
+- **Appearance mode:** Light, Dark, System, or Automatic Schedule. Controls neutral surfaces, text contrast, borders, and colour-scheme behaviour.
+- **Theme style:** Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, or Midnight Glow. Controls surface treatment, blur, gradients, elevation, radii, and decorative effects.
+- **Accent palette:** Royal Blue, Ocean Teal, Slate, Forest, Amethyst, Mauve, Champagne Gold, or Soft Rose. Controls brand and interactive accent colours only.
+
+**Rules:**
+- Changing one preference must never reset either of the other two.
+- Accent palettes must not define sidebar, workspace, card, form, modal, or table surfaces.
+- Appearance mode owns all neutral Light/Dark surface and text tokens.
+- Theme styles must preserve control geometry, form typography, semantic colours, readability, accessibility, and responsive behaviour.
+- Glass blur is selective and must have a reduced-transparency fallback; data-heavy tables and form controls remain readable.
+- Semantic success, warning, error, information, active, inactive, pending, disabled, and destructive colours remain independent of all three preferences.
+- Existing saved palette values migrate to accentPalette; old appearance and schedule choices are preserved. New theme style defaults to Minimal Professional.
+
+**Initial style catalogue:** Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, Midnight Glow.
