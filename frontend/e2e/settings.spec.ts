@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Kolkata" });
 
-test("appearance mode, palette and automatic schedule save safely on this device", async ({ page }) => {
+test("appearance, visual theme style, accent palette and schedule persist independently", async ({ page }) => {
   test.setTimeout(120_000);
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -22,7 +22,7 @@ test("appearance mode, palette and automatic schedule save safely on this device
   await page.addInitScript(() => {
     localStorage.setItem("schooldesk.theme", JSON.stringify({
       state: { preference: "light", palette: "alpine", darkStart: "19:00", lightStart: "06:00" },
-      version: 6,
+      version: 7,
     }));
   });
   await page.goto("/");
@@ -31,10 +31,10 @@ test("appearance mode, palette and automatic schedule save safely on this device
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("data-palette", "slate");
+  await expect(page.locator("html")).toHaveAttribute("data-accent", "slate");
   const migratedPreference = await page.evaluate(() => JSON.parse(localStorage.getItem("schooldesk.theme") ?? "{}"));
-  expect(migratedPreference.version).toBe(7);
-  expect(migratedPreference.state.palette).toBe("slate");
+  expect(migratedPreference.version).toBe(8);
+  expect(migratedPreference.state.accentPalette).toBe("slate");
 
   // Verify the complete Settings surface at compact phone and landscape sizes,
   // not only the page shell's horizontal-overflow smoke test.
@@ -42,7 +42,7 @@ test("appearance mode, palette and automatic schedule save safely on this device
     await page.setViewportSize(viewport);
     const layout = await page.evaluate(() => {
       const controls = Array.from(document.querySelectorAll<HTMLElement>(
-        ".appearance-option, .palette-option, .theme-schedule-field input",
+        ".appearance-option, .theme-style-option, .palette-option, .theme-schedule-field input",
       ));
       return {
         pageFits: document.documentElement.scrollWidth <= window.innerWidth,
@@ -53,13 +53,13 @@ test("appearance mode, palette and automatic schedule save safely on this device
         }),
         optionCounts: {
           modes: document.querySelectorAll(".appearance-option").length,
-          palettes: document.querySelectorAll(".palette-option").length,
+          styles: document.querySelectorAll(".theme-style-option").length,\n          palettes: document.querySelectorAll(".palette-option").length,
         },
       };
     });
     expect(layout.pageFits, `Settings should not overflow at ${viewport.width}×${viewport.height}`).toBe(true);
     expect(layout.controlsFit, `Settings controls should fit at ${viewport.width}×${viewport.height}`).toBe(true);
-    expect(layout.optionCounts).toEqual({ modes: 4, palettes: 8 });
+    expect(layout.optionCounts).toEqual({ modes: 4, styles: 6, palettes: 8 });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -72,15 +72,26 @@ test("appearance mode, palette and automatic schedule save safely on this device
   const amethyst = page.getByRole("button", { name: "Amethyst" });
   await amethyst.click();
   await expect(amethyst).toHaveAttribute("aria-pressed", "true");
+
+  const styleOptions = [
+    ["Glassmorphism", "glass"], ["Linear Gradient", "gradient"],
+    ["Minimal Professional", "minimal"], ["Soft Depth", "soft-depth"],
+    ["Elegant Executive", "executive"], ["Midnight Glow", "midnight-glow"],
+  ];
+  for (const [name, value] of styleOptions) {
+    const option = page.getByRole("button", { name: new RegExp(name) });
+    await option.click();
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("html")).toHaveAttribute("data-theme-style", value);
+  }
+  await page.getByRole("button", { name: /Minimal Professional/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "Brand palette updated." })).toBeVisible();
 
   // Every documented palette must be selectable, with exactly one active
   // selection; restore Evergreen for the persistence assertion below.
   await page.getByRole("button", { name: /^Light\b/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  const darkSidebarNames = ["Royal Blue", "Ocean Teal", "Slate", "Forest"];
-  const premiumNames = ["Amethyst", "Mauve", "Champagne Gold", "Soft Rose"];
-  const paletteNames = [...darkSidebarNames, ...premiumNames];
+  const paletteNames = ["Royal Blue", "Ocean Teal", "Slate", "Forest", "Amethyst", "Mauve", "Champagne Gold", "Soft Rose"];
   const paletteSwatches = await page.locator("html").evaluate(element => {
     const style = getComputedStyle(element);
     return ["royal", "ocean", "slate", "forest", "amethyst", "mauve", "champagne", "rose"]
@@ -100,14 +111,7 @@ test("appearance mode, palette and automatic schedule save safely on this device
         brand: style.getPropertyValue("--color-brand").trim(),
       };
     });
-    const sidebarColor = themeColors.sidebar;
-    const [red, green, blue] = sidebarColor.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [];
-    const brightness = (red + green + blue) / 3;
-    if (darkSidebarNames.includes(name)) {
-      expect(brightness, `${name} should keep a dark sidebar in Light mode`).toBeLessThan(120);
-    } else {
-      expect(brightness, `${name} should keep a light sidebar in Light mode`).toBeGreaterThan(190);
-    }
+    expect(themeColors.sidebar).toBe("rgb(255, 255, 255)");
     expect(themeColors.brand, `${name} should have a visible brand accent`).not.toBe("");
   }
   await amethyst.click();
@@ -141,7 +145,7 @@ test("appearance mode, palette and automatic schedule save safely on this device
 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem("schooldesk.theme") ?? "{}"));
-  expect(persisted.state).toMatchObject({ preference: "schedule", palette: "amethyst", darkStart: schedule.darkStart, lightStart: schedule.lightStart });
+  expect(persisted.state).toMatchObject({ preference: "schedule", accentPalette: "amethyst", themeStyle: "minimal", darkStart: schedule.darkStart, lightStart: schedule.lightStart });
 
   // The schedule must continue updating after leaving Settings.
   await page.getByRole("button", { name: "Dashboard" }).click();
