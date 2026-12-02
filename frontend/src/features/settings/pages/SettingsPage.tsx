@@ -109,7 +109,7 @@ export function SettingsPage() {
           </div>
         </div>
         <div className="palette-group">
-          <h3>Premium palettes</h3>
+          <h3>Premium light sidebar</h3>
           <p>Distinct premium colour accents with a softly tinted light sidebar.</p>
           <div className="palette-options">
             {premiumPalettes.map(({ value, label }) => (
