@@ -92,7 +92,7 @@ The theme engine separates three preferences. They are stored independently and 
 | Preference | Options | Responsibility |
 |---|---|---|
 | Appearance mode | Light, Dark, System, Automatic Schedule | Neutral page/workspace/surface/sidebar/input colours, text, borders and colour scheme |
-| Theme style | Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, Midnight Glow | Surface effects, blur, gradients, elevation, radius and decorative treatment |
+| Theme style | Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, Midnight Glow, Aurora Atmosphere, Paper & Canvas, Soft Neumorphic | Surface effects, blur, gradients, elevation, radius and decorative treatment |
 | Accent palette | Royal Blue, Ocean Teal, Slate, Forest, Amethyst, Mauve, Champagne Gold, Soft Rose | Brand, primary action, focus, selected navigation and restrained highlights only |
 
 ### Theme-style constraints
@@ -102,24 +102,11 @@ The theme engine separates three preferences. They are stored independently and 
 - Soft Depth uses restrained elevation and shadows, not excessive floating panels.
 - Elegant Executive uses refined neutral surfaces and understated borders.
 - Midnight Glow uses restrained accent glow, not bright neon across the application.
+- Aurora Atmosphere uses layered radial background light; keep content surfaces readable and animation non-essential.
+- Paper & Canvas uses a subtle CSS grid texture and paper-like surface edges; never use noisy texture behind dense data.
+- Soft Neumorphic uses subtle raised/inset depth with visible borders and accessible contrast; avoid low-contrast controls.
 - Every style supports both Light and Dark appearance modes and all accent palettes.
 - Theme styles must not change shared form typography, control geometry, spacing, semantic status colours, or responsive layout.
 
 ### Migration
-The persisted theme store is version 9. Existing palette values migrate to accentPalette, including legacy retired identifiers. Existing Light/Dark/System/Schedule preferences and schedule times are retained. Existing users receive minimal as the initial theme style. The accent palette no longer controls sidebar or workspace surfaces.
-
-
-## Audience Experience tokens and presets
-
-Audience Experience is a fourth independent, per-user presentation preference. It is available to every user, without role, age, gender, or portal restrictions.
-
-| Preset | Presentation contract |
-|---|---|
-| Standard | Default professional typography and visual density |
-| Elder Friendly | Larger typography and touch targets, clearer controls, reduced clutter |
-| Kids Friendly | Playful rounded surfaces and cheerful decorative treatment; operational UI remains clear |
-| Pink Dream | Soft pink/lavender decorative surfaces; available to everyone |
-| Nature Calm | Subtle nature-inspired decorative tint and calm surfaces |
-| Focus Mode | Reduced decorative shadow, animation, and transition |
-
-Audience decorative colours are defined in tokens.css; components must consume tokens rather than add literal colours. Audience presets cannot alter data, permissions, workflows, status semantics, or hide content. All six presets must combine with every appearance mode, theme style, and accent palette. Standard is the default for existing users during version 9 migration.
+The persisted theme store is version 10. Existing palette values migrate to accentPalette, including legacy retired identifiers. Existing Light/Dark/System/Schedule preferences and schedule times are retained. Existing users receive minimal as the initial theme style. The accent palette no longer controls sidebar or workspace surfaces.
