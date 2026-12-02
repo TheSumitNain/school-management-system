@@ -19,3 +19,29 @@
 .platform-audit-pagination{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-top:1px solid var(--border-subtle);color:var(--text-muted);font-size:.875rem}
 .platform-audit-pagination>div{display:flex;gap:.5rem}
 @media(max-width:600px){.platform-audit-pagination{align-items:flex-start;flex-direction:column}}
+
+/* Platform administration forms follow the same global field typography and geometry. */
+.platform-form-panel form > label,
+.platform-select-label {
+  gap: var(--form-label-control-gap);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--form-label-font-size);
+  font-weight: var(--form-label-font-weight);
+  line-height: var(--form-label-line-height);
+}
+.platform-form-panel input:not([type="checkbox"]):not([type="radio"]),
+.platform-form-panel select,
+.platform-form-panel textarea {
+  box-sizing: border-box;
+  min-height: var(--control-height-md);
+  font-family: var(--font-family);
+  font-size: var(--form-control-font-size);
+  font-weight: var(--form-control-font-weight);
+  line-height: var(--form-control-line-height);
+}
+.platform-form-panel label small,
+.platform-form-panel .platform-subtext {
+  font-size: var(--form-helper-font-size);
+  line-height: 1.5;
+}
