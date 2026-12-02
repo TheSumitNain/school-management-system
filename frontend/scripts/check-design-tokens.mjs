@@ -6,7 +6,7 @@ const sourceRoot = fileURLToPath(new URL("../src/", import.meta.url));
 const tokenSource = readFileSync(join(sourceRoot, "styles/tokens.css"), "utf8");
 const violations = [];
 
-const requiredAccentPalettes = ["royal", "ocean", "slate", "forest", "amethyst", "mauve", "champagne", "rose", "lime", "bhagwa", "mint", "coral"];
+const requiredAccentPalettes = ["royal", "ocean", "slate", "amethyst", "mauve", "champagne", "rose", "lime", "bhagwa", "mint", "coral", "indigo"];
 const hasLegacyPaletteSelectors = tokenSource.includes(":root[data-palette=");
 for (const palette of requiredAccentPalettes) {
   if (!tokenSource.includes(`:root[data-accent="${palette}"]`) ||
