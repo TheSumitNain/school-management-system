@@ -31,6 +31,35 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+  const themeToggle = page.getByRole("button", { name: /Switch to dark mode/ });
+  await expect(themeToggle).toHaveAttribute("data-tooltip", "Switch to dark mode");
+  await themeToggle.hover();
+  const globalTooltip = page.locator("body > .app-tooltip");
+  await expect(globalTooltip).toHaveText("Switch to dark mode");
+  const tooltipStyle = await globalTooltip.evaluate(element => {
+    const style = getComputedStyle(element);
+    return { background: style.backgroundColor, color: style.color, radius: style.borderRadius, shadow: style.boxShadow };
+  });
+  expect(tooltipStyle.background).not.toBe("rgba(0, 0, 0, 0)");
+  expect(tooltipStyle.color).not.toBe(tooltipStyle.background);
+  expect(tooltipStyle.radius).toBe("8px");
+  expect(tooltipStyle.shadow).not.toBe("none");
+  await page.mouse.move(0, 0);
+  await expect(globalTooltip).toBeHidden();
+  await page.setViewportSize({ width: 844, height: 390 });
+  const collapsedNavItem = page.getByRole("button", { name: "Students", exact: true });
+  await expect(collapsedNavItem).toHaveAttribute("data-tooltip-placement", "right");
+  await collapsedNavItem.hover();
+  await expect(globalTooltip).toHaveText("Students");
+  const navTooltipPosition = await globalTooltip.evaluate(element => {
+    const tooltipRect = element.getBoundingClientRect();
+    const triggerRect = document.querySelector<HTMLButtonElement>(".nav-item[data-tooltip='Students']")!.getBoundingClientRect();
+    return tooltipRect.left >= triggerRect.right;
+  });
+  expect(navTooltipPosition, "Collapsed sidebar tooltip should appear to the right of its icon").toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(globalTooltip).toBeHidden();
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator("html")).toHaveAttribute("data-accent", "slate");
   const migratedPreference = await page.evaluate(() => JSON.parse(localStorage.getItem("schooldesk.theme") ?? "{}"));
   expect(migratedPreference.version).toBe(12);
