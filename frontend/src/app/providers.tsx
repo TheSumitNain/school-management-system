@@ -24,6 +24,7 @@ function ThemeController({ children }: PropsWithChildren) {
   const preference = useThemeStore((state) => state.preference);
   const themeStyle = useThemeStore((state) => state.themeStyle);
   const accentPalette = useThemeStore((state) => state.accentPalette);
+  const audienceExperience = useThemeStore((state) => state.audienceExperience);
   const darkStart = useThemeStore((state) => state.darkStart);
   const lightStart = useThemeStore((state) => state.lightStart);
 
@@ -34,6 +35,7 @@ function ThemeController({ children }: PropsWithChildren) {
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.themeStyle = themeStyle;
       document.documentElement.dataset.accent = accentPalette;
+      document.documentElement.dataset.audience = audienceExperience;
       document.documentElement.style.colorScheme = theme;
     };
     apply();
@@ -44,7 +46,7 @@ function ThemeController({ children }: PropsWithChildren) {
       if (preference === "system") media.removeEventListener("change", apply);
       if (scheduleTimer !== undefined) window.clearInterval(scheduleTimer);
     };
-  }, [preference, themeStyle, accentPalette, darkStart, lightStart]);
+  }, [preference, themeStyle, accentPalette, audienceExperience, darkStart, lightStart]);
 
   return <>{children}<ToastViewport /></>;
 }
