@@ -72,7 +72,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
 
   const amethyst = page.getByRole("button", { name: "Amethyst" });
   const darkSurface = await page.locator("html").evaluate(element => getComputedStyle(element).getPropertyValue("--color-sidebar-bg").trim());
-  for (const name of ["Royal Blue", "Ocean Teal", "Slate", "Amethyst", "Mauve", "Champagne Gold", "Soft Rose", "Lime Pop", "Bhagwa", "Ice Mint", "Coral", "Indigo"]) {
+  for (const name of ["Royal Blue", "Ocean Teal", "Slate", "Amethyst", "Mauve", "Champagne Gold", "Soft Rose", "Lime Pop", "Bhagwa", "Ice Mint", "Coral", "Indigo", "Sky Blue", "Cyan", "Jade", "Fuchsia", "Plum", "Burgundy", "Crimson", "Tangerine"]) {
     await page.getByRole("button", { name, exact: true }).click();
     const surface = await page.locator("html").evaluate(element => getComputedStyle(element).getPropertyValue("--color-sidebar-bg").trim());
     expect(surface, "Dark appearance surfaces must be independent of accent palette").toBe(darkSurface);
