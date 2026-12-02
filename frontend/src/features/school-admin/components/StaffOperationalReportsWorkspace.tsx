@@ -6,6 +6,7 @@ import type { ClassInchargeAssignment, TeacherSubjectAssignment } from "../api";
 import { useStaffSubstitutionTimetableYearQuery } from "../queries";
 import type { StaffAttendanceMonthlySummary, StaffLeaveRequest, StaffQualificationReportRow, StaffExperienceReportRow } from "../api";
 import { schoolDateValue } from "../../../shared/date/schoolDate";
+import { FieldLabel } from "../../../shared/components/FieldLabel";
 import "./StaffOperationalReportsWorkspace.css";
 
 type Props = { permissions: string[] };
@@ -275,8 +276,8 @@ function QualificationsReport({ permissions }: Props) {
     </div>
     {exportError && <p className="staff-operational-report-error" role="alert">{exportError}</p>}
     <div className="staff-operational-report-filters">
-      <label>Record type<select value={recordType} disabled={exporting || report.isFetching} onChange={event => { setRecordType(event.target.value as typeof recordType); setOffset(0); setExportError(""); }}><option value="all">All records</option><option value="qualification">Qualifications</option><option value="certification">Certifications</option></select></label>
-      <label>Verification status<select value={verificationStatus} disabled={exporting || report.isFetching} onChange={event => { setVerificationStatus(event.target.value as typeof verificationStatus); setOffset(0); setExportError(""); }}><option value="">All statuses</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label>
+      <label><FieldLabel label="Record type" status="none"/><select value={recordType} disabled={exporting || report.isFetching} onChange={event => { setRecordType(event.target.value as typeof recordType); setOffset(0); setExportError(""); }}><option value="all">All records</option><option value="qualification">Qualifications</option><option value="certification">Certifications</option></select></label>
+      <label><FieldLabel label="Verification status" status="none"/><select value={verificationStatus} disabled={exporting || report.isFetching} onChange={event => { setVerificationStatus(event.target.value as typeof verificationStatus); setOffset(0); setExportError(""); }}><option value="">All statuses</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label>
     </div>
     <div className="staff-operational-report-metrics">
       <article><span>Matching records</span><strong>{page?.total ?? "—"}</strong></article>
@@ -359,10 +360,10 @@ function ExperienceReport({ permissions }: Props) {
     </div>
     {exportError&&<p className="staff-operational-report-error" role="alert">{exportError}</p>}
     <div className="staff-operational-report-filters">
-      <label>Employment type<select value={employmentType} disabled={exporting || report.isFetching} onChange={event=>{setEmploymentType(event.target.value as typeof employmentType);setOffset(0);setExportError("");}}>
+      <label><FieldLabel label="Employment type" status="none"/><select value={employmentType} disabled={exporting || report.isFetching} onChange={event=>{setEmploymentType(event.target.value as typeof employmentType);setOffset(0);setExportError("");}}>
         <option value="">All employment types</option><option value="permanent">Permanent</option><option value="contract">Contract</option><option value="part_time">Part time</option><option value="temporary">Temporary</option><option value="internship">Internship</option><option value="other">Other</option>
       </select></label>
-      <label>Experience status<select value={currentOnly?"current":"all"} disabled={exporting || report.isFetching} onChange={event=>{setCurrentOnly(event.target.value==="current");setOffset(0);setExportError("");}}><option value="all">All history</option><option value="current">Current roles only</option></select></label>
+      <label><FieldLabel label="Experience status" status="none"/><select value={currentOnly?"current":"all"} disabled={exporting || report.isFetching} onChange={event=>{setCurrentOnly(event.target.value==="current");setOffset(0);setExportError("");}}><option value="all">All history</option><option value="current">Current roles only</option></select></label>
     </div>
     <div className="staff-operational-report-metrics">
       <article><span>Matching records</span><strong>{page?.total??"—"}</strong></article>
@@ -401,7 +402,7 @@ export function StaffOperationalReportsWorkspace({ permissions }: Props) {
   return <section className="staff-operational-reports">
     {(canReadAttendance || canReadLeave) && <div className="staff-operational-reports-toolbar">
       <div><h2>Attendance & leave reports</h2><p>Monthly operational records, loaded only when the viewer has the matching read permission.</p></div>
-      <label>Report month<input type="month" value={month} onChange={event => setMonth(event.target.value)} aria-label="Select attendance and leave report month"/></label>
+      <label><FieldLabel label="Report month" status="none"/><input type="month" value={month} onChange={event => setMonth(event.target.value)} aria-label="Select attendance and leave report month"/></label>
     </div>}
     {(canReadAttendance || canReadLeave) && !validMonth && <p className="staff-operational-report-error" role="alert">Select a valid report month to load attendance and leave records.</p>}
     {!canReadAttendance && !canReadLeave && <p className="staff-operational-report-denied" role="status">Attendance and leave reports are hidden because you do not have their read permissions.</p>}
