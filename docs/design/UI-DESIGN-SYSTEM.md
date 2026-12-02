@@ -36,3 +36,8 @@ Appearance mode (Light/Dark/System/Schedule), visual theme style, and accent pal
 **Decision:** Make Contour Flow contour strokes thinner (0.6px) and reduce the distance between contour lines for a more detailed, subtle texture. Expand the independent accent palette to twenty options: remove Forest and add Indigo, Sky Blue, Cyan, Jade, Fuchsia, Plum, Burgundy, Crimson, and Tangerine, while retaining Lime Pop (preview #C7F45B), Bhagwa, Ice Mint (preview #82ECE4), and Coral.
 
 **Rules:** Accent swatches may show bright reference colours, while interactive brand/action tokens use contrast-adjusted tones where needed. Light and Dark variants must preserve readable button text, focus indicators, and selected states. Accent palettes never replace semantic success/warning/error colours or neutral surfaces.
+
+
+## Global tooltip contract
+
+All application tooltips use the shared `GlobalTooltipLayer` portal and `data-tooltip` attributes; native browser `title` tooltips are not used for application UI. Tooltips inherit the active neutral text/surface tokens, use the shared font family, compact 11px typography, 8px radius, subtle border and elevation, and remain above scroll containers through a fixed-position document-level layer. They appear on pointer hover and keyboard focus, dismiss on pointer exit, Escape, scroll or resize, and support a right-side placement for the collapsed tablet navigation rail. Keep descriptive `aria-label` values on icon-only controls; a tooltip is supplementary, not a replacement for accessible naming.
