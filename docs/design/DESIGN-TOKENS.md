@@ -87,17 +87,19 @@ These values are centrally defined by the form tokens. Do not increase standard 
 
 ## Curated professional theme palettes
 
-The theme selector offers exactly eight restrained palettes:
+The theme selector offers exactly eight palettes with intentionally distinct colour families:
 
-| Group | Palette | Navigation treatment |
+| Group | Palette | Navigation and accent treatment |
 |---|---|---|
-| Dark sidebar | Royal Blue | Deep navy sidebar with blue brand accents |
-| Dark sidebar | Ocean Teal | Deep teal sidebar with calm teal accents |
-| Dark sidebar | Slate | Deep slate sidebar with neutral blue-grey accents |
-| Dark sidebar | Forest | Deep forest sidebar with muted green accents |
-| Premium | Cobalt | Light blue-tinted sidebar and restrained blue accents |
-| Premium | Alpine | Light neutral slate sidebar and restrained slate accents |
-| Premium | Evergreen | Light green-tinted sidebar and restrained green accents |
-| Premium | Lagoon | Light teal-tinted sidebar and restrained teal accents |
+| Dark sidebar | Royal Blue | Deep navy sidebar, royal-blue accents |
+| Dark sidebar | Ocean Teal | Deep teal sidebar, teal accents |
+| Dark sidebar | Slate | Deep blue-grey sidebar, slate accents |
+| Dark sidebar | Forest | Deep forest sidebar, restrained green accents |
+| Premium light sidebar | Amethyst | Soft lavender sidebar, visible purple accents |
+| Premium light sidebar | Mauve | Warm mauve sidebar, muted plum accents |
+| Premium light sidebar | Champagne Gold | Warm ivory sidebar, rich gold-brown accents |
+| Premium light sidebar | Soft Rose | Pale rose sidebar, restrained rose accents |
 
-Terracotta, Saffron, Dune, Glacier, Obsidian, Graphite, Ruby, and Copper are retired. The previous Iris, Amethyst, and Blush choices are also retired to keep the selector focused on calm, professional palettes. Existing saved choices are migrated to the closest retained palette on the next persisted-store upgrade. Each palette supports both Light and Dark appearance modes; the four Dark sidebar choices retain their dark navigation treatment in Light mode.
+Terracotta, Saffron, Dune, Glacier, Obsidian, Graphite, Ruby, Copper, Cobalt, Alpine, Evergreen, and Lagoon are retired. Older Iris and Blush preferences are migrated as well. The store migration preserves a valid palette for existing users; retired identifiers are not exposed in the selector or CSS palette definitions.
+
+Premium palettes must not look faded or disabled. Blue, teal, slate/grey, and green are reserved for the dark-sidebar group; premium light-sidebar palettes use purple, mauve, gold, and rose. All eight palettes support Light and Dark appearance modes. Dark appearance mode keeps contrast-safe dark surfaces, while semantic status colours retain their universal meanings.
