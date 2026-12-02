@@ -33,7 +33,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-accent", "slate");
   const migratedPreference = await page.evaluate(() => JSON.parse(localStorage.getItem("schooldesk.theme") ?? "{}"));
-  expect(migratedPreference.version).toBe(11);
+  expect(migratedPreference.version).toBe(12);
   expect(migratedPreference.state.accentPalette).toBe("slate");
 
   // Verify the complete Settings surface at compact phone and landscape sizes,
@@ -60,7 +60,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
     });
     expect(layout.pageFits, `Settings should not overflow at ${viewport.width}×${viewport.height}`).toBe(true);
     expect(layout.controlsFit, `Settings controls should fit at ${viewport.width}×${viewport.height}`).toBe(true);
-    expect(layout.optionCounts).toEqual({ modes: 4, styles: 9, palettes: 8 });
+    expect(layout.optionCounts).toEqual({ modes: 4, styles: 9, palettes: 12 });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -72,7 +72,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
 
   const amethyst = page.getByRole("button", { name: "Amethyst" });
   const darkSurface = await page.locator("html").evaluate(element => getComputedStyle(element).getPropertyValue("--color-sidebar-bg").trim());
-  for (const name of ["Royal Blue", "Ocean Teal", "Slate", "Forest", "Amethyst", "Mauve", "Champagne Gold", "Soft Rose"]) {
+  for (const name of ["Royal Blue", "Ocean Teal", "Slate", "Forest", "Amethyst", "Mauve", "Champagne Gold", "Soft Rose", "Lime Pop", "Bhagwa", "Ice Mint", "Coral"]) {
     await page.getByRole("button", { name, exact: true }).click();
     const surface = await page.locator("html").evaluate(element => getComputedStyle(element).getPropertyValue("--color-sidebar-bg").trim());
     expect(surface, "Dark appearance surfaces must be independent of accent palette").toBe(darkSurface);
