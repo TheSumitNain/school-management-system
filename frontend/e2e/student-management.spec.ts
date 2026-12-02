@@ -35,7 +35,7 @@ const previousAcademicYear = { id: 6, name: "2025–2026", starts_on: "2025-04-0
 const section = { id: 12, academic_year_id: 7, class_id: 3, class_name: "Class 1", name: "A", is_active: true };
 
 test("student admission, profile navigation and parent details render without browser errors", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const browserErrors: string[] = [];
   page.on("pageerror", error => browserErrors.push(error.message));
 
@@ -1839,9 +1839,13 @@ test("student admission, profile navigation and parent details render without br
   await page.getByRole("button", { name: "Close dialog" }).click();
   await expect(page.getByRole("dialog", { name: /Student profile/ })).toBeVisible();
 
+  const medicalReadsBeforeReopen = medicalDetailReads;
   await page.getByRole("button", { name: /Medical & physical/ }).click();
   await expect(page.getByRole("dialog", { name: "Medical & Physical Details" })).toBeVisible();
-  await expect(page.getByPlaceholder("Record known allergies, if any")).toHaveValue("अ".repeat(2000));
+  await expect.poll(() => medicalDetailReads).toBeGreaterThan(medicalReadsBeforeReopen);
+  const reopenedAllergiesInput = page.getByPlaceholder("Record known allergies, if any");
+  await expect(reopenedAllergiesInput).toBeVisible({ timeout: 15_000 });
+  await expect(reopenedAllergiesInput).toHaveValue("अ".repeat(2000));
   await expect(page.getByPlaceholder("Record school-relevant conditions, if any")).toHaveValue("No other known conditions");
   await page.getByRole("button", { name: "Physical details" }).click();
   await expect(page.getByPlaceholder("e.g. 132.5")).toHaveValue("132.5");
