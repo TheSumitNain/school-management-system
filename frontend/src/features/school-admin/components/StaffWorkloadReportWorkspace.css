@@ -45,3 +45,7 @@
 @media(max-width:620px){.staff-workload-report-summary{grid-template-columns:1fr}.staff-workload-report-filters{grid-template-columns:1fr}.staff-workload-report-row summary{grid-template-columns:1fr 1fr}.staff-workload-report-person{grid-column:1/-1}.staff-workload-report-busiest{grid-column:auto}.staff-workload-report-daily{overflow-x:auto}.staff-workload-report-daily table{min-width:560px}}
 
 .staff-workload-report-filter-actions{display:flex;justify-content:flex-end;align-items:end}.staff-workload-report-filter-actions button{border:1px solid var(--color-neutral-300);background:var(--color-surface);color:var(--color-text);border-radius:8px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer}.staff-workload-report-filter-actions button:hover{background:var(--color-surface-subtle)}
+
+/* Workload report filters share global form label and control typography. */
+.staff-workload-report-filters > label{gap:var(--form-label-control-gap);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.staff-workload-report-filters input,.staff-workload-report-filters select{min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
