@@ -72,3 +72,14 @@ The following values are central contracts, not page-local styling choices:
 - **Semantic actions:** delete/revoke/permanent removal use `--color-action-danger*`; validation and operation errors use `--color-danger*`. Disabled/inactive stays neutral and is never styled as destructive.
 
 The token checker verifies required foundation and semantic token coverage. New values must be added here and to the checker before component adoption.
+
+### Compact form typography baseline
+
+Use the compact typography already established in the Class / Section / Subject academic forms as the project-wide baseline:
+
+- Field labels: **11px**, semibold (600), line-height 1.4
+- Entered values and control text: **12px**, regular (400), line-height 1.4
+- Helper text: **10px**
+- Validation errors: **11px**
+
+These values are centrally defined by the form tokens. Do not increase standard form typography to 13–14px on individual pages. Headings, table content, badges, and explanatory page copy have their own hierarchy and should not be mistaken for field typography.
