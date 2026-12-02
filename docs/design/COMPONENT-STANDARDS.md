@@ -14,7 +14,7 @@ All modules must use shared implementations or shared style primitives for the s
 - Modal/dialog: shared width, spacing, header/footer, scroll behaviour, close/cancel/save rules, and confirmation pattern.
 - Toast/alert/badge: use semantic colour roles and consistent wording/placement.
 - Labels/help: consistent typography, required/optional indicators, and info affordances.
-- Field labels must use the shared `frontend/src/shared/components/FieldLabel.tsx` component wherever a field has a visible label. It keeps `*` / `(Optional)` inline with the label, provides consistent help affordances, and must not be replaced by page-specific required/optional markup. The required `*` or `(Optional)` indicator must stay on the same line as its field label; it must never be placed on a separate line below the label. Conditional requirements (for example, “Required when used”) also remain inline.
+- Field labels must use the shared `frontend/src/shared/components/FieldLabel.tsx` component wherever a field has a visible label. It keeps `*` / `(Optional)` inline with the label, provides consistent help affordances, and must not be replaced by page-specific required/optional markup. The required `*` or `(Optional)` indicator must stay on the same line as its field label; it must never be placed on a separate line below the label. Conditional requirements (for example, “Required when used”) also remain inline. Use `status="none"` for search/filter/configuration labels that are not form requirements; do not incorrectly mark filters as optional. Use `required`, `conditional`, or the default optional status only for actual data-entry fields.
 
 ## Behaviour
 - Labels must be associated with their controls.
