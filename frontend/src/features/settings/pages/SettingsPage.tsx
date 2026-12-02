@@ -28,6 +28,10 @@ const accentPalettes: { value: ThemeAccentPalette; label: string }[] = [
   { value: "mauve", label: "Mauve" },
   { value: "champagne", label: "Champagne Gold" },
   { value: "rose", label: "Soft Rose" },
+  { value: "lime", label: "Lime Pop" },
+  { value: "bhagwa", label: "Bhagwa" },
+  { value: "mint", label: "Ice Mint" },
+  { value: "coral", label: "Coral" },
 ];
 
 export function SettingsPage() {
