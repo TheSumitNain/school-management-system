@@ -6,6 +6,7 @@ import { notifyToast } from "../../../shared/notifications";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { Select } from "../../../shared/components/Select";
+import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { getStaffSubstitutions } from "../api";
 import type { StaffRecord, StaffSubstitution } from "../api";
 import {
@@ -203,7 +204,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
         {canReadTimetable&&yearQuery.isLoading&&<p className="staff-substitution-muted">Loading the current academic timetable…</p>}
         {canReadTimetable&&yearQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load the current academic year. <button type="button" onClick={()=>void yearQuery.refetch()}>Retry</button></p>}
         {canReadTimetable&&timetableQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load timetable entries. <button type="button" onClick={()=>void timetableQuery.refetch()}>Retry</button></p>}
-        <label>Recurring timetable lesson <span className="required">*</span>
+        <label><FieldLabel label="Recurring timetable lesson" required/>
           <Select value={entryID} onChange={value=>{setEntryID(value);setFieldErrors(current=>({...current,entry:"",substitute:"",date:"",leave:""}));setLeaveRequestID("");setFormError("");}} ariaLabel="Recurring timetable lesson" placeholder="Select class, subject and period" options={entryOptions} invalid={Boolean(fieldErrors.entry)} describedBy={fieldErrors.entry?"substitution-entry-error":undefined}/>
           {fieldErrors.entry&&<small id="substitution-entry-error" className="app-field-error" role="alert">{fieldErrors.entry}</small>}
           {entries.length===0&&!timetableQuery.isLoading&&!timetableQuery.isError&&<small>No recurring timetable entries are configured for the current academic year.</small>}
@@ -213,23 +214,23 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
           <span>{weekdays[selectedEntry.day_of_week-1]} · Period {selectedEntry.period_number} · {selectedEntry.starts_at}–{selectedEntry.ends_at}</span>
           <span>Original teacher: {staff.find(item=>item.principal_id===originalTeacherID)?.full_name||selectedEntry.teacher_username}</span>
         </div>}
-        <label>Cover date <span className="required">*</span>
+        <label><FieldLabel label="Cover date" required/>
           <DatePicker value={coverDate} min={yearQuery.data?.academic_year?.starts_on} max={yearQuery.data?.academic_year?.ends_on} onChange={value=>{setCoverDate(value);setFieldErrors(current=>({...current,date:"",leave:""}));setLeaveRequestID("");setFormError("");}} ariaLabel="Substitution cover date" placeholder="Select cover date" invalid={Boolean(fieldErrors.date)} describedBy={fieldErrors.date?"substitution-date-error":undefined}/>
           {fieldErrors.date&&<small id="substitution-date-error" className="app-field-error" role="alert">{fieldErrors.date}</small>}
           {selectedEntry&&<small>Choose a {weekdays[selectedEntry.day_of_week-1]} within the timetable academic year.</small>}
         </label>
-        <label>Substitute staff member <span className="required">*</span>
+        <label><FieldLabel label="Substitute staff member" required/>
           <Select value={substituteID} onChange={value=>{setSubstituteID(value);setFieldErrors(current=>({...current,substitute:""}));setFormError("");}} ariaLabel="Substitute staff member" placeholder="Select active staff" options={substituteOptions} invalid={Boolean(fieldErrors.substitute)} describedBy={fieldErrors.substitute?"substitution-substitute-error":undefined}/>
           {fieldErrors.substitute&&<small id="substitution-substitute-error" className="app-field-error" role="alert">{fieldErrors.substitute}</small>}
           <small>Must be active staff with an enabled login and an active assignment for this class and subject.</small>
         </label>
-        {canReadLeave&&selectedEntry&&<label>Approved full-day leave reference <small>(optional)</small>
+        {canReadLeave&&selectedEntry&&<label><FieldLabel label="Approved full-day leave reference"/>
           <Select value={leaveRequestID} onChange={value=>{setLeaveRequestID(value);setFieldErrors(current=>({...current,leave:""}));setFormError("");}} ariaLabel="Approved full-day leave reference" options={leaveOptions} invalid={Boolean(fieldErrors.leave)} describedBy={fieldErrors.leave?"substitution-leave-error":undefined}/>
           {fieldErrors.leave&&<small id="substitution-leave-error" className="app-field-error" role="alert">{fieldErrors.leave}</small>}
           {leaveQuery.isLoading&&<small>Checking approved full-day leave requests…</small>}
           {coverDate&&eligibleLeaveRequests.length===0&&!leaveQuery.isLoading&&<small>No matching approved full-day leave request; you can continue without linking one.</small>}
         </label>}
-        <label>Reason <span className="required">*</span>
+        <label><FieldLabel label="Reason" required/>
           <textarea rows={3} maxLength={1000} value={reason} onChange={event=>{setReason(event.target.value);setFieldErrors(current=>({...current,reason:""}));setFormError("");}} placeholder="e.g. Original teacher on approved leave" aria-invalid={Boolean(fieldErrors.reason)} aria-describedby={fieldErrors.reason?"substitution-reason-error":undefined}/>
           {fieldErrors.reason&&<small id="substitution-reason-error" className="app-field-error" role="alert">{fieldErrors.reason}</small>}
         </label>
@@ -242,9 +243,9 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
     {canRead&&<section className="staff-substitution-panel">
       <div className="staff-substitution-list-heading"><h3><CalendarDays size={16}/> Dated coverage records</h3><div className="staff-substitution-filter-actions"><button type="button" className="staff-substitution-refresh" onClick={()=>void substitutionsQuery.refetch()} disabled={substitutionsQuery.isFetching||isExporting}><RefreshCw size={14}/> Refresh</button><button type="button" className="staff-substitution-refresh" onClick={()=>void exportAllSubstitutions()} disabled={!validRange||substitutionsQuery.isLoading||substitutionsQuery.isFetching||isExporting||!substitutionsQuery.data?.pagination?.total}><Download size={14}/>{isExporting?"Exporting…":"Export all CSV"}</button></div></div>
       <div className="staff-substitution-filters">
-        <label>From date <DatePicker value={fromDate} onChange={value=>{setFromDate(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Substitution list from date" placeholder="From date"/></label>
-        <label>To date <DatePicker value={toDate} onChange={value=>{setToDate(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Substitution list to date" placeholder="To date"/></label>
-        <label>Staff member <Select value={filterStaffID} onChange={value=>{setFilterStaffID(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Filter substitutions by staff" options={staffOptions}/></label>
+        <label><FieldLabel label="From date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Substitution list from date" placeholder="From date"/></label>
+        <label><FieldLabel label="To date" status="none"/><DatePicker value={toDate} onChange={value=>{setToDate(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Substitution list to date" placeholder="To date"/></label>
+        <label><FieldLabel label="Staff member" status="none"/><Select value={filterStaffID} onChange={value=>{setFilterStaffID(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Filter substitutions by staff" options={staffOptions}/></label>
       </div>
       {!fromDate||!toDate?<p className="staff-substitution-error" role="alert">Select both a From date and a To date.</p>:!validRange&&<p className="staff-substitution-error" role="alert">To date must be on or after from date.</p>}
       {filtersChanged&&<div className="staff-substitution-filter-actions"><button type="button" className="staff-substitution-refresh" onClick={()=>{setFromDate(range.from);setToDate(range.to);setFilterStaffID("0");setSubstitutionPage(1);}} disabled={isExporting}>Clear filters</button></div>}
