@@ -42,7 +42,7 @@ export const useThemeStore = create<ThemeState>()(
           royal: "royal", ocean: "ocean", slate: "slate", forest: "forest",
           amethyst: "amethyst", mauve: "mauve", champagne: "champagne", rose: "rose",
           cobalt: "royal", alpine: "slate", evergreen: "forest", lagoon: "ocean",
-          iris: "amethyst", amethystLegacy: "amethyst", blush: "rose",
+          iris: "amethyst", blush: "rose",
           terracotta: "champagne", saffron: "champagne", dune: "champagne", copper: "champagne",
           glacier: "royal", ruby: "rose", obsidian: "slate", graphite: "slate",
         };
