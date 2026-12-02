@@ -605,7 +605,10 @@ input[type="radio"] {
   background-image: linear-gradient(115deg, var(--color-brand), var(--color-brand-gradient-end));
   border-color: transparent;
 }
-:root[data-theme-style="gradient"] .welcome {\n  background-image: linear-gradient(115deg, var(--color-brand-soft), color-mix(in srgb, var(--color-brand) 18%, var(--color-surface)));\n}\n:root[data-theme-style="gradient"] .content > .heading {
+:root[data-theme-style="gradient"] .welcome {
+  background-image: linear-gradient(115deg, var(--color-brand-soft), color-mix(in srgb, var(--color-brand) 18%, var(--color-surface)));
+}
+:root[data-theme-style="gradient"] .content > .heading {
   border-image: linear-gradient(90deg, var(--color-brand), transparent) 1;
 }
 :root[data-theme-style="soft-depth"] {
