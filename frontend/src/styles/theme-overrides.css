@@ -653,75 +653,32 @@ input[type="radio"] {
   }
 }
 
-
-/* Audience Experience presets: presentation only, independent from role and other theme controls. */
-:root[data-audience="elder-friendly"] {
-  --font-size-xs: 12px;
-  --font-size-sm: 14px;
-  --font-size-md: 16px;
-  --font-size-lg: 20px;
-  --form-label-font-size: 13px;
-  --form-control-font-size: 14px;
-  --form-helper-font-size: 12px;
-  --form-error-font-size: 13px;
-  --control-height: 48px;
-  --control-height-md: 48px;
-  --button-height-md: 44px;
-  --checkbox-size: 20px;
-  --radio-size: 20px;
+/* Aurora Atmosphere: ambient background lighting with restrained surface effects. */
+:root[data-theme-style="aurora"] .main > .content {
+  background-color: var(--color-workspace);
+  background-image: radial-gradient(ellipse at 8% 4%, color-mix(in srgb, var(--color-brand) 15%, transparent), transparent 34%), radial-gradient(ellipse at 94% 12%, color-mix(in srgb, var(--color-brand-gradient-end) 12%, transparent), transparent 30%);
+  background-attachment: fixed;
 }
-:root[data-audience="elder-friendly"] :where(button, input, select, textarea, [role="button"]) {
-  min-height: max(44px, var(--control-height, 44px));
+:root[data-theme-style="aurora"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card) {
+  border-color: color-mix(in srgb, var(--color-brand) 16%, var(--color-border));
+  box-shadow: 0 12px 34px color-mix(in srgb, var(--color-brand) 7%, transparent);
 }
-:root[data-audience="kids-friendly"] {
-  --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 22px;
-  --audience-decorative-tint: var(--audience-kids-tint);
+/* Paper & Canvas: subtle grid texture and paper-like surfaces. */
+:root[data-theme-style="paper"] { --radius-lg: 10px; --radius-xl: 14px; }
+:root[data-theme-style="paper"] .main > .content {
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--color-border) 16%, transparent) 1px, transparent 1px), linear-gradient(color-mix(in srgb, var(--color-border) 16%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
-:root[data-audience="kids-friendly"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card) {
-  border-radius: 18px;
-  border-color: color-mix(in srgb, var(--audience-kids-border) 24%, var(--color-border));
+:root[data-theme-style="paper"] :where(.appearance-section, .card, .panel, .stat-card, .table-container, .table-wrap, .form-panel) {
+  border-color: color-mix(in srgb, var(--color-border) 82%, var(--color-text-muted));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-text) 5%, transparent);
 }
-:root[data-audience="kids-friendly"] .content > .heading {
-  background-image: radial-gradient(circle at 92% 18%, color-mix(in srgb, var(--audience-kids-highlight) 34%, transparent), transparent 24%);
+/* Soft Neumorphic: restrained raised and inset depth with accessible contrast. */
+:root[data-theme-style="neumorphic"] { --radius-lg: 18px; --radius-xl: 22px; }
+:root[data-theme-style="neumorphic"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card, .form-panel) {
+  border-color: color-mix(in srgb, var(--color-border) 62%, var(--color-surface));
+  box-shadow: 7px 7px 18px color-mix(in srgb, var(--color-text) 8%, transparent), -7px -7px 18px color-mix(in srgb, var(--color-surface) 88%, transparent);
 }
-:root[data-audience="pink-dream"] {
-  --audience-decorative-tint: var(--audience-pink-tint);
-}
-:root[data-audience="pink-dream"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card) {
-  background-image: linear-gradient(135deg, color-mix(in srgb, var(--audience-pink-surface) 24%, var(--color-surface)), var(--color-surface) 72%);
-  border-color: color-mix(in srgb, var(--audience-pink-border) 22%, var(--color-border));
-}
-:root[data-audience="nature-calm"] {
-  --audience-decorative-tint: var(--audience-nature-tint);
-}
-:root[data-audience="nature-calm"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card) {
-  border-color: color-mix(in srgb, var(--audience-nature-border) 22%, var(--color-border));
-}
-:root[data-audience="focus"] {
-  --shadow-sm: none;
-  --shadow-md: none;
-}
-:root[data-audience="focus"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card) {
-  box-shadow: none;
-}
-:root[data-audience="focus"] :where(.content > .heading, .eyebrow, .theme-style-preview) {
-  background-image: none;
-}
-:root[data-audience="focus"] *,
-:root[data-audience="focus"] *::before,
-:root[data-audience="focus"] *::after {
-  scroll-behavior: auto !important;
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  :root[data-audience="kids-friendly"] *,
-  :root[data-audience="kids-friendly"] *::before,
-  :root[data-audience="kids-friendly"] *::after {
-    animation: none !important;
-    transition: none !important;
-  }
+:root[data-theme-style="neumorphic"] :where(input, select, textarea) {
+  box-shadow: inset 2px 2px 5px color-mix(in srgb, var(--color-text) 7%, transparent), inset -2px -2px 5px color-mix(in srgb, var(--color-surface) 88%, transparent);
 }
