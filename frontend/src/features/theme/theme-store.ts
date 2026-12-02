@@ -2,28 +2,24 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 export type ThemePreference = "light" | "dark" | "system" | "schedule";
-export type ThemeStyle = "glass" | "gradient" | "minimal" | "soft-depth" | "executive" | "midnight-glow";
+export type ThemeStyle = "glass" | "gradient" | "minimal" | "soft-depth" | "executive" | "midnight-glow" | "aurora" | "paper" | "neumorphic";
 export type ThemeAccentPalette = "royal" | "ocean" | "slate" | "forest" | "amethyst" | "mauve" | "champagne" | "rose";
-export type AudienceExperience = "standard" | "elder-friendly" | "kids-friendly" | "pink-dream" | "nature-calm" | "focus";
 
 type ThemeState = {
   preference: ThemePreference;
   themeStyle: ThemeStyle;
   accentPalette: ThemeAccentPalette;
-  audienceExperience: AudienceExperience;
   darkStart: string;
   lightStart: string;
   setPreference: (preference: ThemePreference) => void;
   setThemeStyle: (themeStyle: ThemeStyle) => void;
   setAccentPalette: (accentPalette: ThemeAccentPalette) => void;
-  setAudienceExperience: (audienceExperience: AudienceExperience) => void;
   setSchedule: (darkStart: string, lightStart: string) => void;
 };
 
 const validPreferences: ThemePreference[] = ["light", "dark", "system", "schedule"];
-const validStyles: ThemeStyle[] = ["glass", "gradient", "minimal", "soft-depth", "executive", "midnight-glow"];
+const validStyles: ThemeStyle[] = ["glass", "gradient", "minimal", "soft-depth", "executive", "midnight-glow", "aurora", "paper", "neumorphic"];
 const validPalettes: ThemeAccentPalette[] = ["royal", "ocean", "slate", "forest", "amethyst", "mauve", "champagne", "rose"];
-const validAudienceExperiences: AudienceExperience[] = ["standard", "elder-friendly", "kids-friendly", "pink-dream", "nature-calm", "focus"];
 const legacyPaletteMap: Record<string, ThemeAccentPalette> = {
   royal: "royal", ocean: "ocean", slate: "slate", forest: "forest",
   amethyst: "amethyst", mauve: "mauve", champagne: "champagne", rose: "rose",
@@ -39,13 +35,11 @@ export const useThemeStore = create<ThemeState>()(
       preference: "system",
       themeStyle: "minimal",
       accentPalette: "royal",
-      audienceExperience: "standard",
       darkStart: "19:00",
       lightStart: "06:00",
       setPreference: (preference) => set({ preference }),
       setThemeStyle: (themeStyle) => set({ themeStyle }),
       setAccentPalette: (accentPalette) => set({ accentPalette }),
-      setAudienceExperience: (audienceExperience) => set({ audienceExperience }),
       setSchedule: (darkStart, lightStart) => set({ darkStart, lightStart }),
     }),
     {
@@ -55,14 +49,13 @@ export const useThemeStore = create<ThemeState>()(
         preference: state.preference,
         themeStyle: state.themeStyle,
         accentPalette: state.accentPalette,
-        audienceExperience: state.audienceExperience,
         darkStart: state.darkStart,
         lightStart: state.lightStart,
       }),
-      version: 9,
+      version: 10,
       migrate: (persistedState) => {
         const state = persistedState as {
-          preference?: string; themeStyle?: string; accentPalette?: string; audienceExperience?: string; palette?: string;
+          preference?: string; themeStyle?: string; accentPalette?: string; palette?: string;
           darkStart?: string; lightStart?: string;
         };
         const migratedPalette = legacyPaletteMap[state.accentPalette ?? state.palette ?? ""] ?? "royal";
@@ -71,7 +64,6 @@ export const useThemeStore = create<ThemeState>()(
           preference: validPreferences.includes(state.preference as ThemePreference) ? state.preference as ThemePreference : "system",
           themeStyle: validStyles.includes(state.themeStyle as ThemeStyle) ? state.themeStyle as ThemeStyle : "minimal",
           accentPalette: validPalettes.includes(migratedPalette) ? migratedPalette : "royal",
-          audienceExperience: validAudienceExperiences.includes(state.audienceExperience as AudienceExperience) ? state.audienceExperience as AudienceExperience : "standard",
           darkStart: /^([01]\d|2[0-3]):[0-5]\d$/.test(state.darkStart ?? "") ? state.darkStart! : "19:00",
           lightStart: /^([01]\d|2[0-3]):[0-5]\d$/.test(state.lightStart ?? "") ? state.lightStart! : "06:00",
         };
