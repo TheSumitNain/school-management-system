@@ -580,6 +580,11 @@ input[type="radio"] {
 .page-skeleton:not(.students-skeleton) .page-skeleton-table-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
 
 /* Theme styles change the visual language while appearance and accent remain independent. */
+:root[data-theme-style="minimal"] {
+  --radius-md: 9px; --radius-lg: 12px; --radius-xl: 16px;
+  --shadow-sm: 0 1px 3px color-mix(in srgb, var(--color-text) 6%, transparent);
+  --shadow-md: 0 8px 22px color-mix(in srgb, var(--color-text) 8%, transparent);
+}
 :root[data-theme-style="glass"] {
   --radius-md: 13px; --radius-lg: 17px; --radius-xl: 21px;
   --shadow-sm: 0 5px 18px color-mix(in srgb, var(--color-text) 7%, transparent);
