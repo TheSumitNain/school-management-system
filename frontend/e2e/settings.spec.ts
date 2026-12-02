@@ -66,7 +66,7 @@ test("appearance mode, palette and automatic schedule save safely on this device
 
   // Every documented palette must be selectable, with exactly one active
   // selection; restore Evergreen for the persistence assertion below.
-  await page.getByRole("button", { name: /^Light\\b/ }).click();
+  await page.getByRole("button", { name: /^Light\b/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const darkSidebarNames = ["Royal Blue", "Ocean Teal", "Slate", "Forest"];
   const premiumNames = ["Cobalt", "Alpine", "Evergreen", "Lagoon"];
@@ -80,7 +80,7 @@ test("appearance mode, palette and automatic schedule save safely on this device
     const sidebarColor = await page.locator("html").evaluate(element =>
       getComputedStyle(element).getPropertyValue("--color-sidebar-bg").trim(),
     );
-    const [red, green, blue] = sidebarColor.match(/[\\d.]+/g)?.slice(0, 3).map(Number) ?? [];
+    const [red, green, blue] = sidebarColor.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [];
     const brightness = (red + green + blue) / 3;
     if (darkSidebarNames.includes(name)) {
       expect(brightness, `${name} should keep a dark sidebar in Light mode`).toBeLessThan(120);
