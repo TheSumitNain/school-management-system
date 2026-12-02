@@ -60,7 +60,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
     });
     expect(layout.pageFits, `Settings should not overflow at ${viewport.width}×${viewport.height}`).toBe(true);
     expect(layout.controlsFit, `Settings controls should fit at ${viewport.width}×${viewport.height}`).toBe(true);
-    expect(layout.optionCounts).toEqual({ modes: 4, styles: 9, palettes: 12 });
+    expect(layout.optionCounts).toEqual({ modes: 4, styles: 9, palettes: 20 });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -72,7 +72,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
 
   const amethyst = page.getByRole("button", { name: "Amethyst" });
   const darkSurface = await page.locator("html").evaluate(element => getComputedStyle(element).getPropertyValue("--color-sidebar-bg").trim());
-  for (const name of ["Royal Blue", "Ocean Teal", "Slate", "Forest", "Amethyst", "Mauve", "Champagne Gold", "Soft Rose", "Lime Pop", "Bhagwa", "Ice Mint", "Coral"]) {
+  for (const name of ["Royal Blue", "Ocean Teal", "Slate", "Amethyst", "Mauve", "Champagne Gold", "Soft Rose", "Lime Pop", "Bhagwa", "Ice Mint", "Coral", "Indigo"]) {
     await page.getByRole("button", { name, exact: true }).click();
     const surface = await page.locator("html").evaluate(element => getComputedStyle(element).getPropertyValue("--color-sidebar-bg").trim());
     expect(surface, "Dark appearance surfaces must be independent of accent palette").toBe(darkSurface);
@@ -114,13 +114,13 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
   // Every accent palette must be selectable without changing neutral surfaces.
   await page.getByRole("button", { name: /^Light\b/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  const paletteNames = ["Royal Blue", "Ocean Teal", "Slate", "Forest", "Amethyst", "Mauve", "Champagne Gold", "Soft Rose"];
+  const paletteNames = ["Royal Blue", "Ocean Teal", "Slate", "Amethyst", "Mauve", "Champagne Gold", "Soft Rose", "Lime Pop", "Bhagwa", "Ice Mint", "Coral", "Indigo", "Sky Blue", "Cyan", "Jade", "Fuchsia", "Plum", "Burgundy", "Crimson", "Tangerine"];
   const paletteSwatches = await page.locator("html").evaluate(element => {
     const style = getComputedStyle(element);
-    return ["royal", "ocean", "slate", "forest", "amethyst", "mauve", "champagne", "rose"]
+    return ["royal", "ocean", "slate", "amethyst", "mauve", "champagne", "rose", "lime", "bhagwa", "mint", "coral", "indigo", "sky", "cyan", "jade", "fuchsia", "plum", "burgundy", "crimson", "tangerine"]
       .map(name => style.getPropertyValue(`--palette-preview-${name}`).trim());
   });
-  expect(new Set(paletteSwatches).size, "Every selectable palette must have a distinct swatch colour").toBe(8);
+  expect(new Set(paletteSwatches).size, "Every selectable palette must have a distinct swatch colour").toBe(20);
   await expect(page.locator(".palette-option")).toHaveCount(paletteNames.length);
   for (const name of paletteNames) {
     const option = page.getByRole("button", { name, exact: true });
