@@ -30,18 +30,29 @@
 Applied the universal form typography and control scale to Student, Staff, Academic, Attendance, Role, Teacher Assignment, Timetable, Platform Admin, and Staff workspace form/filter styles. Shared date-picker and select triggers now consume the same control typography tokens. The design-token checker requires the shared label/control tokens in the migrated style files so future edits cannot silently remove the contract. This is an incremental adoption milestone, not a claim that every legacy or future form has already been visually verified.
 
 
-## 2026-12-02 — Curated professional theme palette catalogue
+## 2026-12-02 — Distinct premium theme palette families
 
-**Decision:** Retire the high-saturation/warm/duplicative palette options and keep eight professional palettes only.
+**Decision:** Keep exactly eight palettes, grouped by navigation treatment and separated by clearly different colour families.
 
-**Dark sidebar palettes (also dark while the workspace is Light):** Royal Blue, Ocean Teal, Slate, and Forest.
+**Dark sidebar (also dark in Light appearance mode):**
+- Royal Blue — deep navy navigation and clear royal-blue actions.
+- Ocean Teal — deep teal navigation and calm teal actions.
+- Slate — deep blue-grey navigation and neutral slate actions.
+- Forest — deep forest navigation and restrained green actions.
 
-**Premium light-sidebar palettes:** Cobalt, Alpine, Evergreen, and Lagoon.
+**Premium light sidebar:**
+- Amethyst — visible purple brand accents with a soft lavender sidebar.
+- Mauve — muted plum/rose-violet accents with a warm mauve sidebar.
+- Champagne Gold — rich, readable gold-brown actions with a warm ivory sidebar.
+- Soft Rose — restrained rose accents with a pale rose sidebar.
 
 **Rules:**
-- Keep page surfaces, cards, forms, and tables neutral; brand colour is limited to accents and selected states.
-- The four dark-sidebar palettes use a deep but visibly coloured navy, teal, slate, or forest surface—not pure black.
-- Premium palettes use restrained, pale sidebar tints rather than full-page colour washes.
+- Do not repeat blue, green, grey, or teal as premium light-sidebar options; those colour families are already represented by the dark-sidebar group.
+- Premium palettes must have a clearly visible brand accent. Never use low-contrast, washed-out, or disabled-looking colours for normal navigation or primary actions.
+- Keep workspace, cards, forms, and tables neutral; brand colour is limited to accents and subtle selected states.
+- Dark sidebars must be deep and visibly coloured, not pure black.
 - Every palette supports Light and Dark appearance modes.
 - Semantic success, warning, error, information, active, inactive, pending, disabled, and destructive colours remain independent of all palettes.
-- Migrate saved selections from retired palettes to a close retained palette; never leave a user with an invalid theme value.
+- Saved preferences for retired palettes are migrated to the nearest retained palette.
+
+**Retired:** Terracotta, Saffron, Dune, Glacier, Obsidian, Graphite, Ruby, Copper, Cobalt, Alpine, Evergreen, and Lagoon. The older Iris and Blush names are also migrated rather than exposed as selectable options.
