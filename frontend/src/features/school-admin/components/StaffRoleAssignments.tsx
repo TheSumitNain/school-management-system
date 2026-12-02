@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Shield, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { Select } from "../../../shared/components/Select";
+import { FieldLabel } from "../../../shared/components/FieldLabel";
 import {
   assignStaffRole, getSchoolRoles, getStaffRoleAssignments, revokeStaffRole,
   type StaffRecord,
@@ -111,7 +112,7 @@ export function StaffRoleAssignments({ staff, canAssign }: Props) {
           </li>)}</ul> : <p className="staff-role-message">No additional roles assigned.</p>}
           {protectedSchoolAdmin && <p className="staff-role-message">Protected School Admin account: role changes are disabled.</p>}
           {canAssign && !protectedSchoolAdmin && <form className="staff-role-assign" onSubmit={submitAssign}>
-            <label>Assign a role</label>
+            <label><FieldLabel label="Assign a role" required/></label>
             <div><Select ariaLabel={`Role to assign to ${staff.username}`} invalid={Boolean(roleError)} describedBy={roleError?`role-select-error-${staff.principal_id}`:undefined} value={roleID} onChange={value=>{setRoleID(value);setRoleError("");}} disabled={busy||availableRoles.length===0} placeholder="Choose an available role" options={availableRoles.map(role=>({value:String(role.id),label:role.name+(role.is_system?" (system)":" (custom)")}))}/>{roleError&&<small className="app-field-error" id={`role-select-error-${staff.principal_id}`} role="alert">{roleError}</small>}<button className="primary" type="submit" disabled={busy||availableRoles.length===0}><Check size={15}/>{assign.isPending?"Assigning…":"Assign"}</button></div>
             {teacherRoleAvailable && <small>Teacher role is available only for an account with an active login and an active Teaching employee profile.</small>}
             {availableRoles.length === 0 && <small>There are no other assignable roles available.</small>}
