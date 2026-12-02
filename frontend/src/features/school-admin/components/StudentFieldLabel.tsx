@@ -17,7 +17,7 @@ export function StudentFieldLabel({ label, required = false, conditional = false
   const hoverOpenedRef = useRef(false);
   const [hintOpen, setHintOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
-  const status = required ? "Required" : conditional ? "Required when used" : "Optional";
+  const status = required ? "*" : conditional ? "Required when used" : "(Optional)";
 
   useEffect(() => {
     if (!hintOpen) return;
@@ -44,7 +44,7 @@ export function StudentFieldLabel({ label, required = false, conditional = false
   return (
     <span className="student-field-label">
       <span className="student-field-label__name">{label}</span>
-      <span className={"student-field-label__status" + (required || conditional ? " is-required" : "")}>{status}</span>
+      <span className={"student-field-label__status" + (required || conditional ? " is-required" : "")} aria-label={required ? "Required" : conditional ? "Required when used" : "Optional"} title={required ? "Required" : conditional ? "Required when used" : "Optional"}>{status}</span>
       {hint && (
         <span className="student-field-hint">
           <button
