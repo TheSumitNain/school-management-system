@@ -55,3 +55,7 @@
   .staff-id-card dl{padding-top:5mm!important}
   .staff-id-card footer{padding-top:2mm!important}
 }
+
+/* ID-card filters share global form label and control typography. */
+.staff-id-controls > label{gap:var(--form-label-control-gap);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.staff-id-controls select,.staff-id-controls input:not([type="checkbox"]):not([type="radio"]){min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
