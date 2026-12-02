@@ -83,6 +83,6 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 
 **Decision:** Remove the separate Audience Experience setting and its presets. Keep visual customisation focused on three independent controls: Appearance mode, Theme style, and Accent palette.
 
-**Theme style catalogue:** Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, Midnight Glow, Aurora Atmosphere, Paper & Canvas, and Soft Neumorphic.
+**Theme style catalogue:** Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, Midnight Glow, Aurora Atmosphere, Contour Flow, and Soft Neumorphic.
 
-**Rules:** Theme styles may change background treatments, translucency, blur, gradients, texture, elevation, and glow. They must not change data, permissions, workflows, semantic status colours, standard form typography, or control geometry. Transparency must have a reduced-transparency fallback. Dense data surfaces must remain readable in every style. Existing theme preferences are migrated to persistence version 10 without changing appearance, accent, or schedule selections.
+**Rules:** Theme styles may change background treatments, translucency, blur, gradients, texture, elevation, and glow. They must not change data, permissions, workflows, semantic status colours, standard form typography, or control geometry. Transparency must have a reduced-transparency fallback. Dense data surfaces must remain readable in every style. Existing theme preferences are migrated to persistence version 12 without changing appearance, accent, or schedule selections. Legacy Paper & Canvas and School Doodles selections migrate to Contour Flow.
