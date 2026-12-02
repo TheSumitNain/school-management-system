@@ -645,3 +645,38 @@
 .app-select-popup:has(.app-select-options[aria-label="Employment status"]),.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]){font-size:11px;font-weight:600}
 .app-select-popup:has(.app-select-options[aria-label="Employment status"]) .app-select-option,.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]) .app-select-option{font:inherit;font-size:inherit;font-weight:inherit}
 .app-select-popup:has(.app-select-options[aria-label="Employment status"]) .app-select-option[aria-selected="true"],.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]) .app-select-option[aria-selected="true"]{font-weight:600}
+
+/* Staff profile, record and rejection forms use the shared form typography contract. */
+.staff-action-panel form > label,
+.staff-record-form > label,
+.staff-record-rejection-form > label,
+.staff-management-page .staff-directory-filters label,
+.staff-attendance-toolbar label > span,
+.staff-attendance-bulk label > span {
+  gap: var(--form-label-control-gap);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--form-label-font-size);
+  font-weight: var(--form-label-font-weight);
+  line-height: var(--form-label-line-height);
+}
+.staff-action-panel input:not([type="checkbox"]):not([type="radio"]),
+.staff-action-panel select,
+.staff-action-panel textarea,
+.staff-record-form input:not([type="checkbox"]):not([type="radio"]),
+.staff-record-form select,
+.staff-record-form textarea,
+.staff-record-rejection-form textarea {
+  box-sizing: border-box;
+  min-height: var(--control-height-md);
+  font-family: var(--font-family);
+  font-size: var(--form-control-font-size);
+  font-weight: var(--form-control-font-weight);
+  line-height: var(--form-control-line-height);
+}
+.staff-action-panel label small,
+.staff-record-form label small,
+.staff-record-rejection-form label small {
+  font-size: var(--form-helper-font-size);
+  line-height: 1.5;
+}
