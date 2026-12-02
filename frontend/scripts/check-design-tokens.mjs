@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const sourceRoot = fileURLToPath(new URL("../src/", import.meta.url));
 const tokenSource = readFileSync(join(sourceRoot, "styles/tokens.css"), "utf8");
 const violations = [];
-const tokenSource = readFileSync(join(sourceRoot, "styles/tokens.css"), "utf8");
+
 const requiredSemanticTokens = [
   "--color-info", "--color-info-soft", "--color-info-border",
   "--color-success", "--color-success-soft", "--color-success-border",
