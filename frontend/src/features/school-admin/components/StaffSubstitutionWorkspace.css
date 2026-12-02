@@ -40,3 +40,8 @@
 .staff-substitution-footnote{display:flex;align-items:flex-start;gap:6px;margin:12px 0 0;color:var(--color-text-muted);font-size:10px;line-height:1.5}
 @media(max-width:760px){.staff-substitution-filters{grid-template-columns:1fr 1fr}.staff-substitution-filters label:last-child{grid-column:1/-1}}
 @media(max-width:520px){.staff-substitution-filters{grid-template-columns:1fr}.staff-substitution-filters label:last-child{grid-column:auto}.staff-substitution-record{display:grid}.staff-substitution-cancel{justify-self:start}.staff-substitution-create-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Staff substitution forms share global label, control and helper typography. */
+.staff-substitution-panel form > label{gap:var(--form-label-control-gap);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.staff-substitution-panel input:not([type="checkbox"]):not([type="radio"]),.staff-substitution-panel select,.staff-substitution-panel textarea{box-sizing:border-box;min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
+.staff-substitution-panel label small{font-size:var(--form-helper-font-size);line-height:1.5}
