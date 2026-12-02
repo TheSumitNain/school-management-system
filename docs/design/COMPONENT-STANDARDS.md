@@ -47,3 +47,7 @@ Every page must use the same foundation tokens for:
 - focus, hover, active, disabled, loading, invalid, read-only, and destructive states.
 
 Do not introduce one-off pixel values for common components. A justified exception must be documented in the UI decision log and must not create inconsistent behaviour for the same control on another page.
+
+### Form consistency adoption status
+
+The shared form contract is now applied to the common field components and the current Student, Staff, Academic, Attendance, Role, Teacher Assignment, Timetable, Platform Admin, and Staff workspace form/filter styles. Custom date-picker and select triggers also consume the shared control typography tokens. The design-token checker now guards these migrated styles against dropping the shared label/control typography tokens. This is an incremental migration: any newly added form or legacy form discovered outside this coverage must adopt the same tokens before its page is considered complete.
