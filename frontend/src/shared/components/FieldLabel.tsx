@@ -7,17 +7,19 @@ type Props = {
   label: string;
   required?: boolean;
   conditional?: boolean;
+  status?: "required" | "optional" | "conditional" | "none";
   hint?: string;
 };
 
-export function FieldLabel({ label, required = false, conditional = false, hint }: Props) {
+export function FieldLabel({ label, required = false, conditional = false, status, hint }: Props) {
   const hintID = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const pointerInteractionRef = useRef(false);
   const hoverOpenedRef = useRef(false);
   const [hintOpen, setHintOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
-  const status = required ? "*" : conditional ? "Required when used" : "(Optional)";
+  const resolvedStatus = status ?? (required ? "required" : conditional ? "conditional" : "optional");
+  const statusText = resolvedStatus === "required" ? "*" : resolvedStatus === "conditional" ? "Required when used" : "(Optional)";
 
   useEffect(() => {
     if (!hintOpen) return;
@@ -44,7 +46,7 @@ export function FieldLabel({ label, required = false, conditional = false, hint 
   return (
     <span className="app-field-label">
       <span className="app-field-label__name">{label}</span>
-      <span className={"app-field-label__status" + (required || conditional ? " is-required" : "")} aria-label={required ? "Required" : conditional ? "Required when used" : "Optional"} title={required ? "Required" : conditional ? "Required when used" : "Optional"}>{status}</span>
+      {resolvedStatus !== "none" && <span className={"app-field-label__status" + (resolvedStatus === "required" || resolvedStatus === "conditional" ? " is-required" : "")} aria-label={resolvedStatus === "required" ? "Required" : resolvedStatus === "conditional" ? "Required when used" : "Optional"} title={resolvedStatus === "required" ? "Required" : resolvedStatus === "conditional" ? "Required when used" : "Optional"}>{statusText}</span>}
       {hint && (
         <span className="app-field-hint">
           <button
