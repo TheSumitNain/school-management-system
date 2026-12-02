@@ -85,10 +85,9 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
     await expect(page.locator("html")).toHaveAttribute("data-theme-style", value);
   }
   await page.getByRole("button", { name: /Minimal Professional/ }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Brand palette updated." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Theme style updated." })).toBeVisible();
 
-  // Every documented palette must be selectable, with exactly one active
-  // selection; restore Evergreen for the persistence assertion below.
+  // Every accent palette must be selectable without changing neutral surfaces.
   await page.getByRole("button", { name: /^Light\b/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const paletteNames = ["Royal Blue", "Ocean Teal", "Slate", "Forest", "Amethyst", "Mauve", "Champagne Gold", "Soft Rose"];
