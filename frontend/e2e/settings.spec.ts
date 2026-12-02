@@ -104,7 +104,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
     if (value === "school-doodles") {
       const wallpaper = await page.locator(".main > .content").evaluate(element => {
         const style = getComputedStyle(element, "::before");
-        return { mask: style.maskImage || style.webkitMaskImage, opacity: Number(style.opacity) };
+        return { image: style.backgroundImage, size: style.backgroundSize, opacity: Number(style.opacity) };
       });
       expect(wallpaper.mask).toContain("data:image/svg+xml");
       expect(wallpaper.opacity).toBeGreaterThan(0);
