@@ -86,3 +86,10 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 **Theme style catalogue:** Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, Midnight Glow, Aurora Atmosphere, Contour Flow, and Soft Neumorphic.
 
 **Rules:** Theme styles may change background treatments, translucency, blur, gradients, texture, elevation, and glow. They must not change data, permissions, workflows, semantic status colours, standard form typography, or control geometry. Transparency must have a reduced-transparency fallback. Dense data surfaces must remain readable in every style. Existing theme preferences are migrated to persistence version 12 without changing appearance, accent, or schedule selections. Legacy Paper & Canvas and School Doodles selections migrate to Contour Flow.
+
+
+## 2026-12-02 — Contour Flow refinement and four additional accents
+
+**Decision:** Thin Contour Flow strokes to 0.6px and tighten contour spacing. Add four distinct accent options: Lime Pop (#C7F45B), Bhagwa, Ice Mint (#82ECE4), and Coral, bringing the catalogue to twelve.
+
+**Accessibility:** Bright swatch colours remain true to their preview values; action colours are contrast-adjusted for readable text in Light and Dark modes. Semantic status colours and neutral surfaces remain independent.
