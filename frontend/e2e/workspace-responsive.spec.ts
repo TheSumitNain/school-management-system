@@ -170,7 +170,8 @@ test("school workspace pages stay within narrow, tablet, and desktop viewports",
       if (item.path === "/settings") {
         await expect(page.getByRole("heading", { name: "Appearance mode" })).toBeVisible();
         await expect(page.locator(".appearance-option")).toHaveCount(4);
-        await expect(page.locator(".palette-option")).toHaveCount(15);
+        await expect(page.locator(".palette-option")).toHaveCount(8);
+        await expect(page.locator(".theme-style-option")).toHaveCount(6);
         if (width === 320) {
           await page.getByRole("button", { name: /Automatic schedule/ }).click();
           const darkStart = page.getByLabel("Turn Dark Mode on");
@@ -213,7 +214,8 @@ test("school workspace pages stay within narrow, tablet, and desktop viewports",
     }
     if (item.path === "/settings") {
       await expect(page.locator(".appearance-option")).toHaveCount(4);
-      await expect(page.locator(".palette-option")).toHaveCount(15);
+      await expect(page.locator(".palette-option")).toHaveCount(8);
+        await expect(page.locator(".theme-style-option")).toHaveCount(6);
       const controlsFit = await page.locator(".appearance-option, .palette-option").evaluateAll(elements =>
         elements.every(element => {
           const rect = element.getBoundingClientRect();
