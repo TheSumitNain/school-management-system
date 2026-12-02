@@ -55,10 +55,11 @@ export const useThemeStore = create<ThemeState>()(
       version: 10,
       migrate: (persistedState) => {
         const state = persistedState as {
-          preference?: string; themeStyle?: string; accentPalette?: string; palette?: string;
+          preference?: string; themeStyle?: string; accentPalette?: string; audienceExperience?: string; palette?: string;
           darkStart?: string; lightStart?: string;
         };
         const migratedPalette = legacyPaletteMap[state.accentPalette ?? state.palette ?? ""] ?? "royal";
+        delete state.audienceExperience;
         return {
           ...state,
           preference: validPreferences.includes(state.preference as ThemePreference) ? state.preference as ThemePreference : "system",
