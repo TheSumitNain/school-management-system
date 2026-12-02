@@ -668,13 +668,13 @@ input[type="radio"] {
   background-color: var(--color-workspace);
   background-image:
     repeating-radial-gradient(ellipse 230px 150px at 12% 8%,
-      transparent 0 26px,
-      color-mix(in srgb, var(--color-brand) 5%, transparent) 27px 28px,
-      transparent 29px 43px),
+      transparent 0 19px,
+      color-mix(in srgb, var(--color-brand) 4.5%, transparent) 19.6px 20.2px,
+      transparent 20.8px 30px),
     repeating-radial-gradient(ellipse 260px 190px at 92% 88%,
-      transparent 0 32px,
-      color-mix(in srgb, var(--color-brand-gradient-end) 4%, transparent) 33px 34px,
-      transparent 35px 52px),
+      transparent 0 23px,
+      color-mix(in srgb, var(--color-brand-gradient-end) 3.8%, transparent) 23.6px 24.2px,
+      transparent 24.8px 36px),
     radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--color-brand) 5%, transparent), transparent 58%);
   background-attachment: fixed;
 }
