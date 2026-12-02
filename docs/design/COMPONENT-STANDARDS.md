@@ -13,11 +13,11 @@ All modules must use shared implementations or shared style primitives for the s
 - Tabs/navigation: shared active indicator, keyboard behaviour, wrapping/scrolling rules, and selected state.
 - Modal/dialog: shared width, spacing, header/footer, scroll behaviour, close/cancel/save rules, and confirmation pattern.
 - Toast/alert/badge: use semantic colour roles and consistent wording/placement.
-- Labels/help: consistent typography, required/optional indicators, and info affordances.
+- Labels/help: consistent typography, required/optional indicators, and info affordances. The required `*` or `(Optional)` indicator must stay on the same line as its field label; it must never be placed on a separate line below the label. Conditional requirements (for example, “Required when used”) also remain inline.
 
 ## Behaviour
 - Labels must be associated with their controls.
-- Required and optional fields must be clearly identified.
+- Required and optional fields must be clearly identified on the same line as the label: required uses `*`; optional uses `(Optional)`. The indicator must not drop to a second line at narrow widths. Conditional requirements remain inline as descriptive text.
 - Validation is inline and near the affected field; do not rely on browser-native validation bubbles.
 - No-change forms must not call the API and should communicate that there is nothing to save.
 - Save success, failure, destructive confirmation, loading, empty, and permission-denied states must be consistent.
