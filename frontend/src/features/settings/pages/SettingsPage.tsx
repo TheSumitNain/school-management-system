@@ -1,6 +1,6 @@
 import { Clock3, Monitor, Moon, Sun } from "lucide-react";
 import { notifyToast } from "../../../shared/notifications";
-import { useThemeStore, type ThemeAccentPalette, type ThemePreference, type ThemeStyle, type AudienceExperience } from "../../theme/theme-store";
+import { useThemeStore, type ThemeAccentPalette, type ThemePreference, type ThemeStyle } from "../../theme/theme-store";
 
 const modes: { value: ThemePreference; label: string; description: string; icon: typeof Sun }[] = [
   { value: "light", label: "Light", description: "A bright, clear workspace.", icon: Sun },
@@ -15,14 +15,9 @@ const themeStyles: { value: ThemeStyle; label: string; description: string }[] =
   { value: "soft-depth", label: "Soft Depth", description: "Gentle elevation, layered cards and soft shadows." },
   { value: "executive", label: "Elegant Executive", description: "Warm, refined surfaces with premium understated details." },
   { value: "midnight-glow", label: "Midnight Glow", description: "Subtle ambient glow and luminous interactive accents." },
-];
-const audienceExperiences: { value: AudienceExperience; label: string; description: string }[] = [
-  { value: "standard", label: "Standard", description: "The balanced professional experience." },
-  { value: "elder-friendly", label: "Elder Friendly", description: "Larger readable text, clearer controls and less visual clutter." },
-  { value: "kids-friendly", label: "Kids Friendly", description: "Playful rounded cards and cheerful decorative details." },
-  { value: "pink-dream", label: "Pink Dream", description: "Soft pink and lavender decorative surfaces, available to everyone." },
-  { value: "nature-calm", label: "Nature Calm", description: "Gentle natural tones and calm visual details." },
-  { value: "focus", label: "Focus Mode", description: "A quieter interface with reduced decorative motion." },
+  { value: "aurora", label: "Aurora Atmosphere", description: "Layered aurora-like background light with calm colour movement." },
+  { value: "paper", label: "Paper & Canvas", description: "Warm paper-like surfaces with a subtle layered canvas texture." },
+  { value: "neumorphic", label: "Soft Neumorphic", description: "Soft inset and raised surfaces with gentle tactile depth." },
 ];
 const accentPalettes: { value: ThemeAccentPalette; label: string }[] = [
   { value: "royal", label: "Royal Blue" },
@@ -42,8 +37,6 @@ export function SettingsPage() {
   const setThemeStyle = useThemeStore((state) => state.setThemeStyle);
   const accentPalette = useThemeStore((state) => state.accentPalette);
   const setAccentPalette = useThemeStore((state) => state.setAccentPalette);
-  const audienceExperience = useThemeStore((state) => state.audienceExperience);
-  const setAudienceExperience = useThemeStore((state) => state.setAudienceExperience);
   const darkStart = useThemeStore((state) => state.darkStart);
   const lightStart = useThemeStore((state) => state.lightStart);
   const setSchedule = useThemeStore((state) => state.setSchedule);
@@ -59,12 +52,6 @@ export function SettingsPage() {
     if (themeStyle === value) return;
     setThemeStyle(value);
     notifyToast("success", "Theme style updated.");
-  }
-
-  function changeAudienceExperience(value: AudienceExperience) {
-    if (audienceExperience === value) return;
-    setAudienceExperience(value);
-    notifyToast("success", "Audience experience updated.");
   }
 
   function changeAccentPalette(value: ThemeAccentPalette) {
@@ -130,18 +117,6 @@ export function SettingsPage() {
           {themeStyles.map(({ value, label, description }) => (
             <button key={value} type="button" className={`theme-style-option theme-style-preview-${value}`} aria-pressed={themeStyle === value} onClick={() => changeThemeStyle(value)}>
               <span className="theme-style-preview" aria-hidden="true"><span /><span /><span /></span>
-              <strong>{label}</strong>
-              <small>{description}</small>
-            </button>
-          ))}
-        </div>
-      </section>
-      <section className="appearance-section" aria-labelledby="audience-experience-title">
-        <h2 id="audience-experience-title">Audience experience</h2>
-        <p>Choose a comfortable presentation style for yourself. Every option is available to every user and does not change your role, permissions, or data.</p>
-        <div className="audience-experience-options">
-          {audienceExperiences.map(({ value, label, description }) => (
-            <button key={value} type="button" className={`audience-experience-option audience-experience-${value}`} aria-pressed={audienceExperience === value} onClick={() => changeAudienceExperience(value)}>
               <strong>{label}</strong>
               <small>{description}</small>
             </button>
