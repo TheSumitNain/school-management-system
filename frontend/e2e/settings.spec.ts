@@ -33,7 +33,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-accent", "slate");
   const migratedPreference = await page.evaluate(() => JSON.parse(localStorage.getItem("schooldesk.theme") ?? "{}"));
-  expect(migratedPreference.version).toBe(8);
+  expect(migratedPreference.version).toBe(9);
   expect(migratedPreference.state.accentPalette).toBe("slate");
 
   // Verify the complete Settings surface at compact phone and landscape sizes,
@@ -52,6 +52,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
             control.scrollWidth <= control.clientWidth + 1;
         }),
         optionCounts: {
+          audience: document.querySelectorAll(".audience-experience-option").length,
           modes: document.querySelectorAll(".appearance-option").length,
           styles: document.querySelectorAll(".theme-style-option").length,
           palettes: document.querySelectorAll(".palette-option").length,
@@ -60,7 +61,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
     });
     expect(layout.pageFits, `Settings should not overflow at ${viewport.width}×${viewport.height}`).toBe(true);
     expect(layout.controlsFit, `Settings controls should fit at ${viewport.width}×${viewport.height}`).toBe(true);
-    expect(layout.optionCounts).toEqual({ modes: 4, styles: 6, palettes: 8 });
+    expect(layout.optionCounts).toEqual({ audience: 6, modes: 4, styles: 6, palettes: 8 });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -104,6 +105,18 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
   await page.getByRole("button", { name: /Minimal Professional/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "Theme style updated." })).toBeVisible();
 
+  const experiences = [
+    ["Standard", "standard"], ["Elder Friendly", "elder-friendly"], ["Kids Friendly", "kids-friendly"],
+    ["Pink Dream", "pink-dream"], ["Nature Calm", "nature-calm"], ["Focus Mode", "focus"],
+  ];
+  for (const [name, value] of experiences) {
+    const option = page.getByRole("button", { name: new RegExp(name) });
+    await option.click();
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("html")).toHaveAttribute("data-audience", value);
+    await expect(page.locator(".audience-experience-option[aria-pressed=true]")).toHaveCount(1);
+  }
+  await page.getByRole("button", { name: /^Standard/ }).click();
   // Every accent palette must be selectable without changing neutral surfaces.
   await page.getByRole("button", { name: /^Light\b/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -161,7 +174,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem("schooldesk.theme") ?? "{}"));
-  expect(persisted.state).toMatchObject({ preference: "schedule", accentPalette: "amethyst", themeStyle: "minimal", darkStart: schedule.darkStart, lightStart: schedule.lightStart });
+  expect(persisted.state).toMatchObject({ preference: "schedule", accentPalette: "amethyst", themeStyle: "minimal", audienceExperience: "standard", darkStart: schedule.darkStart, lightStart: schedule.lightStart });
 
   // The schedule must continue updating after leaving Settings.
   await page.getByRole("button", { name: "Dashboard" }).click();
