@@ -16,6 +16,18 @@ All modules must use shared implementations or shared style primitives for the s
 - Labels/help: consistent typography, required/optional indicators, and info affordances.
 - Field labels must use the shared `frontend/src/shared/components/FieldLabel.tsx` component wherever a field has a visible label. It keeps `*` / `(Optional)` inline with the label, provides consistent help affordances, and must not be replaced by page-specific required/optional markup. The required `*` or `(Optional)` indicator must stay on the same line as its field label; it must never be placed on a separate line below the label. Conditional requirements (for example, “Required when used”) also remain inline. Use `status="none"` for search/filter/configuration labels that are not form requirements; do not incorrectly mark filters as optional. Use `required`, `conditional`, or the default optional status only for actual data-entry fields.
 
+## Universal form and modal visual consistency
+
+Every form and modal must render the same field system, regardless of module or field meaning. Email, joining date, password, dropdown, textarea, search/filter field, and other controls must not acquire different typography or geometry merely because they are on different pages.
+
+- Field labels use the shared `FieldLabel` component and the exact same font family, size, weight, line-height, and text colour.
+- Text inputs, selects, date pickers, textareas, and other value-entry controls use the same control font family, size, weight, line-height, height, padding, border, radius, and focus treatment.
+- Helper text and validation errors each use one shared typography scale and spacing rule.
+- Label-to-control gap, field-to-field gap, form row gap, and modal content padding use foundation tokens.
+- Required/optional markers may communicate status, but must not change the label's base typography or cause a different label style.
+- Different control types may retain their functional affordances (for example, a checkbox remains compact), but their surrounding label, helper, error, alignment, and spacing remain consistent.
+- A page or modal must not add local font-size/weight overrides for standard form labels or values. Any justified exception must be documented in the UI decision log.
+
 ## Behaviour
 - Labels must be associated with their controls.
 - Required and optional fields must be clearly identified on the same line as the label: required uses `*`; optional uses `(Optional)`. The indicator must not drop to a second line at narrow widths. Conditional requirements remain inline as descriptive text.
