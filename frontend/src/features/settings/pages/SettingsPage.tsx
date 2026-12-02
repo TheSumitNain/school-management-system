@@ -16,7 +16,7 @@ const themeStyles: { value: ThemeStyle; label: string; description: string }[] =
   { value: "executive", label: "Elegant Executive", description: "Warm, refined surfaces with premium understated details." },
   { value: "midnight-glow", label: "Midnight Glow", description: "Subtle ambient glow and luminous interactive accents." },
   { value: "aurora", label: "Aurora Atmosphere", description: "Layered aurora-like background light with calm colour movement." },
-  { value: "paper", label: "Paper & Canvas", description: "Warm paper-like surfaces with a subtle layered canvas texture." },
+  { value: "school-doodles", label: "School Doodles", description: "A subtle repeating wallpaper of school-themed line icons." },
   { value: "neumorphic", label: "Soft Neumorphic", description: "Soft inset and raised surfaces with gentle tactile depth." },
 ];
 const accentPalettes: { value: ThemeAccentPalette; label: string }[] = [
