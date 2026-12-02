@@ -652,3 +652,76 @@ input[type="radio"] {
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   }
 }
+
+
+/* Audience Experience presets: presentation only, independent from role and other theme controls. */
+:root[data-audience="elder-friendly"] {
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 20px;
+  --form-label-font-size: 13px;
+  --form-control-font-size: 14px;
+  --form-helper-font-size: 12px;
+  --form-error-font-size: 13px;
+  --control-height: 48px;
+  --control-height-md: 48px;
+  --button-height-md: 44px;
+  --checkbox-size: 20px;
+  --radio-size: 20px;
+}
+:root[data-audience="elder-friendly"] :where(button, input, select, textarea, [role="button"]) {
+  min-height: max(44px, var(--control-height, 44px));
+}
+:root[data-audience="kids-friendly"] {
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --audience-decorative-tint: #fff4d9;
+}
+:root[data-audience="kids-friendly"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card) {
+  border-radius: 18px;
+  border-color: color-mix(in srgb, #e9b85b 24%, var(--color-border));
+}
+:root[data-audience="kids-friendly"] .content > .heading {
+  background-image: radial-gradient(circle at 92% 18%, color-mix(in srgb, #f7c9df 34%, transparent), transparent 24%);
+}
+:root[data-audience="pink-dream"] {
+  --audience-decorative-tint: #fff0f7;
+}
+:root[data-audience="pink-dream"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card) {
+  background-image: linear-gradient(135deg, color-mix(in srgb, #f8d9e9 24%, var(--color-surface)), var(--color-surface) 72%);
+  border-color: color-mix(in srgb, #c88baa 22%, var(--color-border));
+}
+:root[data-audience="nature-calm"] {
+  --audience-decorative-tint: #e9f2e8;
+}
+:root[data-audience="nature-calm"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card) {
+  border-color: color-mix(in srgb, #789b78 22%, var(--color-border));
+}
+:root[data-audience="focus"] {
+  --shadow-sm: none;
+  --shadow-md: none;
+}
+:root[data-audience="focus"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card) {
+  box-shadow: none;
+}
+:root[data-audience="focus"] :where(.content > .heading, .eyebrow, .theme-style-preview) {
+  background-image: none;
+}
+:root[data-audience="focus"] *,
+:root[data-audience="focus"] *::before,
+:root[data-audience="focus"] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-audience="kids-friendly"] *,
+  :root[data-audience="kids-friendly"] *::before,
+  :root[data-audience="kids-friendly"] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
