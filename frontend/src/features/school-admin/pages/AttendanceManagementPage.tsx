@@ -8,6 +8,7 @@ import {
 import type { AttendanceRecord } from "../api";
 import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
+import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { schoolDateValue } from "../../../shared/date/schoolDate";
 import "./AttendanceManagementPage.css";
 
@@ -122,13 +123,13 @@ export function AttendanceManagementPage({ permissions }: Props) {
       </div>
 
       <div className="attendance-filters">
-        <label>Academic year
+        <label><FieldLabel label="Academic year" status="none"/>
           <Select ariaLabel="Academic year" value={String(effectiveYearID || "")} placeholder="Select academic year" onChange={value => { setAcademicYearID(Number(value)); setSectionID(0); setDrafts({}); }} disabled={!canReadYears || yearsQuery.isLoading} options={selectableYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : year.status === "closed" ? " · Closed" : "") }))} />
         </label>
-        <label>Class / section
+        <label><FieldLabel label="Class / section" status="none"/>
           <Select ariaLabel="Class / section" value={String(sectionID || "")} placeholder="Select section" onChange={value => { setSectionID(Number(value)); setDrafts({}); }} disabled={!canReadSections || !effectiveYearID || sectionsQuery.isLoading} options={sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))} />
         </label>
-        <label>Attendance date
+        <label><FieldLabel label="Attendance date" status="none"/>
           <DatePicker ariaLabel="Attendance date" placeholder="Choose the attendance date" value={attendanceDate} min={attendanceDateMin} max={attendanceDateMax} onChange={value => { setDate(value); setDrafts({}); }} />
         </label>
         <button type="button" className="attendance-refresh" onClick={() => { void yearsQuery.refetch(); if (effectiveYearID) void sectionsQuery.refetch(); if (sectionID) { void enrollmentsQuery.refetch(); void attendanceQuery.refetch(); } }} disabled={busy}><RefreshCw size={15}/> Refresh</button>
