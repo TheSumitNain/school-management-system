@@ -5,6 +5,7 @@ import { notifyToast } from "../../../shared/notifications";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { Select } from "../../../shared/components/Select";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
+import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { Modal } from "../../../shared/components/Modal";
 import { schoolDateValue } from "../../../shared/date/schoolDate";
 import {
@@ -444,9 +445,9 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     </div>
     {view === "daily" && <>
       <div className="staff-attendance-toolbar">
-        <label><span>Attendance date</span><DatePicker value={date} onChange={value => { void handleAttendanceDateChange(value); }} ariaLabel="Staff attendance date" max={today}/></label>
-        <label className="staff-attendance-search-field"><span>Search staff</span><div className="staff-attendance-search-control"><input aria-label="Search staff attendance" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setDailyOffset(0); }} placeholder="Name, employee code or designation"/></div></label>
-        <label className="staff-attendance-filter-field"><span>Filter by status</span><Select ariaLabel="Filter staff attendance status" value={statusFilter} options={[{ value: "all", label: "All statuses" }, { value: "unmarked", label: "Not marked" }, ...statuses]} onChange={value => { setStatusFilter(value as "all" | "unmarked" | Status); setDailyOffset(0); }}/></label>
+        <label><FieldLabel label="Attendance date" status="none"/><DatePicker value={date} onChange={value => { void handleAttendanceDateChange(value); }} ariaLabel="Staff attendance date" max={today}/></label>
+        <label className="staff-attendance-search-field"><FieldLabel label="Search staff" status="none"/><div className="staff-attendance-search-control"><input aria-label="Search staff attendance" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setDailyOffset(0); }} placeholder="Name, employee code or designation"/></div></label>
+        <label className="staff-attendance-filter-field"><FieldLabel label="Filter by status" status="none"/><Select ariaLabel="Filter staff attendance status" value={statusFilter} options={[{ value: "all", label: "All statuses" }, { value: "unmarked", label: "Not marked" }, ...statuses]} onChange={value => { setStatusFilter(value as "all" | "unmarked" | Status); setDailyOffset(0); }}/></label>
         <button type="button" className="staff-secondary-button" onClick={() => { setDrafts(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${date}:`)))); void daily.refetch(); }} disabled={daily.isFetching}><RefreshCw size={15}/> Refresh</button>
       </div>
       <div className="staff-attendance-totals" aria-live="polite" aria-label="Attendance totals for current page">
@@ -500,7 +501,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
               </div>
               <Modal open={remarkEditorFor === item.staff_principal_id} title={draft.remarks.trim() ? "Edit attendance remark" : "Add attendance remark"} description={`Optional note for ${item.full_name} on ${date}.`} onClose={closeRemarkEditor}>
                 <form onSubmit={event => { event.preventDefault(); saveRemarkEditor(item); }}>
-                  <label>Short note
+                  <label><FieldLabel label="Short note"/>
                     <textarea aria-label={`Short note for ${item.full_name}`} maxLength={100} rows={3} style={{ resize: "none" }} value={remarkModalValue} onChange={event => setRemarkModalValue(event.target.value)} placeholder="Add a short note to remember"/>
                     <small>{remarkModalValue.length}/100 characters.</small>
                   </label>
@@ -520,7 +521,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     </>}
     {view === "monthly" && <>
       <div className="staff-attendance-toolbar staff-attendance-monthly-toolbar">
-        <label className="staff-attendance-month-picker"><span>Attendance month</span><DatePicker value={`${month}-01`} displayMode="month" ariaLabel="Attendance month" min="2000-01-01" max={today} onChange={value => { if (value) { setMonth(value.slice(0, 7)); setMonthlyOffset(0); } }}/></label>
+        <label className="staff-attendance-month-picker"><FieldLabel label="Attendance month" status="none"/><DatePicker value={`${month}-01`} displayMode="month" ariaLabel="Attendance month" min="2000-01-01" max={today} onChange={value => { if (value) { setMonth(value.slice(0, 7)); setMonthlyOffset(0); } }}/></label>
         <button type="button" aria-label="Download complete monthly report" className="staff-directory-export staff-attendance-monthly-download" onClick={exportMonthlyReport} disabled={!monthlyReportReady || monthly.data.data.length === 0 || exportingMonthly}><Download size={14}/>{exportingMonthly ? "Preparing report…" : "Download complete report"}</button>
         <button type="button" className="staff-secondary-button staff-attendance-monthly-refresh" onClick={() => void Promise.all([monthly.refetch(), ...(canReadLeaveContext ? [approvedMonthLeave.refetch()] : []), ...(canReadHolidayContext ? [monthHolidays.refetch()] : [])])} disabled={!validMonth || monthly.isFetching || approvedMonthLeave.isFetching || monthHolidays.isFetching}><RefreshCw size={14}/> Refresh</button>
       </div>
@@ -621,7 +622,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     <Modal open={leaveTarget !== null} title="Mark staff leave" description={leaveTarget ? `Select the leave type and duration for ${leaveTarget.full_name} on ${date}.` : ""} onClose={() => setLeaveTarget(null)}>
       <form className="staff-attendance-leave-form" onSubmit={event => { event.preventDefault(); saveLeaveDialog(); }}>
         <label className="staff-attendance-leave-type-field">
-          <span>Leave type</span>
+          <FieldLabel label="Leave type" required/>
           <Select
             ariaLabel="Leave type"
             className="staff-attendance-leave-type-select"
@@ -633,13 +634,13 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
           />
         </label>
         <fieldset className="staff-attendance-leave-duration-fieldset">
-          <legend>Leave duration</legend>
+          <legend><FieldLabel label="Leave duration" required/></legend>
           <div className="staff-attendance-leave-duration-options" role="group" aria-label="Leave duration">
             <button type="button" className="staff-attendance-duration-choice" aria-pressed={leaveDuration === "full_day"} onClick={() => setLeaveDuration("full_day")}><span className="staff-attendance-duration-check"><Check size={13}/></span>Full day</button>
             <button type="button" className="staff-attendance-duration-choice" aria-pressed={leaveDuration === "half_day"} onClick={() => setLeaveDuration("half_day")}><span className="staff-attendance-duration-check"><Check size={13}/></span>Half day</button>
           </div>
         </fieldset>
-        {leaveDuration === "half_day" && <label className="staff-attendance-leave-session">Half-day session <Select ariaLabel="Half-day leave session" value={leaveHalfDaySession} options={[{ value: "first_half", label: "First half" }, { value: "second_half", label: "Second half" }]} onChange={value => setLeaveHalfDaySession(value as "first_half" | "second_half")} /></label>}
+        {leaveDuration === "half_day" && <label className="staff-attendance-leave-session"><FieldLabel label="Half-day session" conditional/> <Select ariaLabel="Half-day leave session" value={leaveHalfDaySession} options={[{ value: "first_half", label: "First half" }, { value: "second_half", label: "Second half" }]} onChange={value => setLeaveHalfDaySession(value as "first_half" | "second_half")} /></label>}
         <div className="app-modal-actions">
           <button type="button" className="app-modal-cancel" onClick={() => setLeaveTarget(null)}>Cancel</button>
           <button type="submit" className="primary" disabled={!canSaveLeave || !selectedLeaveTypeCode || writePending}>{writePending ? "Saving…" : "Save leave"}</button>
