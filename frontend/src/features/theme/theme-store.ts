@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 export type ThemePreference = "light" | "dark" | "system" | "schedule";
 export type ThemeStyle = "glass" | "gradient" | "minimal" | "soft-depth" | "executive" | "midnight-glow" | "aurora" | "contour-flow" | "neumorphic";
-export type ThemeAccentPalette = "royal" | "ocean" | "slate" | "amethyst" | "mauve" | "champagne" | "rose" | "lime" | "bhagwa" | "mint" | "coral" | "indigo";
+export type ThemeAccentPalette = "royal" | "ocean" | "slate" | "amethyst" | "mauve" | "champagne" | "rose" | "lime" | "bhagwa" | "mint" | "coral" | "indigo" | "sky" | "cyan" | "jade" | "fuchsia" | "plum" | "burgundy" | "crimson" | "tangerine";
 
 type ThemeState = {
   preference: ThemePreference;
@@ -19,7 +19,7 @@ type ThemeState = {
 
 const validPreferences: ThemePreference[] = ["light", "dark", "system", "schedule"];
 const validStyles: ThemeStyle[] = ["glass", "gradient", "minimal", "soft-depth", "executive", "midnight-glow", "aurora", "contour-flow", "neumorphic"];
-const validPalettes: ThemeAccentPalette[] = ["royal", "ocean", "slate", "amethyst", "mauve", "champagne", "rose", "lime", "bhagwa", "mint", "coral", "indigo"];
+const validPalettes: ThemeAccentPalette[] = ["royal", "ocean", "slate", "amethyst", "mauve", "champagne", "rose", "lime", "bhagwa", "mint", "coral", "indigo", "sky", "cyan", "jade", "fuchsia", "plum", "burgundy", "crimson", "tangerine"];
 const legacyPaletteMap: Record<string, ThemeAccentPalette> = {
   royal: "royal", ocean: "ocean", slate: "slate", forest: "ocean",
   amethyst: "amethyst", mauve: "mauve", champagne: "champagne", rose: "rose",
