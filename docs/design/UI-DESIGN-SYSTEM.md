@@ -24,3 +24,8 @@ A page is complete only after shared components, validation, permissions, loadin
 
 ## Adoption
 Apply the system one page at a time. Audit each page, migrate its controls to shared components/tokens, verify behaviour and responsive states, then move to the next page. Do not redesign unrelated pages in one risky bulk change.
+
+
+## Independent appearance and theme styles
+
+Appearance mode (Light/Dark/System/Schedule), visual theme style, and accent palette are separate controls. The appearance system owns neutral surfaces and text; theme style owns visual treatments such as glass blur, gradients, elevation, and glow; accent palette owns brand and interactive accent colours. Every combination must remain readable, responsive, and semantically consistent. See DESIGN-TOKENS.md for the complete catalogue and constraints.
