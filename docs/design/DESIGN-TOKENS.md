@@ -32,6 +32,19 @@ The universal semantic token definitions live in the shared semantic section of 
 - Disabled: `--color-disabled`, `--color-disabled-soft`
 - Destructive action: `--color-action-danger`, `--color-action-danger-hover`
 
+### Universal form typography tokens
+
+All modal and form fields share these tokens, independent of page or field type:
+
+| Token | Purpose |
+|---|---|
+| `--form-label-font-size`, `--form-label-font-weight`, `--form-label-line-height` | One consistent label style |
+| `--form-control-font-size`, `--form-control-font-weight`, `--form-control-line-height` | One consistent value-entry style |
+| `--form-helper-font-size`, `--form-error-font-size` | Consistent helper and validation text |
+| `--form-label-control-gap`, `--form-field-gap`, `--form-row-gap` | Consistent field and form spacing |
+
+Do not override these values in individual pages or modals. The shared `FieldLabel` and modal form styles consume these tokens; new shared controls must use the same contract.
+
 ## Theme colours
 Theme colours are reserved for brand identity and restrained interaction accents: primary buttons, selected navigation/tab indicators, links where appropriate, focus rings, and subtle highlights. Theme colours must not be used to paint every card, panel, table row, or page background.
 
