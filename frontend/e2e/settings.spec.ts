@@ -106,8 +106,11 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
         const style = getComputedStyle(element, "::before");
         return { image: style.backgroundImage, size: style.backgroundSize, opacity: Number(style.opacity) };
       });
-      expect(wallpaper.mask).toContain("data:image/svg+xml");
-      expect(wallpaper.opacity).toBeGreaterThan(0);
+      expect(wallpaper.image).toContain("data:image/svg+xml");
+      expect(wallpaper.size).toBe("260px 220px");
+      expect(wallpaper.image).not.toContain("%F0%9F");
+      expect(wallpaper.opacity).toBeGreaterThan(0.1);
+      expect(wallpaper.opacity).toBeLessThan(0.2);
     }
   }
   await page.getByRole("button", { name: /Minimal Professional/ }).click();
