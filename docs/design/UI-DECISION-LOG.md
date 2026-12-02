@@ -32,7 +32,9 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 
 ## 2026-12-02 — Distinct premium theme palette families
 
-**Decision:** Keep exactly eight palettes, grouped by navigation treatment and separated by clearly different colour families.
+**Status: Superseded.** The historical grouping below was replaced by the independent accent architecture recorded later in this log; accent palettes no longer control sidebar surfaces.
+
+**Historical decision:** Keep exactly eight palettes, grouped by navigation treatment and separated by clearly different colour families.
 
 **Dark sidebar (also dark in Light appearance mode):**
 - Royal Blue — deep navy navigation and clear royal-blue actions.
