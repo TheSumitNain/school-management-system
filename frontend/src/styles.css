@@ -1465,3 +1465,8 @@ textarea[aria-invalid="true"]:focus,
     margin-left: 0;
   }
 }
+
+/* Global authentication and generic forms use the same shared field contract. */
+.login-card form > label,.form-panel form > label{gap:var(--form-label-control-gap);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height);color:var(--color-text)}
+.login-card input:not([type="checkbox"]):not([type="radio"]),.form-panel input:not([type="checkbox"]):not([type="radio"]),.form-panel select,.form-panel textarea{box-sizing:border-box;min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
+.login-card label small,.form-panel label small{font-size:var(--form-helper-font-size);line-height:1.5}
