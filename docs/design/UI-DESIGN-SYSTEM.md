@@ -29,3 +29,10 @@ Apply the system one page at a time. Audit each page, migrate its controls to sh
 ## Independent appearance and theme styles
 
 Appearance mode (Light/Dark/System/Schedule), visual theme style, and accent palette are separate controls. The appearance system owns neutral surfaces and text; theme style owns visual treatments such as glass blur, gradients, elevation, and glow; accent palette owns brand and interactive accent colours. Every combination must remain readable, responsive, and semantically consistent. Decorative workspace effects such as Contour Flow must use low-opacity, theme-token-tinted contour lines behind content, never compete with forms or data. See DESIGN-TOKENS.md for the complete catalogue and constraints.
+
+
+## 2026-12-02 — Contour Flow refinement and expanded accent palette
+
+**Decision:** Make Contour Flow contour strokes thinner (0.6px) and reduce the distance between contour lines for a more detailed, subtle texture. Expand the independent accent palette from eight to twelve options by adding Lime Pop (preview #C7F45B), Bhagwa, Ice Mint (preview #82ECE4), and Coral.
+
+**Rules:** Accent swatches may show bright reference colours, while interactive brand/action tokens use contrast-adjusted tones where needed. Light and Dark variants must preserve readable button text, focus indicators, and selected states. Accent palettes never replace semantic success/warning/error colours or neutral surfaces.
