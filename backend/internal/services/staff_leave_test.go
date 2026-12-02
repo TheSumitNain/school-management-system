@@ -136,6 +136,46 @@ func TestStaffLeaveServiceValidatesHolidayInput(t *testing.T) {
 	}
 }
 
+func TestStaffLeaveServiceAcceptsConfiguredHolidayCategories(t *testing.T) {
+	repo := &staffLeaveRepositoryStub{}
+	service := NewStaffLeaveService(repo)
+	categories := []string{
+		"national_public",
+		"state_regional",
+		"religious_festival",
+		"vacation_break",
+		"school_closure_special",
+		"other",
+	}
+	for _, category := range categories {
+		t.Run(category, func(t *testing.T) {
+			item := repository.SchoolHoliday{
+				AcademicYearID: 1,
+				StartDate: "2026-11-22",
+				EndDate: "2026-11-22",
+				Name: "Annual Day",
+				Category: category,
+			}
+			if _, err := service.SaveHoliday(context.Background(), 1, 1, 7, item); err != nil {
+				t.Fatalf("configured category %q was rejected: %v", category, err)
+			}
+			if repo.savedHoliday.Category != category {
+				t.Fatalf("saved category=%q want %q", repo.savedHoliday.Category, category)
+			}
+		})
+	}
+	for _, category := range []string{"summer_vacation", "winter_vacation", "autumn_midterm_break", "unknown"} {
+		item := repository.SchoolHoliday{AcademicYearID: 1, StartDate: "2026-11-22", EndDate: "2026-11-22", Name: "Annual Day", Category: category}
+		before := repo.saveHolidayCalls
+		if _, err := service.SaveHoliday(context.Background(), 1, 1, 7, item); !errors.Is(err, ErrInvalidStaffLeave) {
+			t.Errorf("legacy/unknown category %q: error=%v want ErrInvalidStaffLeave", category, err)
+		}
+		if repo.saveHolidayCalls != before {
+			t.Errorf("invalid category %q reached repository", category)
+		}
+	}
+}
+
 func TestStaffLeaveServiceRequiresCommentForRejection(t *testing.T) {
 	repo := &staffLeaveRepositoryStub{}
 	service := NewStaffLeaveService(repo)
