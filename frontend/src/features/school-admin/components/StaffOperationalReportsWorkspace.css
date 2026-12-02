@@ -36,3 +36,7 @@
 .staff-operational-report-pagination button:disabled{opacity:.45;cursor:not-allowed}
 .staff-operational-report-status.verified{color:var(--success)}
 .staff-operational-report-status.rejected{color:var(--danger)}
+
+/* Operational report filters share global form label and control typography. */
+.staff-operational-reports-toolbar > label,.staff-operational-report-filters > label{gap:var(--form-label-control-gap);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.staff-operational-reports-toolbar input,.staff-operational-report-filters input,.staff-operational-report-filters select{min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
