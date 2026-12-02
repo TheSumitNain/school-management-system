@@ -15,8 +15,34 @@ const requiredSemanticTokens = [
   "--color-status-inactive", "--color-status-inactive-soft",
   "--color-status-pending", "--color-status-pending-soft",
   "--color-disabled", "--color-disabled-soft",
-  "--color-action-danger", "--color-action-danger-hover",
+  "--color-action-danger", "--color-action-danger-hover", "--color-action-danger-soft",
 ];
+
+const requiredFoundationTokens = [
+  "--space-0", "--space-1", "--space-2", "--space-3", "--space-4", "--space-5",
+  "--space-6", "--space-7", "--space-8", "--space-9", "--space-10", "--space-11", "--space-12",
+  "--space-page-x", "--space-page-y", "--space-section", "--space-card", "--space-field",
+  "--font-size-2xs", "--font-size-xs", "--font-size-sm", "--font-size-md", "--font-size-lg",
+  "--font-size-xl", "--font-size-2xl", "--font-size-3xl", "--font-size-display",
+  "--font-weight-regular", "--font-weight-medium", "--font-weight-semibold", "--font-weight-bold",
+  "--line-height-tight", "--line-height-snug", "--line-height-normal", "--line-height-relaxed",
+  "--control-height-sm", "--control-height-md", "--control-height-lg",
+  "--button-height-sm", "--button-height-md", "--button-height-lg",
+  "--checkbox-size", "--radio-size", "--icon-size-xs", "--icon-size-sm", "--icon-size-md",
+  "--icon-size-lg", "--icon-size-xl", "--border-width-thin", "--border-width-strong",
+  "--radius-xs", "--radius-sm", "--radius-md", "--radius-lg", "--radius-xl", "--radius-full",
+  "--shadow-xs", "--shadow-sm", "--shadow-md", "--motion-fast", "--motion-normal", "--motion-slow",
+  "--z-dropdown", "--z-sticky", "--z-overlay", "--z-toast", "--z-tooltip",
+];
+
+for (const token of requiredFoundationTokens) {
+  if (!tokenSource.includes(token + ":")) {
+    violations.push({
+      file: "styles/tokens.css",
+      declaration: "Missing required foundation token " + token,
+    });
+  }
+}
 
 for (const token of requiredSemanticTokens) {
   if (!tokenSource.includes(token + ":")) {
