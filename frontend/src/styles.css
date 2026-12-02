@@ -1517,3 +1517,41 @@ textarea[aria-invalid="true"]:focus,
 .login-card form > label,.form-panel form > label{gap:var(--form-label-control-gap);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height);color:var(--color-text)}
 .login-card input:not([type="checkbox"]):not([type="radio"]),.form-panel input:not([type="checkbox"]):not([type="radio"]),.form-panel select,.form-panel textarea{box-sizing:border-box;min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
 .login-card label small,.form-panel label small{font-size:var(--form-helper-font-size);line-height:1.5}
+
+
+/* Universal Audience Experience selector. */
+.audience-experience-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.audience-experience-option {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  min-height: 82px;
+  padding: 13px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-normal), box-shadow var(--motion-normal), background-color var(--motion-normal);
+}
+.audience-experience-option[aria-pressed="true"] {
+  border-color: var(--color-brand);
+  background: var(--color-brand-soft);
+  box-shadow: 0 0 0 1px var(--color-brand);
+}
+.audience-experience-option strong { font-size: 12px; font-weight: 700; }
+.audience-experience-option small { color: var(--color-text-muted); font-size: 10px; line-height: 1.5; }
+.audience-experience-option:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (max-width: 900px) {
+  .audience-experience-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .audience-experience-options { grid-template-columns: 1fr; }
+  .audience-experience-option { min-height: 68px; }
+}
