@@ -19,12 +19,22 @@ test("appearance mode, palette and automatic schedule save safely on this device
     await route.fulfill({ status: 404, json: { message: `Unmocked E2E API request: ${method} ${path}` } });
   });
 
+  await page.addInitScript(() => {
+    localStorage.setItem("schooldesk.theme", JSON.stringify({
+      state: { preference: "light", palette: "alpine", darkStart: "19:00", lightStart: "06:00" },
+      version: 6,
+    }));
+  });
   await page.goto("/");
   await page.getByLabel("Username").fill("e2e-settings");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-palette", "slate");
+  const migratedPreference = await page.evaluate(() => JSON.parse(localStorage.getItem("schooldesk.theme") ?? "{}"));
+  expect(migratedPreference.version).toBe(7);
+  expect(migratedPreference.state.palette).toBe("slate");
 
   // Verify the complete Settings surface at compact phone and landscape sizes,
   // not only the page shell's horizontal-overflow smoke test.
@@ -71,6 +81,12 @@ test("appearance mode, palette and automatic schedule save safely on this device
   const darkSidebarNames = ["Royal Blue", "Ocean Teal", "Slate", "Forest"];
   const premiumNames = ["Amethyst", "Mauve", "Champagne Gold", "Soft Rose"];
   const paletteNames = [...darkSidebarNames, ...premiumNames];
+  const paletteSwatches = await page.locator("html").evaluate(element => {
+    const style = getComputedStyle(element);
+    return ["royal", "ocean", "slate", "forest", "amethyst", "mauve", "champagne", "rose"]
+      .map(name => style.getPropertyValue(`--palette-preview-${name}`).trim());
+  });
+  expect(new Set(paletteSwatches).size, "Every selectable palette must have a distinct swatch colour").toBe(8);
   await expect(page.locator(".palette-option")).toHaveCount(paletteNames.length);
   for (const name of paletteNames) {
     const option = page.getByRole("button", { name, exact: true });
