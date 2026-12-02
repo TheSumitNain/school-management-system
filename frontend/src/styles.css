@@ -1523,17 +1523,18 @@ textarea[aria-invalid="true"]:focus,
 }
 .theme-style-preview-school-doodles .theme-style-preview {
   background-color: var(--color-surface-muted);
-  background-image: radial-gradient(circle, var(--color-text-muted) 1px, transparent 1.5px);
-  background-size: 12px 12px;
 }
 .theme-style-preview-school-doodles .theme-style-preview::after {
-  content: "✎  ▱  ♧";
+  content: "🏫  ✏️  📚\\A 🎒  📐  🚌";
   position: absolute;
-  inset: 8px 4px auto;
+  inset: 5px 3px auto;
+  white-space: pre;
   color: var(--color-text-muted);
-  font-size: 14px;
-  letter-spacing: 5px;
-  opacity: .8;
+  font-size: 10px;
+  line-height: 1.9;
+  letter-spacing: 2px;
+  opacity: .45;
+  transform: rotate(-7deg);
 }
 .theme-style-preview-neumorphic .theme-style-preview span:nth-child(2) {
   box-shadow: 3px 3px 7px color-mix(in srgb, var(--color-text) 14%, transparent), -3px -3px 7px color-mix(in srgb, var(--color-surface) 90%, transparent);
