@@ -1,5 +1,5 @@
-.app-field-label{display:inline-flex;align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:var(--space-1,4px);max-width:100%;vertical-align:middle}
-.app-field-label__name{min-width:0;flex:0 1 auto;line-height:1.35;overflow-wrap:anywhere;font-weight:650}
+.app-field-label{display:inline-flex;align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:var(--space-1,4px);max-width:100%;vertical-align:middle;font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height);color:var(--color-text)}
+.app-field-label__name{min-width:0;flex:0 1 auto;line-height:inherit;overflow-wrap:anywhere;font-weight:inherit}
 .app-field-label__status{display:inline;flex:0 0 auto;padding:0;border:0;border-radius:0;background:transparent;font-size:var(--font-size-2xs,10px);font-weight:var(--font-weight-medium,500);line-height:inherit;white-space:nowrap}
 .app-field-label__status.is-required{color:var(--color-danger)}
 .app-field-label__status:not(.is-required){color:var(--color-text-muted)}
