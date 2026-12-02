@@ -84,7 +84,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
     ["Glassmorphism", "glass", "17px"], ["Linear Gradient", "gradient", "12px"],
     ["Minimal Professional", "minimal", "12px"], ["Soft Depth", "soft-depth", "16px"],
     ["Elegant Executive", "executive", "10px"], ["Midnight Glow", "midnight-glow", "12px"],
-    ["Aurora Atmosphere", "aurora", null], ["School Doodles", "school-doodles", null], ["Soft Neumorphic", "neumorphic", "18px"],
+    ["Aurora Atmosphere", "aurora", null], ["Contour Flow", "contour-flow", null], ["Soft Neumorphic", "neumorphic", "18px"],
   ];
   for (const [name, value, radius] of styleOptions) {
     const option = page.getByRole("button", { name: new RegExp(name) });
@@ -101,16 +101,11 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
       const gradient = await page.locator(".appearance-section").first().evaluate(element => getComputedStyle(element).backgroundImage);
       expect(gradient).toContain("linear-gradient");
     }
-    if (value === "school-doodles") {
-      const wallpaper = await page.locator(".main > .content").evaluate(element => {
-        const style = getComputedStyle(element, "::before");
-        return { image: style.backgroundImage, size: style.backgroundSize, opacity: Number(style.opacity) };
-      });
-      expect(wallpaper.image).toContain("data:image/svg+xml");
-      expect(wallpaper.size).toBe("500px 500px");
-      expect(wallpaper.image).not.toContain("%F0%9F");
-      expect(wallpaper.opacity).toBeGreaterThan(0.1);
-      expect(wallpaper.opacity).toBeLessThan(0.2);
+    if (value === "contour-flow") {
+      const workspace = await page.locator(".main > .content").evaluate(element => getComputedStyle(element).backgroundImage);
+      expect(workspace).toContain("repeating-radial-gradient");
+      const contentSurface = await page.locator(".appearance-section").first().evaluate(element => getComputedStyle(element).backgroundColor);
+      expect(contentSurface).not.toBe("rgba(0, 0, 0, 0)");
     }
   }
   await page.getByRole("button", { name: /Minimal Professional/ }).click();
