@@ -94,7 +94,7 @@ export function StaffPermissionOverrides({ staff }: Props) {
         : <>
           {overrides.length ? <ul className="staff-override-list">{overrides.map(item => <li key={item.id}>
             <span><b>{item.permission_key}</b><small className={item.effect === "allow" ? "override-allow" : "override-deny"}>{item.effect.toUpperCase()} · {item.reason}</small></span>
-            {!protectedSchoolAdmin && <button type="button" disabled={busy} title="Remove override" aria-label={`Remove ${item.permission_key} override`} onClick={() => {remove.reset();setOverrideToRemove({key:item.permission_key,effect:item.effect});}}><Trash2 size={15}/></button>}
+            {!protectedSchoolAdmin && <button type="button" disabled={busy} data-tooltip="Remove override" aria-label={`Remove ${item.permission_key} override`} onClick={() => {remove.reset();setOverrideToRemove({key:item.permission_key,effect:item.effect});}}><Trash2 size={15}/></button>}
           </li>)}</ul> : <p className="staff-override-message">No individual permission overrides are configured.</p>}
           {protectedSchoolAdmin ? <p className="staff-override-message">Protected School Admin account: individual permission overrides are disabled.</p> : <form className="staff-override-form" onSubmit={submitOverride} noValidate>
             <label>Delegated permission</label>
