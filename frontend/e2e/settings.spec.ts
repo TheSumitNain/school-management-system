@@ -59,9 +59,9 @@ test("appearance mode, palette and automatic schedule save safely on this device
   await expect(page.getByRole("status").filter({ hasText: "Appearance mode updated." })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-  const evergreen = page.getByRole("button", { name: "Evergreen" });
-  await evergreen.click();
-  await expect(evergreen).toHaveAttribute("aria-pressed", "true");
+  const amethyst = page.getByRole("button", { name: "Amethyst" });
+  await amethyst.click();
+  await expect(amethyst).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("status").filter({ hasText: "Brand palette updated." })).toBeVisible();
 
   // Every documented palette must be selectable, with exactly one active
@@ -69,7 +69,7 @@ test("appearance mode, palette and automatic schedule save safely on this device
   await page.getByRole("button", { name: /^Light\b/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const darkSidebarNames = ["Royal Blue", "Ocean Teal", "Slate", "Forest"];
-  const premiumNames = ["Cobalt", "Alpine", "Evergreen", "Lagoon"];
+  const premiumNames = ["Amethyst", "Mauve", "Champagne Gold", "Soft Rose"];
   const paletteNames = [...darkSidebarNames, ...premiumNames];
   await expect(page.locator(".palette-option")).toHaveCount(paletteNames.length);
   for (const name of paletteNames) {
@@ -77,9 +77,14 @@ test("appearance mode, palette and automatic schedule save safely on this device
     await option.click();
     await expect(option).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".palette-option[aria-pressed='true']")).toHaveCount(1);
-    const sidebarColor = await page.locator("html").evaluate(element =>
-      getComputedStyle(element).getPropertyValue("--color-sidebar-bg").trim(),
-    );
+    const themeColors = await page.locator("html").evaluate(element => {
+      const style = getComputedStyle(element);
+      return {
+        sidebar: style.getPropertyValue("--color-sidebar-bg").trim(),
+        brand: style.getPropertyValue("--color-brand").trim(),
+      };
+    });
+    const sidebarColor = themeColors.sidebar;
     const [red, green, blue] = sidebarColor.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [];
     const brightness = (red + green + blue) / 3;
     if (darkSidebarNames.includes(name)) {
@@ -87,9 +92,10 @@ test("appearance mode, palette and automatic schedule save safely on this device
     } else {
       expect(brightness, `${name} should keep a light sidebar in Light mode`).toBeGreaterThan(190);
     }
+    expect(themeColors.brand, `${name} should have a visible brand accent`).not.toBe("");
   }
-  await evergreen.click();
-  await expect(evergreen).toHaveAttribute("aria-pressed", "true");
+  await amethyst.click();
+  await expect(amethyst).toHaveAttribute("aria-pressed", "true");
 
   await page.getByRole("button", { name: /Automatic schedule/ }).click();
   const darkStart = page.getByLabel("Turn Dark Mode on");
@@ -119,7 +125,7 @@ test("appearance mode, palette and automatic schedule save safely on this device
 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem("schooldesk.theme") ?? "{}"));
-  expect(persisted.state).toMatchObject({ preference: "schedule", palette: "evergreen", darkStart: schedule.darkStart, lightStart: schedule.lightStart });
+  expect(persisted.state).toMatchObject({ preference: "schedule", palette: "amethyst", darkStart: schedule.darkStart, lightStart: schedule.lightStart });
 
   // The schedule must continue updating after leaving Settings.
   await page.getByRole("button", { name: "Dashboard" }).click();
