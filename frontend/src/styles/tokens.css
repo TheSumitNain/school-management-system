@@ -43,6 +43,73 @@
   --font-size-2xl: 30px;
   --control-height: 42px;
   --content-max-width: 1240px;
+
+  /* Unified foundation scale: shared by every page and component. */
+  --space-0: 0;
+  --space-7: 28px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-11: 44px;
+  --space-12: 48px;
+  --space-page-x: var(--space-6);
+  --space-page-y: var(--space-6);
+  --space-section: var(--space-6);
+  --space-card: var(--space-5);
+  --space-field: var(--space-4);
+  --space-control-gap: var(--space-2);
+  --space-inline-gap: var(--space-2);
+
+  --font-size-2xs: 10px;
+  --font-size-2sm: 11px;
+  --font-size-2xl: 30px;
+  --font-size-3xl: 36px;
+  --font-size-display: 42px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --line-height-tight: 1.2;
+  --line-height-snug: 1.35;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.65;
+  --letter-spacing-tight: -0.025em;
+  --letter-spacing-normal: 0;
+  --letter-spacing-wide: 0.025em;
+
+  --control-height-sm: 34px;
+  --control-height-md: 40px;
+  --control-height-lg: 48px;
+  --control-height: 42px;
+  --button-height-sm: 32px;
+  --button-height-md: 38px;
+  --button-height-lg: 44px;
+  --checkbox-size: 18px;
+  --radio-size: 18px;
+  --icon-size-xs: 14px;
+  --icon-size-sm: 16px;
+  --icon-size-md: 18px;
+  --icon-size-lg: 20px;
+  --icon-size-xl: 24px;
+
+  --border-width-thin: 1px;
+  --border-width-strong: 2px;
+  --radius-xs: 4px;
+  --radius-full: 9999px;
+  --radius-pill: 9999px;
+  --shadow-xs: 0 1px 5px rgb(30 48 76 / 9%);
+  --shadow-sidebar: 12px 0 40px rgb(20 35 60 / 10%);
+  --shadow-focus: 0 0 0 3px color-mix(in srgb, var(--color-focus) 18%, transparent);
+
+  --motion-fast: 120ms;
+  --motion-normal: 160ms;
+  --motion-slow: 220ms;
+  --easing-standard: ease;
+  --easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-overlay: 1000;
+  --z-toast: 1100;
+  --z-tooltip: 1200;
 }
 
 :root[data-theme="dark"] {
@@ -250,6 +317,7 @@
   --color-disabled-soft: #f3f5f9;
   --color-action-danger: var(--color-danger);
   --color-action-danger-hover: #8f1d14;
+  --color-action-danger-soft: var(--color-danger-soft);
   --color-violet: #7960c7;
   --color-violet-soft: #f1edff;
   --color-amber: #c18a36;
@@ -298,6 +366,7 @@
   --color-disabled-soft: #243449;
   --color-action-danger: var(--color-danger);
   --color-action-danger-hover: #fecaca;
+  --color-action-danger-soft: var(--color-danger-soft);
   --color-violet: #ddd6fe;
   --color-violet-soft: #382d5b;
   --color-amber: #fde68a;
