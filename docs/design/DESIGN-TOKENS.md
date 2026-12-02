@@ -103,7 +103,7 @@ The theme engine separates three preferences. They are stored independently and 
 - Elegant Executive uses refined neutral surfaces and understated borders.
 - Midnight Glow uses restrained accent glow, not bright neon across the application.
 - Aurora Atmosphere uses layered radial background light; keep content surfaces readable and animation non-essential.
-- School Doodles uses a repeating monochrome school-icon wallpaper (school building, pencil, graduation cap, book, ruler and school bus) behind page content. Keep opacity low, use theme tokens for its tint, and preserve clear content surfaces in Light and Dark modes.
+- School Doodles uses a repeating wallpaper of small, recognizable school-object pictograms (school building, pencil, books, school bag, ruler, graduation cap and school bus), scattered at varied angles like a chat wallpaper. Keep opacity very low (about 5.5%), tile size compact, and preserve clear content surfaces in Light and Dark modes.
 - Soft Neumorphic uses subtle raised/inset depth with visible borders and accessible contrast; avoid low-contrast controls.
 - Every style supports both Light and Dark appearance modes and all accent palettes.
 - Theme styles must not change shared form typography, control geometry, spacing, semantic status colours, or responsive layout.
