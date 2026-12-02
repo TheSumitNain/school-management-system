@@ -15,10 +15,10 @@ const darkSidebarPalettes: { value: ThemePalette; label: string }[] = [
   { value: "forest", label: "Forest" },
 ];
 const premiumPalettes: { value: ThemePalette; label: string }[] = [
-  { value: "cobalt", label: "Cobalt" },
-  { value: "alpine", label: "Alpine" },
-  { value: "evergreen", label: "Evergreen" },
-  { value: "lagoon", label: "Lagoon" },
+  { value: "amethyst", label: "Amethyst" },
+  { value: "mauve", label: "Mauve" },
+  { value: "champagne", label: "Champagne Gold" },
+  { value: "rose", label: "Soft Rose" },
 ];
 
 export function SettingsPage() {
@@ -110,7 +110,7 @@ export function SettingsPage() {
         </div>
         <div className="palette-group">
           <h3>Premium palettes</h3>
-          <p>Restrained colour accents with a light, neutral navigation style.</p>
+          <p>Distinct premium colour accents with a softly tinted light sidebar.</p>
           <div className="palette-options">
             {premiumPalettes.map(({ value, label }) => (
               <button key={value} type="button" className="palette-option" aria-pressed={palette === value} onClick={() => changePalette(value)}>
