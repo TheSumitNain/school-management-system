@@ -6,6 +6,34 @@ const sourceRoot = fileURLToPath(new URL("../src/", import.meta.url));
 const tokenSource = readFileSync(join(sourceRoot, "styles/tokens.css"), "utf8");
 const violations = [];
 
+const requiredThemePalettes = [
+  "royal", "ocean", "slate", "forest",
+  "amethyst", "mauve", "champagne", "rose",
+];
+const retiredThemePalettes = [
+  "terracotta", "saffron", "dune", "glacier", "obsidian", "graphite",
+  "ruby", "copper", "cobalt", "alpine", "evergreen", "lagoon",
+];
+
+for (const palette of requiredThemePalettes) {
+  if (!tokenSource.includes(`:root[data-palette="${palette}"]`) ||
+      !tokenSource.includes(`:root[data-theme="dark"][data-palette="${palette}"]`)) {
+    violations.push({
+      file: "styles/tokens.css",
+      declaration: "Missing Light/Dark theme palette definition for " + palette,
+    });
+  }
+}
+for (const palette of retiredThemePalettes) {
+  if (tokenSource.includes(`:root[data-palette="${palette}"]`) ||
+      tokenSource.includes(`:root[data-theme="dark"][data-palette="${palette}"]`)) {
+    violations.push({
+      file: "styles/tokens.css",
+      declaration: "Retired theme palette must not have an active CSS definition: " + palette,
+    });
+  }
+}
+
 const requiredSemanticTokens = [
   "--color-info", "--color-info-soft", "--color-info-border",
   "--color-success", "--color-success-soft", "--color-success-border",
