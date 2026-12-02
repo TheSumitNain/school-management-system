@@ -151,3 +151,36 @@
 
 .curriculum-removal-students{display:grid;gap:5px;margin:6px 0 0;padding-left:22px;color:var(--color-text-secondary);font-size:.92em}
 .curriculum-removal-students li{padding-left:2px}
+
+/* Project-wide form uniformity: academic and curriculum editors use shared field scales. */
+.academic-form-panel form > label,
+.curriculum-filters label,
+.curriculum-group-editor label {
+  gap: var(--form-label-control-gap);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--form-label-font-size);
+  font-weight: var(--form-label-font-weight);
+  line-height: var(--form-label-line-height);
+}
+.academic-form-panel input:not([type="checkbox"]):not([type="radio"]),
+.academic-form-panel select,
+.academic-form-panel textarea,
+.curriculum-filters input:not([type="checkbox"]):not([type="radio"]),
+.curriculum-filters select,
+.curriculum-group-editor input:not([type="checkbox"]):not([type="radio"]),
+.curriculum-group-editor select,
+.curriculum-subject-group-select select {
+  box-sizing: border-box;
+  min-height: var(--control-height-md);
+  font-family: var(--font-family);
+  font-size: var(--form-control-font-size);
+  font-weight: var(--form-control-font-weight);
+  line-height: var(--form-control-line-height);
+}
+.academic-form-panel label small,
+.curriculum-filters label small,
+.curriculum-group-editor label small {
+  font-size: var(--form-helper-font-size);
+  line-height: 1.5;
+}
