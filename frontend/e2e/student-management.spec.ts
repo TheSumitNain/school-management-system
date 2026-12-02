@@ -1536,7 +1536,9 @@ test("student admission, profile navigation and parent details render without br
   await newStateNameField.fill("");
   await page.getByRole("button", { name: "Add missing state / ut", exact: true }).click();
   await page.getByLabel("Search States / UTs").fill("Haryana");
-  await page.getByRole("button", { name: "State or Union Territory", exact: true }).click();
+  const stateSelect = page.getByRole("button", { name: "State or Union Territory", exact: true });
+  await expect(stateSelect).toBeEnabled();
+  await stateSelect.click();
   await page.getByRole("option", { name: "Haryana" }).click();
   await page.getByRole("button", { name: "Add missing district", exact: true }).click();
   const newLocationNameField = page.getByPlaceholder("Enter district");
