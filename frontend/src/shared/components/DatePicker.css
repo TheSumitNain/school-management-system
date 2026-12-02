@@ -30,3 +30,6 @@
 .app-date-footer{display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid var(--color-border)}
 .app-date-footer button{font-size:11px}
 @media(prefers-reduced-motion:reduce){.app-date-trigger{transition:none}}
+
+/* Date picker trigger uses the same typography as every standard form control. */
+.app-date-trigger{font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
