@@ -171,8 +171,7 @@ test("school workspace pages stay within narrow, tablet, and desktop viewports",
         await expect(page.getByRole("heading", { name: "Appearance mode" })).toBeVisible();
         await expect(page.locator(".appearance-option")).toHaveCount(4);
         await expect(page.locator(".palette-option")).toHaveCount(8);
-        await expect(page.locator(".theme-style-option")).toHaveCount(6);
-        await expect(page.locator(".audience-experience-option")).toHaveCount(6);
+        await expect(page.locator(".theme-style-option")).toHaveCount(9);
         if (width === 320) {
           await page.getByRole("button", { name: /Automatic schedule/ }).click();
           const darkStart = page.getByLabel("Turn Dark Mode on");
@@ -187,7 +186,7 @@ test("school workspace pages stay within narrow, tablet, and desktop viewports",
           await expect(lightStart).not.toHaveAttribute("aria-invalid", "true");
         }
         const settingsControlsFit = await page.evaluate(() => {
-          return [...document.querySelectorAll(".appearance-option, .theme-style-option, .audience-experience-option, .palette-option")].every(element => {
+          return [...document.querySelectorAll(".appearance-option, .theme-style-option, .palette-option")].every(element => {
             const rect = element.getBoundingClientRect();
             return rect.width > 0 && rect.left >= 0 && rect.right <= window.innerWidth + 1;
           });
@@ -216,9 +215,8 @@ test("school workspace pages stay within narrow, tablet, and desktop viewports",
     if (item.path === "/settings") {
       await expect(page.locator(".appearance-option")).toHaveCount(4);
       await expect(page.locator(".palette-option")).toHaveCount(8);
-        await expect(page.locator(".theme-style-option")).toHaveCount(6);
-        await expect(page.locator(".audience-experience-option")).toHaveCount(6);
-      const controlsFit = await page.locator(".appearance-option, .theme-style-option, .audience-experience-option, .palette-option").evaluateAll(elements =>
+        await expect(page.locator(".theme-style-option")).toHaveCount(9);
+      const controlsFit = await page.locator(".appearance-option, .theme-style-option, .palette-option").evaluateAll(elements =>
         elements.every(element => {
           const rect = element.getBoundingClientRect();
           return rect.width > 0 && rect.left >= 0 && rect.right <= window.innerWidth + 1;
