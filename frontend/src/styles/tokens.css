@@ -60,6 +60,19 @@
   --space-control-gap: var(--space-2);
   --space-inline-gap: var(--space-2);
 
+  /* One typography contract for every form and modal field. */
+  --form-label-font-size: 13px;
+  --form-label-font-weight: 600;
+  --form-label-line-height: 1.4;
+  --form-control-font-size: 14px;
+  --form-control-font-weight: 400;
+  --form-control-line-height: 1.4;
+  --form-helper-font-size: 12px;
+  --form-error-font-size: 12px;
+  --form-field-gap: 7px;
+  --form-row-gap: 15px;
+  --form-label-control-gap: 7px;
+
   --font-size-2xs: 10px;
   --font-size-2sm: 11px;
   --font-size-2xl: 30px;
