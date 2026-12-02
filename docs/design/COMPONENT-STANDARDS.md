@@ -51,3 +51,7 @@ Do not introduce one-off pixel values for common components. A justified excepti
 ### Form consistency adoption status
 
 The shared form contract is now applied to the common field components and the current Student, Staff, Academic, Attendance, Role, Teacher Assignment, Timetable, Platform Admin, and Staff workspace form/filter styles. Custom date-picker and select triggers also consume the shared control typography tokens. The design-token checker now guards these migrated styles against dropping the shared label/control typography tokens. This is an incremental migration: any newly added form or legacy form discovered outside this coverage must adopt the same tokens before its page is considered complete.
+
+### Compact form typography baseline
+
+The Class / Section / Subject academic form typography is the reference baseline for all standard forms: 11px labels, 12px entered/control text, 10px helper text, and 11px validation errors. These are centrally tokenized. A module must not enlarge standard field typography independently; preserve the same readable compact scale across all forms and modals.
