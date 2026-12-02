@@ -479,9 +479,9 @@ test("workload-only permission opens the workload report without loading staff d
   await page.getByLabel("Username").fill("workload-report-admin");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "My Workload", exact: true }).click();
+  await page.getByLabel("My Workload").click();
 
-  await expect(page.getByRole("button", { name: "My Workload", exact: true })).toBeVisible();
+  await expect(page.getByLabel("My Workload")).toBeVisible();
   await expect(page.getByRole("button", { name: "Reports", exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "My Workload", level: 1 })).toBeVisible();
   await expect(page.getByText("Workload Teacher", { exact: true })).toBeVisible();
