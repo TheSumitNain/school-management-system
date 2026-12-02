@@ -19,7 +19,7 @@ const themeStyles: { value: ThemeStyle; label: string; description: string }[] =
 const audienceExperiences: { value: AudienceExperience; label: string; description: string }[] = [
   { value: "standard", label: "Standard", description: "The balanced professional experience." },
   { value: "elder-friendly", label: "Elder Friendly", description: "Larger readable text, clearer controls and less visual clutter." },
-  { value: "kids-friendly", label: "Kids Friendly", description: "Cheerful illustrations and friendly, playful visual details." },
+  { value: "kids-friendly", label: "Kids Friendly", description: "Playful rounded cards and cheerful decorative details." },
   { value: "pink-dream", label: "Pink Dream", description: "Soft pink and lavender decorative surfaces, available to everyone." },
   { value: "nature-calm", label: "Nature Calm", description: "Gentle natural tones and calm visual details." },
   { value: "focus", label: "Focus Mode", description: "A quieter interface with reduced decorative motion." },
