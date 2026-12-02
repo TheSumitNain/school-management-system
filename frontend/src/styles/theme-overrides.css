@@ -677,27 +677,27 @@ input[type="radio"] {
   --radius-md: 14px;
   --radius-lg: 18px;
   --radius-xl: 22px;
-  --audience-decorative-tint: #fff4d9;
+  --audience-decorative-tint: var(--audience-kids-tint);
 }
 :root[data-audience="kids-friendly"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card) {
   border-radius: 18px;
-  border-color: color-mix(in srgb, #e9b85b 24%, var(--color-border));
+  border-color: color-mix(in srgb, var(--audience-kids-border) 24%, var(--color-border));
 }
 :root[data-audience="kids-friendly"] .content > .heading {
-  background-image: radial-gradient(circle at 92% 18%, color-mix(in srgb, #f7c9df 34%, transparent), transparent 24%);
+  background-image: radial-gradient(circle at 92% 18%, color-mix(in srgb, var(--audience-kids-highlight) 34%, transparent), transparent 24%);
 }
 :root[data-audience="pink-dream"] {
-  --audience-decorative-tint: #fff0f7;
+  --audience-decorative-tint: var(--audience-pink-tint);
 }
 :root[data-audience="pink-dream"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card) {
-  background-image: linear-gradient(135deg, color-mix(in srgb, #f8d9e9 24%, var(--color-surface)), var(--color-surface) 72%);
-  border-color: color-mix(in srgb, #c88baa 22%, var(--color-border));
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--audience-pink-surface) 24%, var(--color-surface)), var(--color-surface) 72%);
+  border-color: color-mix(in srgb, var(--audience-pink-border) 22%, var(--color-border));
 }
 :root[data-audience="nature-calm"] {
-  --audience-decorative-tint: #e9f2e8;
+  --audience-decorative-tint: var(--audience-nature-tint);
 }
 :root[data-audience="nature-calm"] :where(.appearance-section, .card, .panel, .stat-card, .welcome, .login-card) {
-  border-color: color-mix(in srgb, #789b78 22%, var(--color-border));
+  border-color: color-mix(in srgb, var(--audience-nature-border) 22%, var(--color-border));
 }
 :root[data-audience="focus"] {
   --shadow-sm: none;
