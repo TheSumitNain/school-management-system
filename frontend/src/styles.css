@@ -1545,3 +1545,35 @@ textarea[aria-invalid="true"]:focus,
 .theme-style-preview-neumorphic .theme-style-preview span:nth-child(2) {
   box-shadow: 3px 3px 7px color-mix(in srgb, var(--color-text) 14%, transparent), -3px -3px 7px color-mix(in srgb, var(--color-surface) 90%, transparent);
 }
+
+
+/* One portal-based tooltip style for every data-tooltip trigger in the app. */
+.app-tooltip {
+  position: fixed;
+  z-index: 20000;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-surface) 22%, transparent);
+  border-radius: 8px;
+  background: var(--color-text);
+  color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-family);
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.app-tooltip[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .app-tooltip:not([hidden]) { animation: app-tooltip-in 100ms ease-out both; }
+  @keyframes app-tooltip-in {
+    from { opacity: 0; transform: translateY(2px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
