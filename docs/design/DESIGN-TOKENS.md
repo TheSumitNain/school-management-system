@@ -85,26 +85,6 @@ Use the compact typography already established in the Class / Section / Subject 
 These values are centrally defined by the form tokens. Do not increase standard form typography to 13–14px on individual pages. Headings, table content, badges, and explanatory page copy have their own hierarchy and should not be mistaken for field typography.
 
 
-## Curated professional theme palettes
-
-The theme selector offers exactly eight palettes with intentionally distinct colour families:
-
-| Group | Palette | Navigation and accent treatment |
-|---|---|---|
-| Dark sidebar | Royal Blue | Deep navy sidebar, royal-blue accents |
-| Dark sidebar | Ocean Teal | Deep teal sidebar, teal accents |
-| Dark sidebar | Slate | Deep blue-grey sidebar, slate accents |
-| Dark sidebar | Forest | Deep forest sidebar, restrained green accents |
-| Premium light sidebar | Amethyst | Soft lavender sidebar, visible purple accents |
-| Premium light sidebar | Mauve | Warm mauve sidebar, muted plum accents |
-| Premium light sidebar | Champagne Gold | Warm ivory sidebar, rich gold-brown accents |
-| Premium light sidebar | Soft Rose | Pale rose sidebar, restrained rose accents |
-
-Terracotta, Saffron, Dune, Glacier, Obsidian, Graphite, Ruby, Copper, Cobalt, Alpine, Evergreen, and Lagoon are retired. Older Iris and Blush preferences are migrated as well. The store migration preserves a valid palette for existing users; retired identifiers are not exposed in the selector or CSS palette definitions.
-
-Premium palettes must not look faded or disabled. Blue, teal, slate/grey, and green are reserved for the dark-sidebar group; premium light-sidebar palettes use purple, mauve, gold, and rose. All eight palettes support Light and Dark appearance modes. Dark appearance mode keeps contrast-safe dark surfaces, while semantic status colours retain their universal meanings.
-
-
 ## Independent visual theme system
 
 The theme engine separates three preferences. They are stored independently and may be combined freely:
