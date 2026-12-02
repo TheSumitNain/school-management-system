@@ -45,7 +45,7 @@ frontend/src/
 ## State ownership
 
 - **TanStack Query:** API/server state, caching, request cancellation, invalidation and retry policy.
-- **Zustand:** small cross-page client preferences such as appearance mode and color palette. Do not mirror API data into Zustand.
+- **Zustand:** small cross-page client preferences such as appearance mode, visual theme style, and accent palette. Do not mirror API data into Zustand.
 - **React state:** local transient UI state (open dialog, active tab, input text).
 - **React Hook Form + Zod:** introduce when building substantial validated forms; do not add them to simple read-only screens.
 
@@ -55,7 +55,7 @@ frontend/src/
 - Keep query keys centralized within their feature and invalidate the narrowest affected keys after mutations.
 - Keep authorization on the API. Client permissions only control presentation/navigation.
 - Lazy-load route pages, not tiny shared primitives. Keep login, session bootstrap and the authenticated shell responsive.
-- Use shared semantic design tokens for colors, typography, spacing, radii, shadows and control sizing. Appearance mode (Light/Dark/System) and brand palette (Navy/Green/Purple/Teal) are independent preferences. `styles/tokens.css` is the only source of literal color values; component styles must use semantic CSS variables and must not introduce hex, RGB/HSL or named color literals. Run `npm run check:styles` and verify every shared component in all supported combinations. Persist preferences. Use shared loading/error/empty components; do not duplicate one-off page styling.
+- Use shared semantic design tokens for colors, typography, spacing, radii, shadows and control sizing. Appearance mode (Light/Dark/System/Schedule), visual theme style, and accent palette are three independent preferences. Appearance owns neutral surfaces and text; theme style owns effects and surface treatments; accent palette owns brand and interactive accents only. `styles/tokens.css` is the only source of literal color values; component styles must use semantic CSS variables and must not introduce hex, RGB/HSL or named color literals. Run `npm run check:styles` and verify every shared component in all supported combinations. Persist preferences. Use shared loading/error/empty components; do not duplicate one-off page styling.
 - Every feature should define loading, empty, error, success and permission-denied behavior.
 - Clear user-scoped query cache on logout/account changes.
 - Do not add a dependency without a concrete need and bundle-size consideration.
@@ -80,7 +80,7 @@ frontend/src/
 - User-facing copy is concise, action-oriented and non-technical. Avoid unnecessary screens, repeated prompts and redundant confirmation steps.
 ## Current migration status
 
-The current frontend already contains working sign-in/MFA/session handling and an initial dashboard. The foundation is being introduced incrementally: QueryClient and Zustand appearance/palette preferences are wired at the root; centralized semantic tokens, four color palettes, Light/Dark/System controls, token-based shared styles, a CSS token guard, dashboard skeleton and error boundary have been added. Platform Admin management and school onboarding are implemented against the currently registered backend endpoints, with the Platform Admin page code-split. School staff data is the first School Admin query migrated to TanStack Query. Shared component colors have been migrated to semantic tokens and are guarded by `npm run check:styles`; remaining legacy layout dimensions should be migrated in small verified steps rather than rewritten all at once.
+The current frontend already contains working sign-in/MFA/session handling and an initial dashboard. The foundation is being introduced incrementally: QueryClient and Zustand appearance, visual theme style, and accent preferences are wired independently at the root; centralized semantic tokens, four color palettes, Light/Dark/System controls, token-based shared styles, a CSS token guard, dashboard skeleton and error boundary have been added. Platform Admin management and school onboarding are implemented against the currently registered backend endpoints, with the Platform Admin page code-split. School staff data is the first School Admin query migrated to TanStack Query. Shared component colors have been migrated to semantic tokens and are guarded by `npm run check:styles`; remaining legacy layout dimensions should be migrated in small verified steps rather than rewritten all at once.
 ## Field labels, requiredness and contextual help
 
 - Every editable field must visibly identify itself as **Required** or **Optional**. Use an explicit text marker; an asterisk can be supplementary but cannot be the sole signal. For conditional fields, state the condition in plain language.
