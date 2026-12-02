@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 export type ThemePreference = "light" | "dark" | "system" | "schedule";
-export type ThemeStyle = "glass" | "gradient" | "minimal" | "soft-depth" | "executive" | "midnight-glow" | "aurora" | "school-doodles" | "neumorphic";
+export type ThemeStyle = "glass" | "gradient" | "minimal" | "soft-depth" | "executive" | "midnight-glow" | "aurora" | "contour-flow" | "neumorphic";
 export type ThemeAccentPalette = "royal" | "ocean" | "slate" | "forest" | "amethyst" | "mauve" | "champagne" | "rose";
 
 type ThemeState = {
@@ -18,7 +18,7 @@ type ThemeState = {
 };
 
 const validPreferences: ThemePreference[] = ["light", "dark", "system", "schedule"];
-const validStyles: ThemeStyle[] = ["glass", "gradient", "minimal", "soft-depth", "executive", "midnight-glow", "aurora", "school-doodles", "neumorphic"];
+const validStyles: ThemeStyle[] = ["glass", "gradient", "minimal", "soft-depth", "executive", "midnight-glow", "aurora", "contour-flow", "neumorphic"];
 const validPalettes: ThemeAccentPalette[] = ["royal", "ocean", "slate", "forest", "amethyst", "mauve", "champagne", "rose"];
 const legacyPaletteMap: Record<string, ThemeAccentPalette> = {
   royal: "royal", ocean: "ocean", slate: "slate", forest: "forest",
@@ -52,7 +52,7 @@ export const useThemeStore = create<ThemeState>()(
         darkStart: state.darkStart,
         lightStart: state.lightStart,
       }),
-      version: 11,
+      version: 12,
       migrate: (persistedState) => {
         const state = persistedState as {
           preference?: string; themeStyle?: string; accentPalette?: string; audienceExperience?: string; palette?: string;
@@ -63,7 +63,7 @@ export const useThemeStore = create<ThemeState>()(
         return {
           ...state,
           preference: validPreferences.includes(state.preference as ThemePreference) ? state.preference as ThemePreference : "system",
-          themeStyle: state.themeStyle === "paper" ? "school-doodles" : validStyles.includes(state.themeStyle as ThemeStyle) ? state.themeStyle as ThemeStyle : "minimal",
+          themeStyle: state.themeStyle === "paper" || state.themeStyle === "school-doodles" ? "contour-flow" : validStyles.includes(state.themeStyle as ThemeStyle) ? state.themeStyle as ThemeStyle : "minimal",
           accentPalette: validPalettes.includes(migratedPalette) ? migratedPalette : "royal",
           darkStart: /^([01]\d|2[0-3]):[0-5]\d$/.test(state.darkStart ?? "") ? state.darkStart! : "19:00",
           lightStart: /^([01]\d|2[0-3]):[0-5]\d$/.test(state.lightStart ?? "") ? state.lightStart! : "06:00",
