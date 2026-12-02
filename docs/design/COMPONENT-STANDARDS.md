@@ -23,3 +23,14 @@ All modules must use shared implementations or shared style primitives for the s
 - Save success, failure, destructive confirmation, loading, empty, and permission-denied states must be consistent.
 - Disabled controls use neutral disabled styling, not error red.
 - Destructive actions use the shared danger variant.
+
+## Shared geometry and visual contract
+
+Every page must use the same foundation tokens for:
+- margins, padding, field gaps, card padding, section spacing, and responsive page gutters;
+- label/control alignment, icon-to-text gaps, action-row alignment, and table cell alignment;
+- font family, size, weight, line-height, and text hierarchy;
+- control/button heights, checkbox/radio sizes, icon sizes, border widths, radii, and elevation;
+- focus, hover, active, disabled, loading, invalid, read-only, and destructive states.
+
+Do not introduce one-off pixel values for common components. A justified exception must be documented in the UI decision log and must not create inconsistent behaviour for the same control on another page.
