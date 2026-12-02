@@ -72,6 +72,43 @@ for (const line of tokenSource.split("\n")) {
   if (insidePaletteBlock && line.includes("}")) insidePaletteBlock = false;
 }
 
+
+const requiredFormStyleFiles = [
+  "styles.css",
+  "shared/components/FieldLabel.css",
+  "shared/components/Modal.css",
+  "shared/components/DatePicker.css",
+  "shared/components/Select.css",
+  "features/school-admin/pages/StudentManagementPage.css",
+  "features/school-admin/pages/StaffManagementPage.css",
+  "features/school-admin/pages/AcademicStructurePage.css",
+  "features/school-admin/pages/AttendanceManagementPage.css",
+  "features/school-admin/pages/RoleManagementPage.css",
+  "features/school-admin/pages/TeacherAssignmentsPage.css",
+  "features/school-admin/pages/TimetableManagementPage.css",
+  "features/platform-admin/pages/PlatformAdminPage.css",
+  "features/school-admin/components/StaffLeaveWorkspace.css",
+  "features/school-admin/components/StaffIDCardsWorkspace.css",
+  "features/school-admin/components/StaffSubstitutionWorkspace.css",
+  "features/school-admin/components/StaffOperationalReportsWorkspace.css",
+  "features/school-admin/components/StaffWorkloadReportWorkspace.css",
+  "features/school-admin/components/StaffPermissionOverrides.css",
+  "features/school-admin/components/StaffRoleAssignments.css",
+];
+
+for (const file of requiredFormStyleFiles) {
+  const path = join(sourceRoot, file);
+  const source = readFileSync(path, "utf8");
+  for (const token of ["--form-label-font-size", "--form-control-font-size"]) {
+    if (!source.includes(token)) {
+      violations.push({
+        file,
+        declaration: "Form styles must consume the shared token " + token,
+      });
+    }
+  }
+}
+
 const colorProperties = /(?:^|[;{])\s*(?:color|background(?:-color)?|border(?:-[a-z-]+)?-color|outline-color|fill|stroke|box-shadow|text-shadow)\s*:\s*([^;}]+)/gim;
 const rawColor = /#[\da-f]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\s*\(|\b(?:white|black|red|blue|green|purple|orange|yellow|gray|grey|silver|maroon|navy|teal)\b/i;
 
