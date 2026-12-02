@@ -20,3 +20,11 @@
 
 ## State coverage
 Every interactive page should be checked for loading, empty, success, validation error, server error, permission denied, disabled, and read-only states.
+
+
+## Label and custom-control hit areas
+
+- A native label may wrap a custom button-based Select or DatePicker for legacy form markup. Clicking blank label space or label text must not proxy-activate that custom control.
+- The application-level click guard prevents native label forwarding only for blank/text areas of labels that contain shared Select/DatePicker controls. Clicks inside the actual control, hint buttons, and ordinary text inputs remain unaffected.
+- Keep the visible Select/DatePicker trigger as the only pointer/touch activation area. Preserve keyboard activation and normal label-to-text-input focus behavior.
+- When building new forms, prefer a separate label element and control container instead of wrapping custom button controls in a native label.
