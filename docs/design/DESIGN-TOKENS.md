@@ -92,7 +92,7 @@ The theme engine separates three preferences. They are stored independently and 
 | Preference | Options | Responsibility |
 |---|---|---|
 | Appearance mode | Light, Dark, System, Automatic Schedule | Neutral page/workspace/surface/sidebar/input colours, text, borders and colour scheme |
-| Theme style | Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, Midnight Glow, Aurora Atmosphere, Paper & Canvas, Soft Neumorphic | Surface effects, blur, gradients, elevation, radius and decorative treatment |
+| Theme style | Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, Midnight Glow, Aurora Atmosphere, School Doodles, Soft Neumorphic | Surface effects, blur, gradients, elevation, radius and decorative treatment |
 | Accent palette | Royal Blue, Ocean Teal, Slate, Forest, Amethyst, Mauve, Champagne Gold, Soft Rose | Brand, primary action, focus, selected navigation and restrained highlights only |
 
 ### Theme-style constraints
@@ -103,7 +103,7 @@ The theme engine separates three preferences. They are stored independently and 
 - Elegant Executive uses refined neutral surfaces and understated borders.
 - Midnight Glow uses restrained accent glow, not bright neon across the application.
 - Aurora Atmosphere uses layered radial background light; keep content surfaces readable and animation non-essential.
-- Paper & Canvas uses a subtle CSS grid texture and paper-like surface edges; never use noisy texture behind dense data.
+- School Doodles uses a repeating monochrome school-icon wallpaper (school building, pencil, graduation cap, book, ruler and school bus) behind page content. Keep opacity low, use theme tokens for its tint, and preserve clear content surfaces in Light and Dark modes.
 - Soft Neumorphic uses subtle raised/inset depth with visible borders and accessible contrast; avoid low-contrast controls.
 - Every style supports both Light and Dark appearance modes and all accent palettes.
 - Theme styles must not change shared form typography, control geometry, spacing, semantic status colours, or responsive layout.
