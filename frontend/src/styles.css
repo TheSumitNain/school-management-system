@@ -1577,3 +1577,5 @@ textarea[aria-invalid="true"]:focus,
     to { opacity: 1; transform: translateY(0); }
   }
 }
+
+.tooltip-trigger { display: inline-flex; min-width: 0; }
