@@ -663,15 +663,28 @@ input[type="radio"] {
   border-color: color-mix(in srgb, var(--color-brand) 16%, var(--color-border));
   box-shadow: 0 12px 34px color-mix(in srgb, var(--color-brand) 7%, transparent);
 }
-/* Paper & Canvas: subtle grid texture and paper-like surfaces. */
-:root[data-theme-style="paper"] { --radius-lg: 10px; --radius-xl: 14px; }
-:root[data-theme-style="paper"] .main > .content {
-  background-image: linear-gradient(90deg, color-mix(in srgb, var(--color-border) 16%, transparent) 1px, transparent 1px), linear-gradient(color-mix(in srgb, var(--color-border) 16%, transparent) 1px, transparent 1px);
-  background-size: 28px 28px;
+/* School Doodles: a quiet, monochrome school-icon wallpaper behind page content. */
+:root[data-theme-style="school-doodles"] .main > .content {
+  position: relative;
+  isolation: isolate;
 }
-:root[data-theme-style="paper"] :where(.appearance-section, .card, .panel, .stat-card, .table-container, .table-wrap, .form-panel) {
-  border-color: color-mix(in srgb, var(--color-border) 82%, var(--color-text-muted));
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-text) 5%, transparent);
+:root[data-theme-style="school-doodles"] .main > .content::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background-color: var(--color-text-muted);
+  opacity: .095;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='230' viewBox='0 0 260 230' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(18 18)'%3E%3Cpath d='M4 22 24 4l20 18v25H4zM16 47V31h16v16M2 22h44'/%3E%3C/g%3E%3Cg transform='translate(104 15) rotate(-12)'%3E%3Cpath d='m4 40 7-7L39 5l8 8-28 28-10 3zM11 33l8 8M39 5l8 8'/%3E%3C/g%3E%3Cg transform='translate(184 24)'%3E%3Cpath d='M2 13 25 3l23 10-23 10zM12 18v13c8 6 18 6 26 0V18M48 13v18'/%3E%3C/g%3E%3Cg transform='translate(26 126)'%3E%3Cpath d='M2 8q13-8 25 0 12-8 25 0v34q-13-8-25 0-12-8-25 0zM27 8v34'/%3E%3C/g%3E%3Cg transform='translate(112 125)'%3E%3Cpath d='M2 10h48v24H2zM8 10V4h36v6M12 16v12M20 16v12M28 16v12M36 16v12M44 16v12'/%3E%3C/g%3E%3Cg transform='translate(192 126)'%3E%3Cpath d='M2 13h43l8 10v18H2zM10 13l5-9h19l7 9M9 41v-9h10v9M37 41v-9h10v9M9 23h8M24 23h8'/%3E%3C/g%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='230' viewBox='0 0 260 230' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(18 18)'%3E%3Cpath d='M4 22 24 4l20 18v25H4zM16 47V31h16v16M2 22h44'/%3E%3C/g%3E%3Cg transform='translate(104 15) rotate(-12)'%3E%3Cpath d='m4 40 7-7L39 5l8 8-28 28-10 3zM11 33l8 8M39 5l8 8'/%3E%3C/g%3E%3Cg transform='translate(184 24)'%3E%3Cpath d='M2 13 25 3l23 10-23 10zM12 18v13c8 6 18 6 26 0V18M48 13v18'/%3E%3C/g%3E%3Cg transform='translate(26 126)'%3E%3Cpath d='M2 8q13-8 25 0 12-8 25 0v34q-13-8-25 0-12-8-25 0zM27 8v34'/%3E%3C/g%3E%3Cg transform='translate(112 125)'%3E%3Cpath d='M2 10h48v24H2zM8 10V4h36v6M12 16v12M20 16v12M28 16v12M36 16v12M44 16v12'/%3E%3C/g%3E%3Cg transform='translate(192 126)'%3E%3Cpath d='M2 13h43l8 10v18H2zM10 13l5-9h19l7 9M9 41v-9h10v9M37 41v-9h10v9M9 23h8M24 23h8'/%3E%3C/g%3E%3C/svg%3E");
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: 260px 230px;
+  mask-size: 260px 230px;
+}
+:root[data-theme-style="school-doodles"] :where(.appearance-section, .card, .panel, .stat-card, .table-container, .table-wrap, .form-panel) {
+  border-color: var(--color-border);
 }
 /* Soft Neumorphic: restrained raised and inset depth with accessible contrast. */
 :root[data-theme-style="neumorphic"] { --radius-lg: 18px; --radius-xl: 22px; }
