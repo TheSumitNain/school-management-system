@@ -7,14 +7,14 @@ const tokenSource = readFileSync(join(sourceRoot, "styles/tokens.css"), "utf8");
 const violations = [];
 
 const requiredAccentPalettes = ["royal", "ocean", "slate", "forest", "amethyst", "mauve", "champagne", "rose"];
-const retiredPaletteSelectors = /:root\\[data-palette=/;
+const hasLegacyPaletteSelectors = tokenSource.includes(":root[data-palette=");
 for (const palette of requiredAccentPalettes) {
   if (!tokenSource.includes(`:root[data-accent="${palette}"]`) ||
       !tokenSource.includes(`:root[data-theme="dark"][data-accent="${palette}"]`)) {
     violations.push({ file: "styles/tokens.css", declaration: "Missing Light/Dark accent definition for " + palette });
   }
 }
-if (retiredPaletteSelectors.test(tokenSource)) {
+if (hasLegacyPaletteSelectors) {
   violations.push({ file: "styles/tokens.css", declaration: "Legacy palette selectors must not control surfaces or navigation." });
 }
 const requiredThemeStyles = ["glass", "gradient", "minimal", "soft-depth", "executive", "midnight-glow"];
