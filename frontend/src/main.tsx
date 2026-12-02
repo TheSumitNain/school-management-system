@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { GlobalTooltipLayer } from "./shared/components/GlobalTooltipLayer";
 import { AppProviders } from "./app/providers";
 import "./styles/tokens.css";
 import "./styles.css";
@@ -25,6 +26,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <AppErrorBoundary>
       <AppProviders>
         <App />
+        <GlobalTooltipLayer />
       </AppProviders>
     </AppErrorBoundary>
   </React.StrictMode>,
