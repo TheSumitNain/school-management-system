@@ -1519,7 +1519,7 @@ textarea[aria-invalid="true"]:focus,
 .login-card label small,.form-panel label small{font-size:var(--form-helper-font-size);line-height:1.5}
 
 .theme-style-preview-aurora .theme-style-preview {
-  background: radial-gradient(ellipse at 20% 15%, color-mix(in srgb, var(--color-brand) 65%, white), transparent 55%), linear-gradient(135deg, var(--color-workspace), var(--color-brand-soft));
+  background: radial-gradient(ellipse at 20% 15%, color-mix(in srgb, var(--color-brand) 65%, var(--color-surface)), transparent 55%), linear-gradient(135deg, var(--color-workspace), var(--color-brand-soft));
 }
 .theme-style-preview-paper .theme-style-preview {
   background-color: var(--color-surface);
