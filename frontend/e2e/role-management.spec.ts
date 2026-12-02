@@ -77,7 +77,7 @@ test("custom roles can be created, granted delegated permissions and safely revo
     return rect.left >= 0 && rect.right <= window.innerWidth + 1 && rect.width > 0;
   });
   expect(createDialogFits, "create role dialog should fit a 320px viewport").toBe(true);
-  await expect(createDialog.getByText("Required")).toBeVisible();
+  await expect(createDialog.locator('.app-field-label__status[aria-label="Required"]')).toBeVisible();
   await createDialog.getByRole("button", { name: "Create role" }).click();
   await expect(createDialog.getByText("Enter a role name with at least 2 characters.")).toBeVisible();
   expect(createCalls).toBe(0);
@@ -96,7 +96,7 @@ test("custom roles can be created, granted delegated permissions and safely revo
 
   await permissionDialog.getByRole("button", { name: "Add delegated permission" }).click();
   const grantDialog = page.getByRole("dialog", { name: "Grant a delegated permission" });
-  await expect(grantDialog.getByText("Required")).toBeVisible();
+  await expect(grantDialog.locator('.app-field-label__status[aria-label="Required"]')).toBeVisible();
   const grantDialogFits = await grantDialog.evaluate(element => {
     const rect = element.getBoundingClientRect();
     return rect.left >= 0 && rect.right <= window.innerWidth + 1 && rect.width > 0;
