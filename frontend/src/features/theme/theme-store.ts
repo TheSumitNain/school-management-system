@@ -23,6 +23,7 @@ const validPalettes: ThemeAccentPalette[] = ["royal", "ocean", "slate", "forest"
 const legacyPaletteMap: Record<string, ThemeAccentPalette> = {
   royal: "royal", ocean: "ocean", slate: "slate", forest: "forest",
   amethyst: "amethyst", mauve: "mauve", champagne: "champagne", rose: "rose",
+  lime: "lime", bhagwa: "bhagwa", mint: "mint", coral: "coral",
   cobalt: "royal", alpine: "slate", evergreen: "forest", lagoon: "ocean",
   iris: "amethyst", blush: "rose",
   terracotta: "champagne", saffron: "champagne", dune: "champagne", copper: "champagne",
