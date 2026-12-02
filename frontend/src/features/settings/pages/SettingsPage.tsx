@@ -1,6 +1,6 @@
 import { Clock3, Monitor, Moon, Sun } from "lucide-react";
 import { notifyToast } from "../../../shared/notifications";
-import { useThemeStore, type ThemePalette, type ThemePreference } from "../../theme/theme-store";
+import { useThemeStore, type ThemeAccentPalette, type ThemePreference, type ThemeStyle } from "../../theme/theme-store";
 
 const modes: { value: ThemePreference; label: string; description: string; icon: typeof Sun }[] = [
   { value: "light", label: "Light", description: "A bright, clear workspace.", icon: Sun },
@@ -8,13 +8,19 @@ const modes: { value: ThemePreference; label: string; description: string; icon:
   { value: "system", label: "System", description: "Follow your device appearance setting.", icon: Monitor },
   { value: "schedule", label: "Automatic schedule", description: "Switch between Light and Dark at set times.", icon: Clock3 },
 ];
-const darkSidebarPalettes: { value: ThemePalette; label: string }[] = [
+const themeStyles: { value: ThemeStyle; label: string; description: string }[] = [
+  { value: "glass", label: "Glassmorphism", description: "Frosted surfaces, translucent layers and refined blur." },
+  { value: "gradient", label: "Linear Gradient", description: "Smooth colour transitions and expressive accent treatments." },
+  { value: "minimal", label: "Minimal Professional", description: "Clean surfaces, crisp borders and restrained decoration." },
+  { value: "soft-depth", label: "Soft Depth", description: "Gentle elevation, layered cards and soft shadows." },
+  { value: "executive", label: "Elegant Executive", description: "Warm, refined surfaces with premium understated details." },
+  { value: "midnight-glow", label: "Midnight Glow", description: "Subtle ambient glow and luminous interactive accents." },
+];
+const accentPalettes: { value: ThemeAccentPalette; label: string }[] = [
   { value: "royal", label: "Royal Blue" },
   { value: "ocean", label: "Ocean Teal" },
   { value: "slate", label: "Slate" },
   { value: "forest", label: "Forest" },
-];
-const premiumPalettes: { value: ThemePalette; label: string }[] = [
   { value: "amethyst", label: "Amethyst" },
   { value: "mauve", label: "Mauve" },
   { value: "champagne", label: "Champagne Gold" },
@@ -24,8 +30,10 @@ const premiumPalettes: { value: ThemePalette; label: string }[] = [
 export function SettingsPage() {
   const preference = useThemeStore((state) => state.preference);
   const setPreference = useThemeStore((state) => state.setPreference);
-  const palette = useThemeStore((state) => state.palette);
-  const setPalette = useThemeStore((state) => state.setPalette);
+  const themeStyle = useThemeStore((state) => state.themeStyle);
+  const setThemeStyle = useThemeStore((state) => state.setThemeStyle);
+  const accentPalette = useThemeStore((state) => state.accentPalette);
+  const setAccentPalette = useThemeStore((state) => state.setAccentPalette);
   const darkStart = useThemeStore((state) => state.darkStart);
   const lightStart = useThemeStore((state) => state.lightStart);
   const setSchedule = useThemeStore((state) => state.setSchedule);
@@ -37,10 +45,16 @@ export function SettingsPage() {
     notifyToast("success", "Appearance mode updated.");
   }
 
-  function changePalette(value: ThemePalette) {
-    if (palette === value) return;
-    setPalette(value);
-    notifyToast("success", "Brand palette updated.");
+  function changeThemeStyle(value: ThemeStyle) {
+    if (themeStyle === value) return;
+    setThemeStyle(value);
+    notifyToast("success", "Theme style updated.");
+  }
+
+  function changeAccentPalette(value: ThemeAccentPalette) {
+    if (accentPalette === value) return;
+    setAccentPalette(value);
+    notifyToast("success", "Accent palette updated.");
   }
 
   function changeSchedule(nextDarkStart: string, nextLightStart: string) {
@@ -58,12 +72,12 @@ export function SettingsPage() {
         <div>
           <span className="eyebrow">PREFERENCES</span>
           <h1>Settings</h1>
-          <p>Manage how SchoolDesk looks on this device.</p>
+          <p>Personalise the visual experience of SchoolDesk on this device.</p>
         </div>
       </div>
       <section className="appearance-section" aria-labelledby="appearance-mode-title">
         <h2 id="appearance-mode-title">Appearance mode</h2>
-        <p>Choose Light or Dark, follow your device setting, or let SchoolDesk switch automatically on a daily schedule. Your choice is saved automatically.</p>
+        <p>Choose Light or Dark independently of your theme style and accent palette. System and automatic schedule are also supported.</p>
         <div className="appearance-options">
           {modes.map(({ value, label, description, icon: Icon }) => (
             <button key={value} type="button" className="appearance-option" aria-pressed={preference === value} onClick={() => changePreference(value)}>
@@ -93,32 +107,29 @@ export function SettingsPage() {
           </div>
         )}
       </section>
-      <section className="appearance-section" aria-labelledby="brand-palette-title">
-        <h2 id="brand-palette-title">Brand palette</h2>
-        <p>Choose a coordinated color system for the workspace, header, navigation and interface accents.</p>
-        <div className="palette-group">
-          <h3>Dark sidebar</h3>
-          <p>Deep, calm navigation colours with a clear light workspace.</p>
-          <div className="palette-options">
-            {darkSidebarPalettes.map(({ value, label }) => (
-              <button key={value} type="button" className="palette-option" aria-pressed={palette === value} onClick={() => changePalette(value)}>
-                <span className={`palette-swatch palette-swatch-${value}`} aria-hidden="true" />
-                {label}
-              </button>
-            ))}
-          </div>
+      <section className="appearance-section" aria-labelledby="theme-style-title">
+        <h2 id="theme-style-title">Theme style</h2>
+        <p>Choose the visual design language. This changes surface treatments and effects, not your selected accent colour or Light/Dark mode.</p>
+        <div className="theme-style-options">
+          {themeStyles.map(({ value, label, description }) => (
+            <button key={value} type="button" className={`theme-style-option theme-style-preview-${value}`} aria-pressed={themeStyle === value} onClick={() => changeThemeStyle(value)}>
+              <span className="theme-style-preview" aria-hidden="true"><span /><span /><span /></span>
+              <strong>{label}</strong>
+              <small>{description}</small>
+            </button>
+          ))}
         </div>
-        <div className="palette-group">
-          <h3>Premium light sidebar</h3>
-          <p>Distinct premium colour accents with a softly tinted light sidebar.</p>
-          <div className="palette-options">
-            {premiumPalettes.map(({ value, label }) => (
-              <button key={value} type="button" className="palette-option" aria-pressed={palette === value} onClick={() => changePalette(value)}>
-                <span className={`palette-swatch palette-swatch-${value}`} aria-hidden="true" />
-                {label}
-              </button>
-            ))}
-          </div>
+      </section>
+      <section className="appearance-section" aria-labelledby="accent-palette-title">
+        <h2 id="accent-palette-title">Accent palette</h2>
+        <p>Choose the brand colour used for primary actions, active navigation, focus indicators and selected states. Surfaces remain controlled by Appearance and Theme Style.</p>
+        <div className="palette-options">
+          {accentPalettes.map(({ value, label }) => (
+            <button key={value} type="button" className="palette-option" aria-pressed={accentPalette === value} onClick={() => changeAccentPalette(value)}>
+              <span className={`palette-swatch palette-swatch-${value}`} aria-hidden="true" />
+              {label}
+            </button>
+          ))}
         </div>
       </section>
     </div>
