@@ -15,7 +15,7 @@ These standards exist so school owners, administrators, teachers and other in-sc
 
 ## 2. Field-level validation
 
-- Every field has a visible, specific label and clear required/optional indication.
+- Every field has a visible, specific label and clear required/optional indication. Required fields show `*` and optional fields show `(Optional)` on the same line as the label; never put this indicator on a separate line below it. Conditional requirements stay inline as descriptive text.
 - Every editable text, email, password, search, number and other value-entry field must provide a meaningful placeholder that shows the expected kind or format of data (use realistic, non-sensitive examples such as `e.g. ADM-2026-001`). Do not use placeholders as labels or repeat generic text such as `Enter value`.
 - Required dropdowns must show a task-specific prompt such as `Select class` or `Choose teacher`; optional filters must clearly communicate their unfiltered state (for example, `All statuses`).
 - Date controls must explain what date is expected through a contextual prompt or adjacent helper text. For native date/time/number controls where browsers may hide or ignore placeholders, provide visible helper text with a concrete format/example.
