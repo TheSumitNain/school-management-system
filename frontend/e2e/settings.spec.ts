@@ -33,7 +33,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-accent", "slate");
   const migratedPreference = await page.evaluate(() => JSON.parse(localStorage.getItem("schooldesk.theme") ?? "{}"));
-  expect(migratedPreference.version).toBe(10);
+  expect(migratedPreference.version).toBe(11);
   expect(migratedPreference.state.accentPalette).toBe("slate");
 
   // Verify the complete Settings surface at compact phone and landscape sizes,
@@ -84,7 +84,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
     ["Glassmorphism", "glass", "17px"], ["Linear Gradient", "gradient", "12px"],
     ["Minimal Professional", "minimal", "12px"], ["Soft Depth", "soft-depth", "16px"],
     ["Elegant Executive", "executive", "10px"], ["Midnight Glow", "midnight-glow", "12px"],
-    ["Aurora Atmosphere", "aurora", null], ["Paper & Canvas", "paper", "10px"], ["Soft Neumorphic", "neumorphic", "18px"],
+    ["Aurora Atmosphere", "aurora", null], ["School Doodles", "school-doodles", null], ["Soft Neumorphic", "neumorphic", "18px"],
   ];
   for (const [name, value, radius] of styleOptions) {
     const option = page.getByRole("button", { name: new RegExp(name) });
@@ -100,6 +100,14 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
     if (value === "gradient") {
       const gradient = await page.locator(".appearance-section").first().evaluate(element => getComputedStyle(element).backgroundImage);
       expect(gradient).toContain("linear-gradient");
+    }
+    if (value === "school-doodles") {
+      const wallpaper = await page.locator(".main > .content").evaluate(element => {
+        const style = getComputedStyle(element, "::before");
+        return { mask: style.maskImage || style.webkitMaskImage, opacity: Number(style.opacity) };
+      });
+      expect(wallpaper.mask).toContain("data:image/svg+xml");
+      expect(wallpaper.opacity).toBeGreaterThan(0);
     }
   }
   await page.getByRole("button", { name: /Minimal Professional/ }).click();
