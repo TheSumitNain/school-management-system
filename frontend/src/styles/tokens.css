@@ -45,6 +45,13 @@
   --control-height: 42px;
   --content-max-width: 1240px;
 
+  /* Shared application tooltip contract. */
+  --tooltip-font-size: 11px;
+  --tooltip-padding: 7px 10px;
+  --tooltip-radius: 8px;
+  --tooltip-max-width: 280px;
+  --tooltip-offset: 9px;
+
   /* Unified foundation scale: shared by every page and component. */
   --space-0: 0;
   --space-7: 28px;
