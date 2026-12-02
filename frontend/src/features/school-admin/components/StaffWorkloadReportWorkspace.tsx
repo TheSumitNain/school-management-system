@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Download, RefreshCw, Search } from "lucide-react";
+import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { useStaffSubstitutionTimetableYearQuery, useTeacherWorkloadReportQuery } from "../queries";
 import "./StaffWorkloadReportWorkspace.css";
 
@@ -94,8 +95,8 @@ export function StaffWorkloadReportWorkspace({permissions}:Props){
       <article><span>Days with lessons</span><strong>{daysWithLessons}</strong></article>
     </div>}
     {canReadSchoolStaff && <div className="staff-workload-report-filters">
-      <label><span>Search staff</span><div className="staff-workload-report-search"><Search size={14}/><input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Name, employee code or designation" aria-label="Search workload report staff"/></div></label>
-      <label><span>Employment status</span><select value={employmentFilter} onChange={event=>setEmploymentFilter(event.target.value)} aria-label="Filter workload report by employment status"><option value="all">All employment statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+      <label><FieldLabel label="Search staff" status="none"/><div className="staff-workload-report-search"><Search size={14}/><input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Name, employee code or designation" aria-label="Search workload report staff"/></div></label>
+      <label><FieldLabel label="Employment status" status="none"/><select value={employmentFilter} onChange={event=>setEmploymentFilter(event.target.value)} aria-label="Filter workload report by employment status"><option value="all">All employment statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
       {filtersChanged&&<div className="staff-workload-report-filter-actions"><button type="button" onClick={()=>{setSearch("");setEmploymentFilter("all");}}>Clear filters</button></div>}
     </div>}
     {reportQuery.isLoading&&<p className="staff-workload-report-muted">Loading {canReadSchoolStaff?"school":"your"} workload…</p>}
