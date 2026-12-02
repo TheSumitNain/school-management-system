@@ -93,3 +93,12 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 **Decision:** Thin Contour Flow strokes to 0.6px and tighten contour spacing. Add four distinct accent options: Lime Pop (#C7F45B), Bhagwa, Ice Mint (#82ECE4), and Coral, bringing the catalogue to twelve.
 
 **Accessibility:** Bright swatch colours remain true to their preview values; action colours are contrast-adjusted for readable text in Light and Dark modes. Semantic status colours and neutral surfaces remain independent.
+
+
+## 2026-12-02 — Twenty distinct accent palette options
+
+**Decision:** Remove Forest from the selectable accent palette and expand the catalogue to exactly twenty options. Add Indigo, Sky Blue, Cyan, Jade, Fuchsia, Plum, Burgundy, Crimson, and Tangerine to the existing eleven remaining palettes.
+
+**Migration:** Existing saved Forest selections migrate to Ocean Teal so no user is left with an unsupported palette value. The theme style and appearance preferences remain unchanged.
+
+**Accessibility:** Each new palette has separate Light and Dark action/focus shades and a distinct preview swatch. Accent palettes remain independent of neutral surfaces and universal semantic status colours.
