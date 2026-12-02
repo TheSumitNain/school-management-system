@@ -24,3 +24,7 @@
 - Exceptions require a documented reason.
 
 **Adoption:** Enforce the shared contract in FieldLabel and shared modal styles, then apply it to each page's custom form wrappers during page-by-page migration.
+
+## 2026-12-02 — Form consistency migration expanded
+
+Applied the universal form typography and control scale to Student, Staff, Academic, Attendance, Role, Teacher Assignment, Timetable, Platform Admin, and Staff workspace form/filter styles. Shared date-picker and select triggers now consume the same control typography tokens. The design-token checker requires the shared label/control tokens in the migrated style files so future edits cannot silently remove the contract. This is an incremental adoption milestone, not a claim that every legacy or future form has already been visually verified.
