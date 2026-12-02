@@ -53,7 +53,8 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
         }),
         optionCounts: {
           modes: document.querySelectorAll(".appearance-option").length,
-          styles: document.querySelectorAll(".theme-style-option").length,\n          palettes: document.querySelectorAll(".palette-option").length,
+          styles: document.querySelectorAll(".theme-style-option").length,
+          palettes: document.querySelectorAll(".palette-option").length,
         },
       };
     });
