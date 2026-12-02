@@ -1,0 +1,26 @@
+# UI Design System
+
+## Purpose
+Provide one consistent, accessible, responsive UI language across every module. Pages must use shared components and documented tokens rather than inventing local visual styles.
+
+## Core principles
+- Consistency: the same control has the same appearance, states, spacing, and interaction everywhere.
+- Clear hierarchy: page, section, content, and action areas remain visually distinct.
+- Theme is not status: changing the selected theme must never recolor the whole page into one dominant hue.
+- Semantic meaning is universal: information, success, warning, error, active, inactive, enabled, disabled, and destructive actions use fixed semantic roles independent of the selected theme.
+- Responsive integrity: content wraps and reflows; it must not be hidden, clipped, or compressed to fit.
+- Accessibility: maintain readable contrast, visible keyboard focus, meaningful labels, and non-colour status cues.
+- Reuse before invention: extend shared components instead of creating module-specific versions.
+
+## Theme versus semantic colours
+Theme palettes are for brand identity and restrained interactive accents (for example primary actions, selected navigation, focus rings, and subtle brand highlights). Theme colours must not replace semantic status colours.
+
+Semantic colours are universal across every theme and module. They must remain recognisable in light and dark modes, with accessible contrast-adjusted variants where needed. A theme switch may change surfaces, text, borders, and brand accents, but must not turn success, warning, error, information, active/inactive, or destructive states into the theme colour.
+
+Do not create theme variants of semantic colours. Remove/refrain from using theme-derived status palettes such as theme-success, theme-danger, theme-warning, theme-info, or status colours mapped to primary/secondary. Use the shared semantic tokens.
+
+## Page completion standard
+A page is complete only after shared components, validation, permissions, loading/empty/error states, responsive layouts, light/dark modes, and relevant regression tests have been checked.
+
+## Adoption
+Apply the system one page at a time. Audit each page, migrate its controls to shared components/tokens, verify behaviour and responsive states, then move to the next page. Do not redesign unrelated pages in one risky bulk change.
