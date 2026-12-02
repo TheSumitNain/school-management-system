@@ -47,3 +47,41 @@
   height: 20px;
   flex: 0 0 20px;
 }
+
+
+/* Requirement marker stays on the same line as the field label at every width. */
+.student-field-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: var(--space-1, 4px);
+  max-width: 100%;
+  vertical-align: middle;
+}
+.student-field-label__name {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow-wrap: anywhere;
+}
+.student-field-label__status {
+  display: inline;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--font-size-2xs, 10px);
+  font-weight: var(--font-weight-medium, 500);
+  line-height: inherit;
+  white-space: nowrap;
+}
+.student-field-label__status.is-required {
+  color: var(--color-danger);
+}
+.student-field-label__status:not(.is-required) {
+  color: var(--color-text-muted);
+}
+.student-field-hint {
+  flex: 0 0 auto;
+}
