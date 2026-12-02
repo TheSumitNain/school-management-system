@@ -29,7 +29,7 @@ export function GlobalTooltipLayer() {
 
       const rect = target.getBoundingClientRect();
       const tip = tooltip.getBoundingClientRect();
-      const gap = 9;
+      const gap = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tooltip-offset")) || 9;
       const margin = 8;
       const placement = target.dataset.tooltipPlacement;
       let left = rect.left + rect.width / 2 - tip.width / 2;
