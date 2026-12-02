@@ -22,10 +22,13 @@ for (const token of requiredSemanticTokens) {
     violations.push({ file: "styles/tokens.css", declaration: "Missing required semantic token " + token });
   }
 }
+let insidePaletteBlock = false;
 for (const line of tokenSource.split("\n")) {
-  if (line.includes("data-palette") && /--color-(info|success|warning|danger|status-|disabled|action-danger)/.test(line)) {
-    violations.push({ file: "styles/tokens.css", declaration: "A theme palette selector overrides a universal semantic token." });
+  if (line.includes("data-palette")) insidePaletteBlock = true;
+  if (insidePaletteBlock && /--color-(info|success|warning|danger|status-|disabled|action-danger)\\s*:/.test(line)) {
+    violations.push({ file: "styles/tokens.css", declaration: "A theme palette block overrides a universal semantic token." });
   }
+  if (insidePaletteBlock && line.includes("}")) insidePaletteBlock = false;
 }
 
 
