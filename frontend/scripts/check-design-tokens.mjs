@@ -6,34 +6,24 @@ const sourceRoot = fileURLToPath(new URL("../src/", import.meta.url));
 const tokenSource = readFileSync(join(sourceRoot, "styles/tokens.css"), "utf8");
 const violations = [];
 
-const requiredThemePalettes = [
-  "royal", "ocean", "slate", "forest",
-  "amethyst", "mauve", "champagne", "rose",
-];
-const retiredThemePalettes = [
-  "terracotta", "saffron", "dune", "glacier", "obsidian", "graphite",
-  "ruby", "copper", "cobalt", "alpine", "evergreen", "lagoon",
-];
-
-for (const palette of requiredThemePalettes) {
-  if (!tokenSource.includes(`:root[data-palette="${palette}"]`) ||
-      !tokenSource.includes(`:root[data-theme="dark"][data-palette="${palette}"]`)) {
-    violations.push({
-      file: "styles/tokens.css",
-      declaration: "Missing Light/Dark theme palette definition for " + palette,
-    });
+const requiredAccentPalettes = ["royal", "ocean", "slate", "forest", "amethyst", "mauve", "champagne", "rose"];
+const retiredPaletteSelectors = /:root\\[data-palette=/;
+for (const palette of requiredAccentPalettes) {
+  if (!tokenSource.includes(`:root[data-accent="${palette}"]`) ||
+      !tokenSource.includes(`:root[data-theme="dark"][data-accent="${palette}"]`)) {
+    violations.push({ file: "styles/tokens.css", declaration: "Missing Light/Dark accent definition for " + palette });
   }
 }
-for (const palette of retiredThemePalettes) {
-  if (tokenSource.includes(`:root[data-palette="${palette}"]`) ||
-      tokenSource.includes(`:root[data-theme="dark"][data-palette="${palette}"]`)) {
-    violations.push({
-      file: "styles/tokens.css",
-      declaration: "Retired theme palette must not have an active CSS definition: " + palette,
-    });
+if (retiredPaletteSelectors.test(tokenSource)) {
+  violations.push({ file: "styles/tokens.css", declaration: "Legacy palette selectors must not control surfaces or navigation." });
+}
+const requiredThemeStyles = ["glass", "gradient", "minimal", "soft-depth", "executive", "midnight-glow"];
+const themeStyleSource = readFileSync(join(sourceRoot, "styles/theme-overrides.css"), "utf8");
+for (const style of requiredThemeStyles) {
+  if (!themeStyleSource.includes(`data-theme-style="${style}"`)) {
+    violations.push({ file: "styles/theme-overrides.css", declaration: "Missing visual theme style implementation for " + style });
   }
 }
-
 const requiredSemanticTokens = [
   "--color-info", "--color-info-soft", "--color-info-border",
   "--color-success", "--color-success-soft", "--color-success-border",
