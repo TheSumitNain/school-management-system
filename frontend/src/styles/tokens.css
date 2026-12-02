@@ -293,3 +293,16 @@
 :root[data-theme="dark"][data-accent="mauve"] { --color-brand: #E2A8C5; --color-primary: #E2A8C5; --color-primary-hover: color-mix(in srgb, #E2A8C5 88%, #FFFFFF); --color-action: #E2A8C5; --color-action-hover: color-mix(in srgb, #E2A8C5 88%, #FFFFFF); --color-focus: #E2A8C5; --color-accent: color-mix(in srgb, #E2A8C5 24%, #202A3A); --color-brand-hover: color-mix(in srgb, #E2A8C5 88%, #FFFFFF); --color-brand-soft: color-mix(in srgb, #E2A8C5 20%, #202A3A); --color-on-brand: #172033; --color-brand-border: color-mix(in srgb, #E2A8C5 42%, #39485D); --color-brand-gradient-end: color-mix(in srgb, #E2A8C5 55%, #A78BFA); }
 :root[data-theme="dark"][data-accent="champagne"] { --color-brand: #F1C66D; --color-primary: #F1C66D; --color-primary-hover: color-mix(in srgb, #F1C66D 88%, #FFFFFF); --color-action: #F1C66D; --color-action-hover: color-mix(in srgb, #F1C66D 88%, #FFFFFF); --color-focus: #F1C66D; --color-accent: color-mix(in srgb, #F1C66D 24%, #202A3A); --color-brand-hover: color-mix(in srgb, #F1C66D 88%, #FFFFFF); --color-brand-soft: color-mix(in srgb, #F1C66D 20%, #202A3A); --color-on-brand: #172033; --color-brand-border: color-mix(in srgb, #F1C66D 42%, #39485D); --color-brand-gradient-end: color-mix(in srgb, #F1C66D 55%, #A78BFA); }
 :root[data-theme="dark"][data-accent="rose"] { --color-brand: #FF9EB6; --color-primary: #FF9EB6; --color-primary-hover: color-mix(in srgb, #FF9EB6 88%, #FFFFFF); --color-action: #FF9EB6; --color-action-hover: color-mix(in srgb, #FF9EB6 88%, #FFFFFF); --color-focus: #FF9EB6; --color-accent: color-mix(in srgb, #FF9EB6 24%, #202A3A); --color-brand-hover: color-mix(in srgb, #FF9EB6 88%, #FFFFFF); --color-brand-soft: color-mix(in srgb, #FF9EB6 20%, #202A3A); --color-on-brand: #172033; --color-brand-border: color-mix(in srgb, #FF9EB6 42%, #39485D); --color-brand-gradient-end: color-mix(in srgb, #FF9EB6 55%, #A78BFA); }
+
+
+/* Audience Experience decorative colours are centralized theme tokens. */
+:root {
+  --audience-kids-tint: #fff4d9;
+  --audience-kids-border: #e9b85b;
+  --audience-kids-highlight: #f7c9df;
+  --audience-pink-tint: #fff0f7;
+  --audience-pink-surface: #f8d9e9;
+  --audience-pink-border: #c88baa;
+  --audience-nature-tint: #e9f2e8;
+  --audience-nature-border: #789b78;
+}
