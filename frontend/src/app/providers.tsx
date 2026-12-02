@@ -22,7 +22,8 @@ const queryClient = new QueryClient({
 
 function ThemeController({ children }: PropsWithChildren) {
   const preference = useThemeStore((state) => state.preference);
-  const palette = useThemeStore((state) => state.palette);
+  const themeStyle = useThemeStore((state) => state.themeStyle);
+  const accentPalette = useThemeStore((state) => state.accentPalette);
   const darkStart = useThemeStore((state) => state.darkStart);
   const lightStart = useThemeStore((state) => state.lightStart);
 
@@ -31,7 +32,8 @@ function ThemeController({ children }: PropsWithChildren) {
     const apply = () => {
       const theme = resolveTheme(preference, darkStart, lightStart);
       document.documentElement.dataset.theme = theme;
-      document.documentElement.dataset.palette = palette;
+      document.documentElement.dataset.themeStyle = themeStyle;
+      document.documentElement.dataset.accent = accentPalette;
       document.documentElement.style.colorScheme = theme;
     };
     apply();
@@ -42,7 +44,7 @@ function ThemeController({ children }: PropsWithChildren) {
       if (preference === "system") media.removeEventListener("change", apply);
       if (scheduleTimer !== undefined) window.clearInterval(scheduleTimer);
     };
-  }, [preference, palette, darkStart, lightStart]);
+  }, [preference, themeStyle, accentPalette, darkStart, lightStart]);
 
   return <>{children}<ToastViewport /></>;
 }
