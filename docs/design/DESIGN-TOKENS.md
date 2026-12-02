@@ -106,4 +106,20 @@ The theme engine separates three preferences. They are stored independently and 
 - Theme styles must not change shared form typography, control geometry, spacing, semantic status colours, or responsive layout.
 
 ### Migration
-The persisted theme store is version 8. Existing palette values migrate to accentPalette, including legacy retired identifiers. Existing Light/Dark/System/Schedule preferences and schedule times are retained. Existing users receive minimal as the initial theme style. The accent palette no longer controls sidebar or workspace surfaces.
+The persisted theme store is version 9. Existing palette values migrate to accentPalette, including legacy retired identifiers. Existing Light/Dark/System/Schedule preferences and schedule times are retained. Existing users receive minimal as the initial theme style. The accent palette no longer controls sidebar or workspace surfaces.
+
+
+## Audience Experience tokens and presets
+
+Audience Experience is a fourth independent, per-user presentation preference. It is available to every user, without role, age, gender, or portal restrictions.
+
+| Preset | Presentation contract |
+|---|---|
+| Standard | Default professional typography and visual density |
+| Elder Friendly | Larger typography and touch targets, clearer controls, reduced clutter |
+| Kids Friendly | Playful rounded surfaces and cheerful decorative treatment; operational UI remains clear |
+| Pink Dream | Soft pink/lavender decorative surfaces; available to everyone |
+| Nature Calm | Subtle nature-inspired decorative tint and calm surfaces |
+| Focus Mode | Reduced decorative shadow, animation, and transition |
+
+Audience decorative colours are defined in tokens.css; components must consume tokens rather than add literal colours. Audience presets cannot alter data, permissions, workflows, status semantics, or hide content. All six presets must combine with every appearance mode, theme style, and accent palette. Standard is the default for existing users during version 9 migration.
