@@ -108,7 +108,7 @@ export function StaffRoleAssignments({ staff, canAssign }: Props) {
         : <>
           {assignments.length ? <ul className="staff-role-list">{assignments.map(item => <li key={item.role_id}>
             <span><b>{item.name}</b><small>{item.is_system ? "System role" : "Custom role"} · {item.role_key}</small></span>
-            {canAssign && !protectedSchoolAdmin && item.role_key !== "school_admin" && <button type="button" disabled={busy} aria-label={`Remove ${item.name} role`} title="Remove role" onClick={() => {revoke.reset();setRoleToRevoke({id:item.role_id,name:item.name});}}><Trash2 size={15}/></button>}
+            {canAssign && !protectedSchoolAdmin && item.role_key !== "school_admin" && <button type="button" disabled={busy} aria-label={`Remove ${item.name} role`} data-tooltip="Remove role" onClick={() => {revoke.reset();setRoleToRevoke({id:item.role_id,name:item.name});}}><Trash2 size={15}/></button>}
           </li>)}</ul> : <p className="staff-role-message">No additional roles assigned.</p>}
           {protectedSchoolAdmin && <p className="staff-role-message">Protected School Admin account: role changes are disabled.</p>}
           {canAssign && !protectedSchoolAdmin && <form className="staff-role-assign" onSubmit={submitAssign}>
