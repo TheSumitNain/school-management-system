@@ -93,7 +93,7 @@ The theme engine separates three preferences. They are stored independently and 
 |---|---|---|
 | Appearance mode | Light, Dark, System, Automatic Schedule | Neutral page/workspace/surface/sidebar/input colours, text, borders and colour scheme |
 | Theme style | Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, Midnight Glow, Aurora Atmosphere, Contour Flow, Soft Neumorphic | Surface effects, blur, gradients, elevation, radius and decorative treatment |
-| Accent palette | Royal Blue, Ocean Teal, Slate, Forest, Amethyst, Mauve, Champagne Gold, Soft Rose, Lime Pop, Bhagwa, Ice Mint, Coral | Brand, primary action, focus, selected navigation and restrained highlights only |
+| Accent palette | Royal Blue, Ocean Teal, Slate, Amethyst, Mauve, Champagne Gold, Soft Rose, Lime Pop, Bhagwa, Ice Mint, Coral, Indigo, Sky Blue, Cyan, Jade, Fuchsia, Plum, Burgundy, Crimson, Tangerine | Brand, primary action, focus, selected navigation and restrained highlights only |
 
 ### Theme-style constraints
 - Glassmorphism uses selective translucent surfaces and blur; never reduce text, form, table or modal readability. Respect reduced-transparency preferences and use a solid-surface fallback.
@@ -109,4 +109,4 @@ The theme engine separates three preferences. They are stored independently and 
 - Theme styles must not change shared form typography, control geometry, spacing, semantic status colours, or responsive layout.
 
 ### Migration
-The persisted theme store is version 12. Existing palette values migrate to accentPalette, including legacy retired identifiers. Existing Light/Dark/System/Schedule preferences and schedule times are retained. Existing users receive minimal as the initial theme style. Legacy Paper & Canvas and School Doodles selections migrate to Contour Flow. The accent palette no longer controls sidebar or workspace surfaces. Twelve accent palettes are available, including Lime Pop (#C7F45B), Bhagwa, Ice Mint (#82ECE4), and Coral; saturated colours use contrast-adjusted action tones where required.
+The persisted theme store is version 12. Existing palette values migrate to accentPalette, including legacy retired identifiers. Existing Light/Dark/System/Schedule preferences and schedule times are retained. Existing users receive minimal as the initial theme style. Legacy Paper & Canvas and School Doodles selections migrate to Contour Flow. The accent palette no longer controls sidebar or workspace surfaces. Twenty accent palettes are available. Forest is retired and existing Forest preferences migrate to Ocean Teal. The expanded catalogue adds Indigo, Sky Blue, Cyan, Jade, Fuchsia, Plum, Burgundy, Crimson, and Tangerine alongside Lime Pop (#C7F45B), Bhagwa, Ice Mint (#82ECE4), and Coral; saturated colours use contrast-adjusted action tones where required.
