@@ -850,6 +850,10 @@ td b {
 .palette-swatch-mauve { background: var(--palette-preview-mauve); }
 .palette-swatch-champagne { background: var(--palette-preview-champagne); }
 .palette-swatch-rose { background: var(--palette-preview-rose); }
+.palette-swatch-lime { background: var(--palette-preview-lime); }
+.palette-swatch-bhagwa { background: var(--palette-preview-bhagwa); }
+.palette-swatch-mint { background: var(--palette-preview-mint); }
+.palette-swatch-coral { background: var(--palette-preview-coral); }
 @media (max-width: 640px) {
   .appearance-options { grid-template-columns: 1fr; }
   .palette-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
