@@ -605,6 +605,11 @@ input[type="radio"] {
   background-image: linear-gradient(115deg, var(--color-brand), var(--color-brand-gradient-end));
   border-color: transparent;
 }
+:root[data-theme-style="gradient"] .appearance-section,
+:root[data-theme-style="gradient"] .card,
+:root[data-theme-style="gradient"] .panel {
+  background-image: linear-gradient(125deg, color-mix(in srgb, var(--color-brand) 7%, var(--color-surface)), var(--color-surface) 62%);
+}
 :root[data-theme-style="gradient"] .welcome {
   background-image: linear-gradient(115deg, var(--color-brand-soft), color-mix(in srgb, var(--color-brand) 18%, var(--color-surface)));
 }
