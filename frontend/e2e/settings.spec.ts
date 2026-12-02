@@ -110,7 +110,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
         brand: style.getPropertyValue("--color-brand").trim(),
       };
     });
-    expect(themeColors.sidebar).toBe("rgb(255, 255, 255)");
+    expect(themeColors.sidebar).toBe("#FFFFFF");
     expect(themeColors.brand, `${name} should have a visible brand accent`).not.toBe("");
   }
   await amethyst.click();
