@@ -79,21 +79,10 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 **Initial style catalogue:** Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, Midnight Glow.
 
 
-## 2026-12-02 — Audience Experience is a universal independent preference
+## 2026-12-02 — Theme styles expanded; Audience Experience removed
 
-**Decision:** Add an Audience Experience preference that every user can choose, regardless of role, age, gender, or portal. It is independent of Appearance mode, Theme style, and Accent palette.
+**Decision:** Remove the separate Audience Experience setting and its presets. Keep visual customisation focused on three independent controls: Appearance mode, Theme style, and Accent palette.
 
-**Initial catalogue:** Standard, Elder Friendly, Kids Friendly, Pink Dream, Nature Calm, and Focus Mode.
+**Theme style catalogue:** Glassmorphism, Linear Gradient, Minimal Professional, Soft Depth, Elegant Executive, Midnight Glow, Aurora Atmosphere, Paper & Canvas, and Soft Neumorphic.
 
-**Rules:**
-- Experiences are opt-in presets; never infer or enforce them based on role, age, gender, or student/parent/staff status.
-- Elder Friendly may increase typography and touch-target sizes, strengthen contrast, and reduce clutter.
-- Kids Friendly may use cheerful illustrations and playful decoration, while keeping forms, tables, operational data, and navigation clear and professional.
-- Pink Dream is available to everyone; no gender-based defaults or restrictions.
-- Nature Calm and Focus Mode affect presentation only, not data, permissions, workflows, or semantic status meaning.
-- Every experience must combine with all existing appearance modes, theme styles, and accent palettes.
-- Use centralized tokens and shared components; do not hide, clip, truncate, or compress information.
-- Respect reduced-motion preferences and provide a one-click Standard reset.
-- This preference is not an age detector, child-safety feature, or substitute for accessibility testing.
-
-**Implementation sequence:** first fix the stale responsive assertion for the current eight accent palettes and six theme styles; then implement the audience preference in the theme store and Settings; then add combination, persistence, responsive, and accessibility regression coverage.
+**Rules:** Theme styles may change background treatments, translucency, blur, gradients, texture, elevation, and glow. They must not change data, permissions, workflows, semantic status colours, standard form typography, or control geometry. Transparency must have a reduced-transparency fallback. Dense data surfaces must remain readable in every style. Existing theme preferences are migrated to persistence version 10 without changing appearance, accent, or schedule selections.
