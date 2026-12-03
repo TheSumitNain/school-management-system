@@ -691,3 +691,11 @@ input[type="radio"] {
 :root[data-theme-style="neumorphic"] :where(input, select, textarea) {
   box-shadow: inset 2px 2px 5px color-mix(in srgb, var(--color-text) 7%, transparent), inset -2px -2px 5px color-mix(in srgb, var(--color-surface) 88%, transparent);
 }
+
+
+/* Text-entry controls share the same theme-aware input surface in every module. */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+       select,
+       textarea) {
+  background-color: var(--color-input-bg, var(--color-surface));
+}
