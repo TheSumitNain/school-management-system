@@ -1139,6 +1139,49 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await expect(dialog.getByText(/private file storage/)).toBeVisible();
 });
 
+test("staff profile edit blocks unchanged saves and validates personal email before updating", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 451, school_id: 10, username: "teacher.editflow",
+    employee_code: "EMP-EDIT-01", full_name: "Edit Flow Teacher", designation: "English Teacher",
+    staff_type: "teaching", mobile_number: "9876543211", email: "edit.flow@example.com",
+    joining_date: "2025-04-01", employment_status: "active", profile_complete: true,
+    status: "active", must_change_password: false,
+  }];
+  let updateCalls = 0;
+  let savedPayload: Record<string, unknown> | null = null;
+  await signInAndOpenStaff(page, rows, async (_path, route) => {
+    updateCalls += 1;
+    savedPayload = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({ status: 200, json: { staff: { ...rows[0], ...savedPayload } } });
+  });
+
+  await page.getByRole("button", { name: /Staff Directory/ }).click();
+  await page.getByRole("button", { name: "View profile for teacher.editflow" }).click();
+  const profile = page.getByRole("dialog", { name: "Edit Flow Teacher" });
+  await profile.getByRole("button", { name: "Personal Details" }).click();
+  await profile.getByRole("button", { name: "Edit personal details" }).click();
+
+  const editDialog = page.getByRole("dialog", { name: "Edit employee profile" });
+  const save = editDialog.getByRole("button", { name: "Save changes" });
+  await save.click();
+  await expect(page.getByText("No changes to save.")).toBeVisible();
+  expect(updateCalls).toBe(0);
+
+  const email = editDialog.getByLabel("Email address");
+  await email.fill("invalid@");
+  await save.click();
+  await expect(editDialog.getByText("Enter a valid email address.")).toBeVisible();
+  expect(updateCalls).toBe(0);
+
+  await email.fill("updated.profile@example.com");
+  await save.click();
+  await expect(editDialog).toHaveCount(0);
+  await expect(page.getByText("Employee profile and login details updated.")).toBeVisible();
+  expect(updateCalls).toBe(1);
+  expect(savedPayload?.email).toBe("updated.profile@example.com");
+  expect(savedPayload?.principalID).toBeUndefined();
+});
+
 test("read-only staff profile hides every employee edit action", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 431, school_id: 10, username: "teacher.readonly",
