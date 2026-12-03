@@ -818,10 +818,10 @@ export function StaffManagementPage({ permissions }: Props) {
       {activeTab === "overview" && (canReadStaff || canCreate) && <section className="staff-overview">
         <div className="staff-overview-intro"><div><h2>People at a glance</h2><p>A quick view of employee records and account readiness.</p></div>{canReadStaff && <button type="button" className="staff-overview-link" onClick={() => setActiveTab("directory")}>Open staff directory <span aria-hidden="true">→</span></button>}</div>
         {canReadStaff && <div className="staff-overview-cards">
-          <article><span>Total staff</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.total ?? 0}</strong><small>Employee records in this school</small></article>
-          <article><span>Active employment</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.active_employment ?? 0}</strong><small>Currently marked as active</small></article>
-          <article><span>Login enabled</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.login_enabled ?? 0}</strong><small>Accounts currently able to sign in</small></article>
-          <article><span>Profile completion needed</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.profile_incomplete ?? 0}</strong><small>Existing records needing attention</small></article>
+          <article className="is-info" data-status="info"><span>Total staff</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.total ?? 0}</strong><small>Employee records in this school</small></article>
+          <article className="is-success" data-status="success"><span>Active employment</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.active_employment ?? 0}</strong><small>Currently marked as active</small></article>
+          <article className={(summaryQuery.data?.summary.login_enabled ?? 0) > 0 ? "is-success" : "is-warning"} data-status={(summaryQuery.data?.summary.login_enabled ?? 0) > 0 ? "success" : "warning"}><span>Login enabled</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.login_enabled ?? 0}</strong><small>Accounts currently able to sign in</small></article>
+          <article className={(summaryQuery.data?.summary.profile_incomplete ?? 0) > 0 ? "is-warning" : "is-success"} data-status={(summaryQuery.data?.summary.profile_incomplete ?? 0) > 0 ? "warning" : "success"}><span>Profile completion needed</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.profile_incomplete ?? 0}</strong><small>Existing records needing attention</small></article>
         </div>}
         <div className="staff-overview-lower">
           <section className="staff-overview-panel"><h3>Quick actions</h3><p>Start with the most common staff administration tasks.</p><div className="staff-quick-actions">
@@ -830,9 +830,9 @@ export function StaffManagementPage({ permissions }: Props) {
             {(permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read")) && <button type="button" onClick={() => setActiveTab("assignments")}><BookOpen size={16}/> Manage academic assignments</button>}
           </div></section>
           {canReadStaff && <section className="staff-overview-panel"><h3>Account readiness</h3><p>Keep employment and login status aligned without mixing the two.</p><ul className="staff-readiness-list">
-            <li><span>Active employees with disabled login</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.active_employment_disabled_login ?? 0}</strong></li>
-            <li><span>Temporary password change pending</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.must_change_password ?? 0}</strong></li>
-            <li><span>Inactive employees</span><strong>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.inactive_employment ?? 0}</strong></li>
+            <li><span>Active employees with disabled login</span><strong className={(summaryQuery.data?.summary.active_employment_disabled_login ?? 0) > 0 ? "is-danger" : "is-success"} data-status={(summaryQuery.data?.summary.active_employment_disabled_login ?? 0) > 0 ? "danger" : "success"}>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.active_employment_disabled_login ?? 0}</strong></li>
+            <li><span>Temporary password change pending</span><strong className={(summaryQuery.data?.summary.must_change_password ?? 0) > 0 ? "is-warning" : "is-success"} data-status={(summaryQuery.data?.summary.must_change_password ?? 0) > 0 ? "warning" : "success"}>{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.must_change_password ?? 0}</strong></li>
+            <li><span>Inactive employees</span><strong className="is-neutral" data-status="neutral">{summaryQuery.isPending ? "—" : summaryQuery.data?.summary.inactive_employment ?? 0}</strong></li>
           </ul></section>}
         </div>
         {canReadStaff && summaryQuery.isError && <p className="staff-overview-error" role="alert">Staff summary could not be loaded. <button type="button" onClick={() => void summaryQuery.refetch()}>Retry</button></p>}
