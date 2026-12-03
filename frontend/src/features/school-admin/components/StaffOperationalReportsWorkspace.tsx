@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, RefreshCw } from "lucide-react";
+import { Download } from "lucide-react";
+import { StaffRefreshButton } from "./StaffRefreshButton";
 import { getClassInchargeAssignments, getAllMonthlyStaffAttendance, getAllStaffLeaveRequests, getStaffQualificationsReport, getStaffExperienceReport, getTeacherSubjectAssignments } from "../api";
 import type { ClassInchargeAssignment, TeacherSubjectAssignment } from "../api";
 import { useStaffSubstitutionTimetableYearQuery } from "../queries";
@@ -272,7 +273,7 @@ function QualificationsReport({ permissions }: Props) {
   return <section className="staff-operational-report-section">
     <div className="staff-operational-report-title">
       <div><h3>Qualifications & certifications</h3><p>Active employees only · Verification notes and credential references are not included.</p></div>
-      <div className="staff-operational-report-actions"><button type="button" className="staff-operational-report-export" onClick={() => { void queryClient.invalidateQueries({ queryKey: ["staff-operational-report", "qualifications", recordType, verificationStatus] }); setOffset(0); }} disabled={report.isFetching || exporting || report.isError}><RefreshCw size={14}/> Refresh</button><button type="button" className="staff-operational-report-export" onClick={() => void exportAll()} disabled={!page || page.total === 0 || exporting || report.isFetching || report.isError}><Download size={14}/> {exporting ? "Preparing CSV…" : "Export all matching CSV"}</button></div>
+      <div className="staff-operational-report-actions"><StaffRefreshButton className="staff-operational-report-export" onClick={() => { void queryClient.invalidateQueries({ queryKey: ["staff-operational-report", "qualifications", recordType, verificationStatus] }); setOffset(0); }} disabled={exporting || report.isError} loading={report.isFetching}/><button type="button" className="staff-operational-report-export" onClick={() => void exportAll()} disabled={!page || page.total === 0 || exporting || report.isFetching || report.isError}><Download size={14}/> {exporting ? "Preparing CSV…" : "Export all matching CSV"}</button></div>
     </div>
     {exportError && <p className="staff-operational-report-error" role="alert">{exportError}</p>}
     <div className="staff-operational-report-filters">
@@ -356,7 +357,7 @@ function ExperienceReport({ permissions }: Props) {
   return <section className="staff-operational-report-section">
     <div className="staff-operational-report-title">
       <div><h3>Staff experience history</h3><p>School-wide employment history, including inactive employees. Free-text descriptions are excluded.</p></div>
-      <div className="staff-operational-report-actions"><button type="button" className="staff-operational-report-export" onClick={()=>{void queryClient.invalidateQueries({queryKey:["staff-operational-report","experience",employmentType,currentOnly]});setOffset(0);}} disabled={report.isFetching||exporting||report.isError}><RefreshCw size={14}/> Refresh</button><button type="button" className="staff-operational-report-export" onClick={()=>void exportAll()} disabled={!page||page.total===0||exporting||report.isFetching||report.isError}><Download size={14}/> {exporting?"Preparing CSV…":"Export all matching CSV"}</button></div>
+      <div className="staff-operational-report-actions"><StaffRefreshButton className="staff-operational-report-export" onClick={()=>{void queryClient.invalidateQueries({queryKey:["staff-operational-report","experience",employmentType,currentOnly]});setOffset(0);}} disabled={exporting||report.isError} loading={report.isFetching}/><button type="button" className="staff-operational-report-export" onClick={()=>void exportAll()} disabled={!page||page.total===0||exporting||report.isFetching||report.isError}><Download size={14}/> {exporting?"Preparing CSV…":"Export all matching CSV"}</button></div>
     </div>
     {exportError&&<p className="staff-operational-report-error" role="alert">{exportError}</p>}
     <div className="staff-operational-report-filters">
@@ -410,13 +411,13 @@ export function StaffOperationalReportsWorkspace({ permissions }: Props) {
     {permissions.includes("users.read") && <div className="staff-operational-report-panel"><QualificationsReport permissions={permissions}/></div>}
     {permissions.includes("users.read") && <div className="staff-operational-report-panel"><ExperienceReport permissions={permissions}/></div>}
     {canReadAttendance && <div className="staff-operational-report-panel">
-      <div className="staff-operational-report-panel-heading"><strong>Attendance</strong><button type="button" onClick={() => void attendance.refetch()} disabled={attendance.isFetching}><RefreshCw size={14}/> Refresh</button></div>
+      <div className="staff-operational-report-panel-heading"><strong>Attendance</strong><StaffRefreshButton onClick={() => void attendance.refetch()} loading={attendance.isFetching}/></div>
       {attendance.isLoading && <p role="status">Loading attendance report…</p>}
       {attendance.isError && <p className="staff-operational-report-error" role="alert">Attendance report could not be loaded. <button type="button" onClick={() => void attendance.refetch()}>Retry</button></p>}
       {attendance.isSuccess && <AttendanceReport rows={attendance.data.data} month={month}/>}
     </div>}
     {canReadLeave && <div className="staff-operational-report-panel">
-      <div className="staff-operational-report-panel-heading"><strong>Leave</strong><button type="button" onClick={() => void leave.refetch()} disabled={leave.isFetching}><RefreshCw size={14}/> Refresh</button></div>
+      <div className="staff-operational-report-panel-heading"><strong>Leave</strong><StaffRefreshButton onClick={() => void leave.refetch()} loading={leave.isFetching}/></div>
       {leave.isLoading && <p role="status">Loading leave report…</p>}
       {leave.isError && <p className="staff-operational-report-error" role="alert">Leave report could not be loaded. <button type="button" onClick={() => void leave.refetch()}>Retry</button></p>}
       {leave.isSuccess && <LeaveReport rows={leave.data} month={month}/>}
