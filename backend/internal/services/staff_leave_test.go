@@ -36,7 +36,7 @@ func (s *staffLeaveRepositoryStub) ListRequests(context.Context, int64, int64, s
 	s.listRequestsCalls++
 	return nil, nil
 }
-func (s *staffLeaveRepositoryStub) ListRequestsPage(_ context.Context, _, _ int64, status string, staffID int64, _, _, _ string, page, size int) (repository.StaffLeaveRequestPage, error) {
+func (s *staffLeaveRepositoryStub) ListRequestsPage(_ context.Context, _, _ int64, status string, staffID int64, _, _, _, search string, leaveTypeID int64, page, size int) (repository.StaffLeaveRequestPage, error) {
 	s.listPageCalls++
 	s.pageStatus, s.pageStaffID, s.pageNumber, s.pageSize = status, staffID, page, size
 	return repository.StaffLeaveRequestPage{Items: []repository.StaffLeaveRequest{}}, nil
@@ -309,7 +309,7 @@ func TestStaffLeavePaginationRejectsOffsetOverflowBeforeRepository(t *testing.T)
 	repo := &staffLeaveRepositoryStub{}
 	service := NewStaffLeaveService(repo)
 	maxInt := int(^uint(0) >> 1)
-	if _, err := service.ListRequestsPage(context.Background(), 1, 1, "", 0, "", "", "", maxInt, 100); !errors.Is(err, ErrInvalidStaffLeave) {
+	if _, err := service.ListRequestsPage(context.Background(), 1, 1, "", 0, "", "", "", "", 0, maxInt, 100); !errors.Is(err, ErrInvalidStaffLeave) {
 		t.Fatalf("expected oversized page to be rejected, got %v", err)
 	}
 	if repo.listPageCalls != 0 {
@@ -340,7 +340,7 @@ func TestStaffLeavePaginationValidatesFiltersAndForwardsPage(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			before := repo.listPageCalls
-			_, err := service.ListRequestsPage(context.Background(), 1, 2, tt.status, tt.staffID, tt.onDate, tt.from, tt.to, tt.page, tt.size)
+			_, err := service.ListRequestsPage(context.Background(), 1, 2, tt.status, tt.staffID, tt.onDate, tt.from, tt.to, "", 0, tt.page, tt.size)
 			if tt.wantErr {
 				if !errors.Is(err, ErrInvalidStaffLeave) { t.Fatalf("error=%v want ErrInvalidStaffLeave", err) }
 				if repo.listPageCalls != before { t.Fatal("invalid pagination/filter reached repository") }
