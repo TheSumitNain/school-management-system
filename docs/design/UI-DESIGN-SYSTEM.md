@@ -108,3 +108,7 @@ This contract applies to every module and every user-facing form, not only dialo
 - Derive the treatment from the actual metric meaning and current count. A zero attention count becomes success; a non-zero attention count becomes warning/danger. Do not colour every non-zero number green or every zero number red without considering what the metric represents.
 - Preserve accessible text labels; colour is an additional scan cue, never the only way the state is conveyed.
 - Regression tests must cover both the numeric values and their semantic state classes/data attributes.
+
+## Compact contextual guidance
+
+- Do not add explanatory lines that merely repeat a selected filter or selector value (for example, “Showing holidays for [Academic Year] ([start] to [end])”). The selected Academic Year control already communicates that context. Reserve vertical space for actionable content and actual status/empty/error messages; avoid forcing pages to fill space with redundant context text.
