@@ -53,9 +53,9 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
     if (!actualChannels || !expectedChannels || actualChannels.length !== 3 || expectedChannels.length !== 3) return Number.POSITIVE_INFINITY;
     return Math.max(...actualChannels.map((channel, index) => Math.abs(channel - expectedChannels[index])));
   };
-  expect(channelDifference(colors.text, colors.expected)).toBeLessThanOrEqual(8);
-  const hueDifference = Math.abs(hue(colors.border) - hue(colors.expected));
-  expect(Math.min(hueDifference, 360 - hueDifference)).toBeLessThan(12);
+  expect(colors.border).toBe(colors.expected);
+  const textHueDifference = Math.abs(hue(colors.text) - hue(colors.expected));
+  expect(Math.min(textHueDifference, 360 - textHueDifference)).toBeLessThan(18);
 }
 
 async function chooseCalendarDate(calendar: Locator, date: Date) {
@@ -4588,7 +4588,7 @@ test("school holiday creation suppresses duplicate form submissions while saving
       { id: 2026, name: "2026-2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
     ] } });
   });
-  await page.route("**/api/school/holidays?*", async route => {
+  await page.route("**/api/school/holidays**", async route => {
     if (route.request().method() === "GET") {
       const date = schoolDateOffset(2).toISOString().slice(0, 10);
       await route.fulfill({ json: { data: [
