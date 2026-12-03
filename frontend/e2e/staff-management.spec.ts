@@ -1082,6 +1082,8 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   const overviewEdit = dialog.getByRole("button", { name: "Edit employee details" });
   await expect(overviewEdit.locator("svg")).toHaveCount(1);
   await expect(overviewEdit).toHaveCSS("font-size", "12px");
+  // Capture while Overview is mounted; profile tabs replace their panel content.
+  const overviewEditWidth = await overviewEdit.evaluate(element => element.getBoundingClientRect().width);
   await expect(dialog.locator(".staff-profile-overview > div").first().locator("span")).toHaveCSS("font-size", "10px");
   await expect(dialog.locator(".staff-profile-overview > div").first().locator("strong")).toHaveCSS("font-size", "13px");
   await expect(dialog.locator(".staff-profile-overview > div").filter({ has: page.getByText("Employment", { exact: true }) }).locator("strong")).toHaveClass(/is-success/);
@@ -1094,7 +1096,6 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dt")).toHaveCSS("font-size", "10px");
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dd")).toHaveCSS("font-size", "13px");
   await expect(personalEdit.locator("svg")).toHaveCount(1);
-  const overviewEditWidth = await overviewEdit.evaluate(element => element.getBoundingClientRect().width);
   expect(await personalEdit.evaluate(element => element.getBoundingClientRect().width)).toBe(overviewEditWidth);
   await personalEdit.hover();
   await expect.poll(() => personalEdit.evaluate(element => getComputedStyle(element).transform)).not.toBe("none");
