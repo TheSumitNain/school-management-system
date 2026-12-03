@@ -149,3 +149,7 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 **Rules:** Total counts use info; active employment and healthy enabled access use success; incomplete profiles, disabled login on active employees, and pending password changes use warning/danger according to impact; inactive employment remains neutral. Attention metrics resolve to success when their count is zero. Cards use matching foreground, border and subtle surface tint; readiness counts use semantic foreground. Labels remain explicit so colour is never the only status cue.
 
 **Verification:** Staff overview E2E asserts summary values and semantic state for all four cards and all three readiness counts.
+
+## 2026-12-03 — Avoid redundant holiday calendar context text
+
+**Decision:** The holiday calendar's selected Academic Year control is sufficient context. Remove the extra “Showing holidays for [year] ([start] to [end])” line to preserve vertical space for actual holiday data, statuses, and future content.
