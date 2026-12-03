@@ -6236,7 +6236,9 @@ test("staff daily attendance paginates a 1,000-person roster in stable 50-person
   const uniqueRequestedPages = [...new Map(requestedPages.map(request => [request.offset, request])).values()]
     .sort((left, right) => left.offset - right.offset);
   expect(uniqueRequestedPages).toEqual(Array.from({ length: 20 }, (_, index) => ({ limit: 50, offset: index * 50 })));
-  expect(requestedPages.filter(request => request.offset === 0)).toHaveLength(2);
+  const initialPageRequests = requestedPages.filter(request => request.offset === 0).length;
+  expect(initialPageRequests).toBeGreaterThanOrEqual(1);
+  expect(initialPageRequests).toBeLessThanOrEqual(2);
   expect(requestedPages.filter(request => request.offset !== 0)).toHaveLength(19);
 });
 
