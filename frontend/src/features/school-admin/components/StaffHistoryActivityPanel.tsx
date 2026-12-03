@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { StaffRefreshButton } from "./StaffRefreshButton";
 import { getStaffAuditEvents, type StaffRecord } from "../api";
 
 type Props = { staff: StaffRecord; permissions: string[] };
@@ -62,7 +63,7 @@ export function StaffHistoryActivityPanel({ staff, permissions }: Props) {
   return <section className="staff-records-panel">
     <div className="staff-records-heading staff-history-heading">
       <div><h3>History & activity</h3><p>Audited account, profile, role, qualification, certification, experience, academic assignment, attendance, leave and substitution events for {staff.full_name || staff.username}. Showing 50 events per page.</p></div>
-      <button type="button" className="staff-secondary-button" onClick={() => void query.refetch()} disabled={query.isFetching}>Refresh</button>
+      <StaffRefreshButton className="staff-secondary-button" onClick={() => void query.refetch()} loading={query.isFetching}/>
     </div>
     {query.isLoading && <p role="status">Loading staff activity…</p>}
     {query.isError && <div className="staff-record-error" role="alert"><span>Unable to load staff activity.</span><button type="button" onClick={() => void query.refetch()}>Try again</button></div>}
