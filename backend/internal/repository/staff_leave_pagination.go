@@ -12,7 +12,7 @@ type StaffLeaveRequestPage struct {
 	Total int64
 }
 
-func (r *StaffLeaveRepository) ListRequestsPage(ctx context.Context, actor, school int64, status string, staffID int64, onDate, fromDate, toDate string, page, pageSize int) (StaffLeaveRequestPage, error) {
+func (r *StaffLeaveRepository) ListRequestsPage(ctx context.Context, actor, school int64, status string, staffID int64, onDate, fromDate, toDate, search string, leaveTypeID int64, page, pageSize int) (StaffLeaveRequestPage, error) {
 	result := StaffLeaveRequestPage{Items: []StaffLeaveRequest{}}
 	if r == nil || r.db == nil || actor <= 0 || school <= 0 || page < 1 || pageSize < 1 || pageSize > 100 || page-1 > int(^uint(0)>>1)/pageSize {
 		return result, ErrInvalidStaffLeave
@@ -43,8 +43,10 @@ func (r *StaffLeaveRepository) ListRequestsPage(ctx context.Context, actor, scho
 
 	const where = ` WHERE q.school_id=$1 AND ($2='' OR q.status=$2) AND ($3=0 OR q.staff_principal_id=$3)
 		AND (NULLIF($4,'') IS NULL OR daterange(q.start_date,q.end_date,'[]') @> NULLIF($4,'')::date)
-		AND (NULLIF($5,'') IS NULL OR daterange(q.start_date,q.end_date,'[]') && daterange(NULLIF($5,'')::date,NULLIF($6,'')::date,'[]'))`
-	if err := tx.QueryRow(ctx, "SELECT count(*) FROM staff_leave_requests q"+where, school, status, staffID, onDate, fromDate, toDate).Scan(&result.Total); err != nil {
+		AND (NULLIF($5,'') IS NULL OR daterange(q.start_date,q.end_date,'[]') && daterange(NULLIF($5,'')::date,NULLIF($6,'')::date,'[]'))
+		AND ($7=0 OR q.leave_type_id=$7)
+		AND ($8='' OR EXISTS (SELECT 1 FROM staff_profiles spx WHERE spx.principal_id=q.staff_principal_id AND spx.school_id=q.school_id AND (spx.full_name ILIKE '%'||$8||'%' OR spx.employee_code ILIKE '%'||$8||'%')) OR q.reason ILIKE '%'||$8||'%' OR EXISTS (SELECT 1 FROM staff_leave_types tx WHERE tx.id=q.leave_type_id AND tx.school_id=q.school_id AND tx.name ILIKE '%'||$8||'%'))`
+	if err := tx.QueryRow(ctx, "SELECT count(*) FROM staff_leave_requests q"+where, school, status, staffID, onDate, fromDate, toDate, leaveTypeID, search).Scan(&result.Total); err != nil {
 		return result, fmt.Errorf("count staff leave requests: %w", err)
 	}
 	rows, err := tx.Query(ctx, `SELECT q.id,q.staff_principal_id,sp.employee_code,sp.full_name,q.leave_type_id,t.name,
@@ -54,7 +56,7 @@ func (r *StaffLeaveRepository) ListRequestsPage(ctx context.Context, actor, scho
 		JOIN staff_profiles sp ON sp.principal_id=q.staff_principal_id AND sp.school_id=q.school_id
 		JOIN staff_leave_types t ON t.id=q.leave_type_id AND t.school_id=q.school_id
 		LEFT JOIN users u ON u.principal_id=q.decided_by_principal_id AND u.school_id=q.school_id`+where+`
-		ORDER BY q.start_date DESC,q.id DESC LIMIT $7 OFFSET $8`, school, status, staffID, onDate, fromDate, toDate, pageSize, offset)
+		ORDER BY q.start_date DESC,q.id DESC LIMIT $9 OFFSET $10`, school, status, staffID, onDate, fromDate, toDate, leaveTypeID, search, pageSize, offset)
 	if err != nil {
 		return result, fmt.Errorf("list staff leave request page: %w", err)
 	}
