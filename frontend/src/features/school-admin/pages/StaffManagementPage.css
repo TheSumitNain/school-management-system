@@ -715,3 +715,26 @@
 .staff-management-page .staff-history-item .staff-history-event-main>p{font-size:10px;line-height:1.35}
 .staff-management-page .staff-history-item time{font-size:10px}
 .staff-management-page .staff-history-item .staff-record-status{font-size:9px;padding:2px 7px}
+
+
+/* Workload cards and empty timetable states stay informative even when all counts are zero. */
+.staff-workload-summary article[data-tone="info"]{
+  border-color:color-mix(in srgb,var(--color-info) 38%,var(--color-border));
+  border-left:3px solid var(--color-info);
+  background:color-mix(in srgb,var(--color-info) 6%,var(--color-surface));
+}
+.staff-workload-summary article[data-tone="info"]>strong{color:var(--color-info)}
+.staff-workload-summary article>span{display:flex;align-items:center;gap:6px;color:var(--color-info)}
+.staff-workload-summary article[data-tone="warning"]{border-left:3px solid var(--color-warning);background:color-mix(in srgb,var(--color-warning) 7%,var(--color-surface))}
+.staff-workload-summary article[data-tone="neutral"]{border-left:3px solid var(--color-border-strong,var(--color-border))}
+.staff-workload-table tbody td:nth-child(2) .staff-workload-count.is-scheduled{color:var(--color-success)}
+.staff-workload-count.is-context{color:var(--color-info)}
+.staff-workload-count.is-empty{color:var(--color-text-muted);font-weight:550}
+.staff-workload-empty-state{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid color-mix(in srgb,var(--color-info) 38%,var(--color-border));border-radius:9px;background:color-mix(in srgb,var(--color-info) 6%,var(--color-surface));color:var(--color-info)}
+.staff-workload-empty-state>div{display:grid;gap:3px;min-width:0}
+.staff-workload-empty-state strong{font-size:11px;font-weight:700}
+.staff-workload-empty-state span{color:var(--color-text-muted);font-size:10px;line-height:1.45}
+.staff-academic-profile-heading{align-items:flex-start;gap:16px}
+.staff-academic-profile-heading>div{flex:1 1 auto;min-width:0}
+.staff-academic-profile-heading .staff-navigation-button{margin-top:2px}
+@media(max-width:560px){.staff-academic-profile-heading{align-items:flex-start}.staff-academic-profile-heading .staff-navigation-button{margin-top:0}}
