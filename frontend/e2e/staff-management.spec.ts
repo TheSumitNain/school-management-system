@@ -1015,6 +1015,62 @@ test("staff leave request date filters return only overlapping requests and can 
   await expect(page.getByText("Leave Teacher")).toBeVisible();
 });
 
+test("staff leave request pagination remains stable and resets when filters reduce the result set", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 501, school_id: 10, username: "leave.pagination",
+    employee_code: "EMP-LEAVE-PAGE-01", full_name: "Pagination Teacher", designation: "Teacher",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  const requests = Array.from({ length: 101 }, (_, index) => ({
+    id: index + 1, staff_principal_id: 501, employee_code: "EMP-LEAVE-PAGE-01",
+    staff_name: "Pagination Teacher", leave_type_id: 1, leave_type_name: "Casual Leave",
+    start_date: schoolDateOffset(30 + index).toISOString().slice(0, 10),
+    end_date: schoolDateOffset(30 + index).toISOString().slice(0, 10),
+    duration_type: "full_day", half_day_session: null, reason: "Pagination request " + (index + 1),
+    status: index === 100 ? "approved" : "pending", decision_comment: null,
+    decided_by_username: null, decided_at: null, created_at: "2026-12-01T10:00:00.000Z",
+  }));
+  const requestedPages: Array<{ page: number; status: string }> = [];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"]);
+  await page.route(url => url.pathname === "/api/school/staff-leave/requests", async route => {
+    const url = new URL(route.request().url());
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+    const status = url.searchParams.get("status") ?? "";
+    requestedPages.push({ page: pageNumber, status });
+    const filtered = requests.filter(item => !status || item.status === status);
+    await route.fulfill({ json: {
+      data: filtered.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+      pagination: { page: pageNumber, page_size: pageSize, total: filtered.length },
+    } });
+  });
+
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave requests", exact: true }).click();
+  await expect(page.getByText("Showing 1–50 of 101")).toBeVisible();
+  await expect(page.getByText("Pagination request 101")).toHaveCount(0);
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByText("Showing 51–100 of 101")).toBeVisible();
+  await expect(page.getByText("Pagination request 51")).toBeVisible();
+  await expect(page.getByText("Pagination request 101")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Next" })).toBeEnabled();
+
+  const approvedRequest = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests") &&
+      url.searchParams.get("status") === "approved";
+  });
+  await page.getByRole("button", { name: "Leave request status" }).click();
+  await page.getByRole("option", { name: "Approved" }).click();
+  const approvedURL = new URL((await approvedRequest).url());
+  expect(approvedURL.searchParams.get("page")).toBe("1");
+  await expect(page.getByText("Showing 1–1 of 1")).toBeVisible();
+  await expect(page.getByText("Pagination request 101")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Previous" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+  expect(requestedPages.some(item => item.page === 1 && item.status === "approved")).toBe(true);
+});
+
 test("staff leave date filter errors are field-specific and invalid ranges do not fetch", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 501, school_id: 10, username: "leave.filter.validation",
