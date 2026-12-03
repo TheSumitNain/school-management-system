@@ -168,3 +168,11 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 **Initial benchmark observations:** CoreAxis places date/session and key KPI cards first, followed by needs-attention and upcoming items, then monthly/operational summaries and shortcuts. Its KPI cards pair the main value with a label and useful context. Staff attendance surfaces daily counts and marked progress before the register; leave review exposes days and remaining balance before approval; holiday planning foregrounds the academic year, working/holiday totals and a year-at-a-glance calendar.
 
 **Adoption:** Mandatory from 2026-12-03 for every page, beginning with the ongoing Staff Management page-by-page review.
+
+## 2026-12-03 — Attendance KPI counts are school-wide, not page-local
+
+**Decision:** Daily attendance summary cards must report the selected date across the full eligible school roster. Pagination applies only to the visible register.
+
+**Rules:** Never download all staff attendance rows into the browser to calculate headline counts. Use a school-scoped, permission-checked backend aggregate. Keep page-local counts explicitly labelled if they remain visible during the migration. Missing attendance rows must not be treated as holidays; calendar rules determine non-working days.
+
+**Adoption:** Implement the aggregate summary contract as the next Staff Attendance improvement, preserving the 50-row pagination limit and existing search/filter behaviour.
