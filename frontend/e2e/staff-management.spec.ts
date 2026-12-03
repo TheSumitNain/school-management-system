@@ -7047,7 +7047,7 @@ test("staff current experience saves without an end date and remains marked curr
   await expect(experienceCard).toContainText("Present");
 });
 
-test("staff qualification scores reject negatives and accept zero and the maximum three-decimal percentage", async ({ page }) => {
+test("staff qualification scores reject negatives and accept zero and the exact 100 percent boundary", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 618, school_id: 10, username: "teacher.score-boundaries",
     employee_code: "EMP-QUAL-03", full_name: "Score Boundary Teacher", designation: "Teacher",
@@ -7094,10 +7094,10 @@ test("staff qualification scores reject negatives and accept zero and the maximu
   await dialog.getByRole("button", { name: "Add qualification" }).click();
   await dialog.locator('input[name="qualification_name"]').fill("Master of Science");
   await dialog.locator('input[name="institution"]').fill("State University");
-  await dialog.locator('input[name="score"]').fill("99.999");
+  await dialog.locator('input[name="score"]').fill("100.000");
   await dialog.locator('select[name="score_scale"]').selectOption("percentage");
   await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(dialog.getByText("Master of Science")).toBeVisible();
   expect(submitted).toHaveLength(2);
-  expect(submitted[1]).toMatchObject({ qualification_name: "Master of Science", completion_year: null, score: 99.999, score_scale: "percentage" });
+  expect(submitted[1]).toMatchObject({ qualification_name: "Master of Science", completion_year: null, score: 100, score_scale: "percentage" });
 });
