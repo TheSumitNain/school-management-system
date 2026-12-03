@@ -738,3 +738,7 @@
 .staff-academic-profile-heading>div{flex:1 1 auto;min-width:0}
 .staff-academic-profile-heading .staff-navigation-button{margin-top:2px}
 @media(max-width:560px){.staff-academic-profile-heading{align-items:flex-start}.staff-academic-profile-heading .staff-navigation-button{margin-top:0}}
+
+.staff-workload-table tbody th{background:color-mix(in srgb,var(--color-info) 5%,var(--color-surface));color:var(--color-info);font-weight:700}
+.staff-workload-table tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--color-info) 2.5%,var(--color-surface))}
+.staff-workload-table tfoot th,.staff-workload-table tfoot td{background:color-mix(in srgb,var(--color-info) 7%,var(--color-surface));color:var(--color-info);font-weight:700}
