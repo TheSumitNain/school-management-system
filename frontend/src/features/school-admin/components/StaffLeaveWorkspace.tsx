@@ -135,7 +135,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff}:Props){
  const requestStaffOptions=activeStaff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No code")}));
  const filterStaffOptions=[{value:"0",label:"All staff"},...staff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No code")}))];
  const typeOptions=activeTypes.map(item=>({value:String(item.id),label:item.name}));
- const requestTypeOptions=[{value:"0",label:"All leave types"},...(types.data?.data??[]).map(item=>({value:String(item.id),label:item.name}))];
+ const requestTypeOptions=[{value:"0",label:"All leave types"},...(types.data?.data??[]).map(item=>({value:String(item.id),label:item.name+" · "+item.starts_on+" to "+item.ends_on}))];
  const requestAcademicYearOptions=[{value:"0",label:"All Academic Years"},...(holidayAcademicYears.data?.data??[]).map(item=>({value:String(item.id),label:item.name}))];
  const statusOptions=[{value:"",label:"All statuses"},{value:"pending",label:"Pending"},{value:"approved",label:"Approved"},{value:"rejected",label:"Rejected"},{value:"cancelled",label:"Cancelled"}];
  const busy=createRequest.isPending||saveType.isPending||decide.isPending||cancel.isPending||saveHoliday.isPending;
@@ -224,7 +224,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff}:Props){
     <button className="primary" type="submit" disabled={busy||!activeTypes.length||!activeStaff.length}>{createRequest.isPending?"Submitting…":"Submit leave request"}</button>
    </form>}
    <div className="staff-leave-panel staff-leave-list-panel">
-    <div className="staff-leave-list-heading"><h3>Applications</h3><StaffRefreshButton className="staff-secondary-button" onClick={()=>void requests.refetch()} disabled={!validDateRange} loading={requests.isFetching}/></div>
+    <div className="staff-leave-list-heading"><h3>Applications</h3><StaffRefreshButton className="staff-secondary-button" onClick={()=>void requests.refetch()} disabled={!validRequestDateRange} loading={requests.isFetching}/></div>
     <label className="staff-leave-search"><span className="search"><Search size={16} aria-hidden="true"/><input type="search" maxLength={100} value={requestSearch} onChange={event=>{setRequestSearch(event.target.value);setRequestPage(1);}} placeholder="Search staff, employee code, leave type or reason" aria-label="Search leave requests"/></span></label>
     <div className="staff-leave-filters">
      <label><FieldLabel label="Status" status="none"/><Select value={status} onChange={value=>{setStatus(value);setRequestPage(1);}} ariaLabel="Leave request status" options={statusOptions}/></label>
