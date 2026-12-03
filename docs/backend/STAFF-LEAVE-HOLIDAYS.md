@@ -46,7 +46,7 @@ This contract is additive. It does not authorize applying a migration to a persi
 
 ## 1. Scope and explicit non-goals
 
-Phase 4 provides school-scoped leave-type configuration, School Admin-managed staff leave applications, approval/rejection, and a school holiday calendar. It does not provide employee self-service, paid messaging, document uploads, leave balances, accrual, carry-forward, encashment, payroll deductions, statutory compliance calculations or automatic attendance marking.
+Phase 4 currently provides school-scoped leave-type configuration, School Admin-managed staff leave applications (including on-behalf submission), approval/rejection, and a school holiday calendar. Employee self-service was approved as an additional submission channel on 2026-12-03 but is not implemented yet; it requires a separate own-scope permission and server-enforced applicant scoping. Do not reuse the broad on-behalf permission for self-service. Other non-goals remain paid messaging, document uploads, leave balances, accrual, carry-forward, encashment, payroll deductions, statutory compliance calculations or automatic attendance marking.
 
 A leave application is an independent record. Approval does not create, overwrite or delete a row in `staff_attendance_records`. Attendance may display approved leave as contextual information after an explicit read integration; it must not convert it into a manual attendance mark. Holidays are calendar entries, not attendance records.
 
