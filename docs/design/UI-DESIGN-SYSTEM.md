@@ -41,3 +41,8 @@ Appearance mode (Light/Dark/System/Schedule), visual theme style, and accent pal
 ## Global tooltip contract
 
 All application tooltips use the shared `GlobalTooltipLayer` portal and `data-tooltip` attributes; native browser `title` tooltips are not used for application UI. Tooltips inherit the active neutral text/surface tokens, use the shared font family, compact 11px typography, 8px radius, compact spacing and elevation from the central tooltip tokens, and remain above scroll containers through a fixed-position document-level layer. They appear on pointer hover and keyboard focus, dismiss on pointer exit, Escape, scroll or resize, and support a right-side placement for the collapsed tablet navigation rail. Keep descriptive `aria-label` values on icon-only controls; a tooltip is supplementary, not a replacement for accessible naming.
+
+
+### Global tooltip standard
+
+All application tooltips use the shared `GlobalTooltipLayer` and the theme-aware `.app-tooltip` surface. Both explicit `data-tooltip` labels and native HTML `title` attributes are normalized into this layer, including controls mounted later by lazy-loaded pages and dialogs. Browser-default title bubbles are not permitted. Tooltips use theme surface/text/border/shadow tokens, remain viewport-clamped, support keyboard focus and Escape dismissal, and expose their content through `aria-describedby` while visible.
