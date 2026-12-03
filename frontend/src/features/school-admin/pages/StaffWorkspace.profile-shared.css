@@ -265,14 +265,14 @@
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   width:max-content;max-width:100%;min-width:0;min-height:29px;
   margin-top:3px;padding:5px 9px;border-radius:7px;
-  font-size:10px;line-height:1.2;white-space:nowrap
+  font-size:11px;line-height:1.25;white-space:nowrap
 }
 .app-modal-content .staff-record-group-heading .staff-add-record-button{
   display:inline-flex;align-items:center;justify-content:center;gap:5px;
   width:max-content;max-width:100%;min-width:0;min-height:28px;
   padding:5px 8px;border:1px solid color-mix(in srgb,var(--color-brand) 38%,var(--color-border));
   border-radius:7px;background:color-mix(in srgb,var(--color-brand) 7%,var(--color-surface));
-  color:var(--color-brand);font-size:10px;font-weight:700;line-height:1.2
+  color:var(--color-brand);font-size:11px;font-weight:700;line-height:1.25
 }
 .app-modal-content .staff-record-group-heading .staff-add-record-button:hover:not(:disabled){
   border-color:var(--color-brand);background:color-mix(in srgb,var(--color-brand) 13%,var(--color-surface))
@@ -291,3 +291,90 @@
 .staff-management-page .staff-navigation-button:hover:not(:disabled){
   border-color:var(--color-brand);background:color-mix(in srgb,var(--color-brand) 13%,var(--color-surface))
 }
+
+
+/* Modal portal actions use the same compact 11px action scale as Staff workspace controls. */
+.app-modal-content .staff-navigation-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  flex:0 0 auto;width:max-content;max-width:100%;min-width:0;
+  min-height:32px;margin-top:4px;padding:6px 10px;
+  border:1px solid color-mix(in srgb,var(--color-brand) 38%,var(--color-border));
+  border-radius:8px;background:color-mix(in srgb,var(--color-brand) 7%,var(--color-surface));
+  color:var(--color-brand);font-size:11px;font-weight:650;line-height:1.3;white-space:nowrap;
+}
+.app-modal-content .staff-navigation-button:hover:not(:disabled){
+  border-color:var(--color-brand);
+  background:color-mix(in srgb,var(--color-brand) 13%,var(--color-surface));
+  box-shadow:0 2px 7px color-mix(in srgb,var(--color-brand) 12%,transparent);
+}
+.app-modal-content .staff-profile-section>.staff-profile-edit-button{
+  min-height:30px;padding:5px 10px;font-size:11px;line-height:1.3;
+}
+.app-modal-content .staff-record-group-heading .staff-add-record-button{
+  min-height:29px;padding:5px 9px;font-size:11px;line-height:1.3;
+}
+
+/* Workload in the profile modal follows the same compact metric hierarchy as other Staff tabs. */
+.app-modal-content .staff-workload-summary{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));
+  gap:9px;margin:13px 0 15px;
+}
+.app-modal-content .staff-workload-summary>article{
+  display:grid;align-content:start;gap:6px;min-width:0;min-height:72px;
+  padding:10px 11px;border:1px solid var(--color-border);
+  border-left:3px solid var(--color-info);border-radius:9px;
+  background:color-mix(in srgb,var(--color-info) 5%,var(--color-surface));
+}
+.app-modal-content .staff-workload-summary>article>span{
+  display:flex;align-items:center;gap:7px;color:var(--color-text-muted);
+  font-size:12px;font-weight:650;line-height:1.35;
+}
+.app-modal-content .staff-workload-summary>article>span svg{
+  width:15px;height:15px;flex:0 0 15px;color:var(--color-info);stroke-width:1.9;
+}
+.app-modal-content .staff-workload-summary>article>strong{
+  color:var(--color-info);font-size:18px;font-weight:700;line-height:1.15;
+  font-variant-numeric:tabular-nums;letter-spacing:normal;
+}
+.app-modal-content .staff-workload-summary>article[data-tone="warning"]{
+  border-left-color:var(--color-warning);
+  background:color-mix(in srgb,var(--color-warning) 5%,var(--color-surface));
+}
+.app-modal-content .staff-workload-summary>article[data-tone="warning"]>span,
+.app-modal-content .staff-workload-summary>article[data-tone="warning"]>strong{color:var(--color-warning)}
+.app-modal-content .staff-workload-summary>article[data-tone="neutral"]{
+  border-left-color:var(--color-border-strong,var(--color-border));
+  background:var(--color-surface-raised);
+}
+.app-modal-content .staff-workload-summary>article[data-tone="neutral"]>span,
+.app-modal-content .staff-workload-summary>article[data-tone="neutral"]>strong{color:var(--color-text-muted)}
+.app-modal-content .staff-workload-summary>article>small{font-size:10px;line-height:1.4;color:var(--color-text-muted)}
+.app-modal-content .staff-workload-report>div:first-child h4{
+  margin:0;color:var(--color-text);font-size:13px;font-weight:700;line-height:1.35;
+}
+.app-modal-content .staff-workload-report>div:first-child p{
+  margin:4px 0 8px;color:var(--color-text-muted);font-size:11px;line-height:1.45;
+}
+.app-modal-content .staff-workload-table{
+  width:100%;border-collapse:collapse;color:var(--color-text);
+  background:var(--color-surface);font-size:11px;
+}
+.app-modal-content .staff-workload-table th,
+.app-modal-content .staff-workload-table td{
+  padding:8px 9px;border-bottom:1px solid var(--color-border);
+  background:transparent;color:var(--color-text);font-size:11px;
+  font-weight:400;line-height:1.4;text-align:left;
+}
+.app-modal-content .staff-workload-table thead th{
+  background:var(--color-surface-raised);color:var(--color-text-muted);
+  font-size:10px;font-weight:700;
+}
+.app-modal-content .staff-workload-table tbody th{
+  background:transparent;color:var(--color-text);font-weight:600;
+}
+.app-modal-content .staff-workload-table tfoot th,
+.app-modal-content .staff-workload-table tfoot td{
+  background:var(--color-surface-raised);color:var(--color-text);font-weight:650;
+}
+.app-modal-content .staff-workload-count{font-size:11px;font-weight:700}
+.app-modal-content .staff-workload-empty-state{font-size:11px}
