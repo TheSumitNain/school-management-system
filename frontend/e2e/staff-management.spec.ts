@@ -4244,7 +4244,14 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   const selectedHalfDay = status.getByRole("button", { name: "Half day for Date Draft Teacher" });
   await expect(selectedHalfDay).toHaveAttribute("aria-pressed", "true");
   await expect(selectedHalfDay).toHaveClass(/status-half_day/);
-  const halfDayColors = await selectedHalfDay.evaluate(element => ({ border: getComputedStyle(element).borderTopColor, text: getComputedStyle(element).color, expected: getComputedStyle(document.documentElement).getPropertyValue("--color-info").trim() }));
+  const halfDayColors = await selectedHalfDay.evaluate(element => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--color-info)";
+    document.body.append(probe);
+    const expected = getComputedStyle(probe).color;
+    probe.remove();
+    return { border: getComputedStyle(element).borderTopColor, text: getComputedStyle(element).color, expected };
+  });
   expect(halfDayColors.border).toBe(halfDayColors.expected);
   expect(halfDayColors.text).toBe(halfDayColors.expected);
   const selectedDate = schoolDateValue();
