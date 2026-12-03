@@ -4868,7 +4868,7 @@ test("school holiday creation suppresses duplicate form submissions while saving
   const dialog = page.getByRole("dialog", { name: "Add school holiday" });
   const oneDayHolidayDate = schoolDateValue();
   await chooseDatePickerValue(page, "Holiday start date", oneDayHolidayDate);
-  await expect(dialog.getByLabel("Holiday end date")).toHaveValue(oneDayHolidayDate);
+  await expect(dialog.getByRole("button", { name: "Holiday end date" })).toContainText(new Date(`${oneDayHolidayDate}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }));
   await page.getByLabel("Holiday category").click();
   await page.getByRole("option", { name: "School Closure / Special Holiday" }).click();
   await dialog.getByLabel(/Holiday name/).fill("One-time School Event");
