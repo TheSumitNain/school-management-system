@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentTimetableYear, getTimetableEntries, getTimetablePeriods, type TimetableEntry, type TimetablePeriod } from "../api";
 import type { StaffRecord } from "../api";
 import { StaffRefreshButton } from "./StaffRefreshButton";
+import { BookOpen, CalendarDays, Clock3, Layers3, Users } from "lucide-react";
 
 type Props = { staff: StaffRecord };
 
@@ -74,17 +75,17 @@ export function StaffWorkloadPanel({ staff }: Props) {
         : error ? <div className="staff-record-error" role="alert"><span>{error}</span><button type="button" onClick={() => void load()}>Retry</button></div>
         : <>
           <div className="staff-workload-summary">
-            <article data-tone="info"><span>Scheduled periods</span><strong>{entries.length}</strong></article>
-            <article data-tone="info"><span>Teaching days</span><strong>{teachingDays}</strong></article>
-            <article data-tone="info"><span>Sections</span><strong>{sections}</strong></article>
-            <article data-tone="info"><span>Subjects</span><strong>{subjects}</strong></article>
-            <article data-tone={busiestDay.periods ? "warning" : "neutral"}><span>Busiest day</span><strong className="staff-workload-summary-text">{busiestDay.periods ? busiestDay.day : "—"}</strong><small>{busiestDay.periods ? `${busiestDay.periods} scheduled periods` : "No scheduled classes"}</small></article>
+            <article data-tone="info"><span><Clock3 size={13} aria-hidden="true"/>Scheduled periods</span><strong>{entries.length}</strong></article>
+            <article data-tone="info"><span><CalendarDays size={13} aria-hidden="true"/>Teaching days</span><strong>{teachingDays}</strong></article>
+            <article data-tone="info"><span><Users size={13} aria-hidden="true"/>Sections</span><strong>{sections}</strong></article>
+            <article data-tone="info"><span><BookOpen size={13} aria-hidden="true"/>Subjects</span><strong>{subjects}</strong></article>
+            <article data-tone={busiestDay.periods ? "warning" : "neutral"}><span><Layers3 size={13} aria-hidden="true"/>Busiest day</span><strong className="staff-workload-summary-text">{busiestDay.periods ? busiestDay.day : "—"}</strong><small>{busiestDay.periods ? `${busiestDay.periods} scheduled periods` : "No scheduled classes"}</small></article>
           </div>
           <div className="staff-workload-report">
             <div><h4>Weekly workload report</h4><p>Scheduled teaching periods grouped by weekday. Counts use timetable entries only.</p></div>
             <div className="staff-workload-table-wrap"><table className="staff-workload-table">
               <thead><tr><th>Day</th><th>Periods</th><th>Sections</th><th>Subjects</th><th>First period</th><th>Last period</th></tr></thead>
-              <tbody>{dailyWorkload.map(day => <tr key={day.day}><th scope="row">{day.day}</th><td>{day.periods}</td><td>{day.sections}</td><td>{day.subjects}</td><td>{day.first}</td><td>{day.last}</td></tr>)}</tbody>
+              <tbody>{dailyWorkload.map(day => <tr key={day.day}><th scope="row">{day.day}</th><td><strong className={day.periods > 0 ? "staff-workload-count is-scheduled" : "staff-workload-count is-empty"}>{day.periods}</strong></td><td><strong className={day.sections > 0 ? "staff-workload-count is-context" : "staff-workload-count is-empty"}>{day.sections}</strong></td><td><strong className={day.subjects > 0 ? "staff-workload-count is-context" : "staff-workload-count is-empty"}>{day.subjects}</strong></td><td>{day.first}</td><td>{day.last}</td></tr>)}</tbody>
               <tfoot><tr><th scope="row">Weekly total</th><td>{entries.length}</td><td>{sections}</td><td>{subjects}</td><td colSpan={2}>Current academic year</td></tr></tfoot>
             </table></div>
           </div>
@@ -101,7 +102,7 @@ export function StaffWorkloadPanel({ staff }: Props) {
                 })}
               </tr>)}</tbody>
             </table></div>}
-          {entries.length === 0 && periods.length > 0 && <p className="staff-record-empty">No timetable entries are scheduled for this staff member in the current academic year.</p>}
+          {entries.length === 0 && periods.length > 0 && <div className="staff-workload-empty-state" role="status"><CalendarDays size={19} aria-hidden="true"/><div><strong>No timetable scheduled</strong><span>No recurring teaching periods are assigned to this staff member for {yearName || "the current academic year"}.</span></div></div>}
           <p className="staff-workload-note">The report describes scheduled teaching load only. Unscheduled timetable slots are planning context; they do not confirm teacher availability, working days, or permission to assign another class. Approved leave and substitute coverage are not included in this timetable-only report.</p>
         </>}
     </section>
