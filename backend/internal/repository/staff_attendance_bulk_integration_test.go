@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"strings"
 	"testing"
 	"time"
 
@@ -621,6 +622,82 @@ func TestStaffAttendanceDailyAndMonthlyPaginationAcrossThousandStaffPostgresInte
 	}
 	if len(dailySeen) != expectedTotal {
 		t.Fatalf("daily pagination returned %d unique staff; want %d", len(dailySeen), expectedTotal)
+	}
+
+	// Exercise the real SQL search/status predicates across the large roster.
+	// Exactly one scale-test employee is marked; the remaining 1,000 must be
+	// returned by the unmarked filter across all pages.
+	scalePrefix := "ATT-SCALE-" + suffix + "-"
+	var markedStaffID int64
+	if err := f.pool.QueryRow(f.ctx, `
+		SELECT principal_id FROM staff_profiles
+		WHERE school_id=$1 AND employee_code LIKE $2 || '%'
+		ORDER BY employee_code, principal_id LIMIT 1
+	`, f.schoolID, scalePrefix).Scan(&markedStaffID); err != nil {
+		t.Fatalf("select scale-test employee for status filter: %v", err)
+	}
+	if _, err := f.repo.Mark(f.ctx, f.actorID, f.schoolID, markedStaffID, day, "present", nil); err != nil {
+		t.Fatalf("mark one scale-test employee present: %v", err)
+	}
+
+	filter := StaffAttendanceDailyFilter{Search: "Scale Attendance Staff", Status: "unmarked"}
+	filteredSeen := make(map[int64]struct{}, 1000)
+	var previous *StaffAttendanceRecord
+	var firstPageIDs []int64
+	for offset := 0; offset < 1000; offset += pageSize {
+		page, total, err := f.repo.ListDailyFilteredPage(f.ctx, f.actorID, f.schoolID, day, filter, pageSize, offset)
+		expectedRows := pageSize
+		if remaining := 1000 - offset; remaining < expectedRows {
+			expectedRows = remaining
+		}
+		if err != nil || total != 1000 || len(page) != expectedRows {
+			t.Fatalf("filtered daily page offset=%d rows=%d total=%d err=%v; want rows=%d total=1000",
+				offset, len(page), total, err, expectedRows)
+		}
+		if offset == 0 {
+			firstPageIDs = make([]int64, len(page))
+			for i := range page { firstPageIDs[i] = page[i].StaffPrincipalID }
+		}
+		for _, item := range page {
+			if item.Status != nil {
+				t.Fatalf("unmarked filter returned staff %d with status %q", item.StaffPrincipalID, *item.Status)
+			}
+			if _, exists := filteredSeen[item.StaffPrincipalID]; exists {
+				t.Fatalf("filtered pagination repeated staff principal %d at offset %d", item.StaffPrincipalID, offset)
+			}
+			if previous != nil {
+				prevName, currentName := strings.ToLower(previous.FullName), strings.ToLower(item.FullName)
+				outOfOrder := prevName > currentName ||
+					(prevName == currentName && previous.EmployeeCode > item.EmployeeCode) ||
+					(prevName == currentName && previous.EmployeeCode == item.EmployeeCode && previous.StaffPrincipalID >= item.StaffPrincipalID)
+				if outOfOrder {
+					t.Fatalf("filtered pagination ordering regressed between staff %d and %d", previous.StaffPrincipalID, item.StaffPrincipalID)
+				}
+			}
+			copy := item
+			previous = &copy
+			filteredSeen[item.StaffPrincipalID] = struct{}{}
+		}
+	}
+	if len(filteredSeen) != 1000 {
+		t.Fatalf("search + unmarked pagination returned %d unique staff; want 1000", len(filteredSeen))
+	}
+	repeatedFirstPage, repeatedTotal, err := f.repo.ListDailyFilteredPage(f.ctx, f.actorID, f.schoolID, day, filter, pageSize, 0)
+	if err != nil || repeatedTotal != 1000 || len(repeatedFirstPage) != len(firstPageIDs) {
+		t.Fatalf("repeat filtered first page rows=%d total=%d err=%v; want %d rows and total 1000", len(repeatedFirstPage), repeatedTotal, err, len(firstPageIDs))
+	}
+	for i, item := range repeatedFirstPage {
+		if item.StaffPrincipalID != firstPageIDs[i] {
+			t.Fatalf("repeated filtered first page changed row %d from %d to %d", i, firstPageIDs[i], item.StaffPrincipalID)
+		}
+	}
+
+	presentPage, presentTotal, err := f.repo.ListDailyFilteredPage(f.ctx, f.actorID, f.schoolID, day,
+		StaffAttendanceDailyFilter{Search: "Scale Attendance Staff", Status: "present"}, pageSize, 0)
+	if err != nil || presentTotal != 1 || len(presentPage) != 1 ||
+		presentPage[0].StaffPrincipalID != markedStaffID || presentPage[0].Status == nil || *presentPage[0].Status != "present" {
+		t.Fatalf("search + present filter rows=%+v total=%d err=%v; want only marked scale-test employee %d",
+			presentPage, presentTotal, err, markedStaffID)
 	}
 
 	monthlySeen := make(map[int64]struct{}, expectedTotal)
