@@ -258,3 +258,36 @@
 .app-modal-content .staff-record-verification-actions{display:flex;align-items:center;gap:5px}
 .app-modal-content .staff-record-verification-actions button{width:max-content;min-width:0;padding:3px 6px;font-size:10px}
 @media(max-width:600px){.app-modal-content .staff-record-form-actions button,.app-modal-content .staff-record-rejection-form button{flex:0 0 auto}}
+
+
+/* Profile edit and add actions remain compact, clearly actionable and consistently interactive. */
+.app-modal-content .staff-profile-section>.staff-profile-edit-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  width:max-content;max-width:100%;min-width:0;min-height:29px;
+  margin-top:3px;padding:5px 9px;border-radius:7px;
+  font-size:10px;line-height:1.2;white-space:nowrap
+}
+.app-modal-content .staff-record-group-heading .staff-add-record-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  width:max-content;max-width:100%;min-width:0;min-height:28px;
+  padding:5px 8px;border:1px solid color-mix(in srgb,var(--color-brand) 38%,var(--color-border));
+  border-radius:7px;background:color-mix(in srgb,var(--color-brand) 7%,var(--color-surface));
+  color:var(--color-brand);font-size:10px;font-weight:700;line-height:1.2
+}
+.app-modal-content .staff-record-group-heading .staff-add-record-button:hover:not(:disabled){
+  border-color:var(--color-brand);background:color-mix(in srgb,var(--color-brand) 13%,var(--color-surface))
+}
+.app-modal-content .staff-record-group-heading .staff-add-record-button:disabled{
+  opacity:.62;cursor:wait
+}
+.app-modal-content .staff-record-group-heading{gap:12px}
+.app-modal-content .staff-records-heading{gap:14px}
+.staff-management-page .staff-navigation-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;
+  min-height:32px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--color-brand) 38%,var(--color-border));
+  border-radius:8px;background:color-mix(in srgb,var(--color-brand) 7%,var(--color-surface));
+  color:var(--color-brand);font-size:10px;font-weight:700;line-height:1.25;white-space:nowrap
+}
+.staff-management-page .staff-navigation-button:hover:not(:disabled){
+  border-color:var(--color-brand);background:color-mix(in srgb,var(--color-brand) 13%,var(--color-surface))
+}
