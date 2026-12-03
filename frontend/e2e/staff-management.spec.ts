@@ -3763,7 +3763,7 @@ test("selecting a Sunday attendance date requires exceptional attendance confirm
   await expect(page.getByLabel("Staff attendance date")).toContainText(sunday.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }));
 });
 
-test("staff attendance leave popup defaults to full day, expands the fixed list, and saves the selected code", async ({ page }) => {
+test("staff attendance leave popup shows the complete leave type list and saves the selected code", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 551, school_id: 10, username: "leave.attendance",
     employee_code: "EMP-LEAVE-ATT-01", full_name: "Leave Attendance Teacher", designation: "Teacher",
@@ -3816,26 +3816,11 @@ test("staff attendance leave popup defaults to full day, expands the fixed list,
   await expect(leaveTypeDropdown.getByRole("option", { name: /Casual Leave/ })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Sick \/ Medical Leave/ })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Earned Leave/ })).toBeVisible();
-  await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toHaveCount(0);
+  await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toBeVisible();
+  await expect(leaveTypeDropdown.getByRole("option")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: /See more|See less/ })).toHaveCount(0);
   expect(await leaveTypeDropdown.evaluate(element => getComputedStyle(element).display)).toBe("flex");
   expect(await leaveTypeDropdown.getByRole("option").first().evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(60);
-  await page.getByRole("button", { name: "See more" }).click();
-  await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toBeVisible();
-  // Scrolling over the dialog chrome must not move the modal or dismiss the dropdown.
-  await dialog.locator(".app-modal-header").hover();
-  await page.mouse.wheel(0, 420);
-  await expect(leaveTypeDropdown).toBeVisible();
-  expect(await dialog.evaluate(element => element.scrollTop)).toBe(0);
-  // The options list owns its own scroll while the footer remains attached below it.
-  const leaveTypeScrollArea = page.locator(".app-select-scroll-area");
-  await leaveTypeScrollArea.hover();
-  await page.mouse.wheel(0, 240);
-  expect(await leaveTypeScrollArea.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
-  await leaveTypeScrollArea.evaluate(element => { element.scrollTop = element.scrollHeight; });
-  await expect(page.getByRole("button", { name: "See less" })).toBeVisible();
-  await page.getByRole("button", { name: "See less" }).click();
-  await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "See more" }).click();
   await leaveTypeDropdown.getByRole("option", { name: /Sick \/ Medical Leave/ }).click();
   await expect(dialog.getByRole("button", { name: "Half day" })).toHaveAttribute("aria-pressed", "false");
   await dialog.getByRole("button", { name: "Half day" }).click();
