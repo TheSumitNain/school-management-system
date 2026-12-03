@@ -680,3 +680,10 @@
   font-size: var(--form-helper-font-size);
   line-height: 1.5;
 }
+
+
+/* Selected attendance marks communicate their meaning immediately, independent of the theme accent. */
+.staff-attendance-table .staff-attendance-inline-choice.status-present[aria-pressed=true],.staff-attendance-inline-choice.status-present[aria-pressed=true]{border-color:var(--color-success);background:color-mix(in srgb,var(--color-success) 13%,var(--color-surface));color:var(--color-success);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-success) 12%,transparent)}
+.staff-attendance-table .staff-attendance-inline-choice.status-absent[aria-pressed=true],.staff-attendance-inline-choice.status-absent[aria-pressed=true]{border-color:var(--color-danger);background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface));color:var(--color-danger);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-danger) 11%,transparent)}
+.staff-attendance-table .staff-attendance-inline-choice.status-half_day[aria-pressed=true],.staff-attendance-inline-choice.status-half_day[aria-pressed=true],.staff-attendance-table .staff-attendance-inline-choice.status-leave[aria-pressed=true],.staff-attendance-inline-choice.status-leave[aria-pressed=true]{border-color:var(--color-info);background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface));color:var(--color-info);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-info) 12%,transparent)}
+.staff-attendance-table .staff-attendance-inline-choice.status-late[aria-pressed=true],.staff-attendance-inline-choice.status-late[aria-pressed=true]{border-color:var(--color-warning);background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface));color:var(--color-warning);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-warning) 12%,transparent)}
