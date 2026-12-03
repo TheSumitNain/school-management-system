@@ -153,3 +153,18 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 ## 2026-12-03 — Avoid redundant holiday calendar context text
 
 **Decision:** The holiday calendar's selected Academic Year control is sufficient context. Remove the extra “Showing holidays for [year] ([start] to [end])” line to preserve vertical space for actual holiday data, statuses, and future content.
+
+## 2026-12-03 — Industry benchmark review is mandatory before UI sign-off
+
+**Decision:** Every page/workflow UI review must compare its information hierarchy and interaction patterns with relevant established school ERP / SaaS products, starting with the supplied CoreAxis School ERP manual: https://coreaxis.info/manual/dashboard.html.
+
+**Rules:**
+- Review what the user needs to know first, the order of metrics/actions/data, what belongs in a card versus a table/list, what supporting context each metric needs, and which semantic status colour communicates its meaning.
+- Use benchmark products as usability evidence, not as a mandate to copy their branding, exact layout, or business rules.
+- Record adopted patterns and deliberate deviations. Consider role permissions, Indian school workflows, realistic data scale, accessibility, responsive behaviour, and existing project scope.
+- A page cannot be signed off on visual consistency or passing build alone; the benchmark review, relevant functional tests, and responsive/light-dark checks are part of completion.
+- Reuse the CoreAxis dashboard/staff benchmark notes in UI-DESIGN-SYSTEM.md and refresh the comparison when a page's workflow materially changes.
+
+**Initial benchmark observations:** CoreAxis places date/session and key KPI cards first, followed by needs-attention and upcoming items, then monthly/operational summaries and shortcuts. Its KPI cards pair the main value with a label and useful context. Staff attendance surfaces daily counts and marked progress before the register; leave review exposes days and remaining balance before approval; holiday planning foregrounds the academic year, working/holiday totals and a year-at-a-glance calendar.
+
+**Adoption:** Mandatory from 2026-12-03 for every page, beginning with the ongoing Staff Management page-by-page review.
