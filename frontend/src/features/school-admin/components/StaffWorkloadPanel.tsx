@@ -74,11 +74,11 @@ export function StaffWorkloadPanel({ staff }: Props) {
         : error ? <div className="staff-record-error" role="alert"><span>{error}</span><button type="button" onClick={() => void load()}>Retry</button></div>
         : <>
           <div className="staff-workload-summary">
-            <article><span>Scheduled periods</span><strong>{entries.length}</strong></article>
-            <article><span>Teaching days</span><strong>{teachingDays}</strong></article>
-            <article><span>Sections</span><strong>{sections}</strong></article>
-            <article><span>Subjects</span><strong>{subjects}</strong></article>
-            <article><span>Busiest day</span><strong className="staff-workload-summary-text">{busiestDay.periods ? busiestDay.day : "—"}</strong><small>{busiestDay.periods ? `${busiestDay.periods} scheduled periods` : "No scheduled classes"}</small></article>
+            <article data-tone="info"><span>Scheduled periods</span><strong>{entries.length}</strong></article>
+            <article data-tone="info"><span>Teaching days</span><strong>{teachingDays}</strong></article>
+            <article data-tone="info"><span>Sections</span><strong>{sections}</strong></article>
+            <article data-tone="info"><span>Subjects</span><strong>{subjects}</strong></article>
+            <article data-tone={busiestDay.periods ? "warning" : "neutral"}><span>Busiest day</span><strong className="staff-workload-summary-text">{busiestDay.periods ? busiestDay.day : "—"}</strong><small>{busiestDay.periods ? `${busiestDay.periods} scheduled periods` : "No scheduled classes"}</small></article>
           </div>
           <div className="staff-workload-report">
             <div><h4>Weekly workload report</h4><p>Scheduled teaching periods grouped by weekday. Counts use timetable entries only.</p></div>
