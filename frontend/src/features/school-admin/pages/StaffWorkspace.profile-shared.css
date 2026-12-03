@@ -1,0 +1,122 @@
+/* Shared styling for Staff profile tabs, access panels and embedded academic assignments. */
+.staff-management-page :is(.staff-profile-section,.staff-profile-overview>div,.staff-record-card,.staff-history-item,.staff-role-panel,.staff-override-panel,.assignment-panel){
+  min-width:0;
+  padding:14px;
+  border:1px solid var(--color-border);
+  border-radius:12px;
+  background:var(--color-surface);
+}
+.staff-management-page :is(.staff-profile-tabs,.staff-leave-subtabs){
+  display:flex;
+  gap:6px;
+  max-width:100%;
+  overflow-x:auto;
+  padding:0 0 9px;
+  border-bottom:1px solid var(--color-border);
+  scrollbar-width:thin;
+}
+.staff-management-page :is(.staff-profile-tabs button,.staff-leave-subtabs button){
+  display:inline-flex;
+  flex:0 0 auto;
+  align-items:center;
+  justify-content:center;
+  min-height:36px;
+  padding:8px 11px;
+  border:0;
+  border-bottom:2px solid transparent;
+  border-radius:0;
+  background:transparent;
+  color:var(--color-text-muted);
+  font-family:var(--font-family);
+  font-size:11px;
+  font-weight:650;
+  white-space:nowrap;
+}
+.staff-management-page :is(.staff-profile-tabs button.active,.staff-leave-subtabs button.active){
+  border-bottom-color:var(--color-brand);
+  background:transparent;
+  color:var(--color-text);
+}
+.staff-management-page :is(.staff-profile-section h3,.staff-records-heading h3,.staff-role-panel-title b,.staff-override-title b,.assignment-panel h3){
+  color:var(--color-text);
+  font:700 14px/1.35 var(--font-heading);
+}
+.staff-management-page :is(.staff-profile-section p,.staff-records-heading p,.staff-role-panel-title small,.staff-override-title small){
+  color:var(--color-text-muted);
+  font:400 12px/1.5 var(--font-family);
+}
+.staff-management-page :is(.staff-record-form,.staff-role-assign,.staff-override-form,.assignment-form){
+  gap:var(--form-row-gap);
+  border-color:var(--color-border);
+  border-radius:10px;
+  background:var(--color-surface);
+}
+.staff-management-page :is(.staff-record-form>label,.staff-role-assign>label,.staff-override-form>label,.assignment-form>label){
+  gap:var(--form-label-control-gap);
+  color:var(--color-text);
+  font-family:var(--font-family);
+  font-size:var(--form-label-font-size);
+  font-weight:var(--form-label-font-weight);
+  line-height:var(--form-label-line-height);
+}
+.staff-management-page :is(.staff-record-form input:not([type=checkbox]):not([type=radio]),.staff-record-form select,.staff-record-form textarea,.staff-role-assign input:not([type=checkbox]):not([type=radio]),.staff-role-assign select,.staff-override-form input:not([type=checkbox]):not([type=radio]),.staff-override-form select,.staff-override-form textarea,.assignment-form input:not([type=checkbox]):not([type=radio]),.assignment-form select,.assignment-form textarea){
+  box-sizing:border-box;
+  min-height:var(--control-height-md);
+  border:1px solid var(--color-border);
+  border-radius:8px;
+  background:var(--color-surface);
+  color:var(--color-text);
+  font-family:var(--font-family);
+  font-size:var(--form-control-font-size);
+  font-weight:var(--form-control-font-weight);
+  line-height:var(--form-control-line-height);
+}
+.staff-management-page :is(.staff-record-form label small,.staff-role-assign label small,.staff-override-form label small,.assignment-form label small){
+  color:var(--color-text-muted);
+  font-size:var(--form-helper-font-size);
+  line-height:1.5;
+}
+.staff-management-page :is(.staff-directory-table,.assignment-panel table){
+  width:100%;
+  border-collapse:collapse;
+  color:var(--color-text);
+  font-family:var(--font-family);
+  font-size:12px;
+}
+.staff-management-page :is(.staff-directory-table th,.staff-directory-table td,.assignment-panel th,.assignment-panel td){
+  padding:9px 11px;
+  border-bottom:1px solid var(--color-border);
+  line-height:1.45;
+}
+.staff-management-page :is(.staff-directory-table th,.assignment-panel th){
+  background:var(--color-surface-raised);
+  color:var(--color-text-muted);
+  font-size:11px;
+  font-weight:700;
+}
+.staff-management-page :is(.staff-directory-table tr:last-child td,.assignment-panel tbody tr:last-child td){border-bottom:0}
+.staff-management-page .staff-record-status.verified{
+  border-color:var(--color-success);
+  background:color-mix(in srgb,var(--color-success) 9%,var(--color-surface));
+  color:var(--color-success);
+}
+.staff-management-page .staff-record-status.inactive{
+  border-color:var(--color-border);
+  background:var(--color-surface-muted);
+  color:var(--color-text-muted);
+}
+.staff-management-page .staff-record-status.rejected{
+  border-color:var(--color-danger);
+  background:color-mix(in srgb,var(--color-danger) 9%,var(--color-surface));
+  color:var(--color-danger);
+}
+.staff-management-page .staff-record-status.pending{
+  border-color:var(--color-warning);
+  background:color-mix(in srgb,var(--color-warning) 10%,var(--color-surface));
+  color:var(--color-warning);
+}
+@media(max-width:640px){
+ .staff-management-page :is(.staff-profile-section,.staff-record-card,.staff-history-item,.staff-role-panel,.staff-override-panel,.assignment-panel){padding:11px}
+ .staff-management-page :is(.staff-profile-tabs,.staff-leave-subtabs){gap:3px}
+ .staff-management-page :is(.staff-profile-tabs button,.staff-leave-subtabs button){padding:8px}
+}
