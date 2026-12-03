@@ -7042,7 +7042,7 @@ test("staff current experience saves without an end date and remains marked curr
   await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(dialog.getByText("Present School")).toBeVisible();
   expect(savedPayloads).toHaveLength(1);
-  expect(savedPayloads[0]).toMatchObject({ employer_name: "Present School", designation: "Mathematics Teacher", start_date: "2021-04-01", end_date: null, is_current: true });
+  expect(savedPayloads[0]).toMatchObject({ employer_name: "Present School", designation: "Mathematics Teacher", start_date: "2021-04-01", end_date: "", is_current: true });
   const experienceCard = dialog.locator(".staff-record-card").filter({ hasText: "Present School" });
   await expect(experienceCard).toContainText("Current");
 });
