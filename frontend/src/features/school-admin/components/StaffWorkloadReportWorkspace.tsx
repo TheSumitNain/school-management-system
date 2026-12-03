@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Download, RefreshCw, Search } from "lucide-react";
+import { Download, Search } from "lucide-react";
+import { StaffRefreshButton } from "./StaffRefreshButton";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { useStaffSubstitutionTimetableYearQuery, useTeacherWorkloadReportQuery } from "../queries";
 import "./StaffWorkloadReportWorkspace.css";
@@ -79,7 +80,7 @@ export function StaffWorkloadReportWorkspace({permissions}:Props){
       <div><h2>{canReadSchoolStaff?"School-wide Workload Report":"My Workload"}</h2><p>{canReadSchoolStaff?"School-wide staff timetable":"Your timetable"} · {year?year.name:"Current academic year"} · Actual recurring timetable entries</p></div>
       <div className="staff-workload-report-actions">
         <button type="button" className="staff-workload-report-export" onClick={()=>exportWorkloadCSV(filtered,year?.id??0,canReadSchoolStaff)} disabled={!year?.id||!reportQuery.isSuccess||reportQuery.isFetching||filtered.length===0}><Download size={14}/> {canReadSchoolStaff?"Export filtered CSV":"Export my workload CSV"}</button>
-        <button type="button" className="staff-workload-report-refresh" onClick={()=>void (year?.id?reportQuery.refetch():yearQuery.refetch())} disabled={reportQuery.isFetching||yearQuery.isFetching}><RefreshCw size={14}/> Refresh</button>
+        <StaffRefreshButton className="staff-workload-report-refresh" onClick={()=>void (year?.id?reportQuery.refetch():yearQuery.refetch())} loading={reportQuery.isFetching||yearQuery.isFetching}/>
       </div>
     </header>
     {yearQuery.isLoading&&<p className="staff-workload-report-muted">Loading current academic year…</p>}
