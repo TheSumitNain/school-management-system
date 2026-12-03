@@ -1,11 +1,14 @@
 import { useEffect } from "react";
 
 const TOOLTIP_SELECTOR = "[data-tooltip]";
+const NATIVE_TITLE_SELECTOR = "[title]";
 const TOOLTIP_CLASS = "app-tooltip";
+const TOOLTIP_ID = "app-global-tooltip";
 
 export function GlobalTooltipLayer() {
   useEffect(() => {
     const tooltip = document.createElement("div");
+    tooltip.id = TOOLTIP_ID;
     tooltip.className = TOOLTIP_CLASS;
     tooltip.setAttribute("role", "tooltip");
     tooltip.setAttribute("aria-hidden", "true");
@@ -13,19 +16,69 @@ export function GlobalTooltipLayer() {
     document.body.appendChild(tooltip);
 
     let activeTarget: HTMLElement | null = null;
+    let previousDescribedBy: string | null = null;
+
+    function migrateNativeTitle(element: Element) {
+      if (!(element instanceof HTMLElement) || !element.hasAttribute("title")) return;
+      const nativeTitle = element.getAttribute("title")?.trim();
+      if (nativeTitle && !element.hasAttribute("data-tooltip")) {
+        element.setAttribute("data-tooltip", nativeTitle);
+      }
+      element.removeAttribute("title");
+    }
+
+    function migrateTitles(root: ParentNode) {
+      if (root instanceof Element) migrateNativeTitle(root);
+      root.querySelectorAll<HTMLElement>(NATIVE_TITLE_SELECTOR).forEach(migrateNativeTitle);
+    }
+
+    // Normalize existing and future native title attributes into the shared
+    // tooltip system, including lazy-loaded pages, dialogs and table actions.
+    migrateTitles(document);
+    const titleObserver = new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === "attributes" && record.target instanceof Element) {
+          migrateNativeTitle(record.target);
+          continue;
+        }
+        record.addedNodes.forEach(node => {
+          if (node instanceof Element) migrateTitles(node);
+        });
+      }
+    });
+    titleObserver.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["title"],
+    });
 
     function hide() {
+      if (activeTarget) {
+        if (previousDescribedBy === null) activeTarget.removeAttribute("aria-describedby");
+        else activeTarget.setAttribute("aria-describedby", previousDescribedBy);
+      }
       activeTarget = null;
+      previousDescribedBy = null;
       tooltip.hidden = true;
+      tooltip.setAttribute("aria-hidden", "true");
       tooltip.textContent = "";
     }
 
     function show(target: HTMLElement) {
       const message = target.dataset.tooltip?.trim();
       if (!message || target.matches(":disabled,[aria-disabled='true']")) return;
-      activeTarget = target;
+      if (activeTarget !== target) {
+        hide();
+        activeTarget = target;
+        previousDescribedBy = target.getAttribute("aria-describedby");
+      }
       tooltip.textContent = message;
       tooltip.hidden = false;
+      tooltip.setAttribute("aria-hidden", "false");
+      const describedBy = new Set((previousDescribedBy ?? "").split(/\s+/).filter(Boolean));
+      describedBy.add(TOOLTIP_ID);
+      target.setAttribute("aria-describedby", Array.from(describedBy).join(" "));
 
       const rect = target.getBoundingClientRect();
       const tip = tooltip.getBoundingClientRect();
@@ -51,7 +104,8 @@ export function GlobalTooltipLayer() {
 
     function targetFrom(eventTarget: EventTarget | null): HTMLElement | null {
       if (!(eventTarget instanceof Element)) return null;
-      return eventTarget.closest<HTMLElement>(TOOLTIP_SELECTOR);
+      const target = eventTarget.closest<HTMLElement>(TOOLTIP_SELECTOR);
+      return target instanceof HTMLElement ? target : null;
     }
 
     function onPointerOver(event: PointerEvent) {
@@ -88,6 +142,7 @@ export function GlobalTooltipLayer() {
     window.addEventListener("resize", hide);
 
     return () => {
+      titleObserver.disconnect();
       document.removeEventListener("pointerover", onPointerOver);
       document.removeEventListener("pointerout", onPointerOut);
       document.removeEventListener("focusin", onFocusIn);
