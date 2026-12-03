@@ -7005,3 +7005,44 @@ test("staff experience cannot be marked current while an end date is entered", a
   expect(savedPayloads).toHaveLength(1);
   expect(savedPayloads[0]).toMatchObject({ start_date: "2020-04-01", end_date: "2024-03-31", is_current: false });
 });
+
+
+test("staff current experience saves without an end date and remains marked current", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 617, school_id: 10, username: "teacher.current-role",
+    employee_code: "EMP-EXP-03", full_name: "Current Role Teacher", designation: "Teacher",
+    mobile_number: "9876543219", employment_status: "active", profile_complete: true,
+    status: "active", must_change_password: false, created_at: "2026-04-01T00:00:00.000Z",
+  }];
+  const savedPayloads: Array<Record<string, unknown>> = [];
+  const recordRows: Record<"qualifications" | "certifications" | "experience", Array<Record<string, unknown>>> = {
+    qualifications: [], certifications: [], experience: [],
+  };
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "users.create", "users.update"], async (collection, route) => {
+    expect(collection).toBe("experience");
+    const payload = route.request().postDataJSON() as Record<string, unknown>;
+    savedPayloads.push(payload);
+    const saved = {
+      ...payload, id: 1, staff_principal_id: 617, verification_status: "pending",
+      created_at: "2026-11-21T00:00:00.000Z", updated_at: "2026-11-21T00:00:00.000Z",
+    };
+    recordRows.experience.push(saved);
+    await route.fulfill({ status: 201, json: { experience: saved } });
+  }, undefined, recordRows);
+  await page.getByRole("button", { name: /Staff Directory/ }).click();
+  await page.getByRole("button", { name: "View profile for teacher.current-role" }).click();
+  const dialog = page.getByRole("dialog", { name: "Current Role Teacher" });
+  await dialog.getByRole("button", { name: "Qualifications & Experience" }).click();
+  await dialog.getByRole("button", { name: "Add experience" }).click();
+  await dialog.locator('input[name="employer_name"]').fill("Present School");
+  await dialog.locator('input[name="record_designation"]').fill("Mathematics Teacher");
+  await chooseDatePickerValue(dialog, "Previous employment start date", "2021-04-01");
+  await dialog.locator('input[name="is_current"]').check();
+  await expect(dialog.locator('input[name="end_date"]')).toHaveValue("");
+  await dialog.getByRole("button", { name: "Save record" }).click();
+  await expect(dialog.getByText("Present School")).toBeVisible();
+  expect(savedPayloads).toHaveLength(1);
+  expect(savedPayloads[0]).toMatchObject({ employer_name: "Present School", designation: "Mathematics Teacher", start_date: "2021-04-01", end_date: null, is_current: true });
+  const experienceCard = dialog.locator(".staff-record-card").filter({ hasText: "Present School" });
+  await expect(experienceCard).toContainText("Current");
+});
