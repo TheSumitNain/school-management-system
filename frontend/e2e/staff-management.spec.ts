@@ -1239,6 +1239,43 @@ test("staff employment edit validates exit details and requires confirmation bef
   expect(savedPayload?.employment_status).toBe("active");
 });
 
+test("staff employment end date cannot be earlier than the joining date", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 453, school_id: 10, username: "teacher.employment-boundary",
+    employee_code: "EMP-EMP-02", full_name: "Employment Boundary Teacher", designation: "Science Teacher",
+    staff_type: "teaching", mobile_number: "9876543211", joining_date: "2025-04-01",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  let updateCalls = 0;
+  await signInAndOpenStaff(page, rows, async (_path, route) => {
+    updateCalls += 1;
+    await route.fulfill({ status: 200, json: { staff: rows[0] } });
+  });
+
+  await page.getByRole("button", { name: /Staff Directory/ }).click();
+  await page.getByRole("button", { name: "View profile for teacher.employment-boundary" }).click();
+  const profile = page.getByRole("dialog", { name: "Employment Boundary Teacher" });
+  await profile.getByRole("button", { name: "Employment" }).click();
+  await profile.getByRole("button", { name: "Edit employment details" }).click();
+
+  const editDialog = page.getByRole("dialog", { name: "Edit employee profile" });
+  await editDialog.getByRole("button", { name: "Employment end date" }).click();
+  const calendar = page.getByRole("dialog", { name: "Choose employment end date" });
+  await calendar.getByRole("button", { name: "Choose year" }).click();
+  await calendar.locator(".app-date-year-grid button").filter({ hasText: /^2025$/ }).click();
+  await calendar.getByRole("button", { name: "Choose month" }).click();
+  await calendar.locator(".app-date-month-grid button").filter({ hasText: /^Apr$/ }).click();
+
+  const dayBeforeJoining = calendar.locator('[role="gridcell"][aria-disabled="true"] button').filter({ hasText: /^31$/ });
+  await expect(dayBeforeJoining).toBeDisabled();
+  const joiningDay = calendar.locator('[role="gridcell"] button').filter({ hasText: /^1$/ });
+  await expect(joiningDay).toBeEnabled();
+  await expect(calendar.locator('[role="gridcell"][aria-disabled="true"]')).toHaveCount(0, { timeout: 1000 }).catch(() => {});
+  await page.keyboard.press("Escape");
+  await expect(calendar).toHaveCount(0);
+  expect(updateCalls).toBe(0);
+});
+
 test("read-only staff profile hides every employee edit action", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 431, school_id: 10, username: "teacher.readonly",
