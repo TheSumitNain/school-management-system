@@ -3021,7 +3021,7 @@ test("staff profile does not retain the previous employee's timetable while the 
   await expect(workloadMetrics.first().locator("span")).toHaveCSS("font-size", "12px");
   await expect(workloadMetrics.first().locator("span svg")).toHaveCSS("width", "15px");
   await expect(workloadMetrics.first().locator("strong")).toHaveCSS("font-size", "18px");
-  await expect(dialog.locator(".staff-workload-table thead th").first()).toHaveCSS("background-color", await dialog.locator(".staff-workload-table").evaluate(element => getComputedStyle(element).backgroundColor));
+  await expect(dialog.locator(".staff-workload-table thead th").first()).toHaveCSS("background-color", await dialog.evaluate(element => getComputedStyle(document.documentElement).getPropertyValue("--color-surface-raised").trim()));
   await expect(dialog.locator(".staff-workload-table tbody th").first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const workloadHeading = dialog.locator(".staff-workload-heading");
   await expect(workloadHeading).toHaveCSS("display", "flex");
