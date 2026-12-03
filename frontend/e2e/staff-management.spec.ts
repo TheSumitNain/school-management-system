@@ -31,7 +31,7 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
   const colors = await locator.evaluate((element, colorToken) => {
     const probe = document.createElement("span");
     probe.style.color = `var(${colorToken})`;
-    document.body.append(probe);
+    element.append(probe);
     const expected = getComputedStyle(probe).color;
     probe.remove();
     return { border: getComputedStyle(element).borderTopColor, text: getComputedStyle(element).color, expected };
@@ -4586,8 +4586,8 @@ test("school holiday creation suppresses duplicate form submissions while saving
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   const holidayCalendar = page.locator(".staff-leave-holiday-panel");
-  await expect(holidayCalendar.getByText("Active School Day")).toBeVisible();
-  await expect(holidayCalendar.getByText("Inactive School Day")).toBeVisible();
+  await expect(holidayCalendar.locator(".staff-leave-holiday-details strong").getByText("Active School Day", { exact: true })).toBeVisible();
+  await expect(holidayCalendar.locator(".staff-leave-holiday-details strong").getByText("Inactive School Day", { exact: true })).toBeVisible();
   await expect(holidayCalendar.locator(".staff-leave-holiday-active.is-active")).toHaveText("Active");
   await expect(holidayCalendar.locator(".staff-leave-holiday-inactive.is-inactive")).toHaveText("Inactive");
   await expect(holidayCalendar.locator(".staff-leave-holiday-summary .is-active")).toHaveText("1 active");
