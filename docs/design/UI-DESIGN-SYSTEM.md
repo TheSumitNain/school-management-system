@@ -188,3 +188,10 @@ Actions that represent the same operation must use the same shared component and
 - Workload and assignment counts are informational; only highlight a genuinely high/attention metric as warning. Do not colour every number arbitrarily or use the accent palette as a substitute for semantic meaning.
 - Tables remain readable and information-dense, but status columns and meaningful numeric columns carry semantic cues. Do not colour every cell or entire row without a domain reason. Colour supplements visible text and accessible labels.
 - All metric cards and status visuals must be checked in Light and Dark modes and against the industry benchmark before a page is declared complete.
+
+
+### Compact data typography and modal rhythm — mandatory
+- Typography must follow information density and importance, not visual loudness. Ordinary data/event titles use 12–13px, secondary metadata 10–11px, labels 11–12px, and status chips 9–10px where legible. Reserve larger sizes for page-level headings and genuinely primary KPI values only.
+- History & Activity is a compact audit timeline: 12px event title, 10px actor/timestamp metadata, compact 9px status chip, subtle semantic card tint and a narrow semantic edge. Do not enlarge every event or make audit history visually shouty.
+- All modals share compact header/content/action spacing, 15px modal title, 11px description, existing form label/control tokens, compact 11px actions, and consistent surface/border/radius. Do not add bespoke modal sizing or typography per page without an accessibility or content-density reason.
+- Semantic colour should create a restrained combination of text, border and low-opacity surface tint; do not rely on black-and-white text alone, and do not flood whole panels with saturated colour.
