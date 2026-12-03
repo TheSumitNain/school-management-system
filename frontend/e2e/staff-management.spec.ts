@@ -2229,6 +2229,7 @@ test("staff profile creates education, certification and experience records", as
   const pendingVerification = qualificationCard.locator(".staff-record-status.is-pending");
   await expect(pendingVerification).toHaveText("pending");
   await expect(pendingVerification).toHaveCSS("font-size", "9px");
+  await expectSemanticStatusColor(pendingVerification, "--color-warning");
   await expect(qualificationCard.locator("strong")).toHaveCSS("font-size", "11px");
   await expect(qualificationCard).toHaveCSS("background-color", /rgb/);
   await qualificationCard.getByRole("button", { name: "Edit" }).click();
