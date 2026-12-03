@@ -7046,3 +7046,58 @@ test("staff current experience saves without an end date and remains marked curr
   const experienceCard = dialog.locator(".staff-record-card").filter({ hasText: "Present School" });
   await expect(experienceCard).toContainText("Present");
 });
+
+test("staff qualification scores reject negatives and accept zero and the maximum three-decimal percentage", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 618, school_id: 10, username: "teacher.score-boundaries",
+    employee_code: "EMP-QUAL-03", full_name: "Score Boundary Teacher", designation: "Teacher",
+    mobile_number: "9876543220", employment_status: "active", profile_complete: true,
+    status: "active", must_change_password: false, created_at: "2026-04-01T00:00:00.000Z",
+  }];
+  const recordRows: Record<"qualifications" | "certifications" | "experience", Array<Record<string, unknown>>> = {
+    qualifications: [], certifications: [], experience: [],
+  };
+  const submitted: Array<Record<string, unknown>> = [];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "users.create", "users.update"], async (collection, route) => {
+    expect(collection).toBe("qualifications");
+    const payload = route.request().postDataJSON() as Record<string, unknown>;
+    submitted.push(payload);
+    const saved = {
+      ...payload, id: recordRows.qualifications.length + 1, staff_principal_id: 618,
+      verification_status: "pending", created_at: "2026-11-21T00:00:00.000Z",
+      updated_at: "2026-11-21T00:00:00.000Z",
+    };
+    recordRows.qualifications.push(saved);
+    await route.fulfill({ status: 201, json: { qualification: saved } });
+  }, undefined, recordRows);
+
+  await page.getByRole("button", { name: /Staff Directory/ }).click();
+  await page.getByRole("button", { name: "View profile for teacher.score-boundaries" }).click();
+  const dialog = page.getByRole("dialog", { name: "Score Boundary Teacher" });
+  await dialog.getByRole("button", { name: "Qualifications & Experience" }).click();
+
+  await dialog.getByRole("button", { name: "Add qualification" }).click();
+  await dialog.locator('input[name="qualification_name"]').fill("Bachelor of Science");
+  await dialog.locator('input[name="institution"]').fill("State University");
+  await dialog.locator('input[name="score"]').fill("-0.001");
+  await dialog.locator('select[name="score_scale"]').selectOption("percentage");
+  await dialog.getByRole("button", { name: "Save record" }).click();
+  await expect(dialog.getByText("Enter a score from 0 to 99,999.999.")).toBeVisible();
+  expect(submitted).toHaveLength(0);
+
+  await dialog.locator('input[name="score"]').fill("0");
+  await dialog.getByRole("button", { name: "Save record" }).click();
+  await expect(dialog.getByText("Bachelor of Science")).toBeVisible();
+  expect(submitted).toHaveLength(1);
+  expect(submitted[0]).toMatchObject({ qualification_name: "Bachelor of Science", completion_year: null, score: 0, score_scale: "percentage" });
+
+  await dialog.getByRole("button", { name: "Add qualification" }).click();
+  await dialog.locator('input[name="qualification_name"]').fill("Master of Science");
+  await dialog.locator('input[name="institution"]').fill("State University");
+  await dialog.locator('input[name="score"]').fill("99.999");
+  await dialog.locator('select[name="score_scale"]').selectOption("percentage");
+  await dialog.getByRole("button", { name: "Save record" }).click();
+  await expect(dialog.getByText("Master of Science")).toBeVisible();
+  expect(submitted).toHaveLength(2);
+  expect(submitted[1]).toMatchObject({ qualification_name: "Master of Science", completion_year: null, score: 99.999, score_scale: "percentage" });
+});
