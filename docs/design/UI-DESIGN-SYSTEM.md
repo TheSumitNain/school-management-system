@@ -84,3 +84,17 @@ Every user-facing search field across every module and page must use the shared 
 - Shared modal header, content padding, field labels, control sizing, and action-row styles are the baseline for all dialogs. Feature-specific modal classes may arrange fields but must reuse shared modal action styles.
 - Long option lists remain complete inside the shared Select popup and use its own list scrolling. Do not add “See more / See less” footer controls to reveal a subset of options.
 - Regression checks cover Add Holiday textarea/input surface parity, modal body overflow when the form fits, and the complete staff attendance leave-type list.
+
+## Global form and modal contract
+
+This contract applies to every module and every user-facing form, not only dialogs:
+
+- Text inputs, selects, textareas, search fields, and editable date/time controls share the same neutral control surface token, `--color-surface`, with the same text, placeholder, border, focus, disabled, and validation semantics. A textarea must not look like a different product control from a text input.
+- Page and feature CSS may control layout, width, height, and intentional control-specific geometry; it must not replace shared surface, text, border, focus, or semantic validation colours with page-specific values.
+- Field labels, required/optional markers, helper text, errors, control typography, and label-to-control spacing use the shared form tokens and FieldLabel patterns. Required/optional markers must not change the base label typography.
+- Every modal uses the shared Modal shell. The dialog header remains visible; only the shared modal content region owns vertical scrolling when content exceeds the available height. Feature forms must not add nested scroll containers or horizontal overflow.
+- Modal action rows use the shared `.app-modal-actions` contract for alignment, spacing, button size, and responsive wrapping. Feature-specific action rows may not introduce smaller or differently styled buttons.
+- Use shared Select and DatePicker components for user-facing option and date selection. Do not add page-specific dropdown menus or calendars.
+- Keep full option lists available; do not hide options behind inconsistent “See more / See less” controls unless the user explicitly requests progressive disclosure for a genuinely large dataset.
+
+**Adoption rule:** Audit and migrate one page at a time. A page is not complete until create/edit/detail dialogs and inline forms have been checked in Light and Dark modes, desktop and mobile widths, and normal, focus, disabled, invalid, loading, and long-content states. Add a focused regression test for any global rule that previously regressed.
