@@ -111,3 +111,14 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 **Visual contract:** Theme-aware raised surface, semantic text/border, subtle brand edge, shared typography/radius/spacing/shadow tokens, viewport-safe placement, and reduced-motion-aware entrance. Preserve keyboard focus behavior and expose visible tooltip content via `aria-describedby`.
 
 **Verification:** Extend Settings E2E coverage to test both existing data-tooltip navigation hints and dynamically inserted native title attributes, including cleanup and accessible description wiring.
+
+
+## 2026-12-03 — Debounced remote search is mandatory across all pages
+
+**Decision:** Every remote search field uses one shared debounced-search contract. Search keystrokes update local input state immediately, but do not each trigger an API request.
+
+**Standard:** 300ms default debounce, whitespace normalization, no request for empty/whitespace-only terms, pagination reset on settled term changes, cancellation or stale-response protection, and cache/query keys scoped by search term plus tenant/user/permission context.
+
+**Coverage:** Applies to page/table/directory search and remote dropdown/autocomplete lookups. It does not apply to local-only filtering, initial list loading, or explicit create/update/delete/form-submit actions. Page-specific timers and direct per-keystroke remote calls are prohibited.
+
+**Adoption and verification:** Inventory all search controls page by page, migrate them to the shared hook/component, and test request counts, final-term correctness, clearing, pagination reset, and stale-response handling. Documentation of the contract is not itself proof that every page has been migrated.
