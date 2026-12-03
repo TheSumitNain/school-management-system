@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useDebouncedValue } from "../../../shared/hooks/useDebouncedValue";
 import { notifyToast } from "../../../shared/notifications";
 import { BarChart3, BookOpen, CalendarDays, Download, Eye, FileText, KeyRound, LayoutDashboard, LockKeyhole, Pencil, Plus, Search, Shield, UserCheck, UserMinus } from "lucide-react";
 import { StaffDirectoryActionsMenu, type StaffDirectoryMenuItem } from "../components/StaffDirectoryActionsMenu";
@@ -182,22 +183,13 @@ export function StaffManagementPage({ permissions }: Props) {
     if (!activeTabAllowed) setActiveTab(initialTab);
   }, [activeTabAllowed, initialTab]);
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const previousSearch = useRef(search);
-  useEffect(() => {
-    if (previousSearch.current === search) return;
-    previousSearch.current = search;
-    const timeout = window.setTimeout(() => {
-      setDebouncedSearch(search);
-      setDirectoryPageIndex(0);
-    }, 350);
-    return () => window.clearTimeout(timeout);
-  }, [search]);
+  const debouncedSearch = useDebouncedValue(search.trim());
   const [staffTypeFilter, setStaffTypeFilter] = useState("all");
   const [employmentFilter, setEmploymentFilter] = useState("all");
   const [accountFilter, setAccountFilter] = useState("all");
   const [profileFilter, setProfileFilter] = useState("all");
   const [directoryPageIndex, setDirectoryPageIndex] = useState(0);
+  useEffect(() => { setDirectoryPageIndex(0); }, [debouncedSearch]);
   const [directoryExporting,setDirectoryExporting]=useState(false);
   const directoryFilters: StaffDirectoryFilters = {
     search: debouncedSearch,
