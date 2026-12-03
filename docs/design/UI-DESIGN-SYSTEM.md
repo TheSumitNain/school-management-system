@@ -46,3 +46,23 @@ All application tooltips use the shared `GlobalTooltipLayer` portal and `data-to
 ### Global tooltip standard
 
 All application tooltips use the shared `GlobalTooltipLayer` and the theme-aware `.app-tooltip` surface. Both explicit `data-tooltip` labels and native HTML `title` attributes are normalized into this layer, including controls mounted later by lazy-loaded pages and dialogs. Browser-default title bubbles are not permitted. Tooltips use theme surface/text/border/shadow tokens, remain viewport-clamped, support keyboard focus and Escape dismissal, and expose their content through `aria-describedby` while visible.
+
+
+## Global search and API request contract
+
+Every user-facing search field across every module and page must use the shared debounced-search behaviour. A search field must never issue a list/filter API request directly for every keystroke.
+
+**Rules:**
+- Keep the text input responsive by updating local input state immediately; debounce only the value that drives remote search (default delay: 300ms).
+- Trigger the initial page/list load according to its normal lifecycle; debounce applies to user-entered search changes, not unrelated create/update/delete actions.
+- Do not send a request for whitespace-only input. Normalize leading/trailing whitespace before comparing or submitting a search term.
+- Reset pagination to the first page when the debounced search term changes.
+- Cancel the previous in-flight request where supported (AbortController/query cancellation); otherwise ignore stale responses so older results cannot replace newer results.
+- Keep existing loading, empty, error, permission, tenant-scope, and server-side filtering behaviour intact.
+- Search terms must remain part of query/cache keys. Do not share cached results across different search terms, schools, users, or permission scopes.
+- Use a single shared debounce utility/hook or shared search component; page-specific timers and ad-hoc debounce implementations are not permitted.
+- Apply this contract to directory/table search, dropdown/autocomplete remote search, and other user-entered remote lookup fields. Do not debounce local-only filtering or explicit form submissions.
+- Add regression tests that type several characters rapidly and assert that only the final settled term triggers a request, stale results are ignored, clearing search restores the unfiltered list, and pagination resets.
+- Audit every page and nested modal/dropdown for search controls; a shared utility existing in the codebase does not count as adoption until each remote search consumer uses it.
+
+**Default debounce interval:** 300ms. A shared constant may be tuned centrally after measured UX/API testing; individual pages must not choose their own delay.
