@@ -112,3 +112,11 @@ This contract applies to every module and every user-facing form, not only dialo
 ## Compact contextual guidance
 
 - Do not add explanatory lines that merely repeat a selected filter or selector value (for example, “Showing holidays for [Academic Year] ([start] to [end])”). The selected Academic Year control already communicates that context. Reserve vertical space for actionable content and actual status/empty/error messages; avoid forcing pages to fill space with redundant context text.
+
+
+## Shared Staff workspace presentation
+
+- Every Staff tab (Overview, Directory, Academic Assignments, Attendance, Leave & Holidays, Substitutions, Workload, Reports and ID Cards) shares one visual contract for page headings, panel surfaces, field labels, control typography, action sizing, table headers/cells, borders, radii and responsive spacing.
+- Tab-specific CSS may arrange content and preserve domain-specific geometry, but must not introduce a different form-control surface, label scale, action height, table typography or neutral panel treatment.
+- All staff status chips use the same semantic roles: success for approved/completed/active/enabled, warning for pending, danger for rejected/errors, info for scheduled/informational states, and neutral for cancelled/inactive/disabled.
+- The shared implementation lives in `StaffWorkspace.shared.css`, imported by the Staff Management page after its page stylesheet so it can normalize all tab workspaces without duplicating per-tab rules. Printed ID-card artwork remains intentionally distinct from the on-screen workspace shell.
