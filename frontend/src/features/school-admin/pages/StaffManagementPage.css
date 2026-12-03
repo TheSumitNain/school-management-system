@@ -632,17 +632,17 @@
 @media(max-width:640px){.staff-attendance-calendar-context-grid{grid-template-columns:minmax(0,1fr)}.staff-attendance-calendar-context-list{grid-template-columns:minmax(0,1fr)}.staff-attendance-calendar-context-list li{font-size:12px}}
 
 
-/* Employment fields use the same label-to-control spacing and typography as Email address.
-   Keep the existing shared picker/select control dimensions and padding unchanged. */
+/* Employment date/status fields are div-wrapped rather than direct form labels.
+   Keep their typography and spacing identical to the shared modal form contract. */
 .staff-employment-end-fields{display:contents}
-.staff-action-panel .staff-employment-end-field[hidden]{display:none}
-.staff-action-panel .staff-employment-end-field{display:grid;gap:7px;min-width:0;color:var(--color-text);font-size:11px;font-weight:600}
-.staff-action-panel .staff-employment-end-label{display:block;margin:0;color:var(--color-text);font-size:11px;font-weight:600}
-.staff-action-panel .staff-employment-end-label small{display:inline;margin-left:3px;color:var(--color-text-muted);font-size:10px;font-weight:400}
-.staff-action-panel .staff-employment-end-help{display:block;margin:0;color:var(--color-text-muted);font-size:10px;font-weight:400;line-height:1.5}
-.staff-action-panel .staff-employment-end-field .app-date-picker,.staff-action-panel .staff-employment-end-field .app-select{width:100%;min-width:0}
-.staff-action-panel .staff-employment-end-field .app-date-trigger,.staff-action-panel .staff-employment-end-field .app-select-trigger{font:inherit;font-size:inherit;font-weight:inherit}
-.app-select-popup:has(.app-select-options[aria-label="Employment status"]),.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]){font-size:11px;font-weight:600}
+.app-modal-content .staff-employment-end-field[hidden]{display:none}
+.app-modal-content .staff-employment-end-field{display:grid;gap:var(--form-label-control-gap);min-width:0;color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.app-modal-content .staff-employment-end-label{display:block;margin:0;color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.app-modal-content .staff-employment-end-label small{display:inline;margin-left:3px;color:var(--color-text-muted);font-size:var(--form-helper-font-size);font-weight:400;line-height:1.5}
+.app-modal-content .staff-employment-end-help{display:block;margin:0;color:var(--color-text-muted);font-family:var(--font-family);font-size:var(--form-helper-font-size);font-weight:400;line-height:1.5}
+.app-modal-content .staff-employment-end-field .app-date-picker,.app-modal-content .staff-employment-end-field .app-select{width:100%;min-width:0}
+.app-modal-content .staff-employment-end-field .app-date-trigger,.app-modal-content .staff-employment-end-field .app-select-trigger{font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
+.app-select-popup:has(.app-select-options[aria-label="Employment status"]),.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]){font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight)}
 .app-select-popup:has(.app-select-options[aria-label="Employment status"]) .app-select-option,.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]) .app-select-option{font:inherit;font-size:inherit;font-weight:inherit}
 .app-select-popup:has(.app-select-options[aria-label="Employment status"]) .app-select-option[aria-selected="true"],.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]) .app-select-option[aria-selected="true"]{font-weight:600}
 
