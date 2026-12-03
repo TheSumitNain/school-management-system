@@ -3033,9 +3033,13 @@ test("staff profile does not retain the previous employee's timetable while the 
   await expect(dialog.getByText("First Teacher Timetable Secret")).toHaveCount(0);
   await expect(dialog.getByText("Second Teacher Timetable")).toBeVisible();
   const workloadMetrics = dialog.locator(".staff-workload-summary article");
-  await expect(workloadMetrics.first().locator("span")).toHaveCSS("font-size", "12px");
-  await expect(workloadMetrics.first().locator("span svg")).toHaveCSS("width", "15px");
-  await expect(workloadMetrics.first().locator("strong")).toHaveCSS("font-size", "18px");
+  await expect(workloadMetrics).toHaveCount(5);
+  await expect(workloadMetrics.first().locator("span")).toHaveCSS("font-size", "10px");
+  await expect(workloadMetrics.first().locator("span svg")).toHaveCSS("width", "14px");
+  await expect(workloadMetrics.first().locator("strong")).toHaveCSS("font-size", "16px");
+  const metricRows = await workloadMetrics.evaluateAll(elements => elements.map(element => Math.round(element.getBoundingClientRect().top)));
+  expect(new Set(metricRows).size).toBe(1);
+  await expect(dialog.locator(".staff-workload-heading h3")).toHaveCSS("font-size", "14px");
   expect(await dialog.locator(".staff-workload-table thead th").first().evaluate(element => {
     const probe = document.createElement("div");
     probe.style.backgroundColor = "var(--color-surface-raised)";
