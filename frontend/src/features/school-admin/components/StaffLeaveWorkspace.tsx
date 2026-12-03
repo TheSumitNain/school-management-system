@@ -135,8 +135,8 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff}:Props){
  const requestStaffOptions=activeStaff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No code")}));
  const filterStaffOptions=[{value:"0",label:"All staff"},...staff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No code")}))];
  const typeOptions=activeTypes.map(item=>({value:String(item.id),label:item.name}));
- const requestTypeOptions=[{value:"0",label:"All leave types"},...(types.data?.data??[]).map(item=>({value:String(item.id),label:item.name+" · "+item.starts_on+" to "+item.ends_on}))];
- const requestAcademicYearOptions=[{value:"0",label:"All Academic Years"},...(holidayAcademicYears.data?.data??[]).map(item=>({value:String(item.id),label:item.name}))];
+ const requestTypeOptions=[{value:"0",label:"All leave types"},...(types.data?.data??[]).map(item=>({value:String(item.id),label:item.name}))];
+ const requestAcademicYearOptions=[{value:"0",label:"All Academic Years"},...(holidayAcademicYears.data?.data??[]).map(item=>({value:String(item.id),label:item.name+" · "+item.starts_on+" to "+item.ends_on}))];
  const statusOptions=[{value:"",label:"All statuses"},{value:"pending",label:"Pending"},{value:"approved",label:"Approved"},{value:"rejected",label:"Rejected"},{value:"cancelled",label:"Cancelled"}];
  const busy=createRequest.isPending||saveType.isPending||decide.isPending||cancel.isPending||saveHoliday.isPending;
 
