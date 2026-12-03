@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ArrowUpRight } from "lucide-react";
 import { getClassInchargeAssignments, getTeacherSubjectAssignments, type ClassInchargeAssignment, type TeacherSubjectAssignment, type StaffRecord } from "../api";
 
 type Props = { staff: StaffRecord; permissions: string[]; onOpenWorkspace: () => void };
@@ -47,7 +48,7 @@ export function StaffAcademicAssignmentsPanel({ staff, permissions, onOpenWorksp
   const activeCount = visibleSubjects.filter(item => !item.revoked_at).length + visibleIncharges.filter(item => !item.revoked_at).length;
   const historyCount = visibleSubjects.length + visibleIncharges.length - activeCount;
   return <section className="staff-records-panel staff-academic-profile">
-    <div className="staff-records-heading"><div><h3>Academic assignments</h3><p>Assignments linked to {staff.full_name || staff.username}. Revoked records remain visible as history.</p></div>{(canReadSubjects || canReadIncharges) && <button type="button" className="staff-secondary-button" onClick={onOpenWorkspace}>Open assignments workspace</button>}</div>
+    <div className="staff-records-heading staff-academic-profile-heading"><div><h3>Academic assignments</h3><p>Assignments linked to {staff.full_name || staff.username}. Revoked records remain visible as history.</p></div>{(canReadSubjects || canReadIncharges) && <button type="button" className="staff-navigation-button" onClick={onOpenWorkspace}>Open assignments workspace<ArrowUpRight size={14} aria-hidden="true"/></button>}</div>
     {!canReadSubjects && !canReadIncharges ? <p className="staff-record-empty">You do not have permission to view academic assignments.</p> : loading ? <p role="status">Loading academic assignments…</p> : error ? <div className="staff-record-error" role="alert"><span>{error}</span><button type="button" onClick={() => setReloadKey(value => value + 1)}>Try again</button></div> : <>
       <div className="staff-assignment-summary"><span className="is-active"><strong>{activeCount}</strong><small>Active assignments</small></span><span className="is-history"><strong>{historyCount}</strong><small>Revoked / historical</small></span></div>
       {canReadSubjects && <div className="staff-record-group"><div className="staff-record-group-heading"><h4>Subject teaching</h4><span>{subjects.length} records</span></div>{subjects.length === 0 ? <p className="staff-record-empty">No subject teaching assignments recorded.</p> : subjects.map(item => <article className="staff-record-card" key={item.id}><div><strong>{item.subject_name}</strong><span>{item.class_name} · {item.section_name} · Academic year #{item.academic_year_id}</span><small>Assigned {formatDate(item.assigned_at)}</small></div><span className={item.revoked_at ? "staff-record-status inactive" : "staff-record-status verified"}>{item.revoked_at ? `Revoked · ${formatDate(item.revoked_at)}` : "Active"}</span></article>)}</div>}
