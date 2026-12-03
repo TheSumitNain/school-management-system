@@ -6175,6 +6175,67 @@ test("staff daily attendance search and status filters apply across the full ros
   await expect(page.getByLabel("Daily attendance pagination")).toHaveCount(0);
 });
 
+test("staff daily attendance paginates a 1,000-person roster in stable 50-person pages", async ({ page }) => {
+  test.setTimeout(60_000);
+  const directoryRows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 591, school_id: 10, username: "attendance.large.admin",
+    employee_code: "EMP-ATT-LARGE-ADMIN", full_name: "Large Attendance Admin", designation: "Administrator",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  await signInAndOpenStaff(page, directoryRows, undefined, ["users.read", "staff.attendance.read"]);
+  const all = Array.from({ length: 1000 }, (_, index) => ({
+    id: index % 4 === 0 ? 10_000 + index : null,
+    school_id: 10,
+    staff_principal_id: 10_000 + index,
+    employee_code: `EMP-LARGE-${String(index + 1).padStart(4, "0")}`,
+    full_name: `Large Roster Staff ${String(index + 1).padStart(4, "0")}`,
+    designation: "Teacher",
+    status: index % 4 === 0 ? "present" : null,
+  }));
+  const requestedPages: Array<{ limit: number; offset: number }> = [];
+  await page.route("**/api/school/staff-attendance?*", async route => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit") ?? 0);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    requestedPages.push({ limit, offset });
+    const data = all.slice(offset, offset + limit).map(item => ({
+      ...item,
+      attendance_date: url.searchParams.get("date") ?? "",
+    }));
+    await route.fulfill({
+      json: {
+        date: url.searchParams.get("date"),
+        data,
+        pagination: { limit, offset, total: all.length },
+      },
+    });
+  });
+
+  await page.getByRole("button", { name: "Attendance", exact: true }).click();
+  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  const pagination = page.getByLabel("Daily attendance pagination");
+  await expect(pagination).toContainText("Showing 1–50 of 1000 staff matching filters");
+  await expect(page.getByRole("row").filter({ hasText: "Large Roster Staff 0001" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Large Roster Staff 0050" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Large Roster Staff 0051" })).toHaveCount(0);
+
+  const next = pagination.getByRole("button", { name: "Next", exact: true });
+  await next.click();
+  await expect(pagination).toContainText("Showing 51–100 of 1000 staff matching filters");
+  await expect(page.getByRole("row").filter({ hasText: "Large Roster Staff 0051" })).toBeVisible();
+
+  for (let offset = 100; offset <= 950; offset += 50) {
+    await next.click();
+    await expect(pagination).toContainText(`Showing ${offset + 1}–${Math.min(offset + 50, 1000)} of 1000 staff matching filters`);
+  }
+
+  await expect(page.getByRole("row").filter({ hasText: "Large Roster Staff 0951" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Large Roster Staff 1000" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Large Roster Staff 0001" })).toHaveCount(0);
+  await expect(next).toBeDisabled();
+  expect(requestedPages).toEqual(Array.from({ length: 20 }, (_, index) => ({ limit: 50, offset: index * 50 })));
+});
+
 test("staff attendance bulk marking submits only unmarked staff on the current page", async ({ page }) => {
  const all=Array.from({length:51},(_,index)=>({
   id:null as number|null,school_id:10,staff_principal_id:700+index,
