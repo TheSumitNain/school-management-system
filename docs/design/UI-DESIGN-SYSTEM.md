@@ -62,7 +62,7 @@ Every user-facing search field across every module and page must use the shared 
 - Search terms must remain part of query/cache keys. Do not share cached results across different search terms, schools, users, or permission scopes.
 - Use a single shared debounce utility/hook or shared search component; page-specific timers and ad-hoc debounce implementations are not permitted.
 - Apply this contract to directory/table search, dropdown/autocomplete remote search, and other user-entered remote lookup fields. Do not debounce local-only filtering or explicit form submissions.
-- Add regression tests that type several characters rapidly and assert that only the final settled term triggers a request, stale results are ignored, clearing search restores the unfiltered list, and pagination resets.
+- Add regression tests that type several characters rapidly and assert that only the final settled term triggers a request, stale results are ignored, clearing search restores the unfiltered list, and pagination resets. Reset the page index immediately when the user edits the search or filters, before the debounced term reaches the query; never issue a transient request for the new term against the previous page offset.
 - Audit every page and nested modal/dropdown for search controls; a shared utility existing in the codebase does not count as adoption until each remote search consumer uses it.
 
 **Default debounce interval:** 300ms. A shared constant may be tuned centrally after measured UX/API testing; individual pages must not choose their own delay.
