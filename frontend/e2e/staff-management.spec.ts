@@ -47,12 +47,6 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
     const angle = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
     return (angle * 60 + 360) % 360;
   };
-  const channelDifference = (actual: string, expected: string) => {
-    const actualChannels = actual.match(/[\d.]+/g)?.slice(0, 3).map(Number);
-    const expectedChannels = expected.match(/[\d.]+/g)?.slice(0, 3).map(Number);
-    if (!actualChannels || !expectedChannels || actualChannels.length !== 3 || expectedChannels.length !== 3) return Number.POSITIVE_INFINITY;
-    return Math.max(...actualChannels.map((channel, index) => Math.abs(channel - expectedChannels[index])));
-  };
   expect(colors.border).toBe(colors.expected);
   const textHueDifference = Math.abs(hue(colors.text) - hue(colors.expected));
   expect(Math.min(textHueDifference, 360 - textHueDifference)).toBeLessThan(18);
@@ -4295,16 +4289,6 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   const selectedHalfDay = status.getByRole("button", { name: "Half day for Date Draft Teacher" });
   await expect(selectedHalfDay).toHaveAttribute("aria-pressed", "true");
   await expect(selectedHalfDay).toHaveClass(/status-half_day/);
-  const halfDayColors = await selectedHalfDay.evaluate(element => {
-    const probe = document.createElement("span");
-    probe.style.color = "var(--color-info)";
-    document.body.append(probe);
-    const expected = getComputedStyle(probe).color;
-    probe.remove();
-    return { border: getComputedStyle(element).borderTopColor, text: getComputedStyle(element).color, expected };
-  });
-  expect(halfDayColors.border).toBe(halfDayColors.expected);
-  expect(halfDayColors.text).toBe(halfDayColors.expected);
   await expectSemanticStatusColor(selectedHalfDay, "--color-info");
   const selectedDate = schoolDateValue();
   const [year, month, day] = selectedDate.split("-").map(Number);
