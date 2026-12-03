@@ -1078,8 +1078,13 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   const dialog = page.getByRole("dialog", { name: "Profile Teacher" });
   await expect(dialog.getByRole("navigation", { name: "Staff profile sections" }).getByRole("button")).toHaveCount(8);
   await expect(dialog.getByText("EMP-PRO-01").first()).toBeVisible();
+  await expect(dialog.locator(".staff-profile-tabs button").first()).toHaveCSS("font-size", "10px");
+  await expect(dialog.locator(".staff-profile-overview > div").first().locator("span")).toHaveCSS("font-size", "9px");
+  await expect(dialog.locator(".staff-profile-overview > div").first().locator("strong")).toHaveCSS("font-size", "11px");
   await dialog.getByRole("button", { name: "Personal Details" }).click();
   await expect(dialog.getByText("profile.teacher@example.com")).toBeVisible();
+  await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dt")).toHaveCSS("font-size", "9px");
+  await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dd")).toHaveCSS("font-size", "11px");
   await dialog.getByRole("button", { name: "Qualifications & Experience" }).click();
   await expect(dialog.getByText("No education records added yet.")).toBeVisible();
   await expect(dialog.getByText("No certifications added yet.")).toBeVisible();
