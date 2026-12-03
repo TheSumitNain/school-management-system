@@ -141,3 +141,11 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 **Decision:** All text-entry controls use the semantic `--color-surface` token even when feature CSS sets dimensions. The shared modal content is the only scroll owner; feature forms must not create nested scrolling. Modal action rows reuse the shared modal action styling. Staff Attendance displays the complete active leave-type list in the shared Select popup, without See more / See less controls.
 
 **Verification:** Add regression assertions for textarea/input computed-background parity, no modal-body overflow when the form fits, and all four fixture leave types visible with no See more / See less controls.
+
+## 2026-12-03 — Staff overview metrics use semantic status colours
+
+**Decision:** Staff overview summary cards and account-readiness counts communicate data meaning through semantic colour, not neutral number styling alone.
+
+**Rules:** Total counts use info; active employment and healthy enabled access use success; incomplete profiles, disabled login on active employees, and pending password changes use warning/danger according to impact; inactive employment remains neutral. Attention metrics resolve to success when their count is zero. Cards use matching foreground, border and subtle surface tint; readiness counts use semantic foreground. Labels remain explicit so colour is never the only status cue.
+
+**Verification:** Staff overview E2E asserts summary values and semantic state for all four cards and all three readiness counts.
