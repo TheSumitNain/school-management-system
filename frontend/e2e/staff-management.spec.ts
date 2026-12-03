@@ -1182,6 +1182,63 @@ test("staff profile edit blocks unchanged saves and validates personal email bef
   expect(savedPayload?.principalID).toBeUndefined();
 });
 
+test("staff employment edit validates exit details and requires confirmation before saving a final working date", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 452, school_id: 10, username: "teacher.employmentflow",
+    employee_code: "EMP-EMP-01", full_name: "Employment Flow Teacher", designation: "English Teacher",
+    staff_type: "teaching", mobile_number: "9876543210", email: "employment.flow@example.com",
+    joining_date: "2025-04-01", employment_status: "active", profile_complete: true,
+    status: "active", must_change_password: false,
+  }];
+  const finalDate = schoolDateOffset(30);
+  const finalDateValue = [
+    finalDate.getFullYear(),
+    String(finalDate.getMonth() + 1).padStart(2, "0"),
+    String(finalDate.getDate()).padStart(2, "0"),
+  ].join("-");
+  let updateCalls = 0;
+  let savedPayload: Record<string, unknown> | null = null;
+  await signInAndOpenStaff(page, rows, async (_path, route) => {
+    updateCalls += 1;
+    savedPayload = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({ status: 200, json: { staff: { ...rows[0], ...savedPayload } } });
+  });
+
+  await page.getByRole("button", { name: /Staff Directory/ }).click();
+  await page.getByRole("button", { name: "View profile for teacher.employmentflow" }).click();
+  const profile = page.getByRole("dialog", { name: "Employment Flow Teacher" });
+  await profile.getByRole("button", { name: "Employment" }).click();
+  await profile.getByRole("button", { name: "Edit employment details" }).click();
+
+  const editDialog = page.getByRole("dialog", { name: "Edit employee profile" });
+  await chooseDatePickerValue(editDialog, "Employment end date", finalDateValue);
+  const save = editDialog.getByRole("button", { name: "Save changes" });
+
+  await save.click();
+  await expect(editDialog.getByText("Choose Relieved or Terminated.")).toBeVisible();
+  expect(updateCalls).toBe(0);
+  await expect(page.getByRole("dialog", { name: "Confirm final working date" })).toHaveCount(0);
+
+  await chooseStaffSelect(editDialog, "Employment end reason", "Relieved");
+  await save.click();
+  const confirmation = page.getByRole("dialog", { name: "Confirm final working date" });
+  await expect(confirmation.getByText(finalDateValue)).toBeVisible();
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmation).toHaveCount(0);
+  expect(updateCalls).toBe(0);
+  await expect(editDialog).toBeVisible();
+
+  await save.click();
+  const renewedConfirmation = page.getByRole("dialog", { name: "Confirm final working date" });
+  await renewedConfirmation.getByRole("button", { name: "Confirm and save" }).click();
+  await expect(editDialog).toHaveCount(0);
+  await expect(page.getByText("Employee profile and login details updated.")).toBeVisible();
+  expect(updateCalls).toBe(1);
+  expect(savedPayload?.employment_end_date).toBe(finalDateValue);
+  expect(savedPayload?.employment_end_reason).toBe("relieved");
+  expect(savedPayload?.employment_status).toBe("active");
+});
+
 test("read-only staff profile hides every employee edit action", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 431, school_id: 10, username: "teacher.readonly",
