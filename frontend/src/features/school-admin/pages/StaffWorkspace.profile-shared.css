@@ -208,3 +208,41 @@
 .app-modal-content .staff-history-event-meta .staff-record-status{min-height:20px;padding:2px 7px;font-size:9px;border-radius:6px}
 .app-modal-content .staff-history-event-meta time{font-size:10px;line-height:1.3;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:560px){.app-modal-content .staff-history-item{grid-template-columns:minmax(0,1fr);gap:7px;padding:9px}.app-modal-content .staff-history-event-meta{justify-content:flex-start}.app-modal-content .staff-history-event-meta time{text-align:left}}
+
+/* Complete modal-portal styling for every staff profile tab and record state. */
+.app-modal-content .staff-profile-tabs{display:flex;gap:4px;max-width:100%;overflow-x:auto;padding:0 0 7px;margin:0 0 12px;border-bottom:1px solid var(--color-border);scrollbar-width:thin}
+.app-modal-content .staff-profile-tabs button{flex:0 0 auto;min-height:32px;padding:6px 9px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--color-text-muted);font-size:10px;font-weight:650;white-space:nowrap}
+.app-modal-content .staff-profile-tabs button.active{border-bottom-color:var(--color-brand);background:transparent;color:var(--color-brand)}
+.app-modal-content .staff-profile-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.app-modal-content .staff-profile-overview>div{display:grid;gap:3px;min-width:0;padding:9px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface-raised)}
+.app-modal-content .staff-profile-overview>div>span,.app-modal-content .staff-profile-section dt{font-size:9px;font-weight:650;color:var(--color-text-muted)}
+.app-modal-content .staff-profile-overview>div>strong,.app-modal-content .staff-profile-section dd{margin:0;font-size:11px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.app-modal-content .staff-profile-overview>div:nth-child(4)>strong{color:var(--color-success)}
+.app-modal-content .staff-profile-overview>div:nth-child(5)>strong{color:var(--color-info)}
+.app-modal-content .staff-profile-section{display:grid;gap:10px;padding:11px 12px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface-raised)}
+.app-modal-content .staff-profile-section dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0}
+.app-modal-content .staff-profile-section dl>div{display:grid;gap:3px;min-width:0;padding:8px 9px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-surface)}
+.app-modal-content .staff-records-panel{display:grid;gap:10px;min-width:0}
+.app-modal-content .staff-record-group{display:grid;gap:7px;margin:0}
+.app-modal-content .staff-record-group-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.app-modal-content .staff-record-group-heading h4{margin:0;font-size:11px;font-weight:700}
+.app-modal-content .staff-record-group-heading .staff-secondary-button{min-height:28px;padding:5px 8px;font-size:10px}
+.app-modal-content .staff-record-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 9px;align-items:center;padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface-raised)}
+.app-modal-content .staff-record-card>div{display:grid;gap:2px;min-width:0}
+.app-modal-content .staff-record-card strong{font-size:11px;font-weight:650;line-height:1.35}
+.app-modal-content .staff-record-card span:not(.staff-record-status){font-size:10px;line-height:1.35}
+.app-modal-content .staff-record-card small{font-size:9px;line-height:1.35}
+.app-modal-content .staff-record-status{display:inline-flex;align-items:center;justify-content:center;min-height:19px;padding:2px 7px;border:1px solid transparent;border-radius:6px;font-size:9px;font-weight:700;line-height:1.2;white-space:nowrap}
+.app-modal-content .staff-record-status.is-verified{border-color:color-mix(in srgb,var(--color-success) 42%,var(--color-border));background:color-mix(in srgb,var(--color-success) 11%,var(--color-surface));color:var(--color-success)}
+.app-modal-content .staff-record-status.is-pending{border-color:color-mix(in srgb,var(--color-warning) 45%,var(--color-border));background:color-mix(in srgb,var(--color-warning) 11%,var(--color-surface));color:var(--color-warning)}
+.app-modal-content .staff-record-status.is-rejected{border-color:color-mix(in srgb,var(--color-danger) 42%,var(--color-border));background:color-mix(in srgb,var(--color-danger) 10%,var(--color-surface));color:var(--color-danger)}
+.app-modal-content .staff-record-status.inactive{border-color:var(--color-border);background:var(--color-surface-muted);color:var(--color-text-muted)}
+.app-modal-content .staff-record-form{display:grid;gap:var(--form-row-gap);padding:11px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface-raised)}
+.app-modal-content .staff-record-form-heading h4{font-size:11px;font-weight:700}
+.app-modal-content .staff-record-form>label,.app-modal-content .staff-record-rejection-form>label{display:grid;gap:var(--form-label-control-gap);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.app-modal-content .staff-record-form input,.app-modal-content .staff-record-form select,.app-modal-content .staff-record-form textarea,.app-modal-content .staff-record-rejection-form textarea{min-height:34px;padding:7px 9px;font-size:var(--form-control-font-size);line-height:var(--form-control-line-height)}
+.app-modal-content .staff-record-form label small,.app-modal-content .staff-record-rejection-form label small{font-size:var(--form-helper-font-size)}
+.app-modal-content .staff-record-empty,.app-modal-content .staff-record-error{font-size:10px;line-height:1.45;padding:9px 10px}
+.app-modal-content .staff-record-verification-note,.app-modal-content .staff-record-verification-meta{font-size:9px;line-height:1.4}
+.app-modal-content .staff-profile-access{display:grid;gap:10px}
+@media(max-width:560px){.app-modal-content .staff-profile-overview,.app-modal-content .staff-profile-section dl{grid-template-columns:minmax(0,1fr)}.app-modal-content .staff-profile-tabs button{padding:6px 8px}}
