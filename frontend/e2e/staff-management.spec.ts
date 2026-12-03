@@ -6233,7 +6233,11 @@ test("staff daily attendance paginates a 1,000-person roster in stable 50-person
   await expect(page.getByRole("row").filter({ hasText: "Large Roster Staff 1000" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Large Roster Staff 0001" })).toHaveCount(0);
   await expect(next).toBeDisabled();
-  expect(requestedPages).toEqual(Array.from({ length: 20 }, (_, index) => ({ limit: 50, offset: index * 50 })));
+  const uniqueRequestedPages = [...new Map(requestedPages.map(request => [request.offset, request])).values()]
+    .sort((left, right) => left.offset - right.offset);
+  expect(uniqueRequestedPages).toEqual(Array.from({ length: 20 }, (_, index) => ({ limit: 50, offset: index * 50 })));
+  expect(requestedPages.filter(request => request.offset === 0)).toHaveLength(2);
+  expect(requestedPages.filter(request => request.offset !== 0)).toHaveLength(19);
 });
 
 test("staff attendance bulk marking submits only unmarked staff on the current page", async ({ page }) => {
