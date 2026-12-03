@@ -1099,6 +1099,15 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await dialog.getByRole("button", { name: "Qualifications & Experience" }).click();
   await expect(dialog.getByText("No education records added yet.")).toBeVisible();
   await expect(dialog.getByText("No certifications added yet.")).toBeVisible();
+  const addCertification = dialog.getByRole("button", { name: "Add certification" });
+  const addExperience = dialog.getByRole("button", { name: "Add experience" });
+  await expect(addCertification.locator("svg")).toHaveCount(1);
+  await expect(addExperience.locator("svg")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Academic Assignments" }).click();
+  const assignmentNavigation = dialog.getByRole("button", { name: "Open assignments workspace" });
+  await expect(assignmentNavigation).toBeVisible();
+  await expect(assignmentNavigation.locator("svg")).toHaveCount(1);
+  await expect(assignmentNavigation).toHaveCSS("background-color", /color/);
   await dialog.getByRole("button", { name: "Documents" }).click();
   await expect(dialog.getByText(/private file storage/)).toBeVisible();
 });
