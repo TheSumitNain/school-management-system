@@ -99,3 +99,12 @@ This contract applies to every module and every user-facing form, not only dialo
 - Keep full option lists available; do not hide options behind inconsistent “See more / See less” controls unless the user explicitly requests progressive disclosure for a genuinely large dataset.
 
 **Adoption rule:** Audit and migrate one page at a time. A page is not complete until create/edit/detail dialogs and inline forms have been checked in Light and Dark modes, desktop and mobile widths, and normal, focus, disabled, invalid, loading, and long-content states. Add a focused regression test for any global rule that previously regressed.
+
+## Staff overview metric semantics
+
+- Summary cards and readiness counts must communicate the meaning of their data immediately, not use the same neutral number styling for every state.
+- Total/volume metrics use the informational semantic treatment. Positive operational states (active employment, enabled access when present, complete profiles) use success. Attention-needed counts (missing login access, pending password changes, incomplete profiles, or zero enabled logins) use warning or danger according to user impact. Inactive historical counts remain neutral.
+- Apply semantic foreground and a subtle matching border/surface tint to the entire summary card; colour the key numeric value as well. Readiness-list counts use the same semantic foreground.
+- Derive the treatment from the actual metric meaning and current count. A zero attention count becomes success; a non-zero attention count becomes warning/danger. Do not colour every non-zero number green or every zero number red without considering what the metric represents.
+- Preserve accessible text labels; colour is an additional scan cue, never the only way the state is conveyed.
+- Regression tests must cover both the numeric values and their semantic state classes/data attributes.
