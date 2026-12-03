@@ -1107,7 +1107,9 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   const assignmentNavigation = dialog.getByRole("button", { name: "Open assignments workspace" });
   await expect(assignmentNavigation).toBeVisible();
   await expect(assignmentNavigation.locator("svg")).toHaveCount(1);
+  await expect(assignmentNavigation).toHaveCSS("font-size", "11px");
   expect(await assignmentNavigation.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await assignmentNavigation.evaluate(element => getComputedStyle(element).borderTopWidth)).toBe("1px");
   await dialog.getByRole("button", { name: "Documents" }).click();
   await expect(dialog.getByText(/private file storage/)).toBeVisible();
 });
@@ -3015,6 +3017,12 @@ test("staff profile does not retain the previous employee's timetable while the 
   await expect(dialog.getByRole("status")).toContainText("Loading teacher-scoped timetable");
   await expect(dialog.getByText("First Teacher Timetable Secret")).toHaveCount(0);
   await expect(dialog.getByText("Second Teacher Timetable")).toBeVisible();
+  const workloadMetrics = dialog.locator(".staff-workload-summary article");
+  await expect(workloadMetrics.first().locator("span")).toHaveCSS("font-size", "12px");
+  await expect(workloadMetrics.first().locator("span svg")).toHaveCSS("width", "15px");
+  await expect(workloadMetrics.first().locator("strong")).toHaveCSS("font-size", "18px");
+  await expect(dialog.locator(".staff-workload-table thead th").first()).toHaveCSS("background-color", await dialog.locator(".staff-workload-table").evaluate(element => getComputedStyle(element).backgroundColor));
+  await expect(dialog.locator(".staff-workload-table tbody th").first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const workloadHeading = dialog.locator(".staff-workload-heading");
   await expect(workloadHeading).toHaveCSS("display", "flex");
   await expect(workloadHeading).toHaveCSS("justify-content", "space-between");
