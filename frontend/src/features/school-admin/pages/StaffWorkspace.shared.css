@@ -212,3 +212,18 @@
   .staff-management-page button{transition:none}
   .staff-management-page button:not(:disabled):hover{transform:none}
 }
+
+.app-modal-content button{
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+.app-modal-content button:not(:disabled):not(.staff-add-record-button):hover{
+  border-color:color-mix(in srgb,var(--color-brand) 58%,var(--color-border));
+  box-shadow:0 2px 7px color-mix(in srgb,var(--color-brand) 12%,transparent);
+  transform:translateY(-1px);
+}
+.app-modal-content button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.app-modal-content button:disabled{cursor:not-allowed;opacity:.58;box-shadow:none;transform:none}
+@media(prefers-reduced-motion:reduce){
+  .app-modal-content button{transition:none}
+  .app-modal-content button:not(:disabled):hover{transform:none}
+}
