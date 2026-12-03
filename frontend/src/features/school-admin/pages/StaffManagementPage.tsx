@@ -34,6 +34,7 @@ import { schoolDateValueYearsAhead } from "../../../shared/date/schoolDate";
 import { Select } from "../../../shared/components/Select";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import "./StaffManagementPage.css";
+import "./StaffWorkspace.shared.css";
 
 type Action = "create" | "edit" | "reset" | "enable" | null;
 type Props = { permissions: string[] };
