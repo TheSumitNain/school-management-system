@@ -120,3 +120,27 @@
  .staff-management-page :is(.staff-profile-tabs,.staff-leave-subtabs){gap:3px}
  .staff-management-page :is(.staff-profile-tabs button,.staff-leave-subtabs button){padding:8px}
 }
+
+
+/* History & Activity — shared information hierarchy and semantic outcome treatment. */
+.staff-management-page .staff-history-list{gap:10px}
+.staff-management-page .staff-history-item{
+  grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px 20px;
+  padding:14px 16px;border:1px solid var(--color-border);
+  border-left:3px solid var(--color-border-strong,var(--color-border));
+  border-radius:12px;background:var(--color-surface);
+}
+.staff-management-page .staff-history-event-main{display:grid;gap:5px;min-width:0}
+.staff-management-page .staff-history-event-main>strong{color:var(--color-text);font-size:14px;font-weight:650;line-height:1.4;letter-spacing:-.01em}
+.staff-management-page .staff-history-event-main>p{display:flex;flex-wrap:wrap;gap:4px;margin:0;color:var(--color-text-muted);font-size:12px;font-weight:500;line-height:1.45}
+.staff-management-page .staff-history-event-main>p span{color:var(--color-text-muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.035em}
+.staff-management-page .staff-history-event-meta{display:grid;justify-items:end;align-content:center;gap:7px;min-width:132px}
+.staff-management-page .staff-history-event-meta .staff-record-status{display:inline-flex;align-items:center;justify-content:center;min-height:24px;padding:3px 9px;border:1px solid transparent;border-radius:999px;font-size:11px;font-weight:700;line-height:1.25;letter-spacing:.015em;text-transform:none}
+.staff-management-page .staff-history-event-meta .staff-record-status.is-success{border-color:color-mix(in srgb,var(--color-success) 42%,var(--color-border));background:color-mix(in srgb,var(--color-success) 11%,var(--color-surface));color:var(--color-success)}
+.staff-management-page .staff-history-event-meta .staff-record-status.is-danger{border-color:color-mix(in srgb,var(--color-danger) 42%,var(--color-border));background:color-mix(in srgb,var(--color-danger) 10%,var(--color-surface));color:var(--color-danger)}
+.staff-management-page .staff-history-event-meta time{color:var(--color-text-muted);font-size:11px;font-weight:550;line-height:1.35;font-variant-numeric:tabular-nums;text-align:right}
+@media(max-width:560px){
+ .staff-management-page .staff-history-item{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
+ .staff-management-page .staff-history-event-meta{grid-template-columns:auto minmax(0,1fr);justify-items:start;align-items:center;min-width:0}
+ .staff-management-page .staff-history-event-meta time{text-align:left}
+}
