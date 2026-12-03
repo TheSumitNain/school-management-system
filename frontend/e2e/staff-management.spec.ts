@@ -1087,6 +1087,15 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await expect(dialog.getByText("profile.teacher@example.com")).toBeVisible();
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dt")).toHaveCSS("font-size", "9px");
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dd")).toHaveCSS("font-size", "11px");
+  const personalEdit = dialog.getByRole("button", { name: "Edit personal details" });
+  await expect(personalEdit.locator("svg")).toHaveCount(1);
+  expect(await personalEdit.evaluate(element => element.getBoundingClientRect().width)).toBeLessThan(190);
+  await personalEdit.hover();
+  await expect.poll(() => personalEdit.evaluate(element => getComputedStyle(element).transform)).not.toBe("none");
+  await dialog.getByRole("button", { name: "Employment" }).click();
+  const employmentEdit = dialog.getByRole("button", { name: "Edit employment details" });
+  await expect(employmentEdit.locator("svg")).toHaveCount(1);
+  expect(await employmentEdit.evaluate(element => element.getBoundingClientRect().width)).toBeLessThan(190);
   await dialog.getByRole("button", { name: "Qualifications & Experience" }).click();
   await expect(dialog.getByText("No education records added yet.")).toBeVisible();
   await expect(dialog.getByText("No certifications added yet.")).toBeVisible();
