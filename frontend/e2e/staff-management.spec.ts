@@ -2226,6 +2226,11 @@ test("staff profile creates education, certification and experience records", as
   await dialog.getByRole("button", { name: "Save record" }).click();
   await expect(dialog.getByText("M.Sc. Mathematics")).toBeVisible();
   const qualificationCard = dialog.locator(".staff-record-card").filter({ hasText: "M.Sc. Mathematics" });
+  const pendingVerification = qualificationCard.locator(".staff-record-status.is-pending");
+  await expect(pendingVerification).toHaveText("pending");
+  await expect(pendingVerification).toHaveCSS("font-size", "9px");
+  await expect(qualificationCard.locator("strong")).toHaveCSS("font-size", "11px");
+  await expect(qualificationCard).toHaveCSS("background-color", /rgb/);
   await qualificationCard.getByRole("button", { name: "Edit" }).click();
   await expect(dialog.locator('input[name="qualification_name"]')).toHaveValue("M.Sc. Mathematics");
   await dialog.locator('input[name="qualification_name"]').fill("M.Sc. Applied Mathematics");
