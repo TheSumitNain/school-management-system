@@ -454,3 +454,10 @@
   min-height:66px;padding:7px 10px;gap:4px;justify-content:space-between;
 }
 .app-modal-content .staff-workload-summary>article>span svg{display:none}
+
+
+/* Employment action is kept on one line and matched to the Overview action width. */
+:root .app-modal-content .staff-profile-section > button.staff-profile-employment-edit-button{
+  box-sizing:border-box;width:180px;min-width:180px;max-width:100%;flex:0 0 180px;
+  white-space:nowrap;justify-content:center;
+}
