@@ -104,3 +104,19 @@
     max-height: 92dvh;
   }
 }
+
+
+/* Compact premium modal rhythm shared by every module; avoid oversized chrome. */
+.app-modal{border-radius:12px;box-shadow:var(--shadow-popover,var(--shadow-md))}
+.app-modal-header{gap:12px;padding:15px 18px 12px;background:color-mix(in srgb,var(--color-brand) 3%,var(--color-surface))}
+.app-modal-header h2{font-size:15px;line-height:1.35;letter-spacing:0}
+.app-modal-header p{margin-top:4px;font-size:11px;line-height:1.45}
+.app-modal-content{padding:16px 18px 18px;gap:var(--form-row-gap)}
+.app-modal-content form{gap:var(--form-row-gap)}
+.app-modal-content form>label{gap:var(--form-label-control-gap);font-size:var(--form-label-font-size);line-height:var(--form-label-line-height)}
+.app-modal-content input:not([type="checkbox"]):not([type="radio"]),.app-modal-content select,.app-modal-content textarea{padding:8px 10px;font-size:var(--form-control-font-size);line-height:var(--form-control-line-height)}
+.app-modal-content textarea{min-height:76px;resize:vertical}
+.app-modal-content form>label small{font-size:var(--form-helper-font-size)}
+.app-modal-content .app-modal-actions{gap:8px;padding-top:2px}
+.app-modal-content .app-modal-actions>button{min-height:34px;padding:7px 12px;font-size:11px}
+@media(max-width:600px){.app-modal-header{padding:13px 15px 11px}.app-modal-content{padding:14px 15px 16px}}
