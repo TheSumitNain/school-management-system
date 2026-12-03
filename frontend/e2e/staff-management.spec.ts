@@ -238,13 +238,18 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
     if (path === "/school/staff-leave/requests" && method === "GET") {
       const status = url.searchParams.get("status") ?? "";
       const staffID = Number(url.searchParams.get("staff_principal_id") ?? 0);
+      const leaveTypeID = Number(url.searchParams.get("leave_type_id") ?? 0);
+      const search = (url.searchParams.get("search") ?? "").trim().toLowerCase();
       const fromDate = url.searchParams.get("from_date") ?? "";
       const toDate = url.searchParams.get("to_date") ?? "";
       const matching = leaveRequests.filter(item => {
         const startsOn = String(item.start_date ?? "");
         const endsOn = String(item.end_date ?? "");
         const overlapsDateRange = (!fromDate || endsOn >= fromDate) && (!toDate || startsOn <= toDate);
-        return (!status || item.status === status) && (!staffID || item.staff_principal_id === staffID) && overlapsDateRange;
+        const matchesSearch = !search || [item.staff_name, item.employee_code, item.leave_type_name, item.reason]
+          .some(value => String(value ?? "").toLowerCase().includes(search));
+        return (!status || item.status === status) && (!staffID || item.staff_principal_id === staffID) &&
+          (!leaveTypeID || item.leave_type_id === leaveTypeID) && overlapsDateRange && matchesSearch;
       });
       const page = Number(url.searchParams.get("page") ?? 1);
       const pageSize = Number(url.searchParams.get("page_size") ?? 50);
