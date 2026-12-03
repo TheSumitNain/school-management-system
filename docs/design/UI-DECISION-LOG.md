@@ -102,3 +102,12 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 **Migration:** Existing saved Forest selections migrate to Ocean Teal so no user is left with an unsupported palette value. The theme style and appearance preferences remain unchanged.
 
 **Accessibility:** Each new palette has separate Light and Dark action/focus shades and a distinct preview swatch. Accent palettes remain independent of neutral surfaces and universal semantic status colours.
+
+
+## 2026-12-03 — Unified application tooltips
+
+**Decision:** Use one shared tooltip layer for every application hint. Normalize native HTML `title` attributes into the same `data-tooltip` pipeline so browser-default tooltip bubbles cannot appear in any route, including lazily rendered pages and dialogs.
+
+**Visual contract:** Theme-aware raised surface, semantic text/border, subtle brand edge, shared typography/radius/spacing/shadow tokens, viewport-safe placement, and reduced-motion-aware entrance. Preserve keyboard focus behavior and expose visible tooltip content via `aria-describedby`.
+
+**Verification:** Extend Settings E2E coverage to test both existing data-tooltip navigation hints and dynamically inserted native title attributes, including cleanup and accessible description wiring.
