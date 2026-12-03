@@ -41,7 +41,7 @@
 .staff-leave-request p:not(.staff-leave-dates){margin:4px 0;line-height:1.5;overflow-wrap:anywhere}
 .staff-leave-request>small{color:var(--color-text-muted)}
 .staff-leave-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px}
-.staff-leave-actions button,.staff-leave-modal-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:6px 10px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-surface);color:var(--color-text);font-size:10px}
+.staff-leave-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:6px 10px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-surface);color:var(--color-text);font-size:10px}
 .staff-leave-actions .staff-leave-approve{color:var(--color-success)}
 .staff-leave-actions .staff-leave-reject{color:var(--color-danger)}
 .staff-leave-type-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--color-border);font-size:11px}
@@ -61,3 +61,17 @@
 .staff-leave-panel form > label,.staff-leave-modal-form > label{gap:var(--form-label-control-gap);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
 .staff-leave-panel input:not([type="checkbox"]):not([type="radio"]),.staff-leave-panel select,.staff-leave-panel textarea,.staff-leave-modal-form input:not([type="checkbox"]):not([type="radio"]),.staff-leave-modal-form select,.staff-leave-modal-form textarea{box-sizing:border-box;min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
 .staff-leave-modal-form label small,.staff-leave-panel label small{font-size:var(--form-helper-font-size);line-height:1.5}
+
+
+/* Leave and holiday dialogs use the same action-row rhythm as every shared modal. */
+.app-modal-content .staff-leave-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 0;
+}
+@media (max-width: 600px) {
+  .app-modal-content .staff-leave-modal-actions > button { flex: 1 1 0; }
+}
