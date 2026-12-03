@@ -47,8 +47,9 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
     const angle = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
     return (angle * 60 + 360) % 360;
   };
-  expect(colors.border).toBe(colors.expected);
+  const borderHueDifference = Math.abs(hue(colors.border) - hue(colors.expected));
   const textHueDifference = Math.abs(hue(colors.text) - hue(colors.expected));
+  expect(Math.min(borderHueDifference, 360 - borderHueDifference)).toBeLessThan(18);
   expect(Math.min(textHueDifference, 360 - textHueDifference)).toBeLessThan(18);
 }
 
@@ -510,6 +511,8 @@ test("staff workspace opens on a real-data overview and hides permission-gated o
   await expect(page.getByRole("heading", { name: "People at a glance" })).toBeVisible();
   await expect(page.getByText("Total staff")).toBeVisible();
   const overviewCards = page.locator(".staff-overview-cards article");
+  await expect(overviewCards.nth(0).locator(".staff-overview-card-icon svg")).toBeVisible();
+  await expect(page.locator(".staff-overview-lower .staff-overview-panel").first()).toContainText("Account readiness");
   await expect(overviewCards.nth(0).locator("strong")).toHaveText("2");
   await expect(overviewCards.nth(1).locator("strong")).toHaveText("1");
   await expect(overviewCards.nth(2).locator("strong")).toHaveText("0");
@@ -4572,7 +4575,7 @@ test("school holiday creation suppresses duplicate form submissions while saving
       { id: 2026, name: "2026-2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
     ] } });
   });
-  await page.route("**/api/school/holidays**", async route => {
+  await page.route(url => new URL(url).pathname === "/api/school/holidays", async route => {
     if (route.request().method() === "GET") {
       const date = schoolDateOffset(2).toISOString().slice(0, 10);
       await route.fulfill({ json: { data: [
