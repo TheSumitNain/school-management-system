@@ -5778,6 +5778,7 @@ test("staff daily attendance search and status filters apply across the full ros
     employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
   }];
   await signInAndOpenStaff(page, directoryRows, undefined, ["users.read", "staff.attendance.read"]);
+  const requestedSearches: string[] = [];
   const all = Array.from({ length: 121 }, (_, index) => ({
     id: index === 0 ? 900 : null,
     school_id: 10,
@@ -5791,6 +5792,7 @@ test("staff daily attendance search and status filters apply across the full ros
   await page.route("**/api/school/staff-attendance?*", async route => {
     const url = new URL(route.request().url());
     const search = (url.searchParams.get("search") ?? "").toLocaleLowerCase();
+    requestedSearches.push(search);
     const status = url.searchParams.get("status") ?? "all";
     const filtered = all.filter(item => {
       const matchesSearch = !search || [item.full_name, item.employee_code, item.designation].some(value => value.toLocaleLowerCase().includes(search));
@@ -5804,8 +5806,9 @@ test("staff daily attendance search and status filters apply across the full ros
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   await expect(page.getByText("Showing 1–50 of 121 staff matching filters")).toBeVisible();
-  await page.getByLabel("Search staff attendance").fill("Attendance Staff 120");
+  await page.getByLabel("Search staff attendance").pressSequentially("Attendance Staff 120", { delay: 20 });
   await expect(page.getByRole("row").filter({ hasText: "Attendance Staff 120" })).toBeVisible();
+  await expect.poll(() => requestedSearches.filter(Boolean)).toEqual(["attendance staff 120"]);
   await expect(page.getByLabel("Daily attendance pagination")).toHaveCount(0);
   await expect(page.getByRole("row").filter({ hasText: "Attendance Staff 001" })).toHaveCount(0);
   await chooseStaffSelect(page, "Filter staff attendance status", "Present");
