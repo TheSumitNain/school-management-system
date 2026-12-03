@@ -1047,6 +1047,9 @@ test("staff leave request pagination remains stable and resets when filters redu
 
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
+  // The workspace defaults to Pending; include all statuses for the 101-row pagination baseline.
+  await page.getByRole("button", { name: "Leave request status" }).click();
+  await page.getByRole("option", { name: "All statuses" }).click();
   await expect(page.getByText("Showing 1–50 of 101")).toBeVisible();
   await expect(page.getByText("Pagination request 101")).toHaveCount(0);
   await page.getByRole("button", { name: "Next" }).click();
