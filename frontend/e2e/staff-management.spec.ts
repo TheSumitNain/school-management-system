@@ -4828,6 +4828,7 @@ test("staff workload requests only the selected teacher timetable and explains u
   await expect(dialog.getByRole("heading", { name: "Teaching workload" })).toBeVisible();
   await expect(dialog.getByText("Scheduled periods", { exact: true })).toBeVisible();
   await expect(dialog.locator(".staff-workload-summary article").first().locator("strong")).toHaveText("1");
+  await expect(dialog.locator(".staff-workload-summary article").first()).toHaveAttribute("data-tone", "info");
   await expect(dialog.getByText("Busiest day")).toBeVisible();
   await expect(dialog.getByText("Weekly workload report")).toBeVisible();
   await expect(dialog.locator(".staff-workload-table tbody tr").first()).toContainText("Monday");
@@ -5087,6 +5088,7 @@ test("school-wide workload report shows scheduled periods without inferring avai
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "timetable.read"]);
   await page.getByRole("button", { name: "Workload Report", exact: true }).click();
   await expect(page.getByRole("heading", { name: "School-wide Workload Report" })).toBeVisible();
+  await expect(page.locator(".staff-workload-report-summary article").first()).toHaveAttribute("data-tone", "info");
   const row = page.locator(".staff-workload-report-row").filter({ hasText: "Original Teacher" });
   await expect(row).toContainText("6");
   await expect(row).toContainText("Monday (4)");
