@@ -69,8 +69,8 @@ export function StaffHistoryActivityPanel({ staff, permissions }: Props) {
     {query.isSuccess && query.data.events.length === 0 && <p className="staff-history-empty">No audited activity is recorded for this employee yet.</p>}
     {query.isSuccess && query.data.events.length > 0 && <>
       <div className="staff-history-list">{query.data.events.map(event => <article className="staff-history-item" key={event.id}>
-        <div><strong>{labels[event.action] || event.action.replaceAll(".", " ").replaceAll("_", " ")}</strong><p>By {event.actor_username}</p></div>
-        <div><span className={event.outcome === "success" ? "staff-record-status" : "staff-record-status inactive"}>{event.outcome === "success" ? "Successful" : "Failed"}</span><time dateTime={event.created_at}>{dateTime(event.created_at)}</time></div>
+        <div className="staff-history-event-main"><strong>{labels[event.action] || event.action.replaceAll(".", " ").replaceAll("_", " ")}</strong><p><span>Performed by</span> {event.actor_username}</p></div>
+        <div className="staff-history-event-meta"><span className={`staff-record-status ${event.outcome === "success" ? "is-success" : "is-danger"}`}>{event.outcome === "success" ? "Successful" : "Failed"}</span><time dateTime={event.created_at}>{dateTime(event.created_at)}</time></div>
       </article>)}</div>
       <div className="staff-records-heading staff-history-pagination" aria-label="Audit history pagination">
         <button type="button" className="staff-secondary-button" onClick={() => setOffset(current => current + pageSize)} disabled={!query.data.has_more || query.isFetching}>Older events</button>
