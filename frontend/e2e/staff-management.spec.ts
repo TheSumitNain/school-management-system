@@ -2127,7 +2127,9 @@ test("staff record save prevents duplicate submissions while the request is pend
   await page.getByRole("button", { name: "View profile for teacher.record-pending" }).click();
   const dialog = page.getByRole("dialog", { name: "Pending Record Teacher" });
   await dialog.getByRole("button", { name: "Qualifications & Experience" }).click();
-  await dialog.getByRole("button", { name: "Add qualification" }).click();
+  const addQualificationButton = dialog.getByRole("button", { name: "Add qualification" });
+  expect(await addQualificationButton.evaluate(element => element.getBoundingClientRect().width / element.parentElement!.getBoundingClientRect().width)).toBeLessThan(0.5);
+  await addQualificationButton.click();
   await dialog.locator('input[name="qualification_name"]').fill("B.Ed.");
   await dialog.locator('input[name="institution"]').fill("State University");
 
@@ -2239,7 +2241,9 @@ test("staff profile creates education, certification and experience records", as
   await expectSemanticStatusColor(pendingVerification, "--color-warning");
   await expect(qualificationCard.locator("strong")).toHaveCSS("font-size", "11px");
   await expect(qualificationCard).toHaveCSS("background-color", /rgb/);
-  await qualificationCard.getByRole("button", { name: "Edit" }).click();
+  const editQualificationButton = qualificationCard.getByRole("button", { name: "Edit" });
+  expect(await editQualificationButton.evaluate(element => element.getBoundingClientRect().width)).toBeLessThan(100);
+  await editQualificationButton.click();
   await expect(dialog.locator('input[name="qualification_name"]')).toHaveValue("M.Sc. Mathematics");
   await dialog.locator('input[name="qualification_name"]').fill("M.Sc. Applied Mathematics");
   await dialog.getByRole("button", { name: "Save changes" }).click();
