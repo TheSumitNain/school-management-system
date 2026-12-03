@@ -4708,7 +4708,8 @@ test("write-only leave permissions do not expose list views without leave-read a
   await signInAndOpenStaff(page, rows, undefined, permissions);
   const restricted = page.getByRole("button", { name: /Leave Restricted/ });
   await expect(restricted).toBeDisabled();
-  await expect(restricted).toHaveAttribute("data-tooltip", "Leave read permission required to open this workspace");
+  const restrictedTooltip = page.locator('.tooltip-trigger[data-tooltip="Leave read permission required to open this workspace"]');
+  await expect(restrictedTooltip).toBeVisible();
   await expect(page.getByRole("button", { name: "Leave requests", exact: true })).toHaveCount(0);
 });
 
