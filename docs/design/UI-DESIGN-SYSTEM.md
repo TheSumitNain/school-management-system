@@ -70,7 +70,7 @@ Every user-facing search field across every module and page must use the shared 
 
 ## Global textarea and modal scrolling contract
 
-- Every textarea/description field uses the same `--color-input-bg`, text, placeholder, border, focus, disabled, and typography tokens as other text-entry controls. This applies globally, including fields outside shared modals.
+- Every textarea/description field uses the same `--color-surface`, text, placeholder, border, focus, disabled, and typography tokens as other text-entry controls. This applies globally, including fields outside shared modals.
 - Shared modal shells keep the header stationary. The content region is the only vertical scroll container, and only when its content exceeds the available dialog height.
 - A modal whose content fits its available height must not show a needless vertical or horizontal scrollbar. Horizontal overflow must be prevented by responsive wrapping and min-width handling, not by clipping required content.
 - Keep the action area reachable when long forms need scrolling; do not introduce nested scroll regions inside the modal body unless a specific data grid requires one.
@@ -79,7 +79,7 @@ Every user-facing search field across every module and page must use the shared 
 
 ## Form controls and modal consistency — enforcement
 
-- Text inputs, selects, and textareas use `--color-input-bg` for their surface in every module and modal. Page-level CSS may define sizing, spacing, and resize behaviour, but must not assign a different background surface.
+- Text inputs, selects, and textareas use `--color-surface` for their surface in every module and modal. Page-level CSS may define sizing, spacing, and resize behaviour, but must not assign a different background surface.
 - Modal forms must not create their own nested scroll container. The shared modal content region owns vertical overflow; it scrolls only when content exceeds the available dialog height.
 - Shared modal header, content padding, field labels, control sizing, and action-row styles are the baseline for all dialogs. Feature-specific modal classes may arrange fields but must reuse shared modal action styles.
 - Long option lists remain complete inside the shared Select popup and use its own list scrolling. Do not add “See more / See less” footer controls to reveal a subset of options.
