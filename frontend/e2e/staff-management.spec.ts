@@ -3813,7 +3813,7 @@ test("staff attendance leave popup shows the complete leave type list and saves 
   const leaveTypeDropdown = page.getByRole("listbox", { name: "Leave type" });
   await expect(page.locator(".app-select-popup")).toHaveCSS("position", "fixed");
   expect(await page.locator(".app-select-popup").evaluate(element => element.parentElement?.classList.contains("app-modal-backdrop"))).toBe(true);
-  await expect(leaveTypeDropdown.getByRole("option", { name: /Casual Leave/ })).toBeVisible();
+  await expect(leaveTypeDropdown.getByRole("option", { name: "Casual Leave · CL", exact: true })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Sick \/ Medical Leave/ })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Earned Leave/ })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toBeVisible();
