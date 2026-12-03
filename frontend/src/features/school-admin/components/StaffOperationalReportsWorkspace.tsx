@@ -60,10 +60,10 @@ function AttendanceReport({ rows, month }: { rows: StaffAttendanceMonthlySummary
       ])} disabled={rows.length === 0}><Download size={14}/> Export attendance CSV</button>
     </div>
     <div className="staff-operational-report-metrics">
-      <article><span>Present</span><strong>{totals.present}</strong></article>
-      <article><span>Absent</span><strong>{totals.absent}</strong></article>
-      <article><span>Late</span><strong>{totals.late}</strong></article>
-      <article><span>Half days</span><strong>{totals.half}</strong></article>
+      <article data-tone="success"><span>Present</span><strong>{totals.present}</strong></article>
+      <article data-tone="danger"><span>Absent</span><strong>{totals.absent}</strong></article>
+      <article data-tone="warning"><span>Late</span><strong>{totals.late}</strong></article>
+      <article data-tone="info"><span>Half days</span><strong>{totals.half}</strong></article>
     </div>
     {rows.length === 0 ? <p className="staff-operational-report-empty">No attendance records were returned for this month.</p> : <div className="staff-operational-report-table-wrap"><table><thead><tr><th>Employee</th><th>Code</th><th>Present</th><th>Absent</th><th>Late</th><th>Half day</th></tr></thead><tbody>
       {rows.map(row => <tr key={row.staff_principal_id}><td>{row.full_name}</td><td>{row.employee_code}</td><td>{row.present_days}</td><td>{row.absent_days}</td><td>{row.late_days}</td><td>{row.half_days}</td></tr>)}
@@ -84,10 +84,10 @@ function LeaveReport({ rows, month }: { rows: StaffLeaveRequest[]; month: string
       ])} disabled={rows.length === 0}><Download size={14}/> Export leave CSV</button>
     </div>
     <div className="staff-operational-report-metrics">
-      <article><span>Approved</span><strong>{approved}</strong></article>
-      <article><span>Pending</span><strong>{pending}</strong></article>
-      <article><span>Rejected</span><strong>{rejected}</strong></article>
-      <article><span>Total requests</span><strong>{rows.length}</strong></article>
+      <article data-tone="success"><span>Approved</span><strong>{approved}</strong></article>
+      <article data-tone="warning"><span>Pending</span><strong>{pending}</strong></article>
+      <article data-tone="danger"><span>Rejected</span><strong>{rejected}</strong></article>
+      <article data-tone="info"><span>Total requests</span><strong>{rows.length}</strong></article>
     </div>
     {rows.length === 0 ? <p className="staff-operational-report-empty">No leave requests overlap this month.</p> : <div className="staff-operational-report-table-wrap"><table><thead><tr><th>Employee</th><th>Leave type</th><th>From</th><th>To</th><th>Duration</th><th>Status</th></tr></thead><tbody>
       {rows.map(row => <tr key={row.id}><td>{row.staff_name || row.employee_code || "Staff member"}</td><td>{row.leave_type_name || "—"}</td><td>{row.start_date}</td><td>{row.end_date}</td><td>{row.duration_type === "half_day" ? "Half day" : "Full day"}</td><td><span className={"staff-operational-report-status " + row.status}>{row.status}</span></td></tr>)}
@@ -184,10 +184,10 @@ function AssignmentReport({ permissions }: Props) {
       <button type="button" className="staff-operational-report-export" onClick={() => assignmentCSV(rows, yearQuery.data?.academic_year.name ?? "Current academic year", canReadSubjects, canReadIncharges)} disabled={!year || isLoading || isError || rows.length === 0}><Download size={14}/> Export assignments CSV</button>
     </div>
     {year&&<div className="staff-operational-report-metrics">
-      <article><span>Assigned teachers</span><strong>{rows.length}</strong></article>
-      {canReadSubjects && <article><span>Subject assignments</span><strong>{totalSubjects}</strong></article>}
-      {canReadIncharges && <article><span>Class-in-charge assignments</span><strong>{totalIncharges}</strong></article>}
-      <article><span>Academic year</span><strong className="staff-operational-report-year">{yearQuery.data?.academic_year.name ?? "—"}</strong></article>
+      <article data-tone="info"><span>Assigned teachers</span><strong>{rows.length}</strong></article>
+      {canReadSubjects && <article data-tone="info"><span>Subject assignments</span><strong>{totalSubjects}</strong></article>}
+      {canReadIncharges && <article data-tone="info"><span>Class-in-charge assignments</span><strong>{totalIncharges}</strong></article>}
+      <article data-tone="neutral"><span>Academic year</span><strong className="staff-operational-report-year">{yearQuery.data?.academic_year.name ?? "—"}</strong></article>
     </div>}
     {yearQuery.isSuccess&&!year&&<p className="staff-operational-report-empty">No current academic year is configured. Set a current academic year before viewing academic assignments.</p>}
     {isLoading && <p role="status">Loading academic assignment report…</p>}
@@ -281,10 +281,10 @@ function QualificationsReport({ permissions }: Props) {
       <label><FieldLabel label="Verification status" status="none"/><select value={verificationStatus} disabled={exporting || report.isFetching} onChange={event => { setVerificationStatus(event.target.value as typeof verificationStatus); setOffset(0); setExportError(""); }}><option value="">All statuses</option><option value="pending">Pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label>
     </div>
     <div className="staff-operational-report-metrics">
-      <article><span>Matching records</span><strong>{page?.total ?? "—"}</strong></article>
-      <article><span>Pending</span><strong>{page ? pending : "—"}</strong></article>
-      <article><span>Verified</span><strong>{page ? verified : "—"}</strong></article>
-      <article><span>Rejected</span><strong>{page ? rejected : "—"}</strong></article>
+      <article data-tone="info"><span>Matching records</span><strong>{page?.total ?? "—"}</strong></article>
+      <article data-tone="warning"><span>Pending</span><strong>{page ? pending : "—"}</strong></article>
+      <article data-tone="success"><span>Verified</span><strong>{page ? verified : "—"}</strong></article>
+      <article data-tone="danger"><span>Rejected</span><strong>{page ? rejected : "—"}</strong></article>
     </div>
     {report.isLoading && <p role="status">Loading qualifications and certifications…</p>}
     {report.isError && <p className="staff-operational-report-error" role="alert">Qualifications report could not be loaded. <button type="button" onClick={() => void report.refetch()}>Retry</button></p>}
@@ -367,10 +367,10 @@ function ExperienceReport({ permissions }: Props) {
       <label><FieldLabel label="Experience status" status="none"/><select value={currentOnly?"current":"all"} disabled={exporting || report.isFetching} onChange={event=>{setCurrentOnly(event.target.value==="current");setOffset(0);setExportError("");}}><option value="all">All history</option><option value="current">Current roles only</option></select></label>
     </div>
     <div className="staff-operational-report-metrics">
-      <article><span>Matching records</span><strong>{page?.total??"—"}</strong></article>
-      <article><span>Current roles</span><strong>{page?current:"—"}</strong></article>
-      <article><span>Previous roles</span><strong>{page?previous:"—"}</strong></article>
-      <article><span>Employees on page</span><strong>{page?new Set(page.rows.map(row=>row.staff_principal_id)).size:"—"}</strong></article>
+      <article data-tone="info"><span>Matching records</span><strong>{page?.total??"—"}</strong></article>
+      <article data-tone="success"><span>Current roles</span><strong>{page?current:"—"}</strong></article>
+      <article data-tone="neutral"><span>Previous roles</span><strong>{page?previous:"—"}</strong></article>
+      <article data-tone="info"><span>Employees on page</span><strong>{page?new Set(page.rows.map(row=>row.staff_principal_id)).size:"—"}</strong></article>
     </div>
     {report.isLoading&&<p role="status">Loading staff experience report…</p>}
     {report.isError&&<p className="staff-operational-report-error" role="alert">Staff experience report could not be loaded. <button type="button" onClick={()=>void report.refetch()}>Retry</button></p>}
