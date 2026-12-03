@@ -1081,6 +1081,8 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await expect(dialog.locator(".staff-profile-tabs button").first()).toHaveCSS("font-size", "10px");
   await expect(dialog.locator(".staff-profile-overview > div").first().locator("span")).toHaveCSS("font-size", "9px");
   await expect(dialog.locator(".staff-profile-overview > div").first().locator("strong")).toHaveCSS("font-size", "11px");
+  await expect(dialog.locator(".staff-profile-overview > div").filter({ has: page.getByText("Employment", { exact: true }) }).locator("strong")).toHaveClass(/is-success/);
+  await expect(dialog.locator(".staff-profile-overview > div").filter({ has: page.getByText("Login", { exact: true }) }).locator("strong")).toHaveClass(/is-success/);
   await dialog.getByRole("button", { name: "Personal Details" }).click();
   await expect(dialog.getByText("profile.teacher@example.com")).toBeVisible();
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dt")).toHaveCSS("font-size", "9px");
