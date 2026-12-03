@@ -17,7 +17,7 @@ import {
 } from "../queries";
 import "./StaffLeaveWorkspace.css";
 
-type Props={permissions:string[];staff:StaffRecord[];canReadStaff:boolean};
+type Props={permissions:string[];staff:StaffRecord[];canReadStaff:boolean;staffLoading?:boolean;staffError?:boolean;onRetryStaff?:()=>void};
 type Duration="full_day"|"half_day";
 function errorText(error:unknown,fallback:string){return error instanceof ApiError?error.message:fallback;}
 function holidayCategoryLabel(category:SchoolHolidayCategory){return SCHOOL_HOLIDAY_CATEGORIES.find(item=>item.value===category)?.label??"Other";}
@@ -31,7 +31,7 @@ function holidayDurationDays(start:string,end:string){
  return Math.round((Date.UTC(ey,em-1,ed)-Date.UTC(sy,sm-1,sd))/86400000)+1;
 }
 
-export function StaffLeaveWorkspace({permissions,staff,canReadStaff}:Props){
+export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading=false,staffError=false,onRetryStaff}:Props){
  const canRead=permissions.includes("staff.leave.read");
  // Leave types are a centrally maintained catalogue; schools cannot mutate it.
  const canManageTypes=false;
@@ -211,11 +211,15 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff}:Props){
 
   {activePane==="requests"&&<div className="staff-leave-grid">
    {canManageRequests&&!canReadStaff&&<p className="staff-leave-note" role="status">Creating a leave request on behalf of an employee also requires Staff Directory read access so an authorized employee can be selected. Your leave viewing and decision permissions remain available.</p>}
-   {canManageRequests&&canReadStaff&&activeStaff.length===0&&<p className="staff-leave-note" role="status">No eligible active staff members are available for a new leave request. Check that an active staff profile with a completed profile is available.</p>}
-   {canManageRequests&&canReadStaff&&activeStaff.length>0&&<form className="staff-leave-panel staff-leave-form" onSubmit={submitRequest} noValidate>
+   {canManageRequests&&canReadStaff&&staffLoading&&<p className="staff-leave-note" role="status">Loading eligible staff members…</p>}
+   {canManageRequests&&canReadStaff&&staffError&&<p className="staff-leave-error" role="alert">Unable to load the staff directory for on-behalf submission. <button type="button" onClick={onRetryStaff}>Try again</button></p>}
+   {canManageRequests&&canReadStaff&&!staffLoading&&!staffError&&activeStaff.length===0&&<p className="staff-leave-note" role="status">No eligible active staff members are available for a new leave request. Check that an active staff profile with a completed profile is available.</p>}
+   {canManageRequests&&canReadStaff&&!staffLoading&&!staffError&&activeStaff.length>0&&<form className="staff-leave-panel staff-leave-form" onSubmit={submitRequest} noValidate>
     <h3><Plus size={16}/> New request on behalf of staff</h3><p className="staff-leave-note">This request will be submitted by your account for the selected employee and will remain pending until an authorized reviewer decides it.</p>
     <label><FieldLabel label="Staff member" required/><Select value={requestStaffID} onChange={v=>{setRequestStaffID(v);setErrors(current=>({...current,staff:""}));setRequestFormError("");}} ariaLabel="Staff member" options={requestStaffOptions} invalid={Boolean(errors.staff)} describedBy={errors.staff?"leave-staff-error":undefined}/>{errors.staff&&<small id="leave-staff-error" className="app-field-error" role="alert">{errors.staff}</small>}</label>
-    <label><FieldLabel label="Leave type" required/><Select value={leaveTypeID} onChange={v=>{setLeaveTypeID(v);setErrors(current=>({...current,leave_type:""}));setRequestFormError("");}} ariaLabel="Leave type" placeholder="Select leave type" options={typeOptions} invalid={Boolean(errors.leave_type)} describedBy={errors.leave_type?"leave-type-error":undefined}/>{errors.leave_type&&<small id="leave-type-error" className="app-field-error" role="alert">{errors.leave_type}</small>}{activeTypes.length===0&&<small>The system leave catalogue is unavailable. Contact support before submitting a request.</small>}</label>
+    <label><FieldLabel label="Leave type" required/><Select value={leaveTypeID} onChange={v=>{setLeaveTypeID(v);setErrors(current=>({...current,leave_type:""}));setRequestFormError("");}} ariaLabel="Leave type" placeholder="Select leave type" options={typeOptions} invalid={Boolean(errors.leave_type)} describedBy={errors.leave_type?"leave-type-error":undefined}/>{errors.leave_type&&<small id="leave-type-error" className="app-field-error" role="alert">{errors.leave_type}</small>}{types.isPending&&<small role="status">Loading the system leave catalogue…</small>}
+     {types.isError&&<small className="app-field-error" role="alert">Unable to load leave types. <button type="button" onClick={()=>void types.refetch()}>Try again</button></small>}
+     {!types.isPending&&!types.isError&&activeTypes.length===0&&<small className="app-field-error" role="alert">No active system leave types are available. Contact support before submitting a request.</small>}</label>
     <div className="staff-leave-date-grid"><label><FieldLabel label="Start date" required/><DatePicker value={startDate} onChange={v=>{setStartDate(v);setErrors(current=>({...current,start_date:"",end_date:v&&endDate&&endDate<v?"End date must be on or after the start date.":"",duration:duration==="half_day"&&v!==endDate?"Half-day leave must cover one date only.":""}));setRequestFormError("");}} ariaLabel="Leave start date" placeholder="Start date" invalid={Boolean(errors.start_date)} describedBy={errors.start_date?"leave-start-date-error":undefined}/>{errors.start_date&&<small id="leave-start-date-error" className="app-field-error" role="alert">{errors.start_date}</small>}</label><label><FieldLabel label="End date" required/><DatePicker value={endDate} onChange={v=>{setEndDate(v);setErrors(current=>({...current,end_date:v&&startDate&&v<startDate?"End date must be on or after the start date.":"",duration:duration==="half_day"&&v!==startDate?"Half-day leave must cover one date only.":""}));setRequestFormError("");}} ariaLabel="Leave end date" placeholder="End date" invalid={Boolean(errors.end_date)} describedBy={errors.end_date?"leave-end-date-error":undefined}/>{errors.end_date&&<small id="leave-end-date-error" className="app-field-error" role="alert">{errors.end_date}</small>}</label></div>
     <label><FieldLabel label="Duration" required/><Select value={duration} onChange={v=>{setDuration(v as Duration);setErrors(current=>({...current,duration:v==="half_day"&&startDate!==endDate?"Half-day leave must cover one date only.":""}));setRequestFormError("");}} ariaLabel="Leave duration" options={[{value:"full_day",label:"Full day"},{value:"half_day",label:"Half day"}]} invalid={Boolean(errors.duration)} describedBy={errors.duration?"leave-duration-error":undefined}/>{errors.duration&&<small id="leave-duration-error" className="app-field-error" role="alert">{errors.duration}</small>}</label>
     {duration==="half_day"&&<label><FieldLabel label="Half-day session" conditional/><Select value={halfDaySession} onChange={v=>{setHalfDaySession(v);setRequestFormError("");}} ariaLabel="Half-day session" options={[{value:"first_half",label:"First half"},{value:"second_half",label:"Second half"}]}/></label>}
@@ -226,6 +230,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff}:Props){
    <div className="staff-leave-panel staff-leave-list-panel">
     <div className="staff-leave-list-heading"><h3>Applications</h3><StaffRefreshButton className="staff-secondary-button" onClick={()=>void requests.refetch()} disabled={!validRequestDateRange} loading={requests.isFetching}/></div>
     <label className="staff-leave-search"><span className="search"><Search size={16} aria-hidden="true"/><input type="search" maxLength={100} value={requestSearch} onChange={event=>{setRequestSearch(event.target.value);setRequestPage(1);}} placeholder="Search staff, employee code, leave type or reason" aria-label="Search leave requests"/></span></label>
+    {holidayAcademicYears.isPending&&<p className="staff-leave-note" role="status">Loading Academic Year filter options…</p>}
     {holidayAcademicYears.isError&&<p className="staff-leave-error" role="alert">Unable to load Academic Year filter options. <button type="button" onClick={()=>void holidayAcademicYears.refetch()}>Try again</button></p>}
     <div className="staff-leave-filters">
      <label><FieldLabel label="Status" status="none"/><Select value={status} onChange={value=>{setStatus(value);setRequestPage(1);}} ariaLabel="Leave request status" options={statusOptions}/></label>
