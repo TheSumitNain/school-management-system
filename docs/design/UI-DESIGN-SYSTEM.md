@@ -162,3 +162,10 @@ For every page, record and evaluate:
 - The current holiday workspace shows academic year and active/inactive/total holiday counts, but does not yet expose the benchmark's working-day, holiday-day, Sunday/Saturday-off summary or twelve-month year-at-a-glance. Do not fabricate these figures; first confirm that school calendar rules and API data support them, then plan the smallest coherent enhancement.
 - The current leave phase does not include leave quotas/accrual/balance calculations. Do not display placeholder balances; retain clear workflow and decision context until the underlying business rules are implemented.
 - Exact CoreAxis visual styling and business rules are not copied. Our existing permissions, India-focused school calendar, multi-tenant isolation and approved project scope take precedence.
+
+### Attendance summary data contract
+
+- Daily attendance summary cards represent the full eligible school roster for the selected date, not the currently visible page. They must remain accurate when the user changes pagination.
+- Do not fetch every staff row into the browser to calculate summary counts. Use a school-scoped, permission-checked SQL aggregate/API response and keep the staff register independently paginated (maximum 50 rows per page).
+- Keep search/filter scope explicit: school-wide KPI totals remain school-wide unless the UI clearly labels a filtered summary. Page-local counts must be labelled as current-page counts and must never be presented as whole-school totals.
+- The summary should account for Present, Absent, Half day, Leave, Legacy Late (when present), and Not marked. Holiday/non-working days must follow the actual school calendar rules; do not infer holiday counts from missing attendance rows.
