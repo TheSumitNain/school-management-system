@@ -1,3 +1,12 @@
+## 2026-12-03 — Leave request search and filter contract
+
+- `GET /school/staff-leave/requests` accepts a trimmed `search` term (maximum 100 Unicode characters) and a positive `leave_type_id`; both are applied in SQL before pagination and before the exact total is counted.
+- Search is a case-insensitive literal substring across staff name, employee code, leave type name and request reason. User-supplied `%` and `_` characters are treated literally rather than as SQL wildcards.
+- Academic Year filtering is represented by the selected school's configured `starts_on` / `ends_on` as an inclusive overlapping date-range filter. The Academic Year options endpoint allows `staff.leave.read` so leave readers can use the filter without holiday-management permission.
+- Count and page rows remain on the same read-only repeatable-read snapshot. Default page size remains 50; maximum remains 100. No migration or persistent database change.
+
+---
+
 ## 2026-11-26 — Staff Leave paginated read consistency hardened
 
 - Staff Leave request page authorization, aggregate count and paginated rows now run in one read-only repeatable-read transaction for pool-backed requests. This keeps the response total and page rows on one database snapshot while requests are being created, decided or cancelled; caller-owned transactions retain their existing isolation.
