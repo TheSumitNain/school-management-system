@@ -1089,12 +1089,13 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await dialog.getByRole("button", { name: "Personal Details" }).click();
   await expect(dialog.getByText("profile.teacher@example.com")).toBeVisible();
   await expect(dialog.locator(".staff-profile-section h3")).toHaveCSS("font-size", "14px");
+  const personalEdit = dialog.getByRole("button", { name: "Edit personal details" });
   await expect(personalEdit).toHaveCSS("font-size", "12px");
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dt")).toHaveCSS("font-size", "10px");
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dd")).toHaveCSS("font-size", "13px");
-  const personalEdit = dialog.getByRole("button", { name: "Edit personal details" });
   await expect(personalEdit.locator("svg")).toHaveCount(1);
-  expect(await personalEdit.evaluate(element => element.getBoundingClientRect().width)).toBeLessThan(190);
+  const overviewEditWidth = await overviewEdit.evaluate(element => element.getBoundingClientRect().width);
+  expect(await personalEdit.evaluate(element => element.getBoundingClientRect().width)).toBe(overviewEditWidth);
   await personalEdit.hover();
   await expect.poll(() => personalEdit.evaluate(element => getComputedStyle(element).transform)).not.toBe("none");
   await dialog.getByRole("button", { name: "Employment" }).click();
@@ -1102,7 +1103,7 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await expect(employmentEdit.locator("svg")).toHaveCount(1);
   await expect(dialog.locator(".staff-profile-section h3")).toHaveCSS("font-size", "14px");
   await expect(employmentEdit).toHaveCSS("font-size", "12px");
-  expect(await employmentEdit.evaluate(element => element.getBoundingClientRect().width)).toBeLessThan(190);
+  expect(await employmentEdit.evaluate(element => element.getBoundingClientRect().width)).toBe(overviewEditWidth);
   const editMetrics = await Promise.all([overviewEdit, personalEdit, employmentEdit].map(button => button.evaluate(element => {
     const style = getComputedStyle(element);
     return { fontSize: style.fontSize, minHeight: style.minHeight, padding: style.padding, borderRadius: style.borderRadius };
@@ -4937,6 +4938,9 @@ test("staff workload requests only the selected teacher timetable and explains u
   await expect(dialog.getByText("Scheduled periods", { exact: true })).toBeVisible();
   await expect(dialog.locator(".staff-workload-summary article").first().locator("strong")).toHaveText("1");
   await expect(dialog.locator(".staff-workload-summary article").first()).toHaveAttribute("data-tone", "info");
+  const workloadCards = dialog.locator(".staff-workload-summary article");
+  await expect(workloadCards.first().locator("svg")).toHaveCount(0);
+  expect(await workloadCards.first().evaluate(element => element.getBoundingClientRect().height)).toBeLessThanOrEqual(72);
   await expect(dialog.getByText("Busiest day")).toBeVisible();
   await expect(dialog.getByText("Weekly workload report")).toBeVisible();
   await expect(dialog.locator(".staff-workload-table tbody tr").first()).toContainText("Monday");
