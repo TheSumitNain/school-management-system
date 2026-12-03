@@ -1219,7 +1219,7 @@ test("staff employment edit validates exit details and requires confirmation bef
   expect(updateCalls).toBe(0);
   await expect(page.getByRole("dialog", { name: "Confirm final working date" })).toHaveCount(0);
 
-  await chooseStaffSelect(editDialog, "Employment end reason", "Relieved");
+  await chooseStaffSelect(page, "Employment end reason", "Relieved");
   await save.click();
   const confirmation = page.getByRole("dialog", { name: "Confirm final working date" });
   await expect(confirmation.getByText(finalDateValue)).toBeVisible();
