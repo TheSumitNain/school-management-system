@@ -58,6 +58,13 @@ Required capabilities:
 - Server pagination: default 50 rows; stable ordering and exact total. Search/filter must be applied before pagination.
 - No balance/quota display in Phase 1.
 
+**Submission channels — approved 2026-12-03:**
+- Staff may submit a leave request from their own authenticated staff workspace. The server derives the applicant's staff principal ID from the authenticated actor; a client must not be able to submit for another employee through the self-service path.
+- School Admin / Principal may submit a request on behalf of an active same-school employee through the Staff Management workspace.
+- Both submission paths create a **Pending** request. Creating on behalf never silently approves the request; an authorized reviewer must make the separate decision.
+- Audit history records both the authenticated submitter (actor) and the staff member for whom the leave is requested (subject). The applicant cannot approve or reject their own request.
+- Self-service authorization must be own-scoped and separate from the broad on-behalf `staff.leave.manage_requests` permission. Do not grant staff the broad permission merely to enable self-service.
+
 Validation and state rules:
 - Start date cannot be after end date.
 - Half Day must cover one date only and have a valid half-day session; Full Day must not retain a half-day session.
@@ -159,6 +166,7 @@ Use the existing dedicated permission keys; do not widen access to make navigati
 - Holiday managers may read the calendar needed for management even if their role has manage without a separate read grant, following the established route policy.
 - Every endpoint derives `school_id` from the authenticated actor. Reject cross-school staff, leave and holiday references.
 - Apply permissions at route, service and repository boundaries; preserve explicit DENY precedence and non-delegable policy.
+- The staff self-service path requires a dedicated own-scope permission and server-enforced actor-to-applicant matching. Its permission registration / migration must follow the established backup-and-restore rehearsal and receive explicit approval before any persistent database change.
 - Keep read-only navigation visible/understandable where the existing UX standard requires it, but remove mutation controls when manage permission is absent.
 
 ## 5. Audit, concurrency and data safety
