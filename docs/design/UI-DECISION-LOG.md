@@ -188,3 +188,8 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 ## 2026-12-03 — Staff data-first semantic presentation
 
 **Decision:** Apply semantic data visualisation across every Staff workspace tab, not only action controls or status badges. KPI/summary cards use label-number-context hierarchy, semantic border/accent/tint, and prominent tabular numbers. Attendance, leave, verification, employment/access and workload values use meaning-based roles; context-only values stay neutral. Tables highlight meaningful status/numeric data without painting every cell.
+
+
+## 2026-12-03 — Compact data typography and shared modal rhythm
+
+**Decision:** Reduce unnecessary visual loudness in Staff History & Activity and use compact event typography with semantic tinted cards. Standardize all modal headers, content spacing, form controls and actions with a compact shared rhythm; preserve centralized form tokens and semantic colour.
