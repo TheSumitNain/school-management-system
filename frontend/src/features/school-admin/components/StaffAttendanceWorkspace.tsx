@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebouncedValue } from "../../../shared/hooks/useDebouncedValue";
+import { StaffRefreshButton } from "./StaffRefreshButton";
 import { Check, Download, RefreshCw, MessageSquareText, Info } from "lucide-react";
 import { notifyToast } from "../../../shared/notifications";
 import { DatePicker } from "../../../shared/components/DatePicker";
@@ -445,7 +446,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
         <label><FieldLabel label="Attendance date" status="none"/><DatePicker value={date} onChange={value => { void handleAttendanceDateChange(value); }} ariaLabel="Staff attendance date" max={today}/></label>
         <label className="staff-attendance-search-field"><FieldLabel label="Search staff" status="none"/><div className="staff-attendance-search-control"><input aria-label="Search staff attendance" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setDailyOffset(0); }} placeholder="Name, employee code or designation"/></div></label>
         <label className="staff-attendance-filter-field"><FieldLabel label="Filter by status" status="none"/><Select ariaLabel="Filter staff attendance status" value={statusFilter} options={[{ value: "all", label: "All statuses" }, { value: "unmarked", label: "Not marked" }, ...statuses]} onChange={value => { setStatusFilter(value as "all" | "unmarked" | Status); setDailyOffset(0); }}/></label>
-        <button type="button" className="staff-secondary-button" onClick={() => { setDrafts(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${date}:`)))); void daily.refetch(); }} disabled={daily.isFetching}><RefreshCw size={15}/> Refresh</button>
+        <StaffRefreshButton className="staff-secondary-button" onClick={() => { setDrafts(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${date}:`)))); void daily.refetch(); }} loading={daily.isFetching}/>
       </div>
       <div className="staff-attendance-totals" aria-live="polite" aria-label="Attendance totals for current page">
         <span>Current page totals</span><span>Present <strong>{totals.present}</strong></span><span>Absent <strong>{totals.absent}</strong></span><span>Half day <strong>{totals.half_day}</strong></span><span>Leave <strong>{totals.leave}</strong></span>{totals.late > 0 && <span>Legacy late <strong>{totals.late}</strong></span>}<span>Not marked <strong>{totals.unmarked}</strong></span>
@@ -520,7 +521,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       <div className="staff-attendance-toolbar staff-attendance-monthly-toolbar">
         <label className="staff-attendance-month-picker"><FieldLabel label="Attendance month" status="none"/><DatePicker value={`${month}-01`} displayMode="month" ariaLabel="Attendance month" min="2000-01-01" max={today} onChange={value => { if (value) { setMonth(value.slice(0, 7)); setMonthlyOffset(0); } }}/></label>
         <button type="button" aria-label="Download complete monthly report" className="staff-directory-export staff-attendance-monthly-download" onClick={exportMonthlyReport} disabled={!monthlyReportReady || monthly.data.data.length === 0 || exportingMonthly}><Download size={14}/>{exportingMonthly ? "Preparing report…" : "Download complete report"}</button>
-        <button type="button" className="staff-secondary-button staff-attendance-monthly-refresh" onClick={() => void Promise.all([monthly.refetch(), ...(canReadLeaveContext ? [approvedMonthLeave.refetch()] : []), ...(canReadHolidayContext ? [monthHolidays.refetch()] : [])])} disabled={!validMonth || monthly.isFetching || approvedMonthLeave.isFetching || monthHolidays.isFetching}><RefreshCw size={14}/> Refresh</button>
+        <StaffRefreshButton className="staff-secondary-button staff-attendance-monthly-refresh" onClick={() => void Promise.all([monthly.refetch(), ...(canReadLeaveContext ? [approvedMonthLeave.refetch()] : []), ...(canReadHolidayContext ? [monthHolidays.refetch()] : [])])} disabled={!validMonth || monthly.isFetching || approvedMonthLeave.isFetching || monthHolidays.isFetching} loading={monthly.isFetching || approvedMonthLeave.isFetching || monthHolidays.isFetching}/>
       </div>
       {!validMonth && <p className="staff-attendance-message error" role="alert">Select a valid attendance month to load the monthly register.</p>}
       {validMonth && monthly.isPending && <p role="status" className="staff-attendance-message">Loading monthly register…</p>}
