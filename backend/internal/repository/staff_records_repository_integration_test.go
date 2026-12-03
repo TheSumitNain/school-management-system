@@ -90,6 +90,47 @@ func TestStaffRecordsRepositoryPostgresIntegration(t *testing.T) {
 	if err!=nil{t.Fatalf("create staff experience: %v",err)}
 	if experience.ID<=0{t.Fatalf("unexpected experience response: %+v",experience)}
 
+	// Empty end dates for current roles must round-trip through PostgreSQL as NULL
+	// and return as an empty API field on both create and update.
+	currentExperience, err := repo.CreateStaffExperience(ctx, actorID, schoolID, staff.PrincipalID, StaffExperience{
+		EmployerName: "Current School", Designation: "Current Teacher", EmploymentType: "permanent",
+		StartDate: "2021-04-01", EndDate: "", IsCurrent: true,
+	})
+	if err != nil {
+		t.Fatalf("create current staff experience with blank end date: %v", err)
+	}
+	if currentExperience.EndDate != "" || !currentExperience.IsCurrent {
+		t.Fatalf("current experience create response=%+v want blank end date and current=true", currentExperience)
+	}
+	var storedEndDate string
+	var storedIsCurrent bool
+	if err := tx.QueryRow(ctx, "SELECT COALESCE(end_date::text,''),is_current FROM staff_experience WHERE id=$1", currentExperience.ID).Scan(&storedEndDate, &storedIsCurrent); err != nil {
+		t.Fatalf("read created current experience from database: %v", err)
+	}
+	if storedEndDate != "" || !storedIsCurrent {
+		t.Fatalf("created current experience stored end_date=%q is_current=%v", storedEndDate, storedIsCurrent)
+	}
+
+	updatedCurrentExperience, err := repo.UpdateStaffExperience(ctx, actorID, schoolID, staff.PrincipalID, currentExperience.ID, StaffExperience{
+		EmployerName: "Current School", Designation: "Senior Current Teacher", EmploymentType: "permanent",
+		StartDate: "2021-04-01", EndDate: "", IsCurrent: true,
+	})
+	if err != nil {
+		t.Fatalf("update current staff experience with blank end date: %v", err)
+	}
+	if updatedCurrentExperience.EndDate != "" || !updatedCurrentExperience.IsCurrent {
+		t.Fatalf("current experience update response=%+v want blank end date and current=true", updatedCurrentExperience)
+	}
+	if err := tx.QueryRow(ctx, "SELECT COALESCE(end_date::text,''),is_current FROM staff_experience WHERE id=$1", currentExperience.ID).Scan(&storedEndDate, &storedIsCurrent); err != nil {
+		t.Fatalf("read updated current experience from database: %v", err)
+	}
+	if storedEndDate != "" || !storedIsCurrent {
+		t.Fatalf("updated current experience stored end_date=%q is_current=%v", storedEndDate, storedIsCurrent)
+	}
+	if _, err := tx.Exec(ctx, "DELETE FROM staff_experience WHERE id=$1", currentExperience.ID); err != nil {
+		t.Fatalf("remove current experience fixture: %v", err)
+	}
+
 	updatedQualification,err:=repo.UpdateStaffQualification(ctx,actorID,schoolID,staff.PrincipalID,qualification.ID,StaffQualification{
 		QualificationType:"postgraduate",QualificationName:"M.Sc. Applied Mathematics",Institution:"State University",CompletionYear:&year,Score:&score,ScoreScale:"percentage",VerificationStatus:"verified",
 	})
