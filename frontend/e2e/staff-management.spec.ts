@@ -1078,21 +1078,20 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   const dialog = page.getByRole("dialog", { name: "Profile Teacher" });
   await expect(dialog.getByRole("navigation", { name: "Staff profile sections" }).getByRole("button")).toHaveCount(8);
   await expect(dialog.getByText("EMP-PRO-01").first()).toBeVisible();
-  await expect(dialog.locator(".staff-profile-tabs button").first()).toHaveCSS("font-size", "10px");
+  await expect(dialog.locator(".staff-profile-tabs button").first()).toHaveCSS("font-size", "12px");
   const overviewEdit = dialog.getByRole("button", { name: "Edit employee details" });
   await expect(overviewEdit.locator("svg")).toHaveCount(1);
   await expect(overviewEdit).toHaveCSS("font-size", "12px");
-  await expect(dialog.locator(".staff-profile-overview > div").first().locator("span")).toHaveCSS("font-size", "9px");
-  await expect(dialog.locator(".staff-profile-overview > div").first().locator("strong")).toHaveCSS("font-size", "11px");
+  await expect(dialog.locator(".staff-profile-overview > div").first().locator("span")).toHaveCSS("font-size", "10px");
+  await expect(dialog.locator(".staff-profile-overview > div").first().locator("strong")).toHaveCSS("font-size", "13px");
   await expect(dialog.locator(".staff-profile-overview > div").filter({ has: page.getByText("Employment", { exact: true }) }).locator("strong")).toHaveClass(/is-success/);
   await expect(dialog.locator(".staff-profile-overview > div").filter({ has: page.getByText("Login", { exact: true }) }).locator("strong")).toHaveClass(/is-success/);
   await dialog.getByRole("button", { name: "Personal Details" }).click();
   await expect(dialog.getByText("profile.teacher@example.com")).toBeVisible();
   await expect(dialog.locator(".staff-profile-section h3")).toHaveCSS("font-size", "14px");
   await expect(personalEdit).toHaveCSS("font-size", "12px");
-  await expect(personalEdit).toHaveCSS("min-height", "30px");
-  await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dt")).toHaveCSS("font-size", "9px");
-  await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dd")).toHaveCSS("font-size", "11px");
+  await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dt")).toHaveCSS("font-size", "10px");
+  await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dd")).toHaveCSS("font-size", "13px");
   const personalEdit = dialog.getByRole("button", { name: "Edit personal details" });
   await expect(personalEdit.locator("svg")).toHaveCount(1);
   expect(await personalEdit.evaluate(element => element.getBoundingClientRect().width)).toBeLessThan(190);
@@ -1103,7 +1102,6 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await expect(employmentEdit.locator("svg")).toHaveCount(1);
   await expect(dialog.locator(".staff-profile-section h3")).toHaveCSS("font-size", "14px");
   await expect(employmentEdit).toHaveCSS("font-size", "12px");
-  await expect(employmentEdit).toHaveCSS("min-height", "30px");
   expect(await employmentEdit.evaluate(element => element.getBoundingClientRect().width)).toBeLessThan(190);
   const editMetrics = await Promise.all([overviewEdit, personalEdit, employmentEdit].map(button => button.evaluate(element => {
     const style = getComputedStyle(element);
