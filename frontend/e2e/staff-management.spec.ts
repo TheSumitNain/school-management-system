@@ -3817,7 +3817,7 @@ test("staff attendance leave popup shows the complete leave type list and saves 
   await expect(leaveTypeDropdown.getByRole("option", { name: /Sick \/ Medical Leave/ })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Earned Leave/ })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Other Leave/ })).toBeVisible();
-  await expect(leaveTypeDropdown.getByRole("option")).toHaveCount(4);
+  await expect(leaveTypeDropdown.getByRole("option")).toHaveCount(10);
   await expect(page.getByRole("button", { name: /See more|See less/ })).toHaveCount(0);
   expect(await leaveTypeDropdown.evaluate(element => getComputedStyle(element).display)).toBe("flex");
   expect(await leaveTypeDropdown.getByRole("option").first().evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(60);
