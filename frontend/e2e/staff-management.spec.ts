@@ -6962,3 +6962,37 @@ test("staff monthly calendar context shows only holidays when leave read permiss
   await expect.poll(() => requests.some(url => url.includes("/api/school/staff-leave/requests"))).toBe(false);
   expect(requests.some(url => url.includes("/api/school/holidays"))).toBe(true);
 });
+
+test("staff experience cannot be marked current while an end date is entered", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 616, school_id: 10, username: "teacher.current-experience",
+    employee_code: "EMP-EXP-02", full_name: "Current Experience Teacher", designation: "Teacher",
+    mobile_number: "9876543218", employment_status: "active", profile_complete: true,
+    status: "active", must_change_password: false, created_at: "2026-04-01T00:00:00.000Z",
+  }];
+  const savedPayloads: Array<Record<string, unknown>> = [];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "users.create", "users.update"], async (collection, route) => {
+    expect(collection).toBe("experience");
+    savedPayloads.push(route.request().postDataJSON() as Record<string, unknown>);
+    await route.fulfill({ status: 201, json: { experience: { id: 1, ...savedPayloads[0] } } });
+  });
+  await page.getByRole("button", { name: /Staff Directory/ }).click();
+  await page.getByRole("button", { name: "View profile for teacher.current-experience" }).click();
+  const dialog = page.getByRole("dialog", { name: "Current Experience Teacher" });
+  await dialog.getByRole("button", { name: "Qualifications & Experience" }).click();
+  await dialog.getByRole("button", { name: "Add experience" }).click();
+  await dialog.locator('input[name="employer_name"]').fill("Current School");
+  await dialog.locator('input[name="record_designation"]').fill("Science Teacher");
+  await chooseDatePickerValue(dialog, "Previous employment start date", "2020-04-01");
+  await chooseDatePickerValue(dialog, "Previous employment end date", "2024-03-31");
+  await dialog.locator('input[name="is_current"]').check();
+  await dialog.getByRole("button", { name: "Save record" }).click();
+  await expect(dialog.getByText("A current role cannot have an end date.")).toBeVisible();
+  expect(savedPayloads).toHaveLength(0);
+  await expect(dialog.locator('input[name="employer_name"]')).toHaveValue("Current School");
+  await dialog.locator('input[name="is_current"]').uncheck();
+  await dialog.getByRole("button", { name: "Save record" }).click();
+  await expect(dialog.getByText("Current School")).toBeVisible();
+  expect(savedPayloads).toHaveLength(1);
+  expect(savedPayloads[0]).toMatchObject({ start_date: "2020-04-01", end_date: "2024-03-31", is_current: false });
+});
