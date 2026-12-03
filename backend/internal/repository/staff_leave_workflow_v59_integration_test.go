@@ -758,7 +758,7 @@ func TestStaffLeaveRequestPaginationPostgresIntegration(t *testing.T) {
 		f.request(t, f.staffPrincipalID, start, start)
 	}
 
-	first, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", 0, "", "", "", 1, 2)
+	first, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", 0, "", "", "", "", 0, 1, 2)
 	if err != nil {
 		t.Fatalf("read first leave request page: %v", err)
 	}
@@ -769,21 +769,21 @@ func TestStaffLeaveRequestPaginationPostgresIntegration(t *testing.T) {
 		t.Fatalf("leave page ordering is not newest-first: %q then %q", first.Items[0].StartDate, first.Items[1].StartDate)
 	}
 
-	second, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "pending", f.staffPrincipalID, "", "", "", 2, 2)
+	second, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "pending", f.staffPrincipalID, "", "", "", "", 0, 2, 2)
 	if err != nil {
 		t.Fatalf("read filtered second leave request page: %v", err)
 	}
 	if second.Total != 5 || len(second.Items) != 2 {
 		t.Fatalf("filtered second page total=%d rows=%d; want total=5 rows=2", second.Total, len(second.Items))
 	}
-	third, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", 0, "", "", "", 3, 2)
+	third, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", 0, "", "", "", "", 0, 3, 2)
 	if err != nil {
 		t.Fatalf("read final leave request page: %v", err)
 	}
 	if third.Total != 5 || len(third.Items) != 1 {
 		t.Fatalf("final page total=%d rows=%d; want total=5 rows=1", third.Total, len(third.Items))
 	}
-	empty, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", 0, "", "", "", 4, 2)
+	empty, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", 0, "", "", "", "", 0, 4, 2)
 	if err != nil {
 		t.Fatalf("read out-of-range leave request page: %v", err)
 	}
@@ -792,7 +792,7 @@ func TestStaffLeaveRequestPaginationPostgresIntegration(t *testing.T) {
 	}
 
 	targetDate := third.Items[0].StartDate
-	byDate, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", f.staffPrincipalID, targetDate, "", "", 1, 10)
+	byDate, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", f.staffPrincipalID, targetDate, "", "", "", 0, 1, 10)
 	if err != nil {
 		t.Fatalf("read leave request single-date filter: %v", err)
 	}
@@ -802,13 +802,29 @@ func TestStaffLeaveRequestPaginationPostgresIntegration(t *testing.T) {
 
 	rangeFrom := base.AddDate(0, 0, 2).Format("2006-01-02")
 	rangeTo := base.AddDate(0, 0, 4).Format("2006-01-02")
-	byRange, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", f.staffPrincipalID, "", rangeFrom, rangeTo, 1, 10)
+	byRange, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", f.staffPrincipalID, "", rangeFrom, rangeTo, "", 0, 1, 10)
 	if err != nil { t.Fatalf("read leave request overlapping date-range filter: %v", err) }
 	if byRange.Total != 2 || len(byRange.Items) != 2 {
 		t.Fatalf("date-range filter total=%d rows=%d; want exactly two overlapping requests", byRange.Total, len(byRange.Items))
 	}
 
-	_, err = f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID+999999, "", 0, "", "", "", 1, 2)
+	bySearch, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", 0, "", "", "", "Leave Applicant", 0, 1, 10)
+	if err != nil { t.Fatalf("read leave request text search: %v", err) }
+	if bySearch.Total != 5 || len(bySearch.Items) != 5 {
+		t.Fatalf("text search total=%d rows=%d; want all five requests for Leave Applicant", bySearch.Total, len(bySearch.Items))
+	}
+	byType, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", 0, "", "", "", "", f.leaveTypeID, 1, 10)
+	if err != nil { t.Fatalf("read leave type filter: %v", err) }
+	if byType.Total != 5 || len(byType.Items) != 5 {
+		t.Fatalf("leave type filter total=%d rows=%d; want all five matching requests", byType.Total, len(byType.Items))
+	}
+	noMatch, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "", 0, "", "", "", "no-such-employee", f.leaveTypeID, 1, 10)
+	if err != nil { t.Fatalf("read combined leave request filters: %v", err) }
+	if noMatch.Total != 0 || len(noMatch.Items) != 0 {
+		t.Fatalf("combined filter total=%d rows=%d; want no matches", noMatch.Total, len(noMatch.Items))
+	}
+
+	_, err = f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID+999999, "", 0, "", "", "", "", 0, 1, 2)
 	if !errors.Is(err, ErrStaffLeaveAccessDenied) {
 		t.Fatalf("cross-school pagination error=%v, want access denied", err)
 	}
