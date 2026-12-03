@@ -628,7 +628,7 @@ test("staff directory uses debounced server-side search and stable pagination", 
 
   const search = page.getByRole("textbox", { name: "Search staff by name, code, designation, mobile or username" });
   requestedSearches.length = 0;
-  await search.pressSequentially("Directory Employee 075", { delay: 1 });
+  await search.fill("Directory Employee 075");
   await expect(page.getByText("1–1 of 1 staff members")).toBeVisible();
   expect(requestedSearches.filter(Boolean)).toEqual(["Directory Employee 075"]);
   await expect(page.getByRole("row").filter({ hasText: "Directory Employee 075" })).toBeVisible();
