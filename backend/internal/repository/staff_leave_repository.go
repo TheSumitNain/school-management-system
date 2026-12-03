@@ -93,7 +93,9 @@ func(r *StaffLeaveRepository) ListHolidayAcademicYears(ctx context.Context, acto
  if r == nil || r.db == nil || actor <= 0 || school <= 0 { return nil, ErrInvalidStaffLeave }
  if err := authorizeGuardian(ctx, r.db, actor, school, "staff.holidays.read"); err != nil {
   if !errors.Is(err, ErrGuardianAccessDenied) { return nil, err }
-  if manageErr := authorizeGuardian(ctx, r.db, actor, school, "staff.holidays.manage"); manageErr != nil { return nil, ErrStaffLeaveAccessDenied }
+  if manageErr := authorizeGuardian(ctx, r.db, actor, school, "staff.holidays.manage"); manageErr != nil {
+   if leaveErr := authorizeGuardian(ctx, r.db, actor, school, "staff.leave.read"); leaveErr != nil { return nil, ErrStaffLeaveAccessDenied }
+  }
  }
  rows, err := r.db.Query(ctx, `SELECT id, name, starts_on::text, ends_on::text, status, is_current
  FROM academic_years WHERE school_id=$1 ORDER BY starts_on DESC, id DESC`, school)
