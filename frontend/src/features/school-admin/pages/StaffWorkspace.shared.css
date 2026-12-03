@@ -178,3 +178,16 @@
 .staff-management-page .staff-data-value.is-danger{color:var(--color-danger)}
 .staff-management-page .staff-data-value.is-warning{color:var(--color-warning)}
 .staff-management-page .staff-data-value.is-info{color:var(--color-info)}
+
+/* Staff directory and report KPI cards use the same data-first metric contract. */
+.staff-management-page .staff-reports-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0 16px}
+.staff-management-page .staff-reports-summary>article{display:grid;align-content:start;gap:7px;min-width:0;min-height:76px;padding:12px 13px;border:1px solid var(--color-border);border-left:3px solid var(--color-border-strong,var(--color-border));border-radius:10px;background:var(--color-surface-raised)}
+.staff-management-page .staff-reports-summary>article>span{color:var(--color-text-muted);font-size:11px;font-weight:650;line-height:1.35}
+.staff-management-page .staff-reports-summary>article>strong{color:var(--color-text);font-size:23px;font-weight:750;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+.staff-management-page .staff-reports-summary>article[data-tone="info"]{border-color:color-mix(in srgb,var(--color-info) 42%,var(--color-border));border-left-color:var(--color-info);background:color-mix(in srgb,var(--color-info) 7%,var(--color-surface))}
+.staff-management-page .staff-reports-summary>article[data-tone="info"]>strong{color:var(--color-info)}
+.staff-management-page .staff-reports-summary>article[data-tone="success"]{border-color:color-mix(in srgb,var(--color-success) 45%,var(--color-border));border-left-color:var(--color-success);background:color-mix(in srgb,var(--color-success) 7%,var(--color-surface))}
+.staff-management-page .staff-reports-summary>article[data-tone="success"]>strong{color:var(--color-success)}
+.staff-management-page .staff-reports-summary>article[data-tone="warning"]{border-color:color-mix(in srgb,var(--color-warning) 45%,var(--color-border));border-left-color:var(--color-warning);background:color-mix(in srgb,var(--color-warning) 8%,var(--color-surface))}
+.staff-management-page .staff-reports-summary>article[data-tone="warning"]>strong{color:var(--color-warning)}
+.staff-management-page .staff-reports-summary>article[data-tone="neutral"]{border-left-color:var(--color-border-strong,var(--color-border))}
