@@ -1103,6 +1103,9 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await expect(employmentEdit.locator("svg")).toHaveCount(1);
   await expect(dialog.locator(".staff-profile-section h3")).toHaveCSS("font-size", "14px");
   await expect(employmentEdit).toHaveCSS("font-size", "12px");
+  await expect(employmentEdit).toHaveClass(/staff-profile-employment-edit-button/);
+  await expect(employmentEdit).toHaveCSS("white-space", "nowrap");
+  expect(await employmentEdit.evaluate(element => element.getBoundingClientRect().width)).toBe(180);
   expect(await employmentEdit.evaluate(element => element.getBoundingClientRect().width)).toBe(overviewEditWidth);
   const editMetrics = await Promise.all([overviewEdit, personalEdit, employmentEdit].map(button => button.evaluate(element => {
     const style = getComputedStyle(element);
