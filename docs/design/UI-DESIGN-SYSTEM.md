@@ -169,3 +169,7 @@ For every page, record and evaluate:
 - Do not fetch every staff row into the browser to calculate summary counts. Use a school-scoped, permission-checked SQL aggregate/API response and keep the staff register independently paginated (maximum 50 rows per page).
 - Keep search/filter scope explicit: school-wide KPI totals remain school-wide unless the UI clearly labels a filtered summary. Page-local counts must be labelled as current-page counts and must never be presented as whole-school totals.
 - The summary should account for Present, Absent, Half day, Leave, Legacy Late (when present), and Not marked. Holiday/non-working days must follow the actual school calendar rules; do not infer holiday counts from missing attendance rows.
+
+
+### History and activity information hierarchy
+Staff History & Activity is not a plain text log. Each event uses a consistent hierarchy: event/action title (14px semibold), actor context (12px muted with a small uppercase descriptor), outcome chip (11px bold with semantic success/danger colour, border and subtle tint), and timestamp (11px muted tabular numerals). Successful events must be visibly successful; failed events must use danger semantics, never the generic inactive/neutral treatment. Metadata aligns consistently on desktop and stacks cleanly on narrow screens. This pattern is mandatory for audit/activity timelines across modules.
