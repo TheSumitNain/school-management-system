@@ -1031,19 +1031,17 @@ test("staff leave request pagination remains stable and resets when filters redu
     decided_by_username: null, decided_at: null, created_at: "2026-12-01T10:00:00.000Z",
   }));
   const requestedPages: Array<{ page: number; status: string }> = [];
-  await page.route("**/api/school/staff-leave/requests?*", async route => {
-    const url = new URL(route.request().url());
-    const pageNumber = Number(url.searchParams.get("page") ?? 1);
-    const pageSize = Number(url.searchParams.get("page_size") ?? 50);
-    const status = url.searchParams.get("status") ?? "";
-    requestedPages.push({ page: pageNumber, status });
-    const filtered = requests.filter(item => !status || item.status === status);
-    await route.fulfill({ json: {
-      data: filtered.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
-      pagination: { page: pageNumber, page_size: pageSize, total: filtered.length },
-    } });
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests")) {
+      requestedPages.push({
+        page: Number(url.searchParams.get("page") ?? 1),
+        status: url.searchParams.get("status") ?? "",
+      });
+    }
   });
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"]);
+  // Use the shared API fixture so its catch-all route returns this 101-row dataset.
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"], undefined, requests);
 
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
