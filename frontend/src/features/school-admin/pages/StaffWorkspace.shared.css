@@ -169,3 +169,12 @@
 .staff-management-page .staff-attendance-totals .staff-data-metric.is-danger{color:var(--color-danger);border-color:color-mix(in srgb,var(--color-danger) 40%,var(--color-border));background:color-mix(in srgb,var(--color-danger) 8%,var(--color-surface))}
 .staff-management-page .staff-attendance-totals .staff-data-metric.is-warning{color:var(--color-warning);border-color:color-mix(in srgb,var(--color-warning) 40%,var(--color-border));background:color-mix(in srgb,var(--color-warning) 8%,var(--color-surface))}
 .staff-management-page .staff-attendance-totals .staff-data-metric.is-info{color:var(--color-info);border-color:color-mix(in srgb,var(--color-info) 40%,var(--color-border));background:color-mix(in srgb,var(--color-info) 8%,var(--color-surface))}
+
+.staff-management-page .staff-operational-report-status.pending{border-color:var(--color-warning);background:color-mix(in srgb,var(--color-warning) 10%,var(--color-surface));color:var(--color-warning)}
+.staff-management-page .staff-operational-report-status.active{border-color:var(--color-success);background:color-mix(in srgb,var(--color-success) 9%,var(--color-surface));color:var(--color-success)}
+.staff-management-page .staff-operational-report-status.inactive{border-color:var(--color-border);background:var(--color-surface-muted);color:var(--color-text-muted)}
+.staff-management-page .staff-data-value{font-variant-numeric:tabular-nums;font-weight:700}
+.staff-management-page .staff-data-value.is-success{color:var(--color-success)}
+.staff-management-page .staff-data-value.is-danger{color:var(--color-danger)}
+.staff-management-page .staff-data-value.is-warning{color:var(--color-warning)}
+.staff-management-page .staff-data-value.is-info{color:var(--color-info)}
