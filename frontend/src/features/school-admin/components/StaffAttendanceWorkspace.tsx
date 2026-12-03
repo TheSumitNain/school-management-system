@@ -378,7 +378,6 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     setSelectedLeaveTypeCode(item.leave_type_code ?? draft.leaveTypeCode ?? "");
     setLeaveDuration(item.leave_duration_type ?? draft.leaveDurationType ?? "full_day");
     setLeaveHalfDaySession(item.half_day_session ?? draft.leaveHalfDaySession ?? "first_half");
-    setShowAllLeaveTypes(false);
   };
   const saveLeaveDialog = () => {
     if (!leaveTarget || !canSaveLeave || !selectedLeaveTypeCode) return;
