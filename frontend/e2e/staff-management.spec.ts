@@ -1072,7 +1072,7 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
     joining_date: "2026-04-01", employment_status: "active", profile_complete: true,
     status: "active", must_change_password: false, created_at: "2026-04-01T00:00:00.000Z",
   }];
-  await signInAndOpenStaff(page, rows);
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "users.create", "users.update", "teacher_assignments.read"]);
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await page.getByRole("button", { name: "View profile for teacher.profile" }).click();
   const dialog = page.getByRole("dialog", { name: "Profile Teacher" });
