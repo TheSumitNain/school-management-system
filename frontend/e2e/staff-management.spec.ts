@@ -5164,6 +5164,9 @@ test("staff reports show school-scoped employment readiness and export approved 
   await expect(page.locator(".staff-reports-summary article").filter({ has: page.getByText("Inactive employment", { exact: true }) }).locator("strong")).toHaveText("1");
   await expect(page.locator(".staff-reports-summary article").filter({ has: page.getByText("Profile incomplete", { exact: true }) }).locator("strong")).toHaveText("2");
   await expect(page.locator(".staff-reports-summary article").filter({ has: page.getByText("Login disabled", { exact: true }) }).locator("strong")).toHaveText("2");
+   await expect(page.locator(".staff-reports-summary article").filter({ has: page.getByText("Total staff", { exact: true }) })).toHaveAttribute("data-tone", "info");
+   await expect(page.locator(".staff-reports-summary article").filter({ has: page.getByText("Active employment", { exact: true }) })).toHaveAttribute("data-tone", "success");
+   await expect(page.locator(".staff-reports-summary article").filter({ has: page.getByText("Profile incomplete", { exact: true }) })).toHaveAttribute("data-tone", "warning");
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export staff report" }).click();
   const download = await downloadPromise;
