@@ -177,3 +177,14 @@ Staff History & Activity is not a plain text log. Each event uses a consistent h
 
 ### Shared action controls and icon consistency
 Actions that represent the same operation must use the same shared component and presentation across all Staff workspaces. Refresh actions use the shared `StaffRefreshButton`: a 15px refresh icon, 8px icon-label gap, 36px minimum height, 13px semibold label, accessible name, disabled state while fetching, and a spinning icon plus “Refreshing…” label while loading (respecting reduced-motion preferences). Do not create text-only Refresh buttons or page-specific refresh icon variants. Apply the same consolidation principle to Add, Edit, Delete, Save, Cancel, Export, Copy and View actions as those controls are standardized. Shared behaviour is more important than merely matching CSS.
+
+
+### Staff data visual hierarchy — mandatory across every tab
+- Data meaning must be visible on first scan across Overview, Directory, Academic Assignments, Attendance, Leave & Holidays, Substitutions, Workload, Reports, ID Cards and History & Activity. This is not a badge-only rule.
+- Summary/KPI cards use a clear label → prominent tabular number → optional supporting context hierarchy. Give each card a restrained semantic border/accent and subtle semantic surface tint when the metric has a defined meaning; use neutral treatment for context-only data.
+- Attendance: Present = success, Absent = danger, Late/unmarked = warning, Leave/Half-day = info. Use the same semantic treatment in daily totals, monthly totals/legend, report metrics and row values.
+- Leave: Approved = success, Pending = warning, Rejected = danger, Cancelled = neutral. Holiday active = success, inactive = neutral, category/context = info.
+- Verification: Verified = success, Pending = warning, Rejected = danger. Employment active/login enabled = success; inactive/disabled = neutral or danger only where it represents a real access risk.
+- Workload and assignment counts are informational; only highlight a genuinely high/attention metric as warning. Do not colour every number arbitrarily or use the accent palette as a substitute for semantic meaning.
+- Tables remain readable and information-dense, but status columns and meaningful numeric columns carry semantic cues. Do not colour every cell or entire row without a domain reason. Colour supplements visible text and accessible labels.
+- All metric cards and status visuals must be checked in Light and Dark modes and against the industry benchmark before a page is declared complete.
