@@ -178,7 +178,7 @@ func TestStaffReportsUsePoolBackedReadOnlySnapshotPostgresIntegration(t *testing
 	}); err != nil {
 		t.Fatalf("create leave request for pool-backed pagination: %v", err)
 	}
-	leavePage, err := leaveRepo.ListRequestsPage(ctx, actorID, schoolID, "", 0, "", "", "", 1, 50)
+	leavePage, err := leaveRepo.ListRequestsPage(ctx, actorID, schoolID, "", 0, "", "", "", "", 0, 1, 50)
 	if err != nil {
 		t.Fatalf("list pool-backed staff leave page snapshot: %v", err)
 	}
