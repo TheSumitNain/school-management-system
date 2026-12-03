@@ -167,6 +167,63 @@ func (s *captureStaffLeaveListService) ListRequests(_ context.Context, actorID, 
 	return []repository.StaffLeaveRequest{}, nil
 }
 
+type captureStaffLeavePageService struct {
+	StaffLeaveManagementService
+	called bool
+	status string
+	staffID int64
+	onDate, fromDate, toDate, search string
+	leaveTypeID int64
+	page, pageSize int
+}
+func (s *captureStaffLeavePageService) ListRequestsPage(_ context.Context, _, _ int64, status string, staffID int64, onDate, fromDate, toDate, search string, leaveTypeID int64, page, pageSize int) (repository.StaffLeaveRequestPage, error) {
+	s.called = true
+	s.status, s.staffID = status, staffID
+	s.onDate, s.fromDate, s.toDate, s.search = onDate, fromDate, toDate, search
+	s.leaveTypeID, s.page, s.pageSize = leaveTypeID, page, pageSize
+	return repository.StaffLeaveRequestPage{Items: []repository.StaffLeaveRequest{}}, nil
+}
+
+func TestStaffLeaveListRequestsPassesSearchAndLeaveTypeFiltersToPageService(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	service := &captureStaffLeavePageService{}
+	handler := NewStaffLeaveHandler(service)
+	router := gin.New()
+	router.GET("/staff/requests", func(c *gin.Context) {
+		c.Set(middleware.ContextPrincipalIDKey, int64(100))
+		c.Set(middleware.ContextSchoolIDKey, int64(10))
+		c.Next()
+	}, handler.ListRequests)
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/staff/requests?search=%20Leave%20Teacher%20&leave_type_id=%202%20&page=2&page_size=25", nil)
+	router.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK { t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String()) }
+	if !service.called { t.Fatal("paginated leave service was not called") }
+	if service.search != "Leave Teacher" || service.leaveTypeID != 2 || service.page != 2 || service.pageSize != 25 {
+		t.Fatalf("unexpected forwarded search/type/page filters: search=%q type=%d page=%d size=%d", service.search, service.leaveTypeID, service.page, service.pageSize)
+	}
+}
+
+func TestStaffLeaveListRequestsRejectsInvalidSearchAndLeaveTypeFilters(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	service := &captureStaffLeavePageService{}
+	handler := NewStaffLeaveHandler(service)
+	router := gin.New()
+	router.GET("/staff/requests", func(c *gin.Context) {
+		c.Set(middleware.ContextPrincipalIDKey, int64(100))
+		c.Set(middleware.ContextSchoolIDKey, int64(10))
+		c.Next()
+	}, handler.ListRequests)
+
+	for _, path := range []string{"/staff/requests?leave_type_id=0", "/staff/requests?leave_type_id=abc", "/staff/requests?search="+strings.Repeat("x", 101)} {
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		if recorder.Code != http.StatusBadRequest { t.Fatalf("path=%s status=%d body=%s", path, recorder.Code, recorder.Body.String()) }
+	}
+	if service.called { t.Fatal("paginated leave service must not run for invalid filters") }
+}
+
 func TestStaffLeaveListRequestsPassesTrimmedFiltersToService(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	service := &captureStaffLeaveListService{}
