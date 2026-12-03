@@ -48,8 +48,8 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
     return (angle * 60 + 360) % 360;
   };
   const channelDifference = (actual: string, expected: string) => {
-    const actualChannels = actual.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
-    const expectedChannels = expected.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
+    const actualChannels = actual.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+    const expectedChannels = expected.match(/[\d.]+/g)?.slice(0, 3).map(Number);
     if (!actualChannels || !expectedChannels || actualChannels.length !== 3 || expectedChannels.length !== 3) return Number.POSITIVE_INFINITY;
     return Math.max(...actualChannels.map((channel, index) => Math.abs(channel - expectedChannels[index])));
   };
