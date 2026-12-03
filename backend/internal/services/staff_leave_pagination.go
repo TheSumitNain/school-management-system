@@ -8,12 +8,12 @@ import (
 )
 
 type staffLeavePaginatedRepository interface {
-	ListRequestsPage(context.Context, int64, int64, string, int64, string, string, string, int, int) (repository.StaffLeaveRequestPage, error)
+	ListRequestsPage(context.Context, int64, int64, string, int64, string, string, string, string, int64, int, int) (repository.StaffLeaveRequestPage, error)
 }
 
-func (s *StaffLeaveService) ListRequestsPage(ctx context.Context, actor, school int64, status string, staffID int64, onDate, fromDate, toDate string, page, pageSize int) (repository.StaffLeaveRequestPage, error) {
+func (s *StaffLeaveService) ListRequestsPage(ctx context.Context, actor, school int64, status string, staffID int64, onDate, fromDate, toDate, search string, leaveTypeID int64, page, pageSize int) (repository.StaffLeaveRequestPage, error) {
 	empty := repository.StaffLeaveRequestPage{Items: []repository.StaffLeaveRequest{}}
-	if s == nil || s.repo == nil || actor <= 0 || school <= 0 || staffID < 0 || page < 1 || pageSize < 1 || pageSize > 100 || page-1 > int(^uint(0)>>1)/pageSize {
+	if s == nil || s.repo == nil || actor <= 0 || school <= 0 || staffID < 0 || leaveTypeID < 0 || len([]rune(search)) > 100 || page < 1 || pageSize < 1 || pageSize > 100 || page-1 > int(^uint(0)>>1)/pageSize {
 		return empty, ErrInvalidStaffLeave
 	}
 	switch status { case "", "pending", "approved", "rejected", "cancelled": default: return empty, ErrInvalidStaffLeave }
@@ -26,5 +26,5 @@ func (s *StaffLeaveService) ListRequestsPage(ctx context.Context, actor, school 
 	}
 	repo, ok := s.repo.(staffLeavePaginatedRepository)
 	if !ok { return empty, ErrInvalidStaffLeave }
-	return repo.ListRequestsPage(ctx, actor, school, status, staffID, onDate, fromDate, toDate, page, pageSize)
+	return repo.ListRequestsPage(ctx, actor, school, status, staffID, onDate, fromDate, toDate, search, leaveTypeID, page, pageSize)
 }
