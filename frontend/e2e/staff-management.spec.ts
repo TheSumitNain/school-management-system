@@ -904,7 +904,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await page.getByLabel("Leave end date").click();
   await page.getByRole("dialog", { name: "Choose leave end date" }).getByRole("button", { name: todayLabel }).click();
   await page.getByLabel("Reason").fill("Audit history create and cancel");
-  await page.getByRole("button", { name: "Submit leave request" }).click();
+  await page.getByRole("button", { name: "Submit for approval" }).click();
   const createdRequest = page.locator("article").filter({ hasText: "Audit history create and cancel" });
   await expect(createdRequest).toBeVisible();
 
@@ -3940,7 +3940,7 @@ test("leave-read-only permission opens applications without staff directory or m
   await expect(page.getByRole("heading", { name: "Leave & Holidays" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Applications" })).toBeVisible();
   await expect(page.getByText("Leave Teacher")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "New leave request" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "New request on behalf of staff" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Staff Directory/ })).toHaveCount(0);
@@ -4729,7 +4729,7 @@ test("staff leave request field errors clear as each required field is corrected
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
-  await page.getByRole("button", { name: "Submit leave request" }).click();
+  await page.getByRole("button", { name: "Submit for approval" }).click();
   await expect(page.getByText("Select one employee.")).toBeVisible();
   await expect(page.getByText("Select a leave type.")).toBeVisible();
   await expect(page.getByText("Select a start date.")).toBeVisible();
@@ -4764,7 +4764,7 @@ test("staff leave request field errors clear as each required field is corrected
 
   await page.getByLabel("Leave start date").click();
   await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave start date" }), dayAfterTomorrow);
-  await page.getByRole("button", { name: "Submit leave request" }).click();
+  await page.getByRole("button", { name: "Submit for approval" }).click();
   await expect(page.getByText("End date must be on or after the start date.")).toBeVisible();
   await expect(page.getByLabel("Leave end date")).toHaveAttribute("aria-describedby", "leave-end-date-error");
 
@@ -4774,7 +4774,7 @@ test("staff leave request field errors clear as each required field is corrected
 
   await page.getByLabel("Leave duration").click();
   await page.getByRole("option", { name: "Half day" }).click();
-  await page.getByRole("button", { name: "Submit leave request" }).click();
+  await page.getByRole("button", { name: "Submit for approval" }).click();
   await expect(page.getByText("Half-day leave must cover one date only.")).toBeVisible();
   await expect(page.getByLabel("Leave duration")).toHaveAttribute("aria-describedby", "leave-duration-error");
 
@@ -4824,7 +4824,7 @@ test("staff leave request submits a valid half-day application with its selected
   await expect(halfDaySession).toContainText("Second half");
   await page.getByLabel("Reason").fill("Medical appointment");
 
-  await page.getByRole("button", { name: "Submit leave request" }).click();
+  await page.getByRole("button", { name: "Submit for approval" }).click();
   const submittedApplication = page.locator("article").filter({ hasText: "Medical appointment" });
   await expect(submittedApplication).toBeVisible();
   await expect(submittedApplication).toContainText("pending");
@@ -4873,7 +4873,7 @@ test("staff leave request suppresses duplicate submissions while the create requ
   await page.getByLabel("Reason").fill("Duplicate guard check");
 
   const form = page.locator("form.staff-leave-form").first();
-  await form.getByRole("button", { name: "Submit leave request" }).click();
+  await form.getByRole("button", { name: "Submit for approval" }).click();
   await expect.poll(() => attempts).toBe(1);
   await form.evaluate(element => (element as HTMLFormElement).requestSubmit());
   expect(attempts).toBe(1);
@@ -6129,7 +6129,7 @@ test("holiday-only leave access does not expose write-only leave request data or
   await expect(page.getByRole("button", { name: "Leave requests", exact: true })).toHaveCount(0);
   await expect(leaveWorkspace.getByRole("heading", { name: /School holiday calendar/ })).toBeVisible();
   await expect(leaveWorkspace.getByRole("heading", { name: "Applications" })).toHaveCount(0);
-  await expect(leaveWorkspace.getByRole("heading", { name: "New leave request" })).toHaveCount(0);
+  await expect(leaveWorkspace.getByRole("heading", { name: "New request on behalf of staff" })).toHaveCount(0);
   expect(leaveRequestCalls).toHaveLength(0);
 });
 
@@ -6219,7 +6219,7 @@ test("leave request managers without staff-directory access get a clear employee
   await expect(workspace.getByRole("heading", { name: "Leave & Holidays" })).toBeVisible();
   await expect(workspace.getByRole("heading", { name: "Applications" })).toBeVisible();
   await expect(workspace.getByRole("status").filter({ hasText: "Creating a leave request on behalf of an employee also requires Staff Directory read access" })).toBeVisible();
-  await expect(workspace.getByRole("heading", { name: "New leave request" })).toHaveCount(0);
+  await expect(workspace.getByRole("heading", { name: "New request on behalf of staff" })).toHaveCount(0);
   expect(staffListRequests).toEqual([]);
 });
 
@@ -6235,7 +6235,7 @@ test("leave request employee selector includes only active staff with explicitly
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
   const workspace = page.locator(".staff-leave-workspace");
-  await expect(workspace.getByRole("heading", { name: "New leave request" })).toBeVisible();
+  await expect(workspace.getByRole("heading", { name: "New request on behalf of staff" })).toBeVisible();
   const employeeSelect = workspace.getByRole("button", { name: "Staff member" });
   await employeeSelect.click();
   const employeeOptions = page.locator(".app-select-popup").getByRole("listbox", { name: "Staff member" }).getByRole("option");
@@ -6258,7 +6258,7 @@ test("leave request managers see an empty-state gate when no eligible staff exis
 
   const workspace = page.locator(".staff-leave-workspace");
   await expect(workspace.getByRole("status").filter({ hasText: "No eligible active staff members are available for a new leave request" })).toBeVisible();
-  await expect(workspace.getByRole("heading", { name: "New leave request" })).toHaveCount(0);
+  await expect(workspace.getByRole("heading", { name: "New request on behalf of staff" })).toHaveCount(0);
 });
 
 test("staff daily attendance search and status filters apply across the full roster before pagination", async ({ page }) => {
