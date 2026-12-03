@@ -1036,13 +1036,11 @@ test("staff leave request search is debounced and resets pagination; type and Ac
     created_at: "2026-12-01T10:00:00.000Z",
   }));
   const searchTerms: string[] = [];
-  const filteredURLs: URL[] = [];
   page.on("request", request => {
     const url = new URL(request.url());
     if (request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests")) {
       const term = url.searchParams.get("search") ?? "";
       if (term) searchTerms.push(term);
-      if (url.searchParams.has("leave_type_id") || url.searchParams.has("from_date")) filteredURLs.push(url);
     }
   });
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"], undefined, requests);
@@ -1087,6 +1085,10 @@ test("staff leave request search is debounced and resets pagination; type and Ac
   const yearURL = new URL((await yearRequest).url());
   expect(yearURL.searchParams.get("from_date")).toBe("2026-01-01");
   expect(yearURL.searchParams.get("to_date")).toBe("2027-12-31");
+
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByRole("searchbox", { name: "Search leave requests" })).toHaveValue("");
+  await expect(page.getByText("Showing 1–50 of 51")).toBeVisible();
 });
 
 test("staff leave request pagination remains stable and resets when filters reduce the result set", async ({ page }) => {
