@@ -693,9 +693,12 @@ input[type="radio"] {
 }
 
 
-/* Text-entry controls share the same theme-aware input surface in every module. */
-:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-       select,
-       textarea) {
-  background-color: var(--color-input-bg, var(--color-surface));
+/* Final theme-layer authority: page and modal layout CSS may size controls,
+   but must never assign a different surface to a text-entry control. */
+:root :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea
+) {
+  background-color: var(--color-input-bg);
 }
