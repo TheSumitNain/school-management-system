@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, CheckCircle2, Clock3, Download, Plus, RefreshCw, UserRound, XCircle } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock3, Download, Plus, UserRound, XCircle } from "lucide-react";
+import { StaffRefreshButton } from "./StaffRefreshButton";
 import { ApiError } from "../../../lib/api";
 import { notifyToast } from "../../../shared/notifications";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
@@ -241,7 +242,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
     </div>}
 
     {canRead&&<section className="staff-substitution-panel">
-      <div className="staff-substitution-list-heading"><h3><CalendarDays size={16}/> Dated coverage records</h3><div className="staff-substitution-filter-actions"><button type="button" className="staff-substitution-refresh" onClick={()=>void substitutionsQuery.refetch()} disabled={substitutionsQuery.isFetching||isExporting}><RefreshCw size={14}/> Refresh</button><button type="button" className="staff-substitution-refresh" onClick={()=>void exportAllSubstitutions()} disabled={!validRange||substitutionsQuery.isLoading||substitutionsQuery.isFetching||isExporting||!substitutionsQuery.data?.pagination?.total}><Download size={14}/>{isExporting?"Exporting…":"Export all CSV"}</button></div></div>
+      <div className="staff-substitution-list-heading"><h3><CalendarDays size={16}/> Dated coverage records</h3><div className="staff-substitution-filter-actions"><StaffRefreshButton className="staff-substitution-refresh" onClick={()=>void substitutionsQuery.refetch()} disabled={isExporting} loading={substitutionsQuery.isFetching}/><button type="button" className="staff-substitution-refresh" onClick={()=>void exportAllSubstitutions()} disabled={!validRange||substitutionsQuery.isLoading||substitutionsQuery.isFetching||isExporting||!substitutionsQuery.data?.pagination?.total}><Download size={14}/>{isExporting?"Exporting…":"Export all CSV"}</button></div></div>
       <div className="staff-substitution-filters">
         <label><FieldLabel label="From date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Substitution list from date" placeholder="From date"/></label>
         <label><FieldLabel label="To date" status="none"/><DatePicker value={toDate} onChange={value=>{setToDate(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Substitution list to date" placeholder="To date"/></label>
