@@ -4517,6 +4517,13 @@ test("school holiday creation suppresses duplicate form submissions while saving
   await page.getByRole("option", { name: "School Closure / Special Holiday" }).click();
   await dialog.getByLabel(/Holiday name/).fill("One-time School Event");
   const form = dialog.locator("form.staff-leave-modal-form");
+  const description = form.locator("textarea");
+  const holidayName = form.getByLabel(/Holiday name/);
+  await expect(description).toBeVisible();
+  expect(await description.evaluate(element => getComputedStyle(element).backgroundColor))
+    .toBe(await holidayName.evaluate(element => getComputedStyle(element).backgroundColor));
+  const modalBody = dialog.locator(".app-modal-content");
+  expect(await modalBody.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
   await form.getByRole("button", { name: "Save holiday" }).click();
   await expect.poll(() => attempts).toBe(1);
   await form.evaluate(element => (element as HTMLFormElement).requestSubmit());
