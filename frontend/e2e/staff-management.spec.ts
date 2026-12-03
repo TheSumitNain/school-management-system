@@ -4575,7 +4575,7 @@ test("school holiday creation suppresses duplicate form submissions while saving
       { id: 2026, name: "2026-2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
     ] } });
   });
-  await page.route(url => new URL(url).pathname === "/api/school/holidays", async route => {
+  await page.route(url => url.pathname === "/api/school/holidays", async route => {
     if (route.request().method() === "GET") {
       const date = schoolDateOffset(2).toISOString().slice(0, 10);
       await route.fulfill({ json: { data: [
