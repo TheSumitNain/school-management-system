@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentTimetableYear, getTimetableEntries, getTimetablePeriods, type TimetableEntry, type TimetablePeriod } from "../api";
 import type { StaffRecord } from "../api";
 import { StaffRefreshButton } from "./StaffRefreshButton";
-import { BookOpen, CalendarDays, Clock3, Layers3, Users } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 
 type Props = { staff: StaffRecord };
 
@@ -75,11 +75,11 @@ export function StaffWorkloadPanel({ staff }: Props) {
         : error ? <div className="staff-record-error" role="alert"><span>{error}</span><button type="button" onClick={() => void load()}>Retry</button></div>
         : <>
           <div className="staff-workload-summary">
-            <article data-tone="info"><span><Clock3 size={13} aria-hidden="true"/>Scheduled periods</span><strong>{entries.length}</strong></article>
-            <article data-tone="info"><span><CalendarDays size={13} aria-hidden="true"/>Teaching days</span><strong>{teachingDays}</strong></article>
-            <article data-tone="info"><span><Users size={13} aria-hidden="true"/>Sections</span><strong>{sections}</strong></article>
-            <article data-tone="info"><span><BookOpen size={13} aria-hidden="true"/>Subjects</span><strong>{subjects}</strong></article>
-            <article data-tone={busiestDay.periods ? "warning" : "neutral"}><span><Layers3 size={13} aria-hidden="true"/>Busiest day</span><strong className="staff-workload-summary-text">{busiestDay.periods ? busiestDay.day : "—"}</strong><small>{busiestDay.periods ? `${busiestDay.periods} scheduled periods` : "No scheduled classes"}</small></article>
+            <article data-tone="info"><span>Scheduled periods</span><strong>{entries.length}</strong></article>
+            <article data-tone="info"><span>Teaching days</span><strong>{teachingDays}</strong></article>
+            <article data-tone="info"><span>Sections</span><strong>{sections}</strong></article>
+            <article data-tone="info"><span>Subjects</span><strong>{subjects}</strong></article>
+            <article data-tone={busiestDay.periods ? "warning" : "neutral"}><span>Busiest day</span><strong className="staff-workload-summary-text">{busiestDay.periods ? busiestDay.day : "—"}</strong><small>{busiestDay.periods ? `${busiestDay.periods} scheduled periods` : "No scheduled classes"}</small></article>
           </div>
           <div className="staff-workload-report">
             <div><h4>Weekly workload report</h4><p>Scheduled teaching periods grouped by weekday. Counts use timetable entries only.</p></div>
