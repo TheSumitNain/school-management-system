@@ -421,3 +421,45 @@
     grid-template-columns:repeat(5,minmax(108px,1fr));overflow-x:auto;padding-bottom:4px;
   }
 }
+
+
+/* Restore the established Staff profile card rhythm; avoid shrinking portal content. */
+.app-modal-content .staff-profile-section,
+.app-modal-content .staff-role-panel,
+.app-modal-content .staff-override-panel,
+.app-modal-content .assignment-panel{
+  padding:14px;border-radius:12px;background:var(--color-surface);
+}
+.app-modal-content .staff-profile-section{gap:12px}
+.app-modal-content .staff-profile-section dl{gap:9px}
+.app-modal-content .staff-profile-section dl>div{
+  gap:5px;padding:10px 11px;border-radius:8px;
+}
+.app-modal-content .staff-profile-overview>div{
+  gap:5px;padding:11px 12px;border-radius:9px;
+}
+.app-modal-content .staff-profile-overview>div>span,
+.app-modal-content .staff-profile-section dt{font-size:10px;line-height:1.4}
+.app-modal-content .staff-profile-overview>div>strong,
+.app-modal-content .staff-profile-section dd{font-size:13px;line-height:1.4}
+.app-modal-content .staff-profile-tabs button{
+  min-height:36px;padding:8px 11px;font-size:12px;font-weight:650;
+}
+
+/* Edit actions use the application's shared primary-button appearance and size. */
+.app-modal-content .staff-profile-overview>.staff-profile-edit-button{
+  grid-column:1 / -1;justify-self:start;align-self:start;
+  width:max-content;max-width:100%;margin-top:4px;
+}
+
+/* Workload cards keep a single desktop row and give the live values proper emphasis. */
+.app-modal-content .staff-workload-summary{
+  grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;
+}
+.app-modal-content .staff-workload-summary>article{
+  min-height:78px;padding:10px 11px;gap:7px;justify-content:space-between;
+}
+.app-modal-content .staff-workload-summary>article>span{font-size:12px;line-height:1.35}
+.app-modal-content .staff-workload-summary>article>span svg{width:15px;height:15px;flex-basis:15px}
+.app-modal-content .staff-workload-summary>article>strong{font-size:20px;line-height:1.15}
+.app-modal-content .staff-workload-summary>article>small{font-size:10px;line-height:1.35}
