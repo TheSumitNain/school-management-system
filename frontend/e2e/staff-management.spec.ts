@@ -37,7 +37,7 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
     return { border: getComputedStyle(element).borderTopColor, text: getComputedStyle(element).color, expected };
   }, token);
   const hue = (value: string) => {
-    const channels = value.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
+    const channels = value.match(/[\d.]+/g)?.slice(0, 3).map(Number);
     if (!channels || channels.length !== 3) return Number.NaN;
     const [r, g, b] = channels.map(channel => channel / 255);
     const max = Math.max(r, g, b);
