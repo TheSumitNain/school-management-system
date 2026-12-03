@@ -249,3 +249,12 @@
 @media(max-width:560px){.app-modal-content .staff-profile-overview,.app-modal-content .staff-profile-section dl{grid-template-columns:minmax(0,1fr)}.app-modal-content .staff-profile-tabs button{padding:6px 8px}}
 
 .app-modal-content .staff-record-status.verified{border-color:color-mix(in srgb,var(--color-success) 42%,var(--color-border));background:color-mix(in srgb,var(--color-success) 11%,var(--color-surface));color:var(--color-success)}
+
+/* Staff profile actions should size to their labels, not stretch across cards or modal rows. */
+.app-modal-content .staff-record-group-heading .staff-secondary-button{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:max-content;max-width:100%;min-width:0;min-height:26px;padding:4px 7px;font-size:10px;line-height:1.2;white-space:nowrap}
+.app-modal-content .staff-record-card .staff-text-button{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:max-content;max-width:100%;min-width:0;min-height:27px;padding:4px 8px;font-size:10px;line-height:1.2;white-space:nowrap}
+.app-modal-content .staff-record-form-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.app-modal-content .staff-record-form-actions button,.app-modal-content .staff-record-rejection-form button{flex:0 0 auto;width:max-content;max-width:100%;min-width:0;min-height:30px;padding:6px 9px;font-size:10px;line-height:1.2}
+.app-modal-content .staff-record-verification-actions{display:flex;align-items:center;gap:5px}
+.app-modal-content .staff-record-verification-actions button{width:max-content;min-width:0;padding:3px 6px;font-size:10px}
+@media(max-width:600px){.app-modal-content .staff-record-form-actions button,.app-modal-content .staff-record-rejection-form button{flex:0 0 auto}}
