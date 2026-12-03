@@ -808,6 +808,9 @@ test("staff leave decisions refresh the employee audit history when the profile 
   const profile = page.getByRole("dialog", { name: "Leave Teacher" });
   await profile.getByRole("button", { name: "History & Activity" }).click();
   await expect(profile.getByText("No audited activity is recorded for this employee yet.")).toBeVisible();
+  const historyRefresh = profile.getByRole("button", { name: "Refresh" });
+  await expect(historyRefresh.locator("svg")).toBeVisible();
+  await expect(historyRefresh).toHaveAttribute("aria-busy", "false");
   const firstAuditReadCount = auditReads;
   await page.keyboard.press("Escape");
 
@@ -3861,6 +3864,9 @@ test("staff attendance leave popup shows the complete leave type list and saves 
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  const attendanceRefresh = page.locator(".staff-attendance-panel .staff-refresh-button").first();
+  await expect(attendanceRefresh).toContainText("Refresh");
+  await expect(attendanceRefresh.locator("svg")).toBeVisible();
   await expect(page.getByRole("button", { name: "Present for Leave Attendance Teacher" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Absent for Leave Attendance Teacher" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Half day for Leave Attendance Teacher" })).toBeVisible();
