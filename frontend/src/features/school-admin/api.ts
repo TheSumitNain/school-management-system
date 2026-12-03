@@ -778,8 +778,8 @@ export function getStaffLeaveTypes(signal?:AbortSignal){return api<{data:StaffLe
 export function saveStaffLeaveType(input:Omit<StaffLeaveType,"id"> & {id?:number}) {
  const {id,...body}=input;return api<{data:StaffLeaveType}>(id?("/school/staff-leave/types/"+id):"/school/staff-leave/types",{method:id?"PATCH":"POST",body:JSON.stringify(body)});
 }
-export function getStaffLeaveRequests(filters:{status?:string;staffPrincipalID?:number;onDate?:string;fromDate?:string;toDate?:string;page?:number;pageSize?:number},signal?:AbortSignal){
- const params=new URLSearchParams();if(filters.status)params.set("status",filters.status);if(filters.staffPrincipalID)params.set("staff_principal_id",String(filters.staffPrincipalID));if(filters.onDate)params.set("on_date",filters.onDate);if(filters.fromDate)params.set("from_date",filters.fromDate);if(filters.toDate)params.set("to_date",filters.toDate);params.set("page",String(filters.page??1));params.set("page_size",String(filters.pageSize??50));
+export function getStaffLeaveRequests(filters:{status?:string;staffPrincipalID?:number;leaveTypeID?:number;search?:string;onDate?:string;fromDate?:string;toDate?:string;page?:number;pageSize?:number},signal?:AbortSignal){
+ const params=new URLSearchParams();if(filters.status)params.set("status",filters.status);if(filters.staffPrincipalID)params.set("staff_principal_id",String(filters.staffPrincipalID));if(filters.leaveTypeID)params.set("leave_type_id",String(filters.leaveTypeID));if(filters.search?.trim())params.set("search",filters.search.trim());if(filters.onDate)params.set("on_date",filters.onDate);if(filters.fromDate)params.set("from_date",filters.fromDate);if(filters.toDate)params.set("to_date",filters.toDate);params.set("page",String(filters.page??1));params.set("page_size",String(filters.pageSize??50));
  return api<{data:StaffLeaveRequest[];pagination:StaffPageInfo}>("/school/staff-leave/requests?"+params.toString(),{signal});
 }
 export async function getAllStaffLeaveRequests(filters:{status?:string;staffPrincipalID?:number;onDate?:string;fromDate?:string;toDate?:string},signal?:AbortSignal){
