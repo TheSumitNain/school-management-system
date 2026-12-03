@@ -66,3 +66,12 @@ Every user-facing search field across every module and page must use the shared 
 - Audit every page and nested modal/dropdown for search controls; a shared utility existing in the codebase does not count as adoption until each remote search consumer uses it.
 
 **Default debounce interval:** 300ms. A shared constant may be tuned centrally after measured UX/API testing; individual pages must not choose their own delay.
+
+
+## Global textarea and modal scrolling contract
+
+- Every textarea/description field uses the same `--color-input-bg`, text, placeholder, border, focus, disabled, and typography tokens as other text-entry controls. This applies globally, including fields outside shared modals.
+- Shared modal shells keep the header stationary. The content region is the only vertical scroll container, and only when its content exceeds the available dialog height.
+- A modal whose content fits its available height must not show a needless vertical or horizontal scrollbar. Horizontal overflow must be prevented by responsive wrapping and min-width handling, not by clipping required content.
+- Keep the action area reachable when long forms need scrolling; do not introduce nested scroll regions inside the modal body unless a specific data grid requires one.
+- Verify representative short and long forms at desktop and mobile sizes in both Light and Dark appearance modes.
