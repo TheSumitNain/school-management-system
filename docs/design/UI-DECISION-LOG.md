@@ -193,3 +193,10 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 ## 2026-12-03 — Compact data typography and shared modal rhythm
 
 **Decision:** Reduce unnecessary visual loudness in Staff History & Activity and use compact event typography with semantic tinted cards. Standardize all modal headers, content spacing, form controls and actions with a compact shared rhythm; preserve centralized form tokens and semantic colour.
+
+
+### 2026-12-03 — Staff button affordances, hover feedback and empty workload presentation
+- Profile edit actions are compact and content-sized; add actions use plus icons; navigation actions use directional icons and spacing that distinguishes them from headings.
+- Empty qualification/certification/experience lists must not make Add actions look disabled.
+- Workload and timetable cards keep semantic colour and icons for zero-valued metrics; empty schedules use an explicit informative state.
+- Every Staff workspace and modal button has a consistent hover/focus response and a deliberate disabled state.
