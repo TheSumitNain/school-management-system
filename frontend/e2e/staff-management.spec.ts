@@ -1020,6 +1020,75 @@ test("staff leave request date filters return only overlapping requests and can 
   await expect(page.getByText("Leave Teacher")).toBeVisible();
 });
 
+test("staff leave request search is debounced and resets pagination; type and Academic Year filters reach the server", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 501, school_id: 10, username: "leave.search",
+    employee_code: "EMP-LEAVE-SEARCH-01", full_name: "Search Teacher", designation: "Teacher",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  const requests = Array.from({ length: 51 }, (_, index) => ({
+    id: index + 1, staff_principal_id: 501, employee_code: "EMP-LEAVE-SEARCH-01",
+    staff_name: "Search Teacher", leave_type_id: index === 50 ? 2 : 1,
+    leave_type_name: index === 50 ? "Sick / Medical Leave" : "Casual Leave",
+    start_date: schoolDateValue(), end_date: schoolDateValue(), duration_type: "full_day",
+    reason: index === 50 ? "Specific keyword request" : "Routine request " + (index + 1),
+    status: "pending", decision_comment: null, decided_by_username: null, decided_at: null,
+    created_at: "2026-12-01T10:00:00.000Z",
+  }));
+  const searchTerms: string[] = [];
+  const filteredURLs: URL[] = [];
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests")) {
+      const term = url.searchParams.get("search") ?? "";
+      if (term) searchTerms.push(term);
+      if (url.searchParams.has("leave_type_id") || url.searchParams.has("from_date")) filteredURLs.push(url);
+    }
+  });
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"], undefined, requests);
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave requests", exact: true }).click();
+  await expect(page.getByText("Showing 1–50 of 51")).toBeVisible();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByText("Showing 51–51 of 51")).toBeVisible();
+
+  const searchRequest = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests") &&
+      url.searchParams.get("search") === "Specific" && url.searchParams.get("page") === "1";
+  });
+  await page.getByRole("searchbox", { name: "Search leave requests" }).pressSequentially("Specific");
+  const searchURL = new URL((await searchRequest).url());
+  expect(searchURL.searchParams.get("search")).toBe("Specific");
+  expect(searchURL.searchParams.get("page")).toBe("1");
+  await expect(page.getByText("Showing 1–1 of 1")).toBeVisible();
+  await expect(page.getByText("Specific keyword request")).toBeVisible();
+  await page.waitForTimeout(400);
+  expect(searchTerms).toEqual(["Specific"]);
+
+  const typeRequest = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests") &&
+      url.searchParams.get("leave_type_id") === "2";
+  });
+  await chooseStaffSelect(page, "Filter leave requests by type", "Sick / Medical Leave");
+  const typeURL = new URL((await typeRequest).url());
+  expect(typeURL.searchParams.get("leave_type_id")).toBe("2");
+  await expect(page.getByText("Specific keyword request")).toBeVisible();
+
+  const yearRequest = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests") &&
+      url.searchParams.get("leave_type_id") === "2" &&
+      url.searchParams.get("from_date") === "2026-01-01" &&
+      url.searchParams.get("to_date") === "2027-12-31";
+  });
+  await chooseStaffSelect(page, "Filter leave requests by Academic Year", "2026–27 · 2026-01-01 to 2027-12-31");
+  const yearURL = new URL((await yearRequest).url());
+  expect(yearURL.searchParams.get("from_date")).toBe("2026-01-01");
+  expect(yearURL.searchParams.get("to_date")).toBe("2027-12-31");
+});
+
 test("staff leave request pagination remains stable and resets when filters reduce the result set", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 501, school_id: 10, username: "leave.pagination",
