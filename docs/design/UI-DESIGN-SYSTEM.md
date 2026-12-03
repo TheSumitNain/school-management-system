@@ -10,6 +10,7 @@ Provide one consistent, accessible, responsive UI language across every module. 
 - Semantic meaning is universal: information, success, warning, error, active, inactive, enabled, disabled, and destructive actions use fixed semantic roles independent of the selected theme.
 - Responsive integrity: content wraps and reflows; it must not be hidden, clipped, or compressed to fit.
 - Accessibility: maintain readable contrast, visible keyboard focus, meaningful labels, and non-colour status cues.
+- Data statuses must be visually scannable without opening a detail view: use the semantic foreground, matching border, and a restrained semantic surface tint on selected status controls, badges, chips, and row indicators. Present/active/enabled use success; absent/error/rejected/destructive use danger; pending/attention/late use warning; leave/half-day/informational states use info; inactive/cancelled/disabled use neutral. Selected status controls must never inherit the current accent palette as a substitute for semantic meaning.
 - Reuse before invention: extend shared components instead of creating module-specific versions.
 
 ## Theme versus semantic colours
