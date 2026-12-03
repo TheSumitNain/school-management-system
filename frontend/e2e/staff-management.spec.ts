@@ -1032,7 +1032,7 @@ test("staff leave request pagination remains stable and resets when filters redu
   }));
   const requestedPages: Array<{ page: number; status: string }> = [];
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"]);
-  await page.route(url => url.pathname === "/api/school/staff-leave/requests", async route => {
+  await page.route("**/api/school/staff-leave/requests?*", async route => {
     const url = new URL(route.request().url());
     const pageNumber = Number(url.searchParams.get("page") ?? 1);
     const pageSize = Number(url.searchParams.get("page_size") ?? 50);
