@@ -829,6 +829,42 @@ test("staff leave decisions refresh the employee audit history when the profile 
   await expect.poll(() => auditReads).toBeGreaterThan(firstAuditReadCount);
 });
 
+test("staff history uses compact semantic audit cards and shared compact modal typography", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 501, school_id: 10, username: "history.teacher",
+    employee_code: "EMP-HISTORY-01", full_name: "History Teacher", designation: "Science Teacher",
+    mobile_number: "9876543217", employment_status: "active", profile_complete: true,
+    status: "active", must_change_password: false,
+  }];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "school.audit.read"]);
+  await page.route("**/api/school/staff/501/audit-events**", async route => {
+    await route.fulfill({ json: { events: [
+      { id: 1, action: "staff.account.enabled", resource_type: "staff", outcome: "success", actor_username: "school.admin", created_at: "2026-12-03T08:30:00.000Z" },
+      { id: 2, action: "staff.account.disabled", resource_type: "staff", outcome: "failure", actor_username: "school.admin", created_at: "2026-12-02T08:30:00.000Z" },
+    ], limit: 50, offset: 0, has_more: false } });
+  });
+  await page.getByRole("button", { name: /Staff Directory/ }).click();
+  await page.getByRole("button", { name: "View profile for history.teacher" }).click();
+  const profile = page.getByRole("dialog", { name: "History Teacher" });
+  await expect(profile.locator(".app-modal-header h2")).toHaveCSS("font-size", "15px");
+  await profile.getByRole("button", { name: "History & Activity" }).click();
+  const events = profile.locator(".staff-history-item");
+  await expect(events).toHaveCount(2);
+  await expect(events.nth(0)).toHaveAttribute("data-outcome", "success");
+  await expect(events.nth(1)).toHaveAttribute("data-outcome", "danger");
+  await expect(events.nth(0).locator(".staff-history-event-main > strong")).toHaveCSS("font-size", "12px");
+  await expect(events.nth(0).locator(".staff-history-event-main > p")).toHaveCSS("font-size", "10px");
+  await expect(events.nth(0).locator(".staff-record-status")).toHaveCSS("font-size", "9px");
+  const surface = await events.nth(0).evaluate(element => ({
+    background: getComputedStyle(element).backgroundColor,
+    border: getComputedStyle(element).borderLeftColor,
+    title: getComputedStyle(element.querySelector(".staff-history-event-main > strong")!).color,
+  }));
+  expect(surface.background).not.toBe("rgba(0, 0, 0, 0)");
+  expect(surface.border).not.toBe("rgba(0, 0, 0, 0)");
+  expect(surface.title).not.toBe(surface.background);
+});
+
 test("staff leave creation and cancellation refresh employee audit history", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 501, school_id: 10, username: "leave.teacher",
