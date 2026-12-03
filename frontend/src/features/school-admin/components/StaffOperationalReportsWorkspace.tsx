@@ -66,7 +66,7 @@ function AttendanceReport({ rows, month }: { rows: StaffAttendanceMonthlySummary
       <article data-tone="info"><span>Half days</span><strong>{totals.half}</strong></article>
     </div>
     {rows.length === 0 ? <p className="staff-operational-report-empty">No attendance records were returned for this month.</p> : <div className="staff-operational-report-table-wrap"><table><thead><tr><th>Employee</th><th>Code</th><th>Present</th><th>Absent</th><th>Late</th><th>Half day</th></tr></thead><tbody>
-      {rows.map(row => <tr key={row.staff_principal_id}><td>{row.full_name}</td><td>{row.employee_code}</td><td>{row.present_days}</td><td>{row.absent_days}</td><td>{row.late_days}</td><td>{row.half_days}</td></tr>)}
+      {rows.map(row => <tr key={row.staff_principal_id}><td>{row.full_name}</td><td>{row.employee_code}</td><td className="staff-data-value is-success">{row.present_days}</td><td className="staff-data-value is-danger">{row.absent_days}</td><td className="staff-data-value is-warning">{row.late_days}</td><td className="staff-data-value is-info">{row.half_days}</td></tr>)}
     </tbody></table></div>}
   </section>;
 }
@@ -376,7 +376,7 @@ function ExperienceReport({ permissions }: Props) {
     {report.isError&&<p className="staff-operational-report-error" role="alert">Staff experience report could not be loaded. <button type="button" onClick={()=>void report.refetch()}>Retry</button></p>}
     {report.isSuccess&&page?.rows.length===0&&<p className="staff-operational-report-empty">{page.total===0?"No experience records match these filters.":"No records on this page."}</p>}
     {report.isSuccess&&!!page?.rows.length&&<div className="staff-operational-report-table-wrap"><table><thead><tr><th>Employee</th><th>Current designation</th><th>Employer</th><th>Previous designation</th><th>Employment type</th><th>From</th><th>To</th><th>Record status</th></tr></thead><tbody>
-      {page.rows.map(row=><tr key={row.record_id}><td>{row.staff_name}<small>{row.employee_code}</small></td><td>{row.designation}</td><td>{row.employer_name}</td><td>{row.previous_designation}</td><td>{row.employment_type.replace("_"," ")}</td><td>{row.start_date}</td><td>{row.is_current?"Present":row.end_date||"—"}</td><td>{row.employment_status}</td></tr>)}
+      {page.rows.map(row=><tr key={row.record_id}><td>{row.staff_name}<small>{row.employee_code}</small></td><td>{row.designation}</td><td>{row.employer_name}</td><td>{row.previous_designation}</td><td>{row.employment_type.replace("_"," ")}</td><td>{row.start_date}</td><td>{row.is_current?"Present":row.end_date||"—"}</td><td><span className={"staff-operational-report-status " + row.employment_status}>{row.employment_status}</span></td></tr>)}
     </tbody></table></div>}
     {page&&page.total>limit&&<div className="staff-operational-report-pagination"><span>Showing {offset+1}–{Math.min(offset+limit,page.total)} of {page.total}</span><button type="button" onClick={()=>setOffset(Math.max(0,offset-limit))} disabled={offset===0||report.isFetching||exporting}>Previous</button><button type="button" onClick={()=>setOffset(offset+limit)} disabled={offset+limit>=page.total||report.isFetching||exporting}>Next</button></div>}
   </section>;
