@@ -120,3 +120,30 @@ This contract applies to every module and every user-facing form, not only dialo
 - Tab-specific CSS may arrange content and preserve domain-specific geometry, but must not introduce a different form-control surface, label scale, action height, table typography or neutral panel treatment.
 - All staff status chips use the same semantic roles: success for approved/completed/active/enabled, warning for pending, danger for rejected/errors, info for scheduled/informational states, and neutral for cancelled/inactive/disabled.
 - The shared implementation lives in `StaffWorkspace.shared.css`, imported by the Staff Management page after its page stylesheet so it can normalize all tab workspaces without duplicating per-tab rules. Printed ID-card artwork remains intentionally distinct from the on-screen workspace shell.
+
+## Industry reference and product benchmark review (mandatory)
+
+**Reference reviewed:** CoreAxis School ERP User Manual, Dashboard and Staff workflows — https://coreaxis.info/manual/dashboard.html (reviewed 2026-12-03).
+
+Before marking any page or workflow UI complete, perform a short product benchmark against the supplied reference and at least one relevant, credible industry product/manual when available. The goal is to validate information architecture and usability, not to copy another product's branding or proprietary layout.
+
+For every page, record and evaluate:
+
+1. **Purpose and first-screen answer:** what question must the user answer immediately; place the most time-sensitive and decision-relevant information first.
+2. **Information sequence:** page context/date/session → high-value summary metrics → items needing action → primary workflow/data table → secondary insights/history. Change this sequence only when the workflow makes another order more useful.
+3. **Metric/card design:** every metric has a clear label, prominent value, relevant unit/time period, and one useful supporting detail or comparison where available. Use cards only for meaningful summaries/actions; do not turn every field or arbitrary count into a card. Related metrics form a consistent group and are ordered by user priority.
+4. **Semantic colour:** choose colour from the meaning and consequence of the data, not decoration or the current theme. Success = healthy/completed/active; warning = pending/attention/due soon; danger = failed/overdue/blocked/destructive; info = neutral facts/scheduled/reference; neutral = inactive/disabled/cancelled/history. A metric's zero/non-zero state must be interpreted in context. Keep surfaces neutral and use restrained semantic border/tint/icon/text.
+5. **Action hierarchy:** one clear primary action per workflow area; secondary actions visually quieter; destructive actions separated and confirmed. Make actionable cards/rows navigate to the relevant task only when the destination and permission are valid.
+6. **Data presentation:** show the fields needed to decide or act, in decision order; use readable column labels, aligned numeric/date values, visible statuses, clear sorting/filtering/pagination, and useful row actions. Avoid redundant columns and hidden critical information.
+7. **Operational guidance:** show eligibility, balances, counts, validation, consequences, and next steps at the point of decision; distinguish empty, loading, stale, permission-denied and error states.
+8. **Consistency and accessibility:** compare forms, labels, control sizes, spacing, tabs, tables, badges, icons, tooltips and modals against the shared system; test keyboard/focus, non-colour status cues, contrast, long text, dark/light and responsive layouts.
+9. **Role and scale:** confirm that the information and actions match the role's permissions and remain useful at realistic school/staff/student volumes.
+
+### Benchmark learnings to apply
+
+- Dashboard: show the date/session and a compact first row of high-value KPIs; each KPI combines value, label and context (for example attendance percentage plus marked classes, or collections plus receipt count). Follow with a clearly prioritised “Needs attention” list and “Today & upcoming”; place month-to-date financial/operational summaries and lower-priority shortcuts or history later. Cards and attention rows should link to the relevant permitted workflow.
+- Staff attendance: selected-day status counts and marked/total progress belong above the register; the register must make each staff member's P/A/leave/holiday state immediately scannable; monthly totals should remain distinct from the daily marking workflow.
+- Leave: show leave balances and days/balance/eligibility feedback next to the application decision; approvers need applicant, type, dates, days and remaining balance before approve/reject/return actions; calendar and register serve different scan tasks.
+- Holiday calendar: make the academic year explicit, show working-day/holiday totals, provide a readable year-at-a-glance calendar, and distinguish public/school/vacation/restricted days with a documented legend. Restricted holidays must not be confused with school-closed days.
+
+**Completion gate:** the page review must include a short benchmark note in the page's implementation/review record: reference(s) checked, useful patterns adopted, patterns intentionally not adopted (and why), and resulting tests. A page is not complete merely because its controls look consistent or its build passes.
