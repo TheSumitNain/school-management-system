@@ -75,3 +75,12 @@ Every user-facing search field across every module and page must use the shared 
 - A modal whose content fits its available height must not show a needless vertical or horizontal scrollbar. Horizontal overflow must be prevented by responsive wrapping and min-width handling, not by clipping required content.
 - Keep the action area reachable when long forms need scrolling; do not introduce nested scroll regions inside the modal body unless a specific data grid requires one.
 - Verify representative short and long forms at desktop and mobile sizes in both Light and Dark appearance modes.
+
+
+## Form controls and modal consistency — enforcement
+
+- Text inputs, selects, and textareas use `--color-input-bg` for their surface in every module and modal. Page-level CSS may define sizing, spacing, and resize behaviour, but must not assign a different background surface.
+- Modal forms must not create their own nested scroll container. The shared modal content region owns vertical overflow; it scrolls only when content exceeds the available dialog height.
+- Shared modal header, content padding, field labels, control sizing, and action-row styles are the baseline for all dialogs. Feature-specific modal classes may arrange fields but must reuse shared modal action styles.
+- Long option lists remain complete inside the shared Select popup and use its own list scrolling. Do not add “See more / See less” footer controls to reveal a subset of options.
+- Regression checks cover Add Holiday textarea/input surface parity, modal body overflow when the form fits, and the complete staff attendance leave-type list.
