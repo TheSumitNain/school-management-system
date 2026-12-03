@@ -46,6 +46,26 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
   expect(tooltipStyle.shadow).not.toBe("none");
   await page.mouse.move(0, 0);
   await expect(globalTooltip).toBeHidden();
+
+  // Native title attributes must never fall back to browser-default tooltip UI.
+  await page.evaluate(() => {
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.textContent = "Native title tooltip test";
+    trigger.setAttribute("title", "Project-styled native tooltip");
+    document.body.appendChild(trigger);
+  });
+  const nativeTitleTrigger = page.getByRole("button", { name: "Native title tooltip test" });
+  await expect(nativeTitleTrigger).toHaveAttribute("data-tooltip", "Project-styled native tooltip");
+  await expect(nativeTitleTrigger).not.toHaveAttribute("title");
+  await nativeTitleTrigger.hover();
+  await expect(globalTooltip).toHaveText("Project-styled native tooltip");
+  await expect(nativeTitleTrigger).toHaveAttribute("aria-describedby", "app-global-tooltip");
+  await page.mouse.move(0, 0);
+  await expect(globalTooltip).toBeHidden();
+  await expect(nativeTitleTrigger).not.toHaveAttribute("aria-describedby");
+  await nativeTitleTrigger.evaluate(element => element.remove());
+
   await page.setViewportSize({ width: 844, height: 390 });
   const collapsedNavItem = page.getByRole("button", { name: "Students", exact: true });
   await expect(collapsedNavItem).toHaveAttribute("data-tooltip-placement", "right");
