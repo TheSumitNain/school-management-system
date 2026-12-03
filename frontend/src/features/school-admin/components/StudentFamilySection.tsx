@@ -1,4 +1,5 @@
-import { useDeferredValue, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useDebouncedValue } from "../../../shared/hooks/useDebouncedValue";
 
 function guardianContactFieldErrors(error: unknown): Record<string, string> {
   if (!error || typeof error !== "object" || !("fieldErrors" in error)) return {};
@@ -42,7 +43,7 @@ type Props = {
 
 export function StudentFamilySection({ student, canManage, canReadRelatedStudents, onClose }: Props) {
   const [search, setSearch] = useState("");
-  const deferredSearch = useDeferredValue(search.trim());
+  const debouncedSearch = useDebouncedValue(search.trim());
   const [selectedGuardianID, setSelectedGuardianID] = useState(0);
   const [relationshipType, setRelationshipType] = useState("");
   const [primaryContact, setPrimaryContact] = useState(false);
@@ -87,7 +88,7 @@ export function StudentFamilySection({ student, canManage, canReadRelatedStudent
   };
 
   const linksQuery = useSchoolStudentGuardiansQuery(student.id, includeHistory);
-  const guardiansQuery = useSchoolGuardiansQuery({ q: deferredSearch, status: "active" }, canManage);
+  const guardiansQuery = useSchoolGuardiansQuery({ q: debouncedSearch, status: "active" }, canManage);
   const relatedQuery = useSchoolStudentRelatedStudentsQuery(student.id, canReadRelatedStudents);
   const createGuardian = useCreateSchoolGuardianMutation();
   const updateGuardian = useUpdateSchoolGuardianMutation();
