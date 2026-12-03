@@ -88,12 +88,12 @@ export function StaffWorkloadReportWorkspace({permissions}:Props){
     {yearQuery.isSuccess&&!year&&<p className="staff-workload-report-empty" role="status">No current academic year is configured. Set a current academic year before viewing staff workload.</p>}
     {year&&<>
     {canReadSchoolStaff ? <div className="staff-workload-report-summary">
-      <article><span>Staff profiles</span><strong>{groups.length}</strong></article>
-      <article><span>Teachers with scheduled lessons</span><strong>{scheduledTeachers}</strong></article>
-      <article><span>Total weekly periods</span><strong>{totalPeriods}</strong></article>
+      <article data-tone="info"><span>Staff profiles</span><strong>{groups.length}</strong></article>
+      <article data-tone="success"><span>Teachers with scheduled lessons</span><strong>{scheduledTeachers}</strong></article>
+      <article data-tone="info"><span>Total weekly periods</span><strong>{totalPeriods}</strong></article>
     </div>  : <div className="staff-workload-report-summary personal">
-      <article><span>My weekly periods</span><strong>{totalPeriods}</strong></article>
-      <article><span>Days with lessons</span><strong>{daysWithLessons}</strong></article>
+      <article data-tone="info"><span>My weekly periods</span><strong>{totalPeriods}</strong></article>
+      <article data-tone="info"><span>Days with lessons</span><strong>{daysWithLessons}</strong></article>
     </div>}
     {canReadSchoolStaff && <div className="staff-workload-report-filters">
       <label><FieldLabel label="Search staff" status="none"/><div className="staff-workload-report-search"><Search size={14}/><input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Name, employee code or designation" aria-label="Search workload report staff"/></div></label>
