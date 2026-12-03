@@ -131,3 +131,12 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 **Rules:** A modal that fits the available viewport must not display unnecessary scrollbars. Long forms may scroll within the content area while keeping the modal header and actions usable. No horizontal scrolling or clipping of required form content is permitted; layouts must wrap responsively.
 
 **Verification:** Check short and long modals on desktop and mobile in Light and Dark appearance modes, including textarea background, placeholder, focus, disabled, and validation states.
+
+
+## 2026-12-03 — Enforce modal form and leave-type selector consistency
+
+**Observed issue:** Add Holiday used a page-specific textarea background and a nested form scroll region, which bypassed the shared theme surface and modal scrolling contract. Staff Attendance also exposed only three leave types until a “See more” action was used.
+
+**Decision:** All text-entry controls use the semantic `--color-input-bg` token even when feature CSS sets dimensions. The shared modal content is the only scroll owner; feature forms must not create nested scrolling. Modal action rows reuse the shared modal action styling. Staff Attendance displays the complete active leave-type list in the shared Select popup, without See more / See less controls.
+
+**Verification:** Add regression assertions for textarea/input computed-background parity, no modal-body overflow when the form fits, and all four fixture leave types visible with no See more / See less controls.
