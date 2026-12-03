@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useDebouncedValue } from "../../../shared/hooks/useDebouncedValue";
 import { Check, Download, RefreshCw, MessageSquareText, Info } from "lucide-react";
 import { notifyToast } from "../../../shared/notifications";
 import { DatePicker } from "../../../shared/components/DatePicker";
@@ -82,6 +83,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   });
   const [pendingCorrection, setPendingCorrection] = useState<PendingCorrection | null>(null);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search.trim());
   const [statusFilter, setStatusFilter] = useState<"all" | "unmarked" | Status>("all");
   const [bulkStatus, setBulkStatus] = useState<BulkStatus | "">("");
   const [bulkAttempted, setBulkAttempted] = useState(false);
@@ -117,8 +119,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   }, []);
   const canRead = permissions.includes("staff.attendance.read");
   const daily = useQuery({
-    queryKey: ["staff-attendance", "daily", date, search, statusFilter, dailyOffset],
-    queryFn: ({ signal }) => getDailyStaffAttendance(date, attendancePageSize, dailyOffset, { search, status: statusFilter }, signal),
+    queryKey: ["staff-attendance", "daily", date, debouncedSearch, statusFilter, dailyOffset],
+    queryFn: ({ signal }) => getDailyStaffAttendance(date, attendancePageSize, dailyOffset, { search: debouncedSearch, status: statusFilter }, signal),
     enabled: canRead && view === "daily",
   });
   const canReadLeaveContext = permissions.includes("staff.leave.read");
