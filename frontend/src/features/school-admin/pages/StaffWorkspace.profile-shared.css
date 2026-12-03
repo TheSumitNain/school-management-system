@@ -246,3 +246,5 @@
 .app-modal-content .staff-record-verification-note,.app-modal-content .staff-record-verification-meta{font-size:9px;line-height:1.4}
 .app-modal-content .staff-profile-access{display:grid;gap:10px}
 @media(max-width:560px){.app-modal-content .staff-profile-overview,.app-modal-content .staff-profile-section dl{grid-template-columns:minmax(0,1fr)}.app-modal-content .staff-profile-tabs button{padding:6px 8px}}
+
+.app-modal-content .staff-record-status.verified{border-color:color-mix(in srgb,var(--color-success) 42%,var(--color-border));background:color-mix(in srgb,var(--color-success) 11%,var(--color-surface));color:var(--color-success)}
