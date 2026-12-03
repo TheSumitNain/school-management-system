@@ -144,3 +144,15 @@
  .staff-management-page .staff-history-event-meta{grid-template-columns:auto minmax(0,1fr);justify-items:start;align-items:center;min-width:0}
  .staff-management-page .staff-history-event-meta time{text-align:left}
 }
+
+
+/* Shared action contract: every Staff refresh action has the same icon, spacing and loading state. */
+.staff-management-page .staff-refresh-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:36px;padding:0 12px;font-family:inherit;font-size:13px;
+  font-weight:600;line-height:1.2;white-space:nowrap;
+}
+.staff-management-page .staff-refresh-button-icon{width:15px;height:15px;flex:0 0 15px}
+.staff-management-page .staff-refresh-button-icon.is-spinning{animation:staff-refresh-spin .8s linear infinite}
+@keyframes staff-refresh-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.staff-management-page .staff-refresh-button-icon.is-spinning{animation:none}}
