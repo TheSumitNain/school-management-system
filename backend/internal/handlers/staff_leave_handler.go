@@ -23,7 +23,7 @@ type StaffLeaveManagementService interface {
 	SaveHoliday(context.Context,int64,int64,int64,repository.SchoolHoliday)(*repository.SchoolHoliday,error)
 }
 type staffLeavePageService interface {
-	ListRequestsPage(context.Context,int64,int64,string,int64,string,string,string,int,int)(repository.StaffLeaveRequestPage,error)
+	ListRequestsPage(context.Context,int64,int64,string,int64,string,string,string,string,int64,int,int)(repository.StaffLeaveRequestPage,error)
 }
 type StaffLeaveHandler struct{ service StaffLeaveManagementService }
 func NewStaffLeaveHandler(s StaffLeaveManagementService)*StaffLeaveHandler{return &StaffLeaveHandler{service:s}}
@@ -68,11 +68,16 @@ func(h *StaffLeaveHandler) ListRequests(c *gin.Context){
 	staff:=int64(0);if raw:=strings.TrimSpace(c.Query("staff_principal_id"));raw!=""{v,e:=strconv.ParseInt(raw,10,64);if e!=nil||v<=0{c.JSON(400,gin.H{"status":"error","message":"Invalid staff principal ID"});return};staff=v}
 	page,size,ok:=parseStaffPage(c);if !ok{return}
 	status,onDate,fromDate,toDate:=strings.TrimSpace(c.Query("status")),strings.TrimSpace(c.Query("on_date")),strings.TrimSpace(c.Query("from_date")),strings.TrimSpace(c.Query("to_date"))
+	search:=strings.TrimSpace(c.Query("search"))
+	if len([]rune(search))>100{c.JSON(400,gin.H{"status":"error","message":"search must be 100 characters or fewer"});return}
+	leaveTypeID:=int64(0)
+	if raw:=strings.TrimSpace(c.Query("leave_type_id"));raw!=""{v,e:=strconv.ParseInt(raw,10,64);if e!=nil||v<=0{c.JSON(400,gin.H{"status":"error","message":"Invalid leave type ID"});return};leaveTypeID=v}
 	if svc,ok:=h.service.(staffLeavePageService);ok{
-		result,e:=svc.ListRequestsPage(c,a,s,status,staff,onDate,fromDate,toDate,page,size);if e!=nil{h.fail(c,e);return}
+		result,e:=svc.ListRequestsPage(c,a,s,status,staff,onDate,fromDate,toDate,search,leaveTypeID,page,size);if e!=nil{h.fail(c,e);return}
 		if result.Items==nil{result.Items=[]repository.StaffLeaveRequest{}}
 		c.JSON(200,gin.H{"status":"success","data":result.Items,"pagination":gin.H{"page":page,"page_size":size,"total":result.Total}});return
 	}
+	if search!=""||leaveTypeID>0{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Filtered leave request listing is unavailable"});return}
 	items,e:=h.service.ListRequests(c,a,s,status,staff,onDate,fromDate,toDate);if e!=nil{h.fail(c,e);return};if items==nil{items=[]repository.StaffLeaveRequest{}}
 	total:=len(items);start:=(page-1)*size;if start>total{start=total};end:=start+size;if end>total{end=total}
 	c.JSON(200,gin.H{"status":"success","data":items[start:end],"pagination":gin.H{"page":page,"page_size":size,"total":total}})
