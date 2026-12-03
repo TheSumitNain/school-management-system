@@ -176,3 +176,10 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 **Rules:** Never download all staff attendance rows into the browser to calculate headline counts. Use a school-scoped, permission-checked backend aggregate. Keep page-local counts explicitly labelled if they remain visible during the migration. Missing attendance rows must not be treated as holidays; calendar rules determine non-working days.
 
 **Adoption:** Implement the aggregate summary contract as the next Staff Attendance improvement, preserving the 50-row pagination limit and existing search/filter behaviour.
+
+
+## 2026-12-03 — Staff action controls use shared components
+- Identical actions must not be independently recreated with inconsistent icons, sizes, gaps, labels or loading behaviour.
+- Introduced `StaffRefreshButton` and adopted it in Staff Attendance (daily and monthly), History & Activity, Leave Applications, Holiday Calendar, Operational Reports, Substitutions, Teaching Workload and Workload Report.
+- Refresh icon is always present; fetching disables the action and animates the icon with a clear “Refreshing…” label. Reduced-motion settings are respected.
+- Future action standardization must use shared components for Add, Edit, Delete, Save, Cancel, Export, Copy and View rather than page-specific button markup.
