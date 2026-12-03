@@ -122,3 +122,12 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 **Coverage:** Applies to page/table/directory search and remote dropdown/autocomplete lookups. It does not apply to local-only filtering, initial list loading, or explicit create/update/delete/form-submit actions. Page-specific timers and direct per-keystroke remote calls are prohibited.
 
 **Adoption and verification:** Inventory all search controls page by page, migrate them to the shared hook/component, and test request counts, final-term correctness, clearing, pagination reset, and stale-response handling. Documentation of the contract is not itself proof that every page has been migrated.
+
+
+## 2026-12-03 — Theme-consistent textareas and predictable modal scrolling
+
+**Decision:** Textareas and description fields use the same theme-aware input surface token as text inputs and selects throughout the application. Shared modals keep their header stationary and scroll only their content region when required.
+
+**Rules:** A modal that fits the available viewport must not display unnecessary scrollbars. Long forms may scroll within the content area while keeping the modal header and actions usable. No horizontal scrolling or clipping of required form content is permitted; layouts must wrap responsively.
+
+**Verification:** Check short and long modals on desktop and mobile in Light and Dark appearance modes, including textarea background, placeholder, focus, disabled, and validation states.
