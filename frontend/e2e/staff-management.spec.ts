@@ -4581,7 +4581,7 @@ test("school holiday creation suppresses duplicate form submissions while saving
       { id: 2026, name: "2026-2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
     ] } });
   });
-  await page.route(/\\/api\\/school\\/holidays\\?/, async route => {
+  await page.route("**/api/school/holidays?*", async route => {
     if (route.request().method() === "GET") {
       const date = schoolDateOffset(2).toISOString().slice(0, 10);
       await route.fulfill({ json: { data: [
@@ -4599,6 +4599,7 @@ test("school holiday creation suppresses duplicate form submissions while saving
     } } });
   });
 
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.holidays.read", "staff.holidays.manage"]);
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   const holidayCalendar = page.locator(".staff-leave-holiday-panel");
