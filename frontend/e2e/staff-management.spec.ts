@@ -1107,7 +1107,7 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   const assignmentNavigation = dialog.getByRole("button", { name: "Open assignments workspace" });
   await expect(assignmentNavigation).toBeVisible();
   await expect(assignmentNavigation.locator("svg")).toHaveCount(1);
-  await expect(assignmentNavigation).toHaveCSS("background-color", /color/);
+  expect(await assignmentNavigation.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
   await dialog.getByRole("button", { name: "Documents" }).click();
   await expect(dialog.getByText(/private file storage/)).toBeVisible();
 });
