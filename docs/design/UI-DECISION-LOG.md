@@ -10,6 +10,7 @@
 - Use centralized semantic tokens, with light/dark variants preserving meaning and contrast.
 - Disabled/inactive states are neutral; destructive/delete actions are red; active/enabled states are green.
 - Status meaning must also be conveyed by text, icon, or shape, not colour alone.
+- Status badges, table indicators, and selected attendance controls must use matching semantic text, border, and subtle tinted surface so the state is obvious immediately on page load; selected controls must not use the theme primary colour as a substitute for their semantic meaning.
 
 **Adoption:** Apply shared UI standards one page at a time, testing each page before moving to the next.
 
