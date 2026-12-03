@@ -147,3 +147,18 @@ For every page, record and evaluate:
 - Holiday calendar: make the academic year explicit, show working-day/holiday totals, provide a readable year-at-a-glance calendar, and distinguish public/school/vacation/restricted days with a documented legend. Restricted holidays must not be confused with school-closed days.
 
 **Completion gate:** the page review must include a short benchmark note in the page's implementation/review record: reference(s) checked, useful patterns adopted, patterns intentionally not adopted (and why), and resulting tests. A page is not complete merely because its controls look consistent or its build passes.
+
+### Staff workspace benchmark review — 2026-12-03
+
+**Reviewed:** CoreAxis Staff, Staff Attendance, Leave Management and Holiday Calendar workflows against the current Staff Management workspace.
+
+**Patterns adopted in this implementation pass:**
+- Staff overview KPI cards now follow a common anatomy: semantic edge accent, meaning-related icon, concise label, prominent value and contextual supporting line. The card surface remains neutral; semantic colour is restrained to the accent, icon, and key value.
+- Account readiness/attention is placed before routine quick actions so access risks and pending credential work are encountered first.
+- Attendance retains the benchmark sequence of selected-day counts/progress before the daily register, with monthly totals in a separate view.
+- Leave review must put staff/type/date/days/balance information before the decision controls; calendar and register remain separate information tasks.
+
+**Known comparison gaps to validate before expanding scope:**
+- The current holiday workspace shows academic year and active/inactive/total holiday counts, but does not yet expose the benchmark's working-day, holiday-day, Sunday/Saturday-off summary or twelve-month year-at-a-glance. Do not fabricate these figures; first confirm that school calendar rules and API data support them, then plan the smallest coherent enhancement.
+- The current leave phase does not include leave quotas/accrual/balance calculations. Do not display placeholder balances; retain clear workflow and decision context until the underlying business rules are implemented.
+- Exact CoreAxis visual styling and business rules are not copied. Our existing permissions, India-focused school calendar, multi-tenant isolation and approved project scope take precedence.
