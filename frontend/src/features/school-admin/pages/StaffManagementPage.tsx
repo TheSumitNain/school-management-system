@@ -841,7 +841,7 @@ export function StaffManagementPage({ permissions }: Props) {
       </section>}
       {activeTab === "assignments" && <TeacherAssignmentsPage permissions={permissions}/>}
       {activeTab === "attendance" && <StaffAttendanceWorkspace permissions={permissions}/>}
-      {activeTab === "leave" && <StaffLeaveWorkspace permissions={permissions} staff={staff} canReadStaff={canReadStaff}/>}
+      {activeTab === "leave" && <StaffLeaveWorkspace permissions={permissions} staff={staff} canReadStaff={canReadStaff} staffLoading={canReadStaff&&query.isPending} staffError={canReadStaff&&query.isError} onRetryStaff={()=>void query.refetch()}/>}
       {activeTab === "substitutions" && <StaffSubstitutionWorkspace permissions={permissions} staff={staff}/>}
       {activeTab === "workloadReport" && <StaffWorkloadReportWorkspace permissions={permissions}/>}
       {activeTab === "reports" && canReadStaff && <section className="staff-reports-workspace">
