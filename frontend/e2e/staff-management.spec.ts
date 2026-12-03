@@ -4241,6 +4241,12 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   const status = page.getByRole("group", { name: "Attendance status for Date Draft Teacher" });
   await chooseStaffStatus(page, "Date Draft Teacher", "Half day");
+  const selectedHalfDay = status.getByRole("button", { name: "Half day for Date Draft Teacher" });
+  await expect(selectedHalfDay).toHaveAttribute("aria-pressed", "true");
+  await expect(selectedHalfDay).toHaveClass(/status-half_day/);
+  const halfDayColors = await selectedHalfDay.evaluate(element => ({ border: getComputedStyle(element).borderTopColor, text: getComputedStyle(element).color, expected: getComputedStyle(document.documentElement).getPropertyValue("--color-info").trim() }));
+  expect(halfDayColors.border).toBe(halfDayColors.expected);
+  expect(halfDayColors.text).toBe(halfDayColors.expected);
   const selectedDate = schoolDateValue();
   const [year, month, day] = selectedDate.split("-").map(Number);
   const previousDate = new Date(year, month - 1, day - 1, 12);
@@ -4519,6 +4525,14 @@ test("school holiday creation suppresses duplicate form submissions while saving
   const requestGate = new Promise<void>(resolve => { releaseRequest = resolve; });
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.holidays.read", "staff.holidays.manage"]);
   await page.route("**/api/school/holidays", async route => {
+    if (route.request().method() === "GET") {
+      const date = schoolDateOffset(2).toISOString().slice(0, 10);
+      await route.fulfill({ json: { data: [
+        { id: 31, academic_year_id: 2026, start_date: date, end_date: date, holiday_date: date, category: "school_closure_special", name: "Active School Day", description: null, is_active: true },
+        { id: 32, academic_year_id: 2026, start_date: date, end_date: date, holiday_date: date, category: "school_closure_special", name: "Inactive School Day", description: null, is_active: false },
+      ] } });
+      return;
+    }
     if (route.request().method() !== "POST") { await route.fallback(); return; }
     attempts += 1;
     await requestGate;
@@ -4530,6 +4544,14 @@ test("school holiday creation suppresses duplicate form submissions while saving
 
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
+  const holidayCalendar = page.locator(".staff-leave-holiday-panel");
+  await expect(holidayCalendar.getByText("Active School Day")).toBeVisible();
+  await expect(holidayCalendar.getByText("Inactive School Day")).toBeVisible();
+  await expect(holidayCalendar.locator(".staff-leave-holiday-active.is-active")).toHaveText("Active");
+  await expect(holidayCalendar.locator(".staff-leave-holiday-inactive.is-inactive")).toHaveText("Inactive");
+  await expect(holidayCalendar.locator(".staff-leave-holiday-summary .is-active")).toHaveText("1 active");
+  await expect(holidayCalendar.locator(".staff-leave-holiday-summary .is-inactive")).toHaveText("1 inactive");
+  await expect(holidayCalendar.locator(".staff-leave-category.is-info").first()).toBeVisible();
   await page.getByRole("button", { name: "Add holiday", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add school holiday" });
   await chooseDatePickerValue(page, "Holiday start date", schoolDateValue());
