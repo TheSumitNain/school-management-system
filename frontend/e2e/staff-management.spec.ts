@@ -1264,13 +1264,9 @@ test("staff employment end date cannot be earlier than the joining date", async 
   await calendar.getByRole("button", { name: "Choose year" }).click();
   await calendar.locator(".app-date-year-grid button").filter({ hasText: /^2025$/ }).click();
   await calendar.getByRole("button", { name: "Choose month" }).click();
-  await calendar.locator(".app-date-month-grid button").filter({ hasText: /^Mar$/ }).click();
-
-  const dayBeforeJoining = calendar.locator('[role="gridcell"][aria-disabled="true"] button').filter({ hasText: /^31$/ });
-  await expect(dayBeforeJoining).toBeDisabled();
-
-  await calendar.getByRole("button", { name: "Choose month" }).click();
   await calendar.locator(".app-date-month-grid button").filter({ hasText: /^Apr$/ }).click();
+
+  await expect(calendar.getByRole("button", { name: "Previous month" })).toBeDisabled();
   const joiningDay = calendar.locator('[role="gridcell"] button').filter({ hasText: /^1$/ });
   await expect(joiningDay).toBeEnabled();
   await page.keyboard.press("Escape");
