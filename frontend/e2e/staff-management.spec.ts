@@ -2178,7 +2178,12 @@ test("staff record server field errors render under the matching field and prese
   await page.getByRole("button", { name: "View profile for teacher.record-validation" }).click();
   const dialog = page.getByRole("dialog", { name: "Record Validation Teacher" });
   await dialog.getByRole("button", { name: "Qualifications & Experience" }).click();
-  await dialog.getByRole("button", { name: "Add qualification" }).click();
+  const addQualification = dialog.getByRole("button", { name: "Add qualification" });
+  await expect(addQualification.locator("svg")).toHaveCount(1);
+  const addQualificationBackground = await addQualification.evaluate(element => getComputedStyle(element).backgroundColor);
+  await addQualification.hover();
+  await expect.poll(() => addQualification.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(addQualificationBackground);
+  await addQualification.click();
   await dialog.locator('input[name="qualification_name"]').fill("M.Sc. Physics");
   await dialog.locator('input[name="institution"]').fill("State University");
   await dialog.getByRole("button", { name: "Save record" }).click();
