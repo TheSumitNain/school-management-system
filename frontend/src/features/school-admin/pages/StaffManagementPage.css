@@ -706,3 +706,12 @@
 .staff-overview-lower>.staff-overview-panel:last-child{order:1}
 .staff-readiness-list strong.is-neutral{color:var(--color-text-muted)}
 .staff-readiness-list strong.is-success,.staff-readiness-list strong.is-warning,.staff-readiness-list strong.is-danger,.staff-readiness-list strong.is-neutral{font-weight:750}
+
+
+/* Remove the old oversized History & Activity rules; the modal-specific compact contract is in profile-shared.css. */
+.staff-management-page .staff-history-list{gap:7px}
+.staff-management-page .staff-history-item{gap:8px 14px;padding:9px 11px;border-radius:9px;background:var(--color-surface-raised)}
+.staff-management-page .staff-history-item .staff-history-event-main>strong{font-size:12px;line-height:1.35}
+.staff-management-page .staff-history-item .staff-history-event-main>p{font-size:10px;line-height:1.35}
+.staff-management-page .staff-history-item time{font-size:10px}
+.staff-management-page .staff-history-item .staff-record-status{font-size:9px;padding:2px 7px}
