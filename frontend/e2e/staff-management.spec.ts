@@ -4866,8 +4866,9 @@ test("school holiday creation suppresses duplicate form submissions while saving
   await expect(holidayCalendar.locator(".staff-leave-category.is-info").first()).toBeVisible();
   await page.getByRole("button", { name: "Add holiday", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add school holiday" });
-  await chooseDatePickerValue(page, "Holiday start date", schoolDateValue());
-  await chooseDatePickerValue(page, "Holiday end date", schoolDateValue());
+  const oneDayHolidayDate = schoolDateValue();
+  await chooseDatePickerValue(page, "Holiday start date", oneDayHolidayDate);
+  await expect(dialog.getByLabel("Holiday end date")).toHaveValue(oneDayHolidayDate);
   await page.getByLabel("Holiday category").click();
   await page.getByRole("option", { name: "School Closure / Special Holiday" }).click();
   await dialog.getByLabel(/Holiday name/).fill("One-time School Event");
