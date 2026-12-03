@@ -4565,7 +4565,7 @@ test("school holiday creation suppresses duplicate form submissions while saving
   let releaseRequest!: () => void;
   const requestGate = new Promise<void>(resolve => { releaseRequest = resolve; });
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.holidays.read", "staff.holidays.manage"]);
-  await page.route("**/api/school/holidays", async route => {
+  await page.route("**/api/school/holidays**", async route => {
     if (route.request().method() === "GET") {
       const date = schoolDateOffset(2).toISOString().slice(0, 10);
       await route.fulfill({ json: { data: [
