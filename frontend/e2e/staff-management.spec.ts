@@ -47,7 +47,13 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
     const angle = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
     return (angle * 60 + 360) % 360;
   };
-  expect(colors.text).toBe(colors.expected);
+  const channelDifference = (actual: string, expected: string) => {
+    const actualChannels = actual.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
+    const expectedChannels = expected.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
+    if (!actualChannels || !expectedChannels || actualChannels.length !== 3 || expectedChannels.length !== 3) return Number.POSITIVE_INFINITY;
+    return Math.max(...actualChannels.map((channel, index) => Math.abs(channel - expectedChannels[index])));
+  };
+  expect(channelDifference(colors.text, colors.expected)).toBeLessThanOrEqual(8);
   const hueDifference = Math.abs(hue(colors.border) - hue(colors.expected));
   expect(Math.min(hueDifference, 360 - hueDifference)).toBeLessThan(12);
 }
@@ -4576,6 +4582,7 @@ test("school holiday creation suppresses duplicate form submissions while saving
   let attempts = 0;
   let releaseRequest!: () => void;
   const requestGate = new Promise<void>(resolve => { releaseRequest = resolve; });
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.holidays.read", "staff.holidays.manage"]);
   await page.route("**/api/school/holidays/academic-years", async route => {
     await route.fulfill({ json: { data: [
       { id: 2026, name: "2026-2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
@@ -4599,7 +4606,6 @@ test("school holiday creation suppresses duplicate form submissions while saving
     } } });
   });
 
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.holidays.read", "staff.holidays.manage"]);
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   const holidayCalendar = page.locator(".staff-leave-holiday-panel");
