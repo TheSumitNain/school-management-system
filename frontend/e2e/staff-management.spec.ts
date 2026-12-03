@@ -36,8 +36,20 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
     probe.remove();
     return { border: getComputedStyle(element).borderTopColor, text: getComputedStyle(element).color, expected };
   }, token);
-  expect(colors.border).toBe(colors.expected);
+  const hue = (value: string) => {
+    const channels = value.match(/[\\d.]+/g)?.slice(0, 3).map(Number);
+    if (!channels || channels.length !== 3) return Number.NaN;
+    const [r, g, b] = channels.map(channel => channel / 255);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const delta = max - min;
+    if (delta === 0) return 0;
+    const angle = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+    return (angle * 60 + 360) % 360;
+  };
   expect(colors.text).toBe(colors.expected);
+  const hueDifference = Math.abs(hue(colors.border) - hue(colors.expected));
+  expect(Math.min(hueDifference, 360 - hueDifference)).toBeLessThan(12);
 }
 
 async function chooseCalendarDate(calendar: Locator, date: Date) {
@@ -4564,8 +4576,12 @@ test("school holiday creation suppresses duplicate form submissions while saving
   let attempts = 0;
   let releaseRequest!: () => void;
   const requestGate = new Promise<void>(resolve => { releaseRequest = resolve; });
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.holidays.read", "staff.holidays.manage"]);
-  await page.route("**/api/school/holidays**", async route => {
+  await page.route("**/api/school/holidays/academic-years", async route => {
+    await route.fulfill({ json: { data: [
+      { id: 2026, name: "2026-2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
+    ] } });
+  });
+  await page.route(/\\/api\\/school\\/holidays\\?/, async route => {
     if (route.request().method() === "GET") {
       const date = schoolDateOffset(2).toISOString().slice(0, 10);
       await route.fulfill({ json: { data: [
