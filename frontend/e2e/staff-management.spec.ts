@@ -27,6 +27,19 @@ async function chooseStaffStatus(scope: Locator, staffName: string, statusLabel:
   await scope.getByRole("button", { name: `${statusLabel} for ${staffName}` }).click();
 }
 
+async function expectSemanticStatusColor(locator: Locator, token: "--color-success" | "--color-danger" | "--color-info" | "--color-warning") {
+  const colors = await locator.evaluate((element, colorToken) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${colorToken})`;
+    document.body.append(probe);
+    const expected = getComputedStyle(probe).color;
+    probe.remove();
+    return { border: getComputedStyle(element).borderTopColor, text: getComputedStyle(element).color, expected };
+  }, token);
+  expect(colors.border).toBe(colors.expected);
+  expect(colors.text).toBe(colors.expected);
+}
+
 async function chooseCalendarDate(calendar: Locator, date: Date) {
   const targetMonth = date.getFullYear() * 12 + date.getMonth();
   while (true) {
@@ -4240,6 +4253,14 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   const status = page.getByRole("group", { name: "Attendance status for Date Draft Teacher" });
+  await chooseStaffStatus(page, "Date Draft Teacher", "Present");
+  const presentChoice = status.getByRole("button", { name: "Present for Date Draft Teacher" });
+  await expect(presentChoice).toHaveClass(/status-present/);
+  await expectSemanticStatusColor(presentChoice, "--color-success");
+  await chooseStaffStatus(page, "Date Draft Teacher", "Absent");
+  const absentChoice = status.getByRole("button", { name: "Absent for Date Draft Teacher" });
+  await expect(absentChoice).toHaveClass(/status-absent/);
+  await expectSemanticStatusColor(absentChoice, "--color-danger");
   await chooseStaffStatus(page, "Date Draft Teacher", "Half day");
   const selectedHalfDay = status.getByRole("button", { name: "Half day for Date Draft Teacher" });
   await expect(selectedHalfDay).toHaveAttribute("aria-pressed", "true");
@@ -4254,6 +4275,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   });
   expect(halfDayColors.border).toBe(halfDayColors.expected);
   expect(halfDayColors.text).toBe(halfDayColors.expected);
+  await expectSemanticStatusColor(selectedHalfDay, "--color-info");
   const selectedDate = schoolDateValue();
   const [year, month, day] = selectedDate.split("-").map(Number);
   const previousDate = new Date(year, month - 1, day - 1, 12);
