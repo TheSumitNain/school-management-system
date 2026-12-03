@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentTimetableYear, getTimetableEntries, getTimetablePeriods, type TimetableEntry, type TimetablePeriod } from "../api";
 import type { StaffRecord } from "../api";
+import { StaffRefreshButton } from "./StaffRefreshButton";
 
 type Props = { staff: StaffRecord };
 
@@ -67,7 +68,7 @@ export function StaffWorkloadPanel({ staff }: Props) {
     <section className="staff-workload-panel">
       <div className="staff-records-heading staff-workload-heading">
         <div><h3>Teaching workload</h3><p>{yearName ? `Scheduled timetable · ${yearName}` : "Scheduled timetable for the current academic year."}</p></div>
-        <button className="staff-secondary-button" type="button" onClick={() => void load()} disabled={loading}>Refresh</button>
+        <StaffRefreshButton className="staff-secondary-button" onClick={() => void load()} loading={loading}/>
       </div>
       {loading ? <p className="staff-record-empty" role="status">Loading teacher-scoped timetable…</p>
         : error ? <div className="staff-record-error" role="alert"><span>{error}</span><button type="button" onClick={() => void load()}>Retry</button></div>
