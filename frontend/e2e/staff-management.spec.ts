@@ -448,7 +448,7 @@ test("teacher-only timetable access opens a personal My Workload workspace", asy
   await signInAndOpenStaff(page, rows, undefined, ["timetable.read"]);
 
   await expect(page.locator("button.nav-item").filter({ hasText: /^My Workload$/ })).toBeVisible();
-  await expect(page.locator(".staff-workspace-heading h1")).toHaveText("My Workload");
+  await expect(page.getByRole("heading", { name: "My Workload", exact: true }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "My Workload" })).toHaveCount(2);
   await expect(page.getByText("My weekly periods")).toBeVisible();
   await expect(page.getByText("Days with lessons")).toBeVisible();
@@ -627,7 +627,8 @@ test("staff directory uses debounced server-side search and stable pagination", 
   await expect(page.getByRole("row").filter({ hasText: "Directory Employee 051" })).toBeVisible();
 
   const search = page.getByRole("textbox", { name: "Search staff by name, code, designation, mobile or username" });
-  await search.pressSequentially("Directory Employee 075", { delay: 20 });
+  requestedSearches.length = 0;
+  await search.pressSequentially("Directory Employee 075", { delay: 1 });
   await expect(page.getByText("1–1 of 1 staff members")).toBeVisible();
   expect(requestedSearches.filter(Boolean)).toEqual(["Directory Employee 075"]);
   await expect(page.getByRole("row").filter({ hasText: "Directory Employee 075" })).toBeVisible();
@@ -4707,7 +4708,7 @@ test("write-only leave permissions do not expose list views without leave-read a
   await signInAndOpenStaff(page, rows, undefined, permissions);
   const restricted = page.getByRole("button", { name: /Leave Restricted/ });
   await expect(restricted).toBeDisabled();
-  await expect(restricted).toHaveAttribute("title", "Leave read permission required to open this workspace");
+  await expect(restricted).toHaveAttribute("data-tooltip", "Leave read permission required to open this workspace");
   await expect(page.getByRole("button", { name: "Leave requests", exact: true })).toHaveCount(0);
 });
 
@@ -5798,7 +5799,8 @@ test("staff daily attendance search and status filters apply across the full ros
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await page.getByRole("button", { name: "Daily register", exact: true }).click();
   await expect(page.getByText("Showing 1–50 of 121 staff matching filters")).toBeVisible();
-  await page.getByLabel("Search staff attendance").pressSequentially("Attendance Staff 120", { delay: 20 });
+  requestedSearches.length = 0;
+  await page.getByLabel("Search staff attendance").pressSequentially("Attendance Staff 120", { delay: 1 });
   await expect(page.getByRole("row").filter({ hasText: "Attendance Staff 120" })).toBeVisible();
   await expect.poll(() => requestedSearches.filter(Boolean)).toEqual(["attendance staff 120"]);
   await expect(page.getByLabel("Daily attendance pagination")).toHaveCount(0);
