@@ -1031,7 +1031,6 @@ test("staff leave request pagination remains stable and resets when filters redu
     decided_by_username: null, decided_at: null, created_at: "2026-12-01T10:00:00.000Z",
   }));
   const requestedPages: Array<{ page: number; status: string }> = [];
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"]);
   await page.route("**/api/school/staff-leave/requests?*", async route => {
     const url = new URL(route.request().url());
     const pageNumber = Number(url.searchParams.get("page") ?? 1);
@@ -1044,6 +1043,7 @@ test("staff leave request pagination remains stable and resets when filters redu
       pagination: { page: pageNumber, page_size: pageSize, total: filtered.length },
     } });
   });
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"]);
 
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
