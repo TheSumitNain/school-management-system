@@ -95,7 +95,6 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const [pendingExceptionalDate, setPendingExceptionalDate] = useState<{ date: string; reason: string } | null>(null);
   const [leaveDuration, setLeaveDuration] = useState<LeaveDuration>("full_day");
   const [leaveHalfDaySession, setLeaveHalfDaySession] = useState<"first_half" | "second_half">("first_half");
-  const [showAllLeaveTypes, setShowAllLeaveTypes] = useState(false);
   const attendanceWriteInFlight = useRef(false);
   const monthlyLegendRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -250,9 +249,6 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const canMarkLeave = (canMark || canUpdate) && leaveTypesQuery.isSuccess && activeLeaveTypes.length > 0;
   const canSaveLeave = leaveTarget ? (leaveTarget.id ? canUpdate : canMark) : false;
   const hasDateDrafts = Object.keys(drafts).some(key => key.startsWith(`${date}:`));
-  const visibleLeaveTypes = showAllLeaveTypes
-    ? activeLeaveTypes
-    : [...activeLeaveTypes.slice(0, 3), ...activeLeaveTypes.filter(type => type.code === selectedLeaveTypeCode && !activeLeaveTypes.slice(0, 3).some(visible => visible.code === type.code))];
 
   const monthlyReportReady = validMonth && monthly.isSuccess &&
     (!canReadLeaveContext || approvedMonthLeave.isSuccess) &&
@@ -630,9 +626,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             className="staff-attendance-leave-type-select"
             value={selectedLeaveTypeCode}
             placeholder="Select leave type"
-            options={visibleLeaveTypes.map(type => ({ value: type.code, label: `${type.name} · ${type.code}` }))}
+            options={activeLeaveTypes.map(type => ({ value: type.code, label: `${type.name} · ${type.code}` }))}
             onChange={setSelectedLeaveTypeCode}
-            dropdownFooter={activeLeaveTypes.length > 3 ? <button type="button" onClick={() => setShowAllLeaveTypes(value => !value)}>{showAllLeaveTypes ? "See less" : "See more"}</button> : undefined}
           />
         </label>
         <fieldset className="staff-attendance-leave-duration-fieldset">
