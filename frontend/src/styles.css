@@ -1547,21 +1547,22 @@ textarea[aria-invalid="true"]:focus,
 }
 
 
-/* One portal-based tooltip style for every data-tooltip trigger in the app. */
+/* One shared, theme-aware tooltip surface for native titles and data-tooltip triggers. */
 .app-tooltip {
   position: fixed;
   z-index: 20000;
   width: max-content;
   max-width: min(var(--tooltip-max-width), calc(100vw - 16px));
   padding: var(--tooltip-padding);
-  border: 1px solid color-mix(in srgb, var(--color-surface) 22%, transparent);
+  border: 1px solid var(--color-border);
+  border-inline-start: 2px solid var(--color-brand);
   border-radius: var(--tooltip-radius);
-  background: var(--color-text);
-  color: var(--color-surface);
-  box-shadow: var(--shadow-md);
+  background: color-mix(in srgb, var(--color-surface-raised, var(--color-surface)) 96%, var(--color-brand) 4%);
+  color: var(--color-text);
+  box-shadow: var(--shadow-popover, var(--shadow-md));
   font-family: var(--font-family);
   font-size: var(--tooltip-font-size);
-  font-weight: 550;
+  font-weight: 600;
   line-height: 1.45;
   letter-spacing: 0;
   text-align: left;
