@@ -195,3 +195,11 @@ Actions that represent the same operation must use the same shared component and
 - History & Activity is a compact audit timeline: 12px event title, 10px actor/timestamp metadata, compact 9px status chip, subtle semantic card tint and a narrow semantic edge. Do not enlarge every event or make audit history visually shouty.
 - All modals share compact header/content/action spacing, 15px modal title, 11px description, existing form label/control tokens, compact 11px actions, and consistent surface/border/radius. Do not add bespoke modal sizing or typography per page without an accessibility or content-density reason.
 - Semantic colour should create a restrained combination of text, border and low-opacity surface tint; do not rely on black-and-white text alone, and do not flood whole panels with saturated colour.
+
+
+## Staff action affordances and empty workload states (2026-12-03)
+- Buttons that open an add/create form or modal show a leading plus icon. Edit, delete, refresh, and navigation actions use purpose-matched icons; navigation actions use a directional/navigation symbol.
+- Buttons remain intrinsically sized to their label and purpose. Profile Personal Details and Employment edit actions must not stretch to full row width; Add Qualification, Add Certification, and Add Experience remain compact and visibly actionable even when their lists are empty.
+- Academic Assignment navigation is visually separated from its heading and descriptive text, with clear button surface, spacing, and navigation icon.
+- Workload and timetable summaries retain semantic information styling and metric icons even when counts are zero. Empty timetable data is an informative state, not a disabled-looking table; zero counts remain readable and neutral while populated counts use success/info semantics.
+- All Staff workspace and profile-modal buttons provide subtle hover feedback, visible keyboard focus, and clear disabled treatment. Hover feedback must not obscure semantic selected states, and reduced-motion preferences disable movement/animation.
