@@ -191,3 +191,24 @@
 .staff-management-page .staff-reports-summary>article[data-tone="warning"]{border-color:color-mix(in srgb,var(--color-warning) 45%,var(--color-border));border-left-color:var(--color-warning);background:color-mix(in srgb,var(--color-warning) 8%,var(--color-surface))}
 .staff-management-page .staff-reports-summary>article[data-tone="warning"]>strong{color:var(--color-warning)}
 .staff-management-page .staff-reports-summary>article[data-tone="neutral"]{border-left-color:var(--color-border-strong,var(--color-border))}
+
+
+/* Every Staff action has a visible hover and keyboard-focus response. */
+.staff-management-page button{
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+.staff-management-page button:not(:disabled):not(.staff-add-record-button):hover{
+  border-color:color-mix(in srgb,var(--color-brand) 58%,var(--color-border));
+  box-shadow:0 2px 7px color-mix(in srgb,var(--color-brand) 12%,transparent);
+  transform:translateY(-1px);
+}
+.staff-management-page button:focus-visible{
+  outline:2px solid var(--color-focus);outline-offset:2px;
+}
+.staff-management-page button:disabled{
+  cursor:not-allowed;opacity:.58;box-shadow:none;transform:none;
+}
+@media(prefers-reduced-motion:reduce){
+  .staff-management-page button{transition:none}
+  .staff-management-page button:not(:disabled):hover{transform:none}
+}
