@@ -3,6 +3,7 @@ import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { notifyToast } from "../../../shared/notifications";
+import { useDebouncedValue } from "../../../shared/hooks/useDebouncedValue";
 import type { StudentLocation, StudentProfile } from "../api";
 import {
   useCreateSchoolStudentLocationMutation,
@@ -55,6 +56,10 @@ export function StudentAddressSection({ student, canUpdate, onClose }: Props) {
   const [districtSearch, setDistrictSearch] = useState("");
   const [subdistrictSearch, setSubdistrictSearch] = useState("");
   const [localitySearch, setLocalitySearch] = useState("");
+  const debouncedStateSearch = useDebouncedValue(stateSearch.trim());
+  const debouncedDistrictSearch = useDebouncedValue(districtSearch.trim());
+  const debouncedSubdistrictSearch = useDebouncedValue(subdistrictSearch.trim());
+  const debouncedLocalitySearch = useDebouncedValue(localitySearch.trim());
   const [showLocationCreator, setShowLocationCreator] = useState(false);
   const [pendingDeactivate, setPendingDeactivate] = useState<StudentLocation | null>(null);
   const [newLocationName, setNewLocationName] = useState("");
@@ -96,10 +101,10 @@ export function StudentAddressSection({ student, canUpdate, onClose }: Props) {
     alternate_phone: contactQuery.data.contact_details.alternate_phone,
     email_address: contactQuery.data.contact_details.email_address,
   } : null);
-  const statesQuery = useSchoolStudentLocationsQuery({ level: "state", q: stateSearch }, !showContactDetails);
-  const districtsQuery = useSchoolStudentLocationsQuery({ parentID: stateID || undefined, level: "district", q: districtSearch }, !showContactDetails && stateID > 0);
-  const subdistrictsQuery = useSchoolStudentLocationsQuery({ parentID: districtID || undefined, level: "subdistrict", q: subdistrictSearch }, !showContactDetails && districtID > 0);
-  const localitiesQuery = useSchoolStudentLocationsQuery({ parentID: subdistrictID || undefined, level: "locality", q: localitySearch }, !showContactDetails && subdistrictID > 0);
+  const statesQuery = useSchoolStudentLocationsQuery({ level: "state", q: debouncedStateSearch }, !showContactDetails);
+  const districtsQuery = useSchoolStudentLocationsQuery({ parentID: stateID || undefined, level: "district", q: debouncedDistrictSearch }, !showContactDetails && stateID > 0);
+  const subdistrictsQuery = useSchoolStudentLocationsQuery({ parentID: districtID || undefined, level: "subdistrict", q: debouncedSubdistrictSearch }, !showContactDetails && districtID > 0);
+  const localitiesQuery = useSchoolStudentLocationsQuery({ parentID: subdistrictID || undefined, level: "locality", q: debouncedLocalitySearch }, !showContactDetails && subdistrictID > 0);
   const saveAddress = useSaveSchoolStudentAddressMutation();
   const saveContact = useSaveSchoolStudentContactDetailsMutation();
   const createLocation = useCreateSchoolStudentLocationMutation();
