@@ -273,6 +273,8 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
       const payload = request.postDataJSON() as Record<string, unknown>;
       target.status = leaveDecision[2] === "approve" ? "approved" : "rejected";
       target.decision_comment = payload.comment ?? null;
+      target.decided_by_username = "staff-e2e-admin";
+      target.decided_at = "2026-12-01T10:00:00.000Z";
       await route.fulfill({ json: { message: "Decision saved" } });
       return;
     }
@@ -783,6 +785,9 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(decision).toBeVisible();
   await decision.getByRole("button", { name: "Confirm approval" }).click();
   await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
+  await chooseStaffSelect(page, "Leave request status", "All statuses");
+  await expect(page.getByText("Decision by: staff-e2e-admin")).toBeVisible();
+  await expect(page.getByText(/Decision date:/)).toBeVisible();
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
