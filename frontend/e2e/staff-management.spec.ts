@@ -1815,6 +1815,26 @@ test("staff final working date requires explicit confirmation before saving", as
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await page.getByRole("button", { name: "Edit employee profile for teacher.final-date" }).click();
   const editDialog = page.getByRole("dialog", { name: "Edit employee profile" });
+  const employmentFieldStyles = await editDialog.locator(".staff-employment-end-field").evaluateAll(fields => fields.map(field => {
+    const label = field.querySelector<HTMLElement>(".app-field-label, .staff-employment-end-label");
+    const control = field.querySelector<HTMLElement>(".app-date-trigger, .app-select-trigger");
+    return {
+      labelFontSize: label ? getComputedStyle(label).fontSize : "",
+      labelGap: getComputedStyle(field).rowGap,
+      controlFontSize: control ? getComputedStyle(control).fontSize : "",
+    };
+  }));
+  const standardField = editDialog.locator("form > label").filter({ hasText: "Email address" });
+  const standardLabelFontSize = await standardField.locator(".app-field-label").evaluate(element => getComputedStyle(element).fontSize);
+  const standardLabelGap = await standardField.evaluate(element => getComputedStyle(element).rowGap);
+  const standardControlFontSize = await standardField.locator("input").evaluate(element => getComputedStyle(element).fontSize);
+  expect(employmentFieldStyles).toHaveLength(4);
+  for (const field of employmentFieldStyles) {
+    expect(field.labelFontSize).toBe(standardLabelFontSize);
+    expect(field.labelGap).toBe(standardLabelGap);
+    expect(field.controlFontSize).toBe(standardControlFontSize);
+  }
+
   await editDialog.locator(".staff-employment-end-field .app-field-label").filter({ hasText: "Joining date" }).click();
   await expect(page.getByRole("dialog", { name: "Choose joining date" })).toHaveCount(0);
   await editDialog.locator(".staff-employment-end-label").filter({ hasText: "Employment status" }).click();
