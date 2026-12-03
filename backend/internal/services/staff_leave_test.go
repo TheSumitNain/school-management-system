@@ -305,6 +305,26 @@ func TestStaffLeaveServiceForwardsHolidayCalendarScope(t *testing.T) {
 }
 
 // Reject an offset that cannot be represented before it reaches PostgreSQL.
+func TestStaffLeavePaginationRejectsInvalidSearchAndLeaveTypeBeforeRepository(t *testing.T) {
+	repo := &staffLeaveRepositoryStub{}
+	service := NewStaffLeaveService(repo)
+	tests := []struct {
+		name string
+		search string
+		leaveTypeID int64
+	}{
+		{name: "search too long", search: string(make([]rune, 101))},
+		{name: "negative leave type", leaveTypeID: -1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := service.ListRequestsPage(context.Background(), 1, 1, "", 0, "", "", "", tt.search, tt.leaveTypeID, 1, 50)
+			if !errors.Is(err, ErrInvalidStaffLeave) { t.Fatalf("error=%v, want invalid leave request filters", err) }
+			if repo.listPageCalls != 0 { t.Fatal("invalid filters must not reach the repository") }
+		})
+	}
+}
+
 func TestStaffLeavePaginationRejectsOffsetOverflowBeforeRepository(t *testing.T) {
 	repo := &staffLeaveRepositoryStub{}
 	service := NewStaffLeaveService(repo)
