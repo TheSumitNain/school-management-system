@@ -173,3 +173,7 @@ For every page, record and evaluate:
 
 ### History and activity information hierarchy
 Staff History & Activity is not a plain text log. Each event uses a consistent hierarchy: event/action title (14px semibold), actor context (12px muted with a small uppercase descriptor), outcome chip (11px bold with semantic success/danger colour, border and subtle tint), and timestamp (11px muted tabular numerals). Successful events must be visibly successful; failed events must use danger semantics, never the generic inactive/neutral treatment. Metadata aligns consistently on desktop and stacks cleanly on narrow screens. This pattern is mandatory for audit/activity timelines across modules.
+
+
+### Shared action controls and icon consistency
+Actions that represent the same operation must use the same shared component and presentation across all Staff workspaces. Refresh actions use the shared `StaffRefreshButton`: a 15px refresh icon, 8px icon-label gap, 36px minimum height, 13px semibold label, accessible name, disabled state while fetching, and a spinning icon plus “Refreshing…” label while loading (respecting reduced-motion preferences). Do not create text-only Refresh buttons or page-specific refresh icon variants. Apply the same consolidation principle to Add, Edit, Delete, Save, Cancel, Export, Copy and View actions as those controls are standardized. Shared behaviour is more important than merely matching CSS.
