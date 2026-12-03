@@ -89,3 +89,6 @@
 .staff-leave-semantic-status.is-inactive,.staff-leave-holiday-inactive.is-inactive,.staff-leave-holiday-summary .is-inactive{border-color:var(--color-border);background:var(--color-surface-muted);color:var(--color-text-muted)}
 .staff-leave-holiday-summary .is-info,.staff-leave-category.is-info{border-color:var(--color-info);background:color-mix(in srgb,var(--color-info) 10%,var(--color-surface));color:var(--color-info)}
 .staff-leave-category.is-info{font-weight:650}
+
+/* Leave decision actions retain the shared staff button geometry. */
+.staff-leave-request .staff-leave-actions button{min-height:var(--button-height-sm);padding:10px 13px;border-radius:8px;font-size:11px}
