@@ -1,0 +1,139 @@
+/* One visual contract for every Staff workspace tab. Keep functional layouts local,
+   but centralize the shared surfaces, typography, controls, tables and status language. */
+.staff-management-page :is(.staff-attendance-panel,.staff-leave-panel,.staff-substitution-panel,.staff-workload-panel,.staff-operational-report-panel,.staff-id-controls){
+  min-width:0;
+  border:1px solid var(--color-border);
+  border-radius:12px;
+  background:var(--color-surface);
+}
+.staff-management-page :is(.staff-attendance-panel,.staff-leave-panel,.staff-substitution-panel,.staff-workload-panel,.staff-operational-report-panel){padding:16px}
+.staff-management-page :is(.staff-attendance-heading h2,.staff-leave-heading h2,.staff-substitution-heading h2,.staff-workload-report-heading h2,.staff-id-heading h2,.staff-operational-reports-toolbar h2,.staff-operational-report-title h3){
+  margin:0;
+  color:var(--color-text);
+  font:700 15px/1.35 var(--font-heading);
+  letter-spacing:normal;
+}
+.staff-management-page :is(.staff-attendance-heading p,.staff-leave-heading p,.staff-substitution-heading p,.staff-workload-report-heading p,.staff-id-heading p,.staff-operational-reports-toolbar p,.staff-operational-report-title p){
+  margin:5px 0 0;
+  color:var(--color-text-muted);
+  font:400 12px/1.5 var(--font-family);
+}
+.staff-management-page :is(.staff-attendance-toolbar>label,.staff-attendance-bulk>label,.staff-leave-panel form>label,.staff-substitution-panel form>label,.staff-workload-report-filters>label,.staff-operational-reports-toolbar>label,.staff-operational-report-filters>label,.staff-id-controls>label){
+  display:grid;
+  gap:var(--form-label-control-gap);
+  min-width:0;
+  color:var(--color-text);
+  font-family:var(--font-family);
+  font-size:var(--form-label-font-size);
+  font-weight:var(--form-label-font-weight);
+  line-height:var(--form-label-line-height);
+}
+.staff-management-page :is(.staff-attendance-toolbar input:not([type=checkbox]):not([type=radio]),.staff-attendance-bulk input:not([type=checkbox]):not([type=radio]),.staff-leave-panel input:not([type=checkbox]):not([type=radio]),.staff-leave-panel select,.staff-leave-panel textarea,.staff-substitution-panel input:not([type=checkbox]):not([type=radio]),.staff-substitution-panel select,.staff-substitution-panel textarea,.staff-workload-report-filters input,.staff-workload-report-filters select,.staff-operational-reports-toolbar input,.staff-operational-report-filters input,.staff-operational-report-filters select,.staff-id-controls input:not([type=checkbox]):not([type=radio]),.staff-id-controls select){
+  box-sizing:border-box;
+  min-height:var(--control-height-md);
+  border:1px solid var(--color-border);
+  border-radius:8px;
+  background:var(--color-surface);
+  color:var(--color-text);
+  font-family:var(--font-family);
+  font-size:var(--form-control-font-size);
+  font-weight:var(--form-control-font-weight);
+  line-height:var(--form-control-line-height);
+}
+.staff-management-page :is(.staff-attendance-toolbar label small,.staff-attendance-bulk label small,.staff-leave-panel label small,.staff-substitution-panel label small,.staff-workload-report-filters label small,.staff-operational-reports-toolbar label small,.staff-operational-report-filters label small,.staff-id-controls label small){
+  color:var(--color-text-muted);
+  font-size:var(--form-helper-font-size);
+  font-weight:400;
+  line-height:1.5;
+}
+.staff-management-page :is(.staff-attendance-table-wrap,.staff-workload-report-daily,.staff-operational-report-table-wrap,.staff-workload-grid-wrap,.staff-attendance-monthly-table-wrap){
+  min-width:0;
+  overflow-x:auto;
+  border:1px solid var(--color-border);
+  border-radius:10px;
+}
+.staff-management-page :is(.staff-attendance-table,.staff-workload-report-daily table,.staff-operational-report-table-wrap table,.staff-workload-grid){
+  width:100%;
+  border-collapse:collapse;
+  color:var(--color-text);
+  font-family:var(--font-family);
+  font-size:12px;
+}
+.staff-management-page :is(.staff-attendance-table th,.staff-attendance-table td,.staff-workload-report-daily th,.staff-workload-report-daily td,.staff-operational-report-table-wrap th,.staff-operational-report-table-wrap td,.staff-workload-grid th,.staff-workload-grid td){
+  padding:9px 11px;
+  border-bottom:1px solid var(--color-border);
+  text-align:left;
+  vertical-align:middle;
+  line-height:1.45;
+}
+.staff-management-page :is(.staff-attendance-table th,.staff-workload-report-daily th,.staff-operational-report-table-wrap th,.staff-workload-grid thead th){
+  background:var(--color-surface-raised);
+  color:var(--color-text-muted);
+  font-size:11px;
+  font-weight:700;
+}
+.staff-management-page :is(.staff-secondary-button,.staff-attendance-save,.staff-attendance-reset,.staff-attendance-batch-submit-button,.staff-leave-actions button,.staff-leave-holiday-actions button,.staff-substitution-refresh,.staff-substitution-cancel,.staff-workload-report-export,.staff-operational-report-export,.staff-operational-report-panel-heading button,.staff-operational-report-pagination button,.staff-id-selection-actions button){
+  box-sizing:border-box;
+  min-height:34px;
+  padding:7px 11px;
+  border-radius:8px;
+  font-family:var(--font-family);
+  font-size:11px;
+  font-weight:650;
+  line-height:1.25;
+}
+.staff-management-page :is(.staff-leave-status,.staff-substitution-status,.staff-workload-report-state,.staff-operational-report-status,.staff-record-status){
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:22px;
+  padding:3px 8px;
+  border:1px solid var(--color-border);
+  border-radius:999px;
+  background:var(--color-surface-muted);
+  color:var(--color-text-muted);
+  font-size:10px;
+  font-weight:700;
+  line-height:1.2;
+  white-space:nowrap;
+}
+.staff-management-page :is(.staff-leave-status.approved,.staff-substitution-status.completed,.staff-workload-report-state.active,.staff-workload-report-state.enabled,.staff-operational-report-status.approved,.staff-operational-report-status.verified,.staff-record-status.verified){
+  border-color:var(--color-success);
+  background:color-mix(in srgb,var(--color-success) 10%,var(--color-surface));
+  color:var(--color-success);
+}
+.staff-management-page :is(.staff-leave-status.pending,.staff-record-status.pending){
+  border-color:var(--color-warning);
+  background:color-mix(in srgb,var(--color-warning) 10%,var(--color-surface));
+  color:var(--color-warning);
+}
+.staff-management-page :is(.staff-leave-status.rejected,.staff-operational-report-status.rejected,.staff-record-status.rejected){
+  border-color:var(--color-danger);
+  background:color-mix(in srgb,var(--color-danger) 9%,var(--color-surface));
+  color:var(--color-danger);
+}
+.staff-management-page :is(.staff-leave-status.cancelled,.staff-substitution-status.cancelled,.staff-workload-report-state.inactive,.staff-workload-report-state.disabled){
+  border-color:var(--color-border);
+  background:var(--color-surface-muted);
+  color:var(--color-text-muted);
+}
+.staff-management-page :is(.staff-substitution-status.scheduled){
+  border-color:var(--color-info);
+  background:color-mix(in srgb,var(--color-info) 9%,var(--color-surface));
+  color:var(--color-info);
+}
+.staff-management-page :is(.staff-attendance-message.error,.staff-leave-error,.staff-substitution-error,.staff-workload-report-error,.staff-operational-report-error){
+  color:var(--color-danger);
+}
+.staff-management-page :is(.staff-attendance-note,.staff-attendance-calendar-note,.staff-leave-note,.staff-substitution-note,.staff-workload-report-note){
+  border-color:var(--color-border);
+  border-radius:9px;
+  background:var(--color-surface-raised);
+  color:var(--color-text-muted);
+  font-size:11px;
+  line-height:1.5;
+}
+@media(max-width:700px){
+  .staff-management-page :is(.staff-attendance-panel,.staff-leave-panel,.staff-substitution-panel,.staff-workload-panel,.staff-operational-report-panel){padding:13px}
+  .staff-management-page :is(.staff-attendance-heading,.staff-substitution-heading,.staff-workload-report-heading,.staff-id-heading){flex-wrap:wrap}
+}
