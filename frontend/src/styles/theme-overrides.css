@@ -693,12 +693,13 @@ input[type="radio"] {
 }
 
 
-/* Final theme-layer authority: page and modal layout CSS may size controls,
-   but must never assign a different surface to a text-entry control. */
+/* One neutral surface for every text-entry control. Using the same surface
+   token prevents textarea, input and select backgrounds from drifting between
+   themes or page-specific form styles. */
 :root :is(
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   select,
   textarea
 ) {
-  background-color: var(--color-input-bg);
+  background-color: var(--color-surface);
 }
