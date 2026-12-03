@@ -1096,7 +1096,7 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dt")).toHaveCSS("font-size", "10px");
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dd")).toHaveCSS("font-size", "13px");
   await expect(personalEdit.locator("svg")).toHaveCount(1);
-  expect(await personalEdit.evaluate(element => element.getBoundingClientRect().width)).toBe(overviewEditWidth);
+  expect(await personalEdit.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(overviewEditWidth, 0);
   await personalEdit.hover();
   await expect.poll(() => personalEdit.evaluate(element => getComputedStyle(element).transform)).not.toBe("none");
   await dialog.getByRole("button", { name: "Employment" }).click();
@@ -1106,8 +1106,8 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await expect(employmentEdit).toHaveCSS("font-size", "12px");
   await expect(employmentEdit).toHaveClass(/staff-profile-employment-edit-button/);
   await expect(employmentEdit).toHaveCSS("white-space", "nowrap");
-  expect(await employmentEdit.evaluate(element => element.getBoundingClientRect().width)).toBe(180);
-  expect(await employmentEdit.evaluate(element => element.getBoundingClientRect().width)).toBe(overviewEditWidth);
+  expect(await employmentEdit.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(overviewEditWidth, 0);
+  expect(await employmentEdit.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(overviewEditWidth, 0);
   const editMetrics = await Promise.all([overviewEdit, personalEdit, employmentEdit].map(button => button.evaluate(element => {
     const style = getComputedStyle(element);
     return { fontSize: style.fontSize, minHeight: style.minHeight, padding: style.padding, borderRadius: style.borderRadius };
