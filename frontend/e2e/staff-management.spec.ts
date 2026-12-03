@@ -1081,7 +1081,7 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await expect(dialog.locator(".staff-profile-tabs button").first()).toHaveCSS("font-size", "10px");
   const overviewEdit = dialog.getByRole("button", { name: "Edit employee details" });
   await expect(overviewEdit.locator("svg")).toHaveCount(1);
-  await expect(overviewEdit).toHaveCSS("font-size", "11px");
+  await expect(overviewEdit).toHaveCSS("font-size", "12px");
   await expect(dialog.locator(".staff-profile-overview > div").first().locator("span")).toHaveCSS("font-size", "9px");
   await expect(dialog.locator(".staff-profile-overview > div").first().locator("strong")).toHaveCSS("font-size", "11px");
   await expect(dialog.locator(".staff-profile-overview > div").filter({ has: page.getByText("Employment", { exact: true }) }).locator("strong")).toHaveClass(/is-success/);
@@ -1089,7 +1089,7 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await dialog.getByRole("button", { name: "Personal Details" }).click();
   await expect(dialog.getByText("profile.teacher@example.com")).toBeVisible();
   await expect(dialog.locator(".staff-profile-section h3")).toHaveCSS("font-size", "14px");
-  await expect(personalEdit).toHaveCSS("font-size", "11px");
+  await expect(personalEdit).toHaveCSS("font-size", "12px");
   await expect(personalEdit).toHaveCSS("min-height", "30px");
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dt")).toHaveCSS("font-size", "9px");
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dd")).toHaveCSS("font-size", "11px");
@@ -1102,7 +1102,7 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   const employmentEdit = dialog.getByRole("button", { name: "Edit employment details" });
   await expect(employmentEdit.locator("svg")).toHaveCount(1);
   await expect(dialog.locator(".staff-profile-section h3")).toHaveCSS("font-size", "14px");
-  await expect(employmentEdit).toHaveCSS("font-size", "11px");
+  await expect(employmentEdit).toHaveCSS("font-size", "12px");
   await expect(employmentEdit).toHaveCSS("min-height", "30px");
   expect(await employmentEdit.evaluate(element => element.getBoundingClientRect().width)).toBeLessThan(190);
   const editMetrics = await Promise.all([overviewEdit, personalEdit, employmentEdit].map(button => button.evaluate(element => {
@@ -1122,7 +1122,7 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   const assignmentNavigation = dialog.getByRole("button", { name: "Open assignments workspace" });
   await expect(assignmentNavigation).toBeVisible();
   await expect(assignmentNavigation.locator("svg")).toHaveCount(1);
-  await expect(assignmentNavigation).toHaveCSS("font-size", "11px");
+  await expect(assignmentNavigation).toHaveCSS("font-size", "12px");
   expect(await assignmentNavigation.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
   expect(await assignmentNavigation.evaluate(element => getComputedStyle(element).borderTopWidth)).toBe("1px");
   await dialog.getByRole("button", { name: "Documents" }).click();
@@ -3034,9 +3034,9 @@ test("staff profile does not retain the previous employee's timetable while the 
   await expect(dialog.getByText("Second Teacher Timetable")).toBeVisible();
   const workloadMetrics = dialog.locator(".staff-workload-summary article");
   await expect(workloadMetrics).toHaveCount(5);
-  await expect(workloadMetrics.first().locator("span")).toHaveCSS("font-size", "10px");
-  await expect(workloadMetrics.first().locator("span svg")).toHaveCSS("width", "14px");
-  await expect(workloadMetrics.first().locator("strong")).toHaveCSS("font-size", "16px");
+  await expect(workloadMetrics.first().locator("span")).toHaveCSS("font-size", "12px");
+  await expect(workloadMetrics.first().locator("span svg")).toHaveCSS("width", "15px");
+  await expect(workloadMetrics.first().locator("strong")).toHaveCSS("font-size", "20px");
   const metricRows = await workloadMetrics.evaluateAll(elements => elements.map(element => Math.round(element.getBoundingClientRect().top)));
   expect(new Set(metricRows).size).toBe(1);
   await expect(dialog.locator(".staff-workload-heading h3")).toHaveCSS("font-size", "14px");
