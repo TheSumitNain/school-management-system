@@ -689,13 +689,20 @@
 :root .staff-attendance-table .staff-attendance-inline-status>button.staff-attendance-inline-choice.status-late[aria-pressed="true"]{border:2px solid var(--color-warning);background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface));color:var(--color-warning);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-warning) 12%,transparent)}
 
 /* Overview metrics and readiness counts communicate their state at a glance. */
-.staff-overview-cards article.is-success{border-color:color-mix(in srgb,var(--color-success) 42%,var(--color-border));background:color-mix(in srgb,var(--color-success) 7%,var(--color-surface))}
+.staff-overview-card-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.staff-overview-card-heading>span:first-child{display:block;color:var(--color-text-muted);font-size:11px;font-weight:650}
+.staff-overview-card-icon{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:9px;background:color-mix(in srgb,var(--staff-metric-color) 10%,var(--color-surface));color:var(--staff-metric-color)}
+.staff-overview-cards article{border-left:3px solid var(--staff-metric-color);background:var(--color-surface)}
+.staff-overview-cards article.is-success{--staff-metric-color:var(--color-success)}
 .staff-overview-cards article.is-success>strong,.staff-readiness-list strong.is-success{color:var(--color-success)}
-.staff-overview-cards article.is-warning{border-color:color-mix(in srgb,var(--color-warning) 46%,var(--color-border));background:color-mix(in srgb,var(--color-warning) 8%,var(--color-surface))}
+.staff-overview-cards article.is-warning{--staff-metric-color:var(--color-warning)}
 .staff-overview-cards article.is-warning>strong,.staff-readiness-list strong.is-warning{color:var(--color-warning)}
-.staff-overview-cards article.is-danger{border-color:color-mix(in srgb,var(--color-danger) 46%,var(--color-border));background:color-mix(in srgb,var(--color-danger) 7%,var(--color-surface))}
+.staff-overview-cards article.is-danger{--staff-metric-color:var(--color-danger)}
 .staff-overview-cards article.is-danger>strong,.staff-readiness-list strong.is-danger{color:var(--color-danger)}
-.staff-overview-cards article.is-info{border-color:color-mix(in srgb,var(--color-info) 42%,var(--color-border));background:color-mix(in srgb,var(--color-info) 7%,var(--color-surface))}
+.staff-overview-cards article.is-info{--staff-metric-color:var(--color-info)}
 .staff-overview-cards article.is-info>strong{color:var(--color-info)}
+.staff-overview-cards article.is-neutral{--staff-metric-color:var(--color-text-muted)}
+.staff-overview-attention{order:0}
+.staff-overview-lower>.staff-overview-panel:last-child{order:1}
 .staff-readiness-list strong.is-neutral{color:var(--color-text-muted)}
 .staff-readiness-list strong.is-success,.staff-readiness-list strong.is-warning,.staff-readiness-list strong.is-danger,.staff-readiness-list strong.is-neutral{font-weight:750}
