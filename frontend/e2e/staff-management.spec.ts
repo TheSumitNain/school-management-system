@@ -6971,11 +6971,20 @@ test("staff experience cannot be marked current while an end date is entered", a
     status: "active", must_change_password: false, created_at: "2026-04-01T00:00:00.000Z",
   }];
   const savedPayloads: Array<Record<string, unknown>> = [];
+  const recordRows: Record<"qualifications" | "certifications" | "experience", Array<Record<string, unknown>>> = {
+    qualifications: [], certifications: [], experience: [],
+  };
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "users.create", "users.update"], async (collection, route) => {
     expect(collection).toBe("experience");
-    savedPayloads.push(route.request().postDataJSON() as Record<string, unknown>);
-    await route.fulfill({ status: 201, json: { experience: { id: 1, ...savedPayloads[0] } } });
-  });
+    const payload = route.request().postDataJSON() as Record<string, unknown>;
+    savedPayloads.push(payload);
+    const saved = {
+      ...payload, id: 1, staff_principal_id: 616, verification_status: "pending",
+      created_at: "2026-11-21T00:00:00.000Z", updated_at: "2026-11-21T00:00:00.000Z",
+    };
+    recordRows.experience.push(saved);
+    await route.fulfill({ status: 201, json: { experience: saved } });
+  }, undefined, recordRows);
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await page.getByRole("button", { name: "View profile for teacher.current-experience" }).click();
   const dialog = page.getByRole("dialog", { name: "Current Experience Teacher" });
