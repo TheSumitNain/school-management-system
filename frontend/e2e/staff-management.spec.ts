@@ -1298,7 +1298,7 @@ test("staff leave request pagination remains stable and resets when filters redu
   }];
   const requests = Array.from({ length: 101 }, (_, index) => ({
     id: index + 1, staff_principal_id: 501, employee_code: "EMP-LEAVE-PAGE-01",
-    staff_name: "Pagination Teacher", leave_type_id: 1, leave_type_name: "Casual Leave",
+    staff_name: "Pagination Teacher " + (index + 1), employee_code: "EMP-LEAVE-PAGE-" + (index + 1), leave_type_id: 1, leave_type_name: "Casual Leave",
     start_date: schoolDateOffset(30 + index).toISOString().slice(0, 10),
     end_date: schoolDateOffset(30 + index).toISOString().slice(0, 10),
     duration_type: "full_day", half_day_session: null, reason: "Pagination request " + (index + 1),
@@ -1321,11 +1321,11 @@ test("staff leave request pagination remains stable and resets when filters redu
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   // The workspace defaults to All statuses so completed decisions remain visible.
   await expect(page.getByText("Showing 1–50 of 101")).toBeVisible();
-  await expect(page.getByText("Pagination request 101")).toBeVisible();
+  await expect(page.getByText("Pagination Teacher 101")).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByText("Showing 51–100 of 101")).toBeVisible();
-  await expect(page.getByText("Pagination request 51")).toBeVisible();
-  await expect(page.getByText("Pagination request 101")).toHaveCount(0);
+  await expect(page.getByText("Pagination Teacher 51")).toBeVisible();
+  await expect(page.getByText("Pagination Teacher 101")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Next" })).toBeEnabled();
 
   const approvedRequest = page.waitForRequest(request => {
