@@ -33,3 +33,7 @@
 
 /* Date picker trigger uses the same typography as every standard form control. */
 .app-date-trigger{font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
+
+
+/* Modal date popovers escape the scrollable form viewport but remain inside its visible bounds. */
+.app-date-popover-modal{position:fixed;z-index:1101;}
