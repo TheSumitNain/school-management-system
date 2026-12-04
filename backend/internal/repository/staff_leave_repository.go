@@ -88,6 +88,11 @@ func leaveWriteError(err error)error{
  if errors.Is(err,pgx.ErrNoRows){return ErrStaffLeaveNotFound}
  return err
 }
+func validateStaffLeaveNotBackdated(start, today time.Time) error {
+ if start.Before(today) { return ErrInvalidStaffLeave }
+ return nil
+}
+
 func cleanOptional(v *string,max int)(*string,error){
  if v==nil{return nil,nil}; s:=strings.TrimSpace(*v);if s==""{return nil,nil};if len([]rune(s))>max{return nil,ErrInvalidStaffLeave};return &s,nil
 }
@@ -171,7 +176,7 @@ func(r *StaffLeaveRepository) CreateRequest(ctx context.Context,actor,school int
  if authorizeGuardian(ctx,tx,actor,school,"staff.leave.manage_requests")!=nil{return nil,ErrStaffLeaveAccessDenied}
  if x.StaffPrincipalID<=0||x.LeaveTypeID<=0{return nil,ErrInvalidStaffLeave}
  start,e:=parseStaffLeaveDate(x.StartDate);if e!=nil{return nil,ErrInvalidStaffLeave};end,e:=parseStaffLeaveDate(x.EndDate);if e!=nil||end.Before(start){return nil,ErrInvalidStaffLeave}
- today,e:=parseStaffLeaveDate(schooltime.TodayDate());if e!=nil||start.Before(today){return nil,ErrInvalidStaffLeave}
+ today,e:=parseStaffLeaveDate(schooltime.TodayDate());if e!=nil{return nil,ErrInvalidStaffLeave};if e=validateStaffLeaveNotBackdated(start,today);e!=nil{return nil,e}
  x.DurationType=strings.TrimSpace(x.DurationType);x.Reason=strings.TrimSpace(x.Reason)
  if len([]rune(x.Reason))==0||len([]rune(x.Reason))>1000{return nil,ErrInvalidStaffLeave}
  if x.DurationType=="half_day"{if !start.Equal(end)||x.HalfDaySession==nil||(*x.HalfDaySession!="first_half"&&*x.HalfDaySession!="second_half"){return nil,ErrInvalidStaffLeave}}else if x.DurationType=="full_day"{x.HalfDaySession=nil}else{return nil,ErrInvalidStaffLeave}
