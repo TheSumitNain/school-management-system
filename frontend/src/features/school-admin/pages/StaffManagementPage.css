@@ -528,12 +528,12 @@
 .staff-attendance-monthly-table{width:max-content;min-width:max-content;table-layout:fixed;border-collapse:separate;border-spacing:0}
 .staff-attendance-monthly-table th,.staff-attendance-monthly-table td{padding:7px 5px;text-align:center;white-space:nowrap}
 .staff-attendance-monthly-table .staff-attendance-monthly-group-heading{background:var(--color-surface-muted);font-size:10px;font-weight:750;text-align:center}
-.staff-attendance-monthly-table .staff-attendance-monthly-employee-col{width:205px}.staff-attendance-monthly-table .staff-attendance-monthly-day-col{width:31px}.staff-attendance-monthly-table .staff-attendance-monthly-total-col{width:auto}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee-col{width:205px}.staff-attendance-monthly-table .staff-attendance-monthly-day-col{width:31px}.staff-attendance-monthly-table .staff-attendance-monthly-total-col{width:84px}
 .staff-attendance-monthly-table .staff-attendance-monthly-employee-heading,.staff-attendance-monthly-table .staff-attendance-monthly-employee{position:sticky;left:0;z-index:2;width:205px;min-width:205px;max-width:205px;text-align:left;background:var(--color-surface)}
 .staff-attendance-monthly-table .staff-attendance-monthly-employee-heading{z-index:3;background:var(--color-surface-muted)}
 .staff-attendance-monthly-table .staff-attendance-monthly-day-heading{width:31px;min-width:31px;padding:7px 2px;font-size:10px;text-align:center}
 .staff-attendance-monthly-table .staff-attendance-monthly-day-cell{width:31px;min-width:31px;padding:5px 2px}
-.staff-attendance-monthly-table .staff-attendance-monthly-total-heading,.staff-attendance-monthly-table .staff-attendance-monthly-total-cell{width:auto;min-width:0;padding-inline:5px}
+.staff-attendance-monthly-table .staff-attendance-monthly-total-heading,.staff-attendance-monthly-table .staff-attendance-monthly-total-cell{width:84px;min-width:84px;padding-inline:5px}
 .staff-attendance-monthly-table .staff-attendance-monthly-total-heading{white-space:normal;line-height:1.25}
 .staff-attendance-monthly-table .staff-attendance-monthly-total-heading small{display:block;margin-top:3px;font-size:9px;font-weight:500;line-height:1.25}
 
