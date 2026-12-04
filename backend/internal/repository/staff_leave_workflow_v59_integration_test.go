@@ -1060,7 +1060,7 @@ func TestApprovedStaffLeavePartialAndFullCancellationPostgresIntegration(t *test
  t.Run("past-only approved leave cannot be cancelled",func(t *testing.T){
   start,end:=date(-7),date(-6)
   id:=createApproved(start,end,"Past-only cancellation integration")
-  if err:=f.repo.Cancel(f.ctx,f.adminPrincipalID,f.schoolID,id,"Attempt past cancellation");!errors.Is(err,ErrStaffLeaveConflict){t.Fatalf("past-only cancellation error=%v, want ErrStaffLeaveConflict",err)}
+  if err:=f.repo.Cancel(f.ctx,f.adminPrincipalID,f.schoolID,id,"Attempt past cancellation");!errors.Is(err,ErrStaffLeaveCancellationNotAllowed){t.Fatalf("past-only cancellation error=%v, want ErrStaffLeaveCancellationNotAllowed",err)}
   var status string
   var projections int
   if err:=f.pool.QueryRow(f.ctx,`SELECT status FROM staff_leave_requests WHERE id=$1`,id).Scan(&status);err!=nil{t.Fatalf("read past-only request: %v",err)}
