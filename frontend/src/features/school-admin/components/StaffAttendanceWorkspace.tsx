@@ -601,7 +601,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
           <span className="staff-attendance-calendar-exclusion">Excluded from totals</span>
         </header>
         <div className="staff-attendance-calendar-context-grid">
-          {canReadLeaveContext && <div className="staff-attendance-calendar-context-group">
+          {canReadLeaveContext && <div className="staff-attendance-calendar-context-group is-leave">
             <div className="staff-attendance-calendar-group-heading"><h3>Approved leave</h3><span>{approvedMonthLeave.isSuccess ? approvedMonthLeave.data.length : "—"}</span></div>
             {approvedMonthLeave.isPending && <p className="staff-attendance-calendar-context-message" role="status">Loading approved leave…</p>}
             {approvedMonthLeave.isError && <p className="staff-attendance-calendar-context-message is-error" role="status">Approved leave context could not be loaded. Attendance totals remain unchanged.</p>}
@@ -614,7 +614,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
               </li>)}
             </ul>}
           </div>}
-          {canReadHolidayContext && <div className="staff-attendance-calendar-context-group">
+          {canReadHolidayContext && <div className="staff-attendance-calendar-context-group is-holiday">
             <div className="staff-attendance-calendar-group-heading"><h3>School holidays</h3><span>{monthHolidays.isSuccess ? monthHolidays.data.data.length : "—"}</span></div>
             {monthHolidays.isPending && <p className="staff-attendance-calendar-context-message" role="status">Loading school holidays…</p>}
             {monthHolidays.isError && <p className="staff-attendance-calendar-context-message is-error" role="status">School holiday context could not be loaded.</p>}
