@@ -835,9 +835,9 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(page.getByRole("button", { name: "Leave applications", exact: true })).toHaveCount(0);
   const leaveTable = page.getByRole("table", { name: "Staff leave applications" });
   await expect(leaveTable).toBeVisible();
-  await expect(leaveTable.locator("thead th")).toHaveText(["Staff member", "Leave type", "Dates", "Duration", "Reason", "Status", "Decision details", "Actions"]);
+  await expect(leaveTable.locator("thead th")).toHaveText(["Staff member", "Leave", "Dates", "Days", "Status", "Details", "Actions"]);
   await expect(leaveTable.getByText("Leave Teacher")).toBeVisible();
-  await expect(leaveTable.getByText("Family commitment")).toBeVisible();
+  await expect(leaveTable.getByText("CL", { exact: true })).toBeVisible();
   await expect(leaveTable.getByText("pending", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   const leaveTableGeometry = await page.locator(".staff-leave-table-wrap").evaluate(element => ({
@@ -845,11 +845,20 @@ test("staff leave workspace reviews applications and displays configured leave t
     scrollWidth: element.scrollWidth,
     right: element.getBoundingClientRect().right,
   }));
-  expect(leaveTableGeometry.scrollWidth).toBeGreaterThan(leaveTableGeometry.clientWidth);
+  expect(leaveTableGeometry.scrollWidth).toBeLessThanOrEqual(leaveTableGeometry.clientWidth + 1);
   expect(leaveTableGeometry.right).toBeLessThanOrEqual(391);
+  await expect(leaveTable.locator("tbody tr").first()).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 720 });
+  await leaveTable.getByRole("button", { name: "See more details for Leave Teacher leave request" }).click();
+  const detailDrawer = page.getByRole("dialog", { name: "Leave request details" });
+  await expect(detailDrawer).toContainText("Leave Teacher");
+  await expect(detailDrawer).toContainText("Casual Leave");
+  await expect(detailDrawer).toContainText("Family commitment");
+  await expect(detailDrawer).toContainText("First half");
+  await expect(detailDrawer).toContainText("Awaiting decision");
+  await detailDrawer.getByRole("button", { name: "Close leave request details" }).click();
+  await expect(detailDrawer).toHaveCount(0);
   await expect(page.getByText("Leave Teacher")).toBeVisible();
-  await expect(page.getByText("Family commitment")).toBeVisible();
   await page.getByRole("button", { name: "Approve" }).click();
   const decision = page.getByRole("dialog", { name: "Approve leave request" });
   await expect(decision).toBeVisible();
