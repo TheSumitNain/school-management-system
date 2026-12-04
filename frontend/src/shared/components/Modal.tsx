@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import "./Modal.css";
 
 const openModalStack: string[] = [];
+let originalBodyOverflow: string | null = null;
 
 type Props = {
   open: boolean;
@@ -27,9 +28,9 @@ export function Modal({ open, title, description, onClose, children, closeDisabl
 
   useEffect(() => {
     if (!open) return;
+    if (openModalStack.length === 0) originalBodyOverflow = document.body.style.overflow;
     openModalStack.push(modalID);
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const frame = window.requestAnimationFrame(() => {
       // A reused modal may retain its previous scroll position. Reset it on
@@ -80,7 +81,12 @@ export function Modal({ open, title, description, onClose, children, closeDisabl
       document.removeEventListener("keydown", onKeyDown);
       const stackIndex = openModalStack.lastIndexOf(modalID);
       if (stackIndex >= 0) openModalStack.splice(stackIndex, 1);
-      document.body.style.overflow = previousOverflow;
+      if (openModalStack.length === 0) {
+        document.body.style.overflow = originalBodyOverflow ?? "";
+        originalBodyOverflow = null;
+      } else {
+        document.body.style.overflow = "hidden";
+      }
       previousFocus.current?.focus();
     };
   }, [open, closeDisabled, modalID, initialFocusSelector]);
