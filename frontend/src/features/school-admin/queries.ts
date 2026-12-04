@@ -492,16 +492,18 @@ export const staffLeaveQueryKeys = {
   all: [...schoolAdminQueryKeys.staff(), "leave"] as const,
   types: () => [...staffLeaveQueryKeys.all, "types"] as const,
   requests: (filters:{status?:string;staffPrincipalID?:number;leaveTypeID?:number;search?:string;onDate?:string;fromDate?:string;toDate?:string;page?:number;pageSize?:number}) => [...staffLeaveQueryKeys.all,"requests",filters] as const,
+  requestLists: () => [...staffLeaveQueryKeys.all,"requests"] as const,
   holidays: (from:string,to:string,includeInactive:boolean) => [...staffLeaveQueryKeys.all,"holidays",from,to,includeInactive] as const,
+  holidayLists: () => [...staffLeaveQueryKeys.all,"holidays"] as const,
 };
 export function useStaffLeaveTypesQuery(enabled=true){return useQuery({queryKey:staffLeaveQueryKeys.types(),queryFn:({signal})=>getStaffLeaveTypes(signal),enabled,staleTime:15000});}
 export function useStaffLeaveRequestsQuery(filters:{status?:string;staffPrincipalID?:number;leaveTypeID?:number;search?:string;onDate?:string;fromDate?:string;toDate?:string;page?:number;pageSize?:number},enabled=true){return useQuery({queryKey:staffLeaveQueryKeys.requests(filters),queryFn:({signal})=>getStaffLeaveRequests(filters,signal),enabled,staleTime:10000});}
 export function useSchoolHolidaysQuery(academicYearID:number,from:string,to:string,enabled=true,includeInactive=false){return useQuery({queryKey:staffLeaveQueryKeys.holidays(String(academicYearID)+":"+from,to,includeInactive),queryFn:({signal})=>getSchoolHolidays(academicYearID,from,to,signal,includeInactive),enabled:enabled&&academicYearID>0&&Boolean(from)&&Boolean(to),staleTime:30000});}
-function useStaffLeaveMutation<T>(fn:(input:T)=>Promise<unknown>,refreshAuditHistory=false,refreshLeaveContext=false,refreshHolidayContext=false){
+function useStaffLeaveMutation<T>(fn:(input:T)=>Promise<unknown>,invalidationKey:readonly unknown[],refreshAuditHistory=false,refreshLeaveContext=false,refreshHolidayContext=false){
  const client=useQueryClient();
  return useMutation({mutationFn:fn,onSuccess:async()=>{
   await Promise.all([
-   client.invalidateQueries({queryKey:staffLeaveQueryKeys.all}),
+   client.invalidateQueries({queryKey:invalidationKey}),
    ...(refreshAuditHistory?[client.invalidateQueries({queryKey:["staff-audit-events"]})]:[]),
    ...(refreshLeaveContext?[
     client.invalidateQueries({queryKey:["staff-leave-context"]}),
@@ -514,11 +516,11 @@ function useStaffLeaveMutation<T>(fn:(input:T)=>Promise<unknown>,refreshAuditHis
   ]);
  }});
 }
-export function useSaveStaffLeaveTypeMutation(){return useStaffLeaveMutation(saveStaffLeaveType);}
-export function useCreateStaffLeaveRequestMutation(){return useStaffLeaveMutation(createStaffLeaveRequest,true,true);}
-export function useDecideStaffLeaveRequestMutation(){return useStaffLeaveMutation((input:{requestID:number;decision:"approve"|"reject";comment?:string})=>decideStaffLeaveRequest(input.requestID,input.decision,input.comment),true,true);}
-export function useCancelStaffLeaveRequestMutation(){return useStaffLeaveMutation(cancelStaffLeaveRequest,true,true);}
-export function useSaveSchoolHolidayMutation(){return useStaffLeaveMutation(saveSchoolHoliday,false,false,true);}
+export function useSaveStaffLeaveTypeMutation(){return useStaffLeaveMutation(saveStaffLeaveType,staffLeaveQueryKeys.types());}
+export function useCreateStaffLeaveRequestMutation(){return useStaffLeaveMutation(createStaffLeaveRequest,staffLeaveQueryKeys.requestLists(),true,true);}
+export function useDecideStaffLeaveRequestMutation(){return useStaffLeaveMutation((input:{requestID:number;decision:"approve"|"reject";comment?:string})=>decideStaffLeaveRequest(input.requestID,input.decision,input.comment),staffLeaveQueryKeys.requestLists(),true,true);}
+export function useCancelStaffLeaveRequestMutation(){return useStaffLeaveMutation(cancelStaffLeaveRequest,staffLeaveQueryKeys.requestLists(),true,true);}
+export function useSaveSchoolHolidayMutation(){return useStaffLeaveMutation(saveSchoolHoliday,staffLeaveQueryKeys.holidayLists(),false,false,true);}
 
 export const staffSubstitutionQueryKeys = {
   all: [...schoolAdminQueryKeys.staff(), "substitutions"] as const,
