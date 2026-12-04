@@ -1337,10 +1337,8 @@ test("staff leave request pagination remains stable and resets when filters redu
   await page.getByRole("option", { name: "Approved" }).click();
   const approvedURL = new URL((await approvedRequest).url());
   expect(approvedURL.searchParams.get("page")).toBe("1");
-  await expect(page.getByText("Showing 1–1 of 1")).toBeVisible();
   await expect(page.getByText("Pagination request 101")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Previous" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+  await expect(page.locator(".staff-leave-pagination")).toHaveCount(0);
   expect(requestedPages.some(item => item.page === 1 && item.status === "approved")).toBe(true);
 });
 
