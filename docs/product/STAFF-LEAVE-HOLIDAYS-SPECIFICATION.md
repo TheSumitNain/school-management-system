@@ -318,3 +318,11 @@ Research interpretation: school ERP documentation commonly models an academic se
 - The current staff list is filtered client-side. If staff lookup is later changed to server pagination/search, the picker must query by search term and preserve the same eligibility and school-scope rules.
 - Shared Select popups used inside modals must layer above modal content and remain included in the modal keyboard focus flow.
 - Preserve the existing responsive layout, centralized design tokens and shared form typography; this change must not alter global font sizing or other pages' grid layouts.
+
+
+## 14. Leave Requests and Holiday Calendar UI corrections (2026-12-04)
+
+- Leave Requests is a single-panel view and the Applications panel must span the full available workspace width at mobile, tablet and desktop sizes.
+- The on-behalf request form exposes one primary submit action only: **Submit request**. After valid fields are entered, clicking it opens the existing confirmation dialog; the request is sent only after explicit confirmation. Do not show a second submit/review action inside the form.
+- Holiday Active / Inactive / Total summary chips must have clear vertical spacing from the Academic Year selector and the holiday list.
+- Shared Modal scroll locking must be safe for nested confirmation dialogs. Closing nested and parent dialogs, including after a successful holiday category edit, must always restore the page's original body overflow state so the page remains scrollable without a reload.
