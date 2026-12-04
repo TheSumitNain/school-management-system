@@ -5606,7 +5606,7 @@ test("staff reports show monthly attendance and leave summaries only with matchi
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Attendance & leave reports" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Monthly staff attendance" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Leave requests" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Active Teacher" }).first()).toBeVisible();
   await expect(page.getByRole("cell", { name: "Leave Teacher" })).toBeVisible();
 
@@ -5820,7 +5820,7 @@ test("staff reports do not request attendance or leave data without their read p
   await expect(page.getByRole("heading", { name: "Staff Reports" })).toBeVisible();
   await expect(page.getByText("Attendance and leave reports are hidden because you do not have their read permissions.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Monthly staff attendance" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Leave applications" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Leave requests" })).toHaveCount(0);
 });
 
 test("staff directory CSV export is filtered, UTF-8 compatible and safe from spreadsheet formulas", async ({ page }) => {
