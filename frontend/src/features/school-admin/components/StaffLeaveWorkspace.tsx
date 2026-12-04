@@ -126,9 +126,26 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const writeLocks=useRef({leaveRequest:false,decision:false,cancel:false,holiday:false});
  useEffect(()=>{
   if(detailRequestID===null)return;
+  const root=document.documentElement;
+  const body=document.body;
+  const previousRootOverflow=root.style.overflow;
+  const previousBodyOverflow=body.style.overflow;
+  const previousBodyPaddingRight=body.style.paddingRight;
+  const scrollbarWidth=window.innerWidth-root.clientWidth;
+  root.style.overflow="hidden";
+  body.style.overflow="hidden";
+  if(scrollbarWidth>0){
+   const currentPadding=Number.parseFloat(window.getComputedStyle(body).paddingRight)||0;
+   body.style.paddingRight=(currentPadding+scrollbarWidth)+"px";
+  }
   const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==="Escape"){event.preventDefault();setDetailRequestID(null);}};
   document.addEventListener("keydown",closeOnEscape);
-  return()=>document.removeEventListener("keydown",closeOnEscape);
+  return()=>{
+   document.removeEventListener("keydown",closeOnEscape);
+   root.style.overflow=previousRootOverflow;
+   body.style.overflow=previousBodyOverflow;
+   body.style.paddingRight=previousBodyPaddingRight;
+  };
  },[detailRequestID]);
  useEffect(()=>{
   const closeOutsideMenus=(event:PointerEvent)=>{
@@ -359,7 +376,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
       </footer>}
      </section>
     </div>}
-    {validRequestDateRange&&requests.data?.pagination&&requests.data.pagination.total>0&&<div className="staff-leave-filter-actions" aria-label="Leave request pagination"><span>Showing {(requestPage-1)*requestPageSize+1}–{Math.min(requestPage*requestPageSize,requests.data.pagination.total)} of {requests.data.pagination.total}</span><button type="button" className="staff-secondary-button" onClick={()=>setRequestPage(page=>Math.max(1,page-1))} disabled={requestPage===1||requests.isFetching}>Previous</button><button type="button" className="staff-secondary-button" onClick={()=>setRequestPage(page=>page+1)} disabled={requestPage*requestPageSize>=requests.data.pagination.total||requests.isFetching}>Next</button></div>}
+    {validRequestDateRange&&requests.data?.pagination&&requests.data.pagination.total>0&&<div className="staff-leave-pagination"><span className="staff-leave-pagination-summary">Showing <strong>{(requestPage-1)*requestPageSize+1}–{Math.min(requestPage*requestPageSize,requests.data.pagination.total)}</strong> of <strong>{requests.data.pagination.total}</strong> requests</span><nav className="staff-leave-pagination-controls" aria-label="Leave request pagination"><span className="staff-leave-pagination-page">Page {requestPage} of {Math.max(1,Math.ceil(requests.data.pagination.total/requestPageSize))}</span><button type="button" className="staff-secondary-button" onClick={()=>setRequestPage(page=>Math.max(1,page-1))} disabled={requestPage===1||requests.isFetching} aria-label="Previous page">Previous</button><button type="button" className="staff-secondary-button staff-leave-pagination-next" onClick={()=>setRequestPage(page=>page+1)} disabled={requestPage*requestPageSize>=requests.data.pagination.total||requests.isFetching} aria-label="Next page">Next <span aria-hidden="true">›</span></button></nav></div>}
    </div>
   </div>}
 
