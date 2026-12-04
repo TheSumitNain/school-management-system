@@ -17,6 +17,7 @@ var (
  ErrStaffLeaveAccessDenied = errors.New("staff leave access denied")
  ErrStaffLeaveNotFound = errors.New("staff leave record not found")
  ErrStaffLeaveConflict = errors.New("staff leave request conflicts with another request")
+ ErrStaffLeaveCancellationNotAllowed = errors.New("past approved leave dates cannot be cancelled")
  ErrInvalidStaffLeave = errors.New("invalid staff leave data")
 )
 
@@ -359,7 +360,7 @@ func(r *StaffLeaveRepository) Cancel(ctx context.Context,actor,school,id int64,r
  if status!="approved"||alreadyCancelled!=nil{return ErrStaffLeaveNotFound}
 
  today,e:=parseStaffLeaveDate(schooltime.TodayDate());if e!=nil{return ErrInvalidStaffLeave}
- if endDate.Before(today){return ErrStaffLeaveConflict}
+ if endDate.Before(today){return ErrStaffLeaveCancellationNotAllowed}
  if reason==""{return ErrInvalidStaffLeave}
 
  cancelledStart:=today
