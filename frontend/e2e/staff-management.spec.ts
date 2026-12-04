@@ -783,6 +783,11 @@ test("staff leave workspace reviews applications and displays configured leave t
   await signInAndOpenStaff(page, rows, undefined, permissions);
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
+  const advancedFilters = page.getByRole("button", { name: /Advanced filters/ });
+  await expect(advancedFilters).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByLabel("Filter leave requests by type")).toHaveCount(0);
+  await expect(page.getByLabel("Leave request status")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Leave applications", exact: true })).toHaveCount(0);
   await expect(page.getByText("Leave Teacher")).toBeVisible();
   await expect(page.getByText("Family commitment")).toBeVisible();
   await page.getByRole("button", { name: "Approve" }).click();
@@ -1172,6 +1177,7 @@ test("staff leave date filter errors are field-specific and invalid ranges do no
 
   const today = schoolDateOffset(0);
   const tomorrow = schoolDateOffset(1);
+  await page.getByRole("button", { name: /Advanced filters/ }).click();
   await page.getByLabel("Leave requests to date").click();
   await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave requests to date" }), today);
   await expect(page.getByLabel("Leave requests from date")).toHaveAttribute("aria-invalid", "true");
@@ -4648,7 +4654,7 @@ test("leave decisions refresh approved-leave context when attendance is reopened
   await expect.poll(()=>approvedContextReads).toBeGreaterThan(0);
   const initialReads=approvedContextReads;
   await page.getByRole("button", { name: "Leave",exact:true}).click();
-   await page.getByRole("button",{name:"Leave requests",exact:true}).click();
+
   const requestRow=page.locator("article.staff-leave-request").filter({hasText:"Family commitment"});
   await requestRow.getByRole("button",{name:"Approve"}).click();
   const decision=page.getByRole("dialog",{name:"Approve leave request"});
@@ -5214,11 +5220,8 @@ test("write-only leave permissions do not expose list views without leave-read a
   }];
   const permissions = ["users.read", "staff.leave.manage_types", "staff.leave.manage_requests", "staff.leave.decide"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  const restricted = page.getByRole("button", { name: /Leave Restricted/ });
-  await expect(restricted).toBeDisabled();
-  const restrictedTooltip = page.locator('.tooltip-trigger[data-tooltip="Leave read permission required to open this workspace"]');
-  await expect(restrictedTooltip).toBeVisible();
-  await expect(page.getByRole("button", { name: "Leave applications", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Leave", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Holidays", exact: true })).toHaveCount(0);
 });
 
 
@@ -6142,7 +6145,7 @@ test("holiday-only leave access does not expose write-only leave request data or
   });
   const permissions = ["users.read", "staff.leave.manage_requests", "staff.holidays.read"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await page.getByRole("button", { name: "Holidays", exact: true }).click();
 
   const leaveWorkspace = page.locator(".staff-leave-workspace");
   await expect(page.getByRole("button", { name: "Holidays", exact: true })).toBeVisible();
@@ -6185,7 +6188,7 @@ test("staff leave and holiday workspace remains usable without horizontal overfl
     expect(gridBox).not.toBeNull();
     expect(applicationsPanelBox).not.toBeNull();
     expect(applicationsPanelBox!.width).toBeGreaterThanOrEqual(gridBox!.width - 2);
-    await expect(page.getByRole("button", { name: "Leave applications", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Leave", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Holidays", exact: true })).toBeVisible();
   }
 });
