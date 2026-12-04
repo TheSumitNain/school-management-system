@@ -902,8 +902,9 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
-  await page.getByRole("button", { name: "Staff member", exact: true }).click();
-  await page.getByRole("option", { name: /Leave Teacher/ }).click();
+  const employeeSearch = page.getByRole("combobox", { name: "Staff member" });
+  await employeeSearch.fill("Leave Teacher");
+  await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Leave Teacher/ }).click();
   await page.getByLabel("Leave type").click();
   await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
   const todayLabel = schoolDateLabel(schoolDateOffset(0));
@@ -4746,18 +4747,19 @@ test("staff leave request field errors clear as each required field is corrected
   await expect(page.getByText("Select a start date.")).toBeVisible();
   await expect(page.getByText("Select an end date.")).toBeVisible();
   await expect(page.getByText("Enter the reason for leave.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Staff member", exact: true })).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByRole("button", { name: "Staff member", exact: true })).toHaveAttribute("aria-describedby", "leave-staff-error");
+  await expect(page.getByRole("combobox", { name: "Staff member" })).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("combobox", { name: "Staff member" })).toHaveAttribute("aria-describedby", "leave-staff-error");
   await expect(page.getByLabel("Leave type")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel("Leave start date")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel("Leave end date")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel("Reason")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel("Reason")).toHaveAttribute("aria-describedby", "leave-reason-error");
 
-  await page.getByRole("button", { name: "Staff member", exact: true }).click();
-  await page.getByRole("option", { name: /Validation Teacher/ }).click();
+  const employeeSearch = page.getByRole("combobox", { name: "Staff member" });
+  await employeeSearch.fill("Validation Teacher");
+  await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Validation Teacher/ }).click();
   await expect(page.getByText("Select one employee.")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Staff member", exact: true })).not.toHaveAttribute("aria-invalid", "true");
+  await expect(employeeSearch).not.toHaveAttribute("aria-invalid", "true");
 
   await page.getByLabel("Leave type").click();
   await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
@@ -4817,8 +4819,9 @@ test("staff leave request submits a valid half-day application with its selected
   await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
 
 
-  await page.getByRole("button", { name: "Staff member", exact: true }).click();
-  await page.getByRole("option", { name: /Submission Teacher/ }).click();
+  const employeeSearch = page.getByRole("combobox", { name: "Staff member" });
+  await employeeSearch.fill("Submission Teacher");
+  await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Submission Teacher/ }).click();
   await page.getByLabel("Leave type").click();
   await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
   const todayLabel = schoolDateLabel(schoolDateOffset(0));
@@ -4879,8 +4882,9 @@ test("staff leave request suppresses duplicate submissions while the create requ
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
 
-  await page.getByRole("button", { name: "Staff member", exact: true }).click();
-  await page.getByRole("option", { name: /Double Submit Teacher/ }).click();
+  const employeeSearch = page.getByRole("combobox", { name: "Staff member" });
+  await employeeSearch.fill("Double Submit Teacher");
+  await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Double Submit Teacher/ }).click();
   await page.getByLabel("Leave type").click();
   await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
   await chooseDatePickerValue(page, "Leave start date", schoolDateValue());
@@ -7340,8 +7344,9 @@ test("staff leave request requires confirmation and protects unsaved form detail
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
   await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
-  await page.getByRole("button", { name: "Staff member", exact: true }).click();
-  await page.getByRole("option", { name: /Confirmation Teacher/ }).click();
+  const employeeSearch = page.getByRole("combobox", { name: "Staff member" });
+  await employeeSearch.fill("Confirmation Teacher");
+  await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Confirmation Teacher/ }).click();
   await page.getByLabel("Leave type").click();
   await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
   await chooseDatePickerValue(page, "Leave start date", schoolDateValue());
