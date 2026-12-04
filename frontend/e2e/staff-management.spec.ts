@@ -908,10 +908,13 @@ test("staff leave workspace reviews applications and displays configured leave t
   const decision = page.getByRole("dialog", { name: "Approve leave request" });
   await expect(decision).toBeVisible();
   await decision.getByRole("button", { name: "Confirm approval" }).click();
-  await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
-  await chooseStaffSelect(page, "Leave request status", "All statuses");
-  await expect(page.getByText("Decision by: staff-e2e-admin")).toBeVisible();
-  await expect(page.getByText(/Decision date:/)).toBeVisible();
+  const approvedRow = page.getByRole("row").filter({ hasText: "Leave Teacher" });
+  await expect(approvedRow).toContainText("approved");
+  const approvedDetails = await openLeaveRequestDetails(page, "Leave Teacher");
+  await expect(approvedDetails).toContainText("Decision by");
+  await expect(approvedDetails).toContainText("staff-e2e-admin");
+  await expect(approvedDetails).toContainText("Decision date");
+  await approvedDetails.getByRole("button", { name: "Close leave request details" }).click();
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await page.getByRole("button", { name: "Holidays", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
