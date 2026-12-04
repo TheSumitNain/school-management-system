@@ -341,3 +341,14 @@ Research interpretation: school ERP documentation commonly models an academic se
 - Advanced filters continue to use the existing server-side query contract, date-bound validation, Academic Year boundaries, debounced search, stable 50-row pagination and page reset behavior. Clear filters restores the default Pending status and clears all optional filters.
 - Keep the New request action and Refresh beside the Applications heading. Preserve all existing decision, cancellation, create-confirmation, holiday-confirmation, audit and permission behavior.
 - Do not alter shared typography, global page grids or other Staff workspaces to achieve this layout.
+
+
+## 16. Existing pending request preflight (2026-12-04)
+
+- Before opening the new-request confirmation, retrieve all Pending requests for the selected employee within the authenticated school scope.
+- A Pending request whose inclusive date range overlaps the proposed request blocks submission before the confirmation step and displays a clear validation message. The create endpoint retains its transactional overlap check as the final authority, including concurrent submissions and Approved overlaps.
+- If there is exactly one non-overlapping Pending request, the confirmation displays its leave type, date range and Pending status, plus a note that the new request may still be submitted.
+- If there are two or more non-overlapping Pending requests, the confirmation displays only the total count and a concise warning; it must not render a variable-length request list.
+- Rejected and Cancelled requests are not included in the pending summary. The user may submit another non-overlapping request after acknowledging the confirmation.
+- If the preflight lookup fails, do not open the confirmation or submit the request; show a retryable error and preserve the form values.
+- Confirmation values use restrained emphasis (font weight 600, no underline); the pending summary uses a compact, token-based warning surface.
