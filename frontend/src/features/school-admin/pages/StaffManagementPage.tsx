@@ -171,7 +171,8 @@ export function StaffManagementPage({ permissions }: Props) {
   const enable = useEnableSchoolStaffMutation();
   const reset = useResetSchoolStaffPasswordMutation();
   const [activeTab, setActiveTab] = useState<"overview" | "directory" | "reports" | "assignments" | "attendance" | "leave" | "holidays" | "substitutions" | "workloadReport" | "idCards">(initialTab);
-  const needsFullStaffList = ["reports", "leave", "substitutions", "idCards"].includes(activeTab);
+  const needsFullStaffList = ["reports", "substitutions", "idCards"].includes(activeTab) ||
+    (activeTab === "leave" && permissions.includes("staff.leave.manage_requests"));
   const query = useSchoolStaffQuery(canReadStaff && needsFullStaffList);
   const summaryQuery = useSchoolStaffDirectorySummaryQuery(canReadStaff && activeTab === "overview");
   const activeTabAllowed =
