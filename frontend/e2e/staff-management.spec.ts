@@ -5096,8 +5096,8 @@ test("staff leave request suppresses duplicate submissions while the create requ
   const startCalendar = page.getByRole("dialog", { name: "Choose leave start date" });
   const [triggerBounds, calendarBounds, modalBounds] = await Promise.all([startDateTrigger.boundingBox(), startCalendar.boundingBox(), page.getByRole("dialog", { name: "New request on behalf of staff" }).boundingBox()]);
   expect(triggerBounds).not.toBeNull(); expect(calendarBounds).not.toBeNull(); expect(modalBounds).not.toBeNull();
-  expect(calendarBounds!.left).toBeGreaterThanOrEqual(modalBounds!.left - 1);
-  expect(calendarBounds!.right).toBeLessThanOrEqual(modalBounds!.right + 1);
+  expect(calendarBounds!.x).toBeGreaterThanOrEqual(modalBounds!.x - 1);
+  expect(calendarBounds!.x + calendarBounds!.width).toBeLessThanOrEqual(modalBounds!.x + modalBounds!.width + 1);
   expect(Math.min(Math.abs(calendarBounds!.y - (triggerBounds!.y + triggerBounds!.height)), Math.abs(calendarBounds!.y + calendarBounds!.height - triggerBounds!.y))).toBeLessThanOrEqual(8);
   await chooseCalendarDate(startCalendar, new Date(schoolDateValue() + "T12:00:00"));
   const endDateTrigger = page.getByRole("button", { name: "Leave end date" });
@@ -5105,8 +5105,8 @@ test("staff leave request suppresses duplicate submissions while the create requ
   const endCalendar = page.getByRole("dialog", { name: "Choose leave end date" });
   const [endTriggerBounds, endCalendarBounds, endModalBounds] = await Promise.all([endDateTrigger.boundingBox(), endCalendar.boundingBox(), page.getByRole("dialog", { name: "New request on behalf of staff" }).boundingBox()]);
   expect(endTriggerBounds).not.toBeNull(); expect(endCalendarBounds).not.toBeNull(); expect(endModalBounds).not.toBeNull();
-  expect(endCalendarBounds!.left).toBeGreaterThanOrEqual(endModalBounds!.left - 1);
-  expect(endCalendarBounds!.right).toBeLessThanOrEqual(endModalBounds!.right + 1);
+  expect(endCalendarBounds!.x).toBeGreaterThanOrEqual(endModalBounds!.x - 1);
+  expect(endCalendarBounds!.x + endCalendarBounds!.width).toBeLessThanOrEqual(endModalBounds!.x + endModalBounds!.width + 1);
   expect(Math.min(Math.abs(endCalendarBounds!.y - (endTriggerBounds!.y + endTriggerBounds!.height)), Math.abs(endCalendarBounds!.y + endCalendarBounds!.height - endTriggerBounds!.y))).toBeLessThanOrEqual(8);
   await chooseCalendarDate(endCalendar, new Date(schoolDateValue() + "T12:00:00"));
   await page.getByLabel("Reason").fill("Duplicate guard check");
@@ -5227,7 +5227,6 @@ test("school holiday creation suppresses duplicate form submissions while saving
     } } });
   });
 
-  await page.getByRole("button", { name: "Leave", exact: true }).click();
   await page.getByRole("button", { name: "Holidays", exact: true }).click();
   const holidayCalendar = page.locator(".staff-leave-holiday-panel");
   await expect(holidayCalendar.locator(".staff-leave-holiday-details strong").getByText("Active School Day", { exact: true })).toBeVisible();
@@ -5328,7 +5327,6 @@ test("read-only holiday permission shows the calendar without edit or inactive c
     if (request.method() === "GET" && url.pathname.endsWith("/school/holidays")) holidayListURL = url;
   });
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("button", { name: "Leave", exact: true }).click();
   await page.getByRole("button", { name: "Holidays", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
   expect(holidayListURL).toBeDefined();
@@ -5348,7 +5346,6 @@ test("school holiday deactivation and reactivation require explicit confirmation
   }];
   const permissions = ["users.read", "staff.holidays.read", "staff.holidays.manage"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
-  await page.getByRole("button", { name: "Leave", exact: true }).click();
   await page.getByRole("button", { name: "Holidays", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
 
@@ -5406,7 +5403,6 @@ test("holiday save errors clear when the holiday details are corrected", async (
     await route.fallback();
   });
 
-  await page.getByRole("button", { name: "Leave", exact: true }).click();
   await page.getByRole("button", { name: "Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Add holiday", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Add school holiday" });
