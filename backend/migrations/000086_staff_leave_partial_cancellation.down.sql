@@ -74,6 +74,13 @@ BEGIN
 END;
 $v80_staff_attendance_date$;
 
+ALTER TABLE public.staff_leave_requests
+    DROP CONSTRAINT IF EXISTS ck_staff_leave_request_decision,
+    ADD CONSTRAINT ck_staff_leave_request_decision CHECK (
+      (status IN ('pending','cancelled') AND decided_by_principal_id IS NULL AND decided_at IS NULL)
+      OR (status IN ('approved','rejected') AND decided_by_principal_id IS NOT NULL AND decided_at IS NOT NULL)
+    );
+
 DROP INDEX IF EXISTS public.ix_staff_leave_requests_effective_dates;
 ALTER TABLE public.staff_leave_requests
     DROP CONSTRAINT IF EXISTS ck_staff_leave_request_cancellation_metadata,
