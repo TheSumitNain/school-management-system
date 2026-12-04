@@ -935,7 +935,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(endDateCalendar).toBeVisible();
   const calendarBounds = await endDateCalendar.evaluate(element => {
     const bounds = element.getBoundingClientRect();
-    const modal = element.closest(".app-modal-content")!.getBoundingClientRect();
+    const modal = element.closest(".app-modal")!.getBoundingClientRect();
     return { top: bounds.top, bottom: bounds.bottom, left: bounds.left, right: bounds.right, modalTop: modal.top, modalBottom: modal.bottom, modalLeft: modal.left, modalRight: modal.right };
   });
   expect(calendarBounds.top).toBeGreaterThanOrEqual(calendarBounds.modalTop - 1);
