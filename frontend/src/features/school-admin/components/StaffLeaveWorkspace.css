@@ -492,3 +492,7 @@
 .staff-leave-pending-warning strong,.staff-leave-pending-warning span,.staff-leave-pending-warning small{font-size:inherit;line-height:inherit}
 .staff-leave-pending-warning span{font-weight:500}
 .staff-leave-pending-warning small{font-weight:400}
+
+
+/* The staff page has a legacy table min-width rule; keep the responsive leave register exempt. */
+.staff-management-page .staff-leave-requests-table{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
