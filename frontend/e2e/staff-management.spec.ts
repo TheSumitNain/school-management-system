@@ -833,6 +833,21 @@ test("staff leave workspace reviews applications and displays configured leave t
   expect(mobileToolbarBounds.scrollWidth).toBeLessThanOrEqual(mobileToolbarBounds.clientWidth);
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.getByRole("button", { name: "Leave applications", exact: true })).toHaveCount(0);
+  const leaveTable = page.getByRole("table", { name: "Staff leave applications" });
+  await expect(leaveTable).toBeVisible();
+  await expect(leaveTable.locator("thead th")).toHaveText(["Staff member", "Leave type", "Dates", "Duration", "Reason", "Status", "Decision details", "Actions"]);
+  await expect(leaveTable.getByText("Leave Teacher")).toBeVisible();
+  await expect(leaveTable.getByText("Family commitment")).toBeVisible();
+  await expect(leaveTable.getByText("Pending", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const leaveTableGeometry = await page.locator(".staff-leave-table-wrap").evaluate(element => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+    right: element.getBoundingClientRect().right,
+  }));
+  expect(leaveTableGeometry.scrollWidth).toBeGreaterThan(leaveTableGeometry.clientWidth);
+  expect(leaveTableGeometry.right).toBeLessThanOrEqual(391);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.getByText("Leave Teacher")).toBeVisible();
   await expect(page.getByText("Family commitment")).toBeVisible();
   await page.getByRole("button", { name: "Approve" }).click();
