@@ -514,7 +514,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
           const draft = draftFor(item);
           const busy = mark.isPending || update.isPending || bulkMark.isPending;
           const approvedLeaveConflict = (approvedLeaveByStaff.get(item.staff_principal_id) ?? []).length > 0;
-          const allowed = (item.id ? canUpdate : canMark) && !approvedLeaveConflict && !approvedLeaveContext.isPending;
+          const allowed = (item.id ? canUpdate : canMark) && !approvedLeaveConflict;
           const displayedLeaveTypeCode = draft.status === "leave" ? draft.leaveTypeCode ?? item.leave_type_code : undefined;
           const leaveDetailsUnchanged = draft.status !== "leave" || (
             (draft.leaveTypeCode ?? item.leave_type_code) === item.leave_type_code &&
@@ -551,7 +551,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
                 </form>
               </Modal>
             </td>
-            <td>{item.id ? <button type="button" className="staff-attendance-save" disabled={!allowed || busy || unchanged} onClick={() => save(item)}>Update</button> : <div className="staff-attendance-row-submit"><button type="button" className="staff-attendance-save" aria-label={`Mark attendance for ${item.full_name}`} disabled={!allowed || busy || !draft.status} onClick={() => save(item)}>Mark</button></div>}{approvedLeaveConflict ? <small className="staff-attendance-leave-context">Approved leave is locked. Cancel eligible current/future dates in Leave management before marking attendance.</small> : !allowed && <small className="staff-attendance-field-error">{approvedLeaveContext.isPending ? "Checking approved leave…" : "No permission"}</small>}</td>
+            <td>{item.id ? <button type="button" className="staff-attendance-save" disabled={!allowed || busy || unchanged} onClick={() => save(item)}>Update</button> : <div className="staff-attendance-row-submit"><button type="button" className="staff-attendance-save" aria-label={`Mark attendance for ${item.full_name}`} disabled={!allowed || busy || !draft.status} onClick={() => save(item)}>Mark</button></div>}{approvedLeaveConflict ? <small className="staff-attendance-leave-context">Approved leave is locked. Cancel eligible current/future dates in Leave management before marking attendance.</small> : !allowed && <small className="staff-attendance-field-error">No permission</small>}</td>
           </tr>;
         })}</tbody>
       </table></div>}
