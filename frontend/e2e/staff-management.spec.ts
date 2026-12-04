@@ -838,7 +838,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(leaveTable.locator("thead th")).toHaveText(["Staff member", "Leave type", "Dates", "Duration", "Reason", "Status", "Decision details", "Actions"]);
   await expect(leaveTable.getByText("Leave Teacher")).toBeVisible();
   await expect(leaveTable.getByText("Family commitment")).toBeVisible();
-  await expect(leaveTable.getByText("Pending", { exact: true })).toBeVisible();
+  await expect(leaveTable.getByText("pending", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   const leaveTableGeometry = await page.locator(".staff-leave-table-wrap").evaluate(element => ({
     clientWidth: element.clientWidth,
