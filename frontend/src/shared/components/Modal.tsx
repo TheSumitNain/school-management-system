@@ -47,9 +47,12 @@ export function Modal({ open, title, description, onClose, children, closeDisabl
       if (event.key === "Escape" && !closeDisabled) { event.preventDefault(); onCloseRef.current(); }
       if (event.key !== "Tab" || !dialogRef.current) return;
       const focusScope = dialogRef.current.closest<HTMLElement>(".app-modal-backdrop") ?? dialogRef.current;
-      const items = Array.from(focusScope.querySelectorAll<HTMLElement>(
-        "a[href], button:not([disabled]), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
-      )).filter(item =>
+      const focusableSelector = "a[href], button:not([disabled]), input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
+      const items = Array.from(new Set([
+        ...focusScope.querySelectorAll<HTMLElement>(focusableSelector),
+        // Select popups are portalled to body so they can layer above modal content.
+        ...document.querySelectorAll<HTMLElement>(".app-select-popup " + focusableSelector),
+      ])).filter(item =>
         item.getClientRects().length > 0 &&
         window.getComputedStyle(item).visibility !== "hidden" &&
         !item.closest("[aria-hidden='true'], [inert]"),
