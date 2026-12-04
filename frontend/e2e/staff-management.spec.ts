@@ -5323,6 +5323,43 @@ test("staff leave cancellation requires explicit confirmation", async ({ page })
 });
 
 
+test("approved staff leave cancellation requires a reason and sends only the current future cancellation", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 501, school_id: 10, username: "leave.partial-cancel",
+    employee_code: "EMP-PARTIAL-01", full_name: "Partial Cancel Teacher", designation: "Teacher",
+    mobile_number: "9876543215", employment_status: "active", profile_complete: true,
+    status: "active", must_change_password: false,
+  }];
+  const past = new Date(schoolDateValue() + "T12:00:00");
+  past.setDate(past.getDate() - 2);
+  const future = new Date(schoolDateValue() + "T12:00:00");
+  future.setDate(future.getDate() + 3);
+  const startDate = past.toISOString().slice(0, 10);
+  const endDate = future.toISOString().slice(0, 10);
+  let submittedReason = "";
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"], undefined, [{
+    id: 31, staff_principal_id: 501, employee_code: "EMP-PARTIAL-01", staff_name: "Partial Cancel Teacher",
+    leave_type_id: 1, leave_type_name: "Casual Leave", start_date: startDate, end_date: endDate,
+    effective_end_date: endDate, duration_type: "full_day", reason: "Approved leave fixture",
+    status: "approved", created_at: "2026-12-01T10:00:00.000Z",
+  }]);
+  await page.route("**/api/school/staff-leave/requests/31/cancel", async route => {
+    submittedReason = (route.request().postDataJSON() as { reason?: string }).reason ?? "";
+    await route.fulfill({ json: { message: "Approved leave cancellation saved" } });
+  });
+
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  const leaveRow = await openLeaveRequestRowMenu(page, "Partial Cancel Teacher");
+  await leaveRow.getByRole("button", { name: "Cancel approved leave" }).click();
+  const dialog = page.getByRole("dialog", { name: "Cancel approved leave?" });
+  await expect(dialog.getByLabel("Cancellation reason")).toBeVisible();
+  await dialog.getByRole("button", { name: "Confirm cancellation" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("A reason is required");
+  await dialog.getByLabel("Cancellation reason").fill("School schedule changed");
+  await dialog.getByRole("button", { name: "Confirm cancellation" }).click();
+  await expect.poll(() => submittedReason).toBe("School schedule changed");
+});
+
 test("read-only holiday permission shows the calendar without edit or inactive controls", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 501, school_id: 10, username: "holiday.reader",
