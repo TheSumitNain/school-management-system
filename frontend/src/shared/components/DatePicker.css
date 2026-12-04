@@ -36,4 +36,4 @@
 
 
 /* Modal date popovers escape the scrollable form viewport but remain inside its visible bounds. */
-.app-date-popover-modal{position:fixed;z-index:1101;}
+ .app-date-popover-modal{position:absolute;z-index:1101;}
