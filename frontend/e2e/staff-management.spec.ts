@@ -73,7 +73,8 @@ async function chooseCalendarDate(calendar: Locator, date: Date) {
 
 async function chooseDatePickerValue(scope: Locator, ariaLabel: string, value: string) {
   const advanced = scope.getByRole("button", { name: /Advanced filters/ });
-  if (await advanced.count() && await advanced.getAttribute("aria-expanded") !== "true") await advanced.click();
+  const modalIsOpen = await scope.locator(".app-modal-backdrop:visible").count() > 0;
+  if (!modalIsOpen && await advanced.count() && await advanced.getAttribute("aria-expanded") !== "true") await advanced.click();
   const [year, month, day] = value.split("-").map(Number);
   await scope.getByRole("button", { name: ariaLabel }).click();
   const calendar = scope.getByRole("dialog", { name: `Choose ${ariaLabel.toLowerCase()}` });
