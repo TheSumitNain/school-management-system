@@ -1154,6 +1154,7 @@ test("staff leave search is debounced and academic-year options load only when a
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Leave Teacher" })).toBeVisible();
+  await expect(page.getByText("Loading Academic Year filter options…")).toHaveCount(0);
   expect(leaveRequests).toHaveLength(1);
   expect(staffDirectoryRequests).toHaveLength(0);
   expect(academicYearRequests).toHaveLength(0);
