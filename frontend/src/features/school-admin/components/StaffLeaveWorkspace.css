@@ -120,17 +120,19 @@
 .staff-leave-advanced-toggle span{display:inline-flex;min-width:18px;height:18px;align-items:center;justify-content:center;border-radius:10px;background:var(--color-accent);color:var(--color-text);font-size:10px}
 @media(max-width:520px){.staff-leave-primary-filters{align-items:stretch;flex-direction:column}.staff-leave-primary-filters>label{width:100%}.staff-leave-advanced-toggle{width:100%}}
 
-/* Compact, aligned filter toolbar: search must not monopolize the row. */
+/* Compact filter toolbar: keep frequently used filters together without stretching them like form fields. */
 .staff-leave-filter-toolbar{
  display:grid;
- grid-template-columns:minmax(240px,1fr) minmax(160px,190px) auto;
+ grid-template-columns:minmax(220px,280px) minmax(140px,160px) minmax(150px,175px) auto;
  align-items:end;
+ justify-content:start;
  gap:10px;
  min-width:0;
  margin:0 0 12px;
 }
 .staff-leave-filter-toolbar>.staff-leave-search,
-.staff-leave-filter-toolbar>.staff-leave-status-filter{
+.staff-leave-filter-toolbar>.staff-leave-status-filter,
+.staff-leave-filter-toolbar>.staff-leave-type-filter{
  display:grid!important;
  width:100%;
  min-width:0;
@@ -138,39 +140,39 @@
  margin:0;
 }
 .staff-management-page .staff-leave-filter-toolbar .staff-leave-search .search{
- box-sizing:border-box;
- width:100%;
- min-width:0;
- min-height:var(--control-height-md);
-}
-.staff-leave-filter-toolbar .staff-leave-advanced-toggle{
- min-height:var(--control-height-md);
- white-space:nowrap;
-}
-@media(max-width:760px){
- .staff-leave-filter-toolbar{grid-template-columns:minmax(0,1fr) minmax(150px,190px);align-items:end}
- .staff-leave-filter-toolbar>.staff-leave-search{grid-column:1/-1}
-}
-@media(max-width:520px){
- .staff-leave-filter-toolbar{grid-template-columns:minmax(0,1fr)}
- .staff-leave-filter-toolbar>.staff-leave-search{grid-column:auto}
- .staff-leave-filter-toolbar .staff-leave-advanced-toggle{width:100%}
-}
-
-/* Match the search control's outer box to the shared select/button height.
-   The legacy .search padding + min-height made its rendered height taller. */
-.staff-management-page .staff-leave-filter-toolbar .staff-leave-search .search{
  display:flex;
  box-sizing:border-box;
+ width:100%;
  height:var(--control-height-md);
  min-height:var(--control-height-md);
+ min-width:0;
  padding:0 10px;
  align-items:center;
 }
 .staff-management-page .staff-leave-filter-toolbar .staff-leave-search .search input{
  box-sizing:border-box;
+ width:100%;
  height:100%;
  min-height:0;
+ min-width:0;
  padding:0;
  line-height:var(--form-control-line-height);
+}
+.staff-leave-filter-toolbar .staff-leave-advanced-toggle{
+ min-height:var(--control-height-md);
+ white-space:nowrap;
+}
+@media(max-width:900px){
+ .staff-leave-filter-toolbar{
+  grid-template-columns:minmax(220px,1fr) minmax(140px,160px);
+  max-width:610px;
+ }
+ .staff-leave-filter-toolbar>.staff-leave-type-filter{grid-column:1}
+ .staff-leave-filter-toolbar>.staff-leave-advanced-toggle{grid-column:2;grid-row:2}
+}
+@media(max-width:520px){
+ .staff-leave-filter-toolbar{grid-template-columns:minmax(0,1fr);max-width:none}
+ .staff-leave-filter-toolbar>.staff-leave-type-filter,
+ .staff-leave-filter-toolbar>.staff-leave-advanced-toggle{grid-column:auto;grid-row:auto}
+ .staff-leave-filter-toolbar .staff-leave-advanced-toggle{width:100%}
 }
