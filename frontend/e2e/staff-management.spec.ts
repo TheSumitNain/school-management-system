@@ -803,7 +803,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(page.getByLabel("Leave request status")).toBeVisible();
   await expect(page.getByRole("button", { name: "Leave request status" })).toContainText("All statuses");
   const filterToolbar = page.locator(".staff-leave-filter-toolbar");
-  const desktopControlBottoms = await filterToolbar.locator(".staff-leave-search .search, .staff-leave-status-filter .app-select-trigger, .staff-leave-type-filter .app-select-trigger, .staff-leave-advanced-toggle").evaluateAll(elements =>
+  const desktopControlBottoms = await filterToolbar.locator(".staff-leave-search .search, .staff-leave-status-filter .app-select-trigger, .staff-leave-type-filter .app-select-trigger, .staff-leave-staff-filter .app-select-trigger, .staff-leave-advanced-toggle").evaluateAll(elements =>
     elements.map(element => element.getBoundingClientRect().bottom)
   );
   expect(Math.max(...desktopControlBottoms) - Math.min(...desktopControlBottoms)).toBeLessThanOrEqual(2);
@@ -5092,7 +5092,6 @@ test("staff leave request suppresses duplicate submissions while the create requ
   expect(calendarBounds!.right).toBeLessThanOrEqual(modalBounds!.right + 1);
   expect(Math.abs(calendarBounds!.top - (triggerBounds!.y + triggerBounds!.height))).toBeLessThan(calendarBounds!.height + 8);
   await chooseCalendarDate(startCalendar, new Date(schoolDateValue() + "T12:00:00"));
-  await chooseDatePickerValue(page, "Leave end date", schoolDateValue());
   await chooseDatePickerValue(page, "Leave end date", schoolDateValue());
   await page.getByLabel("Reason").fill("Duplicate guard check");
 
