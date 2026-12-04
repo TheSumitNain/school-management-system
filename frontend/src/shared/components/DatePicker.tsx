@@ -101,14 +101,16 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
     const root = rootRef.current;
     const trigger = triggerRef.current;
     const popover = popoverRef.current;
+    const modal = root?.closest<HTMLElement>(".app-modal");
     const modalContent = root?.closest<HTMLElement>(".app-modal-content");
-    if (!trigger || !popover || !modalContent) return;
+    if (!trigger || !popover || !modal || !modalContent) return;
 
     const placePopover = () => {
       const contentBounds = modalContent.getBoundingClientRect();
+      const modalBounds = modal.getBoundingClientRect();
       const triggerBounds = trigger.getBoundingClientRect();
       const width = Math.max(180, Math.min(296, contentBounds.width - 24, window.innerWidth - 16));
-      popover.style.position = "fixed";
+      popover.style.position = "absolute";
       popover.style.top = "0px";
       popover.style.left = "0px";
       popover.style.width = `${width}px`;
@@ -127,8 +129,8 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
       const left = Math.max(Math.min(contentBounds.left + 12, maxLeft), Math.min(triggerBounds.left, maxLeft));
       top = Math.max(8, Math.min(top, window.innerHeight - height - 8));
 
-      popover.style.left = `${left}px`;
-      popover.style.top = `${top}px`;
+      popover.style.left = `${left - modalBounds.left}px`;
+      popover.style.top = `${top - modalBounds.top}px`;
       popover.style.maxHeight = `${maxHeight}px`;
       popover.style.overflowY = naturalHeight > maxHeight ? "auto" : "visible";
     };
@@ -356,6 +358,8 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
         </div>
   ) : null;
 
+  const modalPortalTarget = withinModal ? rootRef.current?.closest<HTMLElement>(".app-modal") : null;
+
   return (
     <div ref={rootRef} className="app-date-picker">
       <button
@@ -374,7 +378,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
         <CalendarDays size={16} aria-hidden="true" />
       </button>
       {open && !withinModal && calendarPopover}
-      {withinModal && calendarPopover && createPortal(calendarPopover, document.body)}
+      {withinModal && calendarPopover && createPortal(calendarPopover, modalPortalTarget ?? document.body)}
     </div>
   );
 }
