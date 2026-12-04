@@ -7623,6 +7623,8 @@ test("staff leave confirmation shows one existing pending request without expand
   const employeeSearch = page.getByRole("combobox", { name: "Staff member" });
   await employeeSearch.fill("Pending One Teacher");
   await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Pending One Teacher/ }).click();
+  await expect(page.getByRole("listbox", { name: "Staff members" })).toBeHidden();
+  await expect(employeeSearch).toHaveValue(/Pending One Teacher/);
   await page.getByLabel("Leave type").click();
   await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
   const proposedDate = schoolDateOffset(2).toISOString().slice(0, 10);
@@ -7632,10 +7634,11 @@ test("staff leave confirmation shows one existing pending request without expand
   await page.locator("form.staff-leave-form").getByRole("button", { name: "Submit request", exact: true }).click();
 
   const confirmation = page.getByRole("dialog", { name: "Submit leave request?" });
-  await expect(confirmation).toContainText("One other pending leave request is awaiting approval.");
+  await expect(confirmation).toContainText("One other request is waiting for approval:");
+  await expect(confirmation).toContainText("Your request will be sent to the school for approval.");
   await expect(confirmation).toContainText("Existing Casual Leave");
   await expect(confirmation).toContainText(new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(schoolDateOffset(10)));
-  await expect(confirmation).toContainText("You can still submit this request because the dates do not overlap.");
+  await expect(confirmation).toContainText("You can still submit this request because the dates are different.");
 });
 
 test("staff leave confirmation summarizes multiple existing pending requests without listing them", async ({ page }) => {
@@ -7656,6 +7659,8 @@ test("staff leave confirmation summarizes multiple existing pending requests wit
   const employeeSearch = page.getByRole("combobox", { name: "Staff member" });
   await employeeSearch.fill("Pending Multiple Teacher");
   await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Pending Multiple Teacher/ }).click();
+  await expect(page.getByRole("listbox", { name: "Staff members" })).toBeHidden();
+  await expect(employeeSearch).toHaveValue(/Pending Multiple Teacher/);
   await page.getByLabel("Leave type").click();
   await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
   const proposedDate = schoolDateOffset(2).toISOString().slice(0, 10);
@@ -7667,7 +7672,7 @@ test("staff leave confirmation summarizes multiple existing pending requests wit
   const confirmation = page.getByRole("dialog", { name: "Submit leave request?" });
   await expect(confirmation).toContainText("You already have 3 pending leave requests awaiting approval.");
   await expect(confirmation).not.toContainText("Private Existing Type");
-  await expect(confirmation).toContainText("You can still submit this request because its dates do not overlap.");
+  await expect(confirmation).toContainText("You can still submit this request because the dates are different.");
 });
 
 test("staff leave request is blocked before confirmation when an existing pending request overlaps", async ({ page }) => {
