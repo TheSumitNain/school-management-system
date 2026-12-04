@@ -795,3 +795,22 @@
 .staff-attendance-calendar-context-message.is-error{border-color:color-mix(in srgb,var(--color-danger) 35%,var(--color-border));color:var(--color-danger)}
 @media(max-width:700px){.staff-attendance-calendar-context-grid{grid-template-columns:1fr}.staff-attendance-calendar-note{padding:12px}}
 @media(max-width:480px){.staff-attendance-calendar-heading{align-items:flex-start;flex-wrap:wrap}.staff-attendance-calendar-exclusion{margin-left:45px}.staff-attendance-calendar-context-list li{flex-wrap:wrap}.staff-attendance-calendar-item-main{flex-basis:calc(100% - 8px)}}
+
+
+/* Clear semantic colour accents for leave and holiday context, using theme tokens only. */
+.staff-management-page .staff-attendance-calendar-note{border-color:var(--color-info-border,var(--color-border));background:color-mix(in srgb,var(--color-brand-subtle) 42%,var(--color-surface));box-shadow:var(--shadow-xs)}
+.staff-management-page .staff-attendance-calendar-heading{padding:11px 12px;border:1px solid var(--color-info-border,var(--color-border));border-radius:10px;background:var(--color-info-soft,var(--color-brand-subtle))}
+.staff-management-page .staff-attendance-calendar-heading-icon{border-color:var(--color-info-border,var(--color-border));background:var(--color-surface);color:var(--color-info,var(--color-brand))}
+.staff-management-page .staff-attendance-calendar-heading-copy strong{color:var(--color-primary)}
+.staff-management-page .staff-attendance-calendar-exclusion{border-color:var(--color-info-border,var(--color-border));background:var(--color-surface);color:var(--color-info,var(--color-primary))}
+.staff-management-page .staff-attendance-calendar-context-group:first-child{border-color:color-mix(in srgb,var(--color-success) 28%,var(--color-border));background:color-mix(in srgb,var(--color-success-soft) 32%,var(--color-background))}
+.staff-management-page .staff-attendance-calendar-context-group:last-child{border-color:color-mix(in srgb,var(--color-warning) 30%,var(--color-border));background:color-mix(in srgb,var(--color-warning-soft) 30%,var(--color-background))}
+.staff-management-page .staff-attendance-calendar-context-group:first-child .staff-attendance-group-heading h3{color:var(--color-success)}
+.staff-management-page .staff-attendance-calendar-context-group:first-child .staff-attendance-group-heading>span{background:var(--color-success-soft);color:var(--color-success)}
+.staff-management-page .staff-attendance-calendar-context-group:last-child .staff-attendance-group-heading h3{color:var(--color-warning)}
+.staff-management-page .staff-attendance-calendar-context-group:last-child .staff-attendance-group-heading>span{background:var(--color-warning-soft);color:var(--color-warning)}
+.staff-management-page .staff-attendance-calendar-context-list li{box-shadow:var(--shadow-xs)}
+.staff-management-page .staff-attendance-calendar-context-group:first-child .staff-attendance-item-main>span{width:max-content;max-width:100%;padding:2px 7px;border-radius:5px;background:var(--color-success-soft);color:var(--color-success);font-weight:650}
+.staff-management-page .staff-attendance-calendar-context-list li time{padding:3px 7px;border-radius:5px;background:var(--color-info-soft,var(--color-brand-subtle));color:var(--color-info,var(--color-primary));font-weight:700}
+.staff-management-page .staff-attendance-calendar-context-date-range{padding:3px 6px;border-radius:5px;background:var(--color-info-soft,var(--color-brand-subtle));color:var(--color-info,var(--color-primary));font-weight:650}
+.staff-management-page .staff-attendance-calendar-context-group:last-child .staff-attendance-calendar-context-list li>strong{color:var(--color-warning);font-weight:750}
