@@ -850,7 +850,13 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(leaveTable.locator("tbody tr").first()).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 720 });
   const rowActions = leaveTable.getByRole("group", { name: "Leave request actions" });
-  await leaveTable.getByRole("button", { name: "Actions for Leave Teacher leave request" }).click();
+  const rowMenuTrigger = leaveTable.getByRole("button", { name: "Actions for Leave Teacher leave request" });
+  await rowMenuTrigger.click();
+  await expect(rowActions).toBeVisible();
+  await expect(rowMenuTrigger.locator("svg")).toHaveClass(/ellipsis-vertical/);
+  await page.getByRole("heading", { name: "Leave applications" }).click();
+  await expect(rowActions).toBeHidden();
+  await rowMenuTrigger.click();
   await expect(rowActions).toBeVisible();
   await expect(rowActions.getByRole("button", { name: "Approve" })).toBeVisible();
   await expect(rowActions.getByRole("button", { name: "Reject" })).toBeVisible();
