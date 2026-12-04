@@ -43,7 +43,7 @@ func (r *StaffLeaveRepository) ListRequestsPage(ctx context.Context, actor, scho
 
 	const where = ` WHERE q.school_id=$1 AND ($2='' OR q.status=$2 OR ($2='partially_cancelled' AND q.status='approved' AND q.cancelled_start_date IS NOT NULL)) AND ($3=0 OR q.staff_principal_id=$3)
 		AND (NULLIF($4,'') IS NULL OR daterange(q.start_date,CASE WHEN q.status='approved' AND q.cancelled_start_date IS NOT NULL THEN q.effective_end_date ELSE q.end_date END,'[]') @> NULLIF($4,'')::date)
-		AND (NULLIF($5,'') IS NULL OR daterange(q.start_date,q.effective_end_date,'[]') && daterange(NULLIF($5,'')::date,NULLIF($6,'')::date,'[]'))
+		AND (NULLIF($5,'') IS NULL OR daterange(q.start_date,CASE WHEN q.status='approved' AND q.cancelled_start_date IS NOT NULL THEN q.effective_end_date ELSE q.end_date END,'[]') && daterange(NULLIF($5,'')::date,NULLIF($6,'')::date,'[]'))
 		AND ($7=0 OR q.leave_type_id=$7)
 		AND ($8='' OR EXISTS (SELECT 1 FROM staff_profiles spx WHERE spx.principal_id=q.staff_principal_id AND spx.school_id=q.school_id AND (strpos(lower(COALESCE(spx.full_name,'')),lower($8))>0 OR strpos(lower(COALESCE(spx.employee_code,'')),lower($8))>0)) OR strpos(lower(COALESCE(q.reason,'')),lower($8))>0 OR EXISTS (SELECT 1 FROM staff_leave_types tx WHERE tx.id=q.leave_type_id AND tx.school_id=q.school_id AND strpos(lower(COALESCE(tx.name,'')),lower($8))>0))`
 	if err := tx.QueryRow(ctx, "SELECT count(*) FROM staff_leave_requests q"+where, school, status, staffID, onDate, fromDate, toDate, leaveTypeID, search).Scan(&result.Total); err != nil {
