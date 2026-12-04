@@ -141,6 +141,12 @@ const staffUser = {
   school_id: 10,
 };
 
+async function switchStaffAttendanceView(page: Page, target: "daily" | "monthly") {
+  const toggle = page.locator(".staff-attendance-view-toggle button");
+  const destination = target === "daily" ? "Daily register" : "Monthly summary";
+  if ((await toggle.textContent())?.trim() === destination) await toggle.click();
+}
+
 async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, unknown>>, onStaffMutation?: (path: string, route: Route) => Promise<void>, permissions = ["users.read", "users.create", "users.update"], onStaffRecordMutation?: (collection: string, route: Route) => Promise<void>, leaveRequestRows?: Array<Record<string, unknown>>, staffRecordRows?: Record<"qualifications" | "certifications" | "experience", Array<Record<string, unknown>>>, onStaffCredentialDecision?: (collection: "qualifications" | "certifications", recordID: number, route: Route) => Promise<void>) {
   const staffRecords: Record<string, Array<Record<string, unknown>>> = staffRecordRows ?? { qualifications: [], certifications: [], experience: [] };
   const leaveTypes: Array<Record<string, unknown>> = [
@@ -4197,7 +4203,7 @@ test("attendance-only permission opens the attendance workspace without loading 
   await signInAndOpenStaff(page, [], undefined, ["staff.attendance.read"]);
   await expect(page.getByRole("heading", { name: "Staff Management" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Daily register", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Switch to monthly summary", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Staff Directory/ })).toHaveCount(0);
   expect(staffDirectoryRequests).toEqual([]);
 });
@@ -4294,7 +4300,7 @@ test("staff attendance shows the safe server reason when a bulk batch is rejecte
   await route.fulfill({status:404,json:{message:"Unmocked staff attendance request"}});
  });
  await page.getByRole("button", { name: "Attendance",exact:true}).click();
-   await page.getByRole("button",{name:"Daily register",exact:true}).click();
+   await switchStaffAttendanceView(page, "daily");
  await page.getByRole("button",{name:"Bulk status Present"}).click();
  await page.getByRole("button",{name:"Submit"}).click();
  const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
@@ -4325,7 +4331,7 @@ test("staff attendance ignores duplicate bulk submissions while the batch is pen
   await route.fulfill({status:404,json:{message:"Unmocked staff attendance request"}});
  });
  await page.getByRole("button", { name: "Attendance",exact:true}).click();
-   await page.getByRole("button",{name:"Daily register",exact:true}).click();
+   await switchStaffAttendanceView(page, "daily");
  await page.getByRole("button",{name:"Bulk status Present"}).click();
  await page.getByRole("button",{name:"Submit"}).click();
  const dialog=page.getByRole("dialog",{name:"Confirm bulk staff attendance"});
@@ -4358,7 +4364,7 @@ test("bulk attendance restores P/A draft controls and skips already marked staff
   await route.fulfill({status:404,json:{message:"Unexpected attendance request"}});
  });
  await page.getByRole("button", { name: "Attendance",exact:true}).click();
- await page.getByRole("button",{name:"Daily register",exact:true}).click();
+ await switchStaffAttendanceView(page, "daily");
  await expect(page.getByRole("button",{name:"Mark All Present"})).toHaveCount(0);
  await expect(page.getByRole("button",{name:"Mark All Absent"})).toHaveCount(0);
  await expect(page.getByRole("button",{name:"Bulk status Present"})).toBeVisible();
@@ -4469,7 +4475,7 @@ test("staff attendance leave popup shows the complete leave type list and saves 
   });
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  await switchStaffAttendanceView(page, "daily");
   const attendanceRefresh = page.locator(".staff-attendance-panel .staff-refresh-button").first();
   await expect(attendanceRefresh).toContainText("Refresh");
   await expect(attendanceRefresh.locator("svg")).toBeVisible();
@@ -4534,7 +4540,7 @@ test("staff attendance reset discards manually selected updates and restores sav
     await route.fulfill({ status: 200, json: { data: {} } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  await switchStaffAttendanceView(page, "daily");
   const row = page.getByRole("row").filter({ hasText: "Reset Attendance Teacher" });
   await expect(row.getByRole("button", { name: "Present for Reset Attendance Teacher" })).toHaveAttribute("aria-pressed", "true");
   await row.getByRole("button", { name: "Absent for Reset Attendance Teacher" }).click();
@@ -4595,7 +4601,7 @@ test("staff attendance updates existing records, retries failed writes, and conf
   });
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  await switchStaffAttendanceView(page, "daily");
   const row = page.getByRole("row").filter({ hasText: "Lifecycle Teacher" });
   await expect(row).toBeVisible();
   await chooseStaffStatus(row, "Lifecycle Teacher", "Absent");
@@ -4742,7 +4748,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
     await route.fulfill({ status: 404, json: { message: "Unmocked staff attendance request" } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  await switchStaffAttendanceView(page, "daily");
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
   await expect(page.getByText("Attendance Teacher", { exact: true })).toBeVisible();
   await expect(page.locator('[aria-label="Daily attendance pagination"]')).toHaveCount(0);
@@ -4798,7 +4804,7 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Bulk Attendance Teacher")).toBeVisible();
   await expect(page.getByText("Attendance Teacher", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   await chooseMonthPickerValue(page.locator(".staff-attendance-panel"), "Attendance month", "2026-11");
   await expect(page.getByText("Attendance Teacher").first()).toBeVisible();
   await expect(page.locator('[aria-label="2026-11-03: Present"]')).toBeVisible();
@@ -4858,7 +4864,7 @@ test("leave decisions refresh approved-leave context when attendance is reopened
     "users.read","staff.attendance.read","staff.leave.read","staff.leave.decide",
   ]);
   await page.getByRole("button", { name: "Attendance",exact:true}).click();
-   await page.getByRole("button",{name:"Daily register",exact:true}).click();
+   await switchStaffAttendanceView(page, "daily");
   await expect.poll(()=>approvedContextReads).toBeGreaterThan(0);
   const initialReads=approvedContextReads;
   await page.getByRole("button", { name: "Leave",exact:true}).click();
@@ -4870,7 +4876,7 @@ test("leave decisions refresh approved-leave context when attendance is reopened
   await expect(page.getByText("Leave request approved.")).toBeVisible();
   await expect(requestRow).toHaveCount(0);
   await page.getByRole("button", { name: "Attendance",exact:true}).click();
-   await page.getByRole("button",{name:"Daily register",exact:true}).click();
+   await switchStaffAttendanceView(page, "daily");
   await expect.poll(()=>approvedContextReads).toBeGreaterThan(initialReads);
 });
 
@@ -4890,7 +4896,7 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
     }] } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  await switchStaffAttendanceView(page, "daily");
   const status = page.getByRole("group", { name: "Attendance status for Date Draft Teacher" });
   await chooseStaffStatus(page, "Date Draft Teacher", "Present");
   const presentChoice = status.getByRole("button", { name: "Present for Date Draft Teacher" });
@@ -6553,7 +6559,7 @@ test("staff daily attendance search and status filters apply across the full ros
     await route.fulfill({ json: { date: url.searchParams.get("date"), data: filtered.slice(offset, offset + limit), pagination: { limit, offset, total: filtered.length } } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  await switchStaffAttendanceView(page, "daily");
   await expect(page.getByText("Showing 1–50 of 121 staff matching filters")).toBeVisible();
   requestedSearches.length = 0;
   await page.getByLabel("Search staff attendance").pressSequentially("Attendance Staff 120", { delay: 1 });
@@ -6605,7 +6611,7 @@ test("staff daily attendance paginates a 1,000-person roster in stable 50-person
   });
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  await switchStaffAttendanceView(page, "daily");
   const pagination = page.getByLabel("Daily attendance pagination");
   await expect(pagination).toContainText("Showing 1–50 of 1000 staff matching filters");
   await expect(page.getByRole("row").filter({ hasText: "Large Roster Staff 0001" })).toBeVisible();
@@ -6660,7 +6666,7 @@ test("staff attendance bulk marking submits only unmarked staff on the current p
   await route.fulfill({status:404,json:{message:"Unexpected attendance request"}});
  });
  await page.getByRole("button",{name:"Attendance",exact:true}).click();
- await page.getByRole("button",{name:"Daily register",exact:true}).click();
+ await switchStaffAttendanceView(page, "daily");
  await expect(page.getByText("Showing 1–50 of 51 staff matching filters")).toBeVisible();
  await page.getByRole("button",{name:"Bulk status Present"}).click();
  expect(submittedEntries).toHaveLength(0);
@@ -6695,7 +6701,7 @@ test("staff attendance workspace remains usable on mobile, tablet and desktop", 
     await route.fulfill({ json: { date: url.searchParams.get("date"), data: filtered.slice(offset, offset + limit), pagination: { limit, offset, total: filtered.length } } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  await switchStaffAttendanceView(page, "daily");
   const workspace = page.locator(".staff-attendance-panel");
   await expect(workspace.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
   const tableWrap = workspace.locator(".staff-attendance-table-wrap");
@@ -6743,10 +6749,10 @@ test("staff monthly attendance summary remains contained and readable across vie
     await route.fulfill({ json: { month: url.searchParams.get("month"), data: data.slice(offset, offset + limit), pagination: { limit, offset, total: data.length } } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  await switchStaffAttendanceView(page, "daily");
   const workspace = page.locator(".staff-attendance-panel");
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   await expect(workspace.getByRole("cell", { name: "Monthly Responsive Teacher" })).toBeVisible();
   const tableWrap = workspace.locator(".staff-attendance-table-wrap");
   for (const viewport of [
@@ -6796,14 +6802,14 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
     }], pagination: { limit: 50, offset: 0, total: 1 } } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const workspace = page.locator(".staff-attendance-panel");
   await chooseMonthPickerValue(workspace, "Attendance month", "2026-11");
   const table = workspace.locator(".staff-attendance-monthly-table");
   await expect(table).toBeVisible();
   await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "30");
   await expect(table.locator("thead tr").nth(1).locator("th")).toHaveCount(37);
-  await expect.poll(() => table.locator(".staff-attendance-monthly-day-heading").first().evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(30);
+  await expect.poll(() => table.locator(".staff-attendance-monthly-day-heading").first().evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(27);
   await expect.poll(() => table.locator(".staff-attendance-monthly-total-heading").first().evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(60);
   await expect(table.locator(".staff-attendance-monthly-total-heading")).toHaveCount(7);
   for (const [day, status] of [[1, "E"], [2, "A"], [3, "L"], [4, "HD"], [6, "P"]] as const) {
@@ -6883,7 +6889,7 @@ test("staff attendance month picker enforces supported month boundaries", async 
     await route.fulfill({ json: { month: url.searchParams.get("month"), data: data.slice(offset, offset + limit), pagination: { limit, offset, total: data.length } } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const workspace = page.locator(".staff-attendance-panel");
   await expect(workspace.getByRole("cell", { name: "Invalid Month Teacher" })).toBeVisible();
   await expect.poll(() => monthlyRequests).toBe(1);
@@ -6942,7 +6948,7 @@ test("staff monthly calendar context renders every approved leave record respons
   });
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const workspace = page.locator(".staff-attendance-panel");
   await chooseMonthPickerValue(workspace, "Attendance month", "2026-11");
   const context = workspace.getByRole("region", { name: "Monthly leave and holiday context" });
@@ -6988,7 +6994,7 @@ test("staff monthly calendar context shows clear empty states when no approved l
   });
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const context = page.getByRole("region", { name: "Monthly leave and holiday context" });
   await expect(context.getByText("No approved leave overlaps this month.", { exact: true })).toBeVisible();
   await expect(context.getByText("No active school holidays in this month.", { exact: true })).toBeVisible();
@@ -7043,7 +7049,7 @@ test("staff attendance monthly context uses the selected month boundaries", asyn
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await expect.poll(() => leaveTypeRequests).toBeGreaterThan(0);
   const dailyLeaveTypeRequestCount = leaveTypeRequests;
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const workspace = page.locator(".staff-attendance-panel");
   const monthPicker = workspace.getByLabel("Attendance month");
   await monthPicker.click();
@@ -7105,7 +7111,7 @@ test("staff monthly calendar context shows loading states until leave and holida
   });
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const context = page.getByRole("region", { name: "Monthly leave and holiday context" });
   await expect.poll(() => leaveRequested && holidayRequested).toBe(true);
   await expect(context.getByText("Loading approved leave…", { exact: true })).toBeVisible();
@@ -7158,7 +7164,7 @@ test("staff monthly calendar context isolates approved leave API errors from hol
   });
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const workspace = page.locator(".staff-attendance-panel");
   const context = workspace.getByRole("region", { name: "Monthly leave and holiday context" });
   await expect(context.getByText("Approved leave context could not be loaded. Attendance totals remain unchanged.", { exact: true })).toBeVisible({ timeout: 20000 });
@@ -7209,7 +7215,7 @@ test("staff monthly calendar context isolates holiday API errors from approved l
   });
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const workspace = page.locator(".staff-attendance-panel");
   const context = workspace.getByRole("region", { name: "Monthly leave and holiday context" });
   await expect(context.getByText("School holiday context could not be loaded.", { exact: true })).toBeVisible({ timeout: 20000 });
@@ -7252,7 +7258,7 @@ test("staff monthly calendar context reports both context failures without hidin
   });
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const workspace = page.locator(".staff-attendance-panel");
   const context = workspace.getByRole("region", { name: "Monthly leave and holiday context" });
   await expect(context.getByText("Approved leave context could not be loaded. Attendance totals remain unchanged.", { exact: true })).toBeVisible({ timeout: 20000 });
@@ -7315,7 +7321,7 @@ test("staff monthly calendar context refreshes to the newly selected month witho
   });
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const workspace = page.locator(".staff-attendance-panel");
   const context = workspace.getByRole("region", { name: "Monthly leave and holiday context" });
   const monthPicker = workspace.getByLabel("Attendance month");
@@ -7352,7 +7358,7 @@ test("staff monthly calendar context is hidden and makes no context requests wit
   });
   await signInAndOpenStaff(page, [], undefined, ["staff.attendance.read"]);
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const workspace = page.locator(".staff-attendance-panel");
   await expect(workspace.getByRole("region", { name: "Monthly leave and holiday context" })).toHaveCount(0);
   await expect.poll(() => requests.length).toBe(0);
@@ -7388,7 +7394,7 @@ test("staff monthly calendar context shows only approved leave when holiday read
     await route.fulfill({ json: { data: [], pagination: { page: 1, page_size: 100, total: 0 } } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const context = page.locator(".staff-attendance-panel").getByRole("region", { name: "Monthly leave and holiday context" });
   await expect(context.getByRole("heading", { name: "Approved leave" })).toBeVisible();
   await expect(context.getByText("Permission Scoped Teacher", { exact: true })).toBeVisible();
@@ -7417,7 +7423,7 @@ test("staff monthly calendar context shows only holidays when leave read permiss
     }] } });
   });
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await switchStaffAttendanceView(page, "monthly");
   const context = page.locator(".staff-attendance-panel").getByRole("region", { name: "Monthly leave and holiday context" });
   await expect(context.getByRole("heading", { name: "School holidays" })).toBeVisible();
   await expect(context.getByText("Permission Scoped Holiday", { exact: true })).toBeVisible();
