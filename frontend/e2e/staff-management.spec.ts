@@ -270,7 +270,7 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
           .some(value => String(value ?? "").toLowerCase().includes(search));
         return (!status || item.status === status) && (!staffID || item.staff_principal_id === staffID) &&
           (!leaveTypeID || item.leave_type_id === leaveTypeID) && overlapsDateRange && matchesSearch;
-      });
+      }).sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")) || Number(b.id) - Number(a.id));
       const page = Number(url.searchParams.get("page") ?? 1);
       const pageSize = Number(url.searchParams.get("page_size") ?? 50);
       const data = matching.slice((page - 1) * pageSize, page * pageSize);
@@ -801,6 +801,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(advancedFilters).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByLabel("Filter leave requests by type")).toBeVisible();
   await expect(page.getByLabel("Leave request status")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Leave request status" })).toContainText("All statuses");
   const filterToolbar = page.locator(".staff-leave-filter-toolbar");
   const desktopControlBottoms = await filterToolbar.locator(".staff-leave-search .search, .staff-leave-status-filter .app-select-trigger, .staff-leave-type-filter .app-select-trigger, .staff-leave-advanced-toggle").evaluateAll(elements =>
     elements.map(element => element.getBoundingClientRect().bottom)
@@ -974,7 +975,8 @@ test("staff leave decisions refresh the employee audit history when the profile 
   await leaveDetails.getByRole("button", { name: "Approve" }).click();
   const decision = page.getByRole("dialog", { name: "Approve leave request" });
   await decision.getByRole("button", { name: "Confirm approval" }).click();
-  await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
+  const approvedLeaveRow = page.getByRole("row").filter({ hasText: "Leave Teacher" });
+  await expect(approvedLeaveRow).toContainText("approved");
 
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await page.getByRole("button", { name: "View profile for leave.teacher" }).click();
@@ -1056,8 +1058,9 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await page.getByLabel("Reason").fill("Audit history create and cancel");
   await page.getByRole("button", { name: "Submit request" }).click();
   await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
-  const createdRequest = page.getByRole("row").filter({ hasText: "Leave Teacher" });
+  const createdRequest = page.getByRole("row").filter({ hasText: "EMP-LEAVE-01" }).last();
   await expect(createdRequest).toBeVisible();
+  await expect(createdRequest).toContainText("pending");
 
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await page.getByRole("button", { name: "View profile for leave.teacher" }).click();
@@ -1072,7 +1075,8 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await createdRequest.getByRole("button", { name: "Cancel request" }).click();
   const confirmation = page.getByRole("dialog", { name: "Cancel leave request?" });
   await confirmation.getByRole("button", { name: "Cancel request", exact: true }).click();
-  await expect(createdRequest).toHaveCount(0);
+  await expect(createdRequest).toBeVisible();
+  await expect(createdRequest).toContainText("cancelled");
 
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await page.getByRole("button", { name: "View profile for leave.teacher" }).click();
@@ -1146,7 +1150,7 @@ test("staff leave search is debounced and academic-year options load only when a
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"]);
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
-  await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Leave Teacher" })).toBeVisible();
   expect(leaveRequests).toHaveLength(1);
   expect(staffDirectoryRequests).toHaveLength(0);
   expect(academicYearRequests).toHaveLength(0);
@@ -1248,8 +1252,11 @@ test("staff leave request search is debounced and resets pagination; type and Ac
   const searchURL = new URL((await searchRequest).url());
   expect(searchURL.searchParams.get("search")).toBe("Specific");
   expect(searchURL.searchParams.get("page")).toBe("1");
-  await expect(page.getByText("Showing 1–1 of 1")).toBeVisible();
-  await expect(page.getByText("Specific keyword request")).toBeVisible();
+  const specificRequestRow = page.getByRole("row").filter({ hasText: "Search Teacher" });
+  await expect(specificRequestRow).toBeVisible();
+  const specificDetails = await openLeaveRequestDetails(page, "Search Teacher");
+  await expect(specificDetails.getByText("Specific keyword request")).toBeVisible();
+  await page.getByRole("button", { name: "Close leave request details" }).click();
   await page.waitForTimeout(400);
   expect(searchTerms).toEqual(["Specific"]);
 
@@ -1309,11 +1316,9 @@ test("staff leave request pagination remains stable and resets when filters redu
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"], undefined, requests);
 
   await page.getByRole("button", { name: "Leave", exact: true }).click();
-  // The workspace defaults to Pending; include all statuses for the 101-row pagination baseline.
-  await page.getByRole("button", { name: "Leave request status" }).click();
-  await page.getByRole("option", { name: "All statuses" }).click();
+  // The workspace defaults to All statuses so completed decisions remain visible.
   await expect(page.getByText("Showing 1–50 of 101")).toBeVisible();
-  await expect(page.getByText("Pagination request 101")).toHaveCount(0);
+  await expect(page.getByText("Pagination request 101")).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByText("Showing 51–100 of 101")).toBeVisible();
   await expect(page.getByText("Pagination request 51")).toBeVisible();
@@ -5032,7 +5037,7 @@ test("staff leave request submits a valid half-day application with its selected
   await page.getByLabel("Reason").fill("Medical appointment");
 
   await page.getByRole("button", { name: "Submit request" }).click(); await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
-  const submittedApplication = page.locator("article").filter({ hasText: "Medical appointment" });
+  const submittedApplication = page.getByRole("row").filter({ hasText: "Submission Teacher" });
   await expect(submittedApplication).toBeVisible();
   await expect(submittedApplication).toContainText("pending");
   expect(submitted).toMatchObject({
@@ -5254,7 +5259,8 @@ test("staff leave rejection requires a comment before the pending request can be
   await expect(decision.getByRole("alert")).toHaveCount(0);
   await expect(decision.getByLabel(/Decision comment/)).not.toHaveAttribute("aria-invalid", "true");
   await decision.getByRole("button", { name: "Confirm rejection" }).click();
-  await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
+  const rejectedRow = page.getByRole("row").filter({ hasText: "Leave Teacher" });
+  await expect(rejectedRow).toContainText("rejected");
 });
 
 test("staff leave cancellation requires explicit confirmation", async ({ page }) => {
