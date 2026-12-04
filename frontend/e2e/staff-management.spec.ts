@@ -6174,13 +6174,18 @@ test("staff leave and holiday workspace remains usable without horizontal overfl
   for (const viewport of [
     { width: 390, height: 844, columns: 1 },
     { width: 768, height: 900, columns: 1 },
-    { width: 1280, height: 900, columns: 2 },
+    { width: 1280, height: 900, columns: 1 },
   ]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect.poll(async () => grid.evaluate(element =>
       getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length,
     )).toBe(viewport.columns);
+    const gridBox = await grid.boundingBox();
+    const applicationsPanelBox = await workspace.locator(".staff-leave-list-panel").boundingBox();
+    expect(gridBox).not.toBeNull();
+    expect(applicationsPanelBox).not.toBeNull();
+    expect(applicationsPanelBox!.width).toBeGreaterThanOrEqual(gridBox!.width - 2);
     await expect(page.getByRole("button", { name: "Leave requests", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Holiday calendar", exact: true })).toBeVisible();
   }
@@ -6245,7 +6250,7 @@ test("leave request managers without staff-directory access get a clear employee
 
 test("leave request employee selector includes only active staff with explicitly complete profiles", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [
-    { id: 1, principal_id: 581, school_id: 10, username: "leave.complete", employee_code: "EMP-LEAVE-OK-01", full_name: "Complete Profile Staff", designation: "Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+    { id: 1, principal_id: 581, school_id: 10, username: "leave.complete", employee_code: "EMP-LEAVE-OK-01", full_name: "Complete Profile Staff", designation: "Science Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
     { id: 2, principal_id: 582, school_id: 10, username: "leave.incomplete", employee_code: "EMP-LEAVE-NO-01", full_name: "Incomplete Profile Staff", designation: "Teacher", employment_status: "active", profile_complete: false, status: "active", must_change_password: false },
     { id: 3, principal_id: 583, school_id: 10, username: "leave.unknown", employee_code: "EMP-LEAVE-UNKNOWN-01", full_name: "Unknown Profile Staff", designation: "Teacher", employment_status: "active", status: "active", must_change_password: false },
     { id: 4, principal_id: 584, school_id: 10, username: "leave.inactive", employee_code: "EMP-LEAVE-INACTIVE-01", full_name: "Inactive Complete Staff", designation: "Teacher", employment_status: "inactive", profile_complete: true, status: "active", must_change_password: false },
@@ -6263,6 +6268,10 @@ test("leave request employee selector includes only active staff with explicitly
   let employeeOptions = requestDialog.getByRole("listbox", { name: "Staff members" }).getByRole("option");
   await expect(employeeOptions).toHaveCount(1);
   await expect(employeeOptions.first()).toHaveText(/Complete Profile Staff/);
+  await employeeSearch.fill("Complete Profile Staff");
+  await expect(employeeOptions).toHaveCount(1);
+  await employeeSearch.fill("Science");
+  await expect(employeeOptions).toHaveCount(1);
   await employeeSearch.fill("Incomplete Profile Staff");
   await expect(requestDialog.getByText("No matching staff members found.")).toBeVisible();
   await employeeSearch.fill("Unknown Profile Staff");
