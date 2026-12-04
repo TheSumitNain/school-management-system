@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useDebouncedValue } from "../../../shared/hooks/useDebouncedValue";
-import { CalendarDays, Check, Clock3, FileText, MoreHorizontal, Plus, Search, Settings2, UserRound, X } from "lucide-react";
+import { CalendarDays, Check, Clock3, FileText, MoreVertical, Plus, Search, Settings2, UserRound, X } from "lucide-react";
 import { StaffRefreshButton } from "./StaffRefreshButton";
 import { ApiError } from "../../../lib/api";
 import { notifyToast } from "../../../shared/notifications";
@@ -130,6 +130,17 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   document.addEventListener("keydown",closeOnEscape);
   return()=>document.removeEventListener("keydown",closeOnEscape);
  },[detailRequestID]);
+ useEffect(()=>{
+  const closeOutsideMenus=(event:PointerEvent)=>{
+   if(!(event.target instanceof Node))return;
+   document.querySelectorAll(".staff-leave-row-menu[open]").forEach(menu=>{
+    if(!menu.contains(event.target))menu.removeAttribute("open");
+   });
+  };
+  document.addEventListener("pointerdown",closeOutsideMenus);
+  return()=>document.removeEventListener("pointerdown",closeOutsideMenus);
+ },[]);
+
  useEffect(()=>{
   if(!canDecide)setDecisionTarget(null);
   if(!canManageRequests)setCancelTarget(null);
@@ -298,7 +309,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
        <td data-label="Duration"><span className="staff-leave-duration">{leaveDurationLabel(item)}</span></td>
        <td data-label="Status"><span className={"staff-leave-status "+item.status}>{item.status}</span></td>
        <td data-label="Actions"><details className="staff-leave-row-menu">
-        <summary aria-label={"Actions for "+(item.staff_name||"staff")+" leave request"} title="Actions"><MoreHorizontal size={19}/></summary>
+        <summary aria-label={"Actions for "+(item.staff_name||"staff")+" leave request"} title="Actions"><MoreVertical size={19}/></summary>
         <div className="staff-leave-row-menu-popover" role="group" aria-label="Leave request actions">
          <button type="button" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDetailRequestID(item.id);}}><FileText size={14}/> See more details</button>
          {item.status==="pending"&&canDecide&&<><button type="button" className="is-approve" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><Check size={14}/> Approve</button><button type="button" className="is-reject" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><X size={14}/> Reject</button></>}
