@@ -1109,6 +1109,46 @@ test("staff leave request filters send the selected status and staff scope", asy
   await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
 });
 
+test("staff leave search is debounced and academic-year options load only when advanced filters open", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 501, school_id: 10, username: "leave.search",
+    employee_code: "EMP-LEAVE-SEARCH", full_name: "Search Teacher", designation: "Teacher",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  const leaveRequests: string[] = [];
+  const academicYearRequests: string[] = [];
+  const holidayRequests: string[] = [];
+  page.on("request", request => {
+    if (request.method() !== "GET") return;
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/school/staff-leave/requests")) leaveRequests.push(url.toString());
+    if (url.pathname.endsWith("/school/holidays/academic-years")) academicYearRequests.push(url.toString());
+    if (url.pathname.endsWith("/school/holidays")) holidayRequests.push(url.toString());
+  });
+
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"]);
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
+  await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
+  expect(leaveRequests).toHaveLength(1);
+  expect(academicYearRequests).toHaveLength(0);
+  expect(holidayRequests).toHaveLength(0);
+
+  await page.getByRole("button", { name: /Advanced filters/ }).click();
+  await expect(page.getByLabel("Filter leave requests by Academic Year")).toBeVisible();
+  await expect.poll(() => academicYearRequests.length).toBe(1);
+  expect(holidayRequests).toHaveLength(0);
+
+  const search = page.getByRole("searchbox", { name: "Search leave requests" });
+  await search.pressSequentially("Leave", { delay: 60 });
+  await expect.poll(() => leaveRequests.length).toBe(2);
+  await expect.poll(() => new URL(leaveRequests[1]).searchParams.get("search")).toBe("Leave");
+  await page.waitForTimeout(400);
+  expect(leaveRequests).toHaveLength(2);
+  expect(leaveRequests.map(url => new URL(url).searchParams.get("search"))).toEqual([null, "Leave"]);
+  expect(holidayRequests).toHaveLength(0);
+});
+
 test("staff leave request date filters return only overlapping requests and can be cleared together", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 501, school_id: 10, username: "leave.dates",
