@@ -203,3 +203,9 @@ Actions that represent the same operation must use the same shared component and
 - Academic Assignment navigation is visually separated from its heading and descriptive text, with clear button surface, spacing, and navigation icon.
 - Workload and timetable summaries retain semantic information styling and metric icons even when counts are zero. Empty timetable data is an informative state, not a disabled-looking table; zero counts remain readable and neutral while populated counts use success/info semantics.
 - All Staff workspace and profile-modal buttons provide subtle hover feedback, visible keyboard focus, and clear disabled treatment. Hover feedback must not obscure semantic selected states, and reduced-motion preferences disable movement/animation.
+
+## Staff Leave and Holiday workspace layout (2026-12-04)
+- Use separate top-level Leave and Holidays destinations within Staff Management; avoid nested tabs that duplicate the main navigation.
+- Leave Applications prioritizes the list: Search and Status remain visible; secondary filters are disclosed through a collapsed-by-default Advanced Filters control.
+- Do not repeat a Staff dropdown when the search field already searches staff name and employee code.
+- Keep the Applications list full-width. Maintain shared control typography, centralized semantic color tokens, responsive wrapping and existing button sizing. Do not solve local layout issues by changing global typography or unrelated page grids.
