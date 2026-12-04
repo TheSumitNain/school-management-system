@@ -9,10 +9,10 @@ import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
-import { SCHOOL_HOLIDAY_CATEGORIES, type SchoolHoliday, type SchoolHolidayCategory, type StaffLeaveType, type StaffRecord } from "../api";
+import { SCHOOL_HOLIDAY_CATEGORIES, type SchoolHoliday, type SchoolHolidayCategory, type StaffRecord } from "../api";
 import {
  useCancelStaffLeaveRequestMutation, useCreateStaffLeaveRequestMutation, useDecideStaffLeaveRequestMutation,
- useSaveSchoolHolidayMutation, useSaveStaffLeaveTypeMutation, useSchoolHolidaysQuery,
+ useSaveSchoolHolidayMutation, useSchoolHolidaysQuery,
  useStaffLeaveRequestsQuery, useStaffLeaveTypesQuery, useHolidayAcademicYearsQuery,
 } from "../queries";
 import "./StaffLeaveWorkspace.css";
@@ -59,8 +59,6 @@ function StaffMemberCombobox({options,value,onChange,invalid,describedBy}:{optio
 
 export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLoading=false,staffError=false,onRetryStaff}:Props){
  const canRead=permissions.includes("staff.leave.read");
- // Leave types are a centrally maintained catalogue; schools cannot mutate it.
- const canManageTypes=false;
  const canManageRequests=permissions.includes("staff.leave.manage_requests");
  const canDecide=permissions.includes("staff.leave.decide");
  const canReadHolidays=permissions.includes("staff.holidays.read");
@@ -91,15 +89,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const [requestCloseConfirmOpen,setRequestCloseConfirmOpen]=useState(false);
  const [holidayConfirmOpen,setHolidayConfirmOpen]=useState(false);
  const [holidayCloseConfirmOpen,setHolidayCloseConfirmOpen]=useState(false);
- const [typeFormError,setTypeFormError]=useState("");
  const [holidayFormError,setHolidayFormError]=useState("");
- const [typeName,setTypeName]=useState("");
- const [typeFieldError,setTypeFieldError]=useState("");
- const [editingTypeID,setEditingTypeID]=useState<number|null>(null);
- const [typeToDeactivate,setTypeToDeactivate]=useState<StaffLeaveType|null>(null);
- const [isPaid,setIsPaid]=useState(true);
- const [requiresApproval,setRequiresApproval]=useState(true);
- const [typeIsActive,setTypeIsActive]=useState(true);
  const [holidayModalOpen,setHolidayModalOpen]=useState(false);
  const [holidayAcademicYearID,setHolidayAcademicYearID]=useState("");
  const [holidayDate,setHolidayDate]=useState("");
@@ -117,13 +107,12 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const [decisionCommentError,setDecisionCommentError]=useState("");
  const [decisionError,setDecisionError]=useState("");
  const [cancelTarget,setCancelTarget]=useState<number|null>(null);
- const writeLocks=useRef({leaveRequest:false,leaveType:false,decision:false,cancel:false,holiday:false});
+ const writeLocks=useRef({leaveRequest:false,decision:false,cancel:false,holiday:false});
  useEffect(()=>{
   if(!canDecide)setDecisionTarget(null);
   if(!canManageRequests)setCancelTarget(null);
-  if(!canManageTypes){setTypeToDeactivate(null);setEditingTypeID(null);}
   if(!canManageHolidays){setHolidayToDeactivate(null);setHolidayToReactivate(null);setHolidayEditingID(null);}
- },[canDecide,canManageRequests,canManageTypes,canManageHolidays]);
+ },[canDecide,canManageRequests,canManageHolidays]);
  const types=useStaffLeaveTypesQuery(view==="requests"&&canRead);
  const holidayAcademicYears=useHolidayAcademicYearsQuery(canRead||canReadHolidays||canManageHolidays);
  const requestAcademicYear=holidayAcademicYears.data?.data.find(item=>String(item.id)===requestAcademicYearID)??null;
@@ -157,7 +146,6 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  },[holidayAcademicYears.data?.data,holidayAcademicYearID]);
  const holidays=useSchoolHolidaysQuery(holidayAcademicYear?.id??0,holidayAcademicYear?.starts_on??"",holidayAcademicYear?.ends_on??"",view==="holidays"&&Boolean(holidayAcademicYear)&&(canReadHolidays||canManageHolidays),canManageHolidays);
  const createRequest=useCreateStaffLeaveRequestMutation();
- const saveType=useSaveStaffLeaveTypeMutation();
  const decide=useDecideStaffLeaveRequestMutation();
  const cancel=useCancelStaffLeaveRequestMutation();
  const saveHoliday=useSaveSchoolHolidayMutation();
@@ -171,7 +159,6 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const requestAcademicYearOptions=[{value:"0",label:"All Academic Years"},...(holidayAcademicYears.data?.data??[]).map(item=>({value:String(item.id),label:item.name+" · "+item.starts_on+" to "+item.ends_on}))];
  const statusOptions=[{value:"",label:"All statuses"},{value:"pending",label:"Pending"},{value:"approved",label:"Approved"},{value:"rejected",label:"Rejected"},{value:"cancelled",label:"Cancelled"}];
  const advancedFilterCount=Number(filterLeaveTypeID!=="0")+Number(requestAcademicYearID!=="0")+Number(Boolean(fromDate||toDate));
- const busy=createRequest.isPending||saveType.isPending||decide.isPending||cancel.isPending||saveHoliday.isPending;
 
  function resetRequestForm(){
   setRequestStaffID("");setLeaveTypeID("");setStartDate("");setEndDate("");setDuration("full_day");setHalfDaySession("first_half");setReason("");setErrors({});setRequestFormError("");
@@ -204,13 +191,6 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
    setRequestConfirmOpen(false);setRequestModalOpen(false);resetRequestForm();
   }catch(e){setRequestConfirmOpen(false);setRequestFormError(errorText(e,"Unable to create leave request. Check the dates and try again."));}
   finally{writeLocks.current.leaveRequest=false;}
- }
- async function submitType(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();if(!canManageTypes)return;const name=typeName.trim();if(name.length<2||name.length>100){setTypeFieldError("Leave type name must be 2–100 characters.");return;}
-  if(writeLocks.current.leaveType)return;writeLocks.current.leaveType=true;
-  try{await saveType.mutateAsync({id:editingTypeID??undefined,name,is_paid:isPaid,requires_approval:requiresApproval,is_active:typeIsActive});notifyToast("success",editingTypeID?"Leave type updated.":"Leave type created.");setTypeName("");setTypeFormError("");setTypeFieldError("");setEditingTypeID(null);setIsPaid(true);setRequiresApproval(true);setTypeIsActive(true);}
-  catch(e){setTypeFormError(errorText(e,"Unable to save leave type."));}
-  finally{writeLocks.current.leaveType=false;}
  }
  function resetHolidayForm(){
   setHolidayDate("");setHolidayEndDate("");setHolidayName("");setHolidayCategory("");setHolidayDescription("");
@@ -326,7 +306,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
    {decisionError&&<p className="staff-leave-error" role="alert">{decisionError}</p>}
    <div className="app-modal-actions staff-leave-modal-actions"><button type="button" className="staff-secondary-button" onClick={()=>{setDecisionTarget(null);setDecisionCommentError("");setDecisionError("");}} disabled={decide.isPending}>Back</button><button type="button" className="primary" onClick={()=>void confirmDecision()} disabled={decide.isPending}>{decide.isPending?"Saving…":decisionTarget?.decision==="approve"?"Confirm approval":"Confirm rejection"}</button></div>
   </Modal>
-  <ConfirmDialog open={typeToDeactivate!==null} title="Deactivate leave type?" description={typeToDeactivate ? "Deactivate " + typeToDeactivate.name + " for future requests? Existing requests and history will remain unchanged." : ""} confirmLabel="Deactivate leave type" pending={saveType.isPending} onCancel={()=>setTypeToDeactivate(null)} onConfirm={()=>{if(!canManageTypes||!typeToDeactivate){setTypeToDeactivate(null);return;}if(writeLocks.current.leaveType)return;writeLocks.current.leaveType=true;void saveType.mutateAsync({id:typeToDeactivate.id,name:typeToDeactivate.name,is_paid:typeToDeactivate.is_paid,requires_approval:typeToDeactivate.requires_approval,is_active:false}).then(()=>{notifyToast("success","Leave type deactivated.");setTypeToDeactivate(null);if(editingTypeID===typeToDeactivate.id){setEditingTypeID(null);setTypeName("");setTypeIsActive(true);}}).catch(e=>notifyToast("error",errorText(e,"Unable to deactivate leave type."))).finally(()=>{writeLocks.current.leaveType=false;});}}/>
+
   <ConfirmDialog open={holidayToDeactivate!==null} title="Deactivate school holiday?" description={holidayToDeactivate ? "This will deactivate " + holidayToDeactivate.name + " in the school calendar. Existing attendance records will not be changed." : ""} confirmLabel="Deactivate holiday" pending={saveHoliday.isPending} onCancel={()=>setHolidayToDeactivate(null)} onConfirm={()=>{if(!canManageHolidays||!holidayToDeactivate){setHolidayToDeactivate(null);return;}if(writeLocks.current.holiday)return;writeLocks.current.holiday=true;void saveHoliday.mutateAsync({id:holidayToDeactivate.id,academic_year_id:holidayToDeactivate.academic_year_id,holiday_date:holidayToDeactivate.start_date,start_date:holidayToDeactivate.start_date,end_date:holidayToDeactivate.end_date,name:holidayToDeactivate.name,category:holidayToDeactivate.category,description:holidayToDeactivate.description??null,is_active:false}).then(()=>{notifyToast("success","Holiday deactivated.");if(holidayEditingID===holidayToDeactivate.id)setHolidayEditingIsActive(false);setHolidayToDeactivate(null);}).catch(e=>notifyToast("error",errorText(e,"Unable to deactivate holiday."))).finally(()=>{writeLocks.current.holiday=false;});}}/>
   <ConfirmDialog open={holidayToReactivate!==null} title="Reactivate school holiday?" description={holidayToReactivate ? "Restore " + holidayToReactivate.name + " to the active school calendar?" : ""} confirmLabel="Reactivate holiday" pending={saveHoliday.isPending} onCancel={()=>setHolidayToReactivate(null)} onConfirm={()=>{if(!canManageHolidays||!holidayToReactivate){setHolidayToReactivate(null);return;}if(writeLocks.current.holiday)return;writeLocks.current.holiday=true;void saveHoliday.mutateAsync({id:holidayToReactivate.id,academic_year_id:holidayToReactivate.academic_year_id,holiday_date:holidayToReactivate.start_date,start_date:holidayToReactivate.start_date,end_date:holidayToReactivate.end_date,name:holidayToReactivate.name,category:holidayToReactivate.category,description:holidayToReactivate.description??null,is_active:true}).then(()=>{notifyToast("success","Holiday reactivated.");if(holidayEditingID===holidayToReactivate.id)setHolidayEditingIsActive(true);setHolidayToReactivate(null);}).catch(e=>notifyToast("error",errorText(e,"Unable to reactivate holiday."))).finally(()=>{writeLocks.current.holiday=false;});}}/>
   <ConfirmDialog open={requestConfirmOpen} title="Submit leave request?" description={`Submit ${activeStaff.find(item=>String(item.principal_id)===requestStaffID)?.full_name||"the selected staff member"}'s ${activeTypes.find(item=>String(item.id)===leaveTypeID)?.name||"leave"} request for ${startDate} to ${endDate} (${duration==="half_day"?"Half day":"Full day"})? It will remain Pending until an authorized reviewer decides it.`} confirmLabel="Submit for approval" pending={createRequest.isPending} onCancel={()=>setRequestConfirmOpen(false)} onConfirm={()=>void confirmRequest()}/>
