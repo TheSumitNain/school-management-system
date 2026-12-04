@@ -373,3 +373,15 @@ Research interpretation: school ERP documentation commonly models an academic se
 - Keep all dates in DD-MM-YYYY display format while retaining ISO date-only values in machine-readable dateTime attributes.
 - This is a read-only presentation of existing active holiday records. It does not auto-import public holidays, infer religious observances, create weekend holidays, modify holiday records, or change attendance totals.
 - Preserve permission isolation, selected Academic Year boundaries, responsive layout, loading/error/empty states and the rule that calendar context does not silently mutate attendance.
+
+## 18. Approved Leave Cancellation and Partial Cancellation (2026-12-04)
+
+- Approved leave can be cancelled only for today and future dates, through Leave Management, with a mandatory reason and explicit confirmation. A past-only approved request is immutable.
+- If an approved request begins before today and continues through today/future, preserve the original application range and all past approved dates. Cancel only the suffix from today through the original end date.
+- If an approved request starts today or later, cancel the complete request range. Pending requests retain their existing cancellation flow.
+- Never overwrite the original start/end dates. Store the cancellation start/end, reason, cancelling administrator and timestamp separately. The effective approved end date is the day before cancellation starts.
+- Show a partially cancelled request with its effective remaining approved range and a distinct Partially Cancelled status. Details/history must show the original range, cancelled range, reason, actor and timestamp. Fully cancelled requests retain their original range and cancellation history.
+- Remove only linked Attendance L projections on cancelled dates in the same transaction as the cancellation and audit events. Never create synthetic Present or Absent rows. Released dates become unmarked and can be marked through the normal Attendance workflow.
+- Attendance P/A/HD writes remain blocked on the still-approved historical portion. Monthly Summary counts the remaining L projection once; cancelled dates count only if a later attendance mark is saved.
+- Substitute coverage may be scheduled on dates released by cancellation, but remains blocked on the effective approved portion.
+- Cancellation must be school-local (Asia/Kolkata), concurrency-safe against other leave/attendance timeline writes, school-scoped, and fully audited. The database down migration must refuse rollback once cancellation history exists rather than silently reactivating dates.
