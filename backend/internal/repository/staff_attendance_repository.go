@@ -6,6 +6,7 @@ import (
     "errors"
     "fmt"
     "strings"
+    "sort"
     "time"
 
     "school-management-system/internal/schooltime"
@@ -353,6 +354,26 @@ func lockActiveStaffProfiles(ctx context.Context, tx pgx.Tx, schoolID int64, sta
     return nil
 }
 
+var ErrStaffAttendanceApprovedLeaveConflict = errors.New("attendance cannot be changed while an approved leave covers this date")
+
+func lockStaffLeaveTimeline(ctx context.Context, tx pgx.Tx, schoolID, staffID int64) error {
+    _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`, schoolID, staffID)
+    if err != nil { return fmt.Errorf("lock staff leave timeline: %w", err) }
+    return nil
+}
+
+func ensureNoApprovedStaffLeave(ctx context.Context, tx pgx.Tx, schoolID, staffID int64, day time.Time) error {
+    var approved bool
+    err := tx.QueryRow(ctx, `SELECT EXISTS (
+        SELECT 1 FROM staff_leave_requests
+         WHERE school_id=$1 AND staff_principal_id=$2 AND status='approved'
+           AND daterange(start_date,end_date,'[]') @> $3::date
+    )`, schoolID, staffID, day.Format("2006-01-02")).Scan(&approved)
+    if err != nil { return fmt.Errorf("check approved staff leave before attendance write: %w", err) }
+    if approved { return ErrStaffAttendanceApprovedLeaveConflict }
+    return nil
+}
+
 func ensureStaffAttendanceNotBeforeJoining(ctx context.Context, tx pgx.Tx, schoolID, staffID int64, day time.Time) error {
     var eligible, joined, employed bool
     err := tx.QueryRow(ctx, `
@@ -397,6 +418,8 @@ func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID,
         if value == "" { remarks = nil } else { remarks = &value }
     }
 
+    if err := lockStaffLeaveTimeline(ctx, tx, schoolID, staffID); err != nil { return nil, err }
+    if err := ensureNoApprovedStaffLeave(ctx, tx, schoolID, staffID, day); err != nil { return nil, err }
     if err := lockActiveStaffProfiles(ctx, tx, schoolID, []int64{staffID}, day); err != nil {
         return nil, err
     }
@@ -593,15 +616,10 @@ func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolI
         return nil, ErrStaffAttendanceAccessDenied
     }
     if err := ensureStaffAttendanceNotBeforeJoining(ctx, tx, schoolID, staffID, day); err != nil { return nil, err }
-    if leaveRequestID != 0 {
-        var requestStart, requestEnd time.Time
-        var requestStatus string
-        if err := tx.QueryRow(ctx, `SELECT start_date,end_date,status FROM staff_leave_requests WHERE id=$1 AND school_id=$2 AND staff_principal_id=$3 FOR UPDATE`, leaveRequestID,schoolID,staffID).Scan(&requestStart,&requestEnd,&requestStatus); err != nil { return nil, staffAttendanceWriteError(err) }
-        dayText:=day.Format("2006-01-02")
-        if requestStatus!="approved" || requestStart.Format("2006-01-02")!=dayText || requestEnd.Format("2006-01-02")!=dayText { return nil, ErrStaffAttendanceLinkedLeaveRange }
-        if _,err:=tx.Exec(ctx,`UPDATE staff_leave_requests SET status='cancelled',decided_by_principal_id=NULL,decided_at=NULL,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND status='approved'`,leaveRequestID,schoolID);err!=nil{return nil,leaveWriteError(err)}
-        if _,err:=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata) VALUES($1,$2,'staff.leave.cancelled_by_attendance_correction','staff_leave_request',$3,'success',jsonb_build_object('staff_principal_id',$4::bigint,'attendance_date',$5::date,'new_attendance_status',$6::text))`,actorID,schoolID,fmt.Sprint(leaveRequestID),staffID,dayText,status);err!=nil{return nil,fmt.Errorf("audit canonical leave cancellation: %w",err)}
-    }
+    // Approved leave is canonical and immutable from Attendance, including past-date corrections.
+    if leaveRequestID != 0 { return nil, ErrStaffAttendanceApprovedLeaveConflict }
+    if err := ensureNoApprovedStaffLeave(ctx, tx, schoolID, staffID, day); err != nil { return nil, err }
+
     _, err = tx.Exec(ctx, `
         UPDATE staff_attendance_records
            SET status = $3, leave_type_code = NULL, leave_duration_type = NULL, leave_request_id = NULL, remarks = $4, updated_by_principal_id = $5, updated_at = NOW()
