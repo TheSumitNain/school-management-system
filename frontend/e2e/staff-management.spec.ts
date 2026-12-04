@@ -1358,13 +1358,13 @@ test("staff leave incomplete date range shows a non-shifting hint and reversed d
   expect(requestCount).toBe(initialRequestCount);
   await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeDisabled();
 
-  await toField.click();
-  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave requests to date" }), tomorrow);
   const validRangeRequest = page.waitForRequest(request => {
     const url = new URL(request.url());
     return request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests") &&
       url.searchParams.get("from_date") === today && url.searchParams.get("to_date") === tomorrow;
   });
+  await toField.click();
+  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave requests to date" }), tomorrow);
   await validRangeRequest;
 
   await toField.click();
