@@ -253,7 +253,24 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   if(!canManageRequests||!canReadStaff||!requestConfirmOpen||writeLocks.current.leaveRequest)return;
   writeLocks.current.leaveRequest=true;
   try{
-   await createRequest.mutateAsync({staff_principal_id:Number(requestStaffID),leave_type_id:Number(leaveTypeID),start_date:startDate,end_date:endDate,duration_type:duration,...(duration==="half_day"?{half_day_session:halfDaySession as "first_half"|"second_half"}:{}),reason:reason.trim()});
+   const staffPrincipalID=Number(requestStaffID);
+   const [latestSummary,latestOverlap]=await Promise.all([
+    getStaffLeaveRequests({status:"pending",staffPrincipalID,page:1,pageSize:2}),
+    getStaffLeaveRequests({status:"pending",staffPrincipalID,fromDate:startDate,toDate:endDate,page:1,pageSize:1}),
+   ]);
+   if(latestOverlap.pagination.total>0){
+    setRequestConfirmOpen(false);
+    setRequestFormError("A pending leave request now overlaps these dates. Review or cancel that request before applying.");
+    return;
+   }
+   const latestCount=latestSummary.pagination.total;
+   const latestSingle=latestCount===1?latestSummary.data[0]??null:null;
+   if(latestCount!==pendingRequestCount||(latestCount===1&&latestSingle?.id!==existingPendingRequest?.id)){
+    setPendingRequestCount(latestCount);
+    setExistingPendingRequest(latestSingle);
+    return;
+   }
+   await createRequest.mutateAsync({staff_principal_id:staffPrincipalID,leave_type_id:Number(leaveTypeID),start_date:startDate,end_date:endDate,duration_type:duration,...(duration==="half_day"?{half_day_session:halfDaySession as "first_half"|"second_half"}:{}),reason:reason.trim()});
    notifyToast("success","Leave request created and sent for approval.");
    setRequestConfirmOpen(false);setRequestModalOpen(false);resetRequestForm();
   }catch(e){setRequestConfirmOpen(false);setRequestFormError(errorText(e,"Unable to create leave request. Check the dates and try again."));}
