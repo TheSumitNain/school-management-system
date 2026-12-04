@@ -89,6 +89,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const [requestSearch,setRequestSearch]=useState("");
  const [showAdvancedFilters,setShowAdvancedFilters]=useState(false);
  const debouncedRequestSearch=useDebouncedValue(requestSearch.trim());
+ const requestSearchPending=debouncedRequestSearch!==requestSearch.trim();
  const [fromDate,setFromDate]=useState("");
  const [toDate,setToDate]=useState("");
  const [leaveTypeID,setLeaveTypeID]=useState("");
@@ -179,7 +180,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const requestFromDate=requestAcademicYear?(fromDate>requestAcademicYear.starts_on?fromDate:requestAcademicYear.starts_on):fromDate;
  const requestToDate=requestAcademicYear?(toDate&&toDate<requestAcademicYear.ends_on?toDate:requestAcademicYear.ends_on):toDate;
  const validRequestDateRange=validDateRange&&(!requestFromDate||!requestToDate||requestFromDate<=requestToDate);
- const requests=useStaffLeaveRequestsQuery({status,leaveTypeID:Number(filterLeaveTypeID)||undefined,search:debouncedRequestSearch||undefined,fromDate:requestFromDate||undefined,toDate:requestToDate||undefined,page:requestPage,pageSize:requestPageSize},view==="requests"&&canRead&&validRequestDateRange);
+ const requests=useStaffLeaveRequestsQuery({status,leaveTypeID:Number(filterLeaveTypeID)||undefined,search:debouncedRequestSearch||undefined,fromDate:requestFromDate||undefined,toDate:requestToDate||undefined,page:requestPage,pageSize:requestPageSize},view==="requests"&&canRead&&validRequestDateRange&&!requestSearchPending);
  useEffect(()=>{
   const total=requests.data?.pagination?.total;
   if(total===undefined)return;
