@@ -166,7 +166,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   if(!canManageHolidays){setHolidayToDeactivate(null);setHolidayToReactivate(null);setHolidayEditingID(null);}
  },[canDecide,canManageRequests,canManageHolidays]);
  const types=useStaffLeaveTypesQuery(view==="requests"&&canRead);
- const holidayAcademicYears=useHolidayAcademicYearsQuery(canRead||canReadHolidays||canManageHolidays);
+ const holidayAcademicYears=useHolidayAcademicYearsQuery((view==="requests"&&canRead&&showAdvancedFilters)||(view==="holidays"&&(canReadHolidays||canManageHolidays)));
  const requestAcademicYear=holidayAcademicYears.data?.data.find(item=>String(item.id)===requestAcademicYearID)??null;
  const fromDateError = !fromDate && Boolean(toDate)
   ? "Select both a From date and a To date to filter by date range."
