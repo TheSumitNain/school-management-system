@@ -5092,7 +5092,15 @@ test("staff leave request suppresses duplicate submissions while the create requ
   expect(calendarBounds!.right).toBeLessThanOrEqual(modalBounds!.right + 1);
   expect(Math.abs(calendarBounds!.top - (triggerBounds!.y + triggerBounds!.height))).toBeLessThan(calendarBounds!.height + 8);
   await chooseCalendarDate(startCalendar, new Date(schoolDateValue() + "T12:00:00"));
-  await chooseDatePickerValue(page, "Leave end date", schoolDateValue());
+  const endDateTrigger = page.getByRole("button", { name: "Leave end date" });
+  await endDateTrigger.click();
+  const endCalendar = page.getByRole("dialog", { name: "Choose leave end date" });
+  const [endTriggerBounds, endCalendarBounds, endModalBounds] = await Promise.all([endDateTrigger.boundingBox(), endCalendar.boundingBox(), page.getByRole("dialog", { name: "New request on behalf of staff" }).boundingBox()]);
+  expect(endTriggerBounds).not.toBeNull(); expect(endCalendarBounds).not.toBeNull(); expect(endModalBounds).not.toBeNull();
+  expect(endCalendarBounds!.left).toBeGreaterThanOrEqual(endModalBounds!.left - 1);
+  expect(endCalendarBounds!.right).toBeLessThanOrEqual(endModalBounds!.right + 1);
+  expect(Math.abs(endCalendarBounds!.top - (endTriggerBounds!.y + endTriggerBounds!.height))).toBeLessThan(endCalendarBounds!.height + 8);
+  await chooseCalendarDate(endCalendar, new Date(schoolDateValue() + "T12:00:00"));
   await page.getByLabel("Reason").fill("Duplicate guard check");
 
   const form = page.locator("form.staff-leave-form").first();
