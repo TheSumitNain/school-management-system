@@ -16,6 +16,11 @@ import {
   type StaffAttendanceRecord, type StaffLeaveRequest,
 } from "../api";
 
+const formatCalendarDate = (value: string) => {
+  const [year, month, day] = value.slice(0, 10).split("-");
+  return year && month && day ? `${day}-${month}-${year}` : value;
+};
+
 type Props = { permissions: string[] };
 type Status = "present" | "absent" | "late" | "half_day" | "leave";
 type BulkStatus = "present" | "absent";
@@ -604,8 +609,8 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             {approvedMonthLeave.isSuccess && approvedMonthLeave.data.length > 0 && <ul className="staff-attendance-calendar-context-list">
               {approvedMonthLeave.data.map(item => <li key={item.id}>
                 <div className="staff-attendance-calendar-item-main"><strong>{item.staff_name || "Staff"}</strong><span>{item.leave_type_name || "Leave"}</span></div>
-                <time dateTime={item.start_date}>{item.start_date}</time>
-                {item.end_date !== item.start_date && <span className="staff-attendance-calendar-context-date-range">→ {item.end_date}</span>}
+                <time dateTime={item.start_date}>{formatCalendarDate(item.start_date)}</time>
+                {item.end_date !== item.start_date && <span className="staff-attendance-calendar-context-date-range">→ {formatCalendarDate(item.end_date)}</span>}
               </li>)}
             </ul>}
           </div>}
@@ -616,7 +621,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             {monthHolidays.isSuccess && monthHolidays.data.data.length === 0 && <p className="staff-attendance-calendar-context-message">No active school holidays in this month.</p>}
             {monthHolidays.isSuccess && monthHolidays.data.data.length > 0 && <ul className="staff-attendance-calendar-context-list">
               {monthHolidays.data.data.map(item => <li key={item.id}>
-                <time dateTime={item.holiday_date}>{item.holiday_date}</time>
+                <time dateTime={item.holiday_date}>{formatCalendarDate(item.holiday_date)}</time>
                 <strong>{item.name}</strong>
               </li>)}
             </ul>}
