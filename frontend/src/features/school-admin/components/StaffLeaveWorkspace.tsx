@@ -148,7 +148,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
  function resetRequestForm(){
   setRequestStaffID("");setLeaveTypeID("");setStartDate("");setEndDate("");setDuration("full_day");setHalfDaySession("first_half");setReason("");setErrors({});setRequestFormError("");
  }
- function requestFormDirty(){return Boolean(requestStaffID||leaveTypeID||startDate||endDate||reason.trim());}
+ function requestFormDirty(){return Boolean(requestStaffID||leaveTypeID||startDate||endDate||reason.trim()||duration!=="full_day"||halfDaySession!=="first_half");}
  function closeRequestModal(){
   if(createRequest.isPending)return;
   if(requestFormDirty()){setRequestCloseConfirmOpen(true);return;}
@@ -190,7 +190,9 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
  }
  function closeHolidayModal(){
   if(saveHoliday.isPending)return;
-  if(holidayDate||holidayEndDate||holidayName.trim()||holidayCategory||holidayDescription.trim()){setHolidayCloseConfirmOpen(true);return;}
+  const originalHoliday=holidayEditingID===null?null:holidayRows.find(item=>item.id===holidayEditingID)??null;
+  const dirty=originalHoliday?holidayDate!==originalHoliday.start_date||holidayEndDate!==originalHoliday.end_date||holidayName.trim()!==originalHoliday.name||holidayCategory!==originalHoliday.category||(holidayDescription.trim()||"")!==(originalHoliday.description??""):Boolean(holidayDate||holidayEndDate||holidayName.trim()||holidayCategory||holidayDescription.trim());
+  if(dirty){setHolidayCloseConfirmOpen(true);return;}
   setHolidayModalOpen(false);resetHolidayForm();
  }
  async function submitHoliday(event:FormEvent<HTMLFormElement>){
