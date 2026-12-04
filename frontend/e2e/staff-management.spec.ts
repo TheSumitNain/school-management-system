@@ -6150,7 +6150,7 @@ test("holiday-only leave access does not expose write-only leave request data or
 
   const leaveWorkspace = page.locator(".staff-leave-workspace");
   await expect(page.getByRole("button", { name: "Holidays", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Leave applications", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Leave", exact: true })).toHaveCount(0);
   await expect(leaveWorkspace.getByRole("heading", { name: /School holiday calendar/ })).toBeVisible();
   await expect(leaveWorkspace.getByRole("heading", { name: "Applications" })).toHaveCount(0);
   await expect(leaveWorkspace.getByRole("heading", { name: "New request on behalf of staff" })).toHaveCount(0);
