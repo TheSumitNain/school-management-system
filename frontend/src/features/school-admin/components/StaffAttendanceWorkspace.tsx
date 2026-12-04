@@ -646,7 +646,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             </ul>}
           </div>}
           {canReadHolidayContext && <div className="staff-attendance-calendar-context-group is-holiday">
-            <div className="staff-attendance-calendar-group-heading"><h3>School holiday calendar</h3><span>{monthHolidays.isSuccess ? selectedMonthHolidays.length : "—"}</span></div>
+            <div className="staff-attendance-calendar-group-heading"><h3>School holidays</h3><span>{monthHolidays.isSuccess ? selectedMonthHolidays.length : "—"}</span></div>
             <p className="staff-attendance-holiday-period">{selectedMonthLabel} · {selectedMonthHolidays.length} total {selectedMonthHolidays.length === 1 ? "holiday" : "holidays"}</p>
             {monthHolidays.isSuccess && selectedMonthHolidays.length > 0 && <div className="staff-attendance-holiday-summary">
               <div><strong>{selectedMonthHolidays.length}</strong><span>This month</span></div>
@@ -655,7 +655,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             </div>}
             {monthHolidays.isPending && <p className="staff-attendance-calendar-context-message" role="status">Loading school holidays…</p>}
             {monthHolidays.isError && <p className="staff-attendance-calendar-context-message is-error" role="status">School holiday context could not be loaded.</p>}
-            {monthHolidays.isSuccess && selectedMonthHolidays.length === 0 && <p className="staff-attendance-calendar-context-message">No active school holidays in {selectedMonthLabel}.</p>}
+            {monthHolidays.isSuccess && selectedMonthHolidays.length === 0 && <p className="staff-attendance-calendar-context-message">No active school holidays in this month ({selectedMonthLabel}).</p>}
             {monthHolidays.isSuccess && selectedMonthHolidays.length > 0 && <ul className="staff-attendance-calendar-context-list staff-attendance-holiday-list">
               {selectedMonthHolidays.map(item => {
                 const category = holidayCategoryLabels[item.category] ?? "School holiday";
