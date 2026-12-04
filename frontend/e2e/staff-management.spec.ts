@@ -835,7 +835,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(page.getByRole("button", { name: "Leave applications", exact: true })).toHaveCount(0);
   const leaveTable = page.getByRole("table", { name: "Staff leave applications" });
   await expect(leaveTable).toBeVisible();
-  await expect(leaveTable.locator("thead th")).toHaveText(["Staff member", "Leave", "Dates", "Days", "Status", "Details", "Actions"]);
+  await expect(leaveTable.locator("thead th")).toHaveText(["Staff member", "Leave", "Dates", "Days", "Status", "Actions"]);
   await expect(leaveTable.getByText("Leave Teacher")).toBeVisible();
   await expect(leaveTable.getByText("CL", { exact: true })).toBeVisible();
   await expect(leaveTable.getByText("pending", { exact: true })).toBeVisible();
@@ -849,8 +849,14 @@ test("staff leave workspace reviews applications and displays configured leave t
   expect(leaveTableGeometry.right).toBeLessThanOrEqual(391);
   await expect(leaveTable.locator("tbody tr").first()).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 720 });
-  await leaveTable.getByRole("button", { name: "See more details for Leave Teacher leave request" }).click();
-  const detailDrawer = page.getByRole("dialog", { name: "Leave request details" });
+  const rowActions = leaveTable.getByRole("group", { name: "Leave request actions" });
+  await leaveTable.getByRole("button", { name: "Actions for Leave Teacher leave request" }).click();
+  await expect(rowActions).toBeVisible();
+  await expect(rowActions.getByRole("button", { name: "Approve" })).toBeVisible();
+  await expect(rowActions.getByRole("button", { name: "Reject" })).toBeVisible();
+  await expect(rowActions.getByRole("button", { name: "Cancel request" })).toBeVisible();
+  await rowActions.getByRole("button", { name: "See more details" }).click();
+  const detailDrawer = page.getByRole("dialog", { name: "Request overview" });
   await expect(detailDrawer).toContainText("Leave Teacher");
   await expect(detailDrawer).toContainText("Casual Leave");
   await expect(detailDrawer).toContainText("Family commitment");
