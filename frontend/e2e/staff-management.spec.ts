@@ -899,6 +899,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
 
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
+  await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
   await page.getByRole("button", { name: "Staff member", exact: true }).click();
   await page.getByRole("option", { name: /Leave Teacher/ }).click();
   await page.getByLabel("Leave type").click();
@@ -1195,6 +1196,7 @@ test("staff leave catalogue is fixed and cannot be edited or deactivated by a sc
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await expect(page.getByRole("button", { name: "Leave types", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
+  await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
   await page.getByLabel("Leave type").click();
   for (const name of ["Casual Leave", "Sick / Medical Leave", "Earned Leave", "Special Casual Leave", "Compensatory Off"]) {
     await expect(page.getByRole("option", { name, exact: true })).toBeVisible();
@@ -4734,7 +4736,8 @@ test("staff leave request field errors clear as each required field is corrected
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
-  await page.getByRole("button", { name: "Submit for approval" }).click();
+  await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
+  await page.getByRole("button", { name: "Review request" }).click();
   await expect(page.getByText("Select one employee.")).toBeVisible();
   await expect(page.getByText("Select a leave type.")).toBeVisible();
   await expect(page.getByText("Select a start date.")).toBeVisible();
@@ -4808,6 +4811,8 @@ test("staff leave request submits a valid half-day application with its selected
   await signInAndOpenStaff(page, rows, undefined, permissions);
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
+  await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
+
 
   await page.getByRole("button", { name: "Staff member", exact: true }).click();
   await page.getByRole("option", { name: /Submission Teacher/ }).click();
@@ -4869,6 +4874,8 @@ test("staff leave request suppresses duplicate submissions while the create requ
 
   await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
+  await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
+
   await page.getByRole("button", { name: "Staff member", exact: true }).click();
   await page.getByRole("option", { name: /Double Submit Teacher/ }).click();
   await page.getByLabel("Leave type").click();
@@ -4878,7 +4885,8 @@ test("staff leave request suppresses duplicate submissions while the create requ
   await page.getByLabel("Reason").fill("Duplicate guard check");
 
   const form = page.locator("form.staff-leave-form").first();
-  await form.getByRole("button", { name: "Submit for approval" }).click();
+  await form.getByRole("button", { name: "Review request" }).click();
+  await page.getByRole("button", { name: "Submit for approval", exact: true }).click();
   await expect.poll(() => attempts).toBe(1);
   await form.evaluate(element => (element as HTMLFormElement).requestSubmit());
   expect(attempts).toBe(1);
@@ -6240,6 +6248,7 @@ test("leave request employee selector includes only active staff with explicitly
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
   const workspace = page.locator(".staff-leave-workspace");
+  await workspace.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
   await expect(workspace.getByRole("heading", { name: "New request on behalf of staff" })).toBeVisible();
   const employeeSelect = workspace.getByRole("button", { name: "Staff member" });
   await employeeSelect.click();
