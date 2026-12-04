@@ -326,3 +326,13 @@ Research interpretation: school ERP documentation commonly models an academic se
 - The on-behalf request form exposes one primary submit action only: **Submit request**. After valid fields are entered, clicking it opens the existing confirmation dialog; the request is sent only after explicit confirmation. Do not show a second submit/review action inside the form.
 - Holiday Active / Inactive / Total summary chips must have clear vertical spacing from the Academic Year selector and the holiday list.
 - Shared Modal scroll locking must be safe for nested confirmation dialogs. Closing nested and parent dialogs, including after a successful holiday category edit, must always restore the page's original body overflow state so the page remains scrollable without a reload.
+
+## 15. Staff Management Leave and Holidays navigation (2026-12-04)
+
+- Leave and Holidays are separate top-level sections in the Staff Management navigation; do not nest a second Leave/Holiday tab bar inside either workspace.
+- The Leave section opens directly on the applications list. The Holidays section opens directly on the Academic-Year-scoped holiday calendar.
+- Navigation visibility is permission-specific: `staff.leave.read` controls Leave navigation; `staff.holidays.read` or `staff.holidays.manage` controls Holidays navigation. Holiday access must not expose Leave request data, and leave-only access must not expose holiday data.
+- The Leave applications list is list-first. Keep Search and Status visible as the primary filters. Put Leave Type, Academic Year and From/To dates behind a collapsed-by-default Advanced Filters disclosure. Do not add a separate Staff dropdown: the existing search covers staff name and employee code as well as leave type and reason.
+- Advanced filters continue to use the existing server-side query contract, date-bound validation, Academic Year boundaries, debounced search, stable 50-row pagination and page reset behavior. Clear filters restores the default Pending status and clears all optional filters.
+- Keep the New request action and Refresh beside the Applications heading. Preserve all existing decision, cancellation, create-confirmation, holiday-confirmation, audit and permission behavior.
+- Do not alter shared typography, global page grids or other Staff workspaces to achieve this layout.
