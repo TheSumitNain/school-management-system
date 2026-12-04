@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { schoolDateValue } from "../date/schoolDate";
 import "./DatePicker.css";
@@ -63,6 +64,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
   const selected = fromISO(value);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
 
   const dayRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -98,14 +100,14 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
     if (!open || !withinModal) return;
     const root = rootRef.current;
     const trigger = triggerRef.current;
-    const popover = root?.querySelector<HTMLElement>(".app-date-popover");
+    const popover = popoverRef.current;
     const modalContent = root?.closest<HTMLElement>(".app-modal-content");
     if (!trigger || !popover || !modalContent) return;
 
     const placePopover = () => {
       const contentBounds = modalContent.getBoundingClientRect();
       const triggerBounds = trigger.getBoundingClientRect();
-      const width = Math.max(180, Math.min(296, contentBounds.width - 24));
+      const width = Math.max(180, Math.min(296, contentBounds.width - 24, window.innerWidth - 16));
       popover.style.position = "fixed";
       popover.style.top = "0px";
       popover.style.left = "0px";
@@ -121,7 +123,9 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
       let top = triggerBounds.bottom + 5;
       if (below < height && above >= height) top = triggerBounds.top - height - 5;
       else if (below < height) top = Math.max(contentBounds.top + 8, contentBounds.bottom - height - 8);
-      const left = Math.max(contentBounds.left + 12, Math.min(triggerBounds.left, contentBounds.right - width - 12));
+      const maxLeft = Math.min(contentBounds.right - width - 12, window.innerWidth - width - 8);
+      const left = Math.max(Math.min(contentBounds.left + 12, maxLeft), Math.min(triggerBounds.left, maxLeft));
+      top = Math.max(8, Math.min(top, window.innerHeight - height - 8));
 
       popover.style.left = `${left}px`;
       popover.style.top = `${top}px`;
@@ -160,7 +164,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
   useEffect(() => {
     if (!open) return;
     const closeOnOutsidePointer = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target) && !popoverRef.current?.contains(event.target)) setOpen(false);
     };
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -251,25 +255,8 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
     shouldFocusActiveDate.current = true;
   }
 
-  return (
-    <div ref={rootRef} className="app-date-picker">
-      <button
-        ref={triggerRef}
-        type="button"
-        className="app-date-trigger"
-        aria-label={ariaLabel}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => open ? setOpen(false) : openCalendar()}
-      >
-        <span className={selected ? "" : "app-date-placeholder"}>{selected ? selected.toLocaleDateString("en-IN", displayMode === "month" ? { month: "short", year: "numeric" } : { day: "2-digit", month: "short", year: "numeric" }) : placeholder}</span>
-        <CalendarDays size={16} aria-hidden="true" />
-      </button>
-      {open && (
-        <div className={`app-date-popover${withinModal ? " app-date-popover-modal" : ""}`} role="dialog" aria-label={`Choose ${ariaLabel.toLowerCase()}`} onClick={event => event.preventDefault()}>
+  const calendarPopover = open ? (
+        <div ref={popoverRef} className={`app-date-popover${withinModal ? " app-date-popover-modal" : ""}` role="dialog" aria-label={`Choose ${ariaLabel.toLowerCase()}`} onClick={event => event.preventDefault()}>
           <div className="app-date-header">
             {view === "days" && (
               <>
@@ -367,7 +354,27 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
             <button type="button" onClick={() => { const current = todayAsDate(); if (isWithinBounds(current, min, max)) onChange(today); setVisibleMonth(startOfMonth(current)); setView("days"); closeAndRestoreFocus(); }} disabled={!isWithinBounds(todayAsDate(), min, max)}>Today</button>
           </div>}
         </div>
-      )}
+  ) : null;
+
+  return (
+    <div ref={rootRef} className="app-date-picker">
+      <button
+        ref={triggerRef}
+        type="button"
+        className="app-date-trigger"
+        aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => open ? setOpen(false) : openCalendar()}
+      >
+        <span className={selected ? "" : "app-date-placeholder"}>{selected ? selected.toLocaleDateString("en-IN", displayMode === "month" ? { month: "short", year: "numeric" } : { day: "2-digit", month: "short", year: "numeric" }) : placeholder}</span>
+        <CalendarDays size={16} aria-hidden="true" />
+      </button>
+      {open && !withinModal && calendarPopover}
+      {withinModal && calendarPopover && createPortal(calendarPopover, document.body)}
     </div>
   );
 }
