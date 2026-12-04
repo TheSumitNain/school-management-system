@@ -3,7 +3,7 @@
 **Status:** Product decisions approved; Phase 1 delivery/verification remains open.  
 **Owner area:** Staff Management → Leave & Holidays  
 **Target branch:** `work` only. `main` must remain untouched.  
-**Last reviewed:** 2026-12-03  
+**Last reviewed:** 2026-12-04  
 **Related contracts:** [Backend Leave & Holidays](../backend/STAFF-LEAVE-HOLIDAYS.md), [Leave/Attendance Synchronization](../backend/STAFF-LEAVE-ATTENDANCE-SYNCHRONIZATION.md), [Staff Management Roadmap](STAFF-MANAGEMENT-ROADMAP.md).
 
 This is the canonical product specification for the Staff Leave & Holidays page. Where older notes conflict with this specification, this specification supersedes them for product scope and the linked synchronization contract governs the technical leave/attendance source of truth. This document does not authorize a database migration or a persistent local database change.
