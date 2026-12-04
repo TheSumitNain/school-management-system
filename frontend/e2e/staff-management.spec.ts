@@ -7588,7 +7588,7 @@ test("staff leave request requires confirmation and protects unsaved form detail
   await expect(confirmation).toContainText("Casual Leave");
   await expect(confirmation).toContainText("Pending");
   await expect(confirmation.locator(".staff-leave-confirm-value")).toHaveCount(3);
-  await expect(confirmation.locator(".staff-leave-confirm-value").first()).toHaveCSS("font-weight", "800");
+  await expect(confirmation.locator(".staff-leave-confirm-value").first()).toHaveCSS("font-weight", "600");
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(createAttempts).toBe(0);
   await expect(page.getByRole("dialog", { name: "New request on behalf of staff" })).toBeVisible();
@@ -7602,4 +7602,100 @@ test("staff leave request requires confirmation and protects unsaved form detail
   await page.getByRole("dialog", { name: "Discard leave request details?" }).getByRole("button", { name: "Discard details" }).click();
   await expect(page.getByRole("dialog", { name: "New request on behalf of staff" })).toHaveCount(0);
   expect(createAttempts).toBe(0);
+});
+
+
+test("staff leave confirmation shows one existing pending request without expanding the dialog", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 591, school_id: 10, username: "leave.pending.one",
+    employee_code: "EMP-LEAVE-PENDING-ONE", full_name: "Pending One Teacher", designation: "Teacher",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  const existing = [{
+    id: 701, staff_principal_id: 591, employee_code: "EMP-LEAVE-PENDING-ONE", staff_name: "Pending One Teacher",
+    leave_type_id: 1, leave_type_name: "Existing Casual Leave", start_date: schoolDateValue(schoolDateOffset(10)),
+    end_date: schoolDateValue(schoolDateOffset(12)), duration_type: "full_day", reason: "Earlier plan",
+    status: "pending", created_at: "2026-12-01T00:00:00.000Z",
+  }];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"], undefined, existing);
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
+  const employeeSearch = page.getByRole("combobox", { name: "Staff member" });
+  await employeeSearch.fill("Pending One Teacher");
+  await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Pending One Teacher/ }).click();
+  await page.getByLabel("Leave type").click();
+  await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
+  const proposedDate = schoolDateValue(schoolDateOffset(2));
+  await chooseDatePickerValue(page, "Leave start date", proposedDate);
+  await chooseDatePickerValue(page, "Leave end date", proposedDate);
+  await page.getByLabel("Reason").fill("A separate request");
+  await page.locator("form.staff-leave-form").getByRole("button", { name: "Submit request", exact: true }).click();
+
+  const confirmation = page.getByRole("dialog", { name: "Submit leave request?" });
+  await expect(confirmation).toContainText("One other pending leave request is awaiting approval.");
+  await expect(confirmation).toContainText("Existing Casual Leave");
+  await expect(confirmation).toContainText(schoolDateLabel(schoolDateOffset(10)));
+  await expect(confirmation).toContainText("You can still submit this request because the dates do not overlap.");
+});
+
+test("staff leave confirmation summarizes multiple existing pending requests without listing them", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 592, school_id: 10, username: "leave.pending.multiple",
+    employee_code: "EMP-LEAVE-PENDING-MULTI", full_name: "Pending Multiple Teacher", designation: "Teacher",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  const existing = [0, 1, 2].map((offset) => ({
+    id: 710 + offset, staff_principal_id: 592, employee_code: "EMP-LEAVE-PENDING-MULTI", staff_name: "Pending Multiple Teacher",
+    leave_type_id: offset + 1, leave_type_name: "Private Existing Type " + offset,
+    start_date: schoolDateValue(schoolDateOffset(10 + offset * 3)), end_date: schoolDateValue(schoolDateOffset(10 + offset * 3)),
+    duration_type: "full_day", reason: "Earlier plan", status: "pending", created_at: "2026-12-01T00:00:00.000Z",
+  }));
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"], undefined, existing);
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
+  const employeeSearch = page.getByRole("combobox", { name: "Staff member" });
+  await employeeSearch.fill("Pending Multiple Teacher");
+  await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Pending Multiple Teacher/ }).click();
+  await page.getByLabel("Leave type").click();
+  await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
+  const proposedDate = schoolDateValue(schoolDateOffset(2));
+  await chooseDatePickerValue(page, "Leave start date", proposedDate);
+  await chooseDatePickerValue(page, "Leave end date", proposedDate);
+  await page.getByLabel("Reason").fill("A separate request");
+  await page.locator("form.staff-leave-form").getByRole("button", { name: "Submit request", exact: true }).click();
+
+  const confirmation = page.getByRole("dialog", { name: "Submit leave request?" });
+  await expect(confirmation).toContainText("You already have 3 pending leave requests awaiting approval.");
+  await expect(confirmation).not.toContainText("Private Existing Type");
+  await expect(confirmation).toContainText("You can still submit this request because its dates do not overlap.");
+});
+
+test("staff leave request is blocked before confirmation when an existing pending request overlaps", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 593, school_id: 10, username: "leave.pending.overlap",
+    employee_code: "EMP-LEAVE-PENDING-OVERLAP", full_name: "Pending Overlap Teacher", designation: "Teacher",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  const existing = [{
+    id: 720, staff_principal_id: 593, employee_code: "EMP-LEAVE-PENDING-OVERLAP", staff_name: "Pending Overlap Teacher",
+    leave_type_id: 1, leave_type_name: "Existing Casual Leave", start_date: schoolDateValue(),
+    end_date: schoolDateValue(schoolDateOffset(2)), duration_type: "full_day", reason: "Earlier plan",
+    status: "pending", created_at: "2026-12-01T00:00:00.000Z",
+  }];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"], undefined, existing);
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
+  const employeeSearch = page.getByRole("combobox", { name: "Staff member" });
+  await employeeSearch.fill("Pending Overlap Teacher");
+  await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Pending Overlap Teacher/ }).click();
+  await page.getByLabel("Leave type").click();
+  await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
+  const proposedDate = schoolDateValue(schoolDateOffset(1));
+  await chooseDatePickerValue(page, "Leave start date", proposedDate);
+  await chooseDatePickerValue(page, "Leave end date", proposedDate);
+  await page.getByLabel("Reason").fill("Conflicting request");
+  await page.locator("form.staff-leave-form").getByRole("button", { name: "Submit request", exact: true }).click();
+
+  await expect(page.getByText("This employee already has a pending leave request for overlapping dates. Review or cancel that request before applying for these dates.")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Submit leave request?" })).toHaveCount(0);
 });
