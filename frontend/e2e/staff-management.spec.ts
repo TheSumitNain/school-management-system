@@ -7317,3 +7317,48 @@ test("staff qualification scores reject negatives and accept zero and the exact 
   expect(submitted).toHaveLength(2);
   expect(submitted[1]).toMatchObject({ qualification_name: "Master of Science", completion_year: null, score: 100, score_scale: "percentage" });
 });
+
+
+test("staff leave request requires confirmation and protects unsaved form details", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 591, school_id: 10, username: "leave.confirm",
+    employee_code: "EMP-LEAVE-CONFIRM", full_name: "Confirmation Teacher", designation: "Teacher",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  let createAttempts = 0;
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"]);
+  await page.route("**/api/school/staff-leave/requests", async route => {
+    if (route.request().method() === "POST") createAttempts += 1;
+    await route.fallback();
+  });
+  await page.getByRole("button", { name: "Leave & Holidays", exact: true }).click();
+  await page.getByRole("button", { name: "Leave requests", exact: true }).click();
+  await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
+  await page.getByRole("button", { name: "Staff member", exact: true }).click();
+  await page.getByRole("option", { name: /Confirmation Teacher/ }).click();
+  await page.getByLabel("Leave type").click();
+  await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
+  await chooseDatePickerValue(page, "Leave start date", schoolDateValue());
+  await chooseDatePickerValue(page, "Leave end date", schoolDateValue());
+  await page.getByLabel("Reason").fill("Confirm before sending");
+  await page.getByRole("button", { name: "Review request" }).click();
+
+  const confirmation = page.getByRole("dialog", { name: "Submit leave request?" });
+  await expect(confirmation).toContainText("Confirmation Teacher");
+  await expect(confirmation).toContainText("Casual Leave");
+  await expect(confirmation).toContainText("Pending");
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(createAttempts).toBe(0);
+  await expect(page.getByRole("dialog", { name: "New request on behalf of staff" })).toBeVisible();
+
+  const requestForm = page.locator("form.staff-leave-form");
+  await requestForm.getByRole("button", { name: "Cancel", exact: true }).click();
+  const discard = page.getByRole("dialog", { name: "Discard leave request details?" });
+  await expect(discard).toBeVisible();
+  await discard.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "New request on behalf of staff" })).toBeVisible();
+  await requestForm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("dialog", { name: "Discard leave request details?" }).getByRole("button", { name: "Discard details" }).click();
+  await expect(page.getByRole("dialog", { name: "New request on behalf of staff" })).toHaveCount(0);
+  expect(createAttempts).toBe(0);
+});
