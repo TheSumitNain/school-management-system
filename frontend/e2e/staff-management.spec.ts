@@ -6954,6 +6954,8 @@ test("staff monthly calendar context renders every approved leave record respons
   const context = workspace.getByRole("region", { name: "Monthly leave and holiday context" });
   await expect(context.getByText("Calendar Context Staff 001")).toBeVisible();
   await expect(context.getByText("Calendar Context Staff 120")).toBeVisible();
+  await expect(context.locator(".staff-attendance-calendar-context-list li time").first()).toHaveText("10-11-2026");
+  await expect(context.locator(".staff-attendance-calendar-context-list li time").first()).not.toHaveText("2026-11-10");
   await expect(context.locator(".staff-attendance-calendar-context-list li")).toHaveCount(120);
   await expect.poll(() => leaveRequests.length).toBe(2);
   expect(leaveRequests.map(item => item.page)).toEqual([1, 2]);
