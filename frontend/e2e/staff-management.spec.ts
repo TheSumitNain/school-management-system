@@ -1321,7 +1321,7 @@ test("staff leave request pagination remains stable and resets when filters redu
   expect(requestedPages.some(item => item.page === 1 && item.status === "approved")).toBe(true);
 });
 
-test("staff leave date filter errors are field-specific and invalid ranges do not fetch", async ({ page }) => {
+test("staff leave incomplete date range shows a non-shifting hint and reversed dates block requests", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 501, school_id: 10, username: "leave.filter.validation",
     employee_code: "EMP-LEAVE-FILTER-01", full_name: "Filter Validation Teacher", designation: "Teacher",
@@ -1341,21 +1341,37 @@ test("staff leave date filter errors are field-specific and invalid ranges do no
   const today = schoolDateOffset(0);
   const tomorrow = schoolDateOffset(1);
   await page.getByRole("button", { name: /Advanced filters/ }).click();
-  await page.getByLabel("Leave requests to date").click();
-  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave requests to date" }), today);
-  await expect(page.getByLabel("Leave requests from date")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByLabel("Leave requests from date")).toHaveAttribute("aria-describedby", "leave-filter-from-date-error");
+  const fromField = page.getByLabel("Leave requests from date");
+  const toField = page.getByLabel("Leave requests to date");
+  const fromBoxBefore = await fromField.boundingBox();
+  const toBoxBefore = await toField.boundingBox();
+  await fromField.click();
+  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave requests from date" }), today);
   await expect(page.getByText("Select both a From date and a To date to filter by date range.")).toBeVisible();
-
-  await page.getByLabel("Leave requests from date").click();
-  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave requests from date" }), tomorrow);
-  await expect(page.getByLabel("Leave requests to date")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByLabel("Leave requests to date")).toHaveAttribute("aria-describedby", "leave-filter-to-date-error");
-  await expect(page.getByText("The To date must be on or after the From date.")).toBeVisible();
+  await expect(fromField).not.toHaveAttribute("aria-invalid", "true");
+  await expect(toField).not.toHaveAttribute("aria-invalid", "true");
+  const fromBoxAfter = await fromField.boundingBox();
+  const toBoxAfter = await toField.boundingBox();
+  expect(fromBoxAfter?.y).toBe(fromBoxBefore?.y);
+  expect(toBoxAfter?.y).toBe(toBoxBefore?.y);
   await page.waitForLoadState("networkidle");
   expect(requestCount).toBe(initialRequestCount);
   await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeDisabled();
-  expect(requestCount).toBe(initialRequestCount);
+
+  await toField.click();
+  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave requests to date" }), tomorrow);
+  const validRangeRequest = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests") &&
+      url.searchParams.get("from_date") === today && url.searchParams.get("to_date") === tomorrow;
+  });
+  await validRangeRequest;
+
+  await toField.click();
+  await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave requests to date" }), schoolDateOffset(-1));
+  await expect(toField).toHaveAttribute("aria-invalid", "true");
+  await expect(toField).toHaveAttribute("aria-describedby", "leave-filter-to-date-error");
+  await expect(page.getByText("The To date must be on or after the From date.")).toBeVisible();
 });
 
 test("staff leave catalogue is fixed and cannot be edited or deactivated by a school", async ({ page }) => {
