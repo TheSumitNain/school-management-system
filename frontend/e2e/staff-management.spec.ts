@@ -17,7 +17,7 @@ function schoolDateLabel(date: Date) {
 }
 
 async function chooseStaffSelect(scope: Page, ariaLabel: string, optionLabel: string) {
-  if (ariaLabel.startsWith("Filter leave requests")) {
+  if (ariaLabel.startsWith("Filter leave requests") && !(await scope.getByLabel(ariaLabel).isVisible())) {
     const advanced = scope.getByRole("button", { name: /Advanced filters/ });
     if (await advanced.getAttribute("aria-expanded") !== "true") await advanced.click();
   }
@@ -785,16 +785,17 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
   const advancedFilters = page.getByRole("button", { name: /Advanced filters/ });
   await expect(advancedFilters).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByLabel("Filter leave requests by type")).toHaveCount(0);
+  await expect(page.getByLabel("Filter leave requests by type")).toBeVisible();
   await expect(page.getByLabel("Leave request status")).toBeVisible();
   const filterToolbar = page.locator(".staff-leave-filter-toolbar");
-  const desktopControlBottoms = await filterToolbar.locator(".staff-leave-search .search, .staff-leave-status-filter .app-select-trigger, .staff-leave-advanced-toggle").evaluateAll(elements =>
+  const desktopControlBottoms = await filterToolbar.locator(".staff-leave-search .search, .staff-leave-status-filter .app-select-trigger, .staff-leave-type-filter .app-select-trigger, .staff-leave-advanced-toggle").evaluateAll(elements =>
     elements.map(element => element.getBoundingClientRect().bottom)
   );
   expect(Math.max(...desktopControlBottoms) - Math.min(...desktopControlBottoms)).toBeLessThanOrEqual(2);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(filterToolbar.getByRole("searchbox", { name: "Search leave requests" })).toBeVisible();
   await expect(filterToolbar.getByLabel("Leave request status")).toBeVisible();
+  await expect(filterToolbar.getByLabel("Filter leave requests by type")).toBeVisible();
   await expect(filterToolbar.getByRole("button", { name: /Advanced filters/ })).toBeVisible();
   const mobileToolbarBounds = await filterToolbar.evaluate(element => ({
     left: element.getBoundingClientRect().left,
