@@ -149,16 +149,19 @@ export function StaffManagementPage({ permissions }: Props) {
     permissions.includes("staff.leave.read") ||
     permissions.includes("teacher_assignments.read") ||
     permissions.includes("class_incharge_assignments.read");
-  const hasLeaveWorkspace = permissions.includes("staff.leave.read") || permissions.includes("staff.holidays.read") || permissions.includes("staff.holidays.manage");
+  const hasLeaveWorkspace = permissions.includes("staff.leave.read");
+  const hasHolidayWorkspace = permissions.includes("staff.holidays.read") || permissions.includes("staff.holidays.manage");
+  const hasLeaveOrHolidayWorkspace = hasLeaveWorkspace || hasHolidayWorkspace;
   const hasSubstitutionWorkspace = permissions.includes("staff.substitutions.read") || (canReadStaff && permissions.includes("staff.substitutions.manage"));
   const hasNonWorkloadStaffAccess = canReadStaff || canCreate ||
-    permissions.includes("staff.attendance.read") || hasLeaveWorkspace || hasSubstitutionWorkspace ||
+    permissions.includes("staff.attendance.read") || hasLeaveOrHolidayWorkspace || hasSubstitutionWorkspace ||
     permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read");
   const workloadOnlyView = !hasNonWorkloadStaffAccess && permissions.includes("timetable.read");
-  const initialTab: "overview" | "directory" | "reports" | "assignments" | "attendance" | "leave" | "substitutions" | "workloadReport" | "idCards" =
+  const initialTab: "overview" | "directory" | "reports" | "assignments" | "attendance" | "leave" | "holidays" | "substitutions" | "workloadReport" | "idCards" =
     canReadStaff || canCreate ? "overview" :
     permissions.includes("staff.attendance.read") ? "attendance" :
     hasLeaveWorkspace ? "leave" :
+    hasHolidayWorkspace ? "holidays" :
     hasSubstitutionWorkspace ? "substitutions" :
     (permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read")) ? "assignments" :
     permissions.includes("timetable.read") ? "workloadReport" : "overview";
@@ -167,7 +170,7 @@ export function StaffManagementPage({ permissions }: Props) {
   const disable = useDisableSchoolStaffMutation();
   const enable = useEnableSchoolStaffMutation();
   const reset = useResetSchoolStaffPasswordMutation();
-  const [activeTab, setActiveTab] = useState<"overview" | "directory" | "reports" | "assignments" | "attendance" | "leave" | "substitutions" | "workloadReport" | "idCards">(initialTab);
+  const [activeTab, setActiveTab] = useState<"overview" | "directory" | "reports" | "assignments" | "attendance" | "leave" | "holidays" | "substitutions" | "workloadReport" | "idCards">(initialTab);
   const needsFullStaffList = ["reports", "leave", "substitutions", "idCards"].includes(activeTab);
   const query = useSchoolStaffQuery(canReadStaff && needsFullStaffList);
   const summaryQuery = useSchoolStaffDirectorySummaryQuery(canReadStaff && activeTab === "overview");
@@ -179,6 +182,7 @@ export function StaffManagementPage({ permissions }: Props) {
     (activeTab === "assignments" && (permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read"))) ||
     (activeTab === "attendance" && permissions.includes("staff.attendance.read")) ||
     (activeTab === "leave" && hasLeaveWorkspace) ||
+    (activeTab === "holidays" && hasHolidayWorkspace) ||
     (activeTab === "substitutions" && hasSubstitutionWorkspace) ||
     (activeTab === "workloadReport" && permissions.includes("timetable.read"));
   useEffect(() => {
@@ -759,10 +763,11 @@ export function StaffManagementPage({ permissions }: Props) {
         {canReadStaff && <button type="button" className={activeTab === "directory" ? "active" : ""} aria-current={activeTab === "directory" ? "page" : undefined} onClick={() => setActiveTab("directory")}><Search size={16}/> Staff Directory</button>}
         {(permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read")) && <button type="button" className={activeTab === "assignments" ? "active" : ""} aria-current={activeTab === "assignments" ? "page" : undefined} onClick={() => setActiveTab("assignments")}><BookOpen size={16}/> Academic Assignments</button>}
         {permissions.includes("staff.attendance.read") && <button type="button" className={activeTab === "attendance" ? "active" : ""} aria-current={activeTab === "attendance" ? "page" : undefined} onClick={() => setActiveTab("attendance")}><CalendarDays size={16}/> Attendance</button>}
-        {(permissions.includes("staff.leave.read") || permissions.includes("staff.holidays.read") || permissions.includes("staff.holidays.manage")) && <button type="button" className={activeTab === "leave" ? "active" : ""} aria-current={activeTab === "leave" ? "page" : undefined} onClick={() => setActiveTab("leave")}><CalendarDays size={16}/> Leave & Holidays</button>}
+        {hasLeaveWorkspace && <button type="button" className={activeTab === "leave" ? "active" : ""} aria-current={activeTab === "leave" ? "page" : undefined} onClick={() => setActiveTab("leave")}><CalendarDays size={16}/> Leave</button>}
+        {hasHolidayWorkspace && <button type="button" className={activeTab === "holidays" ? "active" : ""} aria-current={activeTab === "holidays" ? "page" : undefined} onClick={() => setActiveTab("holidays")}><CalendarDays size={16}/> Holidays</button>}
         {hasSubstitutionWorkspace && <button type="button" className={activeTab === "substitutions" ? "active" : ""} aria-current={activeTab === "substitutions" ? "page" : undefined} onClick={() => setActiveTab("substitutions")}><CalendarDays size={16}/> Substitutions</button>}
         {permissions.includes("timetable.read") && <button type="button" className={activeTab === "workloadReport" ? "active" : ""} aria-current={activeTab === "workloadReport" ? "page" : undefined} onClick={() => setActiveTab("workloadReport")}><BarChart3 size={16}/> {workloadOnlyView ? "My Workload" : "Workload Report"}</button>}
-        {!(permissions.includes("staff.leave.read") || permissions.includes("staff.holidays.read") || permissions.includes("staff.holidays.manage")) && <span className="tooltip-trigger" data-tooltip="Leave read permission required to open this workspace"><button type="button" className="upcoming" disabled><CalendarDays size={16}/> Leave <span>Restricted</span></button></span>}
+        
         {canReadOperationalReports && <button type="button" className={activeTab === "reports" ? "active" : ""} aria-current={activeTab === "reports" ? "page" : undefined} onClick={() => setActiveTab("reports")}><FileText size={16}/> Reports</button>}
         {permissions.includes("users.read") && <button type="button" className={activeTab === "idCards" ? "active" : ""} aria-current={activeTab === "idCards" ? "page" : undefined} onClick={() => setActiveTab("idCards")}><FileText size={16}/> ID Cards</button>}
       </nav>
@@ -841,7 +846,8 @@ export function StaffManagementPage({ permissions }: Props) {
       </section>}
       {activeTab === "assignments" && <TeacherAssignmentsPage permissions={permissions}/>}
       {activeTab === "attendance" && <StaffAttendanceWorkspace permissions={permissions}/>}
-      {activeTab === "leave" && <StaffLeaveWorkspace permissions={permissions} staff={staff} canReadStaff={canReadStaff} staffLoading={canReadStaff&&query.isPending} staffError={canReadStaff&&query.isError} onRetryStaff={()=>void query.refetch()}/>}
+      {activeTab === "leave" && <StaffLeaveWorkspace view="requests" permissions={permissions} staff={staff} canReadStaff={canReadStaff} staffLoading={canReadStaff&&query.isPending} staffError={canReadStaff&&query.isError} onRetryStaff={()=>void query.refetch()}/>}
+      {activeTab === "holidays" && <StaffLeaveWorkspace view="holidays" permissions={permissions} staff={[]} canReadStaff={canReadStaff}/>}
       {activeTab === "substitutions" && <StaffSubstitutionWorkspace permissions={permissions} staff={staff}/>}
       {activeTab === "workloadReport" && <StaffWorkloadReportWorkspace permissions={permissions}/>}
       {activeTab === "reports" && canReadStaff && <section className="staff-reports-workspace">
