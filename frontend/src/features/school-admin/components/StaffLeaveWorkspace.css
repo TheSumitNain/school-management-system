@@ -5,7 +5,7 @@
 .staff-leave-subtabs{display:flex;gap:7px;flex-wrap:wrap;border-bottom:1px solid var(--color-border);padding-bottom:9px}
 .staff-leave-subtabs button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:8px 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted);font-size:11px}
 .staff-leave-subtabs button.active{border-color:var(--color-focus);background:var(--color-accent);color:var(--color-text);font-weight:700}
-.staff-leave-grid{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:14px;align-items:start}
+.staff-leave-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
 .staff-leave-panel{min-width:0;padding:17px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px}
 .staff-leave-panel h3{display:flex;align-items:center;gap:7px;margin:0 0 14px;color:var(--color-text);font:700 13px var(--font-heading)}
 .staff-leave-form{display:grid;gap:12px}
