@@ -291,13 +291,13 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
      <table className="staff-leave-requests-table" aria-label="Staff leave applications">
       <thead><tr><th scope="col">Staff member</th><th scope="col">Leave</th><th scope="col">Dates</th><th scope="col">Days</th><th scope="col">Status</th><th scope="col">Details</th><th scope="col">Actions</th></tr></thead>
       <tbody>{requests.data.data.map(item=><tr key={item.id}>
-       <td><div className="staff-leave-table-staff"><strong>{item.staff_name||"Staff"}</strong><small>{item.employee_code||"—"}</small></div></td>
-       <td><span className="staff-leave-type-code" title={item.leave_type_name||"Leave"} aria-label={item.leave_type_name||"Leave"}>{leaveTypeShortName(item.leave_type_name||"Leave")}</span></td>
-       <td><div className="staff-leave-table-dates"><time dateTime={item.start_date}>{leaveDateRangeLabel(item.start_date,item.end_date)}</time></div></td>
-       <td><span className="staff-leave-duration">{leaveDurationLabel(item)}</span></td>
-       <td><span className={"staff-leave-status "+item.status}>{item.status}</span></td>
-       <td><button type="button" className="staff-leave-details-button" onClick={()=>setDetailRequestID(item.id)} aria-label={"See more details for "+(item.staff_name||"staff")+" leave request"}>See more</button></td>
-       <td><div className="staff-leave-actions staff-leave-table-actions">
+       <td data-label="Staff member"><div className="staff-leave-table-staff"><strong>{item.staff_name||"Staff"}</strong><small>{item.employee_code||"—"}</small></div></td>
+       <td data-label="Leave type"><span className="staff-leave-type-code" title={item.leave_type_name||"Leave"} aria-label={item.leave_type_name||"Leave"}>{leaveTypeShortName(item.leave_type_name||"Leave")}</span></td>
+       <td data-label="Dates"><div className="staff-leave-table-dates"><time dateTime={item.start_date}>{leaveDateRangeLabel(item.start_date,item.end_date)}</time></div></td>
+       <td data-label="Duration"><span className="staff-leave-duration">{leaveDurationLabel(item)}</span></td>
+       <td data-label="Status"><span className={"staff-leave-status "+item.status}>{item.status}</span></td>
+       <td data-label="Complete information"><button type="button" className="staff-leave-details-button" onClick={()=>setDetailRequestID(item.id)} aria-label={"See more details for "+(item.staff_name||"staff")+" leave request"}>See more</button></td>
+       <td data-label="Actions"><div className="staff-leave-actions staff-leave-table-actions">
         {item.status==="pending"&&canDecide&&<><button type="button" className="staff-secondary-button staff-leave-approve" onClick={()=>{setDecisionTarget({id:item.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><Check size={14}/> Approve</button><button type="button" className="staff-secondary-button staff-leave-reject" onClick={()=>{setDecisionTarget({id:item.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><X size={14}/> Reject</button></>}
         {item.status==="pending"&&canManageRequests&&<button type="button" className="staff-secondary-button" onClick={()=>setCancelTarget(item.id)}>Cancel</button>}
         {item.status!=="pending"&&<span className="staff-leave-no-action">—</span>}
