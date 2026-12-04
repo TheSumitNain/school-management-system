@@ -869,7 +869,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(leaveTable.locator("tbody tr").first()).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 720 });
   const rowActions = leaveTable.getByRole("group", { name: "Leave request actions" });
-  const rowMenuTrigger = leaveTable.getByRole("button", { name: "Actions for Leave Teacher leave request" });
+  const rowMenuTrigger = leaveTable.locator(".staff-leave-row-menu > summary");
   await rowMenuTrigger.click();
   await expect(rowActions).toBeVisible();
   await expect(rowMenuTrigger.locator("svg")).toHaveClass(/ellipsis-vertical/);
@@ -905,7 +905,7 @@ test("staff leave workspace reviews applications and displays configured leave t
     paddingRight: document.body.style.paddingRight,
   }))).toEqual(originalScrollStyles);
   await expect(page.getByText("Leave Teacher")).toBeVisible();
-  await leaveTable.getByRole("button", { name: "Actions for Leave Teacher leave request" }).click();
+  await leaveTable.locator(".staff-leave-row-menu > summary").click();
   await leaveTable.getByRole("group", { name: "Leave request actions" }).getByRole("button", { name: "Approve" }).click();
   const decision = page.getByRole("dialog", { name: "Approve leave request" });
   await expect(decision).toBeVisible();
@@ -1034,7 +1034,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
     status: "active", must_change_password: false,
   }];
   let auditReads = 0;
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests", "school.audit.read"]);
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests", "school.audit.read"], undefined, []);
   await page.route("**/api/school/staff/501/audit-events**", async route => {
     auditReads += 1;
     await route.fulfill({ json: { events: [] } });
@@ -1277,7 +1277,9 @@ test("staff leave request search is debounced and resets pagination; type and Ac
   await chooseStaffSelect(page, "Filter leave requests by type", "Sick / Medical Leave");
   const typeURL = new URL((await typeRequest).url());
   expect(typeURL.searchParams.get("leave_type_id")).toBe("2");
-  await expect(page.getByText("Specific keyword request")).toBeVisible();
+  const filteredDetails = await openLeaveRequestDetails(page, "Search Teacher");
+  await expect(filteredDetails.getByText("Specific keyword request")).toBeVisible();
+  await page.getByRole("button", { name: "Close leave request details" }).click();
 
   const yearRequest = page.waitForRequest(request => {
     const url = new URL(request.url());
@@ -5016,7 +5018,7 @@ test("staff leave request submits a valid half-day application with its selected
       submitted = request.postDataJSON() as Record<string, unknown>;
     }
   });
-  await signInAndOpenStaff(page, rows, undefined, permissions);
+  await signInAndOpenStaff(page, rows, undefined, permissions, undefined, []);
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
 
