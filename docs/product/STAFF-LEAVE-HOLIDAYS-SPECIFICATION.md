@@ -72,6 +72,8 @@ Validation and state rules:
 - Half Day must cover one date only and have a valid half-day session; Full Day must not retain a half-day session.
 - Reject overlapping pending/approved requests for the same staff member. Concurrent submissions must be serialized so both cannot succeed.
 - Staff must be active for the requested leave period; employment start/end boundaries must be respected.
+- New leave requests are never backdated: both start and end dates must be on or after the current school-local date (Asia/Kolkata). Today and future dates are eligible, subject to employment boundaries.
+- The inclusive employment window is enforced for both endpoints: neither date may be before `joining_date` or after `employment_end_date`. The last working date itself remains eligible. The Leave form disables dates outside the combined bounds, and the backend independently rejects any invalid or manually submitted date range.
 - A leave type must be active for new requests. Retired types remain readable in historical requests but cannot be newly selected.
 - Only Pending can transition to Approved/Rejected/Cancelled. Repeated or racing transitions must fail safely; never silently rewrite a decision.
 - Every mutation and its audit event must commit or roll back together.
