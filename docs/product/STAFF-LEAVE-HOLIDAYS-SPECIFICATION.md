@@ -345,7 +345,7 @@ Research interpretation: school ERP documentation commonly models an academic se
 
 ## 16. Existing pending request preflight (2026-12-04)
 
-- Before opening the new-request confirmation, retrieve all Pending requests for the selected employee within the authenticated school scope.
+- Before opening the new-request confirmation, retrieve the Pending request count and a date-overlap check for the selected employee within the authenticated school scope. The summary query returns at most two rows; individual details are returned to the dialog only when the total is exactly one.
 - A Pending request whose inclusive date range overlaps the proposed request blocks submission before the confirmation step and displays a clear validation message. The create endpoint retains its transactional overlap check as the final authority, including concurrent submissions and Approved overlaps.
 - If there is exactly one non-overlapping Pending request, the confirmation displays its leave type, date range and Pending status, plus a note that the new request may still be submitted.
 - If there are two or more non-overlapping Pending requests, the confirmation displays only the total count and a concise warning; it must not render a variable-length request list.
