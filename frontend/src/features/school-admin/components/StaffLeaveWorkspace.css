@@ -200,3 +200,115 @@
  .staff-leave-filters{grid-template-columns:minmax(0,1fr)}
  .staff-leave-filters>label:first-child{grid-column:auto;max-width:none}
 }
+
+
+/* Leave applications: compact ERP-style register with readable, complete rows. */
+.staff-leave-table-wrap{
+ width:100%;
+ min-width:0;
+ overflow-x:auto;
+ border:1px solid var(--color-border);
+ border-radius:10px;
+ background:var(--color-surface);
+}
+.staff-leave-requests-table{
+ width:100%;
+ min-width:1060px;
+ border-collapse:separate;
+ border-spacing:0;
+ color:var(--color-text);
+ font-family:var(--font-family);
+ font-size:var(--form-control-font-size);
+}
+.staff-leave-requests-table th{
+ padding:11px 12px;
+ background:var(--color-surface-muted);
+ border-bottom:1px solid var(--color-border);
+ color:var(--color-text-muted);
+ font-size:10px;
+ font-weight:700;
+ letter-spacing:.025em;
+ text-align:left;
+ white-space:nowrap;
+}
+.staff-leave-requests-table th:first-child{border-top-left-radius:9px}
+.staff-leave-requests-table th:last-child{border-top-right-radius:9px}
+.staff-leave-requests-table td{
+ padding:12px;
+ border-bottom:1px solid var(--color-border);
+ vertical-align:middle;
+ line-height:1.45;
+}
+.staff-leave-requests-table tbody tr:last-child td{border-bottom:0}
+.staff-leave-requests-table tbody tr:hover{background:var(--color-surface-muted)}
+.staff-leave-table-staff,.staff-leave-table-type,.staff-leave-decision-details{
+ display:grid;
+ gap:3px;
+ min-width:0;
+}
+.staff-leave-table-staff strong,.staff-leave-table-type strong{
+ color:var(--color-text);
+ font-size:11px;
+ font-weight:700;
+}
+.staff-leave-table-staff small,.staff-leave-table-type small,.staff-leave-decision-details small{
+ color:var(--color-text-muted);
+ font-size:10px;
+ overflow-wrap:anywhere;
+}
+.staff-leave-table-dates{
+ display:grid;
+ gap:3px;
+ color:var(--color-text);
+ font-size:10px;
+ font-weight:600;
+ white-space:nowrap;
+ font-variant-numeric:tabular-nums;
+}
+.staff-leave-table-dates span{display:none}
+.staff-leave-duration{
+ display:inline-flex;
+ align-items:center;
+ min-height:24px;
+ padding:3px 8px;
+ border:1px solid var(--color-border);
+ border-radius:999px;
+ background:var(--color-surface-muted);
+ color:var(--color-text);
+ font-size:10px;
+ font-weight:650;
+ white-space:nowrap;
+}
+.staff-leave-table-reason{
+ display:-webkit-box;
+ max-width:210px;
+ margin:0;
+ overflow:hidden;
+ color:var(--color-text);
+ font-size:10px;
+ line-height:1.5;
+ overflow-wrap:anywhere;
+ -webkit-box-orient:vertical;
+ -webkit-line-clamp:3;
+}
+.staff-leave-decision-details{max-width:180px}
+.staff-leave-decision-details .muted{color:var(--color-text-muted)}
+.staff-leave-table-actions{
+ display:flex;
+ align-items:center;
+ gap:5px;
+ flex-wrap:wrap;
+ margin:0;
+}
+.staff-leave-table-actions button{
+ min-height:30px!important;
+ padding:5px 8px!important;
+ font-size:10px!important;
+ white-space:nowrap;
+}
+.staff-leave-no-action{color:var(--color-text-muted);font-size:11px}
+@media(max-width:700px){
+ .staff-leave-table-wrap{border-radius:8px}
+ .staff-leave-requests-table{min-width:1060px}
+ .staff-leave-requests-table th,.staff-leave-requests-table td{padding:10px}
+}
