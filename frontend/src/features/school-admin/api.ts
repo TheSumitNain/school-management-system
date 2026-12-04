@@ -761,7 +761,7 @@ export type StaffLeaveRequest = {
   id:number; staff_principal_id:number; employee_code?:string; staff_name?:string; leave_type_id:number; leave_type_name?:string;
   start_date:string; end_date:string; duration_type:"full_day"|"half_day"; half_day_session?:"first_half"|"second_half";
   reason:string; status:"pending"|"approved"|"partially_cancelled"|"rejected"|"cancelled"; decision_comment?:string|null;
-  decided_by_username?:string|null; decided_at?:string|null; created_at:string; effective_end_date:string;
+  decided_by_username?:string|null; decided_at?:string|null; created_at:string; effective_end_date?:string;
   cancelled_start_date?:string|null; cancelled_end_date?:string|null; cancellation_reason?:string|null;
   cancelled_by_username?:string|null; cancelled_at?:string|null;
 };
