@@ -21,6 +21,33 @@ const formatCalendarDate = (value: string) => {
   return year && month && day ? `${day}-${month}-${year}` : value;
 };
 
+const holidayCategoryLabels: Record<string, string> = {
+  national_public: "National / Public holiday",
+  state_regional: "State / Regional holiday",
+  religious_festival: "Religious / Festival holiday",
+  vacation_break: "Vacation / Seasonal break",
+  school_closure_special: "School closure / Special holiday",
+  other: "Other holiday",
+};
+
+function holidayCalendarDetails(start: string, end: string) {
+  const startDate = new Date(`${start.slice(0, 10)}T00:00:00Z`);
+  const endDate = new Date(`${end.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate < startDate) return "";
+  const totalDays = Math.floor((endDate.getTime() - startDate.getTime()) / 86_400_000) + 1;
+  let saturdays = 0;
+  let sundays = 0;
+  for (let cursor = new Date(startDate); cursor <= endDate; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
+    if (cursor.getUTCDay() === 6) saturdays += 1;
+    if (cursor.getUTCDay() === 0) sundays += 1;
+  }
+  if (totalDays === 1) {
+    return startDate.getUTCDay() === 6 ? "Saturday · Weekend" :
+      startDate.getUTCDay() === 0 ? "Sunday · Weekend" : "Weekday";
+  }
+  return `${totalDays} calendar days · ${saturdays} Saturdays · ${sundays} Sundays`;
+}
+
 type Props = { permissions: string[] };
 type Status = "present" | "absent" | "late" | "half_day" | "leave";
 type BulkStatus = "present" | "absent";
@@ -245,6 +272,10 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     return grouped;
   }, [approvedLeaveContext.data, canReadLeaveContext]);
   const schoolHolidayNames = canReadHolidayContext ? (holidayContext.data?.data ?? []).map(item => item.name) : [];
+  const selectedMonthHolidays = monthHolidays.data?.data ?? [];
+  const upcomingMonthHolidays = selectedMonthHolidays.filter(item => item.end_date >= today);
+  const pastMonthHolidays = selectedMonthHolidays.filter(item => item.end_date < today);
+  const selectedMonthLabel = validMonth ? new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }) : "Selected month";
   const leaveTypesQuery = useQuery({
     queryKey: ["staff-leave-types", "attendance"],
     queryFn: ({ signal }) => getStaffLeaveTypes(signal),
@@ -615,16 +646,39 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             </ul>}
           </div>}
           {canReadHolidayContext && <div className="staff-attendance-calendar-context-group is-holiday">
-            <div className="staff-attendance-calendar-group-heading"><h3>School holidays</h3><span>{monthHolidays.isSuccess ? monthHolidays.data.data.length : "—"}</span></div>
+            <div className="staff-attendance-calendar-group-heading"><h3>School holiday calendar</h3><span>{monthHolidays.isSuccess ? selectedMonthHolidays.length : "—"}</span></div>
+            <p className="staff-attendance-holiday-period">{selectedMonthLabel} · {selectedMonthHolidays.length} total {selectedMonthHolidays.length === 1 ? "holiday" : "holidays"}</p>
+            {monthHolidays.isSuccess && selectedMonthHolidays.length > 0 && <div className="staff-attendance-holiday-summary">
+              <div><strong>{selectedMonthHolidays.length}</strong><span>This month</span></div>
+              <div><strong>{upcomingMonthHolidays.length}</strong><span>Upcoming</span></div>
+              <div><strong>{pastMonthHolidays.length}</strong><span>Already passed</span></div>
+            </div>}
             {monthHolidays.isPending && <p className="staff-attendance-calendar-context-message" role="status">Loading school holidays…</p>}
             {monthHolidays.isError && <p className="staff-attendance-calendar-context-message is-error" role="status">School holiday context could not be loaded.</p>}
-            {monthHolidays.isSuccess && monthHolidays.data.data.length === 0 && <p className="staff-attendance-calendar-context-message">No active school holidays in this month.</p>}
-            {monthHolidays.isSuccess && monthHolidays.data.data.length > 0 && <ul className="staff-attendance-calendar-context-list">
-              {monthHolidays.data.data.map(item => <li key={item.id}>
-                <time dateTime={item.holiday_date}>{formatCalendarDate(item.holiday_date)}</time>
-                <strong>{item.name}</strong>
-              </li>)}
+            {monthHolidays.isSuccess && selectedMonthHolidays.length === 0 && <p className="staff-attendance-calendar-context-message">No active school holidays in {selectedMonthLabel}.</p>}
+            {monthHolidays.isSuccess && selectedMonthHolidays.length > 0 && <ul className="staff-attendance-calendar-context-list staff-attendance-holiday-list">
+              {selectedMonthHolidays.map(item => {
+                const category = holidayCategoryLabels[item.category] ?? "School holiday";
+                const dayDetails = holidayCalendarDetails(item.start_date || item.holiday_date, item.end_date || item.holiday_date);
+                const isUpcoming = item.end_date >= today;
+                return <li key={item.id} className={isUpcoming ? "is-upcoming" : "is-past"}>
+                  <div className="staff-attendance-holiday-date">
+                    <time dateTime={item.start_date || item.holiday_date}>{formatCalendarDate(item.start_date || item.holiday_date)}</time>
+                    {(item.end_date || item.holiday_date) !== (item.start_date || item.holiday_date) && <span>to {formatCalendarDate(item.end_date)}</span>}
+                  </div>
+                  <div className="staff-attendance-holiday-description">
+                    <strong>{item.name}</strong>
+                    <div className="staff-attendance-holiday-tags">
+                      <span className="staff-attendance-holiday-category">{category}</span>
+                      <span className="staff-attendance-holiday-daytype">{dayDetails}</span>
+                      <span className={isUpcoming ? "staff-attendance-holiday-status is-upcoming" : "staff-attendance-holiday-status is-past"}>{isUpcoming ? "Upcoming" : "Passed"}</span>
+                    </div>
+                    {item.description && <p>{item.description}</p>}
+                  </div>
+                </li>;
+              })}
             </ul>}
+            <p className="staff-attendance-holiday-footnote">Weekend labels identify the day of the week; holiday category explains why the school is closed. Attendance totals are not changed automatically.</p>
           </div>}
         </div>
       </section>}
