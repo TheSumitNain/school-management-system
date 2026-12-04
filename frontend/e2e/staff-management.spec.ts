@@ -913,7 +913,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await page.getByLabel("Leave end date").click();
   await page.getByRole("dialog", { name: "Choose leave end date" }).getByRole("button", { name: todayLabel }).click();
   await page.getByLabel("Reason").fill("Audit history create and cancel");
-  await page.getByRole("button", { name: "Review request" }).click();
+  await page.getByRole("button", { name: "Submit request" }).click();
   await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
   const createdRequest = page.locator("article").filter({ hasText: "Audit history create and cancel" });
   await expect(createdRequest).toBeVisible();
@@ -4278,7 +4278,7 @@ test("staff attendance leave popup shows the complete leave type list and saves 
   await leaveTypeSelect.click();
   const leaveTypeDropdown = page.getByRole("listbox", { name: "Leave type" });
   await expect(page.locator(".app-select-popup")).toHaveCSS("position", "fixed");
-  expect(await page.locator(".app-select-popup").evaluate(element => element.parentElement?.classList.contains("app-modal-backdrop"))).toBe(true);
+  expect(await page.locator(".app-select-popup").evaluate(element => element.parentElement === document.body)).toBe(true);
   await expect(leaveTypeDropdown.getByRole("option", { name: "Casual Leave · CL", exact: true })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Sick \/ Medical Leave/ })).toBeVisible();
   await expect(leaveTypeDropdown.getByRole("option", { name: /Earned Leave/ })).toBeVisible();
@@ -4741,7 +4741,7 @@ test("staff leave request field errors clear as each required field is corrected
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
 
   await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
-  await page.getByRole("button", { name: "Review request" }).click();
+  await page.getByRole("button", { name: "Submit request" }).click();
   await expect(page.getByText("Select one employee.")).toBeVisible();
   await expect(page.getByText("Select a leave type.")).toBeVisible();
   await expect(page.getByText("Select a start date.")).toBeVisible();
@@ -4777,7 +4777,7 @@ test("staff leave request field errors clear as each required field is corrected
 
   await page.getByLabel("Leave start date").click();
   await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave start date" }), dayAfterTomorrow);
-  await page.getByRole("button", { name: "Review request" }).click();
+  await page.getByRole("button", { name: "Submit request" }).click();
   await expect(page.getByText("End date must be on or after the start date.")).toBeVisible();
   await expect(page.getByLabel("Leave end date")).toHaveAttribute("aria-describedby", "leave-end-date-error");
 
@@ -4787,7 +4787,7 @@ test("staff leave request field errors clear as each required field is corrected
 
   await page.getByLabel("Leave duration").click();
   await page.getByRole("option", { name: "Half day" }).click();
-  await page.getByRole("button", { name: "Review request" }).click();
+  await page.getByRole("button", { name: "Submit request" }).click();
   await expect(page.getByText("Half-day leave must cover one date only.")).toBeVisible();
   await expect(page.getByLabel("Leave duration")).toHaveAttribute("aria-describedby", "leave-duration-error");
 
@@ -4835,12 +4835,14 @@ test("staff leave request submits a valid half-day application with its selected
   await leaveDuration.press("Escape");
   await expect(leaveDuration).toHaveAttribute("aria-expanded", "false");
   const halfDaySession = page.getByRole("button", { name: "Half-day session" });
+  await expect(halfDaySession).toBeVisible();
+  await halfDaySession.scrollIntoViewIfNeeded();
   await halfDaySession.click();
   await page.getByRole("listbox", { name: "Half-day session" }).getByRole("option", { name: "Second half" }).click();
   await expect(halfDaySession).toContainText("Second half");
   await page.getByLabel("Reason").fill("Medical appointment");
 
-  await page.getByRole("button", { name: "Review request" }).click(); await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
+  await page.getByRole("button", { name: "Submit request" }).click(); await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
   const submittedApplication = page.locator("article").filter({ hasText: "Medical appointment" });
   await expect(submittedApplication).toBeVisible();
   await expect(submittedApplication).toContainText("pending");
@@ -4892,7 +4894,7 @@ test("staff leave request suppresses duplicate submissions while the create requ
   await page.getByLabel("Reason").fill("Duplicate guard check");
 
   const form = page.locator("form.staff-leave-form").first();
-  await form.getByRole("button", { name: "Review request" }).click();
+  await form.getByRole("button", { name: "Submit request" }).click();
   await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
   await expect.poll(() => attempts).toBe(1);
   await form.evaluate(element => (element as HTMLFormElement).requestSubmit());
@@ -5149,6 +5151,18 @@ test("school holiday deactivation and reactivation require explicit confirmation
   await reactivate.getByRole("button", { name: "Reactivate holiday" }).click();
   await expect(page.getByText("Holiday reactivated.")).toBeVisible();
   await expect(page.getByText("Inactive", { exact: true })).toHaveCount(0);
+
+  const holidayRow = page.locator(".staff-leave-holiday-row").filter({ hasText: "School Foundation Day" });
+  await holidayRow.getByRole("button", { name: "Edit", exact: true }).click();
+  const editHoliday = page.getByRole("dialog", { name: "Edit school holiday" });
+  await editHoliday.getByLabel("Holiday category").click();
+  await page.getByRole("option", { name: "National / Public Holiday" }).click();
+  await editHoliday.getByRole("button", { name: "Save holiday", exact: true }).click();
+  const confirmEdit = page.getByRole("dialog", { name: "Confirm holiday changes?" });
+  await confirmEdit.getByRole("button", { name: "Confirm changes", exact: true }).click();
+  await expect(page.getByText("School holiday updated.")).toBeVisible();
+  await expect(editHoliday).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
 });
 
 test("school leave catalogue remains fixed while holiday management is available", async ({ page }) => {
@@ -5199,6 +5213,8 @@ test("holiday save errors clear when the holiday details are corrected", async (
   await page.getByLabel(/Holiday name/).fill("School Event");
   await expect(page.getByText("Enter a holiday name (at least 2 characters).")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Save holiday" }).click();
+  const confirmHoliday = page.getByRole("dialog", { name: "Confirm new school holiday?" });
+  await confirmHoliday.getByRole("button", { name: "Save holiday", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText("A holiday already exists on this date.");
 
   await page.getByLabel(/Holiday name/).fill("Updated School Event");
@@ -7361,7 +7377,7 @@ test("staff leave request requires confirmation and protects unsaved form detail
   await chooseDatePickerValue(page, "Leave start date", schoolDateValue());
   await chooseDatePickerValue(page, "Leave end date", schoolDateValue());
   await page.getByLabel("Reason").fill("Confirm before sending");
-  await page.getByRole("button", { name: "Review request" }).click();
+  await page.getByRole("button", { name: "Submit request" }).click();
 
   const confirmation = page.getByRole("dialog", { name: "Submit leave request?" });
   await expect(confirmation).toContainText("Confirmation Teacher");
