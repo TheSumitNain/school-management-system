@@ -132,7 +132,8 @@
 }
 .staff-leave-filter-toolbar>.staff-leave-search,
 .staff-leave-filter-toolbar>.staff-leave-status-filter,
-.staff-leave-filter-toolbar>.staff-leave-type-filter{
+ .staff-leave-filter-toolbar>.staff-leave-type-filter,
+.staff-leave-filter-toolbar>.staff-leave-staff-filter{
  display:grid!important;
  width:100%;
  min-width:0;
