@@ -295,3 +295,15 @@ Research interpretation: school ERP documentation commonly models an academic se
 - Existing single-day records are backfilled as equal start/end dates. A legacy AY link is populated only when exactly one school Academic Year contains the old holiday date. Ambiguous or unmatched rows remain preserved but unlinked and require explicit reconciliation; the migration does not guess an AY.
 - The existing `holiday_date` API/database field is retained as a compatibility value equal to `start_date`.
 - This implementation does not yet add holiday categories, overlap/conflict policy beyond existing duplicate key protection, calendar visualization enhancements, CSV export, or full end-to-end/manual verification. Those remain part of Holiday Calendar completion.
+
+
+## 12. Leave & Holiday confirmation UX (2026-12-04)
+
+- The admin "New request on behalf of staff" action opens a dedicated modal; it is not embedded in the applications list.
+- Form validation runs before the review step. The review confirmation identifies the selected employee, leave type, date range and full/half-day duration, and explicitly states that the new request remains Pending.
+- The leave request API is called only after the reviewer confirms. Cancelling the confirmation leaves the form intact and makes no write request.
+- Closing a populated leave request form requires explicit discard confirmation. Empty forms may close directly.
+- Creating or editing a school holiday requires a separate confirmation that identifies the holiday name, inclusive date range, day count and selected Academic Year. The write occurs only after confirmation.
+- Closing a populated holiday form requires explicit discard confirmation. Empty forms may close directly.
+- Existing approve/reject decision modal, pending-request cancellation confirmation, and holiday deactivate/reactivate confirmations remain in place. Duplicate submissions remain guarded while writes are pending.
+- Confirmation dialogs must not bypass permission checks, server validation, audit transactions, or the existing attendance conflict rules.
