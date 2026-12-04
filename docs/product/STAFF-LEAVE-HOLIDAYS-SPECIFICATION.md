@@ -53,7 +53,10 @@ Required capabilities:
 - List, search and filter by staff, leave type, status, date range and Academic Year.
 - Statuses: Pending, Approved, Rejected, Cancelled.
 - Approve/reject pending requests; rejection requires a non-empty decision remark. Approval remark is optional.
-- Cancel pending requests. Cancellation of an approved multi-day request must use the separately reviewed whole-request reversal workflow; do not expose a partial-day cancel shortcut.
+- Cancel pending requests.
+- Approved leave cancellation/revocation is a separate authorized workflow: past approved dates are immutable and cannot be cancelled, revoked, shortened or converted through Attendance. Today and future dates may be cancelled with a mandatory reason and explicit confirmation. For a request spanning past and current/future dates, preserve the past approved portion and cancel only today/future dates.
+- Preserve the original request range and append-only audit history. Store the cancelled date range separately from the original approved range; never hard-delete or rewrite the original application. The request register must show the effective remaining approved range (for example, 2–3 Dec) and clearly disclose the cancelled range (for example, 4–8 Dec) with a Partially Cancelled state. Details/history must retain the original range (2–8 Dec), cancellation range, reason, actor and timestamp.
+- After cancellation commits, remove only the cancelled current/future date projections from Attendance in the same transaction. Do not auto-create Present/Absent records for those dates; they become eligible for normal attendance marking. Past approved leave projections remain untouched.
 - Show decision maker, decision timestamp and decision remarks where permitted.
 - Server pagination: default 50 rows; stable ordering and exact total. Search/filter must be applied before pagination.
 - Default request register view is **All statuses**. Approved, Rejected and Cancelled requests remain visible in the register after a decision; status filters may narrow the list, but a mutation must not silently remove the request from the default view.
@@ -136,6 +139,10 @@ Calendar presentation:
 - Export active and (for managers) inactive records as CSV, scoped to the selected AY.
 
 Attendance interaction:
+- Approved leave is authoritative for every date it covers. Attendance P/A/HD edits (individual, bulk and direct API) must be rejected for any date whose canonical leave request is still approved, including past dates. Historical attendance correction permission does not override an approved leave projection.
+- To mark P/A on today/future dates covered by approved leave, an authorized manager must first cancel/revoke those eligible dates through the Leave workflow. The cancellation and removal of those date projections must be atomic and audited. Past approved leave dates cannot be changed through either workspace.
+- Monthly Summary counts exactly one effective status per date: approved leave projection = L; cancelled dates have no synthetic status and remain unmarked until attendance is explicitly recorded. Never double-count a leave request and its attendance projection.
+
 - Holiday records are school-wide calendar context, not staff leave applications.
 - Do not create synthetic Present/Absent/Leave attendance rows for holidays and do not silently rewrite historical attendance.
 - Daily Attendance must use the same AY/calendar source when determining holiday context and display a clear holiday indicator.
