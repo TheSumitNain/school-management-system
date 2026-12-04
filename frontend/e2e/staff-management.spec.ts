@@ -4815,7 +4815,8 @@ test("staff attendance supports search, individual and atomic bulk marking, and 
   await expect(page.getByText("Monthly Teacher 51")).toBeVisible();
   await page.getByRole("button", { name: "Previous" }).last().click();
   await expect(page.getByText("Attendance Teacher").first()).toBeVisible();
-  await expect(page.getByText("Calendar context · not included in attendance totals")).toBeVisible();
+  await expect(page.getByText("Calendar context", { exact: true })).toBeVisible();
+  await expect(page.getByText("Approved leave and school holidays are shown for reference only; they are not included in attendance totals.", { exact: true })).toBeVisible();
   await expect(page.getByText("Approved leave", { exact: true })).toBeVisible();
   const monthlyCalendarContext = page.getByRole("region", { name: "Monthly leave and holiday context" });
   await expect(monthlyCalendarContext.getByText("Attendance Teacher", { exact: true }).first()).toBeVisible();
