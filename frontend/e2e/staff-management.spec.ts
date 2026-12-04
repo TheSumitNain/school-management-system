@@ -787,6 +787,23 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(advancedFilters).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByLabel("Filter leave requests by type")).toHaveCount(0);
   await expect(page.getByLabel("Leave request status")).toBeVisible();
+  const filterToolbar = page.locator(".staff-leave-filter-toolbar");
+  const desktopToolbarRows = await filterToolbar.locator(":scope > *").evaluateAll(elements =>
+    elements.map(element => element.getBoundingClientRect().top)
+  );
+  expect(Math.max(...desktopToolbarRows) - Math.min(...desktopToolbarRows)).toBeLessThanOrEqual(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(filterToolbar.getByRole("searchbox", { name: "Search leave requests" })).toBeVisible();
+  await expect(filterToolbar.getByLabel("Leave request status")).toBeVisible();
+  await expect(filterToolbar.getByRole("button", { name: /Advanced filters/ })).toBeVisible();
+  const mobileToolbarBounds = await filterToolbar.evaluate(element => ({
+    left: element.getBoundingClientRect().left,
+    right: element.getBoundingClientRect().right,
+    scrollWidth: element.scrollWidth,
+    clientWidth: element.clientWidth,
+  }));
+  expect(mobileToolbarBounds.scrollWidth).toBeLessThanOrEqual(mobileToolbarBounds.clientWidth);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.getByRole("button", { name: "Leave applications", exact: true })).toHaveCount(0);
   await expect(page.getByText("Leave Teacher")).toBeVisible();
   await expect(page.getByText("Family commitment")).toBeVisible();
