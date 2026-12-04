@@ -31,6 +31,32 @@ function holidayDurationDays(start:string,end:string){
  return Math.round((Date.UTC(ey,em-1,ed)-Date.UTC(sy,sm-1,sd))/86400000)+1;
 }
 
+type StaffSelectOption={value:string;label:string;searchText:string};
+function StaffMemberCombobox({options,value,onChange,invalid,describedBy}:{options:StaffSelectOption[];value:string;onChange:(value:string)=>void;invalid?:boolean;describedBy?:string}){
+ const [query,setQuery]=useState("");
+ const [open,setOpen]=useState(false);
+ const rootRef=useRef<HTMLDivElement>(null);
+ const inputRef=useRef<HTMLInputElement>(null);
+ const selected=options.find(item=>item.value===value);
+ const filtered=options.filter(item=>item.searchText.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+ useEffect(()=>{setQuery(selected?.label??"");},[value,selected?.label]);
+ useEffect(()=>{
+  if(!open)return;
+  const closeOutside=(event:PointerEvent)=>{if(event.target instanceof Node&&!rootRef.current?.contains(event.target))setOpen(false);};
+  const closeEscape=(event:KeyboardEvent)=>{if(event.key==="Escape"){event.preventDefault();setOpen(false);inputRef.current?.focus();}};
+  document.addEventListener("pointerdown",closeOutside);
+  document.addEventListener("keydown",closeEscape,true);
+  return()=>{document.removeEventListener("pointerdown",closeOutside);document.removeEventListener("keydown",closeEscape,true);};
+ },[open]);
+ function choose(option:StaffSelectOption){onChange(option.value);setQuery(option.label);setOpen(false);inputRef.current?.focus();}
+ return <div className="staff-member-combobox" ref={rootRef}>
+  <input ref={inputRef} type="text" role="combobox" aria-label="Staff member" aria-autocomplete="list" aria-expanded={open} aria-controls="staff-member-options" aria-invalid={invalid||undefined} aria-describedby={describedBy} value={query} placeholder="Search by name or employee code" onFocus={()=>setOpen(true)} onClick={()=>setOpen(true)} onChange={event=>{setQuery(event.target.value);setOpen(true);if(value)onChange("");}} onKeyDown={event=>{if(event.key==="ArrowDown"&&filtered.length){event.preventDefault();rootRef.current?.querySelector<HTMLButtonElement>("[role=option]")?.focus();}else if(event.key==="Enter"&&open&&filtered.length===1){event.preventDefault();choose(filtered[0]);}}}/>
+  {open&&<div className="staff-member-combobox-options" id="staff-member-options" role="listbox" aria-label="Staff members">
+   {filtered.length?filtered.map(option=><button key={option.value} type="button" role="option" aria-selected={option.value===value} onClick={()=>choose(option)}>{option.label}</button>):<p role="status">No matching staff members found.</p>}
+  </div>}
+ </div>;
+}
+
 export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading=false,staffError=false,onRetryStaff}:Props){
  const canRead=permissions.includes("staff.leave.read");
  // Leave types are a centrally maintained catalogue; schools cannot mutate it.
@@ -137,7 +163,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
  const holidayRows=[...(holidays.data?.data??[])].sort((a,b)=>a.start_date.localeCompare(b.start_date)||a.end_date.localeCompare(b.end_date)||a.name.localeCompare(b.name));
  const activeStaff=staff.filter(item=>item.employment_status==="active"&&item.profile_complete===true);
  const activeTypes=types.data?.data.filter(item=>item.is_active)??[];
- const requestStaffOptions=activeStaff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No code")}));
+ const requestStaffOptions=activeStaff.map(item=>{const name=item.full_name||item.username;const code=item.employee_code||"No code";return {value:String(item.principal_id),label:name+" · "+code,searchText:[name,code,item.designation||""].join(" ")};});
  const filterStaffOptions=[{value:"0",label:"All staff"},...staff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No code")}))];
  const typeOptions=activeTypes.map(item=>({value:String(item.id),label:item.name}));
  const requestTypeOptions=[{value:"0",label:"All leave types"},...(types.data?.data??[]).map(item=>({value:String(item.id),label:item.name}))];
@@ -283,7 +309,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
   <Modal open={requestModalOpen} title="New request on behalf of staff" description="Submit a leave application for an eligible employee. It will remain pending until an authorized reviewer decides it." onClose={closeRequestModal} closeDisabled={createRequest.isPending}>
    <form className="staff-leave-panel staff-leave-form" onSubmit={submitRequest} noValidate>
     <p className="staff-leave-note">This request will be submitted by your account for the selected employee and will remain pending until an authorized reviewer decides it.</p>
-    <label><FieldLabel label="Staff member" required/><Select value={requestStaffID} onChange={v=>{setRequestStaffID(v);setErrors(current=>({...current,staff:""}));setRequestFormError("");}} ariaLabel="Staff member" options={requestStaffOptions} invalid={Boolean(errors.staff)} describedBy={errors.staff?"leave-staff-error":undefined}/>{errors.staff&&<small id="leave-staff-error" className="app-field-error" role="alert">{errors.staff}</small>}</label>
+    <label><FieldLabel label="Staff member" required/><StaffMemberCombobox value={requestStaffID} options={requestStaffOptions} onChange={v=>{setRequestStaffID(v);setErrors(current=>({...current,staff:""}));setRequestFormError("");}} invalid={Boolean(errors.staff)} describedBy={errors.staff?"leave-staff-error":undefined}/>{errors.staff&&<small id="leave-staff-error" className="app-field-error" role="alert">{errors.staff}</small>}</label>
     <label><FieldLabel label="Leave type" required/><Select value={leaveTypeID} onChange={v=>{setLeaveTypeID(v);setErrors(current=>({...current,leave_type:""}));setRequestFormError("");}} ariaLabel="Leave type" placeholder="Select leave type" options={typeOptions} invalid={Boolean(errors.leave_type)} describedBy={errors.leave_type?"leave-type-error":undefined}/>{errors.leave_type&&<small id="leave-type-error" className="app-field-error" role="alert">{errors.leave_type}</small>}{types.isPending&&<small role="status">Loading the system leave catalogue…</small>}
      {types.isError&&<p className="staff-leave-error" role="alert">Unable to load leave types. <button type="button" onClick={()=>void types.refetch()}>Try again</button></p>}
      {!types.isPending&&!types.isError&&activeTypes.length===0&&<small className="app-field-error" role="alert">No active system leave types are available. Contact support before submitting a request.</small>}</label>
