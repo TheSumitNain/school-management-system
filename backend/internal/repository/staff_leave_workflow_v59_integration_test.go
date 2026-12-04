@@ -1076,7 +1076,7 @@ func TestApprovedStaffLeavePartialAndFullCancellationPostgresIntegration(t *test
  })
 
  t.Run("past-only approved leave cannot be cancelled",func(t *testing.T){
-  start,end:=date(-7),date(-6)
+  start,end:=date(-30),date(-29)
   id:=createApproved(t,start,end,"Past-only cancellation integration")
   if err:=f.repo.Cancel(f.ctx,f.adminPrincipalID,f.schoolID,id,"Attempt past cancellation");!errors.Is(err,ErrStaffLeaveCancellationNotAllowed){t.Fatalf("past-only cancellation error=%v, want ErrStaffLeaveCancellationNotAllowed",err)}
   var status string
