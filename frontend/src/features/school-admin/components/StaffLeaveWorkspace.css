@@ -119,3 +119,40 @@
 .staff-leave-advanced-toggle:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 .staff-leave-advanced-toggle span{display:inline-flex;min-width:18px;height:18px;align-items:center;justify-content:center;border-radius:10px;background:var(--color-accent);color:var(--color-text);font-size:10px}
 @media(max-width:520px){.staff-leave-primary-filters{align-items:stretch;flex-direction:column}.staff-leave-primary-filters>label{width:100%}.staff-leave-advanced-toggle{width:100%}}
+
+/* Compact, aligned filter toolbar: search must not monopolize the row. */
+.staff-leave-filter-toolbar{
+ display:grid;
+ grid-template-columns:minmax(240px,1fr) minmax(160px,190px) auto;
+ align-items:end;
+ gap:10px;
+ min-width:0;
+ margin:0 0 12px;
+}
+.staff-leave-filter-toolbar>.staff-leave-search,
+.staff-leave-filter-toolbar>.staff-leave-status-filter{
+ display:grid!important;
+ width:100%;
+ min-width:0;
+ gap:5px;
+ margin:0;
+}
+.staff-management-page .staff-leave-filter-toolbar .staff-leave-search .search{
+ box-sizing:border-box;
+ width:100%;
+ min-width:0;
+ min-height:var(--control-height-md);
+}
+.staff-leave-filter-toolbar .staff-leave-advanced-toggle{
+ min-height:var(--control-height-md);
+ white-space:nowrap;
+}
+@media(max-width:760px){
+ .staff-leave-filter-toolbar{grid-template-columns:minmax(0,1fr) minmax(150px,190px);align-items:end}
+ .staff-leave-filter-toolbar>.staff-leave-search{grid-column:1/-1}
+}
+@media(max-width:520px){
+ .staff-leave-filter-toolbar{grid-template-columns:minmax(0,1fr)}
+ .staff-leave-filter-toolbar>.staff-leave-search{grid-column:auto}
+ .staff-leave-filter-toolbar .staff-leave-advanced-toggle{width:100%}
+}
