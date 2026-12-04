@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useDebouncedValue } from "../../../shared/hooks/useDebouncedValue";
-import { CalendarDays, Check, Plus, Search, Settings2, X } from "lucide-react";
+import { Check, Plus, Search, Settings2, X } from "lucide-react";
 import { StaffRefreshButton } from "./StaffRefreshButton";
 import { ApiError } from "../../../lib/api";
 import { notifyToast } from "../../../shared/notifications";
