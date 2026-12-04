@@ -804,16 +804,16 @@
 .staff-management-page .staff-attendance-calendar-heading-copy strong{color:var(--color-primary)}
 .staff-management-page .staff-attendance-calendar-exclusion{border-color:var(--color-info-border,var(--color-border));background:var(--color-surface);color:var(--color-info,var(--color-primary))}
 .staff-management-page .staff-attendance-calendar-context-group.is-leave{border-color:color-mix(in srgb,var(--color-success) 28%,var(--color-border));background:color-mix(in srgb,var(--color-success-soft) 32%,var(--color-background))}
-.staff-management-page .staff-attendance-calendar-context-group.is-holiday{border-color:color-mix(in srgb,var(--color-warning) 30%,var(--color-border));background:color-mix(in srgb,var(--color-warning-soft) 30%,var(--color-background))}
+.staff-management-page .staff-attendance-calendar-context-group.is-holiday{border-color:var(--color-info-border,var(--color-border));background:color-mix(in srgb,var(--color-brand-subtle) 28%,var(--color-background))}
 .staff-management-page .staff-attendance-calendar-context-group.is-leave .staff-attendance-calendar-group-heading h3{color:var(--color-success)}
 .staff-management-page .staff-attendance-calendar-context-group.is-leave .staff-attendance-calendar-group-heading>span{background:var(--color-success-soft);color:var(--color-success)}
-.staff-management-page .staff-attendance-calendar-context-group.is-holiday .staff-attendance-calendar-group-heading h3{color:var(--color-warning)}
-.staff-management-page .staff-attendance-calendar-context-group.is-holiday .staff-attendance-calendar-group-heading>span{background:var(--color-warning-soft);color:var(--color-warning)}
+.staff-management-page .staff-attendance-calendar-context-group.is-holiday .staff-attendance-calendar-group-heading h3{color:var(--color-primary)}
+.staff-management-page .staff-attendance-calendar-context-group.is-holiday .staff-attendance-calendar-group-heading>span{background:var(--color-info-soft,var(--color-brand-subtle));color:var(--color-primary)}
 .staff-management-page .staff-attendance-calendar-context-list li{box-shadow:var(--shadow-xs)}
 .staff-management-page .staff-attendance-calendar-context-group.is-leave .staff-attendance-calendar-item-main>span{width:max-content;max-width:100%;padding:2px 7px;border-radius:5px;background:var(--color-success-soft);color:var(--color-success);font-weight:650}
 .staff-management-page .staff-attendance-calendar-context-list li time{padding:3px 7px;border-radius:5px;background:var(--color-info-soft,var(--color-brand-subtle));color:var(--color-info,var(--color-primary));font-weight:700}
 .staff-management-page .staff-attendance-calendar-context-date-range{padding:3px 6px;border-radius:5px;background:var(--color-info-soft,var(--color-brand-subtle));color:var(--color-info,var(--color-primary));font-weight:650}
-.staff-management-page .staff-attendance-calendar-context-group.is-holiday .staff-attendance-calendar-context-list li>strong{color:var(--color-warning);font-weight:750}
+.staff-management-page .staff-attendance-calendar-context-group.is-holiday .staff-attendance-calendar-context-list li>strong{color:var(--color-primary);font-weight:750}
 
 /* Attendance monthly school-holiday calendar */
 .staff-attendance-holiday-period{margin:0 0 10px;color:var(--color-text-muted);font-size:10px;font-weight:600}
@@ -831,7 +831,7 @@
 .staff-attendance-holiday-description>strong{color:var(--color-text);font-size:11px;font-weight:700}
 .staff-attendance-holiday-tags{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .staff-attendance-holiday-tags>span{display:inline-flex;align-items:center;min-height:20px;padding:2px 7px;border-radius:5px;font-size:9px;font-weight:600;line-height:1.35}
-.staff-attendance-holiday-category{color:var(--color-primary);background:color-mix(in srgb,var(--color-primary) 10%,var(--color-surface))}
+.staff-attendance-holiday-category{color:var(--color-primary);background:var(--color-info-soft,var(--color-brand-subtle));border:1px solid var(--color-info-border,var(--color-border))}
 .staff-attendance-holiday-daytype{color:var(--color-text-muted);background:var(--color-background);border:1px solid var(--color-border)}
 .staff-attendance-holiday-status.is-upcoming{color:var(--color-success);background:color-mix(in srgb,var(--color-success) 12%,var(--color-surface))}
 .staff-attendance-holiday-status.is-past{color:var(--color-text-muted);background:var(--color-background);border:1px solid var(--color-border)}
