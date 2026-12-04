@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+    "school-management-system/internal/schooltime"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -949,7 +951,7 @@ func TestSchoolHolidayCategoryPersistsAndRejectsUnknownValuesPostgresIntegration
 
 func TestAttendanceWritesCannotOverrideApprovedLeavePostgresIntegration(t *testing.T) {
     f := newStaffLeaveIntegrationFixture(t)
-    today := time.Now().Format("2006-01-02")
+    today := schooltime.TodayDate()
     request := f.request(t, f.staffPrincipalID, today, today)
     if err := f.repo.Decide(f.ctx, f.adminPrincipalID, f.schoolID, request.ID, true, nil); err != nil {
         t.Fatalf("approve same-day leave: %v", err)
