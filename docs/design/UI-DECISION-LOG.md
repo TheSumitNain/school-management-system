@@ -206,3 +206,10 @@ Applied the universal form typography and control scale to Student, Staff, Acade
 - Leave Applications is list-first. Search and Status stay visible; Leave Type, Academic Year and date range are collapsed under Advanced Filters. Avoid a duplicate Staff selector because search already covers staff name and employee code.
 - Keep list actions beside the Applications heading. Preserve existing server-side filters, pagination, permissions, confirmation flows and semantic status styling.
 - Reference workflow: https://coreaxis.info/manual/dashboard.html (Staff, Staff Attendance, Leave Management and Holiday Calendar navigation). These references inform patterns, not a requirement to clone vendor features.
+
+
+## 2026-12-04 — Compact primary search/filter toolbar
+
+**Decision:** Primary search, status/scope selector and Advanced Filters disclosure share one compact desktop row. Search uses the flexible remaining width while the selector and action retain content-appropriate widths. Secondary filters stay below the row and collapsed by default. At smaller breakpoints the toolbar reflows without clipping or reducing shared typography/control sizing.
+
+**First adoption:** Staff Management Leave Applications. This corrects the oversized full-width search field that previously occupied its own row and separated Status and Advanced Filters.
