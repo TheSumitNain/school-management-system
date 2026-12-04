@@ -665,7 +665,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
                   <div className="staff-attendance-holiday-topline">
                     <div className="staff-attendance-holiday-date">
                       <time dateTime={item.start_date || item.holiday_date}>{formatCalendarDate(item.start_date || item.holiday_date)}</time>
-                      {(item.end_date || item.holiday_date) !== (item.start_date || item.holiday_date) && <span>to {formatCalendarDate(item.end_date)}</span>}
+                      {(item.end_date || item.holiday_date) !== (item.start_date || item.holiday_date) && <span>{formatCalendarDate(item.end_date)}</span>}
                     </div>
                     <span className={isUpcoming ? "staff-attendance-holiday-status is-upcoming" : "staff-attendance-holiday-status is-past"}>{isUpcoming ? "Upcoming" : "Passed"}</span>
                   </div>
