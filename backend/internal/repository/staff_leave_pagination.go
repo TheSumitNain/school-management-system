@@ -56,7 +56,7 @@ func (r *StaffLeaveRepository) ListRequestsPage(ctx context.Context, actor, scho
 		JOIN staff_profiles sp ON sp.principal_id=q.staff_principal_id AND sp.school_id=q.school_id
 		JOIN staff_leave_types t ON t.id=q.leave_type_id AND t.school_id=q.school_id
 		LEFT JOIN users u ON u.principal_id=q.decided_by_principal_id AND u.school_id=q.school_id`+where+`
-		ORDER BY q.start_date DESC,q.id DESC LIMIT $9 OFFSET $10`, school, status, staffID, onDate, fromDate, toDate, leaveTypeID, search, pageSize, offset)
+		ORDER BY q.created_at DESC,q.id DESC LIMIT $9 OFFSET $10`, school, status, staffID, onDate, fromDate, toDate, leaveTypeID, search, pageSize, offset)
 	if err != nil {
 		return result, fmt.Errorf("list staff leave request page: %w", err)
 	}
