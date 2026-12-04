@@ -2,6 +2,15 @@
 -- Original start_date/end_date remain immutable. effective_end_date is the last
 -- date that remains approved; cancellation metadata records the removed suffix.
 ALTER TABLE public.staff_leave_requests
+    DROP CONSTRAINT ck_staff_leave_request_decision,
+    ADD CONSTRAINT ck_staff_leave_request_decision CHECK (
+      (status = 'pending' AND decided_by_principal_id IS NULL AND decided_at IS NULL)
+      OR (status IN ('approved','rejected') AND decided_by_principal_id IS NOT NULL AND decided_at IS NOT NULL)
+      OR (status = 'cancelled' AND (
+        (decided_by_principal_id IS NULL AND decided_at IS NULL)
+        OR (decided_by_principal_id IS NOT NULL AND decided_at IS NOT NULL)
+      ))
+    ),
     ADD COLUMN cancelled_start_date DATE,
     ADD COLUMN cancelled_end_date DATE,
     ADD COLUMN cancellation_reason VARCHAR(1000),
