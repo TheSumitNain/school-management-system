@@ -47,6 +47,12 @@ type StaffLeaveRequest struct {
  DecidedByUsername *string `json:"decided_by_username,omitempty"`
  DecidedAt *time.Time `json:"decided_at,omitempty"`
  CreatedAt time.Time `json:"created_at"`
+	EffectiveEndDate string `json:"effective_end_date"`
+	CancelledStartDate *string `json:"cancelled_start_date,omitempty"`
+	CancelledEndDate *string `json:"cancelled_end_date,omitempty"`
+	CancellationReason *string `json:"cancellation_reason,omitempty"`
+	CancelledByUsername *string `json:"cancelled_by_username,omitempty"`
+	CancelledAt *time.Time `json:"cancelled_at,omitempty"`
 }
 type HolidayAcademicYear struct {
  ID int64 `json:"id"`
@@ -164,11 +170,37 @@ func validateStaffLeaveRequestDateFilters(onDate,fromDate,toDate string) error {
 }
 
 func(r *StaffLeaveRepository) ListRequests(ctx context.Context,actor,school int64,status string,staffID int64,onDate,fromDate,toDate string)([]StaffLeaveRequest,error){
- if r==nil||r.db==nil{return nil,ErrInvalidStaffLeave};if authorizeGuardian(ctx,r.db,actor,school,"staff.leave.read")!=nil{return nil,ErrStaffLeaveAccessDenied}
+ if r==nil||r.db==nil{return nil,ErrInvalidStaffLeave}
+ if authorizeGuardian(ctx,r.db,actor,school,"staff.leave.read")!=nil{return nil,ErrStaffLeaveAccessDenied}
  if err:=validateStaffLeaveRequestDateFilters(onDate,fromDate,toDate);err!=nil{return nil,err}
  rows,e:=r.db.Query(ctx,`SELECT q.id,q.staff_principal_id,sp.employee_code,sp.full_name,q.leave_type_id,
- COALESCE(global_type.name,t.name),q.start_date::text,q.end_date::text,q.duration_type,q.half_day_session,q.reason,q.status,q.decision_comment,u.username,q.decided_at,q.created_at FROM staff_leave_requests q JOIN staff_profiles sp ON sp.principal_id=q.staff_principal_id AND sp.school_id=q.school_id JOIN staff_leave_types t ON t.id=q.leave_type_id AND t.school_id=q.school_id LEFT JOIN system_staff_leave_types global_type ON global_type.id=q.system_leave_type_id LEFT JOIN users u ON u.principal_id=q.decided_by_principal_id AND u.school_id=q.school_id WHERE q.school_id=$1 AND ($2='' OR q.status=$2) AND ($3=0 OR q.staff_principal_id=$3) AND (NULLIF($4,'') IS NULL OR daterange(q.start_date,q.end_date,'[]') @> NULLIF($4,'')::date) AND (NULLIF($5,'') IS NULL OR daterange(q.start_date,q.end_date,'[]') && daterange(NULLIF($5,'')::date,NULLIF($6,'')::date,'[]')) ORDER BY q.created_at DESC,q.id DESC`,school,status,staffID,onDate,fromDate,toDate);if e!=nil{return nil,e};defer rows.Close()
- out:=[]StaffLeaveRequest{};for rows.Next(){var x StaffLeaveRequest;if e=rows.Scan(&x.ID,&x.StaffPrincipalID,&x.EmployeeCode,&x.StaffName,&x.LeaveTypeID,&x.LeaveTypeName,&x.StartDate,&x.EndDate,&x.DurationType,&x.HalfDaySession,&x.Reason,&x.Status,&x.DecisionComment,&x.DecidedByUsername,&x.DecidedAt,&x.CreatedAt);e!=nil{return nil,e};out=append(out,x)};return out,rows.Err()
+  COALESCE(global_type.name,t.name),q.start_date::text,q.end_date::text,q.duration_type,q.half_day_session,q.reason,
+  CASE WHEN q.status='approved' AND q.cancelled_start_date IS NOT NULL THEN 'partially_cancelled' ELSE q.status END,
+  q.decision_comment,u.username,q.decided_at,q.created_at,q.effective_end_date::text,
+  q.cancelled_start_date::text,q.cancelled_end_date::text,q.cancellation_reason,cu.username,q.cancelled_at
+  FROM staff_leave_requests q
+  JOIN staff_profiles sp ON sp.principal_id=q.staff_principal_id AND sp.school_id=q.school_id
+  JOIN staff_leave_types t ON t.id=q.leave_type_id AND t.school_id=q.school_id
+  LEFT JOIN system_staff_leave_types global_type ON global_type.id=q.system_leave_type_id
+  LEFT JOIN users u ON u.principal_id=q.decided_by_principal_id AND u.school_id=q.school_id
+  LEFT JOIN users cu ON cu.principal_id=q.cancelled_by_principal_id AND cu.school_id=q.school_id
+  WHERE q.school_id=$1
+    AND ($2='' OR q.status=$2 OR ($2='partially_cancelled' AND q.status='approved' AND q.cancelled_start_date IS NOT NULL))
+    AND ($3=0 OR q.staff_principal_id=$3)
+    AND (NULLIF($4,'') IS NULL OR daterange(q.start_date,q.effective_end_date,'[]') @> NULLIF($4,'')::date)
+    AND (NULLIF($5,'') IS NULL OR daterange(q.start_date,q.effective_end_date,'[]') && daterange(NULLIF($5,'')::date,NULLIF($6,'')::date,'[]'))
+  ORDER BY q.created_at DESC,q.id DESC`,school,status,staffID,onDate,fromDate,toDate)
+ if e!=nil{return nil,e};defer rows.Close()
+ out:=[]StaffLeaveRequest{}
+ for rows.Next(){
+  var x StaffLeaveRequest
+  if e=rows.Scan(&x.ID,&x.StaffPrincipalID,&x.EmployeeCode,&x.StaffName,&x.LeaveTypeID,&x.LeaveTypeName,
+   &x.StartDate,&x.EndDate,&x.DurationType,&x.HalfDaySession,&x.Reason,&x.Status,&x.DecisionComment,
+   &x.DecidedByUsername,&x.DecidedAt,&x.CreatedAt,&x.EffectiveEndDate,&x.CancelledStartDate,
+   &x.CancelledEndDate,&x.CancellationReason,&x.CancelledByUsername,&x.CancelledAt);e!=nil{return nil,e}
+  out=append(out,x)
+ }
+ return out,rows.Err()
 }
 func(r *StaffLeaveRepository) CreateRequest(ctx context.Context,actor,school int64,x StaffLeaveRequest)(*StaffLeaveRequest,error){
  if r==nil||r.db==nil||actor<=0||school<=0{return nil,ErrInvalidStaffLeave}
@@ -198,7 +230,7 @@ func(r *StaffLeaveRepository) CreateRequest(ctx context.Context,actor,school int
  WHERE school_type.id=$1 AND school_type.school_id=$2 AND global_type.is_active=TRUE`,x.LeaveTypeID,school).Scan(&leaveTypeCode,&systemLeaveTypeID)
  if errors.Is(e,pgx.ErrNoRows)||!validStaffLeaveTypeCode(leaveTypeCode){return nil,ErrStaffLeaveNotFound};if e!=nil{return nil,e}
  var overlap bool
- e=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM staff_leave_requests WHERE school_id=$1 AND staff_principal_id=$2 AND status IN ('pending','approved') AND daterange(start_date,end_date,'[]') && daterange($3::date,$4::date,'[]'))`,school,x.StaffPrincipalID,x.StartDate,x.EndDate).Scan(&overlap)
+ e=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM staff_leave_requests WHERE school_id=$1 AND staff_principal_id=$2 AND status IN ('pending','approved') AND daterange(start_date,effective_end_date,'[]') && daterange($3::date,$4::date,'[]'))`,school,x.StaffPrincipalID,x.StartDate,x.EndDate).Scan(&overlap)
  if e!=nil{return nil,e};if overlap{return nil,ErrStaffLeaveConflict}
  e=tx.QueryRow(ctx,`INSERT INTO staff_leave_requests(school_id,staff_principal_id,leave_type_id,system_leave_type_id,start_date,end_date,duration_type,half_day_session,reason,status,created_by_principal_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending',$10) RETURNING id,created_at`,school,x.StaffPrincipalID,x.LeaveTypeID,systemLeaveTypeID,x.StartDate,x.EndDate,x.DurationType,x.HalfDaySession,x.Reason,actor).Scan(&x.ID,&x.CreatedAt)
  if e!=nil{return nil,leaveWriteError(e)}
@@ -294,13 +326,79 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
  }
  return tx.Commit(ctx)
 }
-func(r *StaffLeaveRepository) Cancel(ctx context.Context,actor,school,id int64)error{
+func(r *StaffLeaveRepository) Cancel(ctx context.Context,actor,school,id int64,reasons ...string)error{
  if r==nil||r.db==nil||actor<=0||school<=0{return ErrInvalidStaffLeave}
+ if id<=0||len(reasons)>1{return ErrInvalidStaffLeave}
+ reason:="";if len(reasons)==1{reason=strings.TrimSpace(reasons[0])}
+ if len([]rune(reason))>1000{return ErrInvalidStaffLeave}
  tx,e:=r.db.Begin(ctx);if e!=nil{return e};defer func(){_=tx.Rollback(ctx)}()
  if authorizeGuardian(ctx,tx,actor,school,"staff.leave.manage_requests")!=nil{return ErrStaffLeaveAccessDenied}
- if id<=0{return ErrInvalidStaffLeave}
- tag,e:=tx.Exec(ctx,`UPDATE staff_leave_requests SET status='cancelled',updated_at=NOW() WHERE id=$1 AND school_id=$2 AND status='pending'`,id,school);if e!=nil{return e};if tag.RowsAffected()!=1{return ErrStaffLeaveNotFound}
- if _,e=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome) VALUES($1,$2,'staff.leave.cancelled','staff_leave_request',$3,'success')`,actor,school,fmt.Sprint(id));e!=nil{return e};return tx.Commit(ctx)
+
+ // Serialize against every other mutation of this employee's leave timeline.
+ var applicant int64
+ e=tx.QueryRow(ctx,`SELECT staff_principal_id FROM staff_leave_requests WHERE id=$1 AND school_id=$2`,id,school).Scan(&applicant)
+ if errors.Is(e,pgx.ErrNoRows){return ErrStaffLeaveNotFound};if e!=nil{return e}
+ if e=lockStaffLeaveTimeline(ctx,tx,school,applicant);e!=nil{return e}
+
+ var status string
+ var startDate,endDate time.Time
+ var alreadyCancelled *time.Time
+ e=tx.QueryRow(ctx,`SELECT status,start_date,end_date,cancelled_start_date
+   FROM staff_leave_requests WHERE id=$1 AND school_id=$2 FOR UPDATE`,id,school).Scan(&status,&startDate,&endDate,&alreadyCancelled)
+ if errors.Is(e,pgx.ErrNoRows){return ErrStaffLeaveNotFound};if e!=nil{return e}
+
+ if status=="pending" {
+  tag,e:=tx.Exec(ctx,`UPDATE staff_leave_requests SET status='cancelled',updated_at=NOW()
+    WHERE id=$1 AND school_id=$2 AND status='pending'`,id,school)
+  if e!=nil{return leaveWriteError(e)};if tag.RowsAffected()!=1{return ErrStaffLeaveNotFound}
+  if _,e=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+    VALUES($1,$2,'staff.leave.cancelled','staff_leave_request',$3,'success',
+      jsonb_build_object('status','cancelled','source','pending_request'))`,actor,school,fmt.Sprint(id));e!=nil{return e}
+  return tx.Commit(ctx)
+ }
+ if status!="approved"||alreadyCancelled!=nil{return ErrStaffLeaveNotFound}
+
+ today,e:=parseStaffLeaveDate(schooltime.TodayDate());if e!=nil{return ErrInvalidStaffLeave}
+ if endDate.Before(today){return ErrStaffLeaveConflict}
+ if reason==""{return ErrInvalidStaffLeave}
+
+ cancelledStart:=today
+ if startDate.After(today){cancelledStart=startDate}
+ partial:=startDate.Before(today)
+ action:="staff.leave.cancelled"
+ newStatus:="cancelled"
+ if partial {action="staff.leave.partially_cancelled";newStatus="approved"}
+
+ tag,e:=tx.Exec(ctx,`UPDATE staff_leave_requests
+   SET status=$3,cancelled_start_date=$4,cancelled_end_date=$5,cancellation_reason=$6,
+       cancelled_by_principal_id=$7,cancelled_at=NOW(),updated_at=NOW()
+   WHERE id=$1 AND school_id=$2 AND status='approved' AND cancelled_start_date IS NULL`,
+   id,school,newStatus,cancelledStart,endDate,reason,actor)
+ if e!=nil{return leaveWriteError(e)};if tag.RowsAffected()!=1{return ErrStaffLeaveNotFound}
+
+ // Remove only current/future projections; preserve all historical L rows.
+ _,e=tx.Exec(ctx,`WITH removed AS (
+    DELETE FROM staff_attendance_records
+     WHERE school_id=$1 AND staff_principal_id=$2 AND leave_request_id=$3
+       AND attendance_date >= $4::date
+     RETURNING id,staff_principal_id,attendance_date
+   )
+   INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+   SELECT $5,$1,'school.staff_attendance.leave_projection_cancelled','staff_attendance_record',
+     removed.id::text,'success',
+     jsonb_build_object('staff_principal_id',removed.staff_principal_id,
+       'attendance_date',removed.attendance_date,'leave_request_id',$3::bigint,
+       'source','leave_cancellation')
+   FROM removed`,school,applicant,id,cancelledStart,actor)
+ if e!=nil{return e}
+
+ if _,e=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+   VALUES($1,$2,$3,'staff_leave_request',$4,'success',
+     jsonb_build_object('original_start_date',$5::date,'original_end_date',$6::date,
+       'cancelled_start_date',$7::date,'cancelled_end_date',$8::date,
+       'effective_end_date',$7::date-1,'reason',$9::text,'partial',$10::boolean))`,
+   actor,school,action,fmt.Sprint(id),startDate,endDate,cancelledStart,endDate,reason,partial);e!=nil{return e}
+ return tx.Commit(ctx)
 }
 func(r *StaffLeaveRepository) ListHolidays(ctx context.Context,actor,school,academicYearID int64,from,to string,includeInactive bool)([]SchoolHoliday,error){
  if r==nil||r.db==nil||actor<=0||school<=0||academicYearID<=0{return nil,ErrInvalidStaffLeave}
