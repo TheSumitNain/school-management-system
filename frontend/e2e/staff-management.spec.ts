@@ -7748,3 +7748,37 @@ test("staff leave requests are ordered by submission time with descending ID as 
   expect(renderedRows[1]).toContain("Same Time Lower ID");
   expect(renderedRows[2]).toContain("Older Submission");
 });
+
+test("staff leave date pickers block past dates and enforce joining and last working dates", async ({ page }) => {
+  const joiningDate = schoolDateOffset(2);
+  const lastWorkingDate = schoolDateOffset(6);
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 595, school_id: 10, username: "leave.employment.bounds",
+    employee_code: "EMP-LEAVE-BOUNDS", full_name: "Employment Bounds Teacher", designation: "Teacher",
+    joining_date: schoolDateValue(joiningDate),
+    employment_end_date: schoolDateValue(lastWorkingDate),
+    employment_end_reason: "relieved",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"]);
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
+  const employeeSearch = page.getByRole("combobox", { name: "Staff member" });
+  await employeeSearch.fill("Employment Bounds Teacher");
+  await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Employment Bounds Teacher/ }).click();
+
+  await page.getByRole("button", { name: "Leave start date" }).click();
+  const startCalendar = page.getByRole("dialog", { name: "Choose leave start date" });
+  await expect(startCalendar.getByRole("button", { name: schoolDateLabel(schoolDateOffset(-1)) })).toBeDisabled();
+  await expect(startCalendar.getByRole("button", { name: schoolDateLabel(schoolDateOffset(0)) })).toBeDisabled();
+  await expect(startCalendar.getByRole("button", { name: schoolDateLabel(joiningDate) })).toBeEnabled();
+  await expect(startCalendar.getByRole("button", { name: schoolDateLabel(schoolDateOffset(7)) })).toBeDisabled();
+  await chooseCalendarDate(startCalendar, joiningDate);
+
+  await page.getByRole("button", { name: "Leave end date" }).click();
+  const endCalendar = page.getByRole("dialog", { name: "Choose leave end date" });
+  await expect(endCalendar.getByRole("button", { name: schoolDateLabel(schoolDateOffset(1)) })).toBeDisabled();
+  await expect(endCalendar.getByRole("button", { name: schoolDateLabel(lastWorkingDate) })).toBeEnabled();
+  await expect(endCalendar.getByRole("button", { name: schoolDateLabel(schoolDateOffset(7)) })).toBeDisabled();
+  await chooseCalendarDate(endCalendar, lastWorkingDate);
+});
