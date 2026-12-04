@@ -823,7 +823,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(filterToolbar.getByRole("searchbox", { name: "Search leave requests" })).toBeVisible();
   await expect(filterToolbar.getByLabel("Leave request status")).toBeVisible();
   await expect(filterToolbar.getByLabel("Filter leave requests by type")).toBeVisible();
-  await expect(filterToolbar.getByRole("button", { name: /Advanced filters/ })).toBeVisible();
+  await expect(filterToolbar.getByRole("button", { name: /advanced filters/i })).toBeVisible();
   const mobileToolbarBounds = await filterToolbar.evaluate(element => ({
     left: element.getBoundingClientRect().left,
     right: element.getBoundingClientRect().right,
@@ -850,6 +850,26 @@ test("staff leave workspace reviews applications and displays configured leave t
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
   const requestDialog = page.getByRole("dialog", { name: "New request on behalf of staff" });
+  const staffCombobox = requestDialog.getByRole("combobox", { name: "Staff member" });
+  await staffCombobox.click();
+  await requestDialog.getByRole("option", { name: "Leave Teacher · EMP-LEAVE-01", exact: true }).click();
+  await expect(staffCombobox).toHaveValue("Leave Teacher · EMP-LEAVE-01");
+  await expect(requestDialog.getByText("No matching staff members found.")).toHaveCount(0);
+
+  await requestDialog.getByRole("button", { name: "Leave end date" }).click();
+  const endDateCalendar = requestDialog.getByRole("dialog", { name: "Choose leave end date" });
+  await expect(endDateCalendar).toBeVisible();
+  const calendarBounds = await endDateCalendar.evaluate(element => {
+    const bounds = element.getBoundingClientRect();
+    const modal = element.closest(".app-modal-content")!.getBoundingClientRect();
+    return { top: bounds.top, bottom: bounds.bottom, left: bounds.left, right: bounds.right, modalTop: modal.top, modalBottom: modal.bottom, modalLeft: modal.left, modalRight: modal.right };
+  });
+  expect(calendarBounds.top).toBeGreaterThanOrEqual(calendarBounds.modalTop - 1);
+  expect(calendarBounds.bottom).toBeLessThanOrEqual(calendarBounds.modalBottom + 1);
+  expect(calendarBounds.left).toBeGreaterThanOrEqual(calendarBounds.modalLeft - 1);
+  expect(calendarBounds.right).toBeLessThanOrEqual(calendarBounds.modalRight + 1);
+  await page.keyboard.press("Escape");
+
   await requestDialog.getByLabel("Leave type").click();
   await expect(page.getByRole("option", { name: "Casual Leave", exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "Sick / Medical Leave", exact: true })).toBeVisible();
