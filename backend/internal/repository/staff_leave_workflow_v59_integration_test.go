@@ -985,3 +985,86 @@ func TestAttendanceWritesCannotOverrideApprovedLeavePostgresIntegration(t *testi
     }
     if status != "approved" { t.Fatalf("leave status=%q after blocked attendance writes; want approved", status) }
 }
+
+
+func TestApprovedStaffLeavePartialAndFullCancellationPostgresIntegration(t *testing.T) {
+ f:=newStaffLeaveIntegrationFixture(t)
+ today,err:=time.Parse("2006-01-02",schooltime.TodayDate())
+ if err!=nil{t.Fatalf("parse school today: %v",err)}
+ date:=func(offset int)string{return today.AddDate(0,0,offset).Format("2006-01-02")}
+ createApproved:=func(start,end,reason string)int64{
+  t.Helper()
+  var systemTypeID int64
+  if err:=f.pool.QueryRow(f.ctx,`SELECT system_leave_type_id FROM staff_leave_types WHERE id=$1 AND school_id=$2`,f.leaveTypeID,f.schoolID).Scan(&systemTypeID);err!=nil{t.Fatalf("load canonical leave type: %v",err)}
+  var id int64
+  if err:=f.pool.QueryRow(f.ctx,`INSERT INTO staff_leave_requests
+    (school_id,staff_principal_id,leave_type_id,system_leave_type_id,start_date,end_date,duration_type,reason,status,created_by_principal_id)
+    VALUES($1,$2,$3,$4,$5::date,$6::date,'full_day',$7,'pending',$8) RETURNING id`,
+    f.schoolID,f.staffPrincipalID,f.leaveTypeID,systemTypeID,start,end,reason,f.adminPrincipalID).Scan(&id);err!=nil{t.Fatalf("insert historical leave request fixture: %v",err)}
+  if err:=f.repo.Decide(f.ctx,f.adminPrincipalID,f.schoolID,id,true,nil);err!=nil{t.Fatalf("approve leave request %d: %v",id,err)}
+  return id
+ }
+
+ t.Run("partial cancellation preserves past dates and removes only current future projections",func(t *testing.T){
+  start,end:=date(-2),date(2)
+  id:=createApproved(start,end,"Partial cancellation integration")
+  var before int
+  if err:=f.pool.QueryRow(f.ctx,`SELECT count(*) FROM staff_attendance_records WHERE school_id=$1 AND leave_request_id=$2`,f.schoolID,id).Scan(&before);err!=nil{t.Fatalf("count initial leave projections: %v",err)}
+  if before!=5{t.Fatalf("initial projection count=%d want=5",before)}
+  if err:=f.repo.Cancel(f.ctx,f.adminPrincipalID,f.schoolID,id);!errors.Is(err,ErrInvalidStaffLeave){t.Fatalf("approved leave cancellation without reason error=%v, want ErrInvalidStaffLeave",err)}
+  if err:=f.repo.Cancel(f.ctx,f.adminPrincipalID,f.schoolID,id,"School schedule changed");err!=nil{t.Fatalf("partially cancel approved leave: %v",err)}
+
+  var status,storedStart,storedEnd,effectiveEnd,cancelStart,cancelEnd,reason string
+  var cancelledBy int64
+  var cancelledAt *time.Time
+  if err:=f.pool.QueryRow(f.ctx,`SELECT status,start_date::text,end_date::text,effective_end_date::text,
+    cancelled_start_date::text,cancelled_end_date::text,cancellation_reason,cancelled_by_principal_id,cancelled_at
+    FROM staff_leave_requests WHERE id=$1 AND school_id=$2`,id,f.schoolID).Scan(
+    &status,&storedStart,&storedEnd,&effectiveEnd,&cancelStart,&cancelEnd,&reason,&cancelledBy,&cancelledAt);err!=nil{t.Fatalf("read partially cancelled request: %v",err)}
+  if status!="approved"||storedStart!=start||storedEnd!=end||effectiveEnd!=date(-1)||cancelStart!=date(0)||cancelEnd!=end||reason!="School schedule changed"||cancelledBy!=f.adminPrincipalID||cancelledAt==nil{
+   t.Fatalf("partial cancellation state status=%q original=%s..%s effective_end=%s cancelled=%s..%s reason=%q actor=%d at=%v",status,storedStart,storedEnd,effectiveEnd,cancelStart,cancelEnd,reason,cancelledBy,cancelledAt)
+  }
+  var pastRows,cancelledRows int
+  if err:=f.pool.QueryRow(f.ctx,`SELECT count(*) FILTER (WHERE attendance_date < $3::date),count(*) FILTER (WHERE attendance_date >= $3::date)
+    FROM staff_attendance_records WHERE school_id=$1 AND leave_request_id=$2`,f.schoolID,id,date(0)).Scan(&pastRows,&cancelledRows);err!=nil{t.Fatalf("count projections after partial cancellation: %v",err)}
+  if pastRows!=2||cancelledRows!=0{t.Fatalf("projections after partial cancellation past=%d cancelled=%d; want 2 and 0",pastRows,cancelledRows)}
+
+  page,err:=f.repo.ListRequestsPage(f.ctx,f.adminPrincipalID,f.schoolID,"partially_cancelled",0,"","","","",0,1,10)
+  if err!=nil{t.Fatalf("list partially cancelled request: %v",err)}
+  if page.Total!=1||len(page.Items)!=1||page.Items[0].Status!="partially_cancelled"||page.Items[0].EffectiveEndDate!=date(-1)||page.Items[0].CancelledStartDate==nil||*page.Items[0].CancelledStartDate!=date(0){
+   t.Fatalf("partial cancellation page=%+v",page)
+  }
+
+  tx,err:=f.pool.Begin(f.ctx);if err!=nil{t.Fatalf("begin attendance eligibility check: %v",err)}
+  if err:=ensureNoApprovedStaffLeave(f.ctx,tx,f.schoolID,f.staffPrincipalID,today);err!=nil{t.Fatalf("cancelled current date should be available for attendance: %v",err)}
+  if err:=ensureNoApprovedStaffLeave(f.ctx,tx,f.schoolID,f.staffPrincipalID,today.AddDate(0,0,-1));!errors.Is(err,ErrStaffAttendanceApprovedLeaveConflict){t.Fatalf("past approved leave date conflict=%v, want approved-leave conflict",err)}
+  _=tx.Rollback(f.ctx)
+ })
+
+ t.Run("future approved leave can be fully cancelled with audit",func(t *testing.T){
+  start,end:=date(10),date(11)
+  id:=createApproved(start,end,"Future cancellation integration")
+  if err:=f.repo.Cancel(f.ctx,f.adminPrincipalID,f.schoolID,id,"Employee no longer needs leave");err!=nil{t.Fatalf("fully cancel future approved leave: %v",err)}
+  var status,storedStart,storedEnd,cancelStart,cancelEnd,reason string
+  if err:=f.pool.QueryRow(f.ctx,`SELECT status,start_date::text,end_date::text,cancelled_start_date::text,cancelled_end_date::text,cancellation_reason
+    FROM staff_leave_requests WHERE id=$1`,id).Scan(&status,&storedStart,&storedEnd,&cancelStart,&cancelEnd,&reason);err!=nil{t.Fatalf("read fully cancelled request: %v",err)}
+  if status!="cancelled"||storedStart!=start||storedEnd!=end||cancelStart!=start||cancelEnd!=end||reason!="Employee no longer needs leave"{
+   t.Fatalf("full cancellation state status=%q original=%s..%s cancelled=%s..%s reason=%q",status,storedStart,storedEnd,cancelStart,cancelEnd,reason)
+  }
+  var projectionCount,auditCount int
+  if err:=f.pool.QueryRow(f.ctx,`SELECT count(*) FROM staff_attendance_records WHERE school_id=$1 AND leave_request_id=$2`,f.schoolID,id).Scan(&projectionCount);err!=nil{t.Fatalf("count full cancellation projections: %v",err)}
+  if err:=f.pool.QueryRow(f.ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_id=$3 AND action='staff.leave.cancelled'`,f.schoolID,f.adminPrincipalID,fmt.Sprint(id)).Scan(&auditCount);err!=nil{t.Fatalf("count full cancellation audit: %v",err)}
+  if projectionCount!=0||auditCount!=1{t.Fatalf("full cancellation projections=%d audit=%d; want 0 and 1",projectionCount,auditCount)}
+ })
+
+ t.Run("past-only approved leave cannot be cancelled",func(t *testing.T){
+  start,end:=date(-7),date(-6)
+  id:=createApproved(start,end,"Past-only cancellation integration")
+  if err:=f.repo.Cancel(f.ctx,f.adminPrincipalID,f.schoolID,id,"Attempt past cancellation");!errors.Is(err,ErrStaffLeaveConflict){t.Fatalf("past-only cancellation error=%v, want ErrStaffLeaveConflict",err)}
+  var status string
+  var projections int
+  if err:=f.pool.QueryRow(f.ctx,`SELECT status FROM staff_leave_requests WHERE id=$1`,id).Scan(&status);err!=nil{t.Fatalf("read past-only request: %v",err)}
+  if err:=f.pool.QueryRow(f.ctx,`SELECT count(*) FROM staff_attendance_records WHERE school_id=$1 AND leave_request_id=$2`,f.schoolID,id).Scan(&projections);err!=nil{t.Fatalf("count past-only projections: %v",err)}
+  if status!="approved"||projections!=2{t.Fatalf("past-only request status=%q projections=%d; want approved and 2",status,projections)}
+ })
+}
