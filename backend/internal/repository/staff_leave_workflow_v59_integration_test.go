@@ -945,3 +945,41 @@ func TestSchoolHolidayCategoryPersistsAndRejectsUnknownValuesPostgresIntegration
 		}
 	}
 }
+
+
+func TestAttendanceWritesCannotOverrideApprovedLeavePostgresIntegration(t *testing.T) {
+    f := newStaffLeaveIntegrationFixture(t)
+    today := time.Now().Format("2006-01-02")
+    request := f.request(t, f.staffPrincipalID, today, today)
+    if err := f.repo.Decide(f.ctx, f.adminPrincipalID, f.schoolID, request.ID, true, nil); err != nil {
+        t.Fatalf("approve same-day leave: %v", err)
+    }
+
+    attendanceRepo := NewStaffAttendanceRepository(f.pool)
+    day, err := time.Parse("2006-01-02", today)
+    if err != nil { t.Fatal(err) }
+
+    if _, err := attendanceRepo.Mark(f.ctx, f.adminPrincipalID, f.schoolID, f.staffPrincipalID, day, "absent", nil); !errors.Is(err, ErrStaffAttendanceApprovedLeaveConflict) {
+        t.Fatalf("individual mark error=%v; want approved-leave conflict", err)
+    }
+    if created, err := attendanceRepo.MarkBulk(f.ctx, f.adminPrincipalID, f.schoolID, []int64{f.staffPrincipalID}, day, "present", nil); !errors.Is(err, ErrStaffAttendanceApprovedLeaveConflict) || created != 0 {
+        t.Fatalf("bulk mark created=%d error=%v; want 0 and approved-leave conflict", created, err)
+    }
+    if created, err := attendanceRepo.MarkBulkMixed(f.ctx, f.adminPrincipalID, f.schoolID, []StaffAttendanceBulkEntry{{StaffPrincipalID:f.staffPrincipalID, Status:"present"}}, day); !errors.Is(err, ErrStaffAttendanceApprovedLeaveConflict) || created != 0 {
+        t.Fatalf("mixed bulk mark created=%d error=%v; want 0 and approved-leave conflict", created, err)
+    }
+
+    var attendanceID int64
+    if err := f.pool.QueryRow(f.ctx, `SELECT id FROM staff_attendance_records WHERE school_id=$1 AND staff_principal_id=$2 AND attendance_date=$3::date AND leave_request_id=$4`, f.schoolID, f.staffPrincipalID, today, request.ID).Scan(&attendanceID); err != nil {
+        t.Fatalf("load approved leave attendance projection: %v", err)
+    }
+    if _, err := attendanceRepo.Update(f.ctx, f.adminPrincipalID, f.schoolID, attendanceID, "absent", nil); !errors.Is(err, ErrStaffAttendanceApprovedLeaveConflict) {
+        t.Fatalf("update linked approved leave projection error=%v; want approved-leave conflict", err)
+    }
+
+    var status string
+    if err := f.pool.QueryRow(f.ctx, `SELECT status FROM staff_leave_requests WHERE id=$1 AND school_id=$2`, request.ID, f.schoolID).Scan(&status); err != nil {
+        t.Fatalf("read approved leave after blocked attendance writes: %v", err)
+    }
+    if status != "approved" { t.Fatalf("leave status=%q after blocked attendance writes; want approved", status) }
+}
