@@ -854,7 +854,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(detailDrawer).toContainText("Leave Teacher");
   await expect(detailDrawer).toContainText("Casual Leave");
   await expect(detailDrawer).toContainText("Family commitment");
-  await expect(detailDrawer).toContainText("First half");
+  await expect(detailDrawer).toContainText("Full day");
   await expect(detailDrawer).toContainText("Awaiting decision");
   await detailDrawer.getByRole("button", { name: "Close leave request details" }).click();
   await expect(detailDrawer).toHaveCount(0);
