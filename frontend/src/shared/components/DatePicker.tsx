@@ -256,7 +256,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
   }
 
   const calendarPopover = open ? (
-        <div ref={popoverRef} className={`app-date-popover${withinModal ? " app-date-popover-modal" : ""}` role="dialog" aria-label={`Choose ${ariaLabel.toLowerCase()}`} onClick={event => event.preventDefault()}>
+        <div ref={popoverRef} className={`app-date-popover${withinModal ? " app-date-popover-modal" : ""}`} role="dialog" aria-label={`Choose ${ariaLabel.toLowerCase()}`} onClick={event => event.preventDefault()}>
           <div className="app-date-header">
             {view === "days" && (
               <>
