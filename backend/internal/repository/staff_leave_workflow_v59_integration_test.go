@@ -992,7 +992,7 @@ func TestApprovedStaffLeavePartialAndFullCancellationPostgresIntegration(t *test
  today,err:=time.Parse("2006-01-02",schooltime.TodayDate())
  if err!=nil{t.Fatalf("parse school today: %v",err)}
  date:=func(offset int)string{return today.AddDate(0,0,offset).Format("2006-01-02")}
- createApproved:=func(start,end,reason string)int64{
+ createApproved:=func(t *testing.T,start,end,reason string)int64{
   t.Helper()
   var systemTypeID int64
   if err:=f.pool.QueryRow(f.ctx,`SELECT system_leave_type_id FROM staff_leave_types WHERE id=$1 AND school_id=$2`,f.leaveTypeID,f.schoolID).Scan(&systemTypeID);err!=nil{t.Fatalf("load canonical leave type: %v",err)}
@@ -1007,7 +1007,7 @@ func TestApprovedStaffLeavePartialAndFullCancellationPostgresIntegration(t *test
 
  t.Run("partial cancellation preserves past dates and removes only current future projections",func(t *testing.T){
   start,end:=date(-2),date(2)
-  id:=createApproved(start,end,"Partial cancellation integration")
+  id:=createApproved(t,start,end,"Partial cancellation integration")
   var before int
   if err:=f.pool.QueryRow(f.ctx,`SELECT count(*) FROM staff_attendance_records WHERE school_id=$1 AND leave_request_id=$2`,f.schoolID,id).Scan(&before);err!=nil{t.Fatalf("count initial leave projections: %v",err)}
   if before!=5{t.Fatalf("initial projection count=%d want=5",before)}
@@ -1042,7 +1042,7 @@ func TestApprovedStaffLeavePartialAndFullCancellationPostgresIntegration(t *test
  })
 
  t.Run("partial cancellation audit failure rolls back metadata and projection deletion",func(t *testing.T){
-  id:=createApproved(date(-15),date(1),"Partial cancellation rollback integration")
+  id:=createApproved(t,date(-15),date(1),"Partial cancellation rollback integration")
   const functionName="test_staff_leave_partial_cancel_audit_failure"
   const triggerName="trg_test_staff_leave_partial_cancel_audit_failure"
   if _,err:=f.pool.Exec(f.ctx,`CREATE OR REPLACE FUNCTION public.test_staff_leave_partial_cancel_audit_failure() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN IF NEW.action='staff.leave.partially_cancelled' THEN RAISE EXCEPTION 'forced partial cancellation audit failure'; END IF; RETURN NEW; END $`);err!=nil{t.Fatalf("create partial cancellation audit failure function: %v",err)}
@@ -1061,7 +1061,7 @@ func TestApprovedStaffLeavePartialAndFullCancellationPostgresIntegration(t *test
 
  t.Run("future approved leave can be fully cancelled with audit",func(t *testing.T){
   start,end:=date(10),date(11)
-  id:=createApproved(start,end,"Future cancellation integration")
+  id:=createApproved(t,start,end,"Future cancellation integration")
   if err:=f.repo.Cancel(f.ctx,f.adminPrincipalID,f.schoolID,id,"Employee no longer needs leave");err!=nil{t.Fatalf("fully cancel future approved leave: %v",err)}
   var status,storedStart,storedEnd,cancelStart,cancelEnd,reason string
   if err:=f.pool.QueryRow(f.ctx,`SELECT status,start_date::text,end_date::text,cancelled_start_date::text,cancelled_end_date::text,cancellation_reason
@@ -1077,7 +1077,7 @@ func TestApprovedStaffLeavePartialAndFullCancellationPostgresIntegration(t *test
 
  t.Run("past-only approved leave cannot be cancelled",func(t *testing.T){
   start,end:=date(-7),date(-6)
-  id:=createApproved(start,end,"Past-only cancellation integration")
+  id:=createApproved(t,start,end,"Past-only cancellation integration")
   if err:=f.repo.Cancel(f.ctx,f.adminPrincipalID,f.schoolID,id,"Attempt past cancellation");!errors.Is(err,ErrStaffLeaveCancellationNotAllowed){t.Fatalf("past-only cancellation error=%v, want ErrStaffLeaveCancellationNotAllowed",err)}
   var status string
   var projections int
