@@ -307,3 +307,14 @@ Research interpretation: school ERP documentation commonly models an academic se
 - Closing a populated holiday form requires explicit discard confirmation. Empty forms may close directly.
 - Existing approve/reject decision modal, pending-request cancellation confirmation, and holiday deactivate/reactivate confirmations remain in place. Duplicate submissions remain guarded while writes are pending.
 - Confirmation dialogs must not bypass permission checks, server validation, audit transactions, or the existing attendance conflict rules.
+
+
+## 13. Leave Requests layout and employee selection UX (2026-12-04)
+
+- The Leave Requests / Applications workspace uses the full available content width; it must not retain the two-column layout reserved for multi-panel views.
+- The "New request on behalf of staff" form remains in its dedicated modal and uses a searchable employee combobox rather than a long unfiltered dropdown.
+- Search matches employee name, employee code and designation; only active employees with an explicitly complete profile are selectable.
+- The selected value displays the employee name and employee code. Empty search results have a clear message; keyboard navigation and selection are supported.
+- The current staff list is filtered client-side. If staff lookup is later changed to server pagination/search, the picker must query by search term and preserve the same eligibility and school-scope rules.
+- Shared Select popups used inside modals must layer above modal content and remain included in the modal keyboard focus flow.
+- Preserve the existing responsive layout, centralized design tokens and shared form typography; this change must not alter global font sizing or other pages' grid layouts.
