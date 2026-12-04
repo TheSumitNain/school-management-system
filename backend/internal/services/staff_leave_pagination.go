@@ -16,7 +16,7 @@ func (s *StaffLeaveService) ListRequestsPage(ctx context.Context, actor, school 
 	if s == nil || s.repo == nil || actor <= 0 || school <= 0 || staffID < 0 || leaveTypeID < 0 || len([]rune(search)) > 100 || page < 1 || pageSize < 1 || pageSize > 100 || page-1 > int(^uint(0)>>1)/pageSize {
 		return empty, ErrInvalidStaffLeave
 	}
-	switch status { case "", "pending", "approved", "rejected", "cancelled": default: return empty, ErrInvalidStaffLeave }
+	switch status { case "", "pending", "approved", "partially_cancelled", "rejected", "cancelled": default: return empty, ErrInvalidStaffLeave }
 	if onDate != "" && (fromDate != "" || toDate != "") { return empty, ErrInvalidStaffLeave }
 	if onDate != "" { if _, err := parseStaffManagementDate(onDate); err != nil { return empty, ErrInvalidStaffLeave } }
 	if (fromDate == "") != (toDate == "") { return empty, ErrInvalidStaffLeave }
