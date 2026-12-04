@@ -5070,7 +5070,7 @@ test("staff leave request suppresses duplicate submissions while the create requ
   let attempts = 0;
   let releaseRequest!: () => void;
   const requestGate = new Promise<void>(resolve => { releaseRequest = resolve; });
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"], undefined, [{ id: 21, staff_principal_id: 501, employee_code: "EMP-CANCEL-01", staff_name: "Cancel Teacher", leave_type_id: 1, leave_type_name: "Casual Leave", start_date: schoolDateValue(), end_date: schoolDateValue(), duration_type: "full_day", reason: "Cancellation guard test", status: "pending", created_at: "2026-12-01T10:00:00.000Z" }]);
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"], undefined, [{ id: 21, staff_principal_id: 501, employee_code: "EMP-CANCEL-01", staff_name: "Cancel Teacher", leave_type_id: 1, leave_type_name: "Casual Leave", start_date: "2026-12-10", end_date: "2026-12-10", duration_type: "full_day", reason: "Cancellation guard test", status: "pending", created_at: "2026-12-01T10:00:00.000Z" }]);
   await page.route("**/api/school/staff-leave/requests", async route => {
     if (route.request().method() !== "POST") { await route.fallback(); return; }
     attempts += 1;
@@ -5371,7 +5371,7 @@ test("school holiday deactivation and reactivation require explicit confirmation
   const editHoliday = page.getByRole("dialog", { name: "Edit school holiday" });
   await editHoliday.getByLabel("Holiday category").click();
   await page.getByRole("option", { name: "National / Public Holiday" }).click();
-  await editHoliday.getByRole("button", { name: "Save holiday", exact: true }).click();
+  await editHoliday.getByRole("button", { name: "Save changes", exact: true }).click();
   const confirmEdit = page.getByRole("dialog", { name: "Confirm holiday changes?" });
   await confirmEdit.getByRole("button", { name: "Confirm changes", exact: true }).click();
   await expect(page.getByText("School holiday updated.")).toBeVisible();
