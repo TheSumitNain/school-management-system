@@ -7708,3 +7708,43 @@ test("staff leave request is blocked before confirmation when an existing pendin
   await expect(page.getByText("This employee already has a pending leave request for overlapping dates. Review or cancel that request before applying for these dates.")).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Submit leave request?" })).toHaveCount(0);
 });
+
+test("staff leave requests are ordered by submission time with descending ID as a stable tie-breaker", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [{
+    id: 1, principal_id: 594, school_id: 10, username: "leave.sorting",
+    employee_code: "EMP-LEAVE-SORT-01", full_name: "Sorting Fixture Teacher", designation: "Teacher",
+    employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
+  }];
+  const requests = [
+    {
+      id: 7, staff_principal_id: 594, employee_code: "EMP-LEAVE-SORT-07", staff_name: "Older Submission",
+      leave_type_id: 1, leave_type_name: "Casual Leave",
+      start_date: schoolDateOffset(30).toISOString().slice(0, 10), end_date: schoolDateOffset(30).toISOString().slice(0, 10),
+      duration_type: "full_day", reason: "Submitted first but leave date is latest", status: "pending",
+      created_at: "2026-12-04T10:00:00.000Z",
+    },
+    {
+      id: 9, staff_principal_id: 594, employee_code: "EMP-LEAVE-SORT-09", staff_name: "Same Time Lower ID",
+      leave_type_id: 1, leave_type_name: "Casual Leave",
+      start_date: schoolDateOffset(10).toISOString().slice(0, 10), end_date: schoolDateOffset(10).toISOString().slice(0, 10),
+      duration_type: "full_day", reason: "Same submission timestamp", status: "pending",
+      created_at: "2026-12-04T12:00:00.000Z",
+    },
+    {
+      id: 10, staff_principal_id: 594, employee_code: "EMP-LEAVE-SORT-10", staff_name: "Same Time Higher ID",
+      leave_type_id: 1, leave_type_name: "Casual Leave",
+      start_date: schoolDateOffset(2).toISOString().slice(0, 10), end_date: schoolDateOffset(2).toISOString().slice(0, 10),
+      duration_type: "full_day", reason: "Same submission timestamp", status: "pending",
+      created_at: "2026-12-04T12:00:00.000Z",
+    },
+  ];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"], undefined, requests);
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
+
+  const requestRows = page.locator(".staff-leave-requests-table tbody tr");
+  await expect(requestRows).toHaveCount(3);
+  const renderedRows = await requestRows.allTextContents();
+  expect(renderedRows[0]).toContain("Same Time Higher ID");
+  expect(renderedRows[1]).toContain("Same Time Lower ID");
+  expect(renderedRows[2]).toContain("Older Submission");
+});
