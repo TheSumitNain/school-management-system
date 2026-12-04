@@ -176,3 +176,27 @@
  .staff-leave-filter-toolbar>.staff-leave-advanced-toggle{grid-column:auto;grid-row:auto}
  .staff-leave-filter-toolbar .staff-leave-advanced-toggle{width:100%}
 }
+
+/* Advanced filters stay on one compact desktop row instead of expanding like a form. */
+.staff-leave-filters{
+ display:grid;
+ grid-template-columns:minmax(170px,190px) minmax(135px,150px) minmax(135px,150px);
+ justify-content:start;
+ align-items:end;
+ gap:10px;
+ margin:0 0 12px;
+}
+.staff-leave-filters>label{
+ display:grid;
+ width:100%;
+ min-width:0;
+ gap:5px;
+}
+@media(max-width:760px){
+ .staff-leave-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff-leave-filters>label:first-child{grid-column:1/-1;max-width:240px}
+}
+@media(max-width:520px){
+ .staff-leave-filters{grid-template-columns:minmax(0,1fr)}
+ .staff-leave-filters>label:first-child{grid-column:auto;max-width:none}
+}
