@@ -519,7 +519,7 @@ function useStaffLeaveMutation<T>(fn:(input:T)=>Promise<unknown>,invalidationKey
 export function useSaveStaffLeaveTypeMutation(){return useStaffLeaveMutation(saveStaffLeaveType,staffLeaveQueryKeys.types());}
 export function useCreateStaffLeaveRequestMutation(){return useStaffLeaveMutation(createStaffLeaveRequest,staffLeaveQueryKeys.requestLists(),true,true);}
 export function useDecideStaffLeaveRequestMutation(){return useStaffLeaveMutation((input:{requestID:number;decision:"approve"|"reject";comment?:string})=>decideStaffLeaveRequest(input.requestID,input.decision,input.comment),staffLeaveQueryKeys.requestLists(),true,true);}
-export function useCancelStaffLeaveRequestMutation(){return useStaffLeaveMutation(cancelStaffLeaveRequest,staffLeaveQueryKeys.requestLists(),true,true);}
+export function useCancelStaffLeaveRequestMutation(){return useStaffLeaveMutation((input:{requestID:number;reason?:string})=>cancelStaffLeaveRequest(input.requestID,input.reason),staffLeaveQueryKeys.requestLists(),true,true);}
 export function useSaveSchoolHolidayMutation(){return useStaffLeaveMutation(saveSchoolHoliday,staffLeaveQueryKeys.holidayLists(),false,false,true);}
 
 export const staffSubstitutionQueryKeys = {
