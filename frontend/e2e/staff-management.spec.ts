@@ -839,6 +839,11 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(leaveTable.getByText("Leave Teacher")).toBeVisible();
   await expect(leaveTable.getByText("CL", { exact: true })).toBeVisible();
   await expect(leaveTable.getByText("pending", { exact: true })).toBeVisible();
+  const pagination = page.locator(".staff-leave-pagination");
+  await expect(pagination).toContainText("Showing 1–1 of 1 requests");
+  await expect(pagination.getByText("Page 1 of 1")).toBeVisible();
+  await expect(pagination.getByRole("button", { name: "Previous page" })).toBeDisabled();
+  await expect(pagination.getByRole("button", { name: "Next page" })).toBeDisabled();
   await page.setViewportSize({ width: 390, height: 844 });
   const leaveTableGeometry = await page.locator(".staff-leave-table-wrap").evaluate(element => ({
     clientWidth: element.clientWidth,
@@ -861,15 +866,30 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(rowActions.getByRole("button", { name: "Approve" })).toBeVisible();
   await expect(rowActions.getByRole("button", { name: "Reject" })).toBeVisible();
   await expect(rowActions.getByRole("button", { name: "Cancel request" })).toBeVisible();
+  const originalScrollStyles = await page.evaluate(() => ({
+    root: document.documentElement.style.overflow,
+    body: document.body.style.overflow,
+    paddingRight: document.body.style.paddingRight,
+  }));
   await rowActions.getByRole("button", { name: "See more details" }).click();
   const detailDrawer = page.getByRole("dialog", { name: "Request overview" });
   await expect(detailDrawer).toContainText("Leave Teacher");
+  await expect.poll(() => page.evaluate(() => ({
+    root: getComputedStyle(document.documentElement).overflow,
+    body: getComputedStyle(document.body).overflow,
+    drawer: getComputedStyle(document.querySelector(".staff-leave-detail-content")!).overflowY,
+  }))).toEqual({ root: "hidden", body: "hidden", drawer: "auto" });
   await expect(detailDrawer).toContainText("Casual Leave");
   await expect(detailDrawer).toContainText("Family commitment");
   await expect(detailDrawer).toContainText("Full day");
   await expect(detailDrawer).toContainText("Awaiting decision");
   await detailDrawer.getByRole("button", { name: "Close leave request details" }).click();
   await expect(detailDrawer).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => ({
+    root: document.documentElement.style.overflow,
+    body: document.body.style.overflow,
+    paddingRight: document.body.style.paddingRight,
+  }))).toEqual(originalScrollStyles);
   await expect(page.getByText("Leave Teacher")).toBeVisible();
   await leaveTable.getByRole("button", { name: "Actions for Leave Teacher leave request" }).click();
   await leaveTable.getByRole("group", { name: "Leave request actions" }).getByRole("button", { name: "Approve" }).click();
