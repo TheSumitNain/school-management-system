@@ -114,7 +114,8 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 	`, schoolID).Scan(&canonicalTypeID); err != nil {
 		t.Fatalf("load school CL compatibility ID: %v", err)
 	}
-	day := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
+	// Leave requests cannot be backdated; use the next eligible school date for this projection test.
+	day := time.Now().AddDate(0, 0, 1).Format("2006-01-02")
 	leaveRepo := NewStaffLeaveRepository(pool)
 	request, err := leaveRepo.CreateRequest(ctx, adminPrincipalID, schoolID, StaffLeaveRequest{
 		StaffPrincipalID: staffPrincipalID,
