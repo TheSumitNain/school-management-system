@@ -33,7 +33,7 @@ function leaveDurationLabel(item:{start_date:string;end_date:string;duration_typ
  return days+" "+(days===1?"day":"days");
 }
 function leaveTypeShortName(name:string){
- const words=name.trim().split(/\\s+/).filter(Boolean);
+ const words=name.trim().split(/\s+/).filter(Boolean);
  const initials=words.map(word=>word.replace(/[^a-z0-9]/gi,"")[0]??"").join("").toUpperCase();
  return initials.slice(0,4)||"LV";
 }
@@ -314,7 +314,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
        <dl>
         <div><dt>Leave type</dt><dd>{detailRequest.leave_type_name||"Leave"}</dd></div>
         <div><dt>Dates</dt><dd>{leaveDateRangeLabel(detailRequest.start_date,detailRequest.end_date)}</dd></div>
-        <div><dt>Duration</dt><dd>{leaveDurationLabel(item)}{detailRequest.duration_type==="half_day"?" · "+(detailRequest.half_day_session==="first_half"?"First half":"Second half"):" · Full day"}</dd></div>
+        <div><dt>Duration</dt><dd>{leaveDurationLabel(detailRequest)}{detailRequest.duration_type==="half_day"?" · "+(detailRequest.half_day_session==="first_half"?"First half":"Second half"):" · Full day"}</dd></div>
         <div><dt>Status</dt><dd><span className={"staff-leave-status "+detailRequest.status}>{detailRequest.status}</span></dd></div>
         <div><dt>Submitted</dt><dd>{detailRequest.created_at?new Date(detailRequest.created_at).toLocaleString("en-IN"):"—"}</dd></div>
         <div className="staff-leave-detail-wide"><dt>Reason</dt><dd className="staff-leave-detail-reason">{detailRequest.reason||"No reason provided"}</dd></div>
