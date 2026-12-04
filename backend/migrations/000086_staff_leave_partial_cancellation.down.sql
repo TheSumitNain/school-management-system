@@ -102,9 +102,7 @@ DO $v86_rollback_guard$
 BEGIN
     IF EXISTS (
       SELECT 1 FROM public.staff_leave_requests
-       WHERE status='cancelled'
-         AND cancelled_start_date IS NOT NULL
-         AND decided_by_principal_id IS NOT NULL
+       WHERE cancelled_start_date IS NOT NULL
     ) THEN
       RAISE EXCEPTION 'cannot roll back V86 after an approved leave has been cancelled; preserve approval and cancellation history';
     END IF;
