@@ -1297,8 +1297,8 @@ test("staff leave request pagination remains stable and resets when filters redu
     employment_status: "active", profile_complete: true, status: "active", must_change_password: false,
   }];
   const requests = Array.from({ length: 101 }, (_, index) => ({
-    id: index + 1, staff_principal_id: 501, employee_code: "EMP-LEAVE-PAGE-01",
-    staff_name: "Pagination Teacher " + (index + 1), employee_code: "EMP-LEAVE-PAGE-" + (index + 1), leave_type_id: 1, leave_type_name: "Casual Leave",
+    id: index + 1, staff_principal_id: 501, employee_code: "EMP-LEAVE-PAGE-" + (index + 1),
+    staff_name: "Pagination Teacher " + (index + 1), leave_type_id: 1, leave_type_name: "Casual Leave",
     start_date: schoolDateOffset(30 + index).toISOString().slice(0, 10),
     end_date: schoolDateOffset(30 + index).toISOString().slice(0, 10),
     duration_type: "full_day", half_day_session: null, reason: "Pagination request " + (index + 1),
@@ -1337,7 +1337,7 @@ test("staff leave request pagination remains stable and resets when filters redu
   await page.getByRole("option", { name: "Approved" }).click();
   const approvedURL = new URL((await approvedRequest).url());
   expect(approvedURL.searchParams.get("page")).toBe("1");
-  await expect(page.getByText("Pagination request 101")).toBeVisible();
+  await expect(page.getByText("Pagination Teacher 101")).toBeVisible();
   await expect(page.locator(".staff-leave-pagination")).toHaveCount(0);
   expect(requestedPages.some(item => item.page === 1 && item.status === "approved")).toBe(true);
 });
