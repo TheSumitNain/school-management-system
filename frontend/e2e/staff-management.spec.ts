@@ -5061,7 +5061,7 @@ test("staff leave request suppresses duplicate submissions while the create requ
   let attempts = 0;
   let releaseRequest!: () => void;
   const requestGate = new Promise<void>(resolve => { releaseRequest = resolve; });
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"]);
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"], undefined, [{ id: 21, staff_principal_id: 501, employee_code: "EMP-CANCEL-01", staff_name: "Cancel Teacher", leave_type_id: 1, leave_type_name: "Casual Leave", start_date: schoolDateValue(), end_date: schoolDateValue(), duration_type: "full_day", reason: "Cancellation guard test", status: "pending", created_at: "2026-12-01T10:00:00.000Z" }]);
   await page.route("**/api/school/staff-leave/requests", async route => {
     if (route.request().method() !== "POST") { await route.fallback(); return; }
     attempts += 1;
@@ -5082,7 +5082,16 @@ test("staff leave request suppresses duplicate submissions while the create requ
   await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Double Submit Teacher/ }).click();
   await page.getByLabel("Leave type").click();
   await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
-  await chooseDatePickerValue(page, "Leave start date", schoolDateValue());
+  const startDateTrigger = page.getByRole("button", { name: "Leave start date" });
+  await startDateTrigger.click();
+  const startCalendar = page.getByRole("dialog", { name: "Choose leave start date" });
+  const [triggerBounds, calendarBounds, modalBounds] = await Promise.all([startDateTrigger.boundingBox(), startCalendar.boundingBox(), page.getByRole("dialog", { name: "New request on behalf of staff" }).boundingBox()]);
+  expect(triggerBounds).not.toBeNull(); expect(calendarBounds).not.toBeNull(); expect(modalBounds).not.toBeNull();
+  expect(calendarBounds!.left).toBeGreaterThanOrEqual(modalBounds!.left - 1);
+  expect(calendarBounds!.right).toBeLessThanOrEqual(modalBounds!.right + 1);
+  expect(Math.abs(calendarBounds!.top - (triggerBounds!.y + triggerBounds!.height))).toBeLessThan(calendarBounds!.height + 8);
+  await chooseCalendarDate(startCalendar, new Date(schoolDateValue() + "T12:00:00"));
+  await chooseDatePickerValue(page, "Leave end date", schoolDateValue());
   await chooseDatePickerValue(page, "Leave end date", schoolDateValue());
   await page.getByLabel("Reason").fill("Duplicate guard check");
 
@@ -5106,7 +5115,7 @@ test("staff leave decisions suppress duplicate confirmation while the decision i
   let attempts = 0;
   let releaseRequest!: () => void;
   const requestGate = new Promise<void>(resolve => { releaseRequest = resolve; });
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.decide"]);
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.decide"], undefined, [{ id: 21, staff_principal_id: 501, employee_code: "EMP-DECISION-01", staff_name: "Decision Teacher", leave_type_id: 1, leave_type_name: "Casual Leave", start_date: schoolDateValue(), end_date: schoolDateValue(), duration_type: "full_day", reason: "Decision guard test", status: "pending", created_at: "2026-12-01T10:00:00.000Z" }]);
   await page.route("**/api/school/staff-leave/requests/21/approve", async route => {
     attempts += 1;
     await requestGate;
@@ -7569,6 +7578,8 @@ test("staff leave request requires confirmation and protects unsaved form detail
   await expect(confirmation).toContainText("Confirmation Teacher");
   await expect(confirmation).toContainText("Casual Leave");
   await expect(confirmation).toContainText("Pending");
+  await expect(confirmation.locator(".staff-leave-confirm-value")).toHaveCount(3);
+  await expect(confirmation.locator(".staff-leave-confirm-value").first()).toHaveCSS("font-weight", "800");
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(createAttempts).toBe(0);
   await expect(page.getByRole("dialog", { name: "New request on behalf of staff" })).toBeVisible();
