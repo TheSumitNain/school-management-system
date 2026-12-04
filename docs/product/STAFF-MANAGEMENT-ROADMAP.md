@@ -1,3 +1,14 @@
+## 2026-12-04 — Leave Balance recorded for upcoming Phase 2
+
+- Leave Balance is **not part of current Phase 1 completion**. It is now explicitly recorded under Phase 2 in the canonical [Staff Leave & Holidays specification](STAFF-LEAVE-HOLIDAYS-SPECIFICATION.md).
+- Planned employee/leave-type/Academic-Year balance ledger with distinct Total Allotted, Used (approved), Pending and Available values.
+- Planning calculation only: Available = Total Allotted − approved Used; Pending is displayed separately and is not deducted until approval by the proposed default. Final policy must be confirmed before implementation.
+- Phase 2 design must settle entitlement eligibility/configuration, joining/leaving proration, accrual, half-day/weekend/holiday counting, cancellations/reversals, advance/negative balances, carry-forward caps/expiry and immutable year-transition history.
+- Current Leave Applications table will display clearly labelled illustrative sample values only, as a visual reminder. They are not linked to staff, not fetched from an API and must not be treated as real balance or used for decisions.
+- No schema, balance ledger, quota calculation or leave-deduction logic is introduced in this UI reminder batch.
+
+---
+
 ## 2026-11-28 — Qualifications & Experience credential verification implementation (in progress)
 
 - Approved workflow implemented on `work`: separate non-delegable `staff.credentials.verify` permission; V74 automatically grants it to existing and future School Admin system roles; `users.update` alone does not authorize verification.
