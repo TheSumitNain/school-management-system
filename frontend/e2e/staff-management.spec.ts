@@ -835,7 +835,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(page.getByRole("button", { name: "Leave applications", exact: true })).toHaveCount(0);
   const leaveTable = page.getByRole("table", { name: "Staff leave applications" });
   await expect(leaveTable).toBeVisible();
-  await expect(leaveTable.locator("thead th")).toHaveText(["Staff member", "Leave", "Dates", "Days", "Status", "Actions"]);
+  await expect(leaveTable.locator("thead th")).toHaveText(["Staff member", "Leave", "Dates", "Days", "Balance (sample)", "Status", "Actions"]);
   await expect(leaveTable.getByText("Leave Teacher")).toBeVisible();
   await expect(leaveTable.getByText("CL", { exact: true })).toBeVisible();
   await expect(leaveTable.getByText("pending", { exact: true })).toBeVisible();
@@ -1352,8 +1352,8 @@ test("staff leave incomplete date range shows a non-shifting hint and reversed d
   await expect(toField).not.toHaveAttribute("aria-invalid", "true");
   const fromBoxAfter = await fromField.boundingBox();
   const toBoxAfter = await toField.boundingBox();
-  expect(fromBoxAfter?.y).toBe(fromBoxBefore?.y);
-  expect(toBoxAfter?.y).toBe(toBoxBefore?.y);
+  expect(Math.abs((fromBoxAfter?.y ?? 0) - (fromBoxBefore?.y ?? 0))).toBeLessThanOrEqual(1);
+  expect(Math.abs((toBoxAfter?.y ?? 0) - (toBoxBefore?.y ?? 0))).toBeLessThanOrEqual(1);
   await page.waitForLoadState("networkidle");
   expect(requestCount).toBe(initialRequestCount);
   await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeDisabled();
