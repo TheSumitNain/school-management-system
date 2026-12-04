@@ -470,7 +470,11 @@
 
 
 /* Confirmation dialogs call out changing record values without changing the shared dialog shell. */
-.staff-leave-confirm-value{display:inline;color:var(--color-text);font-weight:600;text-decoration:none}\n.staff-leave-pending-warning{display:grid;gap:4px;margin-top:10px;padding:9px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface-subtle);color:var(--color-text);font-size:11px;line-height:1.45}\n.staff-leave-pending-warning strong{font-weight:600}\n.staff-leave-pending-warning span{color:var(--color-text-muted);overflow-wrap:anywhere}\n.staff-leave-pending-warning small{color:var(--color-text-muted);font-size:10px}
+.staff-leave-confirm-value{display:inline;color:var(--color-text);font-weight:600;text-decoration:none}
+.staff-leave-pending-warning{display:grid;gap:4px;margin-top:10px;padding:9px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface-subtle);color:var(--color-text);font-size:11px;line-height:1.45}
+.staff-leave-pending-warning strong{font-weight:600}
+.staff-leave-pending-warning span{color:var(--color-text-muted);overflow-wrap:anywhere}
+.staff-leave-pending-warning small{color:var(--color-text-muted);font-size:10px}
 
 /* Keep request cards inside the available width on narrow and tablet layouts. */
 @media(max-width:850px){
@@ -478,3 +482,12 @@
  .staff-leave-requests-table td,.staff-leave-requests-table td>*{overflow-wrap:anywhere;word-break:normal}
  .staff-leave-table-staff strong{overflow-wrap:anywhere;white-space:normal}
 }
+
+/* Clear, consistent copy for the leave submission confirmation. */
+.staff-leave-submit-summary{display:grid;gap:7px}
+.staff-leave-submit-summary p{margin:0;color:var(--color-text);font-size:12px;line-height:1.55}
+.staff-leave-submit-summary .staff-leave-confirm-value{font-size:inherit;font-weight:600;text-decoration:none}
+.staff-leave-pending-warning{font-size:11px;line-height:1.5}
+.staff-leave-pending-warning strong,.staff-leave-pending-warning span,.staff-leave-pending-warning small{font-size:inherit;line-height:inherit}
+.staff-leave-pending-warning span{font-weight:500}
+.staff-leave-pending-warning small{font-weight:400}
