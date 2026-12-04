@@ -39,6 +39,8 @@ func(h *StaffLeaveHandler) fail(c *gin.Context,e error){
 		c.JSON(http.StatusForbidden,gin.H{"status":"error","message":"You are not authorized to manage staff leave or holidays"})
 	case errors.Is(e,repository.ErrStaffLeaveNotFound):
 		c.JSON(http.StatusNotFound,gin.H{"status":"error","message":"Staff leave record, leave type or employee not found"})
+	case errors.Is(e,repository.ErrStaffLeaveCancellationNotAllowed):
+		c.JSON(http.StatusConflict,gin.H{"status":"error","message":"Past approved leave dates cannot be cancelled. Only today and future dates can be cancelled."})
 	case errors.Is(e,repository.ErrStaffLeaveConflict):
 		c.JSON(http.StatusConflict,gin.H{"status":"error","message":"An overlapping leave request or substitute assignment conflicts with this date, or a school record with these details already exists"})
 	case errors.Is(e,repository.ErrInvalidStaffLeave),errors.Is(e,repository.ErrStaffAttendanceBeforeJoiningDate),errors.Is(e,repository.ErrStaffAttendanceAfterEmploymentEndDate),errors.Is(e,services.ErrInvalidStaffLeave):
