@@ -7376,7 +7376,10 @@ test("staff leave request requires confirmation and protects unsaved form detail
   await chooseDatePickerValue(page, "Leave start date", schoolDateValue());
   await chooseDatePickerValue(page, "Leave end date", schoolDateValue());
   await page.getByLabel("Reason").fill("Confirm before sending");
-  await page.getByRole("button", { name: "Submit request" }).click();
+  const requestForm = page.locator("form.staff-leave-form");
+  await expect(requestForm.getByRole("button", { name: "Submit request", exact: true })).toHaveCount(1);
+  await expect(requestForm.getByRole("button", { name: "Submit for approval", exact: true })).toHaveCount(0);
+  await requestForm.getByRole("button", { name: "Submit request", exact: true }).click();
 
   const confirmation = page.getByRole("dialog", { name: "Submit leave request?" });
   await expect(confirmation).toContainText("Confirmation Teacher");
@@ -7386,7 +7389,6 @@ test("staff leave request requires confirmation and protects unsaved form detail
   expect(createAttempts).toBe(0);
   await expect(page.getByRole("dialog", { name: "New request on behalf of staff" })).toBeVisible();
 
-  const requestForm = page.locator("form.staff-leave-form");
   await requestForm.getByRole("button", { name: "Cancel", exact: true }).click();
   const discard = page.getByRole("dialog", { name: "Discard leave request details?" });
   await expect(discard).toBeVisible();
