@@ -9,7 +9,7 @@ import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
-import { getAllStaffLeaveRequests, SCHOOL_HOLIDAY_CATEGORIES, type SchoolHoliday, type SchoolHolidayCategory, type StaffLeaveRequest, type StaffRecord } from "../api";
+import { getStaffLeaveRequests, SCHOOL_HOLIDAY_CATEGORIES, type SchoolHoliday, type SchoolHolidayCategory, type StaffLeaveRequest, type StaffRecord } from "../api";
 import {
  useCancelStaffLeaveRequestMutation, useCreateStaffLeaveRequestMutation, useDecideStaffLeaveRequestMutation,
  useSaveSchoolHolidayMutation, useSchoolHolidaysQuery,
@@ -103,7 +103,8 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const [requestFormError,setRequestFormError]=useState("");
  const [requestModalOpen,setRequestModalOpen]=useState(false);
  const [requestConfirmOpen,setRequestConfirmOpen]=useState(false);
- const [existingPendingRequests,setExistingPendingRequests]=useState<StaffLeaveRequest[]>([]);
+ const [existingPendingRequest,setExistingPendingRequest]=useState<StaffLeaveRequest|null>(null);
+ const [pendingRequestCount,setPendingRequestCount]=useState(0);
  const [requestCloseConfirmOpen,setRequestCloseConfirmOpen]=useState(false);
  const [holidayConfirmOpen,setHolidayConfirmOpen]=useState(false);
  const [holidayCloseConfirmOpen,setHolidayCloseConfirmOpen]=useState(false);
@@ -212,7 +213,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const advancedFilterCount=Number(filterLeaveTypeID!=="0")+Number(requestAcademicYearID!=="0")+Number(Boolean(fromDate||toDate));
 
  function resetRequestForm(){
-  setRequestStaffID("");setLeaveTypeID("");setStartDate("");setEndDate("");setDuration("full_day");setHalfDaySession("first_half");setReason("");setErrors({});setRequestFormError("");setExistingPendingRequests([]);
+  setRequestStaffID("");setLeaveTypeID("");setStartDate("");setEndDate("");setDuration("full_day");setHalfDaySession("first_half");setReason("");setErrors({});setRequestFormError("");setExistingPendingRequest(null);setPendingRequestCount(0);
  }
  function requestFormDirty(){return Boolean(requestStaffID||leaveTypeID||startDate||endDate||reason.trim()||duration!=="full_day"||halfDaySession!=="first_half");}
  function closeRequestModal(){
@@ -232,13 +233,17 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   if(reason.trim().length>1000)next.reason="Reason must be 1,000 characters or fewer.";
   setErrors(next);setRequestFormError("");if(Object.keys(next).length)return;
   try{
-   const pending=await getAllStaffLeaveRequests({status:"pending",staffPrincipalID:Number(requestStaffID)});
-   const overlapping=pending.filter(item=>item.start_date<=endDate&&item.end_date>=startDate);
-   if(overlapping.length){
+   const staffPrincipalID=Number(requestStaffID);
+   const [pendingSummary,overlappingPending]=await Promise.all([
+    getStaffLeaveRequests({status:"pending",staffPrincipalID,page:1,pageSize:2}),
+    getStaffLeaveRequests({status:"pending",staffPrincipalID,fromDate:startDate,toDate:endDate,page:1,pageSize:1}),
+   ]);
+   if(overlappingPending.pagination.total>0){
     setRequestFormError("This employee already has a pending leave request for overlapping dates. Review or cancel that request before applying for these dates.");
     return;
    }
-   setExistingPendingRequests(pending);
+   setPendingRequestCount(pendingSummary.pagination.total);
+   setExistingPendingRequest(pendingSummary.pagination.total===1?pendingSummary.data[0]??null:null);
    setRequestConfirmOpen(true);
   }catch(e){
    setRequestFormError(errorText(e,"Unable to check this employee's pending leave requests. Please try again."));
@@ -426,8 +431,8 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   <ConfirmDialog open={holidayToReactivate!==null} title="Reactivate school holiday?" description={holidayToReactivate ? <>Restore <strong className="staff-leave-confirm-value">{holidayToReactivate.name}</strong> to the active school calendar?</> : ""} confirmLabel="Reactivate holiday" pending={saveHoliday.isPending} onCancel={()=>setHolidayToReactivate(null)} onConfirm={()=>{if(!canManageHolidays||!holidayToReactivate){setHolidayToReactivate(null);return;}if(writeLocks.current.holiday)return;writeLocks.current.holiday=true;void saveHoliday.mutateAsync({id:holidayToReactivate.id,academic_year_id:holidayToReactivate.academic_year_id,holiday_date:holidayToReactivate.start_date,start_date:holidayToReactivate.start_date,end_date:holidayToReactivate.end_date,name:holidayToReactivate.name,category:holidayToReactivate.category,description:holidayToReactivate.description??null,is_active:true}).then(()=>{notifyToast("success","Holiday reactivated.");if(holidayEditingID===holidayToReactivate.id)setHolidayEditingIsActive(true);setHolidayToReactivate(null);}).catch(e=>notifyToast("error",errorText(e,"Unable to reactivate holiday."))).finally(()=>{writeLocks.current.holiday=false;});}}/>
   <ConfirmDialog open={requestConfirmOpen} title="Submit leave request?" description={<>
    <p>Submit <strong className="staff-leave-confirm-value">{activeStaff.find(item=>String(item.principal_id)===requestStaffID)?.full_name||"the selected staff member"}</strong>'s <strong className="staff-leave-confirm-value">{activeTypes.find(item=>String(item.id)===leaveTypeID)?.name||"leave"}</strong> request for <strong className="staff-leave-confirm-value">{startDate&&formatHolidayDate(startDate)} to {endDate&&formatHolidayDate(endDate)}</strong> ({duration==="half_day"?"Half day":"Full day"})? It will remain Pending until an authorized reviewer decides it.</p>
-   {existingPendingRequests.length===1&&<div className="staff-leave-pending-warning"><strong>One other pending leave request is awaiting approval.</strong><span>{existingPendingRequests[0].leave_type_name||"Leave"} · {leaveDateRangeLabel(existingPendingRequests[0].start_date,existingPendingRequests[0].end_date)} · Pending</span><small>You can still submit this request because the dates do not overlap.</small></div>}
-   {existingPendingRequests.length>1&&<div className="staff-leave-pending-warning"><strong>You already have {existingPendingRequests.length} pending leave requests awaiting approval.</strong><small>You can still submit this request because its dates do not overlap.</small></div>}
+   {pendingRequestCount===1&&existingPendingRequest&&<div className="staff-leave-pending-warning"><strong>One other pending leave request is awaiting approval.</strong><span>{existingPendingRequest.leave_type_name||"Leave"} · {leaveDateRangeLabel(existingPendingRequest.start_date,existingPendingRequest.end_date)} · Pending</span><small>You can still submit this request because the dates do not overlap.</small></div>}
+   {pendingRequestCount>1&&<div className="staff-leave-pending-warning"><strong>You already have {pendingRequestCount} pending leave requests awaiting approval.</strong><small>You can still submit this request because its dates do not overlap.</small></div>}
   </>} confirmLabel="Submit for approval" pending={createRequest.isPending} onCancel={()=>setRequestConfirmOpen(false)} onConfirm={()=>void confirmRequest()}/>
   <ConfirmDialog open={requestCloseConfirmOpen} title="Discard leave request details?" description="The information entered in this form will be lost. No request has been submitted." confirmLabel="Discard details" onCancel={()=>setRequestCloseConfirmOpen(false)} onConfirm={()=>{setRequestCloseConfirmOpen(false);setRequestModalOpen(false);resetRequestForm();}}/>
   <ConfirmDialog open={holidayCloseConfirmOpen} title="Discard holiday details?" description="The holiday details entered in this form will be lost. No changes have been saved." confirmLabel="Discard details" onCancel={()=>setHolidayCloseConfirmOpen(false)} onConfirm={()=>{setHolidayCloseConfirmOpen(false);setHolidayModalOpen(false);resetHolidayForm();}}/>
