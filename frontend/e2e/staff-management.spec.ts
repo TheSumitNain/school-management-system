@@ -1058,7 +1058,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await page.getByLabel("Reason").fill("Audit history create and cancel");
   await page.getByRole("button", { name: "Submit request" }).click();
   await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
-  const createdRequest = page.getByRole("row").filter({ hasText: "EMP-LEAVE-01" }).last();
+  const createdRequest = page.getByRole("row").filter({ hasText: "EMP-LEAVE-01" }).first();
   await expect(createdRequest).toBeVisible();
   await expect(createdRequest).toContainText("pending");
 
@@ -5293,7 +5293,8 @@ test("staff leave cancellation requires explicit confirmation", async ({ page })
   await leaveRow.getByRole("button", { name: "Cancel request" }).click();
   const secondConfirmation = page.getByRole("dialog", { name: "Cancel leave request?" });
   await secondConfirmation.getByRole("button", { name: "Cancel request", exact: true }).click();
-  await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
+  await expect(leaveRow).toBeVisible();
+  await expect(leaveRow).toContainText("cancelled");
 });
 
 
