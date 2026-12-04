@@ -156,3 +156,21 @@
  .staff-leave-filter-toolbar>.staff-leave-search{grid-column:auto}
  .staff-leave-filter-toolbar .staff-leave-advanced-toggle{width:100%}
 }
+
+/* Match the search control's outer box to the shared select/button height.
+   The legacy .search padding + min-height made its rendered height taller. */
+.staff-management-page .staff-leave-filter-toolbar .staff-leave-search .search{
+ display:flex;
+ box-sizing:border-box;
+ height:var(--control-height-md);
+ min-height:var(--control-height-md);
+ padding:0 10px;
+ align-items:center;
+}
+.staff-management-page .staff-leave-filter-toolbar .staff-leave-search .search input{
+ box-sizing:border-box;
+ height:100%;
+ min-height:0;
+ padding:0;
+ line-height:var(--form-control-line-height);
+}
