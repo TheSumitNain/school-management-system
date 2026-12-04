@@ -328,11 +328,11 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
 }
 func(r *StaffLeaveRepository) Cancel(ctx context.Context,actor,school,id int64,reasons ...string)error{
  if r==nil||r.db==nil||actor<=0||school<=0{return ErrInvalidStaffLeave}
+ tx,e:=r.db.Begin(ctx);if e!=nil{return e};defer func(){_=tx.Rollback(ctx)}()
+ if authorizeGuardian(ctx,tx,actor,school,"staff.leave.manage_requests")!=nil{return ErrStaffLeaveAccessDenied}
  if id<=0||len(reasons)>1{return ErrInvalidStaffLeave}
  reason:="";if len(reasons)==1{reason=strings.TrimSpace(reasons[0])}
  if len([]rune(reason))>1000{return ErrInvalidStaffLeave}
- tx,e:=r.db.Begin(ctx);if e!=nil{return e};defer func(){_=tx.Rollback(ctx)}()
- if authorizeGuardian(ctx,tx,actor,school,"staff.leave.manage_requests")!=nil{return ErrStaffLeaveAccessDenied}
 
  // Serialize against every other mutation of this employee's leave timeline.
  var applicant int64
