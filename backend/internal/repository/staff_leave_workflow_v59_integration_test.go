@@ -765,8 +765,9 @@ func TestStaffLeaveRequestPaginationPostgresIntegration(t *testing.T) {
 	if first.Total != 5 || len(first.Items) != 2 {
 		t.Fatalf("first page total=%d rows=%d; want total=5 rows=2", first.Total, len(first.Items))
 	}
-	if first.Items[0].StartDate <= first.Items[1].StartDate {
-		t.Fatalf("leave page ordering is not newest-first: %q then %q", first.Items[0].StartDate, first.Items[1].StartDate)
+	if first.Items[0].CreatedAt.Before(first.Items[1].CreatedAt) ||
+		(first.Items[0].CreatedAt.Equal(first.Items[1].CreatedAt) && first.Items[0].ID <= first.Items[1].ID) {
+		t.Fatalf("leave page ordering is not newest-submission-first: created_at=%s id=%d then created_at=%s id=%d", first.Items[0].CreatedAt, first.Items[0].ID, first.Items[1].CreatedAt, first.Items[1].ID)
 	}
 
 	second, err := f.repo.ListRequestsPage(f.ctx, f.adminPrincipalID, f.schoolID, "pending", f.staffPrincipalID, "", "", "", "", 0, 2, 2)
