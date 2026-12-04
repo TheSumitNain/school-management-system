@@ -210,7 +210,7 @@ export function Select({
           {dropdownFooter ? <div className="app-select-popup-footer">{dropdownFooter}</div> : null}
           </div>
         </div>,
-        rootRef.current?.closest(".app-modal-backdrop") ?? document.body,
+        document.body,
       )}
     </div>
   );
