@@ -41,6 +41,9 @@ function leaveTypeShortName(name:string){
 function leaveDateRangeLabel(start:string,end:string){
  return start===end?formatHolidayDate(start):formatHolidayDate(start)+" – "+formatHolidayDate(end);
 }
+function leaveStatusLabel(status:StaffLeaveRequest["status"]){
+ return status==="partially_cancelled"?"Partially Cancelled":status.charAt(0).toUpperCase()+status.slice(1);
+}
 function holidayDurationDays(start:string,end:string){
  const [sy,sm,sd]=start.slice(0,10).split("-").map(Number);
  const [ey,em,ed]=end.slice(0,10).split("-").map(Number);
@@ -126,6 +129,8 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const [decisionCommentError,setDecisionCommentError]=useState("");
  const [decisionError,setDecisionError]=useState("");
  const [cancelTarget,setCancelTarget]=useState<number|null>(null);
+  const [cancelReason,setCancelReason]=useState("");
+  const [cancelError,setCancelError]=useState("");
  const [detailRequestID,setDetailRequestID]=useState<number|null>(null);
  const writeLocks=useRef({leaveRequest:false,decision:false,cancel:false,holiday:false});
  useEffect(()=>{
@@ -212,7 +217,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const typeOptions=activeTypes.map(item=>({value:String(item.id),label:item.name}));
  const requestTypeOptions=[{value:"0",label:"All leave types"},...(types.data?.data??[]).map(item=>({value:String(item.id),label:item.name}))];
  const requestAcademicYearOptions=[{value:"0",label:"All Academic Years"},...(holidayAcademicYears.data?.data??[]).map(item=>({value:String(item.id),label:item.name+" · "+item.starts_on+" to "+item.ends_on}))];
- const statusOptions=[{value:"",label:"All statuses"},{value:"pending",label:"Pending"},{value:"approved",label:"Approved"},{value:"rejected",label:"Rejected"},{value:"cancelled",label:"Cancelled"}];
+ const statusOptions=[{value:"",label:"All statuses"},{value:"pending",label:"Pending"},{value:"approved",label:"Approved"},{value:"partially_cancelled",label:"Partially Cancelled"},{value:"rejected",label:"Rejected"},{value:"cancelled",label:"Cancelled"}];
  const advancedFilterCount=Number(Boolean(fromDate||toDate));
 
  function resetRequestForm(){
@@ -318,12 +323,15 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  async function confirmCancel(){
   if(cancelTarget===null)return;
   if(!canManageRequests){setCancelTarget(null);return;}
-  if(writeLocks.current.cancel)return;writeLocks.current.cancel=true;
+  const target=requests.data?.data.find(item=>item.id===cancelTarget);
+  const requiresReason=target?.status==="approved";
+  if(requiresReason&&!cancelReason.trim()){setCancelError("A reason is required to cancel approved leave.");return;}
+  if(writeLocks.current.cancel)return;writeLocks.current.cancel=true;setCancelError("");
   try{
-   await cancel.mutateAsync(cancelTarget);
-   notifyToast("success","Leave request cancelled.");
-   setCancelTarget(null);
-  }catch(e){notifyToast("error",errorText(e,"Unable to cancel the leave request."));}
+   await cancel.mutateAsync({requestID:cancelTarget,...(cancelReason.trim()?{reason:cancelReason.trim()}:{})});
+   notifyToast("success",requiresReason?"Approved leave cancellation saved.":"Pending leave request cancelled.");
+   setCancelTarget(null);setCancelReason("");
+  }catch(e){setCancelError(errorText(e,"Unable to cancel the leave request."));}
   finally{writeLocks.current.cancel=false;}
  }
  const activePane=view;
@@ -363,16 +371,16 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
       <tbody>{requests.data.data.map(item=><tr key={item.id}>
        <td data-label="Staff member"><div className="staff-leave-table-staff"><strong>{item.staff_name||"Staff"}</strong><small>{item.employee_code||"—"}</small></div></td>
        <td data-label="Leave type"><span className="staff-leave-type-code" title={item.leave_type_name||"Leave"} aria-label={item.leave_type_name||"Leave"}>{(types.data?.data.find(type=>type.id===item.leave_type_id)?.code||leaveTypeShortName(item.leave_type_name||"Leave"))}</span></td>
-       <td data-label="Dates"><div className="staff-leave-table-dates"><time dateTime={item.start_date}>{leaveDateRangeLabel(item.start_date,item.end_date)}</time></div></td>
-       <td data-label="Duration"><span className="staff-leave-duration">{leaveDurationLabel(item)}</span></td>
+       <td data-label="Dates"><div className="staff-leave-table-dates"><time dateTime={item.start_date}>{leaveDateRangeLabel(item.start_date,item.status==="partially_cancelled"?(item.effective_end_date||item.end_date):item.end_date)}</time></div></td>
+       <td data-label="Duration"><span className="staff-leave-duration">{leaveDurationLabel({...item,end_date:item.status==="partially_cancelled"?(item.effective_end_date||item.end_date):item.end_date})}</span></td>
        <td data-label="Balance (sample)"><div className="staff-leave-balance-sample"><strong>14 days available</strong><small>18 allotted · 4 used · 2 pending</small><span>Demo data</span></div></td>
-       <td data-label="Status"><span className={"staff-leave-status "+item.status}>{item.status}</span></td>
+       <td data-label="Status"><span className={"staff-leave-status "+item.status}>{leaveStatusLabel(item.status)}</span></td>
        <td data-label="Actions"><details className="staff-leave-row-menu">
         <summary aria-label={"Actions for "+(item.staff_name||"staff")+" leave request"} title="Actions"><MoreVertical size={19}/></summary>
         <div className="staff-leave-row-menu-popover" role="group" aria-label="Leave request actions">
          <button type="button" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDetailRequestID(item.id);}}><FileText size={14}/> See more details</button>
          {item.status==="pending"&&canDecide&&<><button type="button" className="is-approve" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><Check size={14}/> Approve</button><button type="button" className="is-reject" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><X size={14}/> Reject</button></>}
-         {item.status==="pending"&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelTarget(item.id);}}><X size={14}/> Cancel request</button>}
+         {(item.status==="pending"||(item.status==="approved"&&item.end_date>=todayDate))&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelReason("");setCancelError("");setCancelTarget(item.id);}}><X size={14}/>{item.status==="pending"?"Cancel request":"Cancel approved leave"}</button>}
         </div>
        </details></td>
       </tr>)}</tbody>
@@ -388,14 +396,16 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
        <div className="staff-leave-detail-person">
         <span className="staff-leave-detail-avatar"><UserRound size={21}/></span>
         <div><strong>{detailRequest.staff_name||"Staff"}</strong><span>{detailRequest.employee_code||"Employee code unavailable"}</span></div>
-        <span className={"staff-leave-status "+detailRequest.status}>{detailRequest.status}</span>
+        <span className={"staff-leave-status "+detailRequest.status}>{leaveStatusLabel(detailRequest.status)}</span>
        </div>
        <section className="staff-leave-detail-section" aria-label="Leave information">
         <h4><CalendarDays size={15}/> Leave information</h4>
         <dl>
          <div><dt>Leave type</dt><dd>{detailRequest.leave_type_name||"Leave"}</dd></div>
          <div><dt>Duration</dt><dd>{leaveDurationLabel(detailRequest)}{detailRequest.duration_type==="half_day"?" · "+(detailRequest.half_day_session==="first_half"?"First half":"Second half"):" · Full day"}</dd></div>
-         <div className="staff-leave-detail-wide"><dt>Leave dates</dt><dd>{leaveDateRangeLabel(detailRequest.start_date,detailRequest.end_date)}</dd></div>
+         <div className="staff-leave-detail-wide"><dt>Original leave dates</dt><dd>{leaveDateRangeLabel(detailRequest.start_date,detailRequest.end_date)}</dd></div>
+         {detailRequest.status==="partially_cancelled"&&<div className="staff-leave-detail-wide"><dt>Remaining approved dates</dt><dd>{leaveDateRangeLabel(detailRequest.start_date,detailRequest.effective_end_date||detailRequest.end_date)}</dd></div>}
+         {detailRequest.cancelled_start_date&&detailRequest.cancelled_end_date&&<div className="staff-leave-detail-wide"><dt>Cancelled dates</dt><dd>{leaveDateRangeLabel(detailRequest.cancelled_start_date,detailRequest.cancelled_end_date)}</dd></div>}
          <div><dt>Submitted on</dt><dd>{detailRequest.created_at?new Date(detailRequest.created_at).toLocaleString("en-IN"):"—"}</dd></div>
         </dl>
        </section>
@@ -410,10 +420,18 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
          <div className="staff-leave-detail-wide"><dt>Decision comment</dt><dd>{detailRequest.decision_comment||"No decision comment"}</dd></div>
         </dl>
        </section>
+       {detailRequest.cancelled_start_date&&<section className="staff-leave-detail-section" aria-label="Cancellation history">
+        <h4><Clock3 size={15}/> Cancellation history</h4>
+        <dl>
+         <div><dt>Cancelled by</dt><dd>{detailRequest.cancelled_by_username||"—"}</dd></div>
+         <div><dt>Cancelled on</dt><dd>{detailRequest.cancelled_at?new Date(detailRequest.cancelled_at).toLocaleString("en-IN"):"—"}</dd></div>
+         <div className="staff-leave-detail-wide"><dt>Cancellation reason</dt><dd>{detailRequest.cancellation_reason||"—"}</dd></div>
+        </dl>
+       </section>}
       </div>
-      {detailRequest.status==="pending"&&(canDecide||canManageRequests)&&<footer>
+      {(detailRequest.status==="pending"||(detailRequest.status==="approved"&&detailRequest.end_date>=todayDate))&&(canDecide||canManageRequests)&&<footer>
        {canDecide&&<><button type="button" className="staff-secondary-button staff-leave-approve" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Approve</button><button type="button" className="staff-secondary-button staff-leave-reject" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Reject</button></>}
-       {canManageRequests&&<button type="button" className="staff-secondary-button" onClick={()=>{setCancelTarget(detailRequest.id);setDetailRequestID(null);}}>Cancel request</button>}
+       {canManageRequests&&(detailRequest.status==="pending"||(detailRequest.status==="approved"&&detailRequest.end_date>=todayDate))&&<button type="button" className="staff-secondary-button" onClick={()=>{setCancelReason("");setCancelError("");setCancelTarget(detailRequest.id);setDetailRequestID(null);}}>{detailRequest.status==="pending"?"Cancel request":"Cancel approved leave"}</button>}
       </footer>}
      </section>
     </div>}
@@ -463,6 +481,6 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   <ConfirmDialog open={requestCloseConfirmOpen} title="Discard leave request details?" description="The information entered in this form will be lost. No request has been submitted." confirmLabel="Discard details" onCancel={()=>setRequestCloseConfirmOpen(false)} onConfirm={()=>{setRequestCloseConfirmOpen(false);setRequestModalOpen(false);resetRequestForm();}}/>
   <ConfirmDialog open={holidayCloseConfirmOpen} title="Discard holiday details?" description="The holiday details entered in this form will be lost. No changes have been saved." confirmLabel="Discard details" onCancel={()=>setHolidayCloseConfirmOpen(false)} onConfirm={()=>{setHolidayCloseConfirmOpen(false);setHolidayModalOpen(false);resetHolidayForm();}}/>
   <ConfirmDialog open={holidayConfirmOpen} title={holidayEditingID?"Confirm holiday changes?":"Confirm new school holiday?"} description={<>{holidayEditingID?"Save changes to":"Add"} <strong className="staff-leave-confirm-value">{holidayName.trim()}</strong> from <strong className="staff-leave-confirm-value">{holidayDate&&formatHolidayDate(holidayDate)} to {holidayEndDate&&formatHolidayDate(holidayEndDate)}</strong> ({holidayDate&&holidayEndDate?holidayDurationDays(holidayDate,holidayEndDate):0} inclusive day(s)) in <strong className="staff-leave-confirm-value">{holidayAcademicYear?.name||"the selected Academic Year"}</strong>?</>} confirmLabel={holidayEditingID?"Confirm changes":"Save holiday"} pending={saveHoliday.isPending} onCancel={()=>setHolidayConfirmOpen(false)} onConfirm={()=>void confirmHoliday()}/>
-  <ConfirmDialog open={cancelTarget!==null} title="Cancel leave request?" description={<>Cancel the pending leave request from <strong className="staff-leave-confirm-value">{requests.data?.data.find(item=>item.id===cancelTarget)?.staff_name||"the selected staff member"}</strong> — <strong className="staff-leave-confirm-value">{requests.data?.data.find(item=>item.id===cancelTarget)?.leave_type_name||"Leave"}</strong> — for <strong className="staff-leave-confirm-value">{(()=>{const item=requests.data?.data.find(row=>row.id===cancelTarget);return item?leaveDateRangeLabel(item.start_date,item.end_date):"the selected dates";})()}</strong>? This action will be recorded in the audit history.</>} confirmLabel="Cancel request" pending={cancel.isPending} onCancel={()=>setCancelTarget(null)} onConfirm={()=>void confirmCancel()}/>
+  <ConfirmDialog open={cancelTarget!==null} title={requests.data?.data.find(item=>item.id===cancelTarget)?.status==="approved"?"Cancel approved leave?":"Cancel leave request?"} description={<>{(()=>{const item=requests.data?.data.find(row=>row.id===cancelTarget);if(!item)return null;const approved=item.status==="approved";const from=approved&&item.start_date<todayDate?todayDate:item.start_date;return <><p>{approved?"Cancel the approved leave from":"Cancel the pending leave request from"} <strong className="staff-leave-confirm-value">{item.staff_name||"the selected staff member"}</strong> — <strong className="staff-leave-confirm-value">{item.leave_type_name||"Leave"}</strong> for <strong className="staff-leave-confirm-value">{leaveDateRangeLabel(from,item.end_date)}</strong>?</p>{approved&&<p>Past approved dates will remain unchanged. Only today and future dates will be cancelled; their attendance projections will be removed atomically.</p>}{approved&&<label className="staff-leave-cancellation-reason"><FieldLabel label="Cancellation reason" required/><textarea value={cancelReason} maxLength={1000} rows={3} onChange={event=>{setCancelReason(event.target.value);setCancelError("");}} placeholder="Explain why this approved leave is being cancelled."/></label>}{!approved&&<p>This action will be recorded in the audit history.</p>}</>;})()}</>} confirmLabel="Confirm cancellation" pending={cancel.isPending} error={cancelError} onCancel={()=>{setCancelTarget(null);setCancelReason("");setCancelError("");}} onConfirm={()=>void confirmCancel()}/>
  </section>;
 }
