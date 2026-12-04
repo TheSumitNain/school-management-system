@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { schoolDateValue } from "../date/schoolDate";
 import "./DatePicker.css";
@@ -14,6 +14,7 @@ type Props = {
   describedBy?: string;
   placeholder?: string;
   displayMode?: "date" | "month";
+  withinModal?: boolean;
 };
 
 type CalendarView = "days" | "months" | "years";
@@ -58,10 +59,54 @@ const monthHasAvailableDate = (month: Date, min?: string, max?: string) => {
 const yearHasAvailableDate = (year: number, min?: string, max?: string) =>
   (!min || year >= Number(min.slice(0, 4))) && (!max || year <= Number(max.slice(0, 4)));
 
-export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = false, invalid = false, describedBy, placeholder = "Choose date", displayMode = "date" }: Props) {
+export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = false, invalid = false, describedBy, placeholder = "Choose date", displayMode = "date", withinModal = false }: Props) {
   const selected = fromISO(value);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !withinModal) return;
+    const root = rootRef.current;
+    const trigger = triggerRef.current;
+    const popover = root?.querySelector<HTMLElement>(".app-date-popover");
+    const modalContent = root?.closest<HTMLElement>(".app-modal-content");
+    if (!trigger || !popover || !modalContent) return;
+
+    const placePopover = () => {
+      const contentBounds = modalContent.getBoundingClientRect();
+      const triggerBounds = trigger.getBoundingClientRect();
+      const width = Math.max(180, Math.min(296, contentBounds.width - 24));
+      popover.style.position = "fixed";
+      popover.style.top = "0px";
+      popover.style.left = "0px";
+      popover.style.width = `${width}px`;
+      popover.style.maxHeight = "none";
+      popover.style.overflowY = "visible";
+
+      const naturalHeight = popover.getBoundingClientRect().height;
+      const maxHeight = Math.max(140, contentBounds.height - 16);
+      const height = Math.min(naturalHeight, maxHeight);
+      const below = contentBounds.bottom - triggerBounds.bottom - 8;
+      const above = triggerBounds.top - contentBounds.top - 8;
+      let top = triggerBounds.bottom + 5;
+      if (below < height && above >= height) top = triggerBounds.top - height - 5;
+      else if (below < height) top = Math.max(contentBounds.top + 8, contentBounds.bottom - height - 8);
+      const left = Math.max(contentBounds.left + 12, Math.min(triggerBounds.left, contentBounds.right - width - 12));
+
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+      popover.style.maxHeight = `${maxHeight}px`;
+      popover.style.overflowY = naturalHeight > maxHeight ? "auto" : "visible";
+    };
+
+    placePopover();
+    modalContent.addEventListener("scroll", placePopover, true);
+    window.addEventListener("resize", placePopover);
+    return () => {
+      modalContent.removeEventListener("scroll", placePopover, true);
+      window.removeEventListener("resize", placePopover);
+    };
+  }, [open, withinModal, view, visibleMonth, year]);
   const dayRefs = useRef(new Map<string, HTMLButtonElement>());
   const yearRefs = useRef(new Map<number, HTMLButtonElement>());
   const monthRefs = useRef(new Map<number, HTMLButtonElement>());
@@ -222,7 +267,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
         <CalendarDays size={16} aria-hidden="true" />
       </button>
       {open && (
-        <div className="app-date-popover" role="dialog" aria-label={`Choose ${ariaLabel.toLowerCase()}`} onClick={event => event.preventDefault()}>
+        <div className={`app-date-popover${withinModal ? " app-date-popover-modal" : ""}`} role="dialog" aria-label={`Choose ${ariaLabel.toLowerCase()}`} onClick={event => event.preventDefault()}>
           <div className="app-date-header">
             {view === "days" && (
               <>
