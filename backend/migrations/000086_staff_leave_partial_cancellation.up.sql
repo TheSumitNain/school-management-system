@@ -112,3 +112,27 @@ BEGIN
     RETURN NEW;
 END;
 $v86_staff_attendance_date$;
+
+
+-- Substitution coverage may be assigned on dates released by a partial cancellation.
+CREATE OR REPLACE FUNCTION public.guard_v71_substitution_against_approved_leave()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path=pg_catalog,public
+AS $v86$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+      FROM public.staff_leave_requests lr
+     WHERE lr.school_id=NEW.school_id
+       AND lr.staff_principal_id=NEW.substitute_teacher_principal_id
+       AND lr.status='approved'
+       AND lr.start_date<=NEW.cover_date
+       AND lr.effective_end_date>=NEW.cover_date
+  ) THEN
+    RAISE EXCEPTION 'substitute has approved leave on the proposed cover date'
+      USING ERRCODE='23505', CONSTRAINT='staff_substitution_leave_overlap';
+  END IF;
+  RETURN NEW;
+END;
+$v86$;
