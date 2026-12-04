@@ -793,7 +793,9 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(page.getByText("School Foundation Day")).toBeVisible();
   await expect(page.getByRole("button", { name: "Leave types", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Leave requests", exact: true }).click();
-  await page.getByLabel("Leave type").click();
+  await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
+  const requestDialog = page.getByRole("dialog", { name: "New request on behalf of staff" });
+  await requestDialog.getByLabel("Leave type").click();
   await expect(page.getByRole("option", { name: "Casual Leave", exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "Sick / Medical Leave", exact: true })).toBeVisible();
   await expect(page.getByRole("option", { name: "Earned Leave", exact: true })).toBeVisible();
@@ -911,7 +913,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await page.getByRole("dialog", { name: "Choose leave end date" }).getByRole("button", { name: todayLabel }).click();
   await page.getByLabel("Reason").fill("Audit history create and cancel");
   await page.getByRole("button", { name: "Review request" }).click();
-  await page.getByRole("button", { name: "Submit for approval", exact: true }).click();
+  await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
   const createdRequest = page.locator("article").filter({ hasText: "Audit history create and cancel" });
   await expect(createdRequest).toBeVisible();
 
@@ -4835,7 +4837,7 @@ test("staff leave request submits a valid half-day application with its selected
   await expect(halfDaySession).toContainText("Second half");
   await page.getByLabel("Reason").fill("Medical appointment");
 
-  await page.getByRole("button", { name: "Review request" }).click(); await page.getByRole("button", { name: "Submit for approval", exact: true }).click();
+  await page.getByRole("button", { name: "Review request" }).click(); await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
   const submittedApplication = page.locator("article").filter({ hasText: "Medical appointment" });
   await expect(submittedApplication).toBeVisible();
   await expect(submittedApplication).toContainText("pending");
@@ -4887,7 +4889,7 @@ test("staff leave request suppresses duplicate submissions while the create requ
 
   const form = page.locator("form.staff-leave-form").first();
   await form.getByRole("button", { name: "Review request" }).click();
-  await page.getByRole("button", { name: "Submit for approval", exact: true }).click();
+  await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
   await expect.poll(() => attempts).toBe(1);
   await form.evaluate(element => (element as HTMLFormElement).requestSubmit());
   expect(attempts).toBe(1);
@@ -5175,7 +5177,7 @@ test("holiday save errors clear when the holiday details are corrected", async (
   const dialog = page.getByRole("dialog", { name: "Add school holiday" });
   await dialog.getByRole("button", { name: "Save holiday" }).click();
   await expect(page.getByText("Select the start date.")).toBeVisible();
-  await expect(page.getByText("Select the end date.")).toBeVisible();
+  await expect(page.getByText("Select an end date.")).toBeVisible();
   await expect(page.getByText("Select a holiday category.")).toBeVisible();
   await expect(page.getByText("Enter a holiday name (at least 2 characters).")).toBeVisible();
   await expect(page.getByLabel("Holiday start date")).toHaveAttribute("aria-invalid", "true");
@@ -5186,7 +5188,7 @@ test("holiday save errors clear when the holiday details are corrected", async (
   await chooseDatePickerValue(page, "Holiday start date", schoolDateOffset(1).toISOString().slice(0, 10));
   await chooseDatePickerValue(page, "Holiday end date", schoolDateOffset(1).toISOString().slice(0, 10));
   await expect(page.getByText("Select the start date.")).toHaveCount(0);
-  await expect(page.getByText("Select the end date.")).toHaveCount(0);
+  await expect(page.getByText("Select an end date.")).toHaveCount(0);
   await page.getByLabel("Holiday category").click();
   await page.getByRole("option", { name: "School Closure / Special Holiday" }).click();
   await expect(page.getByText("Select a holiday category.")).toHaveCount(0);
@@ -6250,15 +6252,19 @@ test("leave request employee selector includes only active staff with explicitly
 
   const workspace = page.locator(".staff-leave-workspace");
   await workspace.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
-  await expect(workspace.getByRole("heading", { name: "New request on behalf of staff" })).toBeVisible();
-  const employeeSelect = workspace.getByRole("button", { name: "Staff member" });
-  await employeeSelect.click();
-  const employeeOptions = page.locator(".app-select-popup").getByRole("listbox", { name: "Staff member" }).getByRole("option");
+  const requestDialog = page.getByRole("dialog", { name: "New request on behalf of staff" });
+  await expect(requestDialog).toBeVisible();
+  const employeeSearch = requestDialog.getByRole("combobox", { name: "Staff member" });
+  await employeeSearch.fill("EMP-LEAVE-OK-01");
+  let employeeOptions = requestDialog.getByRole("listbox", { name: "Staff members" }).getByRole("option");
   await expect(employeeOptions).toHaveCount(1);
   await expect(employeeOptions.first()).toHaveText(/Complete Profile Staff/);
-  await expect(employeeOptions.filter({ hasText: "Incomplete Profile Staff" })).toHaveCount(0);
-  await expect(employeeOptions.filter({ hasText: "Unknown Profile Staff" })).toHaveCount(0);
-  await expect(employeeOptions.filter({ hasText: "Inactive Complete Staff" })).toHaveCount(0);
+  await employeeSearch.fill("Incomplete Profile Staff");
+  await expect(requestDialog.getByText("No matching staff members found.")).toBeVisible();
+  await employeeSearch.fill("Unknown Profile Staff");
+  await expect(requestDialog.getByText("No matching staff members found.")).toBeVisible();
+  await employeeSearch.fill("Inactive Complete Staff");
+  await expect(requestDialog.getByText("No matching staff members found.")).toBeVisible();
 });
 
 test("leave request managers see an empty-state gate when no eligible staff exist", async ({ page }) => {
