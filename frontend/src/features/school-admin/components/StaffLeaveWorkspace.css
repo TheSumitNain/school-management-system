@@ -123,7 +123,7 @@
 /* Compact filter toolbar: keep frequently used filters together without stretching them like form fields. */
 .staff-leave-filter-toolbar{
  display:grid;
- grid-template-columns:minmax(220px,280px) minmax(140px,160px) minmax(150px,175px) auto;
+ grid-template-columns:minmax(220px,280px) minmax(130px,150px) minmax(140px,160px) minmax(150px,175px) auto;
  align-items:end;
  justify-content:start;
  gap:10px;
@@ -173,6 +173,7 @@
 @media(max-width:520px){
  .staff-leave-filter-toolbar{grid-template-columns:minmax(0,1fr);max-width:none}
  .staff-leave-filter-toolbar>.staff-leave-type-filter,
+ .staff-leave-filter-toolbar>.staff-leave-staff-filter,
  .staff-leave-filter-toolbar>.staff-leave-advanced-toggle{grid-column:auto;grid-row:auto}
  .staff-leave-filter-toolbar .staff-leave-advanced-toggle{width:100%}
 }
