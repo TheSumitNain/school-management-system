@@ -534,6 +534,7 @@
 .staff-attendance-monthly-table .staff-attendance-monthly-day-heading{width:27px;min-width:27px;padding:7px 2px;font-size:10px;text-align:center}
 .staff-attendance-monthly-table .staff-attendance-monthly-day-cell{width:27px;min-width:27px;padding:5px 2px}
 .staff-attendance-monthly-table .staff-attendance-monthly-total-heading,.staff-attendance-monthly-table .staff-attendance-monthly-total-cell{width:68px;min-width:68px;padding-inline:3px}
+.staff-attendance-monthly-table .staff-attendance-monthly-total-cell{text-align:center}
 .staff-attendance-monthly-table .staff-attendance-monthly-total-heading{white-space:normal;line-height:1.25}
 .staff-attendance-monthly-table .staff-attendance-monthly-total-heading small{display:block;margin-top:3px;font-size:9px;font-weight:500;line-height:1.25}
 
