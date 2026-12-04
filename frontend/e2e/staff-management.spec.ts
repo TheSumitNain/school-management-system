@@ -802,6 +802,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await page.getByRole("button", { name: "Holidays", exact: true }).click();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
   await expect(page.getByRole("button", { name: "Leave types", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Leave", exact: true }).click();
   await page.getByRole("button", { name: "New request on behalf of staff", exact: true }).click();
   const requestDialog = page.getByRole("dialog", { name: "New request on behalf of staff" });
   await requestDialog.getByLabel("Leave type").click();
