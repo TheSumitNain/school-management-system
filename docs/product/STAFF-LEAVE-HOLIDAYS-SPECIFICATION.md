@@ -195,10 +195,12 @@ Use the existing dedicated permission keys; do not widen access to make navigati
 ### Phase 2 — employee self-service and leave policy
 - Teacher/staff My Leave, own application history and request submission.
 - School-configurable entitlement policy only after product/legal policy review.
-- Leave balance ledger tied to School Academic Year.
-- Mid-year joining/proration policy, carry-forward rules and year-transition processing.
+- **Leave Balance** per employee, leave type and School Academic Year, backed by a transactional balance ledger.
+- Show Total Allotted, Used (approved leave), Pending requests and Available balance as distinct values. Proposed calculation for planning: Available = Total Allotted − approved Used; Pending remains separately visible and is not deducted until approved. Confirm this rule with the final school policy before implementation.
+- Define entitlement configuration and eligibility, mid-year joining/leaving proration, monthly/annual accrual (if applicable), half-day counting, weekends/holidays, cancellation/reversal, negative balance/advance leave, carry-forward caps/expiry and AY transition behaviour before coding.
+- Preserve immutable ledger entries and historical AY snapshots; corrections must be auditable and must not retroactively recalculate prior years when policy or AY dates change.
 - Notifications and approval delegation.
-- Preserve historical ledger snapshots; no retroactive recalculation on AY edits.
+- Do not use the current UI's illustrative sample values as source data or as a substitute for the future ledger/API.
 
 ### Phase 3 — advanced operations
 - Compensatory off and more advanced leave policy workflows.
@@ -209,6 +211,7 @@ Use the existing dedicated permission keys; do not widen access to make navigati
 ## 7. Explicit exclusions
 
 - No leave balances, accrual, carry-forward, encashment or entitlement proration in Phase 1.
+- Phase 1 request-table balance figures, where shown, are clearly labelled illustrative demo data only; they are not employee balances and must not drive approvals, deductions, reports or API behaviour.
 - No payroll, salary deduction, paid/unpaid decision or fee/payment gateway.
 - No paid SMS/OTP or notification provider dependency.
 - No supporting document upload in current Staff Management completion; the user explicitly deferred it until a service is purchased / go-live.
