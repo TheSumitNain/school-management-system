@@ -164,11 +164,13 @@
 }
 @media(max-width:900px){
  .staff-leave-filter-toolbar{
-  grid-template-columns:minmax(220px,1fr) minmax(140px,160px);
+  grid-template-columns:repeat(2,minmax(0,1fr));
   max-width:610px;
  }
- .staff-leave-filter-toolbar>.staff-leave-type-filter{grid-column:1}
- .staff-leave-filter-toolbar>.staff-leave-advanced-toggle{grid-column:2;grid-row:2}
+ .staff-leave-filter-toolbar>.staff-leave-search{grid-column:1/-1}
+ .staff-leave-filter-toolbar>.staff-leave-type-filter{grid-column:2;grid-row:2}
+ .staff-leave-filter-toolbar>.staff-leave-staff-filter{grid-column:1;grid-row:3}
+ .staff-leave-filter-toolbar>.staff-leave-advanced-toggle{grid-column:2;grid-row:3}
 }
 @media(max-width:520px){
  .staff-leave-filter-toolbar{grid-template-columns:minmax(0,1fr);max-width:none}
