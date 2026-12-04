@@ -209,3 +209,14 @@ Actions that represent the same operation must use the same shared component and
 - Leave Applications prioritizes the list: Search and Status remain visible; secondary filters are disclosed through a collapsed-by-default Advanced Filters control.
 - Do not repeat a Staff dropdown when the search field already searches staff name and employee code.
 - Keep the Applications list full-width. Maintain shared control typography, centralized semantic color tokens, responsive wrapping and existing button sizing. Do not solve local layout issues by changing global typography or unrelated page grids.
+
+
+## Global compact filter toolbar contract (2026-12-04)
+
+- A page's primary search, primary status/scope selector, and Advanced Filters disclosure belong in one compact toolbar row on desktop whenever those controls coexist.
+- Search receives the flexible column, not the entire row: use a bounded/flexible grid such as minmax(240px, 1fr) alongside intrinsically sized selectors and action buttons. Never let a search input expand so far that it pushes adjacent primary filters onto another desktop row.
+- Keep control heights, label typography, neutral surfaces, focus states, and button sizing on shared form/control tokens. Do not shrink typography or alter global input tokens to solve a local width problem.
+- Advanced filters remain collapsed by default and reveal secondary filters below the primary toolbar.
+- At tablet/mobile breakpoints, reflow intentionally: search may take a full row, while status and Advanced Filters remain grouped where space permits; on narrow phones they may stack. Do not clip, hide, or compress labels and controls.
+- Apply this standard page by page; a global rule documents the expected pattern but must not force a risky one-shot redesign of unrelated pages.
+- Regression checks verify desktop toolbar alignment and responsive wrapping at tablet and phone widths.
