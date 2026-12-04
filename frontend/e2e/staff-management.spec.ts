@@ -5147,7 +5147,7 @@ test("staff leave cancellation suppresses duplicate confirmation while cancellat
   let attempts = 0;
   let releaseRequest!: () => void;
   const requestGate = new Promise<void>(resolve => { releaseRequest = resolve; });
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"]);
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"], undefined, [{ id: 21, staff_principal_id: 501, employee_code: "EMP-CANCEL-01", staff_name: "Cancel Teacher", leave_type_id: 1, leave_type_name: "Casual Leave", start_date: schoolDateValue(), end_date: schoolDateValue(), duration_type: "full_day", reason: "Cancellation guard test", status: "pending", created_at: "2026-12-01T10:00:00.000Z" }]);
   await page.route("**/api/school/staff-leave/requests/21/cancel", async route => {
     attempts += 1;
     await requestGate;
