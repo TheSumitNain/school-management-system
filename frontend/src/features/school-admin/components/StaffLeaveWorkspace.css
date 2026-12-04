@@ -409,3 +409,18 @@
  .staff-leave-detail-person{flex-wrap:wrap}
  .staff-leave-detail-person .staff-leave-status{margin-left:auto}
 }
+
+
+/* Final polish: clean drawer header and clear decision hierarchy. */
+.staff-leave-detail-header:after{display:none;content:none}
+.staff-leave-detail-close{outline:none;box-shadow:none}
+.staff-leave-detail-close:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-leave-detail-drawer>footer{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:9px;padding:15px 22px;border-top:1px solid var(--color-border);background:var(--color-surface);box-shadow:0 -5px 16px color-mix(in srgb,var(--color-text) 6%,transparent)}
+.staff-leave-detail-drawer>footer button{display:inline-flex;min-width:104px;min-height:38px;align-items:center;justify-content:center;padding:8px 15px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:650 11px var(--font-family);cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
+.staff-leave-detail-drawer>footer button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-leave-detail-drawer>footer .staff-leave-approve{border-color:var(--color-success);background:var(--color-success);color:white}
+.staff-leave-detail-drawer>footer .staff-leave-approve:hover{filter:brightness(.94)}
+.staff-leave-detail-drawer>footer .staff-leave-reject{border-color:color-mix(in srgb,var(--color-danger) 55%,var(--color-border));background:color-mix(in srgb,var(--color-danger) 8%,var(--color-surface));color:var(--color-danger)}
+.staff-leave-detail-drawer>footer .staff-leave-reject:hover{background:color-mix(in srgb,var(--color-danger) 15%,var(--color-surface))}
+.staff-leave-detail-drawer>footer button:not(.staff-leave-approve):not(.staff-leave-reject):hover{border-color:var(--color-focus);background:var(--color-surface-muted)}
+@media(max-width:700px){.staff-leave-detail-drawer>footer{gap:7px;padding:12px 14px}.staff-leave-detail-drawer>footer button{flex:1 1 0;min-width:0;padding:8px 9px}}
