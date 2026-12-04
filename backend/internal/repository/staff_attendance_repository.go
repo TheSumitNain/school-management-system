@@ -663,6 +663,10 @@ func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, 
  ids:=make([]int64,0,len(entries)); seen:=make(map[int64]struct{},len(entries))
  for i:=range entries { e:=&entries[i]; e.Status=strings.TrimSpace(e.Status); if e.StaffPrincipalID<=0||!validStaffAttendanceWriteStatus(e.Status){return 0,ErrInvalidStaffAttendance}; if _,ok:=seen[e.StaffPrincipalID];ok{return 0,ErrInvalidStaffAttendance};seen[e.StaffPrincipalID]=struct{}{};ids=append(ids,e.StaffPrincipalID);if e.Remarks!=nil{v:=strings.TrimSpace(*e.Remarks);if len([]rune(v))>500{return 0,ErrInvalidStaffAttendance};if v==""{e.Remarks=nil}else{e.Remarks=&v}} }
  if date>today{return 0,ErrStaffAttendanceFutureDate}
+ sortedIDs:=append([]int64(nil),ids...)
+ sort.Slice(sortedIDs,func(i,j int)bool{return sortedIDs[i]<sortedIDs[j]})
+ for _,staffID:=range sortedIDs { if err:=lockStaffLeaveTimeline(ctx,tx,schoolID,staffID);err!=nil{return 0,err} }
+ for _,staffID:=range ids { if err:=ensureNoApprovedStaffLeave(ctx,tx,schoolID,staffID,day);err!=nil{return 0,err} }
  if err:=lockActiveStaffProfiles(ctx,tx,schoolID,ids,day);err!=nil{return 0,err}
  payload,err:=json.Marshal(entries);if err!=nil{return 0,fmt.Errorf("encode mixed staff attendance batch: %w",err)}
  var created int
@@ -717,6 +721,15 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
         value := strings.TrimSpace(*remarks)
         if len([]rune(value)) > 500 { return 0, ErrStaffAttendanceRemarkTooLong }
         if value == "" { remarks = nil } else { remarks = &value }
+    }
+
+    sortedIDs := append([]int64(nil), staffIDs...)
+    sort.Slice(sortedIDs, func(i, j int) bool { return sortedIDs[i] < sortedIDs[j] })
+    for _, staffID := range sortedIDs {
+        if err := lockStaffLeaveTimeline(ctx, tx, schoolID, staffID); err != nil { return 0, err }
+    }
+    for _, staffID := range staffIDs {
+        if err := ensureNoApprovedStaffLeave(ctx, tx, schoolID, staffID, day); err != nil { return 0, err }
     }
 
     if err := lockActiveStaffProfiles(ctx, tx, schoolID, staffIDs, day); err != nil {
