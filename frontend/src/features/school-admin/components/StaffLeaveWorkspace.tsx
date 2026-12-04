@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useDebouncedValue } from "../../../shared/hooks/useDebouncedValue";
-import { Check, Plus, Search, Settings2, X } from "lucide-react";
+import { CalendarDays, Check, Clock3, FileText, MoreHorizontal, Plus, Search, Settings2, UserRound, X } from "lucide-react";
 import { StaffRefreshButton } from "./StaffRefreshButton";
 import { ApiError } from "../../../lib/api";
 import { notifyToast } from "../../../shared/notifications";
@@ -290,38 +290,56 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
     {validRequestDateRange&&requests.isSuccess&&requests.data.data.length===0&&<p className="staff-leave-empty">No leave requests match these filters.</p>}
     {validRequestDateRange&&requests.data&&requests.data.data.length>0&&<div className="staff-leave-table-wrap">
      <table className="staff-leave-requests-table" aria-label="Staff leave applications">
-      <thead><tr><th scope="col">Staff member</th><th scope="col">Leave</th><th scope="col">Dates</th><th scope="col">Days</th><th scope="col">Status</th><th scope="col">Details</th><th scope="col">Actions</th></tr></thead>
+      <thead><tr><th scope="col">Staff member</th><th scope="col">Leave</th><th scope="col">Dates</th><th scope="col">Days</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
       <tbody>{requests.data.data.map(item=><tr key={item.id}>
        <td data-label="Staff member"><div className="staff-leave-table-staff"><strong>{item.staff_name||"Staff"}</strong><small>{item.employee_code||"—"}</small></div></td>
        <td data-label="Leave type"><span className="staff-leave-type-code" title={item.leave_type_name||"Leave"} aria-label={item.leave_type_name||"Leave"}>{(types.data?.data.find(type=>type.id===item.leave_type_id)?.code||leaveTypeShortName(item.leave_type_name||"Leave"))}</span></td>
        <td data-label="Dates"><div className="staff-leave-table-dates"><time dateTime={item.start_date}>{leaveDateRangeLabel(item.start_date,item.end_date)}</time></div></td>
        <td data-label="Duration"><span className="staff-leave-duration">{leaveDurationLabel(item)}</span></td>
        <td data-label="Status"><span className={"staff-leave-status "+item.status}>{item.status}</span></td>
-       <td data-label="Complete information"><button type="button" className="staff-leave-details-button" onClick={()=>setDetailRequestID(item.id)} aria-label={"See more details for "+(item.staff_name||"staff")+" leave request"}>See more</button></td>
-       <td data-label="Actions"><div className="staff-leave-actions staff-leave-table-actions">
-        {item.status==="pending"&&canDecide&&<><button type="button" className="staff-secondary-button staff-leave-approve" onClick={()=>{setDecisionTarget({id:item.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><Check size={14}/> Approve</button><button type="button" className="staff-secondary-button staff-leave-reject" onClick={()=>{setDecisionTarget({id:item.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><X size={14}/> Reject</button></>}
-        {item.status==="pending"&&canManageRequests&&<button type="button" className="staff-secondary-button" onClick={()=>setCancelTarget(item.id)}>Cancel</button>}
-        {item.status!=="pending"&&<span className="staff-leave-no-action">—</span>}
-       </div></td>
+       <td data-label="Actions"><details className="staff-leave-row-menu">
+        <summary aria-label={"Actions for "+(item.staff_name||"staff")+" leave request"} title="Actions"><MoreHorizontal size={19}/></summary>
+        <div className="staff-leave-row-menu-popover" role="group" aria-label="Leave request actions">
+         <button type="button" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDetailRequestID(item.id);}}><FileText size={14}/> See more details</button>
+         {item.status==="pending"&&canDecide&&<><button type="button" className="is-approve" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><Check size={14}/> Approve</button><button type="button" className="is-reject" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><X size={14}/> Reject</button></>}
+         {item.status==="pending"&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelTarget(item.id);}}><X size={14}/> Cancel request</button>}
+        </div>
+       </details></td>
       </tr>)}</tbody>
      </table>
     </div>}
     {detailRequest&&<div className="staff-leave-detail-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setDetailRequestID(null);}}>
      <section className="staff-leave-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="staff-leave-detail-title">
-      <header><div><h3 id="staff-leave-detail-title">Leave request details</h3><p>Complete application information and decision history</p></div><button type="button" className="staff-secondary-button" aria-label="Close leave request details" onClick={()=>setDetailRequestID(null)}><X size={16}/></button></header>
+      <header className="staff-leave-detail-header">
+       <div><span className="staff-leave-detail-eyebrow">STAFF LEAVE</span><h3 id="staff-leave-detail-title">Request overview</h3><p>Review application details and approval history</p></div>
+       <button type="button" className="staff-leave-detail-close" aria-label="Close leave request details" onClick={()=>setDetailRequestID(null)}><X size={17}/></button>
+      </header>
       <div className="staff-leave-detail-content">
-       <div className="staff-leave-detail-person"><strong>{detailRequest.staff_name||"Staff"}</strong><span>{detailRequest.employee_code||"Employee code unavailable"}</span></div>
-       <dl>
-        <div><dt>Leave type</dt><dd>{detailRequest.leave_type_name||"Leave"}</dd></div>
-        <div><dt>Dates</dt><dd>{leaveDateRangeLabel(detailRequest.start_date,detailRequest.end_date)}</dd></div>
-        <div><dt>Duration</dt><dd>{leaveDurationLabel(detailRequest)}{detailRequest.duration_type==="half_day"?" · "+(detailRequest.half_day_session==="first_half"?"First half":"Second half"):" · Full day"}</dd></div>
-        <div><dt>Status</dt><dd><span className={"staff-leave-status "+detailRequest.status}>{detailRequest.status}</span></dd></div>
-        <div><dt>Submitted</dt><dd>{detailRequest.created_at?new Date(detailRequest.created_at).toLocaleString("en-IN"):"—"}</dd></div>
-        <div className="staff-leave-detail-wide"><dt>Reason</dt><dd className="staff-leave-detail-reason">{detailRequest.reason||"No reason provided"}</dd></div>
-        <div><dt>Decision by</dt><dd>{detailRequest.decided_by_username||"Awaiting decision"}</dd></div>
-        <div><dt>Decision date</dt><dd>{detailRequest.decided_at?new Date(detailRequest.decided_at).toLocaleString("en-IN"):"—"}</dd></div>
-        <div className="staff-leave-detail-wide"><dt>Decision comment</dt><dd>{detailRequest.decision_comment||"—"}</dd></div>
-       </dl>
+       <div className="staff-leave-detail-person">
+        <span className="staff-leave-detail-avatar"><UserRound size={21}/></span>
+        <div><strong>{detailRequest.staff_name||"Staff"}</strong><span>{detailRequest.employee_code||"Employee code unavailable"}</span></div>
+        <span className={"staff-leave-status "+detailRequest.status}>{detailRequest.status}</span>
+       </div>
+       <section className="staff-leave-detail-section" aria-label="Leave information">
+        <h4><CalendarDays size={15}/> Leave information</h4>
+        <dl>
+         <div><dt>Leave type</dt><dd>{detailRequest.leave_type_name||"Leave"}</dd></div>
+         <div><dt>Duration</dt><dd>{leaveDurationLabel(detailRequest)}{detailRequest.duration_type==="half_day"?" · "+(detailRequest.half_day_session==="first_half"?"First half":"Second half"):" · Full day"}</dd></div>
+         <div className="staff-leave-detail-wide"><dt>Leave dates</dt><dd>{leaveDateRangeLabel(detailRequest.start_date,detailRequest.end_date)}</dd></div>
+         <div><dt>Submitted on</dt><dd>{detailRequest.created_at?new Date(detailRequest.created_at).toLocaleString("en-IN"):"—"}</dd></div>
+        </dl>
+       </section>
+       <section className="staff-leave-detail-section staff-leave-detail-reason-section" aria-label="Reason for leave">
+        <h4><FileText size={15}/> Reason for leave</h4><p className="staff-leave-detail-reason">{detailRequest.reason||"No reason provided"}</p>
+       </section>
+       <section className="staff-leave-detail-section" aria-label="Decision history">
+        <h4><Clock3 size={15}/> Decision history</h4>
+        <dl>
+         <div><dt>Decision by</dt><dd>{detailRequest.decided_by_username||"Awaiting decision"}</dd></div>
+         <div><dt>Decision date</dt><dd>{detailRequest.decided_at?new Date(detailRequest.decided_at).toLocaleString("en-IN"):"—"}</dd></div>
+         <div className="staff-leave-detail-wide"><dt>Decision comment</dt><dd>{detailRequest.decision_comment||"No decision comment"}</dd></div>
+        </dl>
+       </section>
       </div>
       {detailRequest.status==="pending"&&(canDecide||canManageRequests)&&<footer>
        {canDecide&&<><button type="button" className="staff-secondary-button staff-leave-approve" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Approve</button><button type="button" className="staff-secondary-button staff-leave-reject" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Reject</button></>}
