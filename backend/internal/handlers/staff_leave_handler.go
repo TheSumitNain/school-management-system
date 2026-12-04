@@ -18,7 +18,7 @@ type StaffLeaveManagementService interface {
 	ListRequests(context.Context,int64,int64,string,int64,string,string,string)([]repository.StaffLeaveRequest,error)
 	CreateRequest(context.Context,int64,int64,repository.StaffLeaveRequest)(*repository.StaffLeaveRequest,error)
 	Decide(context.Context,int64,int64,int64,bool,*string)error
-	Cancel(context.Context,int64,int64,int64)error
+	Cancel(context.Context,int64,int64,int64,...string)error
 	ListHolidays(context.Context,int64,int64,int64,string,string,bool)([]repository.SchoolHoliday,error)
 	SaveHoliday(context.Context,int64,int64,int64,repository.SchoolHoliday)(*repository.SchoolHoliday,error)
 }
@@ -86,7 +86,7 @@ func(h *StaffLeaveHandler) CreateRequest(c *gin.Context){a,s,ok:=h.actor(c);if !
 func(h *StaffLeaveHandler) decision(c *gin.Context,approve bool){a,s,ok:=h.actor(c);if !ok{return};id,e:=strconv.ParseInt(c.Param("requestID"),10,64);if e!=nil||id<=0{c.JSON(400,gin.H{"status":"error","message":"Invalid leave request ID"});return};var body struct{Comment *string `json:"comment"`};if c.Request.ContentLength!=0&&c.ShouldBindJSON(&body)!=nil{c.JSON(400,gin.H{"status":"error","message":"Invalid decision payload"});return};if e=h.service.Decide(c,a,s,id,approve,body.Comment);e!=nil{h.fail(c,e);return};c.JSON(200,gin.H{"status":"success","message":"Leave request decision saved"})}
 func(h *StaffLeaveHandler) Approve(c *gin.Context){h.decision(c,true)}
 func(h *StaffLeaveHandler) Reject(c *gin.Context){h.decision(c,false)}
-func(h *StaffLeaveHandler) Cancel(c *gin.Context){a,s,ok:=h.actor(c);if !ok{return};id,e:=strconv.ParseInt(c.Param("requestID"),10,64);if e!=nil||id<=0{c.JSON(400,gin.H{"status":"error","message":"Invalid leave request ID"});return};if e=h.service.Cancel(c,a,s,id);e!=nil{h.fail(c,e);return};c.JSON(200,gin.H{"status":"success","message":"Leave request cancelled"})}
+func(h *StaffLeaveHandler) Cancel(c *gin.Context){a,s,ok:=h.actor(c);if !ok{return};id,e:=strconv.ParseInt(c.Param("requestID"),10,64);if e!=nil||id<=0{c.JSON(400,gin.H{"status":"error","message":"Invalid leave request ID"});return};var body struct{Reason string `json:"reason"`};if c.Request.ContentLength!=0&&c.ShouldBindJSON(&body)!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid cancellation payload"});return};if e=h.service.Cancel(c,a,s,id,body.Reason);e!=nil{h.fail(c,e);return};c.JSON(200,gin.H{"status":"success","message":"Leave request cancellation saved"})}
 func(h *StaffLeaveHandler) ListHolidayAcademicYears(c *gin.Context) {
  a, school, ok := h.actor(c); if !ok { return }
  reader, ok := h.service.(interface {
