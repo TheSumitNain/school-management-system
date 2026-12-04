@@ -21,6 +21,13 @@ const formatCalendarDate = (value: string) => {
   return year && month && day ? `${day}-${month}-${year}` : value;
 };
 
+const formatHolidayDate = (value: string) => {
+  const [year, month, day] = value.slice(0, 10).split("-");
+  const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const monthIndex = Number(month) - 1;
+  return year && day && monthNames[monthIndex] ? `${day}-${monthNames[monthIndex]}-${year}` : formatCalendarDate(value);
+};
+
 const holidayCategoryLabels: Record<string, string> = {
   national_public: "National / Public holiday",
   state_regional: "State / Regional holiday",
@@ -640,8 +647,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             {approvedMonthLeave.isSuccess && approvedMonthLeave.data.length > 0 && <ul className="staff-attendance-calendar-context-list">
               {approvedMonthLeave.data.map(item => <li key={item.id}>
                 <div className="staff-attendance-calendar-item-main"><strong>{item.staff_name || "Staff"}</strong><span>{item.leave_type_name || "Leave"}</span></div>
-                <time dateTime={item.start_date}>{formatCalendarDate(item.start_date)}</time>
-                {item.end_date !== item.start_date && <span className="staff-attendance-calendar-context-date-range">→ {formatCalendarDate(item.end_date)}</span>}
+                <time dateTime={item.start_date}>{formatHolidayDate(item.start_date)}{item.end_date !== item.start_date ? ` -- ${formatHolidayDate(item.end_date)}` : ""}</time>
               </li>)}
             </ul>}
           </div>}
@@ -664,8 +670,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
                 return <li key={item.id} className={isUpcoming ? "is-upcoming" : "is-past"}>
                   <div className="staff-attendance-holiday-topline">
                     <div className="staff-attendance-holiday-date">
-                      <time dateTime={item.start_date || item.holiday_date}>{formatCalendarDate(item.start_date || item.holiday_date)}</time>
-                      {(item.end_date || item.holiday_date) !== (item.start_date || item.holiday_date) && <span>{formatCalendarDate(item.end_date)}</span>}
+                      <time dateTime={item.start_date || item.holiday_date}>{formatHolidayDate(item.start_date || item.holiday_date)}{(item.end_date || item.holiday_date) !== (item.start_date || item.holiday_date) ? ` -- ${formatHolidayDate(item.end_date)}` : ""}</time>
                     </div>
                     <span className={isUpcoming ? "staff-attendance-holiday-status is-upcoming" : "staff-attendance-holiday-status is-past"}>{isUpcoming ? "Upcoming" : "Passed"}</span>
                   </div>
