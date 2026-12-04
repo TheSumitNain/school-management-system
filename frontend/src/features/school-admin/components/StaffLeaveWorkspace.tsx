@@ -235,7 +235,6 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   }catch(e){notifyToast("error",errorText(e,"Unable to cancel the leave request."));}
   finally{writeLocks.current.cancel=false;}
  }
- const canShowRequests=canRead;
  const activePane=view;
 
  return <section className="staff-leave-workspace">
