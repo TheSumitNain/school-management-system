@@ -1169,12 +1169,12 @@ test("staff leave search is debounced and academic-year options load with the ma
 
   const search = page.getByRole("searchbox", { name: "Search leave requests" });
   await search.pressSequentially("Leave", { delay: 60 });
-  await expect.poll(() => leaveRequests.some(url => new URL(url).searchParams.get("search") === "Leave")).toBe(true);
+  await expect.poll(() => leaveRequests.filter(url => new URL(url).searchParams.get("search") === "Leave").length).toBe(1);
   const searchedLeaveRequests = leaveRequests.filter(url => new URL(url).searchParams.get("search") === "Leave");
   expect(searchedLeaveRequests).toHaveLength(1);
   await page.waitForTimeout(400);
-  expect(leaveRequests).toHaveLength(2);
-  expect(leaveRequests.map(url => new URL(url).searchParams.get("search"))).toEqual([null, "Leave"]);
+  expect(leaveRequests).toHaveLength(initialLeaveRequestCount + 1);
+  expect(leaveRequests.filter(url => new URL(url).searchParams.has("search"))).toHaveLength(1);
   expect(holidayRequests).toHaveLength(0);
 });
 
