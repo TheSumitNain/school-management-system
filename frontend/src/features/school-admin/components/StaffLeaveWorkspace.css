@@ -496,3 +496,6 @@
 
 /* The staff page has a legacy table min-width rule; keep the responsive leave register exempt. */
 .staff-management-page .staff-leave-requests-table{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+
+/* Give the rejection comment a little more breathing room before its decision buttons. */
+.app-modal-content .staff-leave-modal-form:not(form) ~ .staff-leave-modal-actions{margin-top:18px}
