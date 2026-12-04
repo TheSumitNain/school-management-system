@@ -823,7 +823,7 @@
 .staff-attendance-holiday-summary span{color:var(--color-text-muted);font-size:10px}
 .staff-attendance-holiday-list{gap:6px}
 .staff-attendance-holiday-list>li{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface)}
-.staff-attendance-holiday-list>li.is-upcoming{border-left:3px solid var(--color-success);background:color-mix(in srgb,var(--color-success) 5%,var(--color-surface))}
+.staff-attendance-holiday-list>li.is-upcoming{border-left:1px solid var(--color-border);background:var(--color-surface)}
 .staff-attendance-holiday-list>li.is-past{opacity:.78}
 .staff-attendance-holiday-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .staff-attendance-holiday-date{display:flex;align-items:center;flex-wrap:wrap;gap:5px;color:var(--color-text);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.35}
