@@ -261,7 +261,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
   <div className="staff-leave-heading"><div><h2>Leave & Holidays</h2><p>Manage staff leave applications, approval decisions and the school holiday calendar.</p></div></div>
   <nav className="staff-leave-subtabs" aria-label="Leave and holiday views">{panes.map(item=><button type="button" key={item.id} className={activePane===item.id?"active":""} onClick={()=>setPane(item.id)}><item.icon size={15}/>{item.label}</button>)}</nav>
 
-  {activePane==="requests"&&<div className="staff-leave-grid">
+  {activePane==="requests"&&<div className="staff-leave-grid staff-leave-requests-grid">
    {canManageRequests&&!canReadStaff&&<p className="staff-leave-note" role="status">Creating a leave request on behalf of an employee also requires Staff Directory read access so an authorized employee can be selected. Your leave viewing and decision permissions remain available.</p>}
    {canManageRequests&&canReadStaff&&staffLoading&&<p className="staff-leave-note" role="status">Loading eligible staff members…</p>}
    {canManageRequests&&canReadStaff&&staffError&&<p className="staff-leave-error" role="alert">Unable to load the staff directory for on-behalf submission. <button type="button" onClick={onRetryStaff}>Try again</button></p>}
@@ -318,8 +318,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
     {duration==="half_day"&&<label><FieldLabel label="Half-day session" conditional/><Select value={halfDaySession} onChange={v=>{setHalfDaySession(v);setRequestFormError("");}} ariaLabel="Half-day session" options={[{value:"first_half",label:"First half"},{value:"second_half",label:"Second half"}]}/></label>}
     <label><FieldLabel label="Reason" required/><textarea value={reason} onChange={e=>{setReason(e.target.value);setErrors(current=>({...current,reason:""}));setRequestFormError("");}} maxLength={1000} rows={3} aria-invalid={Boolean(errors.reason)} aria-describedby={errors.reason?"leave-reason-error":undefined}/>{errors.reason&&<small id="leave-reason-error" className="app-field-error" role="alert">{errors.reason}</small>}</label>
     {requestFormError&&<p className="staff-leave-error" role="alert">{requestFormError}</p>}
-    <button className="primary" type="submit" disabled={busy||!activeTypes.length||!activeStaff.length}>{createRequest.isPending?"Submitting…":"Submit for approval"}</button>
-   <div className="app-modal-actions staff-leave-modal-actions"><button type="button" className="staff-secondary-button" onClick={closeRequestModal} disabled={createRequest.isPending}>Cancel</button><button className="primary" type="submit" disabled={busy||!activeTypes.length||!activeStaff.length}>{createRequest.isPending?"Submitting…":"Review request"}</button></div>
+   <div className="app-modal-actions staff-leave-modal-actions"><button type="button" className="staff-secondary-button" onClick={closeRequestModal} disabled={createRequest.isPending}>Cancel</button><button className="primary" type="submit" disabled={busy||!activeTypes.length||!activeStaff.length}>{createRequest.isPending?"Submitting…":"Submit request"}</button></div>
    </form>
   </Modal>
   <Modal open={holidayModalOpen} title={holidayEditingID?"Edit school holiday":"Add school holiday"} description={holidayEditingID?"Update the holiday details for the selected Academic Year.":"Add a one-day holiday or a continuous date range to the selected Academic Year."} onClose={closeHolidayModal} closeDisabled={saveHoliday.isPending}>
