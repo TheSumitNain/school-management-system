@@ -340,7 +340,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       rows.push([
         "Approved leave", leave.staff_name ?? "Staff", leave.employee_code, "",
         "", "", "", "", "", "", "", leave.leave_type_name ?? "Leave",
-        leave.start_date, leave.end_date, "", "", "", "", "",
+        leave.start_date, leave.effective_end_date || leave.end_date, "", "", "", "", "",
       ]);
     }
     if (canReadHolidayContext) for (const holiday of monthHolidays.data?.data ?? []) {
@@ -647,7 +647,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             {approvedMonthLeave.isSuccess && approvedMonthLeave.data.length > 0 && <ul className="staff-attendance-calendar-context-list">
               {approvedMonthLeave.data.map(item => <li key={item.id}>
                 <div className="staff-attendance-calendar-item-main"><strong>{item.staff_name || "Staff"}</strong><span>{item.leave_type_name || "Leave"}</span></div>
-                <time dateTime={item.start_date}>{formatHolidayDate(item.start_date)}{item.end_date !== item.start_date ? ` -- ${formatHolidayDate(item.end_date)}` : ""}</time>
+                <time dateTime={item.start_date}>{formatHolidayDate(item.start_date)}{(item.effective_end_date || item.end_date) !== item.start_date ? ` -- ${formatHolidayDate(item.effective_end_date || item.end_date)}` : ""}</time>
               </li>)}
             </ul>}
           </div>}
