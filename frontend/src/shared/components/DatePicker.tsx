@@ -64,6 +64,36 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
+
+  const dayRefs = useRef(new Map<string, HTMLButtonElement>());
+  const yearRefs = useRef(new Map<number, HTMLButtonElement>());
+  const monthRefs = useRef(new Map<number, HTMLButtonElement>());
+  const shouldFocusActiveDate = useRef(false);
+  const shouldFocusActiveYear = useRef(false);
+  const shouldFocusActiveMonth = useRef(false);
+  const shouldRestoreTriggerFocus = useRef(false);
+  const gridId = useId();
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<CalendarView>("days");
+  const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(selected ?? todayAsDate()));
+  const [activeDate, setActiveDate] = useState(() => toISO(clampToBounds(selected ?? todayAsDate(), min, max)));
+  const year = visibleMonth.getFullYear();
+  const monthLabel = visibleMonth.toLocaleDateString(undefined, { month: "long" });
+  const yearRangeStart = Math.floor(year / 10) * 10;
+  const minYear = min ? Number(min.slice(0, 4)) : 1;
+  const maxYear = max ? Number(max.slice(0, 4)) : 2100;
+  const firstWeekday = (visibleMonth.getDay() + 6) % 7;
+  const visibleDaysInMonth = daysInMonth(year, visibleMonth.getMonth());
+  const today = schoolDateValue();
+  const weeks = useMemo(() => {
+    const days = [
+      ...Array.from({ length: firstWeekday }, () => null as number | null),
+      ...Array.from({ length: visibleDaysInMonth }, (_, index) => index + 1),
+    ];
+    while (days.length % 7 !== 0) days.push(null);
+    return Array.from({ length: days.length / 7 }, (_, index) => days.slice(index * 7, index * 7 + 7));
+  }, [firstWeekday, visibleDaysInMonth]);
+
   useLayoutEffect(() => {
     if (!open || !withinModal) return;
     const root = rootRef.current;
@@ -107,34 +137,6 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
       window.removeEventListener("resize", placePopover);
     };
   }, [open, withinModal, view, visibleMonth, year]);
-  const dayRefs = useRef(new Map<string, HTMLButtonElement>());
-  const yearRefs = useRef(new Map<number, HTMLButtonElement>());
-  const monthRefs = useRef(new Map<number, HTMLButtonElement>());
-  const shouldFocusActiveDate = useRef(false);
-  const shouldFocusActiveYear = useRef(false);
-  const shouldFocusActiveMonth = useRef(false);
-  const shouldRestoreTriggerFocus = useRef(false);
-  const gridId = useId();
-  const [open, setOpen] = useState(false);
-  const [view, setView] = useState<CalendarView>("days");
-  const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(selected ?? todayAsDate()));
-  const [activeDate, setActiveDate] = useState(() => toISO(clampToBounds(selected ?? todayAsDate(), min, max)));
-  const year = visibleMonth.getFullYear();
-  const monthLabel = visibleMonth.toLocaleDateString(undefined, { month: "long" });
-  const yearRangeStart = Math.floor(year / 10) * 10;
-  const minYear = min ? Number(min.slice(0, 4)) : 1;
-  const maxYear = max ? Number(max.slice(0, 4)) : 2100;
-  const firstWeekday = (visibleMonth.getDay() + 6) % 7;
-  const visibleDaysInMonth = daysInMonth(year, visibleMonth.getMonth());
-  const today = schoolDateValue();
-  const weeks = useMemo(() => {
-    const days = [
-      ...Array.from({ length: firstWeekday }, () => null as number | null),
-      ...Array.from({ length: visibleDaysInMonth }, (_, index) => index + 1),
-    ];
-    while (days.length % 7 !== 0) days.push(null);
-    return Array.from({ length: days.length / 7 }, (_, index) => days.slice(index * 7, index * 7 + 7));
-  }, [firstWeekday, visibleDaysInMonth]);
 
   useEffect(() => {
     if (shouldFocusActiveYear.current) {
