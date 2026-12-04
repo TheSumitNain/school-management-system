@@ -792,7 +792,34 @@ test("staff leave workspace reviews applications and displays configured leave t
     elements.map(element => element.getBoundingClientRect().bottom)
   );
   expect(Math.max(...desktopControlBottoms) - Math.min(...desktopControlBottoms)).toBeLessThanOrEqual(2);
+
+  await advancedFilters.click();
+  const advancedFilterRow = page.locator("#staff-leave-advanced-filters");
+  await expect(page.getByLabel("Filter leave requests by Academic Year")).toBeVisible();
+  await expect(page.getByLabel("Leave requests from date")).toBeVisible();
+  await expect(page.getByLabel("Leave requests to date")).toBeVisible();
+  const desktopAdvancedBounds = await advancedFilterRow.locator(":scope > label").evaluateAll(labels =>
+    labels.map(label => {
+      const bounds = label.getBoundingClientRect();
+      return { left: bounds.left, top: bounds.top, width: bounds.width, right: bounds.right };
+    })
+  );
+  expect(desktopAdvancedBounds).toHaveLength(3);
+  expect(Math.max(...desktopAdvancedBounds.map(bounds => bounds.top)) - Math.min(...desktopAdvancedBounds.map(bounds => bounds.top))).toBeLessThanOrEqual(2);
+  expect(desktopAdvancedBounds[0].width).toBeLessThanOrEqual(190);
+  expect(desktopAdvancedBounds[1].width).toBeLessThanOrEqual(150);
+  expect(desktopAdvancedBounds[2].width).toBeLessThanOrEqual(150);
+
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(advancedFilterRow).toBeVisible();
+  const mobileAdvancedBounds = await advancedFilterRow.evaluate(element => ({
+    scrollWidth: element.scrollWidth,
+    clientWidth: element.clientWidth,
+    right: element.getBoundingClientRect().right,
+    childRights: Array.from(element.children).map(child => child.getBoundingClientRect().right),
+  }));
+  expect(mobileAdvancedBounds.scrollWidth).toBeLessThanOrEqual(mobileAdvancedBounds.clientWidth);
+  expect(mobileAdvancedBounds.childRights.every(right => right <= mobileAdvancedBounds.right + 1)).toBe(true);
   await expect(filterToolbar.getByRole("searchbox", { name: "Search leave requests" })).toBeVisible();
   await expect(filterToolbar.getByLabel("Leave request status")).toBeVisible();
   await expect(filterToolbar.getByLabel("Filter leave requests by type")).toBeVisible();
