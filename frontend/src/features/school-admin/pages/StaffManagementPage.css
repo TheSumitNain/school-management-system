@@ -739,3 +739,5 @@
 .staff-academic-profile-heading .staff-navigation-button{margin-top:2px}
 @media(max-width:560px){.staff-academic-profile-heading{align-items:flex-start}.staff-academic-profile-heading .staff-navigation-button{margin-top:0}}
 
+/* Monthly attendance is a wide calendar matrix; do not let the generic mobile table minimum width override its own sizing and horizontal-scroll container. */
+.staff-management-page .staff-attendance-monthly-table{min-width:100%}
