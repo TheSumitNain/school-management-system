@@ -788,10 +788,10 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(page.getByLabel("Filter leave requests by type")).toHaveCount(0);
   await expect(page.getByLabel("Leave request status")).toBeVisible();
   const filterToolbar = page.locator(".staff-leave-filter-toolbar");
-  const desktopToolbarRows = await filterToolbar.locator(":scope > *").evaluateAll(elements =>
-    elements.map(element => element.getBoundingClientRect().top)
+  const desktopControlBottoms = await filterToolbar.locator(".staff-leave-search .search, .staff-leave-status-filter .app-select-trigger, .staff-leave-advanced-toggle").evaluateAll(elements =>
+    elements.map(element => element.getBoundingClientRect().bottom)
   );
-  expect(Math.max(...desktopToolbarRows) - Math.min(...desktopToolbarRows)).toBeLessThanOrEqual(2);
+  expect(Math.max(...desktopControlBottoms) - Math.min(...desktopControlBottoms)).toBeLessThanOrEqual(2);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(filterToolbar.getByRole("searchbox", { name: "Search leave requests" })).toBeVisible();
   await expect(filterToolbar.getByLabel("Leave request status")).toBeVisible();
