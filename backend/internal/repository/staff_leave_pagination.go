@@ -41,8 +41,8 @@ func (r *StaffLeaveRepository) ListRequestsPage(ctx context.Context, actor, scho
 		return result, ErrInvalidStaffLeave
 	}
 
-	const where = ` WHERE q.school_id=$1 AND ($2='' OR q.status=$2) AND ($3=0 OR q.staff_principal_id=$3)
-		AND (NULLIF($4,'') IS NULL OR daterange(q.start_date,q.end_date,'[]') @> NULLIF($4,'')::date)
+	const where = ` WHERE q.school_id=$1 AND ($2='' OR q.status=$2 OR ($2='partially_cancelled' AND q.status='approved' AND q.cancelled_start_date IS NOT NULL)) AND ($3=0 OR q.staff_principal_id=$3)
+		AND (NULLIF($4,'') IS NULL OR daterange(q.start_date,q.effective_end_date,'[]') @> NULLIF($4,'')::date)
 		AND (NULLIF($5,'') IS NULL OR daterange(q.start_date,q.end_date,'[]') && daterange(NULLIF($5,'')::date,NULLIF($6,'')::date,'[]'))
 		AND ($7=0 OR q.leave_type_id=$7)
 		AND ($8='' OR EXISTS (SELECT 1 FROM staff_profiles spx WHERE spx.principal_id=q.staff_principal_id AND spx.school_id=q.school_id AND (strpos(lower(COALESCE(spx.full_name,'')),lower($8))>0 OR strpos(lower(COALESCE(spx.employee_code,'')),lower($8))>0)) OR strpos(lower(COALESCE(q.reason,'')),lower($8))>0 OR EXISTS (SELECT 1 FROM staff_leave_types tx WHERE tx.id=q.leave_type_id AND tx.school_id=q.school_id AND strpos(lower(COALESCE(tx.name,'')),lower($8))>0))`
@@ -50,12 +50,15 @@ func (r *StaffLeaveRepository) ListRequestsPage(ctx context.Context, actor, scho
 		return result, fmt.Errorf("count staff leave requests: %w", err)
 	}
 	rows, err := tx.Query(ctx, `SELECT q.id,q.staff_principal_id,sp.employee_code,sp.full_name,q.leave_type_id,t.name,
-		q.start_date::text,q.end_date::text,q.duration_type,q.half_day_session,q.reason,q.status,
-		q.decision_comment,u.username,q.decided_at,q.created_at
+		q.start_date::text,q.end_date::text,q.duration_type,q.half_day_session,q.reason,
+		CASE WHEN q.status='approved' AND q.cancelled_start_date IS NOT NULL THEN 'partially_cancelled' ELSE q.status END,
+		q.decision_comment,u.username,q.decided_at,q.created_at,q.effective_end_date::text,
+		q.cancelled_start_date::text,q.cancelled_end_date::text,q.cancellation_reason,cu.username,q.cancelled_at
 		FROM staff_leave_requests q
 		JOIN staff_profiles sp ON sp.principal_id=q.staff_principal_id AND sp.school_id=q.school_id
 		JOIN staff_leave_types t ON t.id=q.leave_type_id AND t.school_id=q.school_id
-		LEFT JOIN users u ON u.principal_id=q.decided_by_principal_id AND u.school_id=q.school_id`+where+`
+		LEFT JOIN users u ON u.principal_id=q.decided_by_principal_id AND u.school_id=q.school_id
+		LEFT JOIN users cu ON cu.principal_id=q.cancelled_by_principal_id AND cu.school_id=q.school_id`+where+`
 		ORDER BY q.created_at DESC,q.id DESC LIMIT $9 OFFSET $10`, school, status, staffID, onDate, fromDate, toDate, leaveTypeID, search, pageSize, offset)
 	if err != nil {
 		return result, fmt.Errorf("list staff leave request page: %w", err)
