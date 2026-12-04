@@ -437,7 +437,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     <div className="staff-attendance-heading">
       <div><h2>Staff attendance</h2><p>Daily register and monthly summary. Daily roster includes staff only within their employment dates (joining and final working dates inclusive).</p></div>
       <div className="staff-attendance-view-toggle">
-        <button type="button" aria-label={`Switch to ${view === "daily" ? "monthly summary" : "daily register"}`} onClick={() => setView(current => current === "daily" ? "monthly" : "daily")}>
+        <button type="button" className="staff-secondary-button staff-attendance-view-button" aria-label={`Switch to ${view === "daily" ? "monthly summary" : "daily register"}`} onClick={() => setView(current => current === "daily" ? "monthly" : "daily")}>
           {view === "daily" ? "Monthly summary" : "Daily register"}
         </button>
       </div>
