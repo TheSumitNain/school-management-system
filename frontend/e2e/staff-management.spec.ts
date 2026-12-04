@@ -865,7 +865,8 @@ test("staff leave workspace reviews applications and displays configured leave t
   await detailDrawer.getByRole("button", { name: "Close leave request details" }).click();
   await expect(detailDrawer).toHaveCount(0);
   await expect(page.getByText("Leave Teacher")).toBeVisible();
-  await page.getByRole("button", { name: "Approve" }).click();
+  await leaveTable.getByRole("button", { name: "Actions for Leave Teacher leave request" }).click();
+  await leaveTable.getByRole("group", { name: "Leave request actions" }).getByRole("button", { name: "Approve" }).click();
   const decision = page.getByRole("dialog", { name: "Approve leave request" });
   await expect(decision).toBeVisible();
   await decision.getByRole("button", { name: "Confirm approval" }).click();
