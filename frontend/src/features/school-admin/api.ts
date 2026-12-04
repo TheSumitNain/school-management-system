@@ -760,8 +760,10 @@ export type StaffLeaveType = { id:number; code?:string; name:string; is_paid:boo
 export type StaffLeaveRequest = {
   id:number; staff_principal_id:number; employee_code?:string; staff_name?:string; leave_type_id:number; leave_type_name?:string;
   start_date:string; end_date:string; duration_type:"full_day"|"half_day"; half_day_session?:"first_half"|"second_half";
-  reason:string; status:"pending"|"approved"|"rejected"|"cancelled"; decision_comment?:string|null;
-  decided_by_username?:string|null; decided_at?:string|null; created_at:string;
+  reason:string; status:"pending"|"approved"|"partially_cancelled"|"rejected"|"cancelled"; decision_comment?:string|null;
+  decided_by_username?:string|null; decided_at?:string|null; created_at:string; effective_end_date:string;
+  cancelled_start_date?:string|null; cancelled_end_date?:string|null; cancellation_reason?:string|null;
+  cancelled_by_username?:string|null; cancelled_at?:string|null;
 };
 export type HolidayAcademicYear = {id:number;name:string;starts_on:string;ends_on:string;status:string;is_current:boolean};
 export const SCHOOL_HOLIDAY_CATEGORIES = [
@@ -811,7 +813,7 @@ export function createStaffLeaveRequest(input:{staff_principal_id:number;leave_t
 export function decideStaffLeaveRequest(requestID:number,decision:"approve"|"reject",comment?:string){
  return api<{message:string}>("/school/staff-leave/requests/"+requestID+"/"+decision,{method:"POST",body:JSON.stringify(comment?{comment}:{})});
 }
-export function cancelStaffLeaveRequest(requestID:number){return api<{message:string}>("/school/staff-leave/requests/"+requestID+"/cancel",{method:"POST"});}
+export function cancelStaffLeaveRequest(requestID:number,reason?:string){return api<{message:string}>("/school/staff-leave/requests/"+requestID+"/cancel",{method:"POST",body:JSON.stringify(reason?{reason}:{})});}
 export function getHolidayAcademicYears(signal?:AbortSignal){return api<{data:HolidayAcademicYear[]}>("/school/holidays/academic-years",{signal});}
 export function getSchoolHolidays(academicYearID:number,from:string,to:string,signal?:AbortSignal,includeInactive=false){const params=new URLSearchParams({academic_year_id:String(academicYearID),from,to});if(includeInactive)params.set("include_inactive","true");return api<{data:SchoolHoliday[]}>("/school/holidays?"+params.toString(),{signal});}
 export function saveSchoolHoliday(input:Omit<SchoolHoliday,"id"> & {id?:number}){
