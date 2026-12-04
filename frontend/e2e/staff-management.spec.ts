@@ -7613,8 +7613,8 @@ test("staff leave confirmation shows one existing pending request without expand
   }];
   const existing = [{
     id: 701, staff_principal_id: 591, employee_code: "EMP-LEAVE-PENDING-ONE", staff_name: "Pending One Teacher",
-    leave_type_id: 1, leave_type_name: "Existing Casual Leave", start_date: schoolDateValue(schoolDateOffset(10)),
-    end_date: schoolDateValue(schoolDateOffset(12)), duration_type: "full_day", reason: "Earlier plan",
+    leave_type_id: 1, leave_type_name: "Existing Casual Leave", start_date: schoolDateOffset(10).toISOString().slice(0, 10),
+    end_date: schoolDateOffset(12).toISOString().slice(0, 10), duration_type: "full_day", reason: "Earlier plan",
     status: "pending", created_at: "2026-12-01T00:00:00.000Z",
   }];
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"], undefined, existing);
@@ -7625,7 +7625,7 @@ test("staff leave confirmation shows one existing pending request without expand
   await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Pending One Teacher/ }).click();
   await page.getByLabel("Leave type").click();
   await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
-  const proposedDate = schoolDateValue(schoolDateOffset(2));
+  const proposedDate = schoolDateOffset(2).toISOString().slice(0, 10);
   await chooseDatePickerValue(page, "Leave start date", proposedDate);
   await chooseDatePickerValue(page, "Leave end date", proposedDate);
   await page.getByLabel("Reason").fill("A separate request");
@@ -7634,7 +7634,7 @@ test("staff leave confirmation shows one existing pending request without expand
   const confirmation = page.getByRole("dialog", { name: "Submit leave request?" });
   await expect(confirmation).toContainText("One other pending leave request is awaiting approval.");
   await expect(confirmation).toContainText("Existing Casual Leave");
-  await expect(confirmation).toContainText(schoolDateLabel(schoolDateOffset(10)));
+  await expect(confirmation).toContainText(new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(schoolDateOffset(10)));
   await expect(confirmation).toContainText("You can still submit this request because the dates do not overlap.");
 });
 
@@ -7658,7 +7658,7 @@ test("staff leave confirmation summarizes multiple existing pending requests wit
   await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Pending Multiple Teacher/ }).click();
   await page.getByLabel("Leave type").click();
   await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
-  const proposedDate = schoolDateValue(schoolDateOffset(2));
+  const proposedDate = schoolDateOffset(2).toISOString().slice(0, 10);
   await chooseDatePickerValue(page, "Leave start date", proposedDate);
   await chooseDatePickerValue(page, "Leave end date", proposedDate);
   await page.getByLabel("Reason").fill("A separate request");
@@ -7679,7 +7679,7 @@ test("staff leave request is blocked before confirmation when an existing pendin
   const existing = [{
     id: 720, staff_principal_id: 593, employee_code: "EMP-LEAVE-PENDING-OVERLAP", staff_name: "Pending Overlap Teacher",
     leave_type_id: 1, leave_type_name: "Existing Casual Leave", start_date: schoolDateValue(),
-    end_date: schoolDateValue(schoolDateOffset(2)), duration_type: "full_day", reason: "Earlier plan",
+    end_date: schoolDateOffset(2).toISOString().slice(0, 10), duration_type: "full_day", reason: "Earlier plan",
     status: "pending", created_at: "2026-12-01T00:00:00.000Z",
   }];
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read", "staff.leave.manage_requests"], undefined, existing);
@@ -7690,7 +7690,7 @@ test("staff leave request is blocked before confirmation when an existing pendin
   await page.getByRole("listbox", { name: "Staff members" }).getByRole("option", { name: /Pending Overlap Teacher/ }).click();
   await page.getByLabel("Leave type").click();
   await page.getByRole("option", { name: "Casual Leave", exact: true }).click();
-  const proposedDate = schoolDateValue(schoolDateOffset(1));
+  const proposedDate = schoolDateOffset(1).toISOString().slice(0, 10);
   await chooseDatePickerValue(page, "Leave start date", proposedDate);
   await chooseDatePickerValue(page, "Leave end date", proposedDate);
   await page.getByLabel("Reason").fill("Conflicting request");
