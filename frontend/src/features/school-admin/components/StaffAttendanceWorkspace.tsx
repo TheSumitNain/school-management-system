@@ -42,10 +42,10 @@ function holidayCalendarDetails(start: string, end: string) {
     if (cursor.getUTCDay() === 0) sundays += 1;
   }
   if (totalDays === 1) {
-    return startDate.getUTCDay() === 6 ? "Saturday · Weekend" :
-      startDate.getUTCDay() === 0 ? "Sunday · Weekend" : "Weekday";
+    return startDate.getUTCDay() === 6 ? "Sat · Weekend" :
+      startDate.getUTCDay() === 0 ? "Sun · Weekend" : "Weekday";
   }
-  return `${totalDays} calendar days · ${saturdays} Saturdays · ${sundays} Sundays`;
+  return `${totalDays} calendar days · ${saturdays} Sat · ${sundays} Sun`;
 }
 
 type Props = { permissions: string[] };
@@ -662,16 +662,18 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
                 const dayDetails = holidayCalendarDetails(item.start_date || item.holiday_date, item.end_date || item.holiday_date);
                 const isUpcoming = item.end_date >= today;
                 return <li key={item.id} className={isUpcoming ? "is-upcoming" : "is-past"}>
-                  <div className="staff-attendance-holiday-date">
-                    <time dateTime={item.start_date || item.holiday_date}>{formatCalendarDate(item.start_date || item.holiday_date)}</time>
-                    {(item.end_date || item.holiday_date) !== (item.start_date || item.holiday_date) && <span>to {formatCalendarDate(item.end_date)}</span>}
+                  <div className="staff-attendance-holiday-topline">
+                    <div className="staff-attendance-holiday-date">
+                      <time dateTime={item.start_date || item.holiday_date}>{formatCalendarDate(item.start_date || item.holiday_date)}</time>
+                      {(item.end_date || item.holiday_date) !== (item.start_date || item.holiday_date) && <span>to {formatCalendarDate(item.end_date)}</span>}
+                    </div>
+                    <span className={isUpcoming ? "staff-attendance-holiday-status is-upcoming" : "staff-attendance-holiday-status is-past"}>{isUpcoming ? "Upcoming" : "Passed"}</span>
                   </div>
                   <div className="staff-attendance-holiday-description">
                     <strong>{item.name}</strong>
                     <div className="staff-attendance-holiday-tags">
                       <span className="staff-attendance-holiday-category">{category}</span>
                       <span className="staff-attendance-holiday-daytype">{dayDetails}</span>
-                      <span className={isUpcoming ? "staff-attendance-holiday-status is-upcoming" : "staff-attendance-holiday-status is-past"}>{isUpcoming ? "Upcoming" : "Passed"}</span>
                     </div>
                     {item.description && <p>{item.description}</p>}
                   </div>
