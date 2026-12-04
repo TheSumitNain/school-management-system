@@ -5090,7 +5090,7 @@ test("staff leave request suppresses duplicate submissions while the create requ
   expect(triggerBounds).not.toBeNull(); expect(calendarBounds).not.toBeNull(); expect(modalBounds).not.toBeNull();
   expect(calendarBounds!.left).toBeGreaterThanOrEqual(modalBounds!.left - 1);
   expect(calendarBounds!.right).toBeLessThanOrEqual(modalBounds!.right + 1);
-  expect(Math.abs(calendarBounds!.top - (triggerBounds!.y + triggerBounds!.height))).toBeLessThan(calendarBounds!.height + 8);
+  expect(Math.min(Math.abs(calendarBounds!.y - (triggerBounds!.y + triggerBounds!.height)), Math.abs(calendarBounds!.y + calendarBounds!.height - triggerBounds!.y))).toBeLessThanOrEqual(8);
   await chooseCalendarDate(startCalendar, new Date(schoolDateValue() + "T12:00:00"));
   const endDateTrigger = page.getByRole("button", { name: "Leave end date" });
   await endDateTrigger.click();
@@ -5099,7 +5099,7 @@ test("staff leave request suppresses duplicate submissions while the create requ
   expect(endTriggerBounds).not.toBeNull(); expect(endCalendarBounds).not.toBeNull(); expect(endModalBounds).not.toBeNull();
   expect(endCalendarBounds!.left).toBeGreaterThanOrEqual(endModalBounds!.left - 1);
   expect(endCalendarBounds!.right).toBeLessThanOrEqual(endModalBounds!.right + 1);
-  expect(Math.abs(endCalendarBounds!.top - (endTriggerBounds!.y + endTriggerBounds!.height))).toBeLessThan(endCalendarBounds!.height + 8);
+  expect(Math.min(Math.abs(endCalendarBounds!.y - (endTriggerBounds!.y + endTriggerBounds!.height)), Math.abs(endCalendarBounds!.y + endCalendarBounds!.height - endTriggerBounds!.y))).toBeLessThanOrEqual(8);
   await chooseCalendarDate(endCalendar, new Date(schoolDateValue() + "T12:00:00"));
   await page.getByLabel("Reason").fill("Duplicate guard check");
 
