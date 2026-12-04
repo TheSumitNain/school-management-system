@@ -51,7 +51,9 @@ export function Modal({ open, title, description, onClose, children, closeDisabl
       const items = Array.from(new Set([
         ...focusScope.querySelectorAll<HTMLElement>(focusableSelector),
         // Select popups are portalled to body so they can layer above modal content.
-        ...document.querySelectorAll<HTMLElement>(".app-select-popup " + focusableSelector),
+        ...Array.from(document.querySelectorAll<HTMLElement>(".app-select-popup")).flatMap(popup =>
+          Array.from(popup.querySelectorAll<HTMLElement>(focusableSelector)),
+        ),
       ])).filter(item =>
         item.getClientRects().length > 0 &&
         window.getComputedStyle(item).visibility !== "hidden" &&
