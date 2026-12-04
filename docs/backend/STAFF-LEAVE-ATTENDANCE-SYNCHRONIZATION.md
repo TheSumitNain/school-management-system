@@ -59,8 +59,12 @@ Before approval or direct manual leave entry, validate the entire date range whi
 - Never silently overwrite existing `P`, `A`, `HD`, legacy `late`, or another leave entry.
 - If any date conflicts, reject the entire approval/manual write and preserve the existing attendance. A pending application remains pending when approval fails.
 - Repeated approval or duplicate requests must not create duplicate attendance rows.
-- An Attendance row linked to an approved application is a projection, not an independently editable second source of truth. Any permitted correction must update the canonical leave record and its projection atomically, with the existing historical-correction permission and audit rules enforced.
-- Manual leave entered from Attendance is still a canonical leave record; later correction must keep both representations consistent.
+- An Attendance row linked to an approved application is a projection, not an independently editable second source of truth. While the canonical request remains approved, its linked date projection is immutable from Attendance: individual P/A/HD edits, bulk marking and direct API writes must reject the date, including past dates. Historical-correction permission never overrides approved leave.
+- Approved leave cancellation/revocation is performed only through the Leave workflow. Past approved dates are immutable. Today/future dates may be cancelled with mandatory reason and explicit confirmation. If the request spans past and current/future dates, preserve the past approved portion and cancel only today/future dates.
+- Preserve the original request range and audit history. Store cancellation range separately; display the remaining approved range in the register with a Partially Cancelled state and disclose the cancelled range in details/history. Do not hard-delete or rewrite the original application.
+- Cancellation and removal of only the eligible date-wise attendance projections must commit atomically with audit events. Do not auto-create P/A rows; cancelled dates become unmarked and available for normal attendance marking.
+- Monthly Summary counts one effective status per date: approved leave projection = L; cancelled dates have no synthetic status and remain unmarked until explicitly marked.
+- Manual leave entered from Attendance remains a canonical leave record; any permitted current/future cancellation must use the same Leave cancellation workflow and keep both representations consistent.
 - Retired catalogue items continue to display on historical requests and attendance details.
 
 ## 5. Shared catalogue in both workspaces
@@ -168,6 +172,20 @@ The next backend implementation batch is committed on `work`:
 
 **Not yet complete:** this is a backend implementation checkpoint, not a verified release. Historical `UpdateLeave` and conversion from linked Leave to P/A/HD still need canonical request/projection synchronization. Frontend payload and display wiring, audit-failure rollback integration, full local backend tests, frontend typecheck/build, Playwright and authenticated acceptance are also pending. Do not enforce non-null `leave_request_id` until every write/correction path has been migrated and legacy rows reconciled.
 
+
+
+
+### Product decision update — approved leave immutability and partial cancellation (2026-12-04)
+
+The following product rules supersede any earlier implementation checkpoint below that permits converting a linked approved Leave attendance row to P/A/HD or correcting a past approved leave date:
+
+- A past approved leave date is immutable. Attendance cannot change it to Present, Absent or another status, even when the actor has `staff.attendance.correct_past`.
+- Attendance P/A/HD writes must reject any date covered by an active approved leave request. This applies to individual marking, bulk marking and direct API calls.
+- Approved leave may be cancelled/revoked only for today and future dates, through Leave management, with mandatory reason, explicit confirmation and append-only audit.
+- For a request spanning past and today/future dates, preserve the original request and past approved dates; record the cancelled current/future range separately. Show the effective remaining approved range in the list and the original/cancelled ranges in details/history.
+- Cancellation must atomically remove only the cancelled date projections. It must not create synthetic P/A rows. Cancelled dates become unmarked and eligible for subsequent attendance marking.
+- Monthly Summary counts only the effective date-wise attendance projection; an approved leave date counts as L once, and cancelled dates count only if subsequently marked.
+- This decision requires a coordinated schema/API/repository/service/UI/test change. Do not claim implementation complete until migration backup/restore rehearsal, PostgreSQL integration tests, Go tests/vet, frontend typecheck/build, Playwright and authenticated acceptance pass.
 
 ### Implementation checkpoint — canonical manual Leave and correction synchronization
 
