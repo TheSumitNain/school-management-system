@@ -168,14 +168,11 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const types=useStaffLeaveTypesQuery(view==="requests"&&canRead);
  const holidayAcademicYears=useHolidayAcademicYearsQuery((view==="requests"&&canRead&&showAdvancedFilters)||(view==="holidays"&&(canReadHolidays||canManageHolidays)));
  const requestAcademicYear=holidayAcademicYears.data?.data.find(item=>String(item.id)===requestAcademicYearID)??null;
- const fromDateError = !fromDate && Boolean(toDate)
-  ? "Select both a From date and a To date to filter by date range."
+ const fromDateError = "";
+ const toDateError = fromDate && toDate && fromDate > toDate
+  ? "The To date must be on or after the From date."
   : "";
- const toDateError = fromDate && !toDate
-  ? "Select both a From date and a To date to filter by date range."
-  : fromDate && toDate && fromDate > toDate
-   ? "The To date must be on or after the From date."
-   : "";
+ const incompleteDateRange = Boolean(fromDate) !== Boolean(toDate);
  const validDateRange=(!fromDate&&!toDate)||(Boolean(fromDate&&toDate)&&fromDate<=toDate);
  const requestFromDate=requestAcademicYear?(fromDate>requestAcademicYear.starts_on?fromDate:requestAcademicYear.starts_on):fromDate;
  const requestToDate=requestAcademicYear?(toDate&&toDate<requestAcademicYear.ends_on?toDate:requestAcademicYear.ends_on):toDate;
@@ -310,8 +307,9 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
     {holidayAcademicYears.isError&&<p className="staff-leave-error" role="alert">Unable to load Academic Year filter options. <button type="button" onClick={()=>void holidayAcademicYears.refetch()}>Try again</button></p>}
      {showAdvancedFilters&&<div className="staff-leave-filters" id="staff-leave-advanced-filters">
       <label><FieldLabel label="Academic Year" status="none"/><Select value={requestAcademicYearID} onChange={value=>{setRequestAcademicYearID(value);setRequestPage(1);}} ariaLabel="Filter leave requests by Academic Year" options={requestAcademicYearOptions} disabled={holidayAcademicYears.isPending||holidayAcademicYears.isError}/></label>
-      <label><FieldLabel label="From date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setRequestPage(1);}} ariaLabel="Leave requests from date" placeholder="Any start date" invalid={Boolean(fromDateError)} describedBy={fromDateError?"leave-filter-from-date-error":undefined}/>{fromDateError&&<small id="leave-filter-from-date-error" className="app-field-error" role="alert">{fromDateError}</small>}</label>
+      <label><FieldLabel label="From date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setRequestPage(1);}} ariaLabel="Leave requests from date" placeholder="Any start date"/></label>
       <label><FieldLabel label="To date" status="none"/><DatePicker value={toDate} onChange={value=>{setToDate(value);setRequestPage(1);}} ariaLabel="Leave requests to date" placeholder="Any end date" invalid={Boolean(toDateError)} describedBy={toDateError?"leave-filter-to-date-error":undefined}/>{toDateError&&<small id="leave-filter-to-date-error" className="app-field-error" role="alert">{toDateError}</small>}</label>
+      {incompleteDateRange&&<p className="staff-leave-date-range-hint" role="status">Select both a From date and a To date to filter by date range.</p>}
      </div>}
      {!validRequestDateRange&&validDateRange&&<p className="staff-leave-error" role="alert">The selected date range does not overlap the chosen Academic Year.</p>}
     {(status!=="pending"||filterLeaveTypeID!=="0"||requestAcademicYearID!=="0"||requestSearch.trim()||fromDate||toDate)&&<div className="staff-leave-filter-actions"><button type="button" className="staff-secondary-button" onClick={()=>{setStatus("pending");setFilterLeaveTypeID("0");setRequestAcademicYearID("0");setRequestSearch("");setFromDate("");setToDate("");setRequestPage(1);}}>Clear filters</button></div>}
