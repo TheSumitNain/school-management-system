@@ -587,31 +587,37 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
          <button type="button" className="staff-secondary-button" disabled={monthlyOffset + monthly.data.data.length >= (monthly.data.pagination?.total ?? monthly.data.data.length) || monthly.isFetching} onClick={() => setMonthlyOffset(monthlyOffset + attendancePageSize)}>Next</button>
        </div>}
       {validMonth && (canReadLeaveContext || canReadHolidayContext) && <section className="staff-attendance-calendar-note" aria-label="Monthly leave and holiday context">
-        <strong>Calendar context · not included in attendance totals</strong>
+        <header className="staff-attendance-calendar-heading">
+          <div className="staff-attendance-calendar-heading-icon" aria-hidden="true"><Info size={16}/></div>
+          <div className="staff-attendance-calendar-heading-copy">
+            <strong>Calendar context</strong>
+            <span>Approved leave and school holidays are shown for reference only; they are not included in attendance totals.</span>
+          </div>
+          <span className="staff-attendance-calendar-exclusion">Excluded from totals</span>
+        </header>
         <div className="staff-attendance-calendar-context-grid">
           {canReadLeaveContext && <div className="staff-attendance-calendar-context-group">
-            <h3>Approved leave</h3>
+            <div className="staff-attendance-calendar-group-heading"><h3>Approved leave</h3><span>{approvedMonthLeave.isSuccess ? approvedMonthLeave.data.length : "—"}</span></div>
             {approvedMonthLeave.isPending && <p className="staff-attendance-calendar-context-message" role="status">Loading approved leave…</p>}
-            {approvedMonthLeave.isError && <p className="staff-attendance-calendar-context-message" role="status">Approved leave context could not be loaded. Attendance totals remain unchanged.</p>}
+            {approvedMonthLeave.isError && <p className="staff-attendance-calendar-context-message is-error" role="status">Approved leave context could not be loaded. Attendance totals remain unchanged.</p>}
             {approvedMonthLeave.isSuccess && approvedMonthLeave.data.length === 0 && <p className="staff-attendance-calendar-context-message">No approved leave overlaps this month.</p>}
             {approvedMonthLeave.isSuccess && approvedMonthLeave.data.length > 0 && <ul className="staff-attendance-calendar-context-list">
               {approvedMonthLeave.data.map(item => <li key={item.id}>
-                <span>{item.staff_name || "Staff"}</span>
-                <span>{item.leave_type_name || "Leave"}</span>
+                <div className="staff-attendance-calendar-item-main"><strong>{item.staff_name || "Staff"}</strong><span>{item.leave_type_name || "Leave"}</span></div>
                 <time dateTime={item.start_date}>{item.start_date}</time>
                 {item.end_date !== item.start_date && <span className="staff-attendance-calendar-context-date-range">→ {item.end_date}</span>}
               </li>)}
             </ul>}
           </div>}
           {canReadHolidayContext && <div className="staff-attendance-calendar-context-group">
-            <h3>School holidays</h3>
+            <div className="staff-attendance-calendar-group-heading"><h3>School holidays</h3><span>{monthHolidays.isSuccess ? monthHolidays.data.data.length : "—"}</span></div>
             {monthHolidays.isPending && <p className="staff-attendance-calendar-context-message" role="status">Loading school holidays…</p>}
-            {monthHolidays.isError && <p className="staff-attendance-calendar-context-message" role="status">School holiday context could not be loaded.</p>}
+            {monthHolidays.isError && <p className="staff-attendance-calendar-context-message is-error" role="status">School holiday context could not be loaded.</p>}
             {monthHolidays.isSuccess && monthHolidays.data.data.length === 0 && <p className="staff-attendance-calendar-context-message">No active school holidays in this month.</p>}
             {monthHolidays.isSuccess && monthHolidays.data.data.length > 0 && <ul className="staff-attendance-calendar-context-list">
               {monthHolidays.data.data.map(item => <li key={item.id}>
                 <time dateTime={item.holiday_date}>{item.holiday_date}</time>
-                <span>{item.name}</span>
+                <strong>{item.name}</strong>
               </li>)}
             </ul>}
           </div>}
