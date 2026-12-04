@@ -4176,7 +4176,7 @@ test("holiday-read-only permission opens the calendar without staff directory or
   });
   await signInAndOpenStaff(page, [], undefined, ["staff.holidays.read"]);
   await expect(page.getByRole("heading", { name: "Staff Management" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Holiday calendar", exact: true })).toBeVisible();
   await expect(page.getByText(/School holiday calendar/)).toBeVisible();
   await expect(page.getByText("School Foundation Day")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Add school holiday" })).toHaveCount(0);
@@ -6470,7 +6470,7 @@ test("leave request managers without staff-directory access get a clear employee
 
   const workspace = page.locator(".staff-leave-workspace");
   await expect(workspace.getByRole("heading", { name: "Leave applications" })).toBeVisible();
-  await expect(workspace.getByRole("heading", { name: "Applications" })).toBeVisible();
+  await expect(workspace.getByRole("heading", { name: "Applications", exact: true })).toBeVisible();
   await expect(workspace.getByRole("status").filter({ hasText: "Creating a leave request on behalf of an employee also requires Staff Directory read access" })).toBeVisible();
   await expect(workspace.getByRole("heading", { name: "New request on behalf of staff" })).toHaveCount(0);
   expect(staffListRequests).toEqual([]);
@@ -7677,7 +7677,7 @@ test("staff leave confirmation summarizes multiple existing pending requests wit
   await page.locator("form.staff-leave-form").getByRole("button", { name: "Submit request", exact: true }).click();
 
   const confirmation = page.getByRole("dialog", { name: "Submit leave request?" });
-  await expect(confirmation).toContainText("You already have 3 pending leave requests awaiting approval.");
+  await expect(confirmation).toContainText("You already have 3 requests waiting for approval.");
   await expect(confirmation).not.toContainText("Private Existing Type");
   await expect(confirmation).toContainText("You can still submit this request because the dates are different.");
 });
