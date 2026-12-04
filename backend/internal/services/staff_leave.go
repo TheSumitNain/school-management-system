@@ -25,7 +25,7 @@ type staffLeaveRepository interface {
 	ListRequests(context.Context, int64, int64, string, int64, string, string, string) ([]repository.StaffLeaveRequest, error)
 	CreateRequest(context.Context, int64, int64, repository.StaffLeaveRequest) (*repository.StaffLeaveRequest, error)
 	Decide(context.Context, int64, int64, int64, bool, *string) error
-	Cancel(context.Context, int64, int64, int64) error
+	Cancel(context.Context, int64, int64, int64, ...string) error
 	ListHolidays(context.Context, int64, int64, int64, string, string, bool) ([]repository.SchoolHoliday, error)
 	SaveHoliday(context.Context, int64, int64, int64, repository.SchoolHoliday) (*repository.SchoolHoliday, error)
 }
@@ -69,7 +69,7 @@ func (s *StaffLeaveService) ListRequests(ctx context.Context, actor, school int6
 	}
 	status = strings.TrimSpace(status)
 	switch status {
-	case "", "pending", "approved", "rejected", "cancelled":
+	case "", "pending", "approved", "partially_cancelled", "rejected", "cancelled":
 	default:
 		return nil, ErrInvalidStaffLeave
 	}
@@ -146,11 +146,18 @@ func (s *StaffLeaveService) Decide(ctx context.Context, actor, school, requestID
 	return s.repo.Decide(ctx, actor, school, requestID, approve, comment)
 }
 
-func (s *StaffLeaveService) Cancel(ctx context.Context, actor, school, requestID int64) error {
-	if s == nil || s.repo == nil || actor <= 0 || school <= 0 || requestID <= 0 {
+func (s *StaffLeaveService) Cancel(ctx context.Context, actor, school, requestID int64, reasons ...string) error {
+	if s == nil || s.repo == nil || actor <= 0 || school <= 0 || requestID <= 0 || len(reasons) > 1 {
 		return ErrInvalidStaffLeave
 	}
-	return s.repo.Cancel(ctx, actor, school, requestID)
+	reason := ""
+	if len(reasons) == 1 {
+		reason = strings.TrimSpace(reasons[0])
+	}
+	if len([]rune(reason)) > 1000 {
+		return ErrInvalidStaffLeave
+	}
+	return s.repo.Cancel(ctx, actor, school, requestID, reason)
 }
 
 func (s *StaffLeaveService) ListHolidays(ctx context.Context, actor, school, academicYearID int64, from, to string, includeInactive bool) ([]repository.SchoolHoliday, error) {
