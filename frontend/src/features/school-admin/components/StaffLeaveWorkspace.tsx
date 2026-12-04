@@ -25,6 +25,13 @@ function formatHolidayDate(value:string){
  const [year,month,day]=value.slice(0,10).split("-").map(Number);
  return new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric"}).format(new Date(year,month-1,day));
 }
+function leaveDurationLabel(item:{start_date:string;end_date:string;duration_type:"full_day"|"half_day"}){
+ if(item.duration_type==="half_day")return "0.5 day";
+ const [sy,sm,sd]=item.start_date.slice(0,10).split("-").map(Number);
+ const [ey,em,ed]=item.end_date.slice(0,10).split("-").map(Number);
+ const days=Math.round((Date.UTC(ey,em-1,ed)-Date.UTC(sy,sm-1,sd))/86400000)+1;
+ return days+" "+(days===1?"day":"days");
+}
 function holidayDurationDays(start:string,end:string){
  const [sy,sm,sd]=start.slice(0,10).split("-").map(Number);
  const [ey,em,ed]=end.slice(0,10).split("-").map(Number);
@@ -265,15 +272,25 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
     {validRequestDateRange&&requests.isPending&&<p role="status">Loading leave requests…</p>}
     {validRequestDateRange&&requests.isError&&<p className="staff-leave-error" role="alert">Unable to load leave requests. <button type="button" onClick={()=>void requests.refetch()}>Try again</button></p>}
     {validRequestDateRange&&requests.isSuccess&&requests.data.data.length===0&&<p className="staff-leave-empty">No leave requests match these filters.</p>}
-    {validRequestDateRange&&requests.data?.data.map(item=><article className="staff-leave-request" key={item.id}>
-     <div className="staff-leave-request-top"><div><strong>{item.staff_name||"Staff"} <small>{item.employee_code}</small></strong><span>{item.leave_type_name||"Leave"} · {item.duration_type==="half_day"?"Half day":"Full day"}</span></div><span className={"staff-leave-status "+item.status}>{item.status}</span></div>
-     <p className="staff-leave-dates">{item.start_date}{item.end_date!==item.start_date?" → "+item.end_date:""}{item.half_day_session?" · "+(item.half_day_session==="first_half"?"First half":"Second half"):""}</p>
-     <p>{item.reason}</p>{item.decided_by_username&&<small>Decision by: {item.decided_by_username}</small>}{item.decided_at&&<small>Decision date: {new Date(item.decided_at).toLocaleString("en-IN")}</small>}{item.decision_comment&&<small>Decision comment: {item.decision_comment}</small>}
-     {item.status==="pending"&&<div className="staff-leave-actions">
-      {canDecide&&<><button type="button" className="staff-secondary-button staff-leave-approve" onClick={()=>{setDecisionTarget({id:item.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><Check size={14}/> Approve</button><button type="button" className="staff-secondary-button staff-leave-reject" onClick={()=>{setDecisionTarget({id:item.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><X size={14}/> Reject</button></>}
-      {canManageRequests&&<button type="button" className="staff-secondary-button" onClick={()=>setCancelTarget(item.id)}>Cancel request</button>}
-     </div>}
-    </article>)}
+    {validRequestDateRange&&requests.data&&requests.data.data.length>0&&<div className="staff-leave-table-wrap">
+     <table className="staff-leave-requests-table" aria-label="Staff leave applications">
+      <thead><tr><th scope="col">Staff member</th><th scope="col">Leave type</th><th scope="col">Dates</th><th scope="col">Duration</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col">Decision details</th><th scope="col">Actions</th></tr></thead>
+      <tbody>{requests.data.data.map(item=><tr key={item.id}>
+       <td><div className="staff-leave-table-staff"><strong>{item.staff_name||"Staff"}</strong><small>{item.employee_code||"—"}</small></div></td>
+       <td><div className="staff-leave-table-type"><strong>{item.leave_type_name||"Leave"}</strong><small>{item.duration_type==="half_day"?(item.half_day_session==="first_half"?"First half":"Second half"):"Full day"}</small></div></td>
+       <td><div className="staff-leave-table-dates"><time dateTime={item.start_date}>{formatHolidayDate(item.start_date)}</time>{item.end_date!==item.start_date&&<><span aria-hidden="true">–</span><time dateTime={item.end_date}>{formatHolidayDate(item.end_date)}</time></>}</div></td>
+       <td><span className="staff-leave-duration">{leaveDurationLabel(item)}</span></td>
+       <td><p className="staff-leave-table-reason" title={item.reason}>{item.reason}</p></td>
+       <td><span className={"staff-leave-status "+item.status}>{item.status}</span></td>
+       <td><div className="staff-leave-decision-details">{item.decided_by_username&&<small>Decision by: {item.decided_by_username}</small>}{item.decided_at&&<small>Decision date: {new Date(item.decided_at).toLocaleString("en-IN")}</small>}{item.decision_comment&&<small>Decision comment: {item.decision_comment}</small>}{!item.decided_by_username&&!item.decided_at&&!item.decision_comment&&<small className="muted">Awaiting decision</small>}</div></td>
+       <td><div className="staff-leave-actions staff-leave-table-actions">
+        {item.status==="pending"&&canDecide&&<><button type="button" className="staff-secondary-button staff-leave-approve" aria-label={"Approve leave request for "+(item.staff_name||"staff")} onClick={()=>{setDecisionTarget({id:item.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><Check size={14}/> Approve</button><button type="button" className="staff-secondary-button staff-leave-reject" aria-label={"Reject leave request for "+(item.staff_name||"staff")} onClick={()=>{setDecisionTarget({id:item.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><X size={14}/> Reject</button></>}
+        {item.status==="pending"&&canManageRequests&&<button type="button" className="staff-secondary-button" onClick={()=>setCancelTarget(item.id)}>Cancel</button>}
+        {item.status!=="pending"&&<span className="staff-leave-no-action">—</span>}
+       </div></td>
+      </tr>)}</tbody>
+     </table>
+    </div>}
     {validRequestDateRange&&requests.data?.pagination&&requests.data.pagination.total>0&&<div className="staff-leave-filter-actions" aria-label="Leave request pagination"><span>Showing {(requestPage-1)*requestPageSize+1}–{Math.min(requestPage*requestPageSize,requests.data.pagination.total)} of {requests.data.pagination.total}</span><button type="button" className="staff-secondary-button" onClick={()=>setRequestPage(page=>Math.max(1,page-1))} disabled={requestPage===1||requests.isFetching}>Previous</button><button type="button" className="staff-secondary-button" onClick={()=>setRequestPage(page=>page+1)} disabled={requestPage*requestPageSize>=requests.data.pagination.total||requests.isFetching}>Next</button></div>}
    </div>
   </div>}
