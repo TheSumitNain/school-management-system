@@ -49,7 +49,7 @@ func (s *staffLeaveRepositoryStub) CreateRequest(_ context.Context, _, _ int64, 
 func (s *staffLeaveRepositoryStub) Decide(context.Context, int64, int64, int64, bool, *string) error {
 	return nil
 }
-func (s *staffLeaveRepositoryStub) Cancel(context.Context, int64, int64, int64) error {
+func (s *staffLeaveRepositoryStub) Cancel(context.Context, int64, int64, int64, ...string) error {
 	return nil
 }
 func (s *staffLeaveRepositoryStub) ListHolidays(_ context.Context, _, _, academicYearID int64, from, to string, includeInactive bool) ([]repository.SchoolHoliday, error) {
