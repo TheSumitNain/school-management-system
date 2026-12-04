@@ -63,6 +63,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
  const [requestConfirmOpen,setRequestConfirmOpen]=useState(false);
  const [requestCloseConfirmOpen,setRequestCloseConfirmOpen]=useState(false);
  const [holidayConfirmOpen,setHolidayConfirmOpen]=useState(false);
+ const [holidayCloseConfirmOpen,setHolidayCloseConfirmOpen]=useState(false);
  const [typeFormError,setTypeFormError]=useState("");
  const [holidayFormError,setHolidayFormError]=useState("");
  const [typeName,setTypeName]=useState("");
@@ -189,6 +190,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
  }
  function closeHolidayModal(){
   if(saveHoliday.isPending)return;
+  if(holidayDate||holidayEndDate||holidayName.trim()||holidayCategory||holidayDescription.trim()){setHolidayCloseConfirmOpen(true);return;}
   setHolidayModalOpen(false);resetHolidayForm();
  }
  async function submitHoliday(event:FormEvent<HTMLFormElement>){
@@ -306,6 +308,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
   <ConfirmDialog open={holidayToReactivate!==null} title="Reactivate school holiday?" description={holidayToReactivate ? "Restore " + holidayToReactivate.name + " to the active school calendar?" : ""} confirmLabel="Reactivate holiday" pending={saveHoliday.isPending} onCancel={()=>setHolidayToReactivate(null)} onConfirm={()=>{if(!canManageHolidays||!holidayToReactivate){setHolidayToReactivate(null);return;}if(writeLocks.current.holiday)return;writeLocks.current.holiday=true;void saveHoliday.mutateAsync({id:holidayToReactivate.id,academic_year_id:holidayToReactivate.academic_year_id,holiday_date:holidayToReactivate.start_date,start_date:holidayToReactivate.start_date,end_date:holidayToReactivate.end_date,name:holidayToReactivate.name,category:holidayToReactivate.category,description:holidayToReactivate.description??null,is_active:true}).then(()=>{notifyToast("success","Holiday reactivated.");if(holidayEditingID===holidayToReactivate.id)setHolidayEditingIsActive(true);setHolidayToReactivate(null);}).catch(e=>notifyToast("error",errorText(e,"Unable to reactivate holiday."))).finally(()=>{writeLocks.current.holiday=false;});}}/>
   <ConfirmDialog open={requestConfirmOpen} title="Submit leave request?" description={`Submit ${activeStaff.find(item=>String(item.principal_id)===requestStaffID)?.full_name||"the selected staff member"}'s ${activeTypes.find(item=>String(item.id)===leaveTypeID)?.name||"leave"} request for ${startDate} to ${endDate} (${duration==="half_day"?"Half day":"Full day"})? It will remain Pending until an authorized reviewer decides it.`} confirmLabel="Submit for approval" pending={createRequest.isPending} onCancel={()=>setRequestConfirmOpen(false)} onConfirm={()=>void confirmRequest()}/>
   <ConfirmDialog open={requestCloseConfirmOpen} title="Discard leave request details?" description="The information entered in this form will be lost. No request has been submitted." confirmLabel="Discard details" onCancel={()=>setRequestCloseConfirmOpen(false)} onConfirm={()=>{setRequestCloseConfirmOpen(false);setRequestModalOpen(false);resetRequestForm();}}/>
+  <ConfirmDialog open={holidayCloseConfirmOpen} title="Discard holiday details?" description="The holiday details entered in this form will be lost. No changes have been saved." confirmLabel="Discard details" onCancel={()=>setHolidayCloseConfirmOpen(false)} onConfirm={()=>{setHolidayCloseConfirmOpen(false);setHolidayModalOpen(false);resetHolidayForm();}}/>
   <ConfirmDialog open={holidayConfirmOpen} title={holidayEditingID?"Confirm holiday changes?":"Confirm new school holiday?"} description={`${holidayEditingID?"Save changes to":"Add"} ${holidayName.trim()} from ${holidayDate} to ${holidayEndDate} (${holidayDate&&holidayEndDate?holidayDurationDays(holidayDate,holidayEndDate):0} inclusive day(s)) in ${holidayAcademicYear?.name||"the selected Academic Year"}?`} confirmLabel={holidayEditingID?"Confirm changes":"Save holiday"} pending={saveHoliday.isPending} onCancel={()=>setHolidayConfirmOpen(false)} onConfirm={()=>void confirmHoliday()}/>
   <ConfirmDialog open={cancelTarget!==null} title="Cancel leave request?" description="Only a pending request can be cancelled. This action will be recorded in the audit history." confirmLabel="Cancel request" pending={cancel.isPending} onCancel={()=>setCancelTarget(null)} onConfirm={()=>void confirmCancel()}/>
  </section>;
