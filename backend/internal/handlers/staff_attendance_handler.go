@@ -214,6 +214,8 @@ func writeStaffAttendanceError(c *gin.Context, err error) {
         c.JSON(http.StatusConflict, gin.H{"status":"error","message":"Attendance is already marked for this employee and date"})
     case errors.Is(err, repository.ErrStaffAttendanceLinkedLeaveRange):
         c.JSON(http.StatusConflict, gin.H{"status":"error","message":"This date belongs to a multi-day leave request. Correct or cancel the full request from Leave management."})
+    case errors.Is(err, repository.ErrStaffAttendanceApprovedLeaveConflict):
+        c.JSON(http.StatusConflict, gin.H{"status":"error","message":"Approved leave covers this date. Attendance cannot be marked or corrected; manage eligible leave cancellation from Leave management first."})
     case errors.Is(err, repository.ErrStaffAttendanceFutureDate):
         c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Attendance date cannot be later than the school's current date"})
     case errors.Is(err, repository.ErrStaffAttendanceBeforeJoiningDate):
