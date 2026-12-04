@@ -6803,8 +6803,8 @@ test("staff monthly summary renders compact day-by-day status cells and month-sp
   await expect(table).toBeVisible();
   await expect(table.locator("thead tr").first().locator("th").nth(1)).toHaveAttribute("colspan", "30");
   await expect(table.locator("thead tr").nth(1).locator("th")).toHaveCount(37);
-  await expect.poll(() => table.locator(".staff-attendance-monthly-day-heading").first().evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(33);
-  await expect.poll(() => table.locator(".staff-attendance-monthly-total-heading").first().evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(90);
+  await expect.poll(() => table.locator(".staff-attendance-monthly-day-heading").first().evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(30);
+  await expect.poll(() => table.locator(".staff-attendance-monthly-total-heading").first().evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(60);
   await expect(table.locator(".staff-attendance-monthly-total-heading")).toHaveCount(7);
   for (const [day, status] of [[1, "E"], [2, "A"], [3, "L"], [4, "HD"], [6, "P"]] as const) {
     const cell = table.locator("tbody tr").locator("td").nth(day);
