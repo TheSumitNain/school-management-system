@@ -120,3 +120,7 @@
 .app-modal-content .app-modal-actions{gap:8px;padding-top:2px}
 .app-modal-content .app-modal-actions>button{min-height:34px;padding:7px 12px;font-size:11px}
 @media(max-width:600px){.app-modal-header{padding:13px 15px 11px}.app-modal-content{padding:14px 15px 16px}}
+
+
+/* Date-picker popovers inside dialogs use the modal as their local positioning context. */
+.app-modal{position:relative}
