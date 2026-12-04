@@ -71,6 +71,19 @@ async function chooseCalendarDate(calendar: Locator, date: Date) {
   await day.click();
 }
 
+async function openLeaveRequestRowMenu(page: Page, staffName: string) {
+  const row = page.getByRole("row").filter({ hasText: staffName });
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: new RegExp("Actions for " + staffName) }).click();
+  return row;
+}
+
+async function openLeaveRequestDetails(page: Page, staffName: string) {
+  const row = await openLeaveRequestRowMenu(page, staffName);
+  await row.getByRole("button", { name: "See more details" }).click();
+  return page.getByRole("dialog", { name: "Request overview" });
+}
+
 async function chooseDatePickerValue(scope: Locator, ariaLabel: string, value: string) {
   const advanced = scope.getByRole("button", { name: /Advanced filters/ });
   const modalIsOpen = await scope.locator(".app-modal-backdrop:visible").count() > 0;
@@ -957,8 +970,8 @@ test("staff leave decisions refresh the employee audit history when the profile 
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Leave", exact: true }).click();
-  await expect(page.getByText("Family commitment")).toBeVisible();
-  await page.getByRole("button", { name: "Approve" }).click();
+  const leaveDetails = await openLeaveRequestDetails(page, "Leave Teacher");
+  await leaveDetails.getByRole("button", { name: "Approve" }).click();
   const decision = page.getByRole("dialog", { name: "Approve leave request" });
   await decision.getByRole("button", { name: "Confirm approval" }).click();
   await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
@@ -1043,7 +1056,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await page.getByLabel("Reason").fill("Audit history create and cancel");
   await page.getByRole("button", { name: "Submit request" }).click();
   await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
-  const createdRequest = page.locator("article").filter({ hasText: "Audit history create and cancel" });
+  const createdRequest = page.getByRole("row").filter({ hasText: "Leave Teacher" });
   await expect(createdRequest).toBeVisible();
 
   await page.getByRole("button", { name: /Staff Directory/ }).click();
@@ -1055,6 +1068,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Leave", exact: true }).click();
+  await createdRequest.getByRole("button", { name: /Actions for Leave Teacher/ }).click();
   await createdRequest.getByRole("button", { name: "Cancel request" }).click();
   const confirmation = page.getByRole("dialog", { name: "Cancel leave request?" });
   await confirmation.getByRole("button", { name: "Cancel request", exact: true }).click();
@@ -5095,7 +5109,8 @@ test("staff leave decisions suppress duplicate confirmation while the decision i
   });
 
   await page.getByRole("button", { name: "Leave", exact: true }).click();
-  await page.getByRole("button", { name: "Approve" }).click();
+  const leaveRow = await openLeaveRequestRowMenu(page, "Decision Teacher");
+  await leaveRow.getByRole("button", { name: "Approve" }).click();
   const dialog = page.getByRole("dialog", { name: "Approve leave request" });
   const confirm = dialog.getByRole("button", { name: "Confirm approval" });
   await confirm.evaluate(element => {
@@ -5126,7 +5141,8 @@ test("staff leave cancellation suppresses duplicate confirmation while cancellat
   });
 
   await page.getByRole("button", { name: "Leave", exact: true }).click();
-  await page.getByRole("button", { name: "Cancel request" }).click();
+  const leaveRow = await openLeaveRequestRowMenu(page, "Cancel Teacher");
+  await leaveRow.getByRole("button", { name: "Cancel request" }).click();
   const dialog = page.getByRole("dialog", { name: "Cancel leave request?" });
   const confirm = dialog.getByRole("button", { name: "Cancel request", exact: true });
   await confirm.evaluate(element => {
@@ -5226,9 +5242,8 @@ test("staff leave rejection requires a comment before the pending request can be
   const permissions = ["users.read", "staff.leave.read", "staff.leave.decide"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
   await page.getByRole("button", { name: "Leave", exact: true }).click();
-  await expect(page.getByText("Family commitment")).toBeVisible();
-
-  await page.getByRole("button", { name: "Reject" }).click();
+  const leaveRow = await openLeaveRequestRowMenu(page, "Leave Teacher");
+  await leaveRow.getByRole("button", { name: "Reject" }).click();
   const decision = page.getByRole("dialog", { name: "Reject leave request" });
   await decision.getByRole("button", { name: "Confirm rejection" }).click();
   await expect(decision.getByRole("alert")).toHaveText("A comment is required when rejecting a request.");
@@ -5252,15 +5267,15 @@ test("staff leave cancellation requires explicit confirmation", async ({ page })
   const permissions = ["users.read", "staff.leave.read", "staff.leave.manage_requests"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
   await page.getByRole("button", { name: "Leave", exact: true }).click();
-  await expect(page.getByText("Family commitment")).toBeVisible();
-
-  await page.getByRole("button", { name: "Cancel request" }).click();
+  const leaveRow = await openLeaveRequestRowMenu(page, "Leave Teacher");
+  await leaveRow.getByRole("button", { name: "Cancel request" }).click();
   const confirmation = page.getByRole("dialog", { name: "Cancel leave request?" });
   await expect(confirmation).toBeVisible();
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByText("Family commitment")).toBeVisible();
+  await expect(leaveRow).toBeVisible();
 
-  await page.getByRole("button", { name: "Cancel request" }).click();
+  await leaveRow.getByRole("button", { name: /Actions for Leave Teacher/ }).click();
+  await leaveRow.getByRole("button", { name: "Cancel request" }).click();
   const secondConfirmation = page.getByRole("dialog", { name: "Cancel leave request?" });
   await secondConfirmation.getByRole("button", { name: "Cancel request", exact: true }).click();
   await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
