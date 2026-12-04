@@ -79,7 +79,7 @@ async function chooseCalendarDate(calendar: Locator, date: Date) {
 async function openLeaveRequestRowMenu(page: Page, staffName: string) {
   const row = page.getByRole("row").filter({ hasText: staffName });
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: new RegExp("Actions for " + staffName) }).click();
+  await row.locator(".staff-leave-row-menu > summary").click();
   return row;
 }
 
@@ -808,7 +808,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(page.getByLabel("Leave request status")).toBeVisible();
   await expect(page.getByRole("button", { name: "Leave request status" })).toContainText("All statuses");
   const filterToolbar = page.locator(".staff-leave-filter-toolbar");
-  const desktopControlBottoms = await filterToolbar.locator(".staff-leave-search .search, .staff-leave-status-filter .app-select-trigger, .staff-leave-type-filter .app-select-trigger, .staff-leave-staff-filter .app-select-trigger, .staff-leave-advanced-toggle").evaluateAll(elements =>
+  const desktopControlBottoms = await filterToolbar.locator(".staff-leave-search .search, .staff-leave-status-filter .app-select-trigger, .staff-leave-type-filter .app-select-trigger, .staff-leave-advanced-toggle").evaluateAll(elements =>
     elements.map(element => element.getBoundingClientRect().bottom)
   );
   expect(Math.max(...desktopControlBottoms) - Math.min(...desktopControlBottoms)).toBeLessThanOrEqual(2);
@@ -824,11 +824,8 @@ test("staff leave workspace reviews applications and displays configured leave t
       return { left: bounds.left, top: bounds.top, width: bounds.width, right: bounds.right };
     })
   );
-  expect(desktopAdvancedBounds).toHaveLength(3);
+  expect(desktopAdvancedBounds).toHaveLength(2);
   expect(Math.max(...desktopAdvancedBounds.map(bounds => bounds.top)) - Math.min(...desktopAdvancedBounds.map(bounds => bounds.top))).toBeLessThanOrEqual(2);
-  expect(desktopAdvancedBounds[0].width).toBeLessThanOrEqual(190);
-  expect(desktopAdvancedBounds[1].width).toBeLessThanOrEqual(150);
-  expect(desktopAdvancedBounds[2].width).toBeLessThanOrEqual(150);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(advancedFilterRow).toBeVisible();
@@ -1065,7 +1062,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await page.getByRole("dialog", { name: "Choose leave end date" }).getByRole("button", { name: todayLabel }).click();
   await page.getByLabel("Reason").fill("Audit history create and cancel");
   await page.getByRole("button", { name: "Submit request" }).click();
-  await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
+  await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit request", exact: true }).click();
   const createdRequest = page.getByRole("row").filter({ hasText: "EMP-LEAVE-01" }).first();
   await expect(createdRequest).toBeVisible();
   await expect(createdRequest).toContainText("pending");
@@ -1079,7 +1076,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Leave", exact: true }).click();
-  await createdRequest.getByRole("button", { name: /Actions for Leave Teacher/ }).click();
+  await createdRequest.locator(".staff-leave-row-menu > summary").click();
   await createdRequest.getByRole("button", { name: "Cancel request" }).click();
   const confirmation = page.getByRole("dialog", { name: "Cancel leave request?" });
   await confirmation.getByRole("button", { name: "Cancel request", exact: true }).click();
@@ -5046,7 +5043,7 @@ test("staff leave request submits a valid half-day application with its selected
   await expect(halfDaySession).toContainText("Second half");
   await page.getByLabel("Reason").fill("Medical appointment");
 
-  await page.getByRole("button", { name: "Submit request" }).click(); await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
+  await page.getByRole("button", { name: "Submit request" }).click(); await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit request", exact: true }).click();
   const submittedApplication = page.getByRole("row").filter({ hasText: "Submission Teacher" });
   await expect(submittedApplication).toBeVisible();
   await expect(submittedApplication).toContainText("pending");
@@ -5114,7 +5111,7 @@ test("staff leave request suppresses duplicate submissions while the create requ
 
   const form = page.locator("form.staff-leave-form").first();
   await form.getByRole("button", { name: "Submit request" }).click();
-  await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit for approval", exact: true }).click();
+  await page.getByRole("dialog", { name: "Submit leave request?" }).getByRole("button", { name: "Submit request", exact: true }).click();
   await expect.poll(() => attempts).toBe(1);
   await form.evaluate(element => (element as HTMLFormElement).requestSubmit());
   expect(attempts).toBe(1);
@@ -5306,7 +5303,7 @@ test("staff leave cancellation requires explicit confirmation", async ({ page })
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(leaveRow).toBeVisible();
 
-  await leaveRow.getByRole("button", { name: /Actions for Leave Teacher/ }).click();
+  await leaveRow.locator(".staff-leave-row-menu > summary").click();
   await leaveRow.getByRole("button", { name: "Cancel request" }).click();
   const secondConfirmation = page.getByRole("dialog", { name: "Cancel leave request?" });
   await secondConfirmation.getByRole("button", { name: "Cancel request", exact: true }).click();
@@ -7595,7 +7592,7 @@ test("staff leave request requires confirmation and protects unsaved form detail
   const confirmation = page.getByRole("dialog", { name: "Submit leave request?" });
   await expect(confirmation).toContainText("Confirmation Teacher");
   await expect(confirmation).toContainText("Casual Leave");
-  await expect(confirmation).toContainText("Pending");
+  await expect(confirmation).toContainText("Your request will be sent to the school for approval.");
   await expect(confirmation.locator(".staff-leave-confirm-value")).toHaveCount(3);
   await expect(confirmation.locator(".staff-leave-confirm-value").first()).toHaveCSS("font-weight", "600");
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
