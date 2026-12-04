@@ -132,9 +132,10 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  },[detailRequestID]);
  useEffect(()=>{
   const closeOutsideMenus=(event:PointerEvent)=>{
-   if(!(event.target instanceof Node))return;
+   const target=event.target;
+   if(!(target instanceof Node))return;
    document.querySelectorAll(".staff-leave-row-menu[open]").forEach(menu=>{
-    if(!menu.contains(event.target))menu.removeAttribute("open");
+    if(!menu.contains(target))menu.removeAttribute("open");
    });
   };
   document.addEventListener("pointerdown",closeOutsideMenus);
