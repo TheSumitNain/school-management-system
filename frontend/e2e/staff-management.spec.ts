@@ -910,7 +910,8 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await page.getByLabel("Leave end date").click();
   await page.getByRole("dialog", { name: "Choose leave end date" }).getByRole("button", { name: todayLabel }).click();
   await page.getByLabel("Reason").fill("Audit history create and cancel");
-  await page.getByRole("button", { name: "Submit for approval" }).click();
+  await page.getByRole("button", { name: "Review request" }).click();
+  await page.getByRole("button", { name: "Submit for approval", exact: true }).click();
   const createdRequest = page.locator("article").filter({ hasText: "Audit history create and cancel" });
   await expect(createdRequest).toBeVisible();
 
