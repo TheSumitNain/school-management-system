@@ -1039,6 +1039,8 @@ func TestApprovedStaffLeavePartialAndFullCancellationPostgresIntegration(t *test
   if err:=ensureNoApprovedStaffLeave(f.ctx,tx,f.schoolID,f.staffPrincipalID,today);err!=nil{t.Fatalf("cancelled current date should be available for attendance: %v",err)}
   if err:=ensureNoApprovedStaffLeave(f.ctx,tx,f.schoolID,f.staffPrincipalID,today.AddDate(0,0,-1));!errors.Is(err,ErrStaffAttendanceApprovedLeaveConflict){t.Fatalf("past approved leave date conflict=%v, want approved-leave conflict",err)}
   _=tx.Rollback(f.ctx)
+  attendanceRepo:=NewStaffAttendanceRepository(f.pool)
+  if _,err:=attendanceRepo.Mark(f.ctx,f.adminPrincipalID,f.schoolID,f.staffPrincipalID,today,"present",nil);err!=nil{t.Fatalf("mark released current date after cancellation: %v",err)}
  })
 
  t.Run("partial cancellation audit failure rolls back metadata and projection deletion",func(t *testing.T){
