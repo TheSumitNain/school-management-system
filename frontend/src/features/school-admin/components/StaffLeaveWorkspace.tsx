@@ -208,7 +208,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const requestTypeOptions=[{value:"0",label:"All leave types"},...(types.data?.data??[]).map(item=>({value:String(item.id),label:item.name}))];
  const requestAcademicYearOptions=[{value:"0",label:"All Academic Years"},...(holidayAcademicYears.data?.data??[]).map(item=>({value:String(item.id),label:item.name+" · "+item.starts_on+" to "+item.ends_on}))];
  const statusOptions=[{value:"",label:"All statuses"},{value:"pending",label:"Pending"},{value:"approved",label:"Approved"},{value:"rejected",label:"Rejected"},{value:"cancelled",label:"Cancelled"}];
- const advancedFilterCount=Number(requestStaffFilterID!=="")+Number(filterLeaveTypeID!=="0")+Number(requestAcademicYearID!=="0")+Number(Boolean(fromDate||toDate));
+ const advancedFilterCount=Number(filterLeaveTypeID!=="0")+Number(requestAcademicYearID!=="0")+Number(Boolean(fromDate||toDate));
 
  function resetRequestForm(){
   setRequestStaffID("");setLeaveTypeID("");setStartDate("");setEndDate("");setDuration("full_day");setHalfDaySession("first_half");setReason("");setErrors({});setRequestFormError("");
