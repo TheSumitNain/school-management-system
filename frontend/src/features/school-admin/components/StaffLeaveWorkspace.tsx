@@ -55,7 +55,7 @@ function StaffMemberCombobox({options,value,onChange,invalid,describedBy}:{optio
  const inputRef=useRef<HTMLInputElement>(null);
  const selected=options.find(item=>item.value===value);
  const filtered=options.filter(item=>item.searchText.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
- useEffect(()=>{if(!open)setQuery(selected?.label??"");},[value,selected?.label,open]);
+ useEffect(()=>{if(value){setOpen(false);setQuery(selected?.label??"");}else if(!open)setQuery("");},[value,selected?.label,open]);
  useEffect(()=>{
   if(!open)return;
   const closeOutside=(event:PointerEvent)=>{if(event.target instanceof Node&&!rootRef.current?.contains(event.target))setOpen(false);};
