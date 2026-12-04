@@ -839,11 +839,8 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(leaveTable.getByText("Leave Teacher")).toBeVisible();
   await expect(leaveTable.getByText("CL", { exact: true })).toBeVisible();
   await expect(leaveTable.getByText("pending", { exact: true })).toBeVisible();
-  const pagination = page.locator(".staff-leave-pagination");
-  await expect(pagination).toContainText("Showing 1–1 of 1 requests");
-  await expect(pagination.getByText("Page 1 of 1")).toBeVisible();
-  await expect(pagination.getByRole("button", { name: "Previous page" })).toBeDisabled();
-  await expect(pagination.getByRole("button", { name: "Next page" })).toBeDisabled();
+  // One page of results should not render pagination controls.
+  await expect(page.locator(".staff-leave-pagination")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   const leaveTableGeometry = await page.locator(".staff-leave-table-wrap").evaluate(element => ({
     clientWidth: element.clientWidth,
