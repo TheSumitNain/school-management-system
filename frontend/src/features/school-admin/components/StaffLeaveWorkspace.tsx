@@ -124,7 +124,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   if(!canManageTypes){setTypeToDeactivate(null);setEditingTypeID(null);}
   if(!canManageHolidays){setHolidayToDeactivate(null);setHolidayToReactivate(null);setHolidayEditingID(null);}
  },[canDecide,canManageRequests,canManageTypes,canManageHolidays]);
- const types=useStaffLeaveTypesQuery(canRead);
+ const types=useStaffLeaveTypesQuery(view==="requests"&&canRead);
  const holidayAcademicYears=useHolidayAcademicYearsQuery(canRead||canReadHolidays||canManageHolidays);
  const requestAcademicYear=holidayAcademicYears.data?.data.find(item=>String(item.id)===requestAcademicYearID)??null;
  const fromDateError = !fromDate && Boolean(toDate)
@@ -139,7 +139,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const requestFromDate=requestAcademicYear?(fromDate>requestAcademicYear.starts_on?fromDate:requestAcademicYear.starts_on):fromDate;
  const requestToDate=requestAcademicYear?(toDate&&toDate<requestAcademicYear.ends_on?toDate:requestAcademicYear.ends_on):toDate;
  const validRequestDateRange=validDateRange&&(!requestFromDate||!requestToDate||requestFromDate<=requestToDate);
- const requests=useStaffLeaveRequestsQuery({status,leaveTypeID:Number(filterLeaveTypeID)||undefined,search:debouncedRequestSearch||undefined,fromDate:requestFromDate||undefined,toDate:requestToDate||undefined,page:requestPage,pageSize:requestPageSize},canRead&&validRequestDateRange);
+ const requests=useStaffLeaveRequestsQuery({status,leaveTypeID:Number(filterLeaveTypeID)||undefined,search:debouncedRequestSearch||undefined,fromDate:requestFromDate||undefined,toDate:requestToDate||undefined,page:requestPage,pageSize:requestPageSize},view==="requests"&&canRead&&validRequestDateRange);
  useEffect(()=>{
   const total=requests.data?.pagination?.total;
   if(total===undefined)return;
@@ -155,7 +155,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
    setHolidayAcademicYearID(String(preferred.id));
   }
  },[holidayAcademicYears.data?.data,holidayAcademicYearID]);
- const holidays=useSchoolHolidaysQuery(holidayAcademicYear?.id??0,holidayAcademicYear?.starts_on??"",holidayAcademicYear?.ends_on??"",Boolean(holidayAcademicYear)&&(canReadHolidays||canManageHolidays),canManageHolidays);
+ const holidays=useSchoolHolidaysQuery(holidayAcademicYear?.id??0,holidayAcademicYear?.starts_on??"",holidayAcademicYear?.ends_on??"",view==="holidays"&&Boolean(holidayAcademicYear)&&(canReadHolidays||canManageHolidays),canManageHolidays);
  const createRequest=useCreateStaffLeaveRequestMutation();
  const saveType=useSaveStaffLeaveTypeMutation();
  const decide=useDecideStaffLeaveRequestMutation();
