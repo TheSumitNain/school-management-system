@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useDebouncedValue } from "../../../shared/hooks/useDebouncedValue";
-import { CalendarDays, Check, ClipboardList, Plus, Search, Settings2, X } from "lucide-react";
+import { CalendarDays, Check, Plus, Search, Settings2, X } from "lucide-react";
 import { StaffRefreshButton } from "./StaffRefreshButton";
 import { ApiError } from "../../../lib/api";
 import { notifyToast } from "../../../shared/notifications";
@@ -17,7 +17,7 @@ import {
 } from "../queries";
 import "./StaffLeaveWorkspace.css";
 
-type Props={permissions:string[];staff:StaffRecord[];canReadStaff:boolean;staffLoading?:boolean;staffError?:boolean;onRetryStaff?:()=>void};
+type Props={permissions:string[];staff:StaffRecord[];canReadStaff:boolean;view:"requests"|"holidays";staffLoading?:boolean;staffError?:boolean;onRetryStaff?:()=>void};
 type Duration="full_day"|"half_day";
 function errorText(error:unknown,fallback:string){return error instanceof ApiError?error.message:fallback;}
 function holidayCategoryLabel(category:SchoolHolidayCategory){return SCHOOL_HOLIDAY_CATEGORIES.find(item=>item.value===category)?.label??"Other";}
@@ -57,7 +57,7 @@ function StaffMemberCombobox({options,value,onChange,invalid,describedBy}:{optio
  </div>;
 }
 
-export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading=false,staffError=false,onRetryStaff}:Props){
+export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLoading=false,staffError=false,onRetryStaff}:Props){
  const canRead=permissions.includes("staff.leave.read");
  // Leave types are a centrally maintained catalogue; schools cannot mutate it.
  const canManageTypes=false;
@@ -65,15 +65,16 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
  const canDecide=permissions.includes("staff.leave.decide");
  const canReadHolidays=permissions.includes("staff.holidays.read");
  const canManageHolidays=permissions.includes("staff.holidays.manage");
- const [pane,setPane]=useState<"requests"|"types"|"holidays">("requests");
+
  const [status,setStatus]=useState("pending");
  const [requestPage,setRequestPage]=useState(1);
  const requestPageSize=50;
  const [requestStaffID,setRequestStaffID]=useState("");
- const [filterStaffID,setFilterStaffID]=useState("0");
+
  const [filterLeaveTypeID,setFilterLeaveTypeID]=useState("0");
  const [requestAcademicYearID,setRequestAcademicYearID]=useState("0");
  const [requestSearch,setRequestSearch]=useState("");
+ const [showAdvancedFilters,setShowAdvancedFilters]=useState(false);
  const debouncedRequestSearch=useDebouncedValue(requestSearch.trim());
  const [fromDate,setFromDate]=useState("");
  const [toDate,setToDate]=useState("");
@@ -138,7 +139,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
  const requestFromDate=requestAcademicYear?(fromDate>requestAcademicYear.starts_on?fromDate:requestAcademicYear.starts_on):fromDate;
  const requestToDate=requestAcademicYear?(toDate&&toDate<requestAcademicYear.ends_on?toDate:requestAcademicYear.ends_on):toDate;
  const validRequestDateRange=validDateRange&&(!requestFromDate||!requestToDate||requestFromDate<=requestToDate);
- const requests=useStaffLeaveRequestsQuery({status,staffPrincipalID:Number(filterStaffID)||undefined,leaveTypeID:Number(filterLeaveTypeID)||undefined,search:debouncedRequestSearch||undefined,fromDate:requestFromDate||undefined,toDate:requestToDate||undefined,page:requestPage,pageSize:requestPageSize},canRead&&validRequestDateRange);
+ const requests=useStaffLeaveRequestsQuery({status,leaveTypeID:Number(filterLeaveTypeID)||undefined,search:debouncedRequestSearch||undefined,fromDate:requestFromDate||undefined,toDate:requestToDate||undefined,page:requestPage,pageSize:requestPageSize},canRead&&validRequestDateRange);
  useEffect(()=>{
   const total=requests.data?.pagination?.total;
   if(total===undefined)return;
@@ -164,11 +165,12 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
  const activeStaff=staff.filter(item=>item.employment_status==="active"&&item.profile_complete===true);
  const activeTypes=types.data?.data.filter(item=>item.is_active)??[];
  const requestStaffOptions=activeStaff.map(item=>{const name=item.full_name||item.username;const code=item.employee_code||"No code";return {value:String(item.principal_id),label:name+" · "+code,searchText:[name,code,item.designation||""].join(" ")};});
- const filterStaffOptions=[{value:"0",label:"All staff"},...staff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No code")}))];
+
  const typeOptions=activeTypes.map(item=>({value:String(item.id),label:item.name}));
  const requestTypeOptions=[{value:"0",label:"All leave types"},...(types.data?.data??[]).map(item=>({value:String(item.id),label:item.name}))];
  const requestAcademicYearOptions=[{value:"0",label:"All Academic Years"},...(holidayAcademicYears.data?.data??[]).map(item=>({value:String(item.id),label:item.name+" · "+item.starts_on+" to "+item.ends_on}))];
  const statusOptions=[{value:"",label:"All statuses"},{value:"pending",label:"Pending"},{value:"approved",label:"Approved"},{value:"rejected",label:"Rejected"},{value:"cancelled",label:"Cancelled"}];
+ const advancedFilterCount=Number(filterLeaveTypeID!=="0")+Number(requestAcademicYearID!=="0")+Number(Boolean(fromDate||toDate));
  const busy=createRequest.isPending||saveType.isPending||decide.isPending||cancel.isPending||saveHoliday.isPending;
 
  function resetRequestForm(){
@@ -254,12 +256,10 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
   finally{writeLocks.current.cancel=false;}
  }
  const canShowRequests=canRead;
- const panes=[...(canShowRequests?[{id:"requests" as const,label:"Leave requests",icon:ClipboardList}]:[]),...(canRead&&canManageTypes?[{id:"types" as const,label:"Leave types",icon:Settings2}]:[]),...(canReadHolidays||canManageHolidays?[{id:"holidays" as const,label:"Holiday calendar",icon:CalendarDays}]:[])];
- const activePane=panes.some(item=>item.id===pane)?pane:(panes[0]?.id??"requests");
+ const activePane=view;
 
  return <section className="staff-leave-workspace">
-  <div className="staff-leave-heading"><div><h2>Leave & Holidays</h2><p>Manage staff leave applications, approval decisions and the school holiday calendar.</p></div></div>
-  <nav className="staff-leave-subtabs" aria-label="Leave and holiday views">{panes.map(item=><button type="button" key={item.id} className={activePane===item.id?"active":""} onClick={()=>setPane(item.id)}><item.icon size={15}/>{item.label}</button>)}</nav>
+  <div className="staff-leave-heading"><div><h2>{activePane==="requests"?"Leave applications":"Holiday calendar"}</h2><p>{activePane==="requests"?"Review staff leave applications and approval decisions.":"Manage the school holiday calendar for the selected Academic Year."}</p></div></div>
 
   {activePane==="requests"&&<div className="staff-leave-grid staff-leave-requests-grid">
    {canManageRequests&&!canReadStaff&&<p className="staff-leave-note" role="status">Creating a leave request on behalf of an employee also requires Staff Directory read access so an authorized employee can be selected. Your leave viewing and decision permissions remain available.</p>}
@@ -271,16 +271,18 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,staffLoading
     <label className="staff-leave-search"><span className="search"><Search size={16} aria-hidden="true"/><input type="search" maxLength={100} value={requestSearch} onChange={event=>{setRequestSearch(event.target.value);setRequestPage(1);}} placeholder="Search staff, employee code, leave type or reason" aria-label="Search leave requests"/></span></label>
     {holidayAcademicYears.isPending&&<p className="staff-leave-note" role="status">Loading Academic Year filter options…</p>}
     {holidayAcademicYears.isError&&<p className="staff-leave-error" role="alert">Unable to load Academic Year filter options. <button type="button" onClick={()=>void holidayAcademicYears.refetch()}>Try again</button></p>}
-    <div className="staff-leave-filters">
-     <label><FieldLabel label="Status" status="none"/><Select value={status} onChange={value=>{setStatus(value);setRequestPage(1);}} ariaLabel="Leave request status" options={statusOptions}/></label>
-     <label><FieldLabel label="Staff" status="none"/><Select value={filterStaffID} onChange={value=>{setFilterStaffID(value);setRequestPage(1);}} ariaLabel="Filter by staff" options={filterStaffOptions}/></label>
-     <label><FieldLabel label="Leave type" status="none"/><Select value={filterLeaveTypeID} onChange={value=>{setFilterLeaveTypeID(value);setRequestPage(1);}} ariaLabel="Filter leave requests by type" options={requestTypeOptions}/></label>
-     <label><FieldLabel label="Academic Year" status="none"/><Select value={requestAcademicYearID} onChange={value=>{setRequestAcademicYearID(value);setRequestPage(1);}} ariaLabel="Filter leave requests by Academic Year" options={requestAcademicYearOptions} disabled={holidayAcademicYears.isPending||holidayAcademicYears.isError}/></label>
-     <label><FieldLabel label="From date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setRequestPage(1);}} ariaLabel="Leave requests from date" placeholder="Any start date" invalid={Boolean(fromDateError)} describedBy={fromDateError?"leave-filter-from-date-error":undefined}/>{fromDateError&&<small id="leave-filter-from-date-error" className="app-field-error" role="alert">{fromDateError}</small>}</label>
-     <label><FieldLabel label="To date" status="none"/><DatePicker value={toDate} onChange={value=>{setToDate(value);setRequestPage(1);}} ariaLabel="Leave requests to date" placeholder="Any end date" invalid={Boolean(toDateError)} describedBy={toDateError?"leave-filter-to-date-error":undefined}/>{toDateError&&<small id="leave-filter-to-date-error" className="app-field-error" role="alert">{toDateError}</small>}</label>
-    </div>
-    {!validRequestDateRange&&validDateRange&&<p className="staff-leave-error" role="alert">The selected date range does not overlap the chosen Academic Year.</p>}
-    {(status!=="pending"||filterStaffID!=="0"||filterLeaveTypeID!=="0"||requestAcademicYearID!=="0"||requestSearch.trim()||fromDate||toDate)&&<div className="staff-leave-filter-actions"><button type="button" className="staff-secondary-button" onClick={()=>{setStatus("pending");setFilterStaffID("0");setFilterLeaveTypeID("0");setRequestAcademicYearID("0");setRequestSearch("");setFromDate("");setToDate("");setRequestPage(1);}}>Clear filters</button></div>}
+    <div className="staff-leave-primary-filters">
+      <label><FieldLabel label="Status" status="none"/><Select value={status} onChange={value=>{setStatus(value);setRequestPage(1);}} ariaLabel="Leave request status" options={statusOptions}/></label>
+      <button type="button" className="staff-leave-advanced-toggle" aria-expanded={showAdvancedFilters} aria-controls="staff-leave-advanced-filters" onClick={()=>setShowAdvancedFilters(value=>!value)}><Settings2 size={15}/>{showAdvancedFilters?"Hide advanced filters":"Advanced filters"}{advancedFilterCount>0&&<span>{advancedFilterCount}</span>}</button>
+     </div>
+     {showAdvancedFilters&&<div className="staff-leave-filters" id="staff-leave-advanced-filters">
+      <label><FieldLabel label="Leave type" status="none"/><Select value={filterLeaveTypeID} onChange={value=>{setFilterLeaveTypeID(value);setRequestPage(1);}} ariaLabel="Filter leave requests by type" options={requestTypeOptions}/></label>
+      <label><FieldLabel label="Academic Year" status="none"/><Select value={requestAcademicYearID} onChange={value=>{setRequestAcademicYearID(value);setRequestPage(1);}} ariaLabel="Filter leave requests by Academic Year" options={requestAcademicYearOptions} disabled={holidayAcademicYears.isPending||holidayAcademicYears.isError}/></label>
+      <label><FieldLabel label="From date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setRequestPage(1);}} ariaLabel="Leave requests from date" placeholder="Any start date" invalid={Boolean(fromDateError)} describedBy={fromDateError?"leave-filter-from-date-error":undefined}/>{fromDateError&&<small id="leave-filter-from-date-error" className="app-field-error" role="alert">{fromDateError}</small>}</label>
+      <label><FieldLabel label="To date" status="none"/><DatePicker value={toDate} onChange={value=>{setToDate(value);setRequestPage(1);}} ariaLabel="Leave requests to date" placeholder="Any end date" invalid={Boolean(toDateError)} describedBy={toDateError?"leave-filter-to-date-error":undefined}/>{toDateError&&<small id="leave-filter-to-date-error" className="app-field-error" role="alert">{toDateError}</small>}</label>
+     </div>}
+     {!validRequestDateRange&&validDateRange&&<p className="staff-leave-error" role="alert">The selected date range does not overlap the chosen Academic Year.</p>}
+    {(status!=="pending"||filterLeaveTypeID!=="0"||requestAcademicYearID!=="0"||requestSearch.trim()||fromDate||toDate)&&<div className="staff-leave-filter-actions"><button type="button" className="staff-secondary-button" onClick={()=>{setStatus("pending");setFilterLeaveTypeID("0");setRequestAcademicYearID("0");setRequestSearch("");setFromDate("");setToDate("");setRequestPage(1);}}>Clear filters</button></div>}
     {validRequestDateRange&&requests.isPending&&<p role="status">Loading leave requests…</p>}
     {validRequestDateRange&&requests.isError&&<p className="staff-leave-error" role="alert">Unable to load leave requests. <button type="button" onClick={()=>void requests.refetch()}>Try again</button></p>}
     {validRequestDateRange&&requests.isSuccess&&requests.data.data.length===0&&<p className="staff-leave-empty">No leave requests match these filters.</p>}
