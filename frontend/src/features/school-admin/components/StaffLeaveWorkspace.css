@@ -457,3 +457,9 @@
 .staff-leave-balance-sample small{color:var(--color-text-muted);font-size:9px;line-height:1.4;overflow-wrap:anywhere}
 .staff-leave-balance-sample span{justify-self:start;padding:2px 6px;border:1px solid var(--color-info);border-radius:999px;background:color-mix(in srgb,var(--color-info) 9%,var(--color-surface));color:var(--color-info);font-size:8px;font-weight:750;letter-spacing:.03em;text-transform:uppercase}
 @media(max-width:700px){.staff-leave-requests-table td:nth-child(5){grid-column:1/-1}.staff-leave-balance-sample{grid-template-columns:auto 1fr;align-items:center;column-gap:8px}.staff-leave-balance-sample span{grid-column:1/-1}}
+
+/* Date-range helper occupies its own row so it never shifts the aligned controls. */
+.staff-leave-filters{align-items:start}
+.staff-leave-filters>label{align-content:start;align-self:start}
+.staff-leave-date-range-hint{grid-column:1/-1;margin:0;padding:2px 0 0;color:var(--color-text-muted);font-size:var(--form-helper-font-size);line-height:1.45}
+@media(max-width:760px){.staff-leave-date-range-hint{grid-column:1/-1}}
