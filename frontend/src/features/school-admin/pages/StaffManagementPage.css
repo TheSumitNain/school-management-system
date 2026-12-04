@@ -758,3 +758,40 @@
 .staff-attendance-view-toggle .staff-attendance-view-button:hover{background:var(--color-surface-muted);border-color:var(--color-focus)}
 .staff-attendance-view-toggle .staff-attendance-view-button:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 24%,transparent);outline-offset:2px}
 @media(max-width:640px){.staff-attendance-view-toggle{max-width:none}.staff-attendance-view-toggle .staff-attendance-view-button{min-height:34px;padding:7px 10px;font-size:11px;white-space:nowrap}}
+
+
+/* Monthly attendance calendar context follows the platform's compact information-panel pattern. */
+.staff-management-page .staff-attendance-calendar-note{
+  display:grid;
+  gap:14px;
+  margin:4px 0 0;
+  padding:16px;
+  border:1px solid var(--color-border);
+  border-radius:12px;
+  background:var(--color-surface);
+  color:var(--color-text);
+  font-size:12px;
+  line-height:1.5;
+}
+.staff-attendance-calendar-heading{display:flex;align-items:center;gap:11px;min-width:0}
+.staff-attendance-calendar-heading-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border:1px solid color-mix(in srgb,var(--color-info) 30%,var(--color-border));border-radius:9px;background:color-mix(in srgb,var(--color-info) 9%,var(--color-surface));color:var(--color-info)}
+.staff-attendance-calendar-heading-copy{display:grid;gap:3px;flex:1;min-width:0}
+.staff-attendance-calendar-heading-copy strong{color:var(--color-text);font-size:13px;font-weight:750}
+.staff-attendance-calendar-heading-copy>span{color:var(--color-text-muted);font-size:11px;line-height:1.45}
+.staff-attendance-calendar-exclusion{flex:0 0 auto;padding:4px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface-muted);color:var(--color-text-muted);font-size:9px;font-weight:700;white-space:nowrap}
+.staff-attendance-calendar-context-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.staff-attendance-calendar-context-group{display:grid;align-content:start;gap:9px;min-width:0;padding:12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-background)}
+.staff-attendance-calendar-group-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--color-border)}
+.staff-attendance-calendar-group-heading h3{margin:0;color:var(--color-text);font-size:11px;font-weight:750}
+.staff-attendance-calendar-group-heading>span{display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--color-surface-muted);color:var(--color-text-muted);font-size:10px;font-weight:750;font-variant-numeric:tabular-nums}
+.staff-attendance-calendar-context-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.staff-attendance-calendar-context-list li{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface)}
+.staff-attendance-calendar-context-list li time{flex:0 0 auto;color:var(--color-text-muted);font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.staff-attendance-calendar-item-main{display:grid;gap:2px;flex:1;min-width:0}
+.staff-attendance-calendar-item-main strong,.staff-attendance-calendar-context-list li>strong{overflow-wrap:anywhere;color:var(--color-text);font-size:11px;font-weight:700}
+.staff-attendance-calendar-item-main>span{overflow-wrap:anywhere;color:var(--color-text-muted);font-size:10px}
+.staff-attendance-calendar-context-date-range{flex:0 0 auto;color:var(--color-text-muted);font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.staff-attendance-calendar-context-message{margin:0;padding:10px;border:1px dashed var(--color-border);border-radius:8px;color:var(--color-text-muted);font-size:10px;line-height:1.5}
+.staff-attendance-calendar-context-message.is-error{border-color:color-mix(in srgb,var(--color-danger) 35%,var(--color-border));color:var(--color-danger)}
+@media(max-width:700px){.staff-attendance-calendar-context-grid{grid-template-columns:1fr}.staff-attendance-calendar-note{padding:12px}}
+@media(max-width:480px){.staff-attendance-calendar-heading{align-items:flex-start;flex-wrap:wrap}.staff-attendance-calendar-exclusion{margin-left:45px}.staff-attendance-calendar-context-list li{flex-wrap:wrap}.staff-attendance-calendar-item-main{flex-basis:calc(100% - 8px)}}
