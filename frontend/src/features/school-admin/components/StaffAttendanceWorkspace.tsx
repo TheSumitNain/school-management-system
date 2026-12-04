@@ -655,7 +655,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
             </div>}
             {monthHolidays.isPending && <p className="staff-attendance-calendar-context-message" role="status">Loading school holidays…</p>}
             {monthHolidays.isError && <p className="staff-attendance-calendar-context-message is-error" role="status">School holiday context could not be loaded.</p>}
-            {monthHolidays.isSuccess && selectedMonthHolidays.length === 0 && <p className="staff-attendance-calendar-context-message">No active school holidays in this month ({selectedMonthLabel}).</p>}
+            {monthHolidays.isSuccess && selectedMonthHolidays.length === 0 && <p className="staff-attendance-calendar-context-message">No active school holidays in this month.</p>}
             {monthHolidays.isSuccess && selectedMonthHolidays.length > 0 && <ul className="staff-attendance-calendar-context-list staff-attendance-holiday-list">
               {selectedMonthHolidays.map(item => {
                 const category = holidayCategoryLabels[item.category] ?? "School holiday";
