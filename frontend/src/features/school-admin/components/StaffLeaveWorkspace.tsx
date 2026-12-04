@@ -318,14 +318,15 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
     {validRequestDateRange&&requests.isPending&&<p role="status">Loading leave requests…</p>}
     {validRequestDateRange&&requests.isError&&<p className="staff-leave-error" role="alert">Unable to load leave requests. <button type="button" onClick={()=>void requests.refetch()}>Try again</button></p>}
     {validRequestDateRange&&requests.isSuccess&&requests.data.data.length===0&&<p className="staff-leave-empty">No leave requests match these filters.</p>}
-    {validRequestDateRange&&requests.data&&requests.data.data.length>0&&<div className="staff-leave-table-wrap">
+    {validRequestDateRange&&requests.data&&requests.data.data.length>0&&<><p className="staff-leave-balance-demo-note">Balance figures are illustrative sample data only. Real leave entitlement and balance tracking are planned for Phase 2.</p><div className="staff-leave-table-wrap">
      <table className="staff-leave-requests-table" aria-label="Staff leave applications">
-      <thead><tr><th scope="col">Staff member</th><th scope="col">Leave</th><th scope="col">Dates</th><th scope="col">Days</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+      <thead><tr><th scope="col">Staff member</th><th scope="col">Leave</th><th scope="col">Dates</th><th scope="col">Days</th><th scope="col">Balance (sample)</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
       <tbody>{requests.data.data.map(item=><tr key={item.id}>
        <td data-label="Staff member"><div className="staff-leave-table-staff"><strong>{item.staff_name||"Staff"}</strong><small>{item.employee_code||"—"}</small></div></td>
        <td data-label="Leave type"><span className="staff-leave-type-code" title={item.leave_type_name||"Leave"} aria-label={item.leave_type_name||"Leave"}>{(types.data?.data.find(type=>type.id===item.leave_type_id)?.code||leaveTypeShortName(item.leave_type_name||"Leave"))}</span></td>
        <td data-label="Dates"><div className="staff-leave-table-dates"><time dateTime={item.start_date}>{leaveDateRangeLabel(item.start_date,item.end_date)}</time></div></td>
        <td data-label="Duration"><span className="staff-leave-duration">{leaveDurationLabel(item)}</span></td>
+       <td data-label="Balance (sample)"><div className="staff-leave-balance-sample"><strong>14 days available</strong><small>18 allotted · 4 used · 2 pending</small><span>Demo data</span></div></td>
        <td data-label="Status"><span className={"staff-leave-status "+item.status}>{item.status}</span></td>
        <td data-label="Actions"><details className="staff-leave-row-menu">
         <summary aria-label={"Actions for "+(item.staff_name||"staff")+" leave request"} title="Actions"><MoreVertical size={19}/></summary>
@@ -337,7 +338,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
        </details></td>
       </tr>)}</tbody>
      </table>
-    </div>}
+    </div></>}
     {detailRequest&&<div className="staff-leave-detail-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setDetailRequestID(null);}}>
      <section className="staff-leave-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="staff-leave-detail-title">
       <header className="staff-leave-detail-header">
