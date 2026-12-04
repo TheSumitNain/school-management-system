@@ -56,7 +56,9 @@ Required capabilities:
 - Cancel pending requests. Cancellation of an approved multi-day request must use the separately reviewed whole-request reversal workflow; do not expose a partial-day cancel shortcut.
 - Show decision maker, decision timestamp and decision remarks where permitted.
 - Server pagination: default 50 rows; stable ordering and exact total. Search/filter must be applied before pagination.
-- No balance/quota display in Phase 1.
+- Default request register view is **All statuses**. Approved, Rejected and Cancelled requests remain visible in the register after a decision; status filters may narrow the list, but a mutation must not silently remove the request from the default view.
+- Default ordering is newest submission first (`created_at DESC, id DESC`) so recently submitted requests appear first and pagination remains deterministic.
+- Do not calculate or present real leave balances/quotas in Phase 1. The approved table may show a clearly labelled illustrative sample/placeholder balance only, with an explicit note that it is demo data and not an employee entitlement calculation.
 
 **Submission channels — approved 2026-12-03:**
 - Staff may submit a leave request from their own authenticated staff workspace. The server derives the applicant's staff principal ID from the authenticated actor; a client must not be able to submit for another employee through the self-service path.
