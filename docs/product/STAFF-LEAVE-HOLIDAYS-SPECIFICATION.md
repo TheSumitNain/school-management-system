@@ -354,3 +354,15 @@ Research interpretation: school ERP documentation commonly models an academic se
 - Rejected and Cancelled requests are not included in the pending summary. The user may submit another non-overlapping request after acknowledging the confirmation.
 - If the preflight lookup fails, do not open the confirmation or submit the request; show a retryable error and preserve the form values.
 - Confirmation values use restrained emphasis (font weight 600, no underline); the pending summary uses a compact, token-based warning surface.
+
+## 17. Attendance Monthly Summary — detailed School Holiday Calendar context (2026-12-04)
+
+- The School Holidays panel under Staff Attendance > Monthly Summary is a descriptive calendar, not a bare date/name list.
+- Show the selected month label and total holiday count, plus separate counts for This month, Upcoming and Already passed. Upcoming means the holiday's inclusive end date is today or later in the school's local date; passed means its end date is before today.
+- Each holiday displays its saved name, inclusive date or date range, configured category, weekday/weekend information, and optional administrator-entered description.
+- Category is taken from the saved holiday record and must not be guessed from the name or date: National/Public, State/Regional, Religious/Festival, Vacation/Seasonal Break, School Closure/Special, or Other.
+- Weekday information is calculated from the date-only value in UTC calendar arithmetic to avoid timezone shifts. A single-day record identifies its weekday and explicitly labels Saturday/Sunday as Weekend. A multi-day range displays total inclusive calendar days and the count of Saturdays and Sundays contained in the range.
+- A weekend label describes which day of the week the date falls on; it does not replace or infer the holiday category. For example, a Sunday National/Public Holiday remains a National/Public Holiday and is also identified as Sunday · Weekend.
+- Keep all dates in DD-MM-YYYY display format while retaining ISO date-only values in machine-readable dateTime attributes.
+- This is a read-only presentation of existing active holiday records. It does not auto-import public holidays, infer religious observances, create weekend holidays, modify holiday records, or change attendance totals.
+- Preserve permission isolation, selected Academic Year boundaries, responsive layout, loading/error/empty states and the rule that calendar context does not silently mutate attendance.
