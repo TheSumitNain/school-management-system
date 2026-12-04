@@ -16,6 +16,11 @@ function schoolDateLabel(date: Date) {
   });
 }
 
+function schoolDateISO(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 async function chooseStaffSelect(scope: Page, ariaLabel: string, optionLabel: string) {
   if (ariaLabel.startsWith("Filter leave requests") && !(await scope.getByLabel(ariaLabel).isVisible())) {
     const advanced = scope.getByRole("button", { name: /Advanced filters/ });
@@ -1386,7 +1391,7 @@ test("staff leave incomplete date range shows a non-shifting hint and reversed d
   const validRangeRequest = page.waitForRequest(request => {
     const url = new URL(request.url());
     return request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests") &&
-      url.searchParams.get("from_date") === today && url.searchParams.get("to_date") === tomorrow;
+      url.searchParams.get("from_date") === schoolDateISO(today) && url.searchParams.get("to_date") === schoolDateISO(tomorrow);
   });
   await toField.click();
   await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave requests to date" }), tomorrow);
