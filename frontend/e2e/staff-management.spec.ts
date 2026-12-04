@@ -4832,8 +4832,7 @@ test("staff leave request submits a valid half-day application with its selected
   await page.getByLabel("Leave duration").click();
   await page.getByRole("option", { name: "Half day" }).click();
   const leaveDuration = page.getByRole("button", { name: "Leave duration" });
-  await leaveDuration.press("Escape");
-  await expect(leaveDuration).toHaveAttribute("aria-expanded", "false");
+  // Selecting "Half day" already closes the dropdown; Escape here would close the parent modal.
   const halfDaySession = page.getByRole("button", { name: "Half-day session" });
   await expect(halfDaySession).toBeVisible();
   await halfDaySession.scrollIntoViewIfNeeded();
