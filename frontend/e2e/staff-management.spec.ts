@@ -1116,7 +1116,7 @@ test("staff leave request filters send status and search matches staff members",
   expect(approvedURL.searchParams.get("status")).toBe("approved");
   await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
 
-  expect(page.getByRole("button", { name: "Filter by staff" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Filter by staff" })).toHaveCount(0);
   const staffSearchRequest = page.waitForRequest(request => {
     const url = new URL(request.url());
     return request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests") &&
