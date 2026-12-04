@@ -188,7 +188,7 @@ func(r *StaffLeaveRepository) ListRequests(ctx context.Context,actor,school int6
     AND ($2='' OR q.status=$2 OR ($2='partially_cancelled' AND q.status='approved' AND q.cancelled_start_date IS NOT NULL))
     AND ($3=0 OR q.staff_principal_id=$3)
     AND (NULLIF($4,'') IS NULL OR daterange(q.start_date,CASE WHEN q.status='approved' AND q.cancelled_start_date IS NOT NULL THEN q.effective_end_date ELSE q.end_date END,'[]') @> NULLIF($4,'')::date)
-    AND (NULLIF($5,'') IS NULL OR daterange(q.start_date,q.effective_end_date,'[]') && daterange(NULLIF($5,'')::date,NULLIF($6,'')::date,'[]'))
+    AND (NULLIF($5,'') IS NULL OR daterange(q.start_date,CASE WHEN q.status='approved' AND q.cancelled_start_date IS NOT NULL THEN q.effective_end_date ELSE q.end_date END,'[]') && daterange(NULLIF($5,'')::date,NULLIF($6,'')::date,'[]'))
   ORDER BY q.created_at DESC,q.id DESC`,school,status,staffID,onDate,fromDate,toDate)
  if e!=nil{return nil,e};defer rows.Close()
  out:=[]StaffLeaveRequest{}
