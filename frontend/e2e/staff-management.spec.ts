@@ -1088,7 +1088,7 @@ test("staff leave creation and cancellation refresh employee audit history", asy
   await expect.poll(() => auditReads).toBeGreaterThan(afterCreateAuditReadCount);
 });
 
-test("staff leave request filters send the selected status and staff scope", async ({ page }) => {
+test("staff leave request filters send status and search matches staff members", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [
     {
       id: 1, principal_id: 501, school_id: 10, username: "leave.teacher",
@@ -1103,8 +1103,7 @@ test("staff leave request filters send the selected status and staff scope", asy
       status: "disabled", must_change_password: false,
     },
   ];
-  const permissions = ["users.read", "staff.leave.read"];
-  await signInAndOpenStaff(page, rows, undefined, permissions);
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.leave.read"]);
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   const approvedRequest = page.waitForRequest(request => {
     const url = new URL(request.url());
@@ -1117,21 +1116,20 @@ test("staff leave request filters send the selected status and staff scope", asy
   expect(approvedURL.searchParams.get("status")).toBe("approved");
   await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
 
-  const staffScopedRequest = page.waitForRequest(request => {
+  expect(page.getByRole("button", { name: "Filter by staff" })).toHaveCount(0);
+  const staffSearchRequest = page.waitForRequest(request => {
     const url = new URL(request.url());
     return request.method() === "GET" && url.pathname.endsWith("/school/staff-leave/requests") &&
-      url.searchParams.get("status") === "approved" &&
-      url.searchParams.get("staff_principal_id") === "502";
+      url.searchParams.get("status") === "approved" && url.searchParams.get("search") === "Second Teacher";
   });
-  await page.getByRole("button", { name: "Filter by staff" }).click();
-  await page.getByRole("option", { name: "Second Teacher · EMP-LEAVE-02" }).click();
-  const scopedURL = new URL((await staffScopedRequest).url());
-  expect(scopedURL.searchParams.get("status")).toBe("approved");
-  expect(scopedURL.searchParams.get("staff_principal_id")).toBe("502");
-  await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search leave requests" }).fill("Second Teacher");
+  const searchURL = new URL((await staffSearchRequest).url());
+  expect(searchURL.searchParams.get("status")).toBe("approved");
+  expect(searchURL.searchParams.get("search")).toBe("Second Teacher");
+  expect(searchURL.searchParams.has("staff_principal_id")).toBe(false);
 });
 
-test("staff leave search is debounced and academic-year options load only when advanced filters open", async ({ page }) => {
+test("staff leave search is debounced and academic-year options load with the main filters", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [{
     id: 1, principal_id: 501, school_id: 10, username: "leave.search",
     employee_code: "EMP-LEAVE-SEARCH", full_name: "Search Teacher", designation: "Teacher",
@@ -1155,13 +1153,14 @@ test("staff leave search is debounced and academic-year options load only when a
   await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Leave Teacher" })).toBeVisible();
   await expect(page.getByText("Loading Academic Year filter options…")).toHaveCount(0);
+  await expect(page.getByLabel("Filter leave requests by Academic Year")).toBeVisible();
   expect(leaveRequests).toHaveLength(1);
   expect(staffDirectoryRequests).toHaveLength(0);
-  expect(academicYearRequests).toHaveLength(0);
+  await expect.poll(() => academicYearRequests.length).toBe(1);
   expect(holidayRequests).toHaveLength(0);
 
   await page.getByRole("button", { name: /Advanced filters/ }).click();
-  await expect(page.getByLabel("Filter leave requests by Academic Year")).toBeVisible();
+  await expect(page.getByLabel("Leave requests from date")).toBeVisible();
   await expect.poll(() => academicYearRequests.length).toBe(1);
   expect(holidayRequests).toHaveLength(0);
 
