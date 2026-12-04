@@ -334,7 +334,7 @@
 .staff-leave-detail-content .staff-leave-detail-wide{grid-column:1/-1}
 .staff-leave-detail-reason{white-space:pre-wrap}
 .staff-leave-detail-drawer>footer{display:flex;flex-wrap:wrap;gap:8px;padding:14px 22px;border-top:1px solid var(--color-border)}
-@media(max-width:700px){
+@media(max-width:850px){
  .staff-leave-table-wrap{border-radius:8px;overflow:visible;border:0;background:transparent}
  .staff-leave-requests-table,.staff-leave-requests-table tbody{display:block;width:100%}
  .staff-leave-requests-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -401,7 +401,7 @@
 .staff-leave-detail-reason-section h4{color:var(--color-info)}
 .staff-leave-detail-reason{margin:0;color:var(--color-text);font-size:11px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 .staff-leave-detail-drawer>footer{background:var(--color-surface);box-shadow:0 -4px 14px color-mix(in srgb,var(--color-text) 5%,transparent)}
-@media(max-width:700px){
+@media(max-width:850px){
  .staff-leave-row-menu{justify-content:flex-end}
  .staff-leave-row-menu-popover{right:0;min-width:185px}
  .staff-leave-detail-header{padding:20px 16px!important}
@@ -424,7 +424,7 @@
 .staff-leave-detail-drawer>footer .staff-leave-reject{border-color:color-mix(in srgb,var(--color-danger) 55%,var(--color-border));background:color-mix(in srgb,var(--color-danger) 8%,var(--color-surface));color:var(--color-danger)}
 .staff-leave-detail-drawer>footer .staff-leave-reject:hover{background:color-mix(in srgb,var(--color-danger) 15%,var(--color-surface))}
 .staff-leave-detail-drawer>footer button:not(.staff-leave-approve):not(.staff-leave-reject):hover{border-color:var(--color-focus);background:var(--color-surface-muted)}
-@media(max-width:700px){.staff-leave-detail-drawer>footer{gap:7px;padding:12px 14px}.staff-leave-detail-drawer>footer button{flex:1 1 0;min-width:0;padding:8px 9px}}
+@media(max-width:850px){.staff-leave-detail-drawer>footer{gap:7px;padding:12px 14px}.staff-leave-detail-drawer>footer button{flex:1 1 0;min-width:0;padding:8px 9px}}
 
 
 /* Keep the page behind the detail drawer stationary; only the drawer body may scroll. */
@@ -456,10 +456,21 @@
 .staff-leave-balance-sample strong{color:var(--color-text);font-size:11px;font-weight:750}
 .staff-leave-balance-sample small{color:var(--color-text-muted);font-size:9px;line-height:1.4;overflow-wrap:anywhere}
 .staff-leave-balance-sample span{justify-self:start;padding:2px 6px;border:1px solid var(--color-info);border-radius:999px;background:color-mix(in srgb,var(--color-info) 9%,var(--color-surface));color:var(--color-info);font-size:8px;font-weight:750;letter-spacing:.03em;text-transform:uppercase}
-@media(max-width:700px){.staff-leave-requests-table td:nth-child(5){grid-column:1/-1}.staff-leave-balance-sample{grid-template-columns:auto 1fr;align-items:center;column-gap:8px}.staff-leave-balance-sample span{grid-column:1/-1}}
+@media(max-width:850px){.staff-leave-requests-table td:nth-child(5){grid-column:1/-1}.staff-leave-balance-sample{grid-template-columns:auto 1fr;align-items:center;column-gap:8px}.staff-leave-balance-sample span{grid-column:1/-1}}
 
 /* Date-range helper occupies its own row so it never shifts the aligned controls. */
 .staff-leave-filters{align-items:start}
 .staff-leave-filters>label{align-content:start;align-self:start}
 .staff-leave-date-range-hint{grid-column:1/-1;margin:0;padding:2px 0 0;color:var(--color-text-muted);font-size:var(--form-helper-font-size);line-height:1.45}
 @media(max-width:760px){.staff-leave-date-range-hint{grid-column:1/-1}}
+
+
+/* Confirmation dialogs call out changing record values without changing the shared dialog shell. */
+.staff-leave-confirm-value{display:inline;color:var(--color-text);font-weight:800;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--color-primary) 35%,transparent);text-decoration-thickness:1px;text-underline-offset:3px}
+
+/* Keep request cards inside the available width on narrow and tablet layouts. */
+@media(max-width:850px){
+ .staff-leave-table-wrap,.staff-leave-requests-table,.staff-leave-requests-table tbody,.staff-leave-requests-table tbody tr,.staff-leave-requests-table td{box-sizing:border-box;max-width:100%;min-width:0}
+ .staff-leave-requests-table td,.staff-leave-requests-table td>*{overflow-wrap:anywhere;word-break:normal}
+ .staff-leave-table-staff strong{overflow-wrap:anywhere;white-space:normal}
+}
