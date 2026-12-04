@@ -4772,7 +4772,7 @@ test("staff leave request field errors clear as each required field is corrected
 
   await page.getByLabel("Leave start date").click();
   await chooseCalendarDate(page.getByRole("dialog", { name: "Choose leave start date" }), dayAfterTomorrow);
-  await page.getByRole("button", { name: "Submit for approval" }).click();
+  await page.getByRole("button", { name: "Review request" }).click();
   await expect(page.getByText("End date must be on or after the start date.")).toBeVisible();
   await expect(page.getByLabel("Leave end date")).toHaveAttribute("aria-describedby", "leave-end-date-error");
 
@@ -4782,7 +4782,7 @@ test("staff leave request field errors clear as each required field is corrected
 
   await page.getByLabel("Leave duration").click();
   await page.getByRole("option", { name: "Half day" }).click();
-  await page.getByRole("button", { name: "Submit for approval" }).click();
+  await page.getByRole("button", { name: "Review request" }).click();
   await expect(page.getByText("Half-day leave must cover one date only.")).toBeVisible();
   await expect(page.getByLabel("Leave duration")).toHaveAttribute("aria-describedby", "leave-duration-error");
 
@@ -4834,7 +4834,7 @@ test("staff leave request submits a valid half-day application with its selected
   await expect(halfDaySession).toContainText("Second half");
   await page.getByLabel("Reason").fill("Medical appointment");
 
-  await page.getByRole("button", { name: "Submit for approval" }).click();
+  await page.getByRole("button", { name: "Review request" }).click(); await page.getByRole("button", { name: "Submit for approval", exact: true }).click();
   const submittedApplication = page.locator("article").filter({ hasText: "Medical appointment" });
   await expect(submittedApplication).toBeVisible();
   await expect(submittedApplication).toContainText("pending");
@@ -5027,7 +5027,7 @@ test("school holiday creation suppresses duplicate form submissions while saving
   const modalBody = dialog.locator(".app-modal-content");
   expect(await modalBody.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
   await form.getByRole("button", { name: "Save holiday" }).click();
-  await expect.poll(() => attempts).toBe(1);
+  await page.getByRole("button", { name: "Save holiday", exact: true }).last().click(); await expect.poll(() => attempts).toBe(1);
   await form.evaluate(element => (element as HTMLFormElement).requestSubmit());
   expect(attempts).toBe(1);
   releaseRequest();
