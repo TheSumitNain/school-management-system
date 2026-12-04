@@ -318,8 +318,8 @@
 .staff-leave-type-code{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:26px;padding:3px 7px;border:1px solid var(--color-info);border-radius:7px;background:color-mix(in srgb,var(--color-info) 9%,var(--color-surface));color:var(--color-info);font-size:10px;font-weight:750;letter-spacing:.03em}
 .staff-leave-details-button{min-height:30px;padding:5px 8px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-surface);color:var(--color-text);font:inherit;font-size:10px;font-weight:650;cursor:pointer}
 .staff-leave-details-button:hover{border-color:var(--color-focus);color:var(--color-focus)}
-.staff-leave-detail-backdrop{position:fixed;z-index:1000;inset:0;display:flex;justify-content:flex-end;background:color-mix(in srgb,#000 38%,transparent)}
-.staff-leave-detail-drawer{display:flex;flex-direction:column;width:min(520px,100%);height:100%;background:var(--color-surface);color:var(--color-text);box-shadow:-12px 0 36px color-mix(in srgb,#000 18%,transparent)}
+.staff-leave-detail-backdrop{position:fixed;z-index:1000;inset:0;display:flex;justify-content:flex-end;background:var(--color-overlay)}
+.staff-leave-detail-drawer{display:flex;flex-direction:column;width:min(520px,100%);height:100%;background:var(--color-surface);color:var(--color-text);box-shadow:var(--shadow-md)}
 .staff-leave-detail-drawer>header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 22px;border-bottom:1px solid var(--color-border)}
 .staff-leave-detail-drawer>header h3{margin:0;font-size:16px}
 .staff-leave-detail-drawer>header p{margin:5px 0 0;color:var(--color-text-muted);font-size:11px}
@@ -418,7 +418,7 @@
 .staff-leave-detail-drawer>footer{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:9px;padding:15px 22px;border-top:1px solid var(--color-border);background:var(--color-surface);box-shadow:0 -5px 16px color-mix(in srgb,var(--color-text) 6%,transparent)}
 .staff-leave-detail-drawer>footer button{display:inline-flex;min-width:104px;min-height:38px;align-items:center;justify-content:center;padding:8px 15px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:650 11px var(--font-family);cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
 .staff-leave-detail-drawer>footer button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
-.staff-leave-detail-drawer>footer .staff-leave-approve{border-color:var(--color-success);background:var(--color-success);color:white}
+.staff-leave-detail-drawer>footer .staff-leave-approve{border-color:var(--color-success);background:var(--color-success-soft);color:var(--color-success)}
 .staff-leave-detail-drawer>footer .staff-leave-approve:hover{filter:brightness(.94)}
 .staff-leave-detail-drawer>footer .staff-leave-reject{border-color:color-mix(in srgb,var(--color-danger) 55%,var(--color-border));background:color-mix(in srgb,var(--color-danger) 8%,var(--color-surface));color:var(--color-danger)}
 .staff-leave-detail-drawer>footer .staff-leave-reject:hover{background:color-mix(in srgb,var(--color-danger) 15%,var(--color-surface))}
