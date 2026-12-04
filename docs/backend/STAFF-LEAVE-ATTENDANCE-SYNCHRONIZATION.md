@@ -201,3 +201,18 @@ The current `work` branch now contains the next backend and frontend implementat
 **Verification status:** implementation and regression tests are present on `work` through commit `e9eb3097a94fcdeccda1f340f7418ccf5845e8d2`. The latest commit fixes PostgreSQL audit-failure test trigger setup. This checkpoint has not yet been freshly verified by the user on their local database after these commits. Run the targeted V76 PostgreSQL integration tests, full backend tests and vet, then frontend typecheck/build and the relevant Playwright suites. Do not mark the Attendance/Leave page complete until those results and authenticated acceptance are clean.
 
 **Still intentionally pending:** enforcing a non-null `leave_request_id` for every newly written Leave attendance row (after checking all legacy writers and reconciling historical unlinked rows), a full multi-day request correction/cancellation UI, and the earlier four Daily Attendance Playwright failures (monthly detail count, responsive overflow assertion, and the two custom date-picker test interactions). Do not silently bypass those failures or weaken their assertions without inspecting the UI behavior.
+
+
+### Implementation checkpoint — approved leave partial cancellation (V86)
+
+The current `work` branch contains the first coordinated implementation of approved leave cancellation:
+
+- V86 preserves the original `start_date` and `end_date`, stores the cancelled suffix, mandatory reason, actor and timestamp, and exposes a generated `effective_end_date`.
+- A request crossing today remains canonically approved for its historical portion and is exposed to the UI as `partially_cancelled`. A request starting today or later becomes fully `cancelled`; a past-only request cannot be cancelled.
+- The cancellation transaction takes the per-school/staff leave-timeline advisory lock, updates cancellation metadata, removes only linked Attendance projections from today onward, writes projection-removal and request audit events, and commits atomically.
+- No synthetic Present/Absent rows are created. The released dates become eligible for ordinary attendance marking.
+- Request list date filters, Attendance leave context, monthly CSV context, Attendance conflict checks and the substitute-on-approved-leave database guard use the effective approved range. Full cancellation history remains searchable against the original range.
+- The UI now asks for a mandatory cancellation reason, confirms the current/future range, displays the effective remaining range and discloses the original/cancelled ranges plus actor, timestamp and reason in details.
+- The V86 down migration refuses to run after any approved cancellation has been recorded, because dropping its metadata would reactivate cancelled dates or erase the audit history.
+
+**Verification status:** code and integration/UI regression coverage have been added on `work`, but the user has not yet run V86 against the local PostgreSQL test database. Do not apply this migration to the persistent application database before the usual backup/restore rehearsal. Run the focused cancellation integration test, the full backend tests and vet, frontend typecheck/build, and the leave/attendance Playwright suites before considering this batch verified.
