@@ -1041,6 +1041,24 @@ func TestApprovedStaffLeavePartialAndFullCancellationPostgresIntegration(t *test
   _=tx.Rollback(f.ctx)
  })
 
+ t.Run("partial cancellation audit failure rolls back metadata and projection deletion",func(t *testing.T){
+  id:=createApproved(date(-15),date(1),"Partial cancellation rollback integration")
+  const functionName="test_staff_leave_partial_cancel_audit_failure"
+  const triggerName="trg_test_staff_leave_partial_cancel_audit_failure"
+  if _,err:=f.pool.Exec(f.ctx,`CREATE OR REPLACE FUNCTION public.test_staff_leave_partial_cancel_audit_failure() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN IF NEW.action='staff.leave.partially_cancelled' THEN RAISE EXCEPTION 'forced partial cancellation audit failure'; END IF; RETURN NEW; END $`);err!=nil{t.Fatalf("create partial cancellation audit failure function: %v",err)}
+  if _,err:=f.pool.Exec(f.ctx,`CREATE TRIGGER trg_test_staff_leave_partial_cancel_audit_failure BEFORE INSERT ON public.audit_events FOR EACH ROW EXECUTE FUNCTION public.test_staff_leave_partial_cancel_audit_failure()`);err!=nil{t.Fatalf("create partial cancellation audit failure trigger: %v",err)}
+  t.Cleanup(func(){_,_=f.pool.Exec(context.Background(),`DROP TRIGGER IF EXISTS trg_test_staff_leave_partial_cancel_audit_failure ON public.audit_events`);_,_=f.pool.Exec(context.Background(),`DROP FUNCTION IF EXISTS public.test_staff_leave_partial_cancel_audit_failure()`)})
+  if err:=f.repo.Cancel(f.ctx,f.adminPrincipalID,f.schoolID,id,"Audit rollback test");err==nil{t.Fatal("partial cancellation unexpectedly succeeded when request audit failed")}
+  if _,err:=f.pool.Exec(f.ctx,`DROP TRIGGER IF EXISTS trg_test_staff_leave_partial_cancel_audit_failure ON public.audit_events`);err!=nil{t.Fatalf("drop partial cancellation audit failure trigger: %v",err)}
+  if _,err:=f.pool.Exec(f.ctx,`DROP FUNCTION IF EXISTS public.test_staff_leave_partial_cancel_audit_failure()`);err!=nil{t.Fatalf("drop partial cancellation audit failure function: %v",err)}
+  var status string
+  var cancelledStart *time.Time
+  var projections int
+  if err:=f.pool.QueryRow(f.ctx,`SELECT status,cancelled_start_date FROM staff_leave_requests WHERE id=$1`,id).Scan(&status,&cancelledStart);err!=nil{t.Fatalf("read rolled-back partial request: %v",err)}
+  if err:=f.pool.QueryRow(f.ctx,`SELECT count(*) FROM staff_attendance_records WHERE school_id=$1 AND leave_request_id=$2`,f.schoolID,id).Scan(&projections);err!=nil{t.Fatalf("count projections after audit rollback: %v",err)}
+  if status!="approved"||cancelledStart!=nil||projections!=17{t.Fatalf("audit rollback left status=%q cancelled_start=%v projections=%d; want approved, nil, 17",status,cancelledStart,projections)}
+ })
+
  t.Run("future approved leave can be fully cancelled with audit",func(t *testing.T){
   start,end:=date(10),date(11)
   id:=createApproved(start,end,"Future cancellation integration")
