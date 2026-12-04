@@ -103,3 +103,9 @@
 .staff-member-combobox-options>button{display:flex;width:100%;min-height:36px;align-items:center;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--color-text);font:inherit;text-align:left;cursor:pointer}
 .staff-member-combobox-options>button:hover,.staff-member-combobox-options>button:focus-visible,.staff-member-combobox-options>button[aria-selected=true]{outline:none;background:var(--color-surface-muted);color:var(--color-primary)}
 .staff-member-combobox-options>p{margin:0;padding:10px;color:var(--color-text-muted);font-size:var(--form-helper-font-size)}
+
+/* Requests is a single-panel view: span the entire available staff workspace. */
+.staff-leave-grid.staff-leave-requests-grid{grid-template-columns:minmax(0,1fr);width:100%;min-width:0}
+.staff-leave-grid.staff-leave-requests-grid>.staff-leave-panel{width:100%;min-width:0}
+/* Separate holiday totals from the Academic Year selector and the first list row. */
+.staff-leave-holiday-summary{margin:12px 0 16px;gap:9px}
