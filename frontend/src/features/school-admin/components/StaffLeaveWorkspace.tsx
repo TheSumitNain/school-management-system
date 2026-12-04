@@ -329,7 +329,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   if(writeLocks.current.cancel)return;writeLocks.current.cancel=true;setCancelError("");
   try{
    await cancel.mutateAsync({requestID:cancelTarget,...(cancelReason.trim()?{reason:cancelReason.trim()}:{})});
-   notifyToast("success",requiresReason?"Approved leave cancellation saved.":"Pending leave request cancelled.");
+   notifyToast("success",requiresReason?"Approved leave cancellation saved.":"Leave request cancelled.");
    setCancelTarget(null);setCancelReason("");
   }catch(e){setCancelError(errorText(e,"Unable to cancel the leave request."));}
   finally{writeLocks.current.cancel=false;}
@@ -489,8 +489,8 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
     {requests.data?.data.find(item=>item.id===cancelTarget)?.status==="approved"&&<label className="staff-leave-cancellation-reason"><FieldLabel label="Cancellation reason" required/><textarea value={cancelReason} maxLength={1000} rows={3} onChange={event=>{setCancelReason(event.target.value);setCancelError("");}} placeholder="Explain why this approved leave is being cancelled."/></label>}
     {cancelError&&<p className="staff-leave-error" role="alert">{cancelError}</p>}
     <div className="app-modal-actions staff-leave-modal-actions">
-     <button type="button" className="staff-secondary-button" onClick={()=>{setCancelTarget(null);setCancelReason("");setCancelError("");}} disabled={cancel.isPending}>Back</button>
-     <button type="button" className="primary" onClick={()=>void confirmCancel()} disabled={cancel.isPending}>{cancel.isPending?"Saving…":requests.data?.data.find(item=>item.id===cancelTarget)?.status==="approved"?"Confirm cancellation":"Cancel request"}</button>
+     <button type="button" className="app-modal-cancel staff-secondary-button" onClick={()=>{setCancelTarget(null);setCancelReason("");setCancelError("");}} disabled={cancel.isPending}>Cancel</button>
+     <button type="button" className="app-modal-confirm primary" onClick={()=>void confirmCancel()} disabled={cancel.isPending}>{cancel.isPending?"Saving…":requests.data?.data.find(item=>item.id===cancelTarget)?.status==="approved"?"Confirm cancellation":"Cancel request"}</button>
     </div>
    </Modal>
  </section>;
