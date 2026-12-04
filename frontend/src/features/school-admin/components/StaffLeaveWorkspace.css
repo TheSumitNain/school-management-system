@@ -123,7 +123,7 @@
 /* Compact filter toolbar: keep frequently used filters together without stretching them like form fields. */
 .staff-leave-filter-toolbar{
  display:grid;
- grid-template-columns:minmax(220px,280px) minmax(130px,150px) minmax(140px,160px) minmax(150px,175px) auto;
+ grid-template-columns:minmax(220px,280px) minmax(120px,140px) minmax(130px,150px) minmax(160px,190px) auto;
  align-items:end;
  justify-content:start;
  gap:10px;
@@ -132,14 +132,15 @@
 }
 .staff-leave-filter-toolbar>.staff-leave-search,
 .staff-leave-filter-toolbar>.staff-leave-status-filter,
- .staff-leave-filter-toolbar>.staff-leave-type-filter,
-.staff-leave-filter-toolbar>.staff-leave-staff-filter{
+.staff-leave-filter-toolbar>.staff-leave-type-filter,
+.staff-leave-filter-toolbar>.staff-leave-academic-year-filter{
  display:grid!important;
  width:100%;
  min-width:0;
  gap:5px;
  margin:0;
 }
+.staff-leave-academic-year-error{grid-column:1/-1;margin:0}
 .staff-management-page .staff-leave-filter-toolbar .staff-leave-search .search{
  display:flex;
  box-sizing:border-box;
@@ -170,13 +171,13 @@
  }
  .staff-leave-filter-toolbar>.staff-leave-search{grid-column:1/-1}
  .staff-leave-filter-toolbar>.staff-leave-type-filter{grid-column:2;grid-row:2}
- .staff-leave-filter-toolbar>.staff-leave-staff-filter{grid-column:1;grid-row:3}
+ .staff-leave-filter-toolbar>.staff-leave-academic-year-filter{grid-column:1;grid-row:3}
  .staff-leave-filter-toolbar>.staff-leave-advanced-toggle{grid-column:2;grid-row:3}
 }
 @media(max-width:520px){
  .staff-leave-filter-toolbar{grid-template-columns:minmax(0,1fr);max-width:none}
  .staff-leave-filter-toolbar>.staff-leave-type-filter,
- .staff-leave-filter-toolbar>.staff-leave-staff-filter,
+ .staff-leave-filter-toolbar>.staff-leave-academic-year-filter,
  .staff-leave-filter-toolbar>.staff-leave-advanced-toggle{grid-column:auto;grid-row:auto}
  .staff-leave-filter-toolbar .staff-leave-advanced-toggle{width:100%}
 }
