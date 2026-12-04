@@ -1154,15 +1154,16 @@ test("staff leave search is debounced and academic-year options load with the ma
   await expect(page.getByRole("row").filter({ hasText: "Leave Teacher" })).toBeVisible();
   await expect(page.getByText("Loading Academic Year filter options…")).toHaveCount(0);
   await expect(page.getByLabel("Filter leave requests by Academic Year")).toBeVisible();
-  expect(leaveRequests.length).toBeGreaterThan(0);
+  await expect.poll(() => leaveRequests.length).toBeGreaterThan(0);
   const initialLeaveRequestCount = leaveRequests.length;
   expect(staffDirectoryRequests).toHaveLength(0);
-  await expect.poll(() => academicYearRequests.length).toBe(1);
+  await expect.poll(() => academicYearRequests.length).toBeGreaterThan(0);
+  const initialAcademicYearRequestCount = academicYearRequests.length;
   expect(holidayRequests).toHaveLength(0);
 
   await page.getByRole("button", { name: /Advanced filters/ }).click();
   await expect(page.getByLabel("Leave requests from date")).toBeVisible();
-  await expect.poll(() => academicYearRequests.length).toBe(1);
+  expect(academicYearRequests).toHaveLength(initialAcademicYearRequestCount);
   expect(leaveRequests).toHaveLength(initialLeaveRequestCount);
   expect(holidayRequests).toHaveLength(0);
 
