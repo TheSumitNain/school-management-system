@@ -1118,9 +1118,11 @@ test("staff leave search is debounced and academic-year options load only when a
   const leaveRequests: string[] = [];
   const academicYearRequests: string[] = [];
   const holidayRequests: string[] = [];
+  const staffDirectoryRequests: string[] = [];
   page.on("request", request => {
     if (request.method() !== "GET") return;
     const url = new URL(request.url());
+    if (url.pathname.endsWith("/school/staff")) staffDirectoryRequests.push(url.toString());
     if (url.pathname.endsWith("/school/staff-leave/requests")) leaveRequests.push(url.toString());
     if (url.pathname.endsWith("/school/holidays/academic-years")) academicYearRequests.push(url.toString());
     if (url.pathname.endsWith("/school/holidays")) holidayRequests.push(url.toString());
@@ -1131,6 +1133,7 @@ test("staff leave search is debounced and academic-year options load only when a
   await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
   await expect(page.getByText("No leave requests match these filters.")).toBeVisible();
   expect(leaveRequests).toHaveLength(1);
+  expect(staffDirectoryRequests).toHaveLength(0);
   expect(academicYearRequests).toHaveLength(0);
   expect(holidayRequests).toHaveLength(0);
 
