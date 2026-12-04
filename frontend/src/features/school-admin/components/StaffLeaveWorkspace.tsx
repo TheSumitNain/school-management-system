@@ -168,7 +168,6 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const types=useStaffLeaveTypesQuery(view==="requests"&&canRead);
  const holidayAcademicYears=useHolidayAcademicYearsQuery((view==="requests"&&canRead&&showAdvancedFilters)||(view==="holidays"&&(canReadHolidays||canManageHolidays)));
  const requestAcademicYear=holidayAcademicYears.data?.data.find(item=>String(item.id)===requestAcademicYearID)??null;
- const fromDateError = "";
  const toDateError = fromDate && toDate && fromDate > toDate
   ? "The To date must be on or after the From date."
   : "";
