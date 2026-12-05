@@ -72,3 +72,10 @@ The `GET /school/timetable/current-year` endpoint returns the active current aca
 - `GET /school/teacher-assignments` returns `effective_from` and nullable `effective_to` for each assignment.
 - Overlapping active date ranges for the same teacher + section + subject return HTTP 409 with a `teacher_principal_id` field error. Different teachers may co-teach the same subject in the same section.
 - The database migration also preserves a compatibility default for older internal callers; the public API requires Effective From explicitly.
+
+
+### Subject Teacher effective-date enforcement (V88)
+
+- Student roster authorization for Subject Teachers is date-scoped using the school's current Asia/Kolkata date and the assignment's inclusive effective range.
+- Weekly timetable entries require an assignment effective today with no Effective To because weekly entries have no calendar occurrence date.
+- Substitute-teacher coverage requires a matching Subject Teacher assignment effective on the requested `cover_date`.
