@@ -324,8 +324,8 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 	if _, err := attendanceRepo.UpdateLeave(ctx, adminPrincipalID, schoolID, multiAttendanceID, "SL", "full_day", nil, nil); !errors.Is(err, ErrStaffAttendanceLinkedLeaveRange) {
 		t.Fatalf("partial multi-day leave edit error=%v want ErrStaffAttendanceLinkedLeaveRange", err)
 	}
-	if _, err := attendanceRepo.Update(ctx, adminPrincipalID, schoolID, multiAttendanceID, "present", nil); !errors.Is(err, ErrStaffAttendanceLinkedLeaveRange) {
-		t.Fatalf("partial multi-day leave cancellation error=%v want ErrStaffAttendanceLinkedLeaveRange", err)
+	if _, err := attendanceRepo.Update(ctx, adminPrincipalID, schoolID, multiAttendanceID, "present", nil); !errors.Is(err, ErrStaffAttendanceApprovedLeaveConflict) {
+		t.Fatalf("approved multi-day leave attendance edit error=%v want ErrStaffAttendanceApprovedLeaveConflict", err)
 	}
 	var multiStatus string
 	var multiAttendanceCount int
