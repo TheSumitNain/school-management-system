@@ -429,9 +429,12 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
         </dl>
        </section>}
       </div>
-      {(detailRequest.status==="pending"||(detailRequest.status==="approved"&&detailRequest.end_date>=todayDate))&&(canDecide||canManageRequests)&&<footer>
+      {detailRequest.status==="pending"&&(canDecide||canManageRequests)&&<footer>
        {canDecide&&<><button type="button" className="staff-secondary-button staff-leave-approve" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Approve</button><button type="button" className="staff-secondary-button staff-leave-reject" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Reject</button></>}
-       {canManageRequests&&(detailRequest.status==="pending"||(detailRequest.status==="approved"&&detailRequest.end_date>=todayDate))&&<button type="button" className="staff-secondary-button" onClick={()=>{setCancelReason("");setCancelError("");setCancelTarget(detailRequest.id);setDetailRequestID(null);}}>{detailRequest.status==="pending"?"Cancel request":"Cancel approved leave"}</button>}
+       {canManageRequests&&<button type="button" className="staff-secondary-button" onClick={()=>{setCancelReason("");setCancelError("");setCancelTarget(detailRequest.id);setDetailRequestID(null);}}>Cancel request</button>}
+      </footer>}
+      {detailRequest.status==="approved"&&detailRequest.end_date>=todayDate&&canManageRequests&&<footer>
+       <button type="button" className="staff-secondary-button" onClick={()=>{setCancelReason("");setCancelError("");setCancelTarget(detailRequest.id);setDetailRequestID(null);}}>Cancel approved leave</button>
       </footer>}
      </section>
     </div>}
