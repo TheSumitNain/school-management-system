@@ -3263,7 +3263,7 @@ test("academic assignment workspace creates and revokes subject and class in-cha
     const path = url.pathname.replace(/^\/api/, "");
     const method = request.method();
     if (path === "/school/academic-years" && method === "GET") {
-      await route.fulfill({ json: { academic_years: [{ id: 2026, name: "2026–27", status: "active", is_current: true }] } });
+      await route.fulfill({ json: { academic_years: [{ id: 2026, name: "2026–27", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } });
       return;
     }
     if (path === "/school/classes" && method === "GET") {
@@ -3375,7 +3375,7 @@ test("academic assignment read-only permissions show history without management 
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/api/, "");
     if (path === "/school/academic-years") {
-      await route.fulfill({ json: { academic_years: [{ id: 2026, name: "2026–27", status: "active", is_current: true }] } });
+      await route.fulfill({ json: { academic_years: [{ id: 2026, name: "2026–27", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } });
       return;
     }
     if (path === "/school/classes") {
@@ -3395,7 +3395,7 @@ test("academic assignment read-only permissions show history without management 
       return;
     }
     if (path === "/school/teacher-assignments") {
-      await route.fulfill({ json: { assignments: [{ id: 903, academic_year_id: 2026, section_id: 301, section_name: "A", class_name: "Class 6", subject_id: 9, subject_name: "Mathematics", teacher_principal_id: 501, teacher_username: "teacher.alpha", assigned_at: "2026-04-01T00:00:00.000Z", revoked_at: null }] } });
+      await route.fulfill({ json: { assignments: [{ id: 903, academic_year_id: 2026, section_id: 301, section_name: "A", class_name: "Class 6", subject_id: 9, subject_name: "Mathematics", teacher_principal_id: 501, teacher_username: "teacher.alpha", assigned_at: "2026-04-01T00:00:00.000Z", effective_from: "2026-04-01", effective_to: null, revoked_at: null }] } });
       return;
     }
     if (path === "/school/class-incharge-assignments") {
@@ -3446,7 +3446,9 @@ test("staff profile shows only the selected employee's academic assignments and 
   const expectedAssignmentDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date("2026-04-01T00:00:00.000Z"));
   await expect(dialog.getByText(`Assigned ${expectedAssignmentDate}`).first()).toBeVisible();
   await expect(dialog.getByText(/Revoked ·/)).toBeVisible();
-  await expect(dialog.getByText("2 active")).toBeVisible();
+  const assignmentSummary = dialog.locator(".staff-assignment-summary");
+  await expect(assignmentSummary.getByText("2", { exact: true })).toBeVisible();
+  await expect(assignmentSummary.getByText("Active assignments", { exact: true })).toBeVisible();
 });
 
 test("staff profile clears the previous employee's academic assignments while the next profile loads", async ({ page }) => {
