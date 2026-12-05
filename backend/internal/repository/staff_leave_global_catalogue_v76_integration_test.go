@@ -304,8 +304,8 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 
 	// A single-date correction must not partially rewrite a multi-day approved
 	// request; the full canonical request remains the unit of correction.
-	multiStart := time.Now().AddDate(0, 0, -8).Format("2006-01-02")
-	multiEnd := time.Now().AddDate(0, 0, -7).Format("2006-01-02")
+	multiStart := time.Now().AddDate(0, 0, 8).Format("2006-01-02")
+	multiEnd := time.Now().AddDate(0, 0, 9).Format("2006-01-02")
 	multiRequest, err := leaveRepo.CreateRequest(ctx, adminPrincipalID, schoolID, StaffLeaveRequest{
 		StaffPrincipalID: staffPrincipalID, LeaveTypeID: canonicalTypeID,
 		StartDate: multiStart, EndDate: multiEnd, DurationType: "full_day",
