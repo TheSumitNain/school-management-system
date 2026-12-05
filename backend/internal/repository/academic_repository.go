@@ -37,6 +37,7 @@ var (
 	ErrPromotionBeforeAttendance = errors.New("promotion date precedes recorded attendance")
 	ErrAdmissionAfterEnrollmentDate = errors.New("admission date is after enrollment start date")
 	ErrInvalidAcademicInput = errors.New("invalid academic input")
+	ErrTeacherSubjectAssignmentOverlap = errors.New("teacher already has an overlapping assignment for this subject and section")
 )
 
 type AcademicYear struct {
@@ -262,6 +263,8 @@ func academicWriteError(err error) error {
 				return ErrAcademicRollNumberConflict
 			case "ux_student_basic_details_school_registration_number":
 				return ErrStudentRegistrationNumberConflict
+			case "teacher_subject_assignments_effective_overlap":
+				return ErrTeacherSubjectAssignmentOverlap
 			case "student_enrollments_admission_not_after_enrollment":
 				return ErrAdmissionAfterEnrollmentDate
 			default:
