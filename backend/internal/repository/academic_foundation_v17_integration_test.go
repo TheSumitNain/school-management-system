@@ -933,6 +933,13 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err != nil || len(teacherAssignments) != 1 || teacherAssignments[0].ID != teacherAssignment.ID {
 		t.Fatalf("list teacher subject assignments through repository: items=%+v err=%v", teacherAssignments, err)
 	}
+	if teacherAssignment.EffectiveFrom.IsZero() || teacherAssignment.EffectiveTo != nil {
+		t.Fatalf("teacher assignment effective range not returned: %+v", teacherAssignment)
+	}
+	if _, err := academicRepo.CreateTeacherSubjectAssignmentWithDates(ctx, actorPrincipalID, schoolID,
+		apiYear.ID, apiSection.ID, apiSubject.ID, teacherPrincipalID, teacherAssignment.EffectiveFrom, nil); !errors.Is(err, ErrTeacherSubjectAssignmentOverlap) {
+		t.Fatalf("overlapping teacher subject assignment error=%v; want ErrTeacherSubjectAssignmentOverlap", err)
+	}
 	if items, err := academicRepo.ListTeacherSubjectAssignments(ctx, actorPrincipalID, schoolID, foreignAcademicYearID, 0); err != nil || len(items) != 0 {
 		t.Fatalf("foreign academic year leaked into teacher assignment list: items=%+v err=%v", items, err)
 	}
