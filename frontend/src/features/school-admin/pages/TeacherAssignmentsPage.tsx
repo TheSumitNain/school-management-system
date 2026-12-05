@@ -14,7 +14,7 @@ import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import "./TeacherAssignmentsPage.css";
 
-type Year = { id: number; name: string; status: string; is_current: boolean };
+type Year = { id: number; name: string; status: string; is_current: boolean; starts_on: string; ends_on: string };
 type Section = { id: number; academic_year_id: number; class_id: number; name: string; is_active: boolean };
 type SchoolClass = { id: number; name: string; is_active: boolean };
 type Subject = { id: number; name: string; is_active: boolean };
@@ -40,6 +40,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const [sectionID, setSectionID] = useState("");
   const [subjectID, setSubjectID] = useState("");
   const [teacherID, setTeacherID] = useState("");
+  const [effectiveFrom, setEffectiveFrom] = useState("");
+  const [effectiveTo, setEffectiveTo] = useState("");
   const [inchargeYearID, setInchargeYearID] = useState("");
   const [inchargeSectionID, setInchargeSectionID] = useState("");
   const [inchargeTeacherID, setInchargeTeacherID] = useState("");
@@ -111,6 +113,9 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const subjectPrerequisitesMissing = !canReadYears || !canReadClasses || !canReadSubjects;
   const inchargePrerequisitesMissing = !canReadYears || !canReadClasses;
   const currentYearID = String(activeYears.find(item => item.is_current)?.id ?? "");
+  const selectedSubjectYear = activeYears.find(item => String(item.id) === yearID);
+  const subjectYearStart = selectedSubjectYear?.starts_on.slice(0, 10) ?? "";
+  const subjectYearEnd = selectedSubjectYear?.ends_on.slice(0, 10) ?? "";
   const listYearSelection = assignmentYearID === "current" && !currentYearID ? "all" : assignmentYearID;
   const selectedListYearID = listYearSelection === "current" ? currentYearID : listYearSelection === "all" ? "" : listYearSelection;
   const visibleAssignments = assignments.filter(item => !selectedListYearID || String(item.academic_year_id) === selectedListYearID);
@@ -126,6 +131,10 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     if(!sectionID)errors.sectionID="Select a section.";
     if(!subjectID)errors.subjectID="Select a subject.";
     if(!teacherID)errors.teacherID="Select a teacher.";
+    if(!effectiveFrom)errors.effectiveFrom="Select an effective start date.";
+    if(effectiveFrom && subjectYearStart && effectiveFrom < subjectYearStart)errors.effectiveFrom="Start date must be within the selected academic year.";
+    if(effectiveFrom && subjectYearEnd && effectiveFrom > subjectYearEnd)errors.effectiveFrom="Start date must be within the selected academic year.";
+    if(effectiveTo && (effectiveTo < effectiveFrom || effectiveTo > subjectYearEnd))errors.effectiveTo="End date must be within the academic year and on or after the start date.";
     setFieldErrors(errors);
     if(Object.keys(errors).length)return;
     setSaving(true); setFeedback(null);
@@ -133,6 +142,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       await createTeacherSubjectAssignment({
         academic_year_id: Number(yearID), section_id: Number(sectionID),
         subject_id: Number(subjectID), teacher_principal_id: Number(teacherID),
+        effective_from: effectiveFrom, effective_to: effectiveTo || null,
       });
       notifyToast("success", "Teacher assigned to the subject and section.");
       setFeedback(null);
@@ -146,6 +156,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       for (const [serverField, formField] of [
         ["academic_year_id", "yearID"], ["section_id", "sectionID"],
         ["subject_id", "subjectID"], ["teacher_principal_id", "teacherID"],
+        ["effective_from", "effectiveFrom"], ["effective_to", "effectiveTo"],
       ]) {
         if (serverErrors[serverField]) mapped[formField] = serverErrors[serverField];
       }
@@ -234,8 +245,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     {loading ? <div className="table-message">Loading teacher assignments…</div> : <>
       {canReadTeacherAssignments && <section className="table-panel assignment-panel">
         <div className="toolbar"><div><h3>Subject teachers</h3><small>{visibleAssignments.filter(item => !item.revoked_at).length} active assignments</small></div></div>
-        {canManageTeacherAssignments && <button type="button" className="primary assignment-open-dialog" disabled={loading||subjectLoadError||subjectPrerequisitesMissing} onClick={()=>{setYearID(currentYearID);setSectionID("");setFieldErrors({});setFeedback(null);setSubjectDialogOpen(true);}}><Plus size={15}/> Assign subject teacher</button>}
-        {visibleAssignments.length === 0 ? <div className="table-message">No subject teacher assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Subject</th><th>Teacher</th><th>Status</th>{canManageTeacherAssignments && <th>Action</th>}</tr></thead><tbody>{visibleAssignments.map(item => <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.subject_name}</td><td>{item.teacher_username}</td><td>{item.revoked_at ? "Revoked" : "Active"}</td>{canManageTeacherAssignments && <td>{!item.revoked_at && <button className="assignment-revoke" type="button" onClick={() => setSubjectToRevoke(item)} disabled={saving}><UserRoundX size={14}/> Revoke</button>}</td>}</tr>)}</tbody></table></div>}
+        {canManageTeacherAssignments && <button type="button" className="primary assignment-open-dialog" disabled={loading||subjectLoadError||subjectPrerequisitesMissing} onClick={()=>{const year=activeYears.find(item=>String(item.id)===currentYearID);const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setYearID(currentYearID);setSectionID("");setEffectiveFrom(year?today<start?start:today>end?end:today:"");setEffectiveTo("");setFieldErrors({});setFeedback(null);setSubjectDialogOpen(true);}}><Plus size={15}/> Assign subject teacher</button>}
+        {visibleAssignments.length === 0 ? <div className="table-message">No subject teacher assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Subject</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageTeacherAssignments && <th>Action</th>}</tr></thead><tbody>{visibleAssignments.map(item => <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.subject_name}</td><td>{item.teacher_username}</td><td>{item.effective_from.slice(0,10)}{item.effective_to ? ` – ${item.effective_to.slice(0,10)}` : " – Ongoing"}</td><td>{item.revoked_at ? "Revoked" : "Active"}</td>{canManageTeacherAssignments && <td>{!item.revoked_at && <button className="assignment-revoke" type="button" onClick={() => setSubjectToRevoke(item)} disabled={saving}><UserRoundX size={14}/> Revoke</button>}</td>}</tr>)}</tbody></table></div>}
       </section>}
       {canReadIncharges && <section className="table-panel assignment-panel">
         <div className="toolbar"><div><h3>Class in-charge</h3><small>{visibleIncharges.filter(item => !item.revoked_at).length} active assignments</small></div></div>
@@ -250,6 +261,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
           <label><FieldLabel label="Section" required/><Select ariaLabel="Subject assignment section" invalid={Boolean(fieldErrors.sectionID)} describedBy={fieldErrors.sectionID?"section-error":undefined} value={sectionID} onChange={value=>{setSectionID(value);setFieldErrors(current=>({...current,sectionID:""}));}} placeholder="Select section" disabled={!yearID} options={subjectSections.filter(item=>String(item.academic_year_id)===yearID).map(item=>({value:String(item.id),label:`${classes.find(c=>c.id===item.class_id)?.name??"Class"} · ${item.name}`}))}/>{yearID&&subjectSections.filter(item=>String(item.academic_year_id)===yearID).length===0&&<small>No active sections exist for this academic year. Create or activate a section first.</small>}{fieldErrors.sectionID&&<small className="app-field-error" id="section-error" role="alert">{fieldErrors.sectionID}</small>}</label>
           <label><FieldLabel label="Subject" required/><Select ariaLabel="Subject" invalid={Boolean(fieldErrors.subjectID)} describedBy={fieldErrors.subjectID?"subject-error":undefined} value={subjectID} onChange={value=>{setSubjectID(value);setFieldErrors(current=>({...current,subjectID:""}));}} placeholder="Select subject" disabled={subjects.filter(item=>item.is_active).length===0} options={subjects.filter(item=>item.is_active).map(item=>({value:String(item.id),label:item.name}))}/>{subjects.filter(item=>item.is_active).length===0&&<small>No active subjects are available. Add or activate a subject first.</small>}{fieldErrors.subjectID&&<small className="app-field-error" id="subject-error" role="alert">{fieldErrors.subjectID}</small>}</label>
           <label><FieldLabel label="Teacher" required/><Select ariaLabel="Subject assignment teacher" invalid={Boolean(fieldErrors.teacherID)} describedBy={fieldErrors.teacherID?"teacher-error":undefined} value={teacherID} onChange={value=>{setTeacherID(value);setFieldErrors(current=>({...current,teacherID:""}));}} placeholder="Select teacher" disabled={teachers.length===0} options={teachers.map(item=>({value:String(item.principal_id),label:item.username}))}/>{teachers.length===0&&<small>No eligible active Teachers are available. Create or enable a Teacher account first.</small>}{fieldErrors.teacherID&&<small className="app-field-error" id="teacher-error" role="alert">{fieldErrors.teacherID}</small>}</label>
+          <label><FieldLabel label="Effective From" required/><input className="assignment-date-input" type="date" aria-label="Effective From" min={subjectYearStart || undefined} max={subjectYearEnd || undefined} value={effectiveFrom} onChange={event=>{setEffectiveFrom(event.target.value);setFieldErrors(current=>({...current,effectiveFrom:""}));}} />{fieldErrors.effectiveFrom&&<small className="app-field-error" role="alert">{fieldErrors.effectiveFrom}</small>}</label>
+          <label><FieldLabel label="Effective To" status="optional"/><input className="assignment-date-input" type="date" aria-label="Effective To" min={effectiveFrom || subjectYearStart || undefined} max={subjectYearEnd || undefined} value={effectiveTo} onChange={event=>{setEffectiveTo(event.target.value);setFieldErrors(current=>({...current,effectiveTo:""}));}} />{fieldErrors.effectiveTo&&<small className="app-field-error" role="alert">{fieldErrors.effectiveTo}</small>}</label>
           <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>setSubjectDialogOpen(false)} disabled={saving}>Cancel</button><button className="primary" type="submit" disabled={saving||loading||subjectLoadError||subjectPrerequisitesMissing||!teachers.length||!activeYears.length}>{saving?"Assigning…":"Assign subject"}</button></div>
         </form>
       </Modal>
