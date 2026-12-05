@@ -1987,3 +1987,11 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Staff Leave Year and School Holiday Calendar use the selected Academic Year record and its exact stored boundaries. No year-label parsing or calendar-year fallback.
 - Holiday ranges are inclusive and must be fully contained within that AY. One-day holidays use the same start/end date; long summer/winter vacations remain one range record. Crossing calendar boundaries is valid when contained in the selected AY.
 - This correction supersedes any roadmap example or regional research reference that might imply April–March as a product default. See the canonical specification §2 and §10.
+
+
+## 2026-12-05 — Academic Assignments rules finalized; implementation queued
+
+- Added the canonical [Academic Assignments Product & Technical Specification](ACADEMIC-ASSIGNMENTS-SPECIFICATION.md). Permanent Subject Teacher and Class In-charge responsibilities remain separate from timetable scheduling; temporary/acting Class In-charge coverage remains a later separate workflow.
+- Confirmed one permanent Class In-charge per section on any date, with no Primary/Additional designation. Effective From is required; Effective To is optional and inclusive. Both dates must be within the selected Academic Year. Same teacher + section + subject Subject Teacher assignments may not overlap; intentional co-teaching by different teachers remains possible. Permanent Class In-charge date ranges for one section may not overlap.
+- Existing implementation already has create/list/revoke APIs and UI, same-school/eligible-Teaching guards, immutable history, separate permissions and timetable links. It does not yet persist effective dates or notes/reason. V26 prevents revocation while timetable entries depend on the assignment; preserve this until date-aware timetable dependency handling is implemented and verified.
+- Implementation sequence: Batch 1 Subject Teacher lifecycle; Batch 2 Class In-charge lifecycle; Batch 3 timetable dependency integration; Batch 4 acting coverage. Update schema, API, UI, tests and documentation together. No implementation or test pass is claimed by this planning entry.
