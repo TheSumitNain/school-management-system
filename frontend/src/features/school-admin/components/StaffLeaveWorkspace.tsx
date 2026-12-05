@@ -489,11 +489,13 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
     description={(()=>{const item=requests.data?.data.find(row=>row.id===cancelTarget);if(!item)return "";const approved=item.status==="approved";const from=approved&&item.start_date<todayDate?todayDate:item.start_date;return approved?<>Cancel <strong className="staff-leave-confirm-value">{item.staff_name||"the selected staff member"}</strong>’s approved <strong className="staff-leave-confirm-value">{item.leave_type_name||"Leave"}</strong> from <strong className="staff-leave-confirm-value">{leaveDateRangeLabel(from,item.end_date)}</strong>. Past approved dates will remain unchanged; only today and future dates will be cancelled.</>:<>Cancel the pending leave request from <strong className="staff-leave-confirm-value">{item.staff_name||"the selected staff member"}</strong> — <strong className="staff-leave-confirm-value">{item.leave_type_name||"Leave"}</strong> — for <strong className="staff-leave-confirm-value">{leaveDateRangeLabel(item.start_date,item.end_date)}</strong>? This action will be recorded in the audit history.</>;})()}
     onClose={()=>{if(!cancel.isPending){setCancelTarget(null);setCancelReason("");setCancelError("");}}}
     closeDisabled={cancel.isPending}>
-    {requests.data?.data.find(item=>item.id===cancelTarget)?.status==="approved"&&<label className="staff-leave-cancellation-reason"><FieldLabel label="Cancellation reason" required/><textarea value={cancelReason} maxLength={1000} rows={3} onChange={event=>{setCancelReason(event.target.value);setCancelError("");}} placeholder="Explain why this approved leave is being cancelled."/></label>}
-    {cancelError&&<p className="staff-leave-error" role="alert">{cancelError}</p>}
-    <div className="app-modal-actions staff-leave-modal-actions">
-     <button type="button" className="app-modal-cancel staff-secondary-button" onClick={()=>{setCancelTarget(null);setCancelReason("");setCancelError("");}} disabled={cancel.isPending}>Cancel</button>
-     <button type="button" className="app-modal-confirm primary" onClick={()=>void confirmCancel()} disabled={cancel.isPending}>{cancel.isPending?"Saving…":requests.data?.data.find(item=>item.id===cancelTarget)?.status==="approved"?"Confirm cancellation":"Cancel request"}</button>
+    <div className="staff-leave-cancel-content">
+     {requests.data?.data.find(item=>item.id===cancelTarget)?.status==="approved"&&<label className="staff-leave-cancellation-reason"><FieldLabel label="Cancellation reason" required/><textarea value={cancelReason} maxLength={1000} rows={3} onChange={event=>{setCancelReason(event.target.value);setCancelError("");}} placeholder="Explain why this approved leave is being cancelled."/></label>}
+     {cancelError&&<p className="staff-leave-error" role="alert">{cancelError}</p>}
+     <div className="app-modal-actions staff-leave-modal-actions">
+      <button type="button" className="app-modal-cancel staff-secondary-button" onClick={()=>{setCancelTarget(null);setCancelReason("");setCancelError("");}} disabled={cancel.isPending}>Cancel</button>
+      <button type="button" className="app-modal-confirm primary" onClick={()=>void confirmCancel()} disabled={cancel.isPending}>{cancel.isPending?"Saving…":requests.data?.data.find(item=>item.id===cancelTarget)?.status==="approved"?"Confirm cancellation":"Cancel request"}</button>
+     </div>
     </div>
    </Modal>
  </section>;
