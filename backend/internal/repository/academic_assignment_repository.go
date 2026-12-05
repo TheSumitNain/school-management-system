@@ -59,15 +59,14 @@ func (r *AcademicRepository) ListTeacherSubjectAssignments(ctx context.Context, 
 }
 
 func (r *AcademicRepository) CreateTeacherSubjectAssignment(ctx context.Context,actorID,schoolID,yearID,sectionID,subjectID,teacherID int64) (*TeacherSubjectAssignment,error) {
-	loc, _ := time.LoadLocation("Asia/Kolkata")
-	now := time.Now().In(loc)
-	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	return r.CreateTeacherSubjectAssignmentWithDates(ctx, actorID, schoolID, yearID, sectionID, subjectID, teacherID, start, nil)
+	// Legacy internal callers omit dates; let the V87 database trigger choose
+	// today's IST date clamped to the selected Academic Year's boundaries.
+	return r.CreateTeacherSubjectAssignmentWithDates(ctx, actorID, schoolID, yearID, sectionID, subjectID, teacherID, time.Time{}, nil)
 }
 
 func (r *AcademicRepository) CreateTeacherSubjectAssignmentWithDates(ctx context.Context,actorID,schoolID,yearID,sectionID,subjectID,teacherID int64,effectiveFrom time.Time,effectiveTo *time.Time) (*TeacherSubjectAssignment,error) {
 	if r==nil||r.db==nil{return nil,ErrAcademicAccessDenied}
-	if yearID<=0||sectionID<=0||subjectID<=0||teacherID<=0||effectiveFrom.IsZero()||(effectiveTo!=nil&&effectiveTo.Before(effectiveFrom)){return nil,ErrInvalidAcademicInput}
+	if yearID<=0||sectionID<=0||subjectID<=0||teacherID<=0||(effectiveTo!=nil&&(effectiveFrom.IsZero()||effectiveTo.Before(effectiveFrom))){return nil,ErrInvalidAcademicInput}
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin teacher subject assignment: %w",err)}
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"teacher_assignments.manage");err!=nil{return nil,err}
@@ -75,8 +74,10 @@ func (r *AcademicRepository) CreateTeacherSubjectAssignmentWithDates(ctx context
 	if err=tx.QueryRow(ctx,`SELECT is_active FROM subjects WHERE id=$1 AND school_id=$2 FOR SHARE`,subjectID,schoolID).Scan(&activeSubject);err!=nil{return nil,academicWriteError(err)}
 	if !activeSubject{return nil,ErrInactiveSubjectAssignment}
 	var id int64
+	var effectiveFromValue any
+	if !effectiveFrom.IsZero() { effectiveFromValue = effectiveFrom }
 	err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from,effective_to)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,schoolID,yearID,sectionID,subjectID,teacherID,actorID,effectiveFrom,effectiveTo).Scan(&id)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,schoolID,yearID,sectionID,subjectID,teacherID,actorID,effectiveFromValue,effectiveTo).Scan(&id)
 	if err!=nil{return nil,academicWriteError(err)}
 	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
 		VALUES($1,$2,'school.teacher_subject_assignment.created','teacher_subject_assignment',$3,'success',
