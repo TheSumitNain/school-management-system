@@ -874,3 +874,26 @@
 .staff-management-page .staff-attendance-approved-leave-heading span{padding:2px 7px;border:1px solid var(--color-info-border,var(--color-border));border-radius:999px;background:var(--color-surface);color:var(--color-info,var(--color-primary));font-size:9px;font-weight:750;letter-spacing:.45px}
 .staff-management-page .staff-attendance-approved-leave-copy p{margin:0;color:var(--color-text-muted);font-size:11px;line-height:1.55}
 @media(max-width:480px){.staff-management-page .staff-attendance-approved-leave-note{gap:9px;padding:11px 12px}}
+
+
+/* Make the attendance view switch look clearly enabled and actionable. */
+.staff-management-page .staff-attendance-view-toggle .staff-attendance-view-button{
+  border:1px solid var(--color-brand);
+  background:var(--color-brand);
+  color:var(--color-on-brand);
+  font-weight:700;
+  box-shadow:var(--shadow-sm);
+  transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+.staff-management-page .staff-attendance-view-toggle .staff-attendance-view-button:hover{
+  border-color:var(--color-brand-hover);
+  background:var(--color-brand-hover);
+  color:var(--color-on-brand);
+  box-shadow:var(--shadow-md,var(--shadow-sm));
+  transform:translateY(-1px);
+}
+.staff-management-page .staff-attendance-view-toggle .staff-attendance-view-button:active{transform:translateY(0)}
+.staff-management-page .staff-attendance-view-toggle .staff-attendance-view-button:focus-visible{
+  outline:3px solid var(--color-brand-border);
+  outline-offset:3px;
+}
