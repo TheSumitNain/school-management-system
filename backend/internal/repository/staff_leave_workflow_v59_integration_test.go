@@ -1045,7 +1045,8 @@ func TestApprovedStaffLeavePartialAndFullCancellationPostgresIntegration(t *test
 
  t.Run("partial cancellation audit failure rolls back metadata and projection deletion",func(t *testing.T){
   var rollbackStaffID int64
-  username:=fmt.Sprintf("leave-cancel-rollback-%d",time.Now().UnixNano())
+  suffix:=fmt.Sprint(time.Now().UnixNano())
+   username:="lcr-"+suffix[len(suffix)-8:]
   if err:=f.pool.QueryRow(f.ctx,`INSERT INTO users(school_id,username,password_hash,status) VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id`,f.schoolID,username).Scan(&rollbackStaffID);err!=nil{t.Fatalf("create rollback applicant account: %v",err)}
   if _,err:=f.pool.Exec(f.ctx,`INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,employment_status) VALUES($1,$2,$3,'Rollback Applicant','Teacher','9876543213','active')`,rollbackStaffID,f.schoolID,username);err!=nil{t.Fatalf("create rollback applicant profile: %v",err)}
   id:=createApproved(t,rollbackStaffID,date(-15),date(1),"Partial cancellation rollback integration")
