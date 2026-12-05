@@ -239,26 +239,26 @@ func TestGlobalStaffLeaveCatalogueAndCanonicalAttendanceLinkPostgresIntegration(
 		corrected.LeaveRequestID == nil || *corrected.LeaveRequestID != *manualRecord.LeaveRequestID {
 		t.Fatalf("corrected attendance metadata=%+v; want same canonical request with EL first_half", corrected)
 	}
-	if _, err := attendanceRepo.Update(ctx, adminPrincipalID, schoolID, *manualRecord.ID, "present", nil); err != nil {
-		t.Fatalf("convert one-day linked leave to Present: %v", err)
+	if _, err := attendanceRepo.Update(ctx, adminPrincipalID, schoolID, *manualRecord.ID, "present", nil); !errors.Is(err, ErrStaffAttendanceApprovedLeaveConflict) {
+		t.Fatalf("convert approved linked leave to Present error=%v want ErrStaffAttendanceApprovedLeaveConflict", err)
 	}
-	var cancelledStatus string
-	if err := pool.QueryRow(ctx, `SELECT status FROM staff_leave_requests WHERE id=$1 AND school_id=$2`, *manualRecord.LeaveRequestID, schoolID).Scan(&cancelledStatus); err != nil {
-		t.Fatalf("load corrected canonical request status: %v", err)
+	var canonicalStatus string
+	if err := pool.QueryRow(ctx, `SELECT status FROM staff_leave_requests WHERE id=$1 AND school_id=$2`, *manualRecord.LeaveRequestID, schoolID).Scan(&canonicalStatus); err != nil {
+		t.Fatalf("load canonical request status after rejected attendance correction: %v", err)
 	}
-	if cancelledStatus != "cancelled" {
-		t.Fatalf("canonical request status=%q want cancelled after attendance correction", cancelledStatus)
+	if canonicalStatus != "approved" {
+		t.Fatalf("canonical request status=%q after rejected attendance correction; want approved", canonicalStatus)
 	}
-	var correctedStatus string
-	var correctedLink *int64
-	if err := pool.QueryRow(ctx, `SELECT status,leave_request_id FROM staff_attendance_records WHERE id=$1 AND school_id=$2`, *manualRecord.ID, schoolID).Scan(&correctedStatus, &correctedLink); err != nil {
-		t.Fatalf("load corrected attendance row: %v", err)
+	var preservedAttendanceStatus string
+	var preservedAttendanceLink *int64
+	if err := pool.QueryRow(ctx, `SELECT status,leave_request_id FROM staff_attendance_records WHERE id=$1 AND school_id=$2`, *manualRecord.ID, schoolID).Scan(&preservedAttendanceStatus, &preservedAttendanceLink); err != nil {
+		t.Fatalf("load attendance row after rejected correction: %v", err)
 	}
-	if correctedStatus != "present" || correctedLink != nil {
-		t.Fatalf("corrected attendance=(%s,%v), want (present,nil)", correctedStatus, correctedLink)
+	if preservedAttendanceStatus != "leave" || preservedAttendanceLink == nil || *preservedAttendanceLink != *manualRecord.LeaveRequestID {
+		t.Fatalf("attendance after rejected correction=(%s,%v), want (leave,%d)", preservedAttendanceStatus, preservedAttendanceLink, *manualRecord.LeaveRequestID)
 	}
 	if _, err := attendanceRepo.MarkLeave(ctx, adminPrincipalID, schoolID, staffPrincipalID, manualDay, "SL", "half_day", &session, nil); !errors.Is(err, ErrStaffAttendanceConflict) {
-		t.Fatalf("duplicate manual leave after correction error=%v want ErrStaffAttendanceConflict", err)
+		t.Fatalf("duplicate manual leave while canonical request remains approved error=%v want ErrStaffAttendanceConflict", err)
 	}
 
 	// An audit failure must roll back both the canonical manual request and
