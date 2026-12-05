@@ -3497,3 +3497,12 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Confirmed migration head V86 and identified the complete Phase 1 safety boundary: Subject Teacher effective dates must also govern current student-roster authorization and substitution eligibility by `cover_date`. Weekly timetable entries have no occurrence date, so future-dated/finite-range assignments must not be linked until Phase 3 date-aware integration; preserve the V26 revoke dependency guard.
 - Legacy Effective From will be backfilled from `assigned_at` in IST, clamped to the saved Academic Year boundaries; Effective To remains NULL because historical effective end dates are unknown. Original assigned/revoked timestamps remain unchanged.
 - Audit/specification only; no code, schema, DB or school data changed. Phase 1 implementation and verification remain pending.
+
+
+### Phase 1 implementation progress — V87 migration authored (2026-12-05)
+
+- Added `000087_add_teacher_subject_assignment_effective_dates.up.sql` and its down migration on `work`.
+- V87 adds `effective_from` / nullable `effective_to`, backfills legacy Effective From from `assigned_at` in Asia/Kolkata and clamps it to the Academic Year's saved boundaries, while preserving `assigned_at` and `revoked_at`.
+- V87 enforces date ranges within the Academic Year, uses an advisory-lock-protected overlap check for the same teacher + section + subject (different teachers may co-teach), and adds a lookup index. It contains no Notes/Reason fields.
+- For rolling compatibility, the database trigger supplies a current-IST/clamped Effective From when an older client omits it. The new API/UI will still make Effective From explicit and required.
+- Migration has been authored/committed only; it has NOT been run against any database. No backend/frontend code or automated tests have yet been changed/run for this migration.
