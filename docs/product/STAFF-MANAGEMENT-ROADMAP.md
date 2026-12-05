@@ -2022,3 +2022,12 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - V87 enforces date ranges within the Academic Year, uses an advisory-lock-protected overlap check for the same teacher + section + subject (different teachers may co-teach), and adds a lookup index. It contains no Notes/Reason fields.
 - For rolling compatibility, the database trigger supplies a current-IST/clamped Effective From when an older client omits it. The new API/UI will still make Effective From explicit and required.
 - Migration has been authored/committed only; it has NOT been run against any database. No backend/frontend code or automated tests have yet been changed/run for this migration.
+
+
+### Phase 1 — Subject Teacher dates: repository, API and UI batch (2026-12-05)
+
+- Added date fields to the Subject Teacher repository model and list/create queries; the public API requires `effective_from`, accepts optional `effective_to`, validates date syntax/order, and maps same-teacher overlap to HTTP 409 with a field error.
+- Preserved the existing service/repository interfaces for legacy callers while adding the date-aware creation method. Legacy internal callers use the V87 DB trigger's IST/current-year-clamped default; the public endpoint does not permit omission.
+- Updated the existing Staff Management assignment screen: required Effective From, optional Effective To, Academic Year min/max constraints, IST-based default clamped to the selected year, and effective period in the assignment list. No new page or unnecessary fields.
+- Added PostgreSQL integration assertions for returned effective dates and rejection of overlapping ranges.
+- These changes are committed on `work`, but have not been built or tested in a local runtime. The V87 migration has not been run against a database. Student roster authorization and substitution date checks remain a required follow-on before Phase 1 can be called complete.
