@@ -49,7 +49,10 @@ BEGIN
     SELECT 1
       FROM public.teacher_subject_assignments a
      WHERE a.school_id = NEW.school_id
-       AND a.academic_year_id = NEW.academic_year_id
+       AND a.academic_year_id = (
+         SELECT te.academic_year_id FROM public.timetable_entries te
+          WHERE te.id = NEW.timetable_entry_id AND te.school_id = NEW.school_id
+       )
        AND a.section_id = (
          SELECT te.section_id
            FROM public.timetable_entries te
