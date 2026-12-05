@@ -3474,3 +3474,12 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Summer Vacation, Winter Vacation, Autumn Break and a generic Vacation are holiday names under the single Vacation / Break category; they are not separate category values.
 - Updated frontend category options, backend allowlist, V84 database CHECK constraint, PostgreSQL integration coverage and product/backend specifications. Regression coverage rejects the retired seasonal category keys.
 - Changes remain on `work`; V84 has not been applied to local persistent databases. Wait for CI and local verification before migration.
+
+
+## 2026-12-05 — Academic Assignments audit and decision checkpoint
+
+- Reviewed the existing Academic Assignments page, repository, V17/V18 assignment schema/history guards and V26 timetable relationship. Existing create/list/revoke flows are a foundation; effective dates and notes/reason are not yet stored or accepted by the API.
+- Confirmed the approved product rules in [Academic Assignments Specification](../product/ACADEMIC-ASSIGNMENTS-SPECIFICATION.md): one permanent Class In-charge per section on any date; no Primary/Additional role; inclusive Effective From/To within the Academic Year; no overlapping ranges for the same teacher + section + subject or for permanent Class In-charge in one section; different teachers may intentionally co-teach a subject.
+- Work sequence: Subject Teacher lifecycle first, Class In-charge lifecycle second, date-aware timetable dependency integration third, Acting Class In-charge fourth. V26's existing timetable-revocation guard must not be weakened before its replacement is fully tested.
+- Documentation updated in the product specification and Staff Management roadmap. No application code, schema migration, database or persistent school data changed in this checkpoint. No tests were run and no feature is marked complete. Work remains on `work`; `main` untouched.
+- Next batch: inspect migration head and all assignment/timetable/substitution dependencies, then implement Subject Teacher lifecycle end-to-end with additive migration, API, UI, backend tests, Playwright tests and documentation in the same batch.
