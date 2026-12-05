@@ -905,7 +905,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(detailDrawer).toContainText("Awaiting decision");
   await expect(detailDrawer.getByRole("button", { name: "Approve" })).toBeVisible();
   await expect(detailDrawer.getByRole("button", { name: "Reject" })).toBeVisible();
-  await expect(detailDrawer.getByRole("button", { name: "Cancel request" })).toBeVisible();
+  await expect(detailDrawer.getByRole("button", { name: "Cancel request" })).toHaveCount(0);
   await detailDrawer.getByRole("button", { name: "Close leave request details" }).click();
   await expect(detailDrawer).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => ({
@@ -915,7 +915,9 @@ test("staff leave workspace reviews applications and displays configured leave t
   }))).toEqual(originalScrollStyles);
   await expect(page.getByText("Leave Teacher")).toBeVisible();
   await leaveTable.locator(".staff-leave-row-menu > summary").click();
-  await leaveTable.getByRole("group", { name: "Leave request actions" }).getByRole("button", { name: "Approve" }).click();
+  const pendingActions = leaveTable.getByRole("group", { name: "Leave request actions" });
+  await expect(pendingActions.getByRole("button", { name: "Cancel request" })).toHaveCount(0);
+  await pendingActions.getByRole("button", { name: "Approve" }).click();
   const decision = page.getByRole("dialog", { name: "Approve leave request" });
   await expect(decision).toBeVisible();
   await decision.getByRole("button", { name: "Confirm approval" }).click();
