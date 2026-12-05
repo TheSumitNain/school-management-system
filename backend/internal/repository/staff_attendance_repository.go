@@ -367,7 +367,7 @@ func ensureNoApprovedStaffLeave(ctx context.Context, tx pgx.Tx, schoolID, staffI
     err := tx.QueryRow(ctx, `SELECT EXISTS (
         SELECT 1 FROM staff_leave_requests
          WHERE school_id=$1 AND staff_principal_id=$2 AND status='approved'
-           AND daterange(start_date,end_date,'[]') @> $3::date
+           AND daterange(start_date,effective_end_date,'[]') @> $3::date
     )`, schoolID, staffID, day.Format("2006-01-02")).Scan(&approved)
     if err != nil { return fmt.Errorf("check approved staff leave before attendance write: %w", err) }
     if approved { return ErrStaffAttendanceApprovedLeaveConflict }
