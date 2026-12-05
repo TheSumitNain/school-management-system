@@ -3483,3 +3483,10 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Work sequence: Subject Teacher lifecycle first, Class In-charge lifecycle second, date-aware timetable dependency integration third, Acting Class In-charge fourth. V26's existing timetable-revocation guard must not be weakened before its replacement is fully tested.
 - Documentation updated in the product specification and Staff Management roadmap. No application code, schema migration, database or persistent school data changed in this checkpoint. No tests were run and no feature is marked complete. Work remains on `work`; `main` untouched.
 - Next batch: inspect migration head and all assignment/timetable/substitution dependencies, then implement Subject Teacher lifecycle end-to-end with additive migration, API, UI, backend tests, Playwright tests and documentation in the same batch.
+
+
+### Academic Assignments — simplicity correction (2026-12-05)
+
+- The user has explicitly locked a minimum-fields/data-minimization rule. Subject Teacher requires Academic Year, Section, Subject, Teacher and Effective From; Effective To is optional. Permanent Class In-charge requires Academic Year, Section, Teacher and Effective From; Effective To is optional.
+- Do not collect/store Notes, Reason, free-text revoke reasons, periods-per-week, Primary/Additional or speculative fields. Keep server-generated audit actor/timestamp metadata.
+- This overrides earlier Notes/Reason wording in the Academic Assignments specification and checkpoint. Docs-only correction; no application code, schema, database or school data changed. Implementation remains pending.
