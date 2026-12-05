@@ -20,6 +20,8 @@ type TeacherSubjectAssignment struct {
 	AssignedByPrincipalID int64 `json:"assigned_by_principal_id"`
 	AssignedAt time.Time `json:"assigned_at"`
 	RevokedAt *time.Time `json:"revoked_at,omitempty"`
+	EffectiveFrom time.Time `json:"effective_from"`
+	EffectiveTo *time.Time `json:"effective_to,omitempty"`
 }
 
 type ClassInchargeAssignment struct {
@@ -40,7 +42,7 @@ func (r *AcademicRepository) ListTeacherSubjectAssignments(ctx context.Context, 
 	if r==nil||r.db==nil{return nil,ErrAcademicAccessDenied}
 	if err:=authorizeAcademic(ctx,r.db,actorID,schoolID,"teacher_assignments.read");err!=nil{return nil,err}
 	rows,err:=r.db.Query(ctx,`SELECT a.id,a.school_id,a.academic_year_id,a.section_id,s.name,c.name,
-		a.subject_id,sub.name,a.teacher_principal_id,u.username,a.assigned_by_principal_id,a.assigned_at,a.revoked_at
+		a.subject_id,sub.name,a.teacher_principal_id,u.username,a.assigned_by_principal_id,a.assigned_at,a.revoked_at,a.effective_from,a.effective_to
 		FROM teacher_subject_assignments a
 		JOIN sections s ON s.id=a.section_id AND s.school_id=a.school_id
 		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
@@ -51,14 +53,21 @@ func (r *AcademicRepository) ListTeacherSubjectAssignments(ctx context.Context, 
 	if err!=nil{return nil,fmt.Errorf("list teacher subject assignments: %w",err)}
 	defer rows.Close()
 	items:=make([]TeacherSubjectAssignment,0)
-	for rows.Next(){var v TeacherSubjectAssignment;if err:=rows.Scan(&v.ID,&v.SchoolID,&v.AcademicYearID,&v.SectionID,&v.SectionName,&v.ClassName,&v.SubjectID,&v.SubjectName,&v.TeacherPrincipalID,&v.TeacherUsername,&v.AssignedByPrincipalID,&v.AssignedAt,&v.RevokedAt);err!=nil{return nil,fmt.Errorf("scan teacher subject assignment: %w",err)};items=append(items,v)}
+	for rows.Next(){var v TeacherSubjectAssignment;if err:=rows.Scan(&v.ID,&v.SchoolID,&v.AcademicYearID,&v.SectionID,&v.SectionName,&v.ClassName,&v.SubjectID,&v.SubjectName,&v.TeacherPrincipalID,&v.TeacherUsername,&v.AssignedByPrincipalID,&v.AssignedAt,&v.RevokedAt,&v.EffectiveFrom,&v.EffectiveTo);err!=nil{return nil,fmt.Errorf("scan teacher subject assignment: %w",err)};items=append(items,v)}
 	if err:=rows.Err();err!=nil{return nil,fmt.Errorf("iterate teacher subject assignments: %w",err)}
 	return items,nil
 }
 
 func (r *AcademicRepository) CreateTeacherSubjectAssignment(ctx context.Context,actorID,schoolID,yearID,sectionID,subjectID,teacherID int64) (*TeacherSubjectAssignment,error) {
+	loc, _ := time.LoadLocation("Asia/Kolkata")
+	now := time.Now().In(loc)
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	return r.CreateTeacherSubjectAssignmentWithDates(ctx, actorID, schoolID, yearID, sectionID, subjectID, teacherID, start, nil)
+}
+
+func (r *AcademicRepository) CreateTeacherSubjectAssignmentWithDates(ctx context.Context,actorID,schoolID,yearID,sectionID,subjectID,teacherID int64,effectiveFrom time.Time,effectiveTo *time.Time) (*TeacherSubjectAssignment,error) {
 	if r==nil||r.db==nil{return nil,ErrAcademicAccessDenied}
-	if yearID<=0||sectionID<=0||subjectID<=0||teacherID<=0{return nil,ErrInvalidAcademicInput}
+	if yearID<=0||sectionID<=0||subjectID<=0||teacherID<=0||effectiveFrom.IsZero()||(effectiveTo!=nil&&effectiveTo.Before(effectiveFrom)){return nil,ErrInvalidAcademicInput}
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin teacher subject assignment: %w",err)}
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"teacher_assignments.manage");err!=nil{return nil,err}
@@ -66,8 +75,8 @@ func (r *AcademicRepository) CreateTeacherSubjectAssignment(ctx context.Context,
 	if err=tx.QueryRow(ctx,`SELECT is_active FROM subjects WHERE id=$1 AND school_id=$2 FOR SHARE`,subjectID,schoolID).Scan(&activeSubject);err!=nil{return nil,academicWriteError(err)}
 	if !activeSubject{return nil,ErrInactiveSubjectAssignment}
 	var id int64
-	err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
-		VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,schoolID,yearID,sectionID,subjectID,teacherID,actorID).Scan(&id)
+	err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from,effective_to)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,schoolID,yearID,sectionID,subjectID,teacherID,actorID,effectiveFrom,effectiveTo).Scan(&id)
 	if err!=nil{return nil,academicWriteError(err)}
 	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
 		VALUES($1,$2,'school.teacher_subject_assignment.created','teacher_subject_assignment',$3,'success',
@@ -75,7 +84,7 @@ func (r *AcademicRepository) CreateTeacherSubjectAssignment(ctx context.Context,
 		actorID,schoolID,fmt.Sprint(id),yearID,sectionID,subjectID,teacherID);err!=nil{return nil,fmt.Errorf("audit teacher subject assignment: %w",err)}
 	var item TeacherSubjectAssignment
 	err=tx.QueryRow(ctx,`SELECT a.id,a.school_id,a.academic_year_id,a.section_id,s.name,c.name,
-		a.subject_id,sub.name,a.teacher_principal_id,u.username,a.assigned_by_principal_id,a.assigned_at,a.revoked_at
+		a.subject_id,sub.name,a.teacher_principal_id,u.username,a.assigned_by_principal_id,a.assigned_at,a.revoked_at,a.effective_from,a.effective_to
 		FROM teacher_subject_assignments a
 		JOIN sections s ON s.id=a.section_id AND s.school_id=a.school_id
 		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
@@ -84,7 +93,7 @@ func (r *AcademicRepository) CreateTeacherSubjectAssignment(ctx context.Context,
 		WHERE a.id=$1 AND a.school_id=$2`,id,schoolID).Scan(
 		&item.ID,&item.SchoolID,&item.AcademicYearID,&item.SectionID,&item.SectionName,&item.ClassName,
 		&item.SubjectID,&item.SubjectName,&item.TeacherPrincipalID,&item.TeacherUsername,
-		&item.AssignedByPrincipalID,&item.AssignedAt,&item.RevokedAt)
+		&item.AssignedByPrincipalID,&item.AssignedAt,&item.RevokedAt,&item.EffectiveFrom,&item.EffectiveTo)
 	if err!=nil{return nil,fmt.Errorf("load created teacher subject assignment: %w",err)}
 	if err=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit teacher subject assignment: %w",err)}
 	return &item,nil
