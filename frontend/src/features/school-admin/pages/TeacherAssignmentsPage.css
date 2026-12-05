@@ -4,3 +4,6 @@
 /* Teacher assignment filters use the shared project form scale. */
 .assignment-form > label{gap:var(--form-label-control-gap);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
 .assignment-form select{min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
+
+.assignment-form input[type="date"]{width:100%;min-height:var(--control-height-md);padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
+@media(max-width:600px){.assignment-panel table{min-width:760px}}
