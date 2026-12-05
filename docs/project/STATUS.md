@@ -3490,3 +3490,10 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - The user has explicitly locked a minimum-fields/data-minimization rule. Subject Teacher requires Academic Year, Section, Subject, Teacher and Effective From; Effective To is optional. Permanent Class In-charge requires Academic Year, Section, Teacher and Effective From; Effective To is optional.
 - Do not collect/store Notes, Reason, free-text revoke reasons, periods-per-week, Primary/Additional or speculative fields. Keep server-generated audit actor/timestamp metadata.
 - This overrides earlier Notes/Reason wording in the Academic Assignments specification and checkpoint. Docs-only correction; no application code, schema, database or school data changed. Implementation remains pending.
+
+
+### Academic Assignments — Phase 1 cross-module audit (2026-12-05)
+
+- Confirmed migration head V86 and identified the complete Phase 1 safety boundary: Subject Teacher effective dates must also govern current student-roster authorization and substitution eligibility by `cover_date`. Weekly timetable entries have no occurrence date, so future-dated/finite-range assignments must not be linked until Phase 3 date-aware integration; preserve the V26 revoke dependency guard.
+- Legacy Effective From will be backfilled from `assigned_at` in IST, clamped to the saved Academic Year boundaries; Effective To remains NULL because historical effective end dates are unknown. Original assigned/revoked timestamps remain unchanged.
+- Audit/specification only; no code, schema, DB or school data changed. Phase 1 implementation and verification remain pending.
