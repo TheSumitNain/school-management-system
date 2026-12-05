@@ -1,0 +1,105 @@
+# Academic Assignments — Product & Technical Specification
+
+**Status:** Requirements agreed; implementation audit in progress. This document records the approved target behavior and the verified current baseline. A feature is not considered implemented merely because it is specified here.
+**Scope:** School Admin → Staff Management → Academic Assignments. Permanent teacher responsibilities only. Timetable scheduling and temporary acting coverage remain separate phases.
+
+## 1. Product model
+
+Academic assignment records a teacher's responsibility. A timetable records the actual day/period schedule. They are related but independent:
+
+- **Subject Teacher:** Teacher + Academic Year + Section + Subject.
+- **Permanent Class In-charge:** Teacher + Academic Year + Section.
+- Class is derived from the selected Section; it is displayed for clarity, not independently selected or persisted on the assignment.
+- Class In-charge does not imply that the teacher teaches every subject in the section.
+- A section has exactly one active permanent Class In-charge. There is no Primary/Additional designation.
+- A teacher may hold multiple subject assignments and may be Class In-charge for a different section, subject to eligibility and future timetable constraints.
+
+## 2. Eligibility and authorization
+
+- Assignment target must be an active staff principal in the same school, classified as Teaching, with active employment and the required Teacher role.
+- School Admin must have the matching manage permission. Read and manage permissions remain separate:
+  - `teacher_assignments.read` / `teacher_assignments.manage`
+  - `class_incharge_assignments.read` / `class_incharge_assignments.manage`
+- Enforce authorization and school/resource scope in API and repository/database layers; frontend checks are not security boundaries.
+- Qualification mismatch is a warning by default, not a hard block, unless a separately approved school policy requires it.
+- Inactive year, section, subject or ineligible teacher cannot receive a new assignment.
+
+## 3. Assignment fields and lifecycle
+
+### Common fields
+
+| Field | Rule |
+|---|---|
+| Academic Year | Required; selected from available non-closed years |
+| Section | Required; must belong to selected Academic Year |
+| Teacher | Required; eligible active Teaching employee |
+| Effective From | Required date |
+| Effective To | Optional date; when supplied, must be on/after Effective From |
+| Notes / Reason | Optional; bounded plain text, with server-side validation |
+| Created By / Created At | Server-generated audit metadata |
+| Revoked At | Server-generated, one-way revocation timestamp; history is retained |
+
+Effective dates describe when the responsibility applies. Creation and revocation timestamps describe when the record was written or administratively revoked; they are not substitutes for effective dates. Effective dates must be within the selected Academic Year's start/end dates. Date inclusivity, overlap handling and the exact uniqueness/index strategy must be implemented consistently in database, API and UI.
+
+### Subject Teacher
+
+- Required relationship: Teacher + Academic Year + Section + Subject.
+- Subject must be active and valid for the selected section/class curriculum where that curriculum is configured. Do not silently offer unrelated school subjects if the curriculum relation can be queried reliably.
+- Periods per week/workload target is deferred until the workload policy is approved; do not invent or store a guessed workload.
+- Duplicate/overlapping active relationships are rejected. Preserve prior records when a responsibility ends or is revoked.
+
+### Permanent Class In-charge
+
+- Required relationship: Teacher + Academic Year + Section.
+- At most one active permanent Class In-charge per section.
+- Replacing an in-charge requires an explicit end/revoke of the existing record and a new record; do not overwrite history.
+- No Primary/Additional selector.
+
+## 4. Separate workflows
+
+- **Permanent assignment:** owned by Academic Assignments.
+- **Timetable:** separate module; timetable entries must use authorized teacher/section/subject relationships. Timetable dependency preview and enforcement are a later phase.
+- **Temporary Acting Class In-charge / Coverage:** later, separate dated workflow. It does not replace or mutate the permanent assignment and must have explicitly scoped permissions.
+- Payroll, payability and salary effects are out of scope.
+
+## 5. Existing implementation — audit baseline
+
+The reviewed `work` branch already contains:
+- Subject Teacher and Class In-charge list/create/revoke API routes.
+- Separate read/manage permissions.
+- School-scoped repository authorization, audit writes in the same transaction, and immutable/one-way revocation history.
+- Database same-school foreign keys and active uniqueness constraints.
+- Active Teaching eligibility checks, including database-level guards introduced by the later staff-type enforcement migration.
+- Frontend Academic Assignments page with year filter, create dialogs, active/revoked lists and confirmation before revocation.
+- Timetable APIs already validate active teacher assignments; do not rebuild the timetable module.
+
+The original assignment tables currently store `assigned_at` and `revoked_at`, but do **not** store `effective_from`, `effective_to` or `notes/reason`. The current Subject Teacher create contract also does not accept these fields. The current UI does not expose them. These are verified gaps, not completed functionality.
+
+## 6. Implementation batches
+
+### Batch 1 — Subject Teacher assignment lifecycle
+- Add an additive, forward-only migration for effective dates and notes/reason, after confirming the complete migration chain and all existing timetable/substitution dependencies.
+- Backfill existing rows deterministically; document the chosen backfill date and preserve assigned/revoked audit timestamps.
+- Extend repository, service, handler, API types and UI create/list flows.
+- Validate effective dates against Academic Year boundaries and effective_to >= effective_from.
+- Preserve current tenant, teacher eligibility, duplicate and audit invariants.
+- Add PostgreSQL integration, handler/service, API and Playwright regression tests.
+
+### Batch 2 — Permanent Class In-charge lifecycle
+- Apply the same effective-date and notes/reason contract.
+- Preserve one active permanent in-charge per section.
+- Add replacement/end lifecycle and tests without deleting history.
+
+### Batch 3 — Timetable integration
+- Validate timetable teacher/section/subject combinations against assignments effective on the scheduled date.
+- Preview affected timetable entries before assignment end/revoke/change.
+- Preserve historical timetable records and require explicit resolution of future conflicts.
+
+### Batch 4 — Acting Class In-charge / temporary coverage
+- Separate temporary coverage records from permanent assignments.
+- Support one-day or date-range coverage with explicit scope and audit.
+- Do not alter permanent assignment history.
+
+## 7. Documentation and verification rules
+
+Update this specification, the Staff Management roadmap, migration/database documentation, API contract documentation, UI/UX decision log and test evidence alongside each implementation batch. Mark a batch complete only after code review and the relevant automated tests pass. Do not claim persistent-database migration or manual browser acceptance unless separately verified.
