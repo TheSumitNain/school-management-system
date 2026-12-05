@@ -842,3 +842,35 @@
 .staff-attendance-holiday-description p{margin:0;color:var(--color-text-muted);font-size:10px;line-height:1.4}
 .staff-attendance-holiday-footnote{margin:10px 0 0;color:var(--color-text-muted);font-size:9px;line-height:1.5}
 @media(max-width:520px){.staff-attendance-holiday-summary{gap:5px}.staff-attendance-holiday-summary>div{display:grid;gap:1px;padding:7px}.staff-attendance-holiday-topline{align-items:flex-start}.staff-attendance-holiday-date{font-size:10px;gap:4px}.staff-attendance-holiday-status{font-size:9px}}
+
+
+/* Approved leave is an informational notice, not an error or warning. */
+.staff-management-page .staff-attendance-approved-leave-note{
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  margin:10px 0;
+  padding:13px 15px;
+  border:1px solid var(--color-info-border,var(--color-border));
+  border-left:3px solid var(--color-info,var(--color-primary));
+  border-radius:10px;
+  background:var(--color-info-soft,var(--color-brand-subtle));
+  color:var(--color-text);
+}
+.staff-management-page .staff-attendance-approved-leave-icon{
+  display:grid;
+  flex:0 0 30px;
+  width:30px;
+  height:30px;
+  place-items:center;
+  border:1px solid var(--color-info-border,var(--color-border));
+  border-radius:8px;
+  background:var(--color-surface);
+  color:var(--color-info,var(--color-primary));
+}
+.staff-management-page .staff-attendance-approved-leave-copy{display:grid;min-width:0;gap:5px}
+.staff-management-page .staff-attendance-approved-leave-heading{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.staff-management-page .staff-attendance-approved-leave-heading strong{font-size:12px;font-weight:700;color:var(--color-text)}
+.staff-management-page .staff-attendance-approved-leave-heading span{padding:2px 7px;border:1px solid var(--color-info-border,var(--color-border));border-radius:999px;background:var(--color-surface);color:var(--color-info,var(--color-primary));font-size:9px;font-weight:750;letter-spacing:.45px}
+.staff-management-page .staff-attendance-approved-leave-copy p{margin:0;color:var(--color-text-muted);font-size:11px;line-height:1.55}
+@media(max-width:480px){.staff-management-page .staff-attendance-approved-leave-note{gap:9px;padding:11px 12px}}
