@@ -65,3 +65,10 @@ The API does not yet represent the complete school product. Examinations, result
 For implementation status and verification evidence, see [Project Status](../project/STATUS.md). For authorization requirements, see [Phase 1 RBAC](../product/PHASE1-RBAC.md).
 
 The `GET /school/timetable/current-year` endpoint returns the active current academic year to any timetable reader. This allows Teachers, whose standard role does not include `academic_years.read`, to view their current timetable without granting broader academic-year listing access.
+
+### Subject Teacher assignment effective dates (V87)
+
+- `POST /school/teacher-assignments` now requires `effective_from` (`YYYY-MM-DD`) and accepts optional `effective_to` (`YYYY-MM-DD` or `null`). Both dates must fall within the selected Academic Year's saved boundaries; the end date must be on or after the start date.
+- `GET /school/teacher-assignments` returns `effective_from` and nullable `effective_to` for each assignment.
+- Overlapping active date ranges for the same teacher + section + subject return HTTP 409 with a `teacher_principal_id` field error. Different teachers may co-teach the same subject in the same section.
+- The database migration also preserves a compatibility default for older internal callers; the public API requires Effective From explicitly.
