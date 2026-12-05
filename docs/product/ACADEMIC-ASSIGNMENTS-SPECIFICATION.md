@@ -39,20 +39,20 @@ Academic assignment records a teacher's responsibility. A timetable records the 
 | Created By / Created At | Server-generated audit metadata |
 | Revoked At | Server-generated, one-way revocation timestamp; history is retained |
 
-Effective dates describe when the responsibility applies. Creation and revocation timestamps describe when the record was written or administratively revoked; they are not substitutes for effective dates. Effective dates must be within the selected Academic Year's start/end dates. Date inclusivity, overlap handling and the exact uniqueness/index strategy must be implemented consistently in database, API and UI.
+Effective dates describe when the responsibility applies. Both dates are inclusive. Creation and revocation timestamps describe when the record was written or administratively revoked; they are not substitutes for effective dates. Effective dates must be within the selected Academic Year's start/end dates. Effective To may be blank for an ongoing assignment. A supplied Effective To must be on/after Effective From. Effective date overlap is prohibited for the same teacher + section + subject relationship, and for any two permanent Class In-charge assignments in the same section. A later successor may start the calendar day after the prior assignment ends. Enforce this consistently in database, API and UI; database protection is authoritative.
 
 ### Subject Teacher
 
 - Required relationship: Teacher + Academic Year + Section + Subject.
 - Subject must be active and valid for the selected section/class curriculum where that curriculum is configured. Do not silently offer unrelated school subjects if the curriculum relation can be queried reliably.
 - Periods per week/workload target is deferred until the workload policy is approved; do not invent or store a guessed workload.
-- Duplicate/overlapping active relationships are rejected. Preserve prior records when a responsibility ends or is revoked.
+- Two assignments for the same teacher + section + subject may not have overlapping effective date ranges, even if one is future-dated. Different teachers may be assigned to the same section/subject for intentional co-teaching. Preserve prior records when a responsibility ends or is revoked.
 
 ### Permanent Class In-charge
 
 - Required relationship: Teacher + Academic Year + Section.
-- At most one active permanent Class In-charge per section.
-- Replacing an in-charge requires an explicit end/revoke of the existing record and a new record; do not overwrite history.
+- At most one permanent Class In-charge may be effective for a section on any date; overlapping date ranges are rejected, including future-dated assignments.
+- A successor assignment may begin the day after the prior Effective To date. Replacing an in-charge requires an explicit end/revoke of the existing record and a new record; do not overwrite history.
 - No Primary/Additional selector.
 
 ## 4. Separate workflows
