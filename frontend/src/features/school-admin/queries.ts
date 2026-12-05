@@ -518,7 +518,25 @@ function useStaffLeaveMutation<T>(fn:(input:T)=>Promise<unknown>,invalidationKey
 }
 export function useSaveStaffLeaveTypeMutation(){return useStaffLeaveMutation(saveStaffLeaveType,staffLeaveQueryKeys.types());}
 export function useCreateStaffLeaveRequestMutation(){return useStaffLeaveMutation(createStaffLeaveRequest,staffLeaveQueryKeys.requestLists(),true,true);}
-export function useDecideStaffLeaveRequestMutation(){return useStaffLeaveMutation((input:{requestID:number;decision:"approve"|"reject";comment?:string})=>decideStaffLeaveRequest(input.requestID,input.decision,input.comment),staffLeaveQueryKeys.requestLists(),true,true);}
+export function useDecideStaffLeaveRequestMutation(){
+ const client=useQueryClient();
+ return useMutation({
+  mutationFn:(input:{requestID:number;decision:"approve"|"reject";comment?:string})=>decideStaffLeaveRequest(input.requestID,input.decision,input.comment),
+  onSuccess:async(_result,input)=>{
+   client.setQueriesData({queryKey:staffLeaveQueryKeys.requestLists()},old=>{
+    if(!old||typeof old!=="object"||!("data" in old)||!Array.isArray((old as {data?:unknown}).data))return old;
+    const data=(old as {data:Array<Record<string,unknown>>}).data;
+    return {...old,data:data.map(item=>item.id===input.requestID?{...item,status:input.decision==="approve"?"approved":"rejected",decision_comment:input.comment??null}:item)};
+   });
+   await Promise.all([
+    client.invalidateQueries({queryKey:staffLeaveQueryKeys.requestLists()}),
+    client.invalidateQueries({queryKey:["staff-audit-events"]}),
+    client.invalidateQueries({queryKey:["staff-leave-context"]}),
+    client.invalidateQueries({queryKey:["staff-leave-report"]}),
+   ]);
+  },
+ });
+}
 export function useCancelStaffLeaveRequestMutation(){return useStaffLeaveMutation((input:{requestID:number;reason?:string})=>cancelStaffLeaveRequest(input.requestID,input.reason),staffLeaveQueryKeys.requestLists(),true,true);}
 export function useSaveSchoolHolidayMutation(){return useStaffLeaveMutation(saveSchoolHoliday,staffLeaveQueryKeys.holidayLists(),false,false,true);}
 
