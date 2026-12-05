@@ -2004,3 +2004,12 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Permanent Class In-charge form: Academic Year, Section, Teacher, Effective From; Effective To is optional.
 - Explicitly exclude Notes/Reason, free-text revoke reasons, periods-per-week, Primary/Additional and unneeded categories/fields. Keep only server-generated audit metadata needed for accountability.
 - This correction supersedes the earlier Notes/Reason wording in the Academic Assignments checkpoint/specification. No application code or schema has changed in this docs-only correction.
+
+
+## 2026-12-05 — Academic Assignments Phase 1 dependency audit
+
+- Migration head on `work` is V86; the next additive migration number is V87. V17 stores assignment creation/revocation timestamps, V18 enforces append-only history, and V26 binds weekly timetable entries to Subject Teacher assignments and blocks revocation while timetable entries depend on them.
+- Phase 1 cannot update only the assignment form/API: current Subject Teacher assignment dates also affect student-roster authorization (`academic_enrollment_repository.go`) and substitution eligibility by `cover_date` (V60). These consumers must be updated together so future/expired assignments do not continue granting access.
+- Weekly timetable entries have no occurrence date. Until Phase 3 adds date-aware integration, future-dated or finite-range assignments must not be used by weekly timetable entries; preserve V26's existing dependency guard.
+- Legacy effective-date backfill policy is recorded in the canonical specification: derive Effective From from `assigned_at` in IST, clamp to the selected Academic Year's exact boundaries, leave Effective To unknown/NULL, and preserve original audit timestamps. No guessed historical end dates.
+- This is an audit/specification update only. No application code, migration or database changed; implementation and tests remain pending.
