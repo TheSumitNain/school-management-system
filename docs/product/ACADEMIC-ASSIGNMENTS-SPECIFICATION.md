@@ -77,12 +77,14 @@ The original assignment tables currently store `assigned_at` and `revoked_at`, b
 ## 6. Implementation batches
 
 ### Batch 1 — Subject Teacher assignment lifecycle
-- Add an additive, forward-only migration for effective dates only, after confirming the complete migration chain and all existing timetable/substitution dependencies. Do not add free-text Notes/Reason fields or columns.
-- Backfill existing rows deterministically; document the chosen backfill date and preserve assigned/revoked audit timestamps.
-- Extend repository, service, handler, API types and UI create/list flows.
-- Validate effective dates against Academic Year boundaries and effective_to >= effective_from.
-- Preserve current tenant, teacher eligibility, duplicate and audit invariants.
-- Add PostgreSQL integration, handler/service, API and Playwright regression tests.
+- Add an additive V87 migration for effective dates only; preserve the V17/V18 append-only history rules and the V26 timetable relationship/guard.
+- Backfill legacy `effective_from` from `assigned_at` converted to the school's IST calendar date and clamped to the saved Academic Year boundaries. Leave legacy `effective_to` NULL because no historical effective end date is recorded; preserve `assigned_at` and `revoked_at` unchanged.
+- Enforce required inclusive dates within the selected Academic Year's exact saved boundaries. `effective_to` is optional and must be on/after `effective_from`.
+- Replace exact-active duplicate-only protection with serialized date-overlap protection for the same teacher + section + subject; different teachers may co-teach. Keep revoked history and one-way revocation.
+- Extend repository, service, handler, API types and the existing UI create/list flow with only the approved fields.
+- Update every current consumer of Subject Teacher responsibility: teacher roster access must use today's IST date; substitution eligibility must use its actual `cover_date`. Do not broaden teacher access based only on `revoked_at IS NULL`.
+- The weekly timetable has no dated occurrences yet. Until Batch 3 adds date-aware timetable integration, only an assignment effective today with no Effective To may be attached to a weekly timetable; future-dated or finite assignments must not be used for timetable entries. Keep the existing V26 revoke-with-timetable guard intact.
+- Preserve tenant scope, active Teaching eligibility, audit atomicity and history invariants. Add PostgreSQL integration, handler/service, API and Playwright regression tests for date bounds, overlaps, co-teaching, access expiry, substitutions and timetable safety.
 
 ### Batch 2 — Permanent Class In-charge lifecycle
 - Apply the same effective-date and notes/reason contract.
@@ -107,6 +109,12 @@ The original assignment tables currently store `assigned_at` and `revoked_at`, b
 - Do not add Notes, Reason, periods-per-week, Primary/Additional, extra categories, or fields that have no approved validation, workflow, reporting, security or audit purpose.
 - Store only data required for the assignment lifecycle and audit/security. Server-generated actor/timestamp metadata is retained; do not collect free-text revoke reasons.
 
-## 8. Documentation and verification rules
+## 8. Cross-module date behavior
+
+- Subject Teacher effective dates also govern the teacher's current student-roster access and whether the teacher may be selected as a substitute on a specific cover date. Those checks must use the assignment's effective range and the school's IST date/date context, not merely `revoked_at IS NULL`.
+- Class In-charge date behavior is introduced in Batch 2; until then, its existing authorization behavior remains unchanged.
+- Weekly timetable entries do not store a calendar date. Until Batch 3, do not attach future-dated or finite-range Subject Teacher assignments to a weekly timetable. The existing V26 guard that blocks revocation while timetable entries depend on an assignment must remain in force.
+
+## 9. Documentation and verification rules
 
 Update this specification, the Staff Management roadmap, migration/database documentation, API contract documentation, UI/UX decision log and test evidence alongside each implementation batch. Mark a batch complete only after code review and the relevant automated tests pass. Do not claim persistent-database migration or manual browser acceptance unless separately verified.
