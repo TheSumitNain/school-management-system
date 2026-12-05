@@ -539,41 +539,18 @@ Qualifications, certifications and experience records remain separate structured
 
 ### 3.5 Form E — Academic Assignment (P0)
 
-Provide an Assignment Type selector: **Class In-charge** or **Subject Teacher**. Use existing Academic Structure data.
+The detailed approved contract and implementation batches are maintained in [Academic Assignments — Product & Technical Specification](./ACADEMIC-ASSIGNMENTS-SPECIFICATION.md).
 
-**Common fields**
+- Keep Subject Teacher and permanent Class In-charge as separate assignment types and permissions.
+- Class is derived from Section; do not ask users to select a redundant Class value.
+- A section has exactly one active permanent Class In-charge. Do not show Primary / Additional responsibility.
+- Effective From is required; Effective To and Notes / Reason are optional. Effective dates must remain within the selected Academic Year.
+- Teacher must be an active Teaching employee with the required Teacher role. Qualification mismatch warns by default.
+- Periods per week/workload target remains deferred until workload policy is approved.
+- Timetable is a separate module. Timetable dependency preview and effective-date enforcement are implemented in the later timetable integration batch.
+- Temporary Acting Class In-charge is a separate future coverage workflow and never overwrites the permanent assignment.
 
-| Field | Required? |
-|---|---|
-| Teacher | Required |
-| Academic Year | Required |
-| Assignment Type | Required |
-| Effective From | Required |
-| Effective To | Optional |
-| Notes / Reason | Optional |
-
-**Class In-charge fields**
-
-| Field | Required? |
-|---|---|
-| Class | Required |
-| Section | Required |
-| Primary / Additional responsibility | Required |
-| Effective dates | Start required; end optional |
-
-**Subject Teacher fields**
-
-| Field | Required? |
-|---|---|
-| Class | Required |
-| Section | Required |
-| Subject | Required |
-| Periods per week / workload target | Optional in P0; required only when timetable workload policy is enabled |
-| Effective dates | Start required; end optional |
-
-Allow multiple assignment rows. Prevent duplicate active assignments, cross-school references, inactive year/class/section/subject selection and invalid class-section-subject combinations. Teacher must be active and Teaching type. Qualification mismatch is a warning unless configured policy makes it blocking.
-
-Changing or ending an assignment must preview affected timetable entries and dependencies before confirmation. Never silently delete timetable history. Class-in-charge and subject teaching are distinct relationships and permissions.
+**Verified current gap:** the existing assignment schema/API/UI currently expose assignment creation time and revocation time, but not Effective From, Effective To or Notes / Reason. These fields are requirements, not yet implemented.
 
 ### 3.6 Form F — Account & Access (P0)
 
@@ -769,13 +746,17 @@ Phases are dependency ordered, not a claim that every listed item is absent. Ins
 
 ### Phase 2 — Teacher Academic Assignments (P0)
 
-1. Build Academic Assignments top-level tab and profile tab.
-2. Assign Class In-charge and Subject Teacher relationships using existing Academic Structure data.
-3. Support multiple classes, sections and subjects, effective dates and assignment history.
-4. Validate duplicates, inactive records, qualification warnings and timetable dependency impact.
-5. Enforce teacher resource scope on backend routes and repositories; update teacher views to use exact assignments.
+**Existing foundation:** The top-level Academic Assignments page, profile assignment history, Subject Teacher and Class In-charge CRUD routes, separate read/manage permissions, active Teaching eligibility checks, school-scoped constraints and audit-backed revocation are already present.
 
-**Exit gate:** School Admin manages assignments; teacher API/UI exposes only assigned classes/sections/subjects; invalid assignments rejected; history and audit retained.
+**Remaining implementation batches:**
+1. Subject Teacher effective-date and notes/reason lifecycle, with database/API/UI validation and regression tests.
+2. Permanent Class In-charge effective-date and notes/reason lifecycle, preserving one active in-charge per section.
+3. Timetable integration: enforce assignment validity for scheduled dates and preview dependencies before ending/revoking assignments.
+4. Temporary Acting Class In-charge coverage as a separate workflow.
+
+See [Academic Assignments — Product & Technical Specification](./ACADEMIC-ASSIGNMENTS-SPECIFICATION.md) for the complete contract and batch exit criteria.
+
+**Exit gate:** School Admin manages dated assignments; teacher API/UI exposes only exact authorized classes/sections/subjects; invalid or conflicting assignments are rejected; timetable dependencies are explicitly resolved; history and audit are retained.
 
 ### Phase 3 — Staff Attendance (P1)
 
