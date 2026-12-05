@@ -2013,3 +2013,12 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Weekly timetable entries have no occurrence date. Until Phase 3 adds date-aware integration, future-dated or finite-range assignments must not be used by weekly timetable entries; preserve V26's existing dependency guard.
 - Legacy effective-date backfill policy is recorded in the canonical specification: derive Effective From from `assigned_at` in IST, clamp to the selected Academic Year's exact boundaries, leave Effective To unknown/NULL, and preserve original audit timestamps. No guessed historical end dates.
 - This is an audit/specification update only. No application code, migration or database changed; implementation and tests remain pending.
+
+
+### Phase 1 implementation progress — V87 migration authored (2026-12-05)
+
+- Added `000087_add_teacher_subject_assignment_effective_dates.up.sql` and its down migration on `work`.
+- V87 adds `effective_from` / nullable `effective_to`, backfills legacy Effective From from `assigned_at` in Asia/Kolkata and clamps it to the Academic Year's saved boundaries, while preserving `assigned_at` and `revoked_at`.
+- V87 enforces date ranges within the Academic Year, uses an advisory-lock-protected overlap check for the same teacher + section + subject (different teachers may co-teach), and adds a lookup index. It contains no Notes/Reason fields.
+- For rolling compatibility, the database trigger supplies a current-IST/clamped Effective From when an older client omits it. The new API/UI will still make Effective From explicit and required.
+- Migration has been authored/committed only; it has NOT been run against any database. No backend/frontend code or automated tests have yet been changed/run for this migration.
