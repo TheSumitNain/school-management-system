@@ -2031,3 +2031,11 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Updated the existing Staff Management assignment screen: required Effective From, optional Effective To, Academic Year min/max constraints, IST-based default clamped to the selected year, and effective period in the assignment list. No new page or unnecessary fields.
 - Added PostgreSQL integration assertions for returned effective dates and rejection of overlapping ranges.
 - These changes are committed on `work`, but have not been built or tested in a local runtime. The V87 migration has not been run against a database. Student roster authorization and substitution date checks remain a required follow-on before Phase 1 can be called complete.
+
+
+### Phase 1 — assignment date enforcement across consumers (2026-12-05)
+
+- Updated the teacher student-enrollment roster authorization to grant Subject Teacher roster visibility only when today's Asia/Kolkata date falls inside the assignment's effective range. Class In-charge authorization remains unchanged pending Phase 2 date support.
+- Added V88 database guards: weekly timetable entries can only reference an assignment effective today with no Effective To (weekly timetable has no occurrence date); dated substitute coverage requires the substitute's matching Subject Teacher assignment to be effective on `cover_date`.
+- V88 retains V26's timetable dependency/revoke guard and V60's substitution validation; the new guards are additive.
+- V88 and the roster query change are authored/committed but have not been run against PostgreSQL. No build, Go test, vet, typecheck, build or Playwright run has been performed in this environment. Phase 1 remains unverified until local validation and any resulting fixes.
