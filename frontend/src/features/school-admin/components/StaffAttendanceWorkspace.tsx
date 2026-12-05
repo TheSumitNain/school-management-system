@@ -501,6 +501,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       </div>
       {past && !permissions.includes("staff.attendance.correct_past") && <p className="staff-attendance-note">Historical attendance is read-only. Past corrections require separate permission.</p>}
       {canReadHolidayContext && holidayContext.data?.data.length ? <div className="staff-attendance-calendar-note"><strong>School holiday:</strong> {schoolHolidayNames.join(", ")}. Attendance records are not changed automatically.</div> : null}
+      {approvedLeaveByStaff.size > 0 && <div className="staff-attendance-calendar-note"><strong>Approved leave:</strong> Attendance is locked for approved leave dates. Cancel eligible dates in Leave management to edit attendance.</div>}
       {holidayContext.isError && <p className="staff-attendance-context-warning" role="status">School holiday context could not be loaded. Attendance marking remains available according to your permissions.</p>}
       {approvedLeaveContext.isError && <p className="staff-attendance-context-warning" role="status">Approved leave context could not be loaded. Check the leave read permission or retry the register.</p>}
       {daily.isPending && <p role="status" className="staff-attendance-message">Loading staff register…</p>}
@@ -523,10 +524,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
           );
           const unchanged = Boolean(item.id && draft.status === item.status && draft.remarks.trim() === (item.remarks ?? "") && leaveDetailsUnchanged);
           return <tr key={item.staff_principal_id}>
-            <td><strong>{item.full_name}</strong><small>{item.employee_code} · {item.designation}</small>
-              {(approvedLeaveByStaff.get(item.staff_principal_id) ?? []).map(leave => <small className="staff-attendance-leave-context" key={leave.id}>Approved leave: {leave.leave_type_name ?? "Leave"}</small>)}
-              {item.id && (approvedLeaveConflict || schoolHolidayNames.length > 0) && <small className="staff-attendance-context-warning">Existing attendance mark conflicts with calendar context — review manually.</small>}
-            </td>
+            <td><strong>{item.full_name}</strong><small>{item.employee_code} · {item.designation}</small></td>
             <td>
               <div className="staff-attendance-inline-status" role="group" aria-label={`Attendance status for ${item.full_name}`}>
                 {individualStatuses.map(status => <button key={status.value} type="button" className={`staff-attendance-inline-choice status-${status.value}`} aria-label={`${status.label} for ${item.full_name}`} title={status.label} aria-pressed={draft.status === status.value} disabled={!allowed || busy} onClick={() => changeDraft(item.staff_principal_id, { status: status.value, leaveTypeCode: undefined, leaveDurationType: undefined, attempted: false }, item)}><strong>{statusShort(status.value)}</strong></button>)}
@@ -551,7 +549,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
                 </form>
               </Modal>
             </td>
-            <td>{item.id ? <button type="button" className="staff-attendance-save" disabled={!allowed || busy || unchanged} onClick={() => save(item)}>Update</button> : <div className="staff-attendance-row-submit"><button type="button" className="staff-attendance-save" aria-label={`Mark attendance for ${item.full_name}`} disabled={!allowed || busy || !draft.status} onClick={() => save(item)}>Mark</button></div>}{approvedLeaveConflict ? <small className="staff-attendance-leave-context">Approved leave is locked. Cancel eligible current/future dates in Leave management before marking attendance.</small> : !allowed && <small className="staff-attendance-field-error">No permission</small>}</td>
+            <td>{item.id ? <button type="button" className="staff-attendance-save" title={approvedLeaveConflict ? "Locked by approved leave. Cancel eligible dates in Leave management to edit attendance." : undefined} disabled={!allowed || busy || unchanged} onClick={() => save(item)}>Update</button> : <div className="staff-attendance-row-submit"><button type="button" className="staff-attendance-save" aria-label={`Mark attendance for ${item.full_name}`} disabled={!allowed || busy || !draft.status} onClick={() => save(item)}>Mark</button></div>}{!allowed && !approvedLeaveConflict && <small className="staff-attendance-field-error">No permission</small>}</td>
           </tr>;
         })}</tbody>
       </table></div>}
