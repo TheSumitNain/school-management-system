@@ -1995,3 +1995,12 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Confirmed one permanent Class In-charge per section on any date, with no Primary/Additional designation. Effective From is required; Effective To is optional and inclusive. Both dates must be within the selected Academic Year. Same teacher + section + subject Subject Teacher assignments may not overlap; intentional co-teaching by different teachers remains possible. Permanent Class In-charge date ranges for one section may not overlap.
 - Existing implementation already has create/list/revoke APIs and UI, same-school/eligible-Teaching guards, immutable history, separate permissions and timetable links. It does not yet persist effective dates or notes/reason. V26 prevents revocation while timetable entries depend on the assignment; preserve this until date-aware timetable dependency handling is implemented and verified.
 - Implementation sequence: Batch 1 Subject Teacher lifecycle; Batch 2 Class In-charge lifecycle; Batch 3 timetable dependency integration; Batch 4 acting coverage. Update schema, API, UI, tests and documentation together. No implementation or test pass is claimed by this planning entry.
+
+
+## 2026-12-05 — Academic Assignments simplicity and data-minimization correction
+
+- User-approved rule: keep Academic Assignments simple and fast; show only fields required to create and manage the responsibility, and do not store speculative data.
+- Subject Teacher form: Academic Year, Section (Class derived/displayed), Subject, Teacher, Effective From; Effective To is optional.
+- Permanent Class In-charge form: Academic Year, Section, Teacher, Effective From; Effective To is optional.
+- Explicitly exclude Notes/Reason, free-text revoke reasons, periods-per-week, Primary/Additional and unneeded categories/fields. Keep only server-generated audit metadata needed for accountability.
+- This correction supersedes the earlier Notes/Reason wording in the Academic Assignments checkpoint/specification. No application code or schema has changed in this docs-only correction.
