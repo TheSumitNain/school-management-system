@@ -35,7 +35,6 @@ Academic assignment records a teacher's responsibility. A timetable records the 
 | Teacher | Required; eligible active Teaching employee |
 | Effective From | Required date |
 | Effective To | Optional date; when supplied, must be on/after Effective From |
-| Notes / Reason | Optional; bounded plain text, with server-side validation |
 | Created By / Created At | Server-generated audit metadata |
 | Revoked At | Server-generated, one-way revocation timestamp; history is retained |
 
@@ -73,12 +72,12 @@ The reviewed `work` branch already contains:
 - Frontend Academic Assignments page with year filter, create dialogs, active/revoked lists and confirmation before revocation.
 - Timetable APIs already validate active teacher assignments; do not rebuild the timetable module.
 
-The original assignment tables currently store `assigned_at` and `revoked_at`, but do **not** store `effective_from`, `effective_to` or `notes/reason`. The current Subject Teacher create contract also does not accept these fields. The current UI does not expose them. These are verified gaps, not completed functionality.
+The original assignment tables currently store `assigned_at` and `revoked_at`, but do **not** store `effective_from` or `effective_to`. No free-text notes/reason field is part of the approved product contract. The current Subject Teacher create contract also does not accept these fields. The current UI does not expose them. These are verified gaps, not completed functionality.
 
 ## 6. Implementation batches
 
 ### Batch 1 — Subject Teacher assignment lifecycle
-- Add an additive, forward-only migration for effective dates and notes/reason, after confirming the complete migration chain and all existing timetable/substitution dependencies.
+- Add an additive, forward-only migration for effective dates only, after confirming the complete migration chain and all existing timetable/substitution dependencies. Do not add free-text Notes/Reason fields or columns.
 - Backfill existing rows deterministically; document the chosen backfill date and preserve assigned/revoked audit timestamps.
 - Extend repository, service, handler, API types and UI create/list flows.
 - Validate effective dates against Academic Year boundaries and effective_to >= effective_from.
@@ -100,6 +99,14 @@ The original assignment tables currently store `assigned_at` and `revoked_at`, b
 - Support one-day or date-range coverage with explicit scope and audit.
 - Do not alter permanent assignment history.
 
-## 7. Documentation and verification rules
+## 7. Simplicity and data-minimization rules
+
+- Keep the workflow fast: minimum required fields, minimum clicks and no speculative data collection.
+- Subject Teacher form: Academic Year, Section (class is derived/displayed), Subject, Teacher, Effective From; Effective To is optional and shown only when an end date is known.
+- Permanent Class In-charge form: Academic Year, Section, Teacher, Effective From; Effective To is optional and shown only when an end date is known.
+- Do not add Notes, Reason, periods-per-week, Primary/Additional, extra categories, or fields that have no approved validation, workflow, reporting, security or audit purpose.
+- Store only data required for the assignment lifecycle and audit/security. Server-generated actor/timestamp metadata is retained; do not collect free-text revoke reasons.
+
+## 8. Documentation and verification rules
 
 Update this specification, the Staff Management roadmap, migration/database documentation, API contract documentation, UI/UX decision log and test evidence alongside each implementation batch. Mark a batch complete only after code review and the relevant automated tests pass. Do not claim persistent-database migration or manual browser acceptance unless separately verified.
