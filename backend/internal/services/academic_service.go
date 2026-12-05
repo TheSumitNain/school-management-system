@@ -165,6 +165,12 @@ func (s *AcademicService) CreateTeacherSubjectAssignment(ctx context.Context,act
 	if s==nil||s.repository==nil{return nil,repository.ErrAcademicAccessDenied}
 	return s.repository.CreateTeacherSubjectAssignment(ctx,actorID,schoolID,yearID,sectionID,subjectID,teacherID)
 }
+func (s *AcademicService) CreateTeacherSubjectAssignmentWithDates(ctx context.Context,actorID,schoolID,yearID,sectionID,subjectID,teacherID int64,effectiveFrom time.Time,effectiveTo *time.Time)(*repository.TeacherSubjectAssignment,error){
+	if s==nil||s.repository==nil{return nil,repository.ErrAcademicAccessDenied}
+	creator,ok:=s.repository.(interface{CreateTeacherSubjectAssignmentWithDates(context.Context,int64,int64,int64,int64,int64,int64,time.Time,*time.Time)(*repository.TeacherSubjectAssignment,error)})
+	if !ok{return nil,repository.ErrAcademicAccessDenied}
+	return creator.CreateTeacherSubjectAssignmentWithDates(ctx,actorID,schoolID,yearID,sectionID,subjectID,teacherID,effectiveFrom,effectiveTo)
+}
 func (s *AcademicService) RevokeTeacherSubjectAssignment(ctx context.Context,actorID,schoolID,assignmentID int64)error{
 	if s==nil||s.repository==nil{return repository.ErrAcademicAccessDenied}
 	return s.repository.RevokeTeacherSubjectAssignment(ctx,actorID,schoolID,assignmentID)
