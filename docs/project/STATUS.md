@@ -3572,3 +3572,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Integration tests cover incomplete resolution, audit-failure rollback, Class In-charge replacement and successor-audit rollback. Playwright covers both assignment resolution and Class In-charge replacement.
 - Current PR-head CI: migration application passed; Go integration tests and Playwright are running; frontend TypeScript/Vite build passed. Final CI conclusions and local validation remain pending.
 - PR #8 remains Draft. Do not run migrations against persistent `school_management`.
+
+
+## 2026-12-06 — Academic Assignments lifecycle implementation checkpoint
+
+- Continued the Academic Assignments batch on `feature/academic-assignment-lifecycle`; did not switch to unrelated Staff workflows.
+- Delivered Subject Teacher and permanent Class In-charge effective-date lifecycle, database overlap protection, date-aware authorization, read-only timetable dependency preview, transactional end operations, atomic explicit timetable replacement/removal, and atomic permanent Class In-charge successor replacement.
+- Latest code checkpoint validated by CI: `6e4b9a0549737d7e6469c48fd8379fe9740c387d`.
+- Backend CI [47619722367](https://github.com/TheSumitNain/school-management-system/actions/runs/47619722367): PASS — ephemeral migrations, full Go/PostgreSQL integration tests and `go vet`.
+- Frontend CI [47619722299](https://github.com/TheSumitNain/school-management-system/actions/runs/47619722299): TypeScript/Vite build PASS; Playwright 197 passed, 11 failed, 1 flaky. All Academic Assignment-specific and legacy assignment workflow tests passed. Remaining failures belong to other Staff/Leave/Attendance/Settings/report/responsive scenarios; do not treat the full suite as green.
+- PR #8 remains Draft. The feature branch is available for authenticated manual testing, but local Windows checks and manual role/date/timetable acceptance remain outstanding.
+- Next batch: review the complete feature diff and permission/date edge cases, run the user's focused local validation, fix only evidenced Academic Assignment regressions, then update acceptance status. Do not merge until local and manual gates are satisfied. Acting/temporary Class In-charge remains deferred Phase 4; persistent `school_management` must not receive these migrations during validation.
