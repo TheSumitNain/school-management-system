@@ -79,3 +79,18 @@ The `GET /school/timetable/current-year` endpoint returns the active current aca
 - Student roster authorization for Subject Teachers is date-scoped using the school's current Asia/Kolkata date and the assignment's inclusive effective range.
 - Weekly timetable entries require an assignment effective today with no Effective To because weekly entries have no calendar occurrence date.
 - Substitute-teacher coverage requires a matching Subject Teacher assignment effective on the requested `cover_date`.
+
+## Permanent Class In-charge assignment dates
+
+`POST /school/class-incharge-assignments` requires:
+- `academic_year_id` (positive integer)
+- `section_id` (positive integer belonging to that Academic Year and school)
+- `teacher_principal_id` (eligible active Teaching staff principal in the same school)
+- `effective_from` (required `YYYY-MM-DD` date)
+- `effective_to` (optional `YYYY-MM-DD` date or null)
+
+Both effective dates are inclusive and must fall within the selected Academic Year's saved `starts_on` / `ends_on` range. Effective To cannot precede Effective From. The response assignment includes `effective_from` and nullable `effective_to`.
+
+A section cannot have overlapping unrevoked permanent Class In-charge date ranges. A successor may begin the calendar day after the previous Effective To. An overlap returns HTTP 409 with a `section_id` field error. Revocation remains one-way and preserves the assignment row and audit history.
+
+`GET /school/class-incharge-assignments` returns effective date fields for both current and historical records. Effective dates also govern the teacher's current student roster and attendance access using the school's Asia/Kolkata date. V89 migration must be applied before deploying this API/UI version.
