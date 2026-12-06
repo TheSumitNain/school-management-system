@@ -1,6 +1,6 @@
 # Academic Assignments — Product & Technical Specification
 
-**Status:** Requirements agreed; implementation audit in progress. This document records the approved target behavior and the verified current baseline. A feature is not considered implemented merely because it is specified here.
+**Status:** Core permanent assignment lifecycle implemented; automated backend and focused Academic Assignment browser coverage passed on the feature branch as of 2026-12-06. Full frontend suite still has unrelated failures, and authenticated local manual acceptance remains pending. This document records approved behavior and verified implementation status; a feature is not considered manually accepted merely because automated tests pass.
 **Scope:** School Admin → Staff Management → Academic Assignments. Permanent teacher responsibilities only. Timetable scheduling and temporary acting coverage remain separate phases.
 
 ## 1. Product model
@@ -255,3 +255,34 @@ The goal is to end or replace a responsibility with the fewest necessary admin a
 - A database overlap conflict or audit failure rolls back both changes. Previous assignment history is retained.
 - Added PostgreSQL integration coverage for successful replacement and rollback on successor-audit failure, plus Playwright coverage for the one-request replacement flow.
 - Validation of this batch is pending; keep PR #8 Draft.
+
+## 12. Consolidated implementation and verification checkpoint — 2026-12-06
+
+The implementation batches described above have now been delivered on `feature/academic-assignment-lifecycle`:
+
+- Subject Teacher and permanent Class In-charge Effective From / optional Effective To lifecycle, including legacy date backfill, Academic Year bounds, inclusive overlap protection and retained history (V87–V89).
+- Effective-date authorization for Subject Teacher roster visibility, Class In-charge roster/enrollment-history/attendance access, dated substitution coverage, and weekly timetable eligibility (V88/V89).
+- Read-only, permission-gated Subject Teacher timetable dependency preview loaded only when the admin starts the end workflow.
+- Transactional End Assignment operations for both assignment types, with same-transaction audit events and immutable history.
+- Atomic Subject Teacher timetable resolution: explicit replacement or explicit removal for every linked weekly entry; complete live dependency revalidation; required timetable permission; conflict/audit rollback; and today's-IST restriction for weekly-template changes.
+- Atomic one-step permanent Class In-charge replacement, retaining the prior row and writing both audit events in one transaction.
+- Database guard prevents ending/revoking a Subject Teacher assignment while linked weekly timetable entries remain unresolved.
+
+### Verified automated results
+
+Latest CI for commit `6e4b9a0549737d7e6469c48fd8379fe9740c387d`:
+
+- Backend CI run [47619722367](https://github.com/TheSumitNain/school-management-system/actions/runs/47619722367): **PASS** — migrations applied to the ephemeral CI database, full Go/PostgreSQL integration suite passed, and `go vet` passed.
+- Frontend CI run [47619722299](https://github.com/TheSumitNain/school-management-system/actions/runs/47619722299): TypeScript/Vite production build **PASS**; full Playwright suite **197 passed, 11 failed, 1 flaky**.
+- All relevant Academic Assignment browser scenarios in that full Playwright run passed, including legacy create/revoke workflow, read-only permission/history views, staff-profile assignment history, Subject Teacher validation/revoke history, failed-refresh stale-row clearing, Class In-charge validation/revoke history, end-date flows, and permanent Class In-charge replacement.
+- The 11 full-suite failures are in other Staff/Leave/Attendance/Settings/report/responsive scenarios; they are not evidence of a failure in the Academic Assignment scenarios. Keep them visible as broader-suite failures and do not silently label the full frontend suite green.
+- The legacy Academic Assignment workflow that previously lacked a dependency-preview route mock now passes.
+
+### Remaining acceptance gates
+
+- Local Windows validation by the user: full backend Go/PostgreSQL tests + vet; frontend design-token/typecheck/build; focused `e2e/teacher-assignments.spec.ts`.
+- Authenticated manual browser acceptance for School Admin with manage permissions and read-only/no-manage access, including date boundaries, overlap rejection, Subject Teacher roster scope, Class In-charge access scope, dependency replacement/removal, and successor history.
+- Confirm the local migration is applied only to `school_management_test` during validation; do not apply to the persistent `school_management` database as part of this checkpoint.
+- Acting/temporary Class In-charge coverage remains a separate deferred workflow (Phase 4). Date-aware timetable occurrences remain a future capability; weekly timetable rows have no occurrence dates.
+
+**Release state:** Core Academic Assignments implementation is available on the feature branch for manual testing. PR #8 remains Draft until local validation and authenticated manual acceptance are complete. Do not claim the tab is 100% complete before those gates pass.
