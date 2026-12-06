@@ -24,6 +24,10 @@ test("subject teacher assignment validates fields, maps server errors and preser
     if (path === "/school/sections") { await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
     if (path === "/school/subjects") { await route.fulfill({ json: { subjects: [{ id: 21, name: "Mathematics", is_active: true }] } }); return; }
     if (path === "/school/eligible-teachers") { await route.fulfill({ json: { teachers: [{ principal_id: 31, username: "teacher.one" },{ principal_id: 32, username: "teacher.two" }] } }); return; }
+    if (path === "/school/teacher-assignments/qualification-review" && method === "GET") {
+      const teacherID = url.searchParams.get("teacher_principal_id");
+      await route.fulfill({ json: { review: teacherID === "31" ? { has_specialization_data: true, has_exact_subject_match: false } : { has_specialization_data: true, has_exact_subject_match: true } } }); return;
+    }
     if (path === "/school/teacher-assignments" && method === "GET") { await route.fulfill({ json: { assignments } }); return; }
     if (path === "/school/class-incharge-assignments") { await route.fulfill({ json: { assignments: [] } }); return; }
     if (path === "/school/teacher-assignments" && method === "POST") {
@@ -78,6 +82,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await subjectTeacherSelect.click();
   await page.getByRole("option", { name: "teacher.one" }).click();
   if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
+  await expect(dialog.getByText(/No exact specialization match was found/)).toBeVisible();
   await dialog.getByLabel("Effective From").fill("2026-04-01");
   await dialog.getByRole("button", { name: "Assign subject" }).click();
 
@@ -88,6 +93,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await subjectTeacherSelect.click();
   await page.getByRole("option", { name: "teacher.two" }).click();
   if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
+  await expect(dialog.getByText(/No exact specialization match was found/)).not.toBeVisible();
   await dialog.getByLabel("Effective From").fill("2026-04-01");
   await dialog.getByRole("button", { name: "Assign subject" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Teacher assigned to the subject and section." })).toBeVisible();
