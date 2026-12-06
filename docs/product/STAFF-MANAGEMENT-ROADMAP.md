@@ -2050,3 +2050,12 @@ Permanent Class In-charge effective dates are now implemented in source on `work
 - PostgreSQL integration assertions for adjacent successor periods, inclusive overlap and out-of-year rejection.
 
 **Not yet verified:** local V89 migration application, backend tests/vet, frontend typecheck/build and focused Playwright. Batch 2 remains in progress until these pass. Timetable integration and Acting Class In-charge remain later phases.
+
+
+## 2026-12-06 — Academic Assignments permanent lifecycle implemented; acceptance pending
+
+- Implemented the permanent Academic Assignments lifecycle on `feature/academic-assignment-lifecycle`: Subject Teacher and Class In-charge effective dates, inclusive overlap protection, effective-date authorization, history retention, dependency preview, transactional end operations, explicit atomic timetable replacement/removal, and one-step atomic permanent Class In-charge replacement.
+- Latest backend CI [47619722367](https://github.com/TheSumitNain/school-management-system/actions/runs/47619722367) passed migrations, full Go/PostgreSQL integration tests and `go vet`.
+- Frontend production build passed in CI. Full Playwright suite reported 197 passed, 11 failed and 1 flaky; all Academic Assignment-related scenarios passed, including the legacy Staff Management assignment workflow and dedicated end/replacement flows. Failures are in other Staff/Leave/Attendance/Settings/report/responsive scenarios and remain visible as broader-suite failures.
+- PR #8 remains Draft. User can begin authenticated manual testing from the feature branch; local Windows validation and manual acceptance are still required before marking the tab complete or merging.
+- Acting/temporary Class In-charge remains deferred Phase 4. Do not apply migrations to the persistent `school_management` database during validation.
