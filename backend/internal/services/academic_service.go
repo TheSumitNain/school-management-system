@@ -175,6 +175,20 @@ func (s *AcademicService) RevokeTeacherSubjectAssignment(ctx context.Context,act
 	if s==nil||s.repository==nil{return repository.ErrAcademicAccessDenied}
 	return s.repository.RevokeTeacherSubjectAssignment(ctx,actorID,schoolID,assignmentID)
 }
+
+func (s *AcademicService) EndTeacherSubjectAssignment(ctx context.Context, actorID, schoolID, assignmentID int64, effectiveTo time.Time) error {
+ if s==nil || s.repository==nil { return repository.ErrAcademicAccessDenied }
+ repo,ok:=s.repository.(interface{ EndTeacherSubjectAssignment(context.Context,int64,int64,int64,time.Time) error })
+ if !ok { return repository.ErrAcademicAccessDenied }
+ return repo.EndTeacherSubjectAssignment(ctx,actorID,schoolID,assignmentID,effectiveTo)
+}
+func (s *AcademicService) EndClassInchargeAssignment(ctx context.Context, actorID, schoolID, assignmentID int64, effectiveTo time.Time) error {
+ if s==nil || s.repository==nil { return repository.ErrAcademicAccessDenied }
+ repo,ok:=s.repository.(interface{ EndClassInchargeAssignment(context.Context,int64,int64,int64,time.Time) error })
+ if !ok { return repository.ErrAcademicAccessDenied }
+ return repo.EndClassInchargeAssignment(ctx,actorID,schoolID,assignmentID,effectiveTo)
+}
+
 func (s *AcademicService) ListClassInchargeAssignments(ctx context.Context,actorID,schoolID,yearID int64)([]repository.ClassInchargeAssignment,error){
 	if s==nil||s.repository==nil{return nil,repository.ErrAcademicAccessDenied}
 	return s.repository.ListClassInchargeAssignments(ctx,actorID,schoolID,yearID)
