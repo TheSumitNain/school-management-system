@@ -229,6 +229,27 @@ func(h *AcademicHandler) ListEligibleTeachers(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status": "success", "teachers": items})
 }
 
+func (h *AcademicHandler) ReviewTeacherSubjectQualification(c *gin.Context) {
+	actor, school, ok := h.ready(c)
+	if !ok { return }
+	teacherID, validTeacher := queryPositiveID(c, "teacher_principal_id")
+	subjectID, validSubject := queryPositiveID(c, "subject_id")
+	if !validTeacher || !validSubject {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A valid teacher and subject are required"})
+		return
+	}
+	reviewer, ok := h.service.(interface {
+		ReviewTeacherSubjectQualification(context.Context, int64, int64, int64, int64) (*repository.TeacherSubjectQualificationReview, error)
+	})
+	if !ok {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Qualification review is unavailable"})
+		return
+	}
+	review, err := reviewer.ReviewTeacherSubjectQualification(c.Request.Context(), actor, school, teacherID, subjectID)
+	if err != nil { academicError(c, err, "Teacher qualification"); return }
+	c.JSON(http.StatusOK, gin.H{"status":"success","review":review})
+}
+
 func(h *AcademicHandler) ListTeacherSubjectAssignments(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return}
 	yearID,valid:=queryPositiveID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid academic_year_id"});return}
