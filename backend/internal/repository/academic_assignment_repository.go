@@ -466,6 +466,58 @@ type EligibleTeacher struct {
 	Username    string `json:"username"`
 }
 
+type TeacherSubjectQualificationReview struct {
+	HasSpecializationData bool `json:"has_specialization_data"`
+	HasExactSubjectMatch bool `json:"has_exact_subject_match"`
+}
+
+// ReviewTeacherSubjectQualification reads only the selected teacher's recorded
+// specializations. It is advisory: free-text values are compared conservatively
+// after trimming, case-folding and collapsing whitespace.
+func (r *AcademicRepository) ReviewTeacherSubjectQualification(ctx context.Context, actorID, schoolID, teacherID, subjectID int64) (*TeacherSubjectQualificationReview, error) {
+	if r == nil || r.db == nil || teacherID <= 0 || subjectID <= 0 {
+		return nil, ErrInvalidAcademicInput
+	}
+	if err := authorizeAcademic(ctx, r.db, actorID, schoolID, "teacher_assignments.manage"); err != nil {
+		return nil, err
+	}
+	var eligible bool
+	err := r.db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM users u
+			JOIN auth_principals ap ON ap.id=u.principal_id
+			JOIN staff_profiles sp ON sp.principal_id=ap.id AND sp.school_id=u.school_id
+			JOIN principal_roles pr ON pr.principal_id=ap.id AND pr.revoked_at IS NULL
+			JOIN roles role ON role.id=pr.role_id
+			WHERE u.school_id=$1 AND ap.id=$2
+			  AND u.status='active' AND ap.principal_type='staff' AND ap.status='active'
+			  AND sp.staff_type='teaching' AND sp.employment_status='active'
+			  AND role.school_id=$1 AND role.scope_type='school'
+			  AND role.principal_type='staff' AND role.role_key='teacher' AND role.is_system=TRUE
+		)`, schoolID, teacherID).Scan(&eligible)
+	if err != nil { return nil, fmt.Errorf("validate qualification review teacher: %w", err) }
+	if !eligible { return nil, ErrTeacherProfileIneligible }
+
+	var review TeacherSubjectQualificationReview
+	err = r.db.QueryRow(ctx, `
+		SELECT
+			COUNT(*) FILTER (WHERE NULLIF(BTRIM(q.specialization), '') IS NOT NULL) > 0,
+			COALESCE(BOOL_OR(
+				LOWER(REGEXP_REPLACE(BTRIM(q.specialization), '\\s+', ' ', 'g')) =
+				LOWER(REGEXP_REPLACE(BTRIM(sub.name), '\\s+', ' ', 'g'))
+			), FALSE)
+		FROM subjects sub
+		LEFT JOIN staff_qualifications q
+		  ON q.school_id=sub.school_id AND q.staff_principal_id=$1
+		 AND NULLIF(BTRIM(q.specialization), '') IS NOT NULL
+		WHERE sub.school_id=$2 AND sub.id=$3
+		GROUP BY sub.id, sub.name
+	`, teacherID, schoolID, subjectID).Scan(&review.HasSpecializationData, &review.HasExactSubjectMatch)
+	if err != nil { return nil, academicWriteError(err) }
+	return &review, nil
+}
+
 func (r *AcademicRepository) ListEligibleTeachers(ctx context.Context, actorID, schoolID int64) ([]EligibleTeacher, error) {
 	if r == nil || r.db == nil {
 		return nil, ErrAcademicAccessDenied
