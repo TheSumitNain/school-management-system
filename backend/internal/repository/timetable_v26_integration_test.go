@@ -233,7 +233,15 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	if err=tx.QueryRow(ctx,`SELECT effective_to FROM teacher_subject_assignments WHERE id=$1`,assignmentID).Scan(&unchangedEnd);err!=nil||unchangedEnd!=nil{
 		t.Fatalf("incomplete resolution partially ended the assignment: end=%v err=%v",unchangedEnd,err)
 	}
-	if _,err=tx.Exec(ctx,`SELECT set_config('test.fail_academic_assignment_audit','school.timetable.entry.deleted_for_assignment_end',true)`);err!=nil{t.Fatalf("configure timetable audit failure: %v",err)}
+	if _,err=tx.Exec(ctx,`CREATE OR REPLACE FUNCTION public.test_fail_timetable_assignment_end_audit() RETURNS trigger
+		LANGUAGE plpgsql AS $ BEGIN
+			IF NEW.action='school.timetable.entry.deleted_for_assignment_end' THEN
+				RAISE EXCEPTION 'forced timetable assignment-end audit failure';
+			END IF;
+			RETURN NEW;
+		END $`);err!=nil{t.Fatalf("create timetable audit failure function: %v",err)}
+	if _,err=tx.Exec(ctx,`CREATE TRIGGER trg_test_fail_timetable_assignment_end_audit
+		BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION public.test_fail_timetable_assignment_end_audit()`);err!=nil{t.Fatalf("create timetable audit failure trigger: %v",err)}
 	if _,auditErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions);auditErr==nil{
 		t.Fatal("assignment end succeeded despite a timetable-removal audit failure")
 	}
@@ -244,7 +252,8 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	if err=tx.QueryRow(ctx,`SELECT COUNT(*)::integer FROM timetable_entries WHERE teacher_subject_assignment_id=$1`,replacementAssignmentID).Scan(&rollbackReplacementRows);err!=nil||rollbackReplacementRows!=0{
 		t.Fatalf("failed audit left replacement timetable rows behind: count=%d err=%v",rollbackReplacementRows,err)
 	}
-	if _,err=tx.Exec(ctx,`SELECT set_config('test.fail_academic_assignment_audit','',true)`);err!=nil{t.Fatalf("clear timetable audit failure: %v",err)}
+	if _,err=tx.Exec(ctx,`DROP TRIGGER trg_test_fail_timetable_assignment_end_audit ON audit_events`);err!=nil{t.Fatalf("drop timetable audit failure trigger: %v",err)}
+	if _,err=tx.Exec(ctx,`DROP FUNCTION public.test_fail_timetable_assignment_end_audit()`);err!=nil{t.Fatalf("drop timetable audit failure function: %v",err)}
 	resolved,err:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions)
 	if err!=nil{t.Fatalf("end assignment with explicit timetable resolutions: %v",err)}
 	if resolved==nil||resolved.ReplacedEntries!=1||resolved.RemovedEntries!=1{
