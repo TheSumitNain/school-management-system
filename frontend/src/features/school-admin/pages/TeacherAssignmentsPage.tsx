@@ -5,8 +5,8 @@ import { api, ApiError } from "../../../lib/api";
 import {
   createClassInchargeAssignment, createTeacherSubjectAssignment,
   getClassInchargeAssignments, getEligibleSchoolTeachers, getTeacherSubjectAssignments,
-  revokeClassInchargeAssignment, revokeTeacherSubjectAssignment,
-  type ClassInchargeAssignment, type EligibleSchoolTeacher, type TeacherSubjectAssignment,
+  revokeClassInchargeAssignment, revokeTeacherSubjectAssignment, previewTeacherSubjectAssignmentDependencies,
+  type ClassInchargeAssignment, type EligibleSchoolTeacher, type TeacherSubjectAssignment, type TeacherSubjectAssignmentDependencyPreview,
 } from "../api";
 import { Select } from "../../../shared/components/Select";
 import { Modal } from "../../../shared/components/Modal";
@@ -57,6 +57,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const [fieldErrors,setFieldErrors]=useState<Record<string,string>>({});
   const [subjectToRevoke,setSubjectToRevoke]=useState<TeacherSubjectAssignment|null>(null);
   const [subjectRevokeError,setSubjectRevokeError]=useState("");
+  const [subjectDependencyPreview,setSubjectDependencyPreview]=useState<TeacherSubjectAssignmentDependencyPreview|null>(null);
   const [inchargeToRevoke,setInchargeToRevoke]=useState<ClassInchargeAssignment|null>(null);
   const [inchargeRevokeError,setInchargeRevokeError]=useState("");
 
@@ -215,9 +216,26 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     } finally { setSaving(false); }
   }
 
+  async function requestSubjectRevoke(item: TeacherSubjectAssignment) {
+    setSubjectRevokeError("");
+    setSubjectDependencyPreview(null);
+    try {
+      const result = await previewTeacherSubjectAssignmentDependencies(item.id);
+      setSubjectDependencyPreview(result.preview);
+      setSubjectToRevoke(item);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to check linked timetable entries.";
+      notifyToast("error", message);
+    }
+  }
+
   async function confirmRevokeSubject() {
     if (!subjectToRevoke) return;
     const target = subjectToRevoke;
+    if (subjectDependencyPreview?.dependencies.length) {
+      setSubjectRevokeError("This assignment is linked to weekly timetable entries. Resolve those entries before ending the assignment. No changes were made.");
+      return;
+    }
     setSaving(true); setFeedback(null);
     try {
       await revokeTeacherSubjectAssignment(target.id);
@@ -251,6 +269,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     } finally { setSaving(false); }
   }
 
+  const subjectRevokeDescription = subjectToRevoke ? (subjectDependencyPreview?.dependencies.length ? "Linked weekly timetable entries: " + subjectDependencyPreview.dependencies.slice(0,5).map(entry => "Day " + entry.day_of_week + ", " + entry.period_name + ", " + entry.section_name + " · " + entry.subject_name).join("; ") + (subjectDependencyPreview.dependencies.length > 5 ? "; and " + (subjectDependencyPreview.dependencies.length - 5) + " more" : "") + ". Resolve these entries first; revoke is blocked." : "No linked weekly timetable entries. Assignment history will be retained.") : "";
+
   return <div className="teacher-assignments">
     <div className="assignment-heading"><div><h2>Teacher assignments</h2><p>Assign active Teachers to subjects, sections and class in-charge responsibilities.</p></div><button type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
     {(canReadTeacherAssignments || canReadIncharges) && <div className="toolbar assignment-year-filter"><label><FieldLabel label="Academic year" status="none"/><Select ariaLabel="Filter assignments by academic year" value={listYearSelection} onChange={setAssignmentYearID} options={[{value:"current",label:currentYearID ? "Current academic year" : "Current year (not set)"},{value:"all",label:"All academic years"},...years.map(item=>({value:String(item.id),label:item.name}))]} /></label></div>}
@@ -260,7 +280,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       {canReadTeacherAssignments && <section className="table-panel assignment-panel">
         <div className="toolbar"><div><h3>Subject teachers</h3><small>{visibleAssignments.filter(item => assignmentStatus(item) === "Active").length} active assignments</small></div></div>
         {canManageTeacherAssignments && <button type="button" className="primary assignment-open-dialog" disabled={loading||subjectLoadError||subjectPrerequisitesMissing} onClick={()=>{const year=activeYears.find(item=>String(item.id)===currentYearID);const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setYearID(currentYearID);setSectionID("");setEffectiveFrom(year?today<start?start:today>end?end:today:"");setEffectiveTo("");setFieldErrors({});setFeedback(null);setSubjectDialogOpen(true);}}><Plus size={15}/> Assign subject teacher</button>}
-        {visibleAssignments.length === 0 ? <div className="table-message">No subject teacher assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Subject</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageTeacherAssignments && <th>Action</th>}</tr></thead><tbody>{visibleAssignments.map(item => <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.subject_name}</td><td>{item.teacher_username}</td><td>{item.effective_from.slice(0,10)}{item.effective_to ? ` – ${item.effective_to.slice(0,10)}` : " – Ongoing"}</td><td>{assignmentStatus(item)}</td>{canManageTeacherAssignments && <td>{!item.revoked_at && <button className="assignment-revoke" type="button" onClick={() => setSubjectToRevoke(item)} disabled={saving}><UserRoundX size={14}/> Revoke</button>}</td>}</tr>)}</tbody></table></div>}
+        {visibleAssignments.length === 0 ? <div className="table-message">No subject teacher assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Subject</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageTeacherAssignments && <th>Action</th>}</tr></thead><tbody>{visibleAssignments.map(item => <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.subject_name}</td><td>{item.teacher_username}</td><td>{item.effective_from.slice(0,10)}{item.effective_to ? ` – ${item.effective_to.slice(0,10)}` : " – Ongoing"}</td><td>{assignmentStatus(item)}</td>{canManageTeacherAssignments && <td>{!item.revoked_at && <button className="assignment-revoke" type="button" onClick={() => void requestSubjectRevoke(item)} disabled={saving}><UserRoundX size={14}/> Revoke</button>}</td>}</tr>)}</tbody></table></div>}
       </section>}
       {canReadIncharges && <section className="table-panel assignment-panel">
         <div className="toolbar"><div><h3>Class in-charge</h3><small>{visibleIncharges.filter(item => inchargeStatus(item) === "Active").length} active assignments</small></div></div>
@@ -291,7 +311,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
           <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>setInchargeDialogOpen(false)} disabled={saving}>Cancel</button><button className="primary" type="submit" disabled={saving||loading||inchargeLoadError||inchargePrerequisitesMissing||!teachers.length||!activeYears.length}>{saving?"Assigning…":"Assign in-charge"}</button></div>
         </form>
       </Modal>
-      <ConfirmDialog open={subjectToRevoke !== null} title="Revoke subject assignment?" description={subjectToRevoke ? `Revoke ${subjectToRevoke.teacher_username}'s ${subjectToRevoke.subject_name} assignment for ${subjectToRevoke.class_name} · ${subjectToRevoke.section_name}? The assignment history will be retained.` : ""} confirmLabel="Revoke assignment" pending={saving} error={subjectRevokeError || undefined} onCancel={() => {setSubjectToRevoke(null);setSubjectRevokeError("");}} onConfirm={() => void confirmRevokeSubject()}/>
+      <ConfirmDialog open={subjectToRevoke !== null} title="Revoke subject assignment?" description={subjectRevokeDescription} confirmLabel="Revoke assignment" pending={saving} error={subjectRevokeError || undefined} onCancel={() => {setSubjectToRevoke(null);setSubjectRevokeError("");setSubjectDependencyPreview(null);}} onConfirm={() => void confirmRevokeSubject()}/>
       <ConfirmDialog open={inchargeToRevoke !== null} title="Revoke class in-charge?" description={inchargeToRevoke ? `Remove ${inchargeToRevoke.teacher_username} as class in-charge for ${inchargeToRevoke.class_name} · ${inchargeToRevoke.section_name}? The assignment history will be retained.` : ""} confirmLabel="Revoke assignment" pending={saving} error={inchargeRevokeError || undefined} onCancel={() => {setInchargeToRevoke(null);setInchargeRevokeError("");}} onConfirm={() => void confirmRevokeIncharge()}/>
   </div>;
 }
