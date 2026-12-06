@@ -274,16 +274,7 @@ func (r *AcademicRepository) ListStudentEnrollments(ctx context.Context, actorID
 						  AND cia.effective_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
 						  AND (cia.effective_to IS NULL OR cia.effective_to >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)
 					)
-					OR EXISTS (
-						SELECT 1 FROM teacher_subject_assignments tsa
-						WHERE tsa.school_id=e.school_id
-						  AND tsa.academic_year_id=e.academic_year_id
-						  AND tsa.section_id=e.section_id
-						  AND tsa.teacher_principal_id=$4
-						  AND tsa.revoked_at IS NULL
-						  AND tsa.effective_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-						  AND (tsa.effective_to IS NULL OR tsa.effective_to >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)
-					)
+
 				)
 			)
 		  )
