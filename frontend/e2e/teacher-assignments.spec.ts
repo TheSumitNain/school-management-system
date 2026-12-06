@@ -271,6 +271,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
     if(path==="/school/teacher-assignments"&&method==="GET"){await route.fulfill({json:{assignments:[subjectRow,{...subject,id:92,teacher_principal_id:32,teacher_username:"teacher.two",effective_to:null}]}});return;}
     if(path==="/school/class-incharge-assignments"&&method==="GET"){await route.fulfill({json:{assignments:[inchargeRow]}});return;}
     if(path==="/school/teacher-assignments/91/dependencies"){await route.fulfill({json:{preview:{assignment_id:91,academic_year_id:7,section_id:19,subject_id:21,teacher_principal_id:31,dependencies:[{id:701,section_id:19,section_name:"A",class_name:"Class 4",subject_id:21,subject_name:"Mathematics",day_of_week:1,period_id:1,period_number:1,period_name:"Period 1",starts_at:"09:00",ends_at:"09:40"},{id:702,section_id:19,section_name:"A",class_name:"Class 4",subject_id:21,subject_name:"Mathematics",day_of_week:3,period_id:1,period_number:1,period_name:"Period 1",starts_at:"09:00",ends_at:"09:40"}]}}});return;}
+    if(path==="/school/teacher-assignments/92/dependencies"){await route.fulfill({json:{preview:{assignment_id:92,academic_year_id:7,section_id:19,subject_id:21,teacher_principal_id:32,dependencies:[]}}});return;}
     if(path==="/school/teacher-assignments/91/end"&&method==="POST"){subjectEndCalls++;const body=request.postDataJSON() as {effective_to:string;resolutions:Array<{timetable_entry_id:number;replacement_assignment_id?:number;remove?:boolean}>};expect(body.resolutions).toEqual([{timetable_entry_id:701,replacement_assignment_id:92},{timetable_entry_id:702,remove:true}]);subjectRow={...subjectRow,effective_to:body.effective_to};await route.fulfill({json:{message:"Teacher assignment ended",result:{assignment_id:91,effective_to:body.effective_to,replaced_entries:1,removed_entries:1}}});return;}
     if(path==="/school/class-incharge-assignments/51/end"&&method==="POST"){inchargeEndCalls++;const body=request.postDataJSON() as {effective_to:string};inchargeRow={...inchargeRow,effective_to:body.effective_to};await route.fulfill({json:{message:"Class in-charge assignment ended",effective_to:body.effective_to}});return;}
     await route.fulfill({status:404,json:{message:`Unmocked E2E API request: ${method} ${path}`}});
@@ -290,6 +291,10 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await expect(subjectDialog).not.toBeVisible();
   await expect(page.getByRole("cell",{name:new RegExp("2026-04-01 – "+endTodayIST)})).toBeVisible();
   expect(subjectEndCalls).toBe(1);
+  await page.getByRole("button",{name:"End assignment"}).first().click();
+  const noDependencyDialog=page.getByRole("dialog",{name:"End assignment"});
+  await expect(noDependencyDialog.getByText("No linked weekly timetable entries. Assignment history will be retained.")).toBeVisible();
+  await noDependencyDialog.getByRole("button",{name:"Cancel"}).click();
   await page.getByRole("button",{name:"End assignment"}).last().click();
   const inchargeDialog=page.getByRole("dialog",{name:"End assignment"});
   await inchargeDialog.getByLabel("Assignment Effective To").fill("2026-12-21");
