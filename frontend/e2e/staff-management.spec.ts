@@ -3399,7 +3399,7 @@ test("academic assignment read-only permissions show history without management 
       return;
     }
     if (path === "/school/class-incharge-assignments") {
-      await route.fulfill({ json: { assignments: [{ id: 904, academic_year_id: 2026, section_id: 301, section_name: "A", class_name: "Class 6", teacher_principal_id: 501, teacher_username: "teacher.alpha", assigned_at: "2026-04-01T00:00:00.000Z", revoked_at: null }] } });
+      await route.fulfill({ json: { assignments: [{ id: 904, academic_year_id: 2026, section_id: 301, section_name: "A", class_name: "Class 6", teacher_principal_id: 501, teacher_username: "teacher.alpha", assigned_at: "2026-04-01T00:00:00.000Z", effective_from: "2026-04-01", effective_to: null, revoked_at: null }] } });
       return;
     }
     await route.fallback();
@@ -3434,7 +3434,7 @@ test("staff profile shows only the selected employee's academic assignments and 
     const url = new URL(route.request().url());
     expect(url.searchParams.get("teacher_principal_id")).toBe("411");
     await route.fulfill({ json: { assignments: [
-      { id: 3, academic_year_id: 3, class_name: "Class 8", section_name: "A", assigned_at: "2026-04-01T00:00:00.000Z", teacher_principal_id: 411, revoked_at: null },
+      { id: 3, academic_year_id: 3, class_name: "Class 8", section_name: "A", assigned_at: "2026-04-01T00:00:00.000Z", teacher_principal_id: 411, effective_from: "2026-04-01", effective_to: null, revoked_at: null },
     ] } });
   });
   await page.getByRole("button", { name: /Staff Directory/ }).click();
@@ -6028,7 +6028,7 @@ test("staff assignment report only aggregates data allowed by each assignment pe
     route.fulfill({ json: { assignments: [{
       id: 31, academic_year_id: 3, section_id: 81, section_name: "Class 7 B",
       class_name: "Class 7", teacher_principal_id: 802,
-      teacher_username: "teacher.incharge-only", revoked_at: null,
+      teacher_username: "teacher.incharge-only", effective_from: "2026-04-01", effective_to: null, revoked_at: null,
     }] } }),
   );
   await page.getByRole("button", { name: "Reports", exact: true }).click();
@@ -6068,7 +6068,7 @@ test("staff assignment report excludes class-incharge data without its permissio
     return route.fulfill({ json: { assignments: [{
       id: 42, academic_year_id: 3, section_id: 91, section_name: "Class 10 B",
       class_name: "Class 10", teacher_principal_id: 902,
-      teacher_username: "teacher.incharge-secret", revoked_at: null,
+      teacher_username: "teacher.incharge-secret", effective_from: "2026-04-01", effective_to: null, revoked_at: null,
     }] } });
   });
   await page.getByRole("button", { name: "Reports", exact: true }).click();
