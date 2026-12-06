@@ -377,7 +377,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
         {endTarget && <>
           <div className="assignment-form">
             <p><strong>{endTarget.kind === "subject" ? endTarget.item.teacher_username + " · " + endTarget.item.class_name + " · " + endTarget.item.section_name + " · " + endTarget.item.subject_name : endTarget.item.teacher_username + " · " + endTarget.item.class_name + " · " + endTarget.item.section_name}</strong></p>
-            <label><FieldLabel label="Effective To" required/><input className="assignment-date-input" type="date" aria-label="Assignment Effective To" min={endTarget.item.effective_from.slice(0,10)} max={years.find(year=>year.id===endTarget.item.academic_year_id)?.ends_on.slice(0,10)} value={endDate} onChange={event=>{setEndDate(event.target.value);setEndResolutions({});setEndError("");}} /></label>
+            <label><FieldLabel label="Effective To" required/><input className="assignment-date-input" type="date" aria-label="Assignment Effective To" min={endTarget.item.effective_from.slice(0,10)} max={years.find(year=>year.id===endTarget.item.academic_year_id)?.ends_on.slice(0,10)} value={endDate} onChange={event=>{setEndDate(event.target.value);setEndError("");}} /></label>
             {endTarget.kind === "subject" && endPreview?.dependencies.length ? <div className="assignment-dependency-resolution">
               <p>This assignment is used by {endPreview.dependencies.length} weekly timetable {endPreview.dependencies.length===1?"entry":"entries"}. Choose a replacement assignment or explicitly remove each entry.</p>
               {!canManageTimetable && <p className="academic-feedback error" role="alert">Timetable management permission is required to resolve these entries.</p>}
