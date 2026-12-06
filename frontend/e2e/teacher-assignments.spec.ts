@@ -461,7 +461,7 @@ test("read-only assignment users cannot see lifecycle actions or request depende
   await page.getByLabel("Username").fill("e2e-read-only-assignment");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("button", { name: "Academics" }).first().click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
   await expect(page.getByRole("cell", { name: "teacher.one" })).toBeVisible();
