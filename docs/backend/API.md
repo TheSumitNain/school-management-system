@@ -118,3 +118,12 @@ A section cannot have overlapping unrevoked permanent Class In-charge date range
 - The repository locks the assignment and live timetable rows, compares the submitted resolution set with the current dependency set, revalidates replacement teacher eligibility and assignment scope, and then updates/deletes each explicitly selected weekly entry. Every timetable mutation has an audit event. The assignment Effective To and its audit event are written in the same transaction.
 - Any stale/partial resolution, permission failure, replacement validation failure or timetable slot conflict rolls back the complete operation. Weekly timetable entries have no occurrence dates, so this changes the recurring weekly template; it does not claim to identify historical lesson occurrences.
 - The feature branch has backend integration coverage for explicit replacement, explicit removal and rejection of incomplete resolution. Full CI/browser and local validation are still required before merge.
+
+
+### Permanent Class In-charge replacement
+
+- `POST /school/class-incharge-assignments/:assignmentID/replace` accepts `teacher_principal_id` and `effective_from`.
+- The endpoint requires `class_incharge_assignments.manage`. The successor must be a different active Teaching staff member with the system Teacher role in the same school.
+- The successor start must be later than the previous assignment's Effective From and within the same Academic Year. The previous assignment is ended on the calendar day immediately before the successor starts.
+- The previous end date, successor assignment and both audit events are written in one transaction. A validation, overlap or audit failure rolls back both records.
+- Assignment history is retained; the operation does not revoke or delete the previous record.
