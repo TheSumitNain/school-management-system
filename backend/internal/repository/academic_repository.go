@@ -27,6 +27,7 @@ var (
 	ErrInactiveSubjectSelection = errors.New("inactive subjects cannot be newly selected by a student")
 	ErrInactiveSubjectAssignment = errors.New("inactive subjects cannot receive new teacher assignments")
 	ErrTeacherProfileIneligible = errors.New("teacher must have an active Teaching staff profile")
+	ErrClassInchargeAssignmentOverlap = errors.New("section already has an overlapping permanent class in-charge assignment")
 	ErrAcademicImpactChanged = errors.New("academic dependency impact changed; review the impact again")
 	ErrAcademicAdmissionNumberConflict = errors.New("academic admission number already exists in this school year")
 	ErrAcademicRollNumberConflict = errors.New("academic roll number already exists in this active section")
@@ -265,6 +266,8 @@ func academicWriteError(err error) error {
 				return ErrStudentRegistrationNumberConflict
 			case "teacher_subject_assignments_effective_overlap":
 				return ErrTeacherSubjectAssignmentOverlap
+			case "class_incharge_assignments_effective_overlap":
+				return ErrClassInchargeAssignmentOverlap
 			case "student_enrollments_admission_not_after_enrollment":
 				return ErrAdmissionAfterEnrollmentDate
 			default:
