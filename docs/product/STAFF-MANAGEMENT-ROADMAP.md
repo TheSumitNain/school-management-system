@@ -2039,3 +2039,14 @@ The roadmap was informed by public product pages, manuals and walkthroughs for m
 - Added V88 database guards: weekly timetable entries can only reference an assignment effective today with no Effective To (weekly timetable has no occurrence date); dated substitute coverage requires the substitute's matching Subject Teacher assignment to be effective on `cover_date`.
 - V88 retains V26's timetable dependency/revoke guard and V60's substitution validation; the new guards are additive.
 - V88 and the roster query change are authored/committed but have not been run against PostgreSQL. No build, Go test, vet, typecheck, build or Playwright run has been performed in this environment. Phase 1 remains unverified until local validation and any resulting fixes.
+
+## Academic Assignments — Batch 2 progress
+
+Permanent Class In-charge effective dates are now implemented in source on `work`:
+- V89 date columns, IST legacy backfill, Academic Year range checks and serialized overlap protection.
+- Required Effective From / optional Effective To in the API and existing assignment form.
+- Effective period and Scheduled / Active / Expired / Revoked status in the assignment list.
+- Current-IST date enforcement in student roster, enrollment-history and attendance authorization.
+- PostgreSQL integration assertions for adjacent successor periods, inclusive overlap and out-of-year rejection.
+
+**Not yet verified:** local V89 migration application, backend tests/vet, frontend typecheck/build and focused Playwright. Batch 2 remains in progress until these pass. Timetable integration and Acting Class In-charge remain later phases.
