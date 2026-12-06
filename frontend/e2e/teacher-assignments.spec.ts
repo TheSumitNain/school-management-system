@@ -192,6 +192,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await expect(dialog.getByText("Select an academic year.")).toBeVisible();
   await expect(dialog.getByText("Select a section.")).toBeVisible();
   await expect(dialog.getByText("Select a teacher.")).toBeVisible();
+  await expect(dialog.getByText("Select an effective start date.")).toBeVisible();
   expect(createCalls).toBe(0);
 
   const inchargeYearSelect = dialog.locator('button[aria-label="Class in-charge academic year"]');
