@@ -713,21 +713,17 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		t.Fatalf("restore class-in-charge assignment savepoint: %v", err)
 	}
 
-	// Basic enrollment reads must be constrained to the teacher's currently
-	// assigned sections, even when the teacher has school-level read_basic.
+	// The only remaining Class In-charge assignment is for the next academic
+	// year, so it must not grant current full enrollment-history access. The
+	// current Subject Teacher assignment still grants only section 1's minimal
+	// roster through the directory endpoint.
 	teacherEnrollments, err := teacherAcademicRepo.ListStudentEnrollments(ctx, teacherPrincipalID, schoolID, 0, 0)
-	if err != nil {
-		t.Fatalf("list teacher's assigned-section enrollments: %v", err)
-	}
-	if len(teacherEnrollments) != 1 || teacherEnrollments[0].SectionID != section2 {
-		t.Fatalf("teacher enrollment scope = %+v; want only assigned section %d", teacherEnrollments, section2)
-	}
-	if teacherEnrollments[0].basicRosterOnly {
-		t.Fatal("class-in-charge teacher was incorrectly restricted to the subject-only roster")
+	if err != nil || len(teacherEnrollments) != 0 {
+		t.Fatalf("future-only class-in-charge full enrollment history = %+v, err=%v; want no current history rows", teacherEnrollments, err)
 	}
 	teacherPage, teacherTotal, err := teacherAcademicRepo.ListStudentEnrollmentDirectory(ctx, teacherPrincipalID, schoolID, 0, 1, 0)
-	if err != nil || teacherTotal != 1 || len(teacherPage) != 1 || teacherPage[0].SectionID != section2 || teacherPage[0].basicRosterOnly {
-		t.Fatalf("teacher enrollment directory page=%+v total=%d err=%v; want one full visible enrollment", teacherPage, teacherTotal, err)
+	if err != nil || teacherTotal != 1 || len(teacherPage) != 1 || teacherPage[0].SectionID != section1 || !teacherPage[0].basicRosterOnly {
+		t.Fatalf("teacher enrollment directory page=%+v total=%d err=%v; want one minimal current subject roster for section %d", teacherPage, teacherTotal, err, section1)
 	}
 	outOfRangePage, outOfRangeTotal, err := teacherAcademicRepo.ListStudentEnrollmentDirectory(ctx, teacherPrincipalID, schoolID, 0, 1, 1)
 	if err != nil || outOfRangeTotal != 1 || len(outOfRangePage) != 0 {
