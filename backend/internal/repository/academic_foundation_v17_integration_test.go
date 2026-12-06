@@ -1031,13 +1031,13 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	}
 	secondIncharge, err := academicRepo.CreateClassInchargeAssignmentWithDates(ctx, actorPrincipalID, schoolID,
 		apiYear.ID, apiSection.ID, teacherPrincipalID,
-		time.Date(2028, 9, 1, 0, 0, 0, 0, time.UTC), time.Date(2029, 3, 31, 0, 0, 0, 0, time.UTC))
+		time.Date(2028, 9, 1, 0, 0, 0, 0, time.UTC), func() *time.Time { v := time.Date(2029, 3, 31, 0, 0, 0, 0, time.UTC); return &v }())
 	if err != nil || secondIncharge == nil {
 		t.Fatalf("create non-overlapping successor class in-charge assignment: assignment=%+v err=%v", secondIncharge, err)
 	}
 	if _, err := academicRepo.CreateClassInchargeAssignmentWithDates(ctx, actorPrincipalID, schoolID,
 		apiYear.ID, apiSection.ID, teacherPrincipalID,
-		time.Date(2028, 8, 31, 0, 0, 0, 0, time.UTC), time.Date(2028, 9, 2, 0, 0, 0, 0, time.UTC)); !errors.Is(err, ErrClassInchargeAssignmentOverlap) {
+		time.Date(2028, 8, 31, 0, 0, 0, 0, time.UTC), func() *time.Time { v := time.Date(2028, 9, 2, 0, 0, 0, 0, time.UTC); return &v }()); !errors.Is(err, ErrClassInchargeAssignmentOverlap) {
 		t.Fatalf("overlapping class in-charge period error=%v; want ErrClassInchargeAssignmentOverlap", err)
 	}
 	if _, err := academicRepo.CreateClassInchargeAssignmentWithDates(ctx, actorPrincipalID, schoolID,
