@@ -5,8 +5,8 @@ import { api, ApiError } from "../../../lib/api";
 import {
   createClassInchargeAssignment, createTeacherSubjectAssignment,
   getClassInchargeAssignments, getEligibleSchoolTeachers, getTeacherSubjectAssignments,
-  endClassInchargeAssignment, replaceClassInchargeAssignment, endTeacherSubjectAssignment, revokeClassInchargeAssignment, revokeTeacherSubjectAssignment, previewTeacherSubjectAssignmentDependencies,
-  type ClassInchargeAssignment, type EligibleSchoolTeacher, type TeacherSubjectAssignment, type TeacherSubjectAssignmentDependencyPreview, type TeacherAssignmentTimetableResolution,
+  endClassInchargeAssignment, replaceClassInchargeAssignment, endTeacherSubjectAssignment, revokeClassInchargeAssignment, revokeTeacherSubjectAssignment, previewTeacherSubjectAssignmentDependencies, getTeacherSubjectQualificationReview,
+  type ClassInchargeAssignment, type EligibleSchoolTeacher, type TeacherSubjectAssignment, type TeacherSubjectAssignmentDependencyPreview, type TeacherAssignmentTimetableResolution, type TeacherSubjectQualificationReview,
 } from "../api";
 import { Select } from "../../../shared/components/Select";
 import { Modal } from "../../../shared/components/Modal";
@@ -41,6 +41,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const [sectionID, setSectionID] = useState("");
   const [subjectID, setSubjectID] = useState("");
   const [teacherID, setTeacherID] = useState("");
+  const [qualificationReview, setQualificationReview] = useState<TeacherSubjectQualificationReview | null>(null);
+  const [qualificationReviewLoading, setQualificationReviewLoading] = useState(false);
   const [effectiveFrom, setEffectiveFrom] = useState("");
   const [effectiveTo, setEffectiveTo] = useState("");
   const [inchargeYearID, setInchargeYearID] = useState("");
@@ -119,6 +121,22 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   }, [canReadYears, canReadClasses, canReadSubjects, canReadTeacherAssignments, canReadIncharges]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (!subjectDialogOpen || !teacherID || !subjectID) {
+      setQualificationReview(null);
+      setQualificationReviewLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setQualificationReview(null);
+    setQualificationReviewLoading(true);
+    getTeacherSubjectQualificationReview(Number(teacherID), Number(subjectID), controller.signal)
+      .then(result => setQualificationReview(result.review))
+      .catch(() => { /* Advisory lookup failures never block assignment creation. */ })
+      .finally(() => { if (!controller.signal.aborted) setQualificationReviewLoading(false); });
+    return () => controller.abort();
+  }, [subjectDialogOpen, teacherID, subjectID]);
 
   const activeYears = useMemo(() => years.filter(item => item.status !== "closed"), [years]);
   const subjectLoadError = ["years", "classes", "sections", "subjects", "teachers", "assignments"].some(key => Boolean(loadErrors[key]));
@@ -394,6 +412,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
           <label><FieldLabel label="Section" required/><Select ariaLabel="Subject assignment section" invalid={Boolean(fieldErrors.sectionID)} describedBy={fieldErrors.sectionID?"section-error":undefined} value={sectionID} onChange={value=>{setSectionID(value);setFieldErrors(current=>({...current,sectionID:""}));}} placeholder="Select section" disabled={!yearID} options={subjectSections.filter(item=>String(item.academic_year_id)===yearID).map(item=>({value:String(item.id),label:`${classes.find(c=>c.id===item.class_id)?.name??"Class"} · ${item.name}`}))}/>{yearID&&subjectSections.filter(item=>String(item.academic_year_id)===yearID).length===0&&<small>No active sections exist for this academic year. Create or activate a section first.</small>}{fieldErrors.sectionID&&<small className="app-field-error" id="section-error" role="alert">{fieldErrors.sectionID}</small>}</label>
           <label><FieldLabel label="Subject" required/><Select ariaLabel="Subject" invalid={Boolean(fieldErrors.subjectID)} describedBy={fieldErrors.subjectID?"subject-error":undefined} value={subjectID} onChange={value=>{setSubjectID(value);setFieldErrors(current=>({...current,subjectID:""}));}} placeholder="Select subject" disabled={subjects.filter(item=>item.is_active).length===0} options={subjects.filter(item=>item.is_active).map(item=>({value:String(item.id),label:item.name}))}/>{subjects.filter(item=>item.is_active).length===0&&<small>No active subjects are available. Add or activate a subject first.</small>}{fieldErrors.subjectID&&<small className="app-field-error" id="subject-error" role="alert">{fieldErrors.subjectID}</small>}</label>
           <label><FieldLabel label="Teacher" required/><Select ariaLabel="Subject assignment teacher" invalid={Boolean(fieldErrors.teacherID)} describedBy={fieldErrors.teacherID?"teacher-error":undefined} value={teacherID} onChange={value=>{setTeacherID(value);setFieldErrors(current=>({...current,teacherID:""}));}} placeholder="Select teacher" disabled={teachers.length===0} options={teachers.map(item=>({value:String(item.principal_id),label:item.username}))}/>{teachers.length===0&&<small>No eligible active Teachers are available. Create or enable a Teacher account first.</small>}{fieldErrors.teacherID&&<small className="app-field-error" id="teacher-error" role="alert">{fieldErrors.teacherID}</small>}</label>
+          {qualificationReviewLoading && <small className="assignment-qualification-review" role="status">Checking recorded specialization…</small>}
+          {qualificationReview?.has_specialization_data && !qualificationReview.has_exact_subject_match && <p className="academic-feedback warning assignment-qualification-review" role="status">No exact specialization match was found for this subject in the teacher's recorded qualifications. Please review the qualification records. This is advisory only; assignment is still allowed.</p>}
           <label><FieldLabel label="Effective From" required/><input className="assignment-date-input" type="date" aria-label="Effective From" min={subjectYearStart || undefined} max={subjectYearEnd || undefined} value={effectiveFrom} onChange={event=>{setEffectiveFrom(event.target.value);setFieldErrors(current=>({...current,effectiveFrom:""}));}} />{fieldErrors.effectiveFrom&&<small className="app-field-error" role="alert">{fieldErrors.effectiveFrom}</small>}</label>
           <label><FieldLabel label="Effective To" status="optional"/><input className="assignment-date-input" type="date" aria-label="Effective To" min={effectiveFrom || subjectYearStart || undefined} max={subjectYearEnd || undefined} value={effectiveTo} onChange={event=>{setEffectiveTo(event.target.value);setFieldErrors(current=>({...current,effectiveTo:""}));}} />{fieldErrors.effectiveTo&&<small className="app-field-error" role="alert">{fieldErrors.effectiveTo}</small>}</label>
           <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>setSubjectDialogOpen(false)} disabled={saving}>Cancel</button><button className="primary" type="submit" disabled={saving||loading||subjectLoadError||subjectPrerequisitesMissing||!teachers.length||!activeYears.length}>{saving?"Assigning…":"Assign subject"}</button></div>
