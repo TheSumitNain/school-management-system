@@ -477,11 +477,12 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	}
 	var firstAssignmentID, secondAssignmentID int64
 	if err := timetableScopeTx.QueryRow(ctx, `
-		INSERT INTO teacher_subject_assignments
-			(school_id, academic_year_id, section_id, subject_id, teacher_principal_id, assigned_by_principal_id)
-		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id
-	`, schoolID, year1, section1, subjectID, teacherPrincipalID, actorPrincipalID).Scan(&firstAssignmentID); err != nil {
-		t.Fatalf("create first current-year timetable assignment: %v", err)
+		SELECT id FROM teacher_subject_assignments
+		 WHERE school_id = $1 AND academic_year_id = $2 AND section_id = $3
+		   AND subject_id = $4 AND teacher_principal_id = $5 AND revoked_at IS NULL
+		 ORDER BY id DESC LIMIT 1
+	`, schoolID, year1, section1, subjectID, teacherPrincipalID).Scan(&firstAssignmentID); err != nil {
+		t.Fatalf("load existing current-year timetable assignment: %v", err)
 	}
 	if err := timetableScopeTx.QueryRow(ctx, `
 		INSERT INTO teacher_subject_assignments
