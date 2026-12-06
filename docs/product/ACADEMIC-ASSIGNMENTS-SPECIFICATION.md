@@ -286,3 +286,13 @@ Latest CI for commit `6e4b9a0549737d7e6469c48fd8379fe9740c387d`:
 - Acting/temporary Class In-charge coverage remains a separate deferred workflow (Phase 4). Date-aware timetable occurrences remain a future capability; weekly timetable rows have no occurrence dates.
 
 **Release state:** Core Academic Assignments implementation is available on the feature branch for manual testing. PR #8 remains Draft until local validation and authenticated manual acceptance are complete. Do not claim the tab is 100% complete before those gates pass.
+
+
+### Scheduled and historical Class In-charge actions
+
+- A future-dated assignment is shown as **Scheduled** until its Effective From date (Asia/Kolkata).
+- A Scheduled assignment may be replaced with a later successor or have its Effective To shortened, provided the successor/end date does not precede Effective From and remains within the Academic Year.
+- Immediate revocation of a Scheduled assignment is presented as **Cancel scheduled assignment**, with confirmation text explaining that it will never become effective. The record and audit history remain retained.
+- A currently effective assignment exposes Replace, End assignment and exceptional Revoke actions.
+- An expired/ended or already revoked historical assignment is read-only; it must not expose lifecycle mutation actions.
+- The End Assignment date picker must enforce Effective From as its minimum and the Academic Year end as its maximum. The server remains authoritative for these boundaries.
