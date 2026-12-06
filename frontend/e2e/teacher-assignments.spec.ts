@@ -378,3 +378,52 @@ test("scheduled class in-charge exposes cancellation wording and retains future 
   await expect(dialog.getByRole("button",{name:"Cancel scheduled assignment"})).toBeVisible();
   await expect(dialog.getByRole("button",{name:"Revoke assignment"})).toHaveCount(0);
 });
+
+test("requires timetable management permission before resolving linked entries", async ({ page }) => {
+  const assignment = { id: 95, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: 31, teacher_username: "teacher.one", effective_from: "2026-04-01", effective_to: null, revoked_at: null };
+  let endCalls = 0;
+  let previewCalls = 0;
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api/, "");
+    const method = request.method();
+    if (path === "/auth/refresh") { await route.fulfill({ status: 401, json: { message: "No active session" } }); return; }
+    if (path === "/auth/login" && method === "POST") {
+      await route.fulfill({ json: { access_token: "e2e-no-timetable-manage-token", token_type: "Bearer", principal: { principal_id: 125, principal_type: "staff", status: "active", school_id: 10 } } }); return;
+    }
+    if (path === "/auth/me") {
+      await route.fulfill({ json: { principal_id: 125, principal_type: "staff", school_id: 10, username: "e2e-no-timetable-manage", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "teacher_assignments.manage"] } }); return;
+    }
+    if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return; }
+    if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
+    if (path === "/school/sections") { await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
+    if (path === "/school/subjects") { await route.fulfill({ json: { subjects: [{ id: 21, name: "Mathematics", is_active: true }] } }); return; }
+    if (path === "/school/eligible-teachers") { await route.fulfill({ json: { teachers: [{ principal_id: 31, username: "teacher.one" }] } }); return; }
+    if (path === "/school/teacher-assignments" && method === "GET") { await route.fulfill({ json: { assignments: [assignment] } }); return; }
+    if (path === "/school/class-incharge-assignments") { await route.fulfill({ json: { assignments: [] } }); return; }
+    if (path === "/school/teacher-assignments/95/dependencies" && method === "GET") {
+      previewCalls += 1;
+      await route.fulfill({ json: { preview: { assignment_id: 95, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 31, dependencies: [{ id: 951, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", day_of_week: 1, period_id: 3, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45" }] } } }); return;
+    }
+    if (path === "/school/teacher-assignments/95/end" && method === "POST") {
+      endCalls += 1;
+      await route.fulfill({ json: { message: "Teacher assignment ended" } }); return;
+    }
+    await route.fulfill({ status: 404, json: { message: `Unmocked E2E API request: ${method} ${path}` } });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-no-timetable-manage");
+  await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("tab", { name: "Teacher assignments" }).click();
+
+  await page.getByRole("button", { name: "End assignment" }).click();
+  const dialog = page.getByRole("dialog", { name: "End assignment" });
+  await expect(dialog.getByText("Timetable management permission is required to resolve these entries.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "End assignment" })).toBeDisabled();
+  expect(previewCalls).toBe(1);
+  expect(endCalls).toBe(0);
+});
