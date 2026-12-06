@@ -117,7 +117,7 @@ A section cannot have overlapping unrevoked permanent Class In-charge date range
 - A replacement must be a different active Teaching teacher's assignment that is effective today and has no Effective To.
 - The repository locks the assignment and live timetable rows, compares the submitted resolution set with the current dependency set, revalidates replacement teacher eligibility and assignment scope, and then updates/deletes each explicitly selected weekly entry. Every timetable mutation has an audit event. The assignment Effective To and its audit event are written in the same transaction.
 - Any stale/partial resolution, permission failure, replacement validation failure or timetable slot conflict rolls back the complete operation. Weekly timetable entries have no occurrence dates, so this changes the recurring weekly template; it does not claim to identify historical lesson occurrences.
-- The feature branch has backend integration coverage for explicit replacement, explicit removal and rejection of incomplete resolution. Full CI/browser and local validation are still required before merge.
+- Backend integration coverage exercises explicit replacement, explicit removal, incomplete-resolution rejection and transactional rollback. User-run local backend PostgreSQL integration tests and `go vet` passed; frontend/browser validation is tracked in the Academic Assignments specification and project status. PR #8 remains Draft pending the remaining authenticated manual acceptance.
 
 
 ### Permanent Class In-charge replacement
