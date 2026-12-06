@@ -169,6 +169,26 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	`, teacherPrincipalID, teacherRoleID, actorPrincipalID); err != nil {
 		t.Fatalf("assign Teacher role to fixture: %v", err)
 	}
+	var successorTeacherPrincipalID int64
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO users (school_id, username, password_hash, status)
+		VALUES ($1, $2, $3, 'active') RETURNING principal_id
+	`, schoolID, "v17-successor-"+suffix, "integration-test-password-hash").Scan(&successorTeacherPrincipalID); err != nil {
+		t.Fatalf("create successor Teacher account fixture: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO staff_profiles
+			(principal_id, school_id, employee_code, full_name, designation, mobile_number, staff_type)
+		VALUES ($1, $2, $3, 'V17 Successor Teacher', 'Teacher', '9876543211', 'teaching')
+	`, successorTeacherPrincipalID, schoolID, "T1-"+suffix); err != nil {
+		t.Fatalf("create successor Teaching profile: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO principal_roles (principal_id, role_id, assigned_by)
+		VALUES ($1, $2, $3)
+	`, successorTeacherPrincipalID, teacherRoleID, actorPrincipalID); err != nil {
+		t.Fatalf("assign Teacher role to successor fixture: %v", err)
+	}
 	var nonTeachingPrincipalID int64
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO users (school_id, username, password_hash, status)
@@ -1032,6 +1052,41 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		storedInchargeEnd == nil || storedInchargeEnd.Format("2006-01-02") != endInchargeAssignment.EffectiveFrom.Format("2006-01-02") {
 		t.Fatalf("class in-charge assignment end date was not retained: effective_to=%v err=%v", storedInchargeEnd, err)
 	}
+	// Permanent Class In-charge replacement closes the old range the day before
+	// the successor starts and retains both assignment records.
+	replaceSection, err := academicRepo.SaveSection(ctx, actorPrincipalID, schoolID, 0, apiYear.ID, apiClass.ID, "D", 4, true)
+	if err != nil || replaceSection == nil { t.Fatalf("create section for in-charge replacement: section=%+v err=%v", replaceSection, err) }
+	previousIncharge, err := academicRepo.CreateClassInchargeAssignment(ctx, actorPrincipalID, schoolID, apiYear.ID, replaceSection.ID, teacherPrincipalID)
+	if err != nil || previousIncharge == nil { t.Fatalf("create previous in-charge: assignment=%+v err=%v", previousIncharge, err) }
+	successorStart := previousIncharge.EffectiveFrom.AddDate(0,0,1)
+	successor, err := academicRepo.ReplaceClassInchargeAssignment(ctx, actorPrincipalID, schoolID, previousIncharge.ID, successorTeacherPrincipalID, successorStart)
+	if err != nil || successor == nil || successor.TeacherPrincipalID != successorTeacherPrincipalID { t.Fatalf("replace permanent in-charge: successor=%+v err=%v", successor, err) }
+	var previousEnd *time.Time
+	if err=tx.QueryRow(ctx,`SELECT effective_to FROM class_incharge_assignments WHERE id=$1`,previousIncharge.ID).Scan(&previousEnd);err!=nil || previousEnd==nil || previousEnd.Format("2006-01-02")!=previousIncharge.EffectiveFrom.Format("2006-01-02") {
+		t.Fatalf("previous in-charge did not end the day before successor: end=%v err=%v",previousEnd,err)
+	}
+	var successorCount int
+	if err=tx.QueryRow(ctx,`SELECT COUNT(*)::integer FROM class_incharge_assignments WHERE id=$1 AND effective_from=$2 AND effective_to IS NULL AND revoked_at IS NULL`,successor.ID,successorStart).Scan(&successorCount);err!=nil || successorCount!=1 {
+		t.Fatalf("successor in-charge not retained with selected start: count=%d err=%v",successorCount,err)
+	}
+	if _,err=tx.Exec(ctx,`CREATE OR REPLACE FUNCTION public.test_fail_class_incharge_replacement_audit() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN
+		IF NEW.action='school.class_incharge_assignment.created_as_replacement' THEN RAISE EXCEPTION 'forced successor audit failure'; END IF;
+		RETURN NEW; END $`);err!=nil { t.Fatalf("create replacement audit failure function: %v",err) }
+	if _,err=tx.Exec(ctx,`CREATE TRIGGER trg_test_fail_class_incharge_replacement_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION public.test_fail_class_incharge_replacement_audit()`);err!=nil { t.Fatalf("create replacement audit failure trigger: %v",err) }
+	rollbackSection,err:=academicRepo.SaveSection(ctx,actorPrincipalID,schoolID,0,apiYear.ID,apiClass.ID,"E",5,true)
+	if err!=nil || rollbackSection==nil { t.Fatalf("create rollback section: section=%+v err=%v",rollbackSection,err) }
+	rollbackPrevious,err:=academicRepo.CreateClassInchargeAssignment(ctx,actorPrincipalID,schoolID,apiYear.ID,rollbackSection.ID,teacherPrincipalID)
+	if err!=nil || rollbackPrevious==nil { t.Fatalf("create rollback previous in-charge: assignment=%+v err=%v",rollbackPrevious,err) }
+	if _,rollbackErr:=academicRepo.ReplaceClassInchargeAssignment(ctx,actorPrincipalID,schoolID,rollbackPrevious.ID,successorTeacherPrincipalID,rollbackPrevious.EffectiveFrom.AddDate(0,0,1));rollbackErr==nil {
+		t.Fatal("class in-charge replacement succeeded despite successor audit failure")
+	}
+	var rollbackPreviousEnd *time.Time
+	var rollbackSuccessorCount int
+	if err=tx.QueryRow(ctx,`SELECT effective_to FROM class_incharge_assignments WHERE id=$1`,rollbackPrevious.ID).Scan(&rollbackPreviousEnd);err!=nil || rollbackPreviousEnd!=nil { t.Fatalf("failed replacement changed previous end date: end=%v err=%v",rollbackPreviousEnd,err) }
+	if err=tx.QueryRow(ctx,`SELECT COUNT(*)::integer FROM class_incharge_assignments WHERE school_id=$1 AND academic_year_id=$2 AND section_id=$3`,schoolID,apiYear.ID,rollbackSection.ID).Scan(&rollbackSuccessorCount);err!=nil || rollbackSuccessorCount!=1 { t.Fatalf("failed replacement left successor row: count=%d err=%v",rollbackSuccessorCount,err) }
+	if _,err=tx.Exec(ctx,`DROP TRIGGER trg_test_fail_class_incharge_replacement_audit ON audit_events`);err!=nil { t.Fatalf("drop replacement audit failure trigger: %v",err) }
+	if _,err=tx.Exec(ctx,`DROP FUNCTION public.test_fail_class_incharge_replacement_audit()`);err!=nil { t.Fatalf("drop replacement audit failure function: %v",err) }
+
 	classIncharges, err := academicRepo.ListClassInchargeAssignments(ctx, actorPrincipalID, schoolID, apiYear.ID)
 	foundOriginalIncharge, foundEndedIncharge := false, false
 	for _, assignment := range classIncharges {
