@@ -135,6 +135,10 @@ function AssignmentReport({ permissions }: Props) {
   const yearQuery = useStaffSubstitutionTimetableYearQuery(canReadSubjects || canReadIncharges);
   const year = yearQuery.data?.academic_year;
   const yearID = year?.id ?? 0;
+  const todayIST = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const isEffectiveToday = (item: { effective_from: string; effective_to?: string | null; revoked_at?: string | null }) =>
+    !item.revoked_at && item.effective_from.slice(0, 10) <= todayIST &&
+    (!item.effective_to || item.effective_to.slice(0, 10) >= todayIST);
   const subjects = useQuery({
     queryKey: ["staff-operational-report", "subject-assignments", yearID],
     queryFn: ({ signal }) => getTeacherSubjectAssignments({ academicYearID: yearID }, signal),
@@ -157,16 +161,16 @@ function AssignmentReport({ permissions }: Props) {
     };
     if (canReadSubjects) {
       for (const item of subjects.data?.assignments ?? []) {
-        if (!item.revoked_at) get(item.teacher_principal_id, item.teacher_username).subjectAssignments.push(item);
+        if (isEffectiveToday(item)) get(item.teacher_principal_id, item.teacher_username).subjectAssignments.push(item);
       }
     }
     if (canReadIncharges) {
       for (const item of incharges.data?.assignments ?? []) {
-        if (!item.revoked_at) get(item.teacher_principal_id, item.teacher_username).classInchargeAssignments.push(item);
+        if (isEffectiveToday(item)) get(item.teacher_principal_id, item.teacher_username).classInchargeAssignments.push(item);
       }
     }
     return Array.from(grouped.values()).sort((a, b) => a.username.localeCompare(b.username));
-  }, [subjects.data, incharges.data, canReadSubjects, canReadIncharges]);
+  }, [subjects.data, incharges.data, canReadSubjects, canReadIncharges, todayIST]);
   const isLoading = (canReadSubjects && (yearQuery.isLoading || (yearID > 0 && subjects.isLoading))) ||
     (canReadIncharges && (yearQuery.isLoading || (yearID > 0 && incharges.isLoading)));
   const isError = yearQuery.isError || (canReadSubjects && subjects.isError) || (canReadIncharges && incharges.isError);
