@@ -45,6 +45,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const [inchargeYearID, setInchargeYearID] = useState("");
   const [inchargeSectionID, setInchargeSectionID] = useState("");
   const [inchargeTeacherID, setInchargeTeacherID] = useState("");
+  const [inchargeEffectiveFrom, setInchargeEffectiveFrom] = useState("");
+  const [inchargeEffectiveTo, setInchargeEffectiveTo] = useState("");
   const [assignmentYearID, setAssignmentYearID] = useState("current");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -116,8 +118,12 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const selectedSubjectYear = activeYears.find(item => String(item.id) === yearID);
   const subjectYearStart = selectedSubjectYear?.starts_on.slice(0, 10) ?? "";
   const subjectYearEnd = selectedSubjectYear?.ends_on.slice(0, 10) ?? "";
+  const selectedInchargeYear = activeYears.find(item => String(item.id) === inchargeYearID);
+  const inchargeYearStart = selectedInchargeYear?.starts_on.slice(0, 10) ?? "";
+  const inchargeYearEnd = selectedInchargeYear?.ends_on.slice(0, 10) ?? "";
   const todayIST = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   const assignmentStatus = (item: TeacherSubjectAssignment) => item.revoked_at ? "Revoked" : item.effective_from.slice(0, 10) > todayIST ? "Scheduled" : item.effective_to && item.effective_to.slice(0, 10) < todayIST ? "Expired" : "Active";
+  const inchargeStatus = (item: ClassInchargeAssignment) => item.revoked_at ? "Revoked" : item.effective_from.slice(0, 10) > todayIST ? "Scheduled" : item.effective_to && item.effective_to.slice(0, 10) < todayIST ? "Expired" : "Active";
   const listYearSelection = assignmentYearID === "current" && !currentYearID ? "all" : assignmentYearID;
   const selectedListYearID = listYearSelection === "current" ? currentYearID : listYearSelection === "all" ? "" : listYearSelection;
   const visibleAssignments = assignments.filter(item => !selectedListYearID || String(item.academic_year_id) === selectedListYearID);
@@ -174,6 +180,10 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     if(!inchargeYearID)errors.inchargeYearID="Select an academic year.";
     if(!inchargeSectionID)errors.inchargeSectionID="Select a section.";
     if(!inchargeTeacherID)errors.inchargeTeacherID="Select a teacher.";
+    if(!inchargeEffectiveFrom)errors.inchargeEffectiveFrom="Select an effective start date.";
+    if(inchargeEffectiveFrom && inchargeYearStart && inchargeEffectiveFrom < inchargeYearStart)errors.inchargeEffectiveFrom="Start date must be within the selected academic year.";
+    if(inchargeEffectiveFrom && inchargeYearEnd && inchargeEffectiveFrom > inchargeYearEnd)errors.inchargeEffectiveFrom="Start date must be within the selected academic year.";
+    if(inchargeEffectiveTo && (inchargeEffectiveTo < inchargeEffectiveFrom || inchargeEffectiveTo > inchargeYearEnd))errors.inchargeEffectiveTo="End date must be within the academic year and on or after the start date.";
     setFieldErrors(errors);
     if(Object.keys(errors).length)return;
     setSaving(true); setFeedback(null);
@@ -181,6 +191,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       await createClassInchargeAssignment({
         academic_year_id: Number(inchargeYearID), section_id: Number(inchargeSectionID),
         teacher_principal_id: Number(inchargeTeacherID),
+        effective_from: inchargeEffectiveFrom, effective_to: inchargeEffectiveTo || null,
       });
       notifyToast("success", "Class in-charge assigned successfully.");
       setFeedback(null);
@@ -194,6 +205,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       for (const [serverField, formField] of [
         ["academic_year_id", "inchargeYearID"], ["section_id", "inchargeSectionID"],
         ["teacher_principal_id", "inchargeTeacherID"],
+        ["effective_from", "inchargeEffectiveFrom"], ["effective_to", "inchargeEffectiveTo"],
       ]) {
         if (serverErrors[serverField]) mapped[formField] = serverErrors[serverField];
       }
@@ -251,9 +263,9 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
         {visibleAssignments.length === 0 ? <div className="table-message">No subject teacher assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Subject</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageTeacherAssignments && <th>Action</th>}</tr></thead><tbody>{visibleAssignments.map(item => <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.subject_name}</td><td>{item.teacher_username}</td><td>{item.effective_from.slice(0,10)}{item.effective_to ? ` – ${item.effective_to.slice(0,10)}` : " – Ongoing"}</td><td>{assignmentStatus(item)}</td>{canManageTeacherAssignments && <td>{!item.revoked_at && <button className="assignment-revoke" type="button" onClick={() => setSubjectToRevoke(item)} disabled={saving}><UserRoundX size={14}/> Revoke</button>}</td>}</tr>)}</tbody></table></div>}
       </section>}
       {canReadIncharges && <section className="table-panel assignment-panel">
-        <div className="toolbar"><div><h3>Class in-charge</h3><small>{visibleIncharges.filter(item => !item.revoked_at).length} active assignments</small></div></div>
-        {canManageIncharges && <button type="button" className="primary assignment-open-dialog" disabled={loading||inchargeLoadError||inchargePrerequisitesMissing} onClick={()=>{setInchargeYearID(currentYearID);setInchargeSectionID("");setFieldErrors({});setFeedback(null);setInchargeDialogOpen(true);}}><Plus size={15}/> Assign class in-charge</button>}
-        {visibleIncharges.length === 0 ? <div className="table-message">No class in-charge assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Teacher</th><th>Status</th>{canManageIncharges && <th>Action</th>}</tr></thead><tbody>{visibleIncharges.map(item => <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.teacher_username}</td><td>{item.revoked_at ? "Revoked" : "Active"}</td>{canManageIncharges && <td>{!item.revoked_at && <button className="assignment-revoke" type="button" onClick={() => setInchargeToRevoke(item)} disabled={saving}><UserRoundX size={14}/> Revoke</button>}</td>}</tr>)}</tbody></table></div>}
+        <div className="toolbar"><div><h3>Class in-charge</h3><small>{visibleIncharges.filter(item => inchargeStatus(item) === "Active").length} active assignments</small></div></div>
+        {canManageIncharges && <button type="button" className="primary assignment-open-dialog" disabled={loading||inchargeLoadError||inchargePrerequisitesMissing} onClick={()=>{const year=activeYears.find(item=>String(item.id)===currentYearID);const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setInchargeYearID(currentYearID);setInchargeSectionID("");setInchargeEffectiveFrom(year?today<start?start:today>end?end:today:"");setInchargeEffectiveTo("");setFieldErrors({});setFeedback(null);setInchargeDialogOpen(true);}}><Plus size={15}/> Assign class in-charge</button>}
+        {visibleIncharges.length === 0 ? <div className="table-message">No class in-charge assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageIncharges && <th>Action</th>}</tr></thead><tbody>{visibleIncharges.map(item => <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.teacher_username}</td><td>{item.effective_from.slice(0,10)}{item.effective_to ? ` – ${item.effective_to.slice(0,10)}` : " – Ongoing"}</td><td>{inchargeStatus(item)}</td>{canManageIncharges && <td>{!item.revoked_at && <button className="assignment-revoke" type="button" onClick={() => setInchargeToRevoke(item)} disabled={saving}><UserRoundX size={14}/> Revoke</button>}</td>}</tr>)}</tbody></table></div>}
       </section>}
     </>}
       <Modal open={subjectDialogOpen} title="Assign a subject teacher" description="Choose the academic year, section, subject and active teacher for this assignment." onClose={()=>setSubjectDialogOpen(false)} closeDisabled={saving}>
@@ -271,9 +283,11 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       <Modal open={inchargeDialogOpen} title="Assign class in-charge" description="Choose an academic year, section and active teacher responsible for the class." onClose={()=>setInchargeDialogOpen(false)} closeDisabled={saving}>
         {feedback?.kind==="error"&&<p className="academic-feedback error" role="alert">{feedback.message}</p>}
         <form className="assignment-form" onSubmit={submitIncharge} noValidate>
-          <label>Academic year<Select ariaLabel="Class in-charge academic year" invalid={Boolean(fieldErrors.inchargeYearID)} describedBy={fieldErrors.inchargeYearID?"incharge-year-error":undefined} value={inchargeYearID} onChange={value=>{setInchargeYearID(value);setInchargeSectionID("");setFieldErrors(current=>({...current,inchargeYearID:"",inchargeSectionID:""}));}} placeholder="Select year" options={activeYears.map(item=>({value:String(item.id),label:item.name}))}/>{activeYears.length===0&&<small>No active academic year is available. Create or activate an academic year first.</small>}{fieldErrors.inchargeYearID&&<small className="app-field-error" id="incharge-year-error" role="alert">{fieldErrors.inchargeYearID}</small>}</label>
+          <label>Academic year<Select ariaLabel="Class in-charge academic year" invalid={Boolean(fieldErrors.inchargeYearID)} describedBy={fieldErrors.inchargeYearID?"incharge-year-error":undefined} value={inchargeYearID} onChange={value=>{const year=activeYears.find(item=>String(item.id)===value);const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setInchargeYearID(value);setInchargeSectionID("");setInchargeEffectiveFrom(year?today<start?start:today>end?end:today:"");setInchargeEffectiveTo("");setFieldErrors(current=>({...current,inchargeYearID:"",inchargeSectionID:"",inchargeEffectiveFrom:"",inchargeEffectiveTo:""}));}} placeholder="Select year" options={activeYears.map(item=>({value:String(item.id),label:item.name}))}/>{activeYears.length===0&&<small>No active academic year is available. Create or activate an academic year first.</small>}{fieldErrors.inchargeYearID&&<small className="app-field-error" id="incharge-year-error" role="alert">{fieldErrors.inchargeYearID}</small>}</label>
           <label>Section<Select ariaLabel="Class in-charge section" invalid={Boolean(fieldErrors.inchargeSectionID)} describedBy={fieldErrors.inchargeSectionID?"incharge-section-error":undefined} value={inchargeSectionID} onChange={value=>{setInchargeSectionID(value);setFieldErrors(current=>({...current,inchargeSectionID:""}));}} placeholder="Select section" disabled={!inchargeYearID} options={inchargeSections.filter(item=>String(item.academic_year_id)===inchargeYearID).map(item=>({value:String(item.id),label:`${classes.find(c=>c.id===item.class_id)?.name??"Class"} · ${item.name}`}))}/>{inchargeYearID&&inchargeSections.filter(item=>String(item.academic_year_id)===inchargeYearID).length===0&&<small>No active sections exist for this academic year. Create or activate a section first.</small>}{fieldErrors.inchargeSectionID&&<small className="app-field-error" id="incharge-section-error" role="alert">{fieldErrors.inchargeSectionID}</small>}</label>
-          <label>Teacher<Select ariaLabel="Class in-charge teacher" invalid={Boolean(fieldErrors.inchargeTeacherID)} describedBy={fieldErrors.inchargeTeacherID?"incharge-teacher-error":undefined} value={inchargeTeacherID} onChange={value=>{setInchargeTeacherID(value);setFieldErrors(current=>({...current,inchargeTeacherID:""}));}} placeholder="Select teacher" disabled={teachers.length===0} options={teachers.map(item=>({value:String(item.principal_id),label:item.username}))}/>{teachers.length===0&&<small>No eligible active Teachers are available. Create or enable a Teacher account first.</small>}{fieldErrors.inchargeTeacherID&&<small className="app-field-error" id="incharge-teacher-error" role="alert">{fieldErrors.inchargeTeacherID}</small>}</label>
+          <label><FieldLabel label="Teacher" required/><Select ariaLabel="Class in-charge teacher" invalid={Boolean(fieldErrors.inchargeTeacherID)} describedBy={fieldErrors.inchargeTeacherID?"incharge-teacher-error":undefined} value={inchargeTeacherID} onChange={value=>{setInchargeTeacherID(value);setFieldErrors(current=>({...current,inchargeTeacherID:""}));}} placeholder="Select teacher" disabled={teachers.length===0} options={teachers.map(item=>({value:String(item.principal_id),label:item.username}))}/>{teachers.length===0&&<small>No eligible active Teachers are available. Create or enable a Teacher account first.</small>}{fieldErrors.inchargeTeacherID&&<small className="app-field-error" id="incharge-teacher-error" role="alert">{fieldErrors.inchargeTeacherID}</small>}</label>
+          <label><FieldLabel label="Effective From" required/><input className="assignment-date-input" type="date" aria-label="Class in-charge Effective From" min={inchargeYearStart || undefined} max={inchargeYearEnd || undefined} value={inchargeEffectiveFrom} onChange={event=>{setInchargeEffectiveFrom(event.target.value);setFieldErrors(current=>({...current,inchargeEffectiveFrom:""}));}} />{fieldErrors.inchargeEffectiveFrom&&<small className="app-field-error" role="alert">{fieldErrors.inchargeEffectiveFrom}</small>}</label>
+          <label><FieldLabel label="Effective To" status="optional"/><input className="assignment-date-input" type="date" aria-label="Class in-charge Effective To" min={inchargeEffectiveFrom || inchargeYearStart || undefined} max={inchargeYearEnd || undefined} value={inchargeEffectiveTo} onChange={event=>{setInchargeEffectiveTo(event.target.value);setFieldErrors(current=>({...current,inchargeEffectiveTo:""}));}} />{fieldErrors.inchargeEffectiveTo&&<small className="app-field-error" role="alert">{fieldErrors.inchargeEffectiveTo}</small>}</label>
           <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>setInchargeDialogOpen(false)} disabled={saving}>Cancel</button><button className="primary" type="submit" disabled={saving||loading||inchargeLoadError||inchargePrerequisitesMissing||!teachers.length||!activeYears.length}>{saving?"Assigning…":"Assign in-charge"}</button></div>
         </form>
       </Modal>
