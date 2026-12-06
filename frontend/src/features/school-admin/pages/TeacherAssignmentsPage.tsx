@@ -390,7 +390,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
               })}
             </div> : null}
             {endError && <p className="academic-feedback error" role="alert">{endError}</p>}
-            <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>{setEndTarget(null);setEndPreview(null);setEndError("");}} disabled={saving}>Cancel</button><button className="primary" type="button" onClick={()=>void confirmEndAssignment()} disabled={saving || (endTarget.kind==="subject" && Boolean(endPreview?.dependencies.length) && (!canManageTimetable || endPreview.dependencies.some(entry=>!endResolutions[String(entry.id)])))}>{saving?"Saving…":"End assignment"}</button></div>
+            <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>{setEndTarget(null);setEndPreview(null);setEndError("");}} disabled={saving}>Cancel</button><button className="primary" type="button" onClick={()=>void confirmEndAssignment()} disabled={saving || (endTarget.kind==="subject" && Boolean(endPreview?.dependencies.length) && (!canManageTimetable || Boolean(endPreview?.dependencies.some(entry=>!endResolutions[String(entry.id)]))))}>{saving?"Saving…":"End assignment"}</button></div>
           </div>
         </>}
       </Modal>
