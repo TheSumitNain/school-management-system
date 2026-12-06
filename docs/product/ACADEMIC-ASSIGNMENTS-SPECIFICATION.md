@@ -338,11 +338,11 @@ The UI intentionally renders End Assignment only for assignments whose Effective
 ### Still pending before release
 
 - Manually inspect a Subject Teacher assignment that has linked weekly timetable entries, confirm the preview shows day, period, section and subject, then cancel without changing anything. Automated tests already cover explicit timetable removal/replacement and atomic rollback.
-- Qualification mismatch is still not implemented. The stored specialization is free text and there is no approved subject-to-specialization equivalence mapping. Until a safe comparison policy is implemented, do not claim a qualification warning is available and do not block assignments based on inferred qualification.
+- Qualification mismatch advisory is implemented using exact normalized specialization-to-subject matching only. It is a non-blocking review prompt; missing specialization data produces no warning, and no synonym/equivalence inference is made.
 - Read-only/no-manage and the remaining authenticated access-scope checks must be included in the final acceptance review; automated permission and roster-scope tests exist.
 - Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
 
-**Release state:** Keep PR #8 Draft and unmerged. Do not mark Academic Assignments fully complete until the remaining manual acceptance and qualification-advisory decision/implementation are closed.
+**Release state:** Keep PR #8 Draft and unmerged. Remaining release acceptance is the linked-weekly-timetable manual preview/resolution review and final authenticated read-only/no-manage access-scope checks; qualification advisory implementation and local validation are complete.
 
 ### Qualification mismatch advisory — implementation update
 
@@ -352,4 +352,14 @@ The UI intentionally renders End Assignment only for assignments whose Effective
 - Missing specialization data produces no warning. A failed advisory lookup does not block assignment creation. The warning itself never blocks assignment creation.
 - Synonyms, abbreviations, subject equivalence, degree-level eligibility and regulatory requirements are deliberately not inferred from free text. A future structured mapping would need explicit product rules.
 - Added Playwright coverage for a mismatch warning, its disappearance for an exact match, and the fact that assignment creation remains available.
-- **Validation pending:** local backend tests/vet, frontend typecheck/build and focused Playwright need to be run against the latest feature-branch head. The endpoint's PostgreSQL query and permission/school scoping still require integration verification.
+- **Validation:** user-run full backend PostgreSQL integration tests, `go vet`, frontend typecheck/design-token check, production build and focused Academic Assignments Playwright all passed on the feature branch. The user manually confirmed both mismatch warning and missing-specialization no-warning behavior. Endpoint permission/school scoping also has automated coverage.
+
+
+## 14. Latest follow-up — empty dependency preview and local verification (2026-12-06)
+
+- Fixed the End Assignment dialog so a successful Subject Teacher dependency preview with zero linked weekly timetable entries displays: “No linked weekly timetable entries. Assignment history will be retained.” Previously the empty response was fetched but rendered no visible content.
+- Added a focused Playwright assertion for the empty-preview state. The user pulled the change and reported **6/6 tests passed** in `e2e/teacher-assignments.spec.ts`.
+- The user manually confirmed the empty-preview message is visible in the Rahul Sharma / Class 12 · Science / Chemistry End Assignment dialog and cancelled without ending the assignment.
+- Still pending: manually inspect a Subject Teacher assignment with one or more linked weekly timetable entries and verify the preview plus explicit resolution controls; do not mutate the real timetable during inspection.
+- The qualification mismatch advisory is implemented and manually checked: a recorded Mathematics specialization displayed the advisory for Chemistry, while missing specialization data did not display a warning and did not block assignment creation.
+- PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
