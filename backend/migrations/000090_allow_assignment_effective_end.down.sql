@@ -1,6 +1,10 @@
 -- V90 rollback: restore the prior one-way revocation-only history guard.
 -- Effective To values are retained; rollback never erases assignment dates.
 
+DROP TRIGGER IF EXISTS trg_guard_v90_teacher_assignment_end_dependencies
+    ON public.teacher_subject_assignments;
+DROP FUNCTION IF EXISTS public.guard_v90_teacher_assignment_end_dependencies();
+
 CREATE OR REPLACE FUNCTION public.guard_v18_assignment_history()
 RETURNS trigger
 LANGUAGE plpgsql
