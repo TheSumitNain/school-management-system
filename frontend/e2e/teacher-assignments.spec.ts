@@ -6,6 +6,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   let deleteCalls = 0;
   let failCreate = true;
   let failDelete = true;
+  let hasDependencies = false;
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -31,6 +32,9 @@ test("subject teacher assignment validates fields, maps server errors and preser
       if (failCreate) { failCreate = false; await route.fulfill({ status: 409, json: { status: "error", message: "This teacher already has this subject assignment.", field_errors: { teacher_principal_id: "Choose a different teacher for this subject and section." } } }); return; }
       assignments = [{ id: 91, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: Number(body.teacher_principal_id), teacher_username: body.teacher_principal_id === 32 ? "teacher.two" : "teacher.one", effective_from: body.effective_from, effective_to: body.effective_to ?? null, revoked_at: null }];
       await route.fulfill({ status: 201, json: { assignment: assignments[0] } }); return;
+    }
+    if (path === "/school/teacher-assignments/91/dependencies" && method === "GET") {
+      await route.fulfill({ json: { preview: { assignment_id: 91, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 32, dependencies: hasDependencies ? [{ id: 501, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", day_of_week: 1, period_id: 3, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45" }] : [] } } }); return;
     }
     if (path === "/school/teacher-assignments/91" && method === "DELETE") {
       deleteCalls += 1;
@@ -97,6 +101,16 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await expect(revokeDialog).not.toBeVisible();
   expect(deleteCalls).toBe(0);
   await expect(page.getByRole("cell", { name: "Active", exact: true })).toBeVisible();
+
+  hasDependencies = true;
+  await page.getByRole("button", { name: "Revoke" }).click();
+  const dependencyDialog = page.getByRole("dialog", { name: "Revoke subject assignment?" });
+  await expect(dependencyDialog).toContainText("Linked weekly timetable entries");
+  await dependencyDialog.getByRole("button", { name: "Revoke assignment" }).click();
+  await expect(dependencyDialog.getByText("Resolve those entries before ending the assignment. No changes were made.")).toBeVisible();
+  expect(deleteCalls).toBe(0);
+  await dependencyDialog.getByRole("button", { name: "Cancel" }).click();
+  hasDependencies = false;
 
   await page.getByRole("button", { name: "Revoke" }).click();
   const retryDialog = page.getByRole("dialog", { name: "Revoke subject assignment?" });
