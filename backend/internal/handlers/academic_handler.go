@@ -250,6 +250,19 @@ func(h *AcademicHandler) CreateTeacherSubjectAssignment(c *gin.Context){
 	if err!=nil{academicError(c,err,"Teacher assignment");return}
 	c.JSON(http.StatusCreated,gin.H{"status":"success","assignment":item})
 }
+func(h *AcademicHandler) EndTeacherSubjectAssignment(c *gin.Context) {
+ a,s,ok:=h.ready(c); if !ok{return}
+ id,valid:=academicID(c,"assignmentID"); if !valid { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid assignment ID"}); return }
+ var req struct { EffectiveTo string `json:"effective_to"` }
+ if c.ShouldBindJSON(&req)!=nil { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid request body"}); return }
+ end,err:=parseEnrollmentDate(req.EffectiveTo)
+ if err!=nil { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Effective To is required and must be a valid date","field_errors":gin.H{"effective_to":"Select a valid end date."}}); return }
+ svc,ok:=h.service.(interface{EndTeacherSubjectAssignment(context.Context,int64,int64,int64,time.Time)error})
+ if !ok { c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Assignment end operation is unavailable"}); return }
+ if err=svc.EndTeacherSubjectAssignment(c.Request.Context(),a,s,id,end);err!=nil { academicError(c,err,"Teacher assignment");return }
+ c.JSON(http.StatusOK,gin.H{"status":"success","message":"Teacher assignment ended","effective_to":end.Format("2006-01-02")})
+}
+
 func(h *AcademicHandler) RevokeTeacherSubjectAssignment(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return};id,valid:=academicID(c,"assignmentID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid assignment ID"});return}
 	if err:=h.service.RevokeTeacherSubjectAssignment(c.Request.Context(),a,s,id);err!=nil{academicError(c,err,"Teacher assignment");return}
@@ -289,6 +302,19 @@ func(h *AcademicHandler) CreateClassInchargeAssignment(c *gin.Context){
 	if err!=nil{academicError(c,err,"Class in-charge assignment");return}
 	c.JSON(http.StatusCreated,gin.H{"status":"success","assignment":item})
 }
+func(h *AcademicHandler) EndClassInchargeAssignment(c *gin.Context) {
+ a,s,ok:=h.ready(c); if !ok{return}
+ id,valid:=academicID(c,"assignmentID"); if !valid { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid assignment ID"}); return }
+ var req struct { EffectiveTo string `json:"effective_to"` }
+ if c.ShouldBindJSON(&req)!=nil { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid request body"}); return }
+ end,err:=parseEnrollmentDate(req.EffectiveTo)
+ if err!=nil { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Effective To is required and must be a valid date","field_errors":gin.H{"effective_to":"Select a valid end date."}}); return }
+ svc,ok:=h.service.(interface{EndClassInchargeAssignment(context.Context,int64,int64,int64,time.Time)error})
+ if !ok { c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Assignment end operation is unavailable"}); return }
+ if err=svc.EndClassInchargeAssignment(c.Request.Context(),a,s,id,end);err!=nil { academicError(c,err,"Class in-charge assignment");return }
+ c.JSON(http.StatusOK,gin.H{"status":"success","message":"Class in-charge assignment ended","effective_to":end.Format("2006-01-02")})
+}
+
 func(h *AcademicHandler) RevokeClassInchargeAssignment(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return};id,valid:=academicID(c,"assignmentID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid assignment ID"});return}
 	if err:=h.service.RevokeClassInchargeAssignment(c.Request.Context(),a,s,id);err!=nil{academicError(c,err,"Class in-charge assignment");return}
