@@ -5,6 +5,11 @@ ALTER TABLE public.class_incharge_assignments
   ADD COLUMN effective_from DATE,
   ADD COLUMN effective_to DATE;
 
+-- V18 makes assignment identity append-only. Temporarily disable only its
+-- user trigger for this one-time additive backfill, then immediately restore it.
+ALTER TABLE public.class_incharge_assignments
+  DISABLE TRIGGER trg_guard_v18_class_incharge_assignment_history;
+
 UPDATE public.class_incharge_assignments cia
    SET effective_from = GREATEST(
      ay.starts_on,
@@ -13,6 +18,9 @@ UPDATE public.class_incharge_assignments cia
   FROM public.academic_years ay
  WHERE ay.id = cia.academic_year_id
    AND ay.school_id = cia.school_id;
+
+ALTER TABLE public.class_incharge_assignments
+  ENABLE TRIGGER trg_guard_v18_class_incharge_assignment_history;
 
 ALTER TABLE public.class_incharge_assignments
   ALTER COLUMN effective_from SET NOT NULL,
