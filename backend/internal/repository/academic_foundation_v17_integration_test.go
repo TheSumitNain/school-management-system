@@ -979,6 +979,25 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err := academicRepo.RevokeTeacherSubjectAssignment(ctx, actorPrincipalID, schoolID, teacherAssignment.ID); err != nil {
 		t.Fatalf("revoke teacher subject assignment through repository: %v", err)
 	}
+
+	// Ending a separate subject assignment must persist its inclusive date and
+	// audit event without mutating the original assignment's retained history.
+	endSubjectAssignment, err := academicRepo.CreateTeacherSubjectAssignmentWithDates(ctx, actorPrincipalID, schoolID,
+		apiYear.ID, apiSection.ID, subjectAltID, teacherPrincipalID, teacherAssignment.EffectiveFrom, nil)
+	if err != nil || endSubjectAssignment == nil {
+		t.Fatalf("create assignment for end-date test: assignment=%+v err=%v", endSubjectAssignment, err)
+	}
+	if err := academicRepo.EndTeacherSubjectAssignment(ctx, actorPrincipalID, schoolID, endSubjectAssignment.ID, endSubjectAssignment.EffectiveFrom); err != nil {
+		t.Fatalf("end teacher subject assignment through repository: %v", err)
+	}
+	var storedSubjectEnd *time.Time
+	if err := tx.QueryRow(ctx, `SELECT effective_to FROM teacher_subject_assignments WHERE id=$1`, endSubjectAssignment.ID).Scan(&storedSubjectEnd); err != nil ||
+		storedSubjectEnd == nil || storedSubjectEnd.Format("2006-01-02") != endSubjectAssignment.EffectiveFrom.Format("2006-01-02") {
+		t.Fatalf("teacher subject assignment end date was not retained: effective_to=%v err=%v", storedSubjectEnd, err)
+	}
+	if err := academicRepo.EndTeacherSubjectAssignment(ctx, actorPrincipalID, schoolID, endSubjectAssignment.ID, endSubjectAssignment.EffectiveFrom); err == nil {
+		t.Fatal("teacher subject assignment end date was overwritten by a repeated request")
+	}
 	if _, err := tx.Exec(ctx, `SELECT set_config('test.fail_academic_assignment_audit', 'school.class_incharge_assignment.created', true)`); err != nil { t.Fatal(err) }
 	if _, err := academicRepo.CreateClassInchargeAssignment(ctx, actorPrincipalID, schoolID, apiYear.ID, apiSection.ID, teacherPrincipalID); err == nil {
 		t.Fatal("class in-charge assignment create succeeded despite audit failure")
@@ -992,6 +1011,22 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		apiYear.ID, apiSection.ID, teacherPrincipalID)
 	if err != nil || classIncharge == nil || classIncharge.TeacherPrincipalID != teacherPrincipalID {
 		t.Fatalf("create class in-charge assignment through repository: assignment=%+v err=%v", classIncharge, err)
+	}
+
+	// A different section's permanent in-charge can be ended without revoking
+	// or rewriting the existing section assignment.
+	endInchargeAssignment, err := academicRepo.CreateClassInchargeAssignment(ctx, actorPrincipalID, schoolID,
+		year2, section2, teacherPrincipalID)
+	if err != nil || endInchargeAssignment == nil {
+		t.Fatalf("create class in-charge assignment for end-date test: assignment=%+v err=%v", endInchargeAssignment, err)
+	}
+	if err := academicRepo.EndClassInchargeAssignment(ctx, actorPrincipalID, schoolID, endInchargeAssignment.ID, endInchargeAssignment.EffectiveFrom); err != nil {
+		t.Fatalf("end class in-charge assignment through repository: %v", err)
+	}
+	var storedInchargeEnd *time.Time
+	if err := tx.QueryRow(ctx, `SELECT effective_to FROM class_incharge_assignments WHERE id=$1`, endInchargeAssignment.ID).Scan(&storedInchargeEnd); err != nil ||
+		storedInchargeEnd == nil || storedInchargeEnd.Format("2006-01-02") != endInchargeAssignment.EffectiveFrom.Format("2006-01-02") {
+		t.Fatalf("class in-charge assignment end date was not retained: effective_to=%v err=%v", storedInchargeEnd, err)
 	}
 	classIncharges, err := academicRepo.ListClassInchargeAssignments(ctx, actorPrincipalID, schoolID, apiYear.ID)
 	if err != nil || len(classIncharges) != 1 || classIncharges[0].ID != classIncharge.ID {
