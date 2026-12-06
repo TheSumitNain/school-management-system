@@ -270,3 +270,77 @@ func (r *AcademicRepository) ListEligibleTeachers(ctx context.Context, actorID, 
 	}
 	return items, nil
 }
+
+// TeacherAssignmentTimetableDependency is one weekly timetable entry currently
+// linked to a subject-teacher assignment. Weekly entries have no occurrence date.
+type TeacherAssignmentTimetableDependency struct {
+	ID int64 `json:"id"`
+	SectionID int64 `json:"section_id"`
+	SectionName string `json:"section_name"`
+	ClassName string `json:"class_name"`
+	SubjectID int64 `json:"subject_id"`
+	SubjectName string `json:"subject_name"`
+	DayOfWeek int `json:"day_of_week"`
+	PeriodID int64 `json:"period_id"`
+	PeriodNumber int `json:"period_number"`
+	PeriodName string `json:"period_name"`
+	StartsAt string `json:"starts_at"`
+	EndsAt string `json:"ends_at"`
+	Room *string `json:"room,omitempty"`
+}
+
+type TeacherSubjectAssignmentDependencyPreview struct {
+	AssignmentID int64 `json:"assignment_id"`
+	AcademicYearID int64 `json:"academic_year_id"`
+	SectionID int64 `json:"section_id"`
+	SubjectID int64 `json:"subject_id"`
+	TeacherPrincipalID int64 `json:"teacher_principal_id"`
+	Dependencies []TeacherAssignmentTimetableDependency `json:"dependencies"`
+}
+
+// PreviewTeacherSubjectAssignmentDependencies performs one school-scoped read
+// for the selected assignment and all linked weekly timetable entries.
+func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(ctx context.Context, actorID, schoolID, assignmentID int64) (*TeacherSubjectAssignmentDependencyPreview, error) {
+	if r == nil || r.db == nil || assignmentID <= 0 {
+		return nil, ErrAcademicAccessDenied
+	}
+	if err := authorizeAcademic(ctx, r.db, actorID, schoolID, "teacher_assignments.manage"); err != nil {
+		return nil, err
+	}
+	var preview TeacherSubjectAssignmentDependencyPreview
+	preview.Dependencies = make([]TeacherAssignmentTimetableDependency, 0)
+	err := r.db.QueryRow(ctx, `SELECT id, academic_year_id, section_id, subject_id, teacher_principal_id
+		FROM teacher_subject_assignments
+		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL`, assignmentID, schoolID).Scan(
+		&preview.AssignmentID, &preview.AcademicYearID, &preview.SectionID, &preview.SubjectID, &preview.TeacherPrincipalID)
+	if err != nil {
+		return nil, academicWriteError(err)
+	}
+	rows, err := r.db.Query(ctx, `SELECT te.id, te.section_id, s.name, c.name,
+		te.subject_id, sub.name, te.day_of_week, te.period_id, p.period_number,
+		p.name, to_char(p.starts_at,'HH24:MI'), to_char(p.ends_at,'HH24:MI'), te.room
+		FROM timetable_entries te
+		JOIN sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
+		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
+		JOIN subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
+		JOIN timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
+		WHERE te.school_id=$1 AND te.teacher_subject_assignment_id=$2
+		ORDER BY te.section_id, te.day_of_week, p.period_number, te.id`, schoolID, assignmentID)
+	if err != nil {
+		return nil, fmt.Errorf("preview teacher assignment timetable dependencies: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var item TeacherAssignmentTimetableDependency
+		if err := rows.Scan(&item.ID, &item.SectionID, &item.SectionName, &item.ClassName,
+			&item.SubjectID, &item.SubjectName, &item.DayOfWeek, &item.PeriodID,
+			&item.PeriodNumber, &item.PeriodName, &item.StartsAt, &item.EndsAt, &item.Room); err != nil {
+			return nil, fmt.Errorf("scan teacher assignment timetable dependency: %w", err)
+		}
+		preview.Dependencies = append(preview.Dependencies, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate teacher assignment timetable dependencies: %w", err)
+	}
+	return &preview, nil
+}
