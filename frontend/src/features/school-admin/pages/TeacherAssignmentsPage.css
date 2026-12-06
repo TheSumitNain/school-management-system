@@ -12,3 +12,4 @@
 .assignment-dependency-resolution>p{margin:0;color:var(--color-text-muted);font-size:var(--form-control-font-size);line-height:1.5}
 .assignment-dependency-resolution>label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:8px 0;border-top:1px solid var(--color-border)}
 .assignment-dependency-resolution .academic-feedback{margin:0}
+.assignment-dependency-empty{margin:0;padding:10px 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface-muted,var(--color-surface));color:var(--color-text-muted);font-size:var(--form-control-font-size);line-height:1.5}
