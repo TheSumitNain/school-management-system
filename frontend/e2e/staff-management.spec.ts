@@ -4176,7 +4176,7 @@ test("leave-read-only permission opens applications without staff directory or m
   await signInAndOpenStaff(page, [], undefined, ["staff.leave.read"]);
   await expect(page.getByRole("heading", { name: "Staff Management" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Applications" })).toBeVisible();
+  await expect(page.locator(".staff-leave-list-panel").getByRole("heading", { name: "Applications", exact: true })).toBeVisible();
   await expect(page.getByText("Leave Teacher")).toBeVisible();
   await expect(page.getByRole("heading", { name: "New request on behalf of staff" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
@@ -6509,7 +6509,7 @@ test("leave-only staff access opens leave applications without requesting the st
 
   const workspace = page.locator(".staff-leave-workspace");
   await expect(workspace.getByRole("heading", { name: "Leave applications" })).toBeVisible();
-  await expect(workspace.getByRole("heading", { name: "Applications" })).toBeVisible();
+  await expect(workspace.locator(".staff-leave-list-panel").getByRole("heading", { name: "Applications", exact: true })).toBeVisible();
   await expect(workspace.getByText("Leave Teacher")).toBeVisible();
   await expect(page.getByRole("button", { name: "Overview", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Staff Directory", exact: true })).toHaveCount(0);
