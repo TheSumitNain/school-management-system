@@ -504,8 +504,8 @@ func (r *AcademicRepository) ReviewTeacherSubjectQualification(ctx context.Conte
 		SELECT
 			COUNT(*) FILTER (WHERE NULLIF(BTRIM(q.specialization), '') IS NOT NULL) > 0,
 			COALESCE(BOOL_OR(
-				LOWER(REGEXP_REPLACE(BTRIM(q.specialization), '\\s+', ' ', 'g')) =
-				LOWER(REGEXP_REPLACE(BTRIM(sub.name), '\\s+', ' ', 'g'))
+				LOWER(REGEXP_REPLACE(BTRIM(q.specialization), '\s+', ' ', 'g')) =
+				LOWER(REGEXP_REPLACE(BTRIM(sub.name), '\s+', ' ', 'g'))
 			), FALSE)
 		FROM subjects sub
 		LEFT JOIN staff_qualifications q
