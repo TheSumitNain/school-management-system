@@ -80,6 +80,14 @@ The `GET /school/timetable/current-year` endpoint returns the active current aca
 - Weekly timetable entries require an assignment effective today with no Effective To because weekly entries have no calendar occurrence date.
 - Substitute-teacher coverage requires a matching Subject Teacher assignment effective on the requested `cover_date`.
 
+### Subject Teacher assignment dependency preview
+
+- `GET /school/teacher-assignments/:assignmentID/dependencies` requires `teacher_assignments.manage` and returns the selected active assignment plus all linked weekly timetable entries in one school-scoped read.
+- The response includes day, period, section, subject and room details so the admin can review the complete impact without issuing one request per period.
+- The preview is read-only and creates no audit event. It does not distinguish past from future lesson occurrences because weekly timetable entries do not store calendar dates.
+- The preview endpoint does not itself end or modify an assignment or timetable entry. Final end/replacement mutation must revalidate dependencies and conflicts transactionally.
+
+
 ## Permanent Class In-charge assignment dates
 
 `POST /school/class-incharge-assignments` requires:
