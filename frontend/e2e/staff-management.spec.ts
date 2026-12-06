@@ -3353,12 +3353,15 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   await page.locator(".app-select-popup").getByRole("option", { name: "Class 6 · A" }).click();
   await inchargeDialog.getByRole("button", { name: "Class in-charge teacher" }).click();
   await page.locator(".app-select-popup").getByRole("option", { name: "teacher.alpha" }).click();
+  await expect(inchargeDialog.getByLabel("Class in-charge Effective From")).toHaveValue(/2026-\\d{2}-\\d{2}/);
+  await expect(inchargeDialog.getByLabel("Class in-charge Effective To")).toHaveValue("");
   await inchargeDialog.getByRole("button", { name: "Assign in-charge", exact: true }).click();
   const inchargePanel = page.locator(".assignment-panel").filter({
     has: page.getByRole("heading", { name: "Class in-charge" }),
   });
   const inchargeRow = inchargePanel.getByRole("row").filter({ hasText: "teacher.alpha" }).filter({ hasText: "Class 6 · A" });
   await expect(inchargeRow).toContainText("Active");
+  await expect(inchargeRow).toContainText("Ongoing");
   await inchargeRow.getByRole("button", { name: "Revoke" }).click();
   const inchargeConfirm = page.getByRole("dialog", { name: "Revoke class in-charge?" });
   await inchargeConfirm.getByRole("button", { name: "Revoke assignment" }).click();
