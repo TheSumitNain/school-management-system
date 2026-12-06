@@ -5,7 +5,7 @@ import { api, ApiError } from "../../../lib/api";
 import {
   createClassInchargeAssignment, createTeacherSubjectAssignment,
   getClassInchargeAssignments, getEligibleSchoolTeachers, getTeacherSubjectAssignments,
-  revokeClassInchargeAssignment, revokeTeacherSubjectAssignment, previewTeacherSubjectAssignmentDependencies,
+  endClassInchargeAssignment, endTeacherSubjectAssignment, revokeClassInchargeAssignment, revokeTeacherSubjectAssignment, previewTeacherSubjectAssignmentDependencies,
   type ClassInchargeAssignment, type EligibleSchoolTeacher, type TeacherSubjectAssignment, type TeacherSubjectAssignmentDependencyPreview,
 } from "../api";
 import { Select } from "../../../shared/components/Select";
@@ -60,6 +60,10 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const [subjectDependencyPreview,setSubjectDependencyPreview]=useState<TeacherSubjectAssignmentDependencyPreview|null>(null);
   const [inchargeToRevoke,setInchargeToRevoke]=useState<ClassInchargeAssignment|null>(null);
   const [inchargeRevokeError,setInchargeRevokeError]=useState("");
+  const [endTarget,setEndTarget]=useState<{kind:"subject";item:TeacherSubjectAssignment}|{kind:"incharge";item:ClassInchargeAssignment}|null>(null);
+  const [endDate,setEndDate]=useState("");
+  const [endError,setEndError]=useState("");
+  const [endPreview,setEndPreview]=useState<TeacherSubjectAssignmentDependencyPreview|null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -248,6 +252,45 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       const message = error instanceof Error ? error.message : "Unable to revoke assignment. Please try again.";
       notifyToast("error", message);
       setSubjectRevokeError(message);
+    } finally { setSaving(false); }
+  }
+
+  async function requestEndSubject(item: TeacherSubjectAssignment) {
+    setEndError(""); setEndPreview(null);
+    try {
+      const result = await previewTeacherSubjectAssignmentDependencies(item.id);
+      setEndPreview(result.preview);
+      setEndTarget({kind:"subject",item});
+      setEndDate(item.effective_to?.slice(0,10) ?? todayIST);
+    } catch (error) {
+      notifyToast("error", error instanceof Error ? error.message : "Unable to check timetable dependencies.");
+    }
+  }
+
+  function requestEndIncharge(item: ClassInchargeAssignment) {
+    setEndError("");
+    setEndTarget({kind:"incharge",item});
+    setEndDate(item.effective_to?.slice(0,10) ?? todayIST);
+  }
+
+  async function confirmEndAssignment() {
+    if (!endTarget || !endDate) { setEndError("Select an Effective To date."); return; }
+    const item = endTarget.item;
+    if (endDate < item.effective_from.slice(0,10)) { setEndError("End date cannot be before Effective From."); return; }
+    if (endTarget.kind === "subject" && endPreview?.dependencies.length) {
+      setEndError("This assignment is linked to weekly timetable entries. Resolve those entries before ending it. No changes were made.");
+      return;
+    }
+    setSaving(true); setEndError("");
+    try {
+      if (endTarget.kind === "subject") await endTeacherSubjectAssignment(item.id,endDate);
+      else await endClassInchargeAssignment(item.id,endDate);
+      setEndTarget(null); setEndPreview(null);
+      notifyToast("success","Assignment end date saved. Its history has been retained.");
+      await load();
+    } catch (error) {
+      const message=error instanceof Error?error.message:"Unable to end assignment.";
+      setEndError(message); notifyToast("error",message);
     } finally { setSaving(false); }
   }
 
