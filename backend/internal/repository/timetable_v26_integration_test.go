@@ -202,5 +202,43 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	if _,err=NewAcademicRepository(tx).ListTeacherWorkloadReport(ctx,actorID,schoolID,foreignYearID);!errors.Is(err,ErrTimetableNotFound){
 		t.Fatalf("foreign academic-year workload scope error=%v; want not found",err)
 	}
+	// Ending a Subject Teacher assignment must explicitly resolve every linked
+	// weekly row and commit replacements/removals, assignment end date and audits atomically.
+	var oldEffectiveFrom time.Time
+	if err=tx.QueryRow(ctx,`SELECT effective_from FROM teacher_subject_assignments WHERE id=$1`,assignmentID).Scan(&oldEffectiveFrom);err!=nil{
+		t.Fatalf("load old assignment effective start: %v",err)
+	}
+	var replacementAssignmentID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
+		VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,schoolID,yearID,sectionID,subjectID,peerID,actorID).Scan(&replacementAssignmentID);err!=nil{
+		t.Fatalf("create replacement subject assignment: %v",err)
+	}
+	entryRows,err:=tx.Query(ctx,`SELECT id FROM timetable_entries WHERE teacher_subject_assignment_id=$1 ORDER BY day_of_week`,assignmentID)
+	if err!=nil{t.Fatalf("load timetable dependencies for resolution: %v",err)}
+	entryIDs:=make([]int64,0,2)
+	for entryRows.Next(){var id int64;if scanErr:=entryRows.Scan(&id);scanErr!=nil{entryRows.Close();t.Fatal(scanErr)};entryIDs=append(entryIDs,id)}
+	if err=entryRows.Err();err!=nil{entryRows.Close();t.Fatal(err)};entryRows.Close()
+	if len(entryIDs)!=2{t.Fatalf("expected two linked timetable rows before resolution, got %v",entryIDs)}
+	resolutions:=[]TeacherAssignmentTimetableResolution{
+		{TimetableEntryID:entryIDs[0],ReplacementAssignmentID:&replacementAssignmentID},
+		{TimetableEntryID:entryIDs[1],Remove:true},
+	}
+	resolved,err:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions)
+	if err!=nil{t.Fatalf("end assignment with explicit timetable resolutions: %v",err)}
+	if resolved==nil||resolved.ReplacedEntries!=1||resolved.RemovedEntries!=1{
+		t.Fatalf("unexpected timetable resolution result: %+v",resolved)
+	}
+	var oldEnd *time.Time
+	if err=tx.QueryRow(ctx,`SELECT effective_to FROM teacher_subject_assignments WHERE id=$1`,assignmentID).Scan(&oldEnd);err!=nil||oldEnd==nil{
+		t.Fatalf("old assignment end date not persisted: end=%v err=%v",oldEnd,err)
+	}
+	var replacementCount,remainingOldCount int
+	if err=tx.QueryRow(ctx,`SELECT COUNT(*)::integer FROM timetable_entries WHERE teacher_subject_assignment_id=$1`,replacementAssignmentID).Scan(&replacementCount);err!=nil||replacementCount!=1{
+		t.Fatalf("replacement timetable row not retained: count=%d err=%v",replacementCount,err)
+	}
+	if err=tx.QueryRow(ctx,`SELECT COUNT(*)::integer FROM timetable_entries WHERE teacher_subject_assignment_id=$1`,assignmentID).Scan(&remainingOldCount);err!=nil||remainingOldCount!=0{
+		t.Fatalf("old timetable dependencies remain after explicit resolution: count=%d err=%v",remainingOldCount,err)
+	}
+
 }
 
