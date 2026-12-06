@@ -3603,3 +3603,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - GitHub Actions for `a88bfe7` were still in progress when checked. The preceding full frontend CI run had 200 passed, 11 failed and 1 flaky across the wider app; unrelated Staff/Leave/Attendance/Reports/responsive failures remain visible. The read-only assignment test's duplicate Academics locator was corrected in `a88bfe7`.
 - Remaining manual acceptance: inspect a Subject Teacher assignment with linked weekly timetable entries, verify dependency preview and explicit resolution choices, then cancel without changing real timetable data. Do not seed dummy rows in `school_management`.
 - PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred. Do not mark Academic Assignments 100% complete until the linked-entry manual review and latest CI results are confirmed.
+
+
+## 2026-12-06 — Academic Assignments latest GitHub CI confirmation
+
+- GitHub Actions for documentation checkpoint `926f7f0e647df448518843e7997d507c870ebb72`: Backend CI [47660026957](https://github.com/TheSumitNain/school-management-system/actions/runs/47660026957) **PASS** — all migrations applied to ephemeral PostgreSQL, full Go/PostgreSQL integration tests and `go vet` succeeded.
+- Frontend CI [47660026916](https://github.com/TheSumitNain/school-management-system/actions/runs/47660026916): TypeScript/Vite production build **PASS**; browser suite **200 passed, 12 failed**. All eight `e2e/teacher-assignments.spec.ts` tests passed in the full CI run, including dependency-resolution permission and read-only access tests. Legacy academic-assignment workspace, profile-history and assignment-report permission tests also passed.
+- The 12 failures are outside the Academic Assignments-specific test cases: Settings, Staff profile/qualifications/experience/workload, Leave/Attendance and Monthly Summary/Responsive navigation. Full frontend CI is therefore **not green**; do not claim the whole application suite passes.
+- Local focused verification remains **8/8 Playwright passed**, and the user's full Go/PostgreSQL integration suite plus `go vet` passed. Frontend typecheck/build passed locally earlier.
+- Remaining Academic Assignments release gate: authenticated manual inspection of a real linked weekly timetable assignment's dependency preview and explicit replacement/removal choices, then cancel without mutation. Do not seed dummy timetable rows in persistent `school_management`.
+- PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
