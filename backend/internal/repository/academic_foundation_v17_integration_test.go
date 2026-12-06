@@ -746,15 +746,9 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	`, schoolID, teacherPrincipalID, fmt.Sprint(schoolID)).Scan(&teacherHistoryAuditCount, &teacherHistoryAuditResultCount); err != nil {
 		t.Fatalf("read teacher enrollment collection audit: %v", err)
 	}
-	if teacherHistoryAuditCount != 1 || teacherHistoryAuditResultCount != len(teacherEnrollments) {
-		t.Fatalf("teacher enrollment collection audit count=%d result_count=%d; want 1 and %d",
-			teacherHistoryAuditCount, teacherHistoryAuditResultCount, len(teacherEnrollments))
-	}
-	if teacherEnrollments[0].StudentStatus != "active" || teacherEnrollments[0].StudentName != "V17 Promotion Student" ||
-		teacherEnrollments[0].RollNumber == nil || *teacherEnrollments[0].RollNumber != "01" ||
-		teacherEnrollments[0].ClassNameSnapshot != "UKG" ||
-		teacherEnrollments[0].SectionNameSnapshot != "A" {
-		t.Fatalf("teacher roster did not return the approved minimal student fields: %+v", teacherEnrollments[0])
+	if teacherHistoryAuditCount != 1 || teacherHistoryAuditResultCount != 0 {
+		t.Fatalf("teacher enrollment collection audit count=%d result_count=%d; want 1 and 0 for denied full-history rows",
+			teacherHistoryAuditCount, teacherHistoryAuditResultCount)
 	}
 
 	// A Teacher must never use the full student-profile endpoints, even when
