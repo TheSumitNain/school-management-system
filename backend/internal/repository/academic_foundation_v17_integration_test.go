@@ -760,12 +760,12 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if _, _, err := teacherAcademicRepo.ListStudents(ctx, teacherPrincipalID, schoolID, 0, "", "active", 10, 0); !errors.Is(err, ErrAcademicAccessDenied) {
 		t.Fatalf("teacher full student directory access error = %v, want ErrAcademicAccessDenied", err)
 	}
-	unassignedHistory, err := teacherAcademicRepo.ListStudentEnrollments(ctx, teacherPrincipalID, schoolID, 0, studentID)
+	futureAssignmentHistory, err := teacherAcademicRepo.ListStudentEnrollments(ctx, teacherPrincipalID, schoolID, 0, studentID)
 	if err != nil {
-		t.Fatalf("read history for unassigned student section: %v", err)
+		t.Fatalf("read history with only a future Class In-charge assignment: %v", err)
 	}
-	if len(unassignedHistory) != 1 || unassignedHistory[0].SectionID != section2 {
-		t.Fatalf("teacher student history exposed unassigned sections: %+v", unassignedHistory)
+	if len(futureAssignmentHistory) != 0 {
+		t.Fatalf("future-only Class In-charge assignment exposed current enrollment history: %+v", futureAssignmentHistory)
 	}
 	expectRejected("second active class-in-charge", func() error {
 		_, err := tx.Exec(ctx, `INSERT INTO class_incharge_assignments (school_id, academic_year_id, section_id, teacher_principal_id, assigned_by_principal_id) VALUES ($1, $2, $3, $4, $5)`, schoolID, year2, section2, teacherPrincipalID, actorPrincipalID)
