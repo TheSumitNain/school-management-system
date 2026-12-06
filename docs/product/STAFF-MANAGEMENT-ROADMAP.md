@@ -2059,3 +2059,12 @@ Permanent Class In-charge effective dates are now implemented in source on `work
 - Frontend production build passed in CI. Full Playwright suite reported 197 passed, 11 failed and 1 flaky; all Academic Assignment-related scenarios passed, including the legacy Staff Management assignment workflow and dedicated end/replacement flows. Failures are in other Staff/Leave/Attendance/Settings/report/responsive scenarios and remain visible as broader-suite failures.
 - PR #8 remains Draft. User can begin authenticated manual testing from the feature branch; local Windows validation and manual acceptance are still required before marking the tab complete or merging.
 - Acting/temporary Class In-charge remains deferred Phase 4. Do not apply migrations to the persistent `school_management` database during validation.
+
+
+## 2026-12-06 — Academic Assignments latest local verification checkpoint
+
+- Supersedes the earlier “Not yet verified” / “acceptance pending” wording above for the implementation and automated validation listed here; those entries remain as chronological history.
+- User-run Windows checks passed on the latest feature branch: backend full PostgreSQL integration suite, `go vet`, frontend typecheck/design-token check, production build, and dedicated Academic Assignments Playwright (**6/6**).
+- The End Assignment empty dependency-preview UI was corrected and covered by Playwright. User manually confirmed the empty-state message in the actual app and cancelled without changing the assignment.
+- Qualification mismatch advisory was manually verified for both mismatch and missing-specialization cases.
+- Remaining authenticated acceptance: inspect a Subject Teacher assignment that actually has linked weekly timetable entries, verify the dependency preview and resolution choices without committing a timetable change, and finish read-only/no-manage access-scope review. PR #8 remains Draft; no merge approval has been given.
