@@ -176,6 +176,9 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 	for rows.Next() { var id int64; if scanErr:=rows.Scan(&id); scanErr!=nil { rows.Close(); return nil,scanErr }; liveIDs=append(liveIDs,id) }
 	if err=rows.Err(); err!=nil { rows.Close(); return nil,err }; rows.Close()
 	if len(liveIDs)>0 {
+		var todayIST time.Time
+		if err=tx.QueryRow(ctx,`SELECT (NOW() AT TIME ZONE 'Asia/Kolkata')::date`).Scan(&todayIST);err!=nil{return nil,fmt.Errorf("load current IST date for timetable resolution: %w",err)}
+		if effectiveTo.Format("2006-01-02")!=todayIST.Format("2006-01-02"){return nil,ErrTimetableAssignmentEndDateMustBeToday}
 		if err = authorizeAcademic(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
 	}
 
