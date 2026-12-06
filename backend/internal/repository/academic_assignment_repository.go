@@ -356,6 +356,83 @@ func (r *AcademicRepository) RevokeClassInchargeAssignment(ctx context.Context,a
 }
 
 
+// ReplaceClassInchargeAssignment atomically closes the previous permanent assignment
+// on the day before the successor starts, creates the successor, and audits both changes.
+func (r *AcademicRepository) ReplaceClassInchargeAssignment(ctx context.Context, actorID, schoolID, assignmentID, replacementTeacherID int64, effectiveFrom time.Time) (*ClassInchargeAssignment, error) {
+	if r == nil || r.db == nil || assignmentID <= 0 || replacementTeacherID <= 0 || effectiveFrom.IsZero() {
+		return nil, ErrInvalidAcademicInput
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil { return nil, fmt.Errorf("begin class in-charge replacement: %w", err) }
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err = authorizeAcademic(ctx, tx, actorID, schoolID, "class_incharge_assignments.manage"); err != nil { return nil, err }
+
+	var yearID, sectionID, previousTeacherID int64
+	var previousFrom, yearEnd time.Time
+	err = tx.QueryRow(ctx, `SELECT a.academic_year_id,a.section_id,a.teacher_principal_id,a.effective_from,ay.ends_on
+		FROM class_incharge_assignments a
+		JOIN academic_years ay ON ay.id=a.academic_year_id AND ay.school_id=a.school_id
+		WHERE a.id=$1 AND a.school_id=$2 AND a.revoked_at IS NULL AND a.effective_to IS NULL
+		FOR UPDATE OF a`, assignmentID, schoolID).Scan(&yearID,&sectionID,&previousTeacherID,&previousFrom,&yearEnd)
+	if err != nil { return nil, academicWriteError(err) }
+	if replacementTeacherID == previousTeacherID || !effectiveFrom.After(previousFrom) || effectiveFrom.After(yearEnd) {
+		return nil, ErrInvalidAcademicInput
+	}
+	var eligible bool
+	err = tx.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM users u
+		JOIN auth_principals ap ON ap.id=u.principal_id AND ap.principal_type='staff' AND ap.status='active'
+		JOIN staff_profiles sp ON sp.principal_id=ap.id AND sp.school_id=u.school_id
+		JOIN principal_roles pr ON pr.principal_id=ap.id AND pr.revoked_at IS NULL
+		JOIN roles ro ON ro.id=pr.role_id AND ro.school_id=u.school_id
+		 AND ro.scope_type='school' AND ro.principal_type='staff' AND ro.role_key='teacher' AND ro.is_system=TRUE
+		WHERE u.principal_id=$1 AND u.school_id=$2 AND u.status='active'
+		  AND sp.staff_type='teaching' AND sp.employment_status='active'
+	)`, replacementTeacherID, schoolID).Scan(&eligible)
+	if err != nil { return nil, fmt.Errorf("validate replacement class in-charge teacher: %w", err) }
+	if !eligible { return nil, ErrInvalidAcademicInput }
+
+	oldEffectiveTo := effectiveFrom.AddDate(0,0,-1)
+	_, err = tx.Exec(ctx, `UPDATE class_incharge_assignments SET effective_to=$3
+		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL AND effective_to IS NULL`,
+		assignmentID,schoolID,oldEffectiveTo)
+	if err != nil { return nil, academicWriteError(err) }
+	newID := int64(0)
+	err = tx.QueryRow(ctx, `INSERT INTO class_incharge_assignments
+		(school_id,academic_year_id,section_id,teacher_principal_id,assigned_by_principal_id,effective_from)
+		VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
+		schoolID,yearID,sectionID,replacementTeacherID,actorID,effectiveFrom).Scan(&newID)
+	if err != nil { return nil, academicWriteError(err) }
+
+	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+		VALUES($1,$2,'school.class_incharge_assignment.ended_for_replacement','class_incharge_assignment',$3,'success',
+		jsonb_build_object('academic_year_id',$4::bigint,'section_id',$5::bigint,'previous_teacher_principal_id',$6::bigint,
+		'effective_to',$7::date,'replacement_assignment_id',$8::bigint))`,
+		actorID,schoolID,fmt.Sprint(assignmentID),yearID,sectionID,previousTeacherID,oldEffectiveTo,newID);err!=nil {
+		return nil,fmt.Errorf("audit previous class in-charge assignment end: %w",err)
+	}
+	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+		VALUES($1,$2,'school.class_incharge_assignment.created_as_replacement','class_incharge_assignment',$3,'success',
+		jsonb_build_object('academic_year_id',$4::bigint,'section_id',$5::bigint,'previous_assignment_id',$6::bigint,
+		'teacher_principal_id',$7::bigint,'effective_from',$8::date))`,
+		actorID,schoolID,fmt.Sprint(newID),yearID,sectionID,assignmentID,replacementTeacherID,effectiveFrom);err!=nil {
+		return nil,fmt.Errorf("audit successor class in-charge assignment: %w",err)
+	}
+	var item ClassInchargeAssignment
+	err=tx.QueryRow(ctx,`SELECT a.id,a.school_id,a.academic_year_id,a.section_id,s.name,c.name,
+		a.teacher_principal_id,u.username,a.assigned_by_principal_id,a.assigned_at,a.revoked_at,a.effective_from,a.effective_to
+		FROM class_incharge_assignments a
+		JOIN sections s ON s.id=a.section_id AND s.school_id=a.school_id
+		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
+		JOIN users u ON u.principal_id=a.teacher_principal_id AND u.school_id=a.school_id
+		WHERE a.id=$1 AND a.school_id=$2`,newID,schoolID).Scan(
+		&item.ID,&item.SchoolID,&item.AcademicYearID,&item.SectionID,&item.SectionName,&item.ClassName,
+		&item.TeacherPrincipalID,&item.TeacherUsername,&item.AssignedByPrincipalID,&item.AssignedAt,&item.RevokedAt,&item.EffectiveFrom,&item.EffectiveTo)
+	if err!=nil { return nil,fmt.Errorf("load successor class in-charge assignment: %w",err) }
+	if err=tx.Commit(ctx);err!=nil { return nil,fmt.Errorf("commit class in-charge replacement: %w",err) }
+	return &item,nil
+}
+
  // EndClassInchargeAssignment records the inclusive end date while retaining
  // the permanent assignment row and its audit history.
  func (r *AcademicRepository) EndClassInchargeAssignment(ctx context.Context, actorID, schoolID, assignmentID int64, effectiveTo time.Time) error {
