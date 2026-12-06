@@ -223,6 +223,13 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 		{TimetableEntryID:entryIDs[0],ReplacementAssignmentID:&replacementAssignmentID},
 		{TimetableEntryID:entryIDs[1],Remove:true},
 	}
+	if _,staleErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,nil);!errors.Is(staleErr,ErrAcademicImpactChanged){
+		t.Fatalf("ending with an incomplete dependency resolution should require a refreshed explicit choice, got %v",staleErr)
+	}
+	var unchangedEnd *time.Time
+	if err=tx.QueryRow(ctx,`SELECT effective_to FROM teacher_subject_assignments WHERE id=$1`,assignmentID).Scan(&unchangedEnd);err!=nil||unchangedEnd!=nil{
+		t.Fatalf("incomplete resolution partially ended the assignment: end=%v err=%v",unchangedEnd,err)
+	}
 	resolved,err:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions)
 	if err!=nil{t.Fatalf("end assignment with explicit timetable resolutions: %v",err)}
 	if resolved==nil||resolved.ReplacedEntries!=1||resolved.RemovedEntries!=1{
