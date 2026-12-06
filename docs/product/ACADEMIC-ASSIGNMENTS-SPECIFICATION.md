@@ -197,3 +197,10 @@ The goal is to end or replace a responsibility with the fewest necessary admin a
 - The UI should load the preview only after the admin chooses End/Replace, not during initial page load. Do not add background polling or extra list fetches.
 
 **Status:** Product direction approved for implementation. This section defines the intended workflow; it does not claim the end/replacement APIs or UI are implemented. Automated tests and migration review are required before marking the lifecycle complete.
+
+### Implementation progress (dependency preview batch)
+
+- Implemented `GET /school/teacher-assignments/:assignmentID/dependencies`, a permission-gated, school-scoped, single-query preview of all linked weekly timetable entries. The preview is read-only and returns an empty array when no entries are linked.
+- Added the typed frontend API client and wired the current Subject Teacher revoke confirmation to fetch this preview only after the admin selects Revoke. If linked weekly entries exist, the UI lists a compact summary and blocks the existing revoke request rather than letting the admin encounter a database-trigger failure or lose timetable context.
+- Added repository integration coverage for the empty preview and foreign-school access denial, plus Playwright coverage for the dependency guard.
+- **Not yet implemented:** explicit End Assignment date, bulk replacement/removal of linked timetable entries, atomic mutation, and one-step Class In-charge replacement. The current revoke endpoint remains for assignments without timetable dependencies only. Do not treat the lifecycle workflow as complete until these items and CI/browser validation pass.
