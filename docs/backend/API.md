@@ -102,3 +102,14 @@ Both effective dates are inclusive and must fall within the selected Academic Ye
 A section cannot have overlapping unrevoked permanent Class In-charge date ranges. A successor may begin the calendar day after the previous Effective To. An overlap returns HTTP 409 with a `section_id` field error. Revocation remains one-way and preserves the assignment row and audit history.
 
 `GET /school/class-incharge-assignments` returns effective date fields for both current and historical records. Effective dates also govern the teacher's current student roster and attendance access using the school's Asia/Kolkata date. V89 migration must be applied before deploying this API/UI version.
+
+
+### Ending permanent academic assignments
+
+- POST /school/teacher-assignments/:assignmentID/end requires teacher_assignments.manage and accepts an inclusive effective_to date in YYYY-MM-DD format.
+- POST /school/class-incharge-assignments/:assignmentID/end requires class_incharge_assignments.manage and accepts the same date format.
+- Both operations update only an active assignment whose Effective To is still open-ended. The assignment identity and Effective From are immutable; the date cannot be cleared or changed after it is set.
+- The date must be within the assignment's Academic Year and cannot precede Effective From. Existing database triggers enforce the range and overlap rules.
+- The update and audit event are committed in one transaction. A repeated or stale request does not silently overwrite an existing end date.
+- A Subject Teacher assignment with linked weekly timetable entries cannot be ended or revoked. The dependency preview is advisory; the database guard rechecks the live dependency state at mutation time. Timetable resolution/replacement is a separate pending workflow.
+- The endpoints are implemented on the feature branch but have not yet been validated against PostgreSQL. Do not treat them as production-ready until migration and integration tests pass.
