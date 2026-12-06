@@ -160,7 +160,6 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 	if err != nil { return nil, fmt.Errorf("begin teacher assignment resolution: %w", err) }
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err = authorizeAcademic(ctx, tx, actorID, schoolID, "teacher_assignments.manage"); err != nil { return nil, err }
-	if err = authorizeAcademic(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
 
 	var yearID, sectionID, subjectID, teacherID int64
 	err = tx.QueryRow(ctx, `SELECT academic_year_id,section_id,subject_id,teacher_principal_id
@@ -176,6 +175,9 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 	liveIDs := make([]int64,0)
 	for rows.Next() { var id int64; if scanErr:=rows.Scan(&id); scanErr!=nil { rows.Close(); return nil,scanErr }; liveIDs=append(liveIDs,id) }
 	if err=rows.Err(); err!=nil { rows.Close(); return nil,err }; rows.Close()
+	if len(liveIDs)>0 {
+		if err = authorizeAcademic(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
+	}
 
 	byID := make(map[int64]TeacherAssignmentTimetableResolution,len(resolutions))
 	for _, resolution := range resolutions {
