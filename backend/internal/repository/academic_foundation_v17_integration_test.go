@@ -173,7 +173,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO users (school_id, username, password_hash, status)
 		VALUES ($1, $2, $3, 'active') RETURNING principal_id
-	`, schoolID, "v17-successor-"+suffix, "integration-test-password-hash").Scan(&successorTeacherPrincipalID); err != nil {
+	`, schoolID, "v17-next-"+suffix, "integration-test-password-hash").Scan(&successorTeacherPrincipalID); err != nil {
 		t.Fatalf("create successor Teacher account fixture: %v", err)
 	}
 	if _, err := tx.Exec(ctx, `
