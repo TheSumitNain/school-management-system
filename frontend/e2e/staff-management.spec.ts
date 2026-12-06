@@ -377,8 +377,8 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
     }
     if (path === "/school/teacher-assignments" && method === "GET") {
       await route.fulfill({ json: { assignments: [
-        { id: 71, academic_year_id: 2026, section_id: 301, section_name: "A", class_name: "Class 6", subject_id: 9, subject_name: "Mathematics", teacher_principal_id: 501, teacher_username: "teacher.active", assigned_at: "2026-04-01T00:00:00.000Z", revoked_at: null },
-        { id: 72, academic_year_id: 2026, section_id: 302, section_name: "B", class_name: "Class 7", subject_id: 10, subject_name: "Science", teacher_principal_id: 501, teacher_username: "teacher.active", assigned_at: "2026-04-01T00:00:00.000Z", revoked_at: "2026-06-01T00:00:00.000Z" },
+        { id: 71, academic_year_id: 2026, section_id: 301, section_name: "A", class_name: "Class 6", subject_id: 9, subject_name: "Mathematics", teacher_principal_id: 501, teacher_username: "teacher.active", assigned_at: "2026-04-01T00:00:00.000Z", effective_from: "2026-04-01", effective_to: null, revoked_at: null },
+        { id: 72, academic_year_id: 2026, section_id: 302, section_name: "B", class_name: "Class 7", subject_id: 10, subject_name: "Science", teacher_principal_id: 501, teacher_username: "teacher.active", assigned_at: "2026-04-01T00:00:00.000Z", effective_from: "2026-04-01", effective_to: null, revoked_at: "2026-06-01T00:00:00.000Z" },
       ] } });
       return;
     }
