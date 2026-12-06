@@ -255,13 +255,19 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     } finally { setSaving(false); }
   }
 
+  function defaultAssignmentEndDate(item: TeacherSubjectAssignment | ClassInchargeAssignment) {
+    const start=item.effective_from.slice(0,10);
+    const yearEnd=years.find(year=>year.id===item.academic_year_id)?.ends_on.slice(0,10) ?? start;
+    return todayIST < start ? start : todayIST > yearEnd ? yearEnd : todayIST;
+  }
+
   async function requestEndSubject(item: TeacherSubjectAssignment) {
     setEndError(""); setEndPreview(null);
     try {
       const result = await previewTeacherSubjectAssignmentDependencies(item.id);
       setEndPreview(result.preview);
       setEndTarget({kind:"subject",item});
-      setEndDate(item.effective_to?.slice(0,10) ?? todayIST);
+      setEndDate(item.effective_to?.slice(0,10) ?? defaultAssignmentEndDate(item));
     } catch (error) {
       notifyToast("error", error instanceof Error ? error.message : "Unable to check timetable dependencies.");
     }
