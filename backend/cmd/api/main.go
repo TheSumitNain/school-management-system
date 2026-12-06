@@ -301,6 +301,7 @@ func setupRouterWithHandlers(
 			academic.ListEligibleTeachers,
 		)
 		router.GET("/school/teacher-assignments", academicAuth, middleware.RequirePermission("teacher_assignments.read"), academic.ListTeacherSubjectAssignments)
+		router.GET("/school/teacher-assignments/qualification-review", academicAuth, middleware.RequirePermission("teacher_assignments.manage"), academic.ReviewTeacherSubjectQualification)
 		router.POST("/school/teacher-assignments", academicAuth, middleware.RequirePermission("teacher_assignments.manage"), academic.CreateTeacherSubjectAssignment)
 		router.POST("/school/teacher-assignments/:assignmentID/end", academicAuth, middleware.RequirePermission("teacher_assignments.manage"), academic.EndTeacherSubjectAssignment)
 		router.DELETE("/school/teacher-assignments/:assignmentID", academicAuth, middleware.RequirePermission("teacher_assignments.manage"), academic.RevokeTeacherSubjectAssignment)
