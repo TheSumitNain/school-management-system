@@ -21,12 +21,7 @@ const formatCalendarDate = (value: string) => {
   return year && month && day ? `${day}-${month}-${year}` : value;
 };
 
-const formatHolidayDate = (value: string) => {
-  const [year, month, day] = value.slice(0, 10).split("-");
-  const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-  const monthIndex = Number(month) - 1;
-  return year && day && monthNames[monthIndex] ? `${day}-${monthNames[monthIndex]}-${year}` : formatCalendarDate(value);
-};
+const formatHolidayDate = (value: string) => formatCalendarDate(value);
 
 const holidayCategoryLabels: Record<string, string> = {
   national_public: "National / Public holiday",
