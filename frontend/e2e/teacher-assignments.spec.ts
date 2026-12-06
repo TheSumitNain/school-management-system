@@ -253,7 +253,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   let subjectEndCalls = 0;
   let inchargeEndCalls = 0;
   await page.route("**/api/**", async route => {
-    const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\\/api/,""); const method=request.method();
+    const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\/api/,""); const method=request.method();
     if(path==="/auth/refresh"){await route.fulfill({status:401,json:{message:"No active session"}});return;}
     if(path==="/auth/login"&&method==="POST"){await route.fulfill({json:{access_token:"e2e-end-token",token_type:"Bearer",principal:{principal_id:124,principal_type:"staff",status:"active",school_id:10}}});return;}
     if(path==="/auth/me"){await route.fulfill({json:{principal_id:124,principal_type:"staff",school_id:10,username:"e2e-end",permissions:["academic_years.read","classes.read","subjects.read","teacher_assignments.read","teacher_assignments.manage","timetable.manage","class_incharge_assignments.read","class_incharge_assignments.manage"]}});return;}
