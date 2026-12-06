@@ -182,6 +182,15 @@ func (s *AcademicService) EndTeacherSubjectAssignment(ctx context.Context, actor
  if !ok { return repository.ErrAcademicAccessDenied }
  return repo.EndTeacherSubjectAssignment(ctx,actorID,schoolID,assignmentID,effectiveTo)
 }
+func (s *AcademicService) EndTeacherSubjectAssignmentWithResolutions(ctx context.Context, actorID, schoolID, assignmentID int64, effectiveTo time.Time, resolutions []repository.TeacherAssignmentTimetableResolution) (*repository.EndTeacherSubjectAssignmentResult, error) {
+	if s == nil || s.repository == nil { return nil, repository.ErrAcademicAccessDenied }
+	repo, ok := s.repository.(interface {
+		EndTeacherSubjectAssignmentWithResolutions(context.Context, int64, int64, int64, time.Time, []repository.TeacherAssignmentTimetableResolution) (*repository.EndTeacherSubjectAssignmentResult, error)
+	})
+	if !ok { return nil, repository.ErrAcademicAccessDenied }
+	return repo.EndTeacherSubjectAssignmentWithResolutions(ctx, actorID, schoolID, assignmentID, effectiveTo, resolutions)
+}
+
 func (s *AcademicService) EndClassInchargeAssignment(ctx context.Context, actorID, schoolID, assignmentID int64, effectiveTo time.Time) error {
  if s==nil || s.repository==nil { return repository.ErrAcademicAccessDenied }
  repo,ok:=s.repository.(interface{ EndClassInchargeAssignment(context.Context,int64,int64,int64,time.Time) error })
