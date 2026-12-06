@@ -276,7 +276,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   function requestEndIncharge(item: ClassInchargeAssignment) {
     setEndError("");
     setEndTarget({kind:"incharge",item});
-    setEndDate(item.effective_to?.slice(0,10) ?? todayIST);
+    setEndDate(item.effective_to?.slice(0,10) ?? defaultAssignmentEndDate(item));
   }
 
   async function confirmEndAssignment() {
