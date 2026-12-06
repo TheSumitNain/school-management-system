@@ -169,7 +169,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
       createCalls += 1;
       const body = request.postDataJSON() as Record<string, unknown>;
       if (failCreate) { failCreate = false; await route.fulfill({ status: 409, json: { status: "error", message: "This section already has an active class in-charge.", field_errors: { teacher_principal_id: "Choose an eligible teacher for this section." } } }); return; }
-      incharges = [{ id: 51, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", teacher_principal_id: Number(body.teacher_principal_id), teacher_username: body.teacher_principal_id === 32 ? "teacher.two" : "teacher.one", revoked_at: null }];
+      incharges = [{ id: 51, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", teacher_principal_id: Number(body.teacher_principal_id), teacher_username: body.teacher_principal_id === 32 ? "teacher.two" : "teacher.one", effective_from: "2026-04-01", effective_to: null, revoked_at: null }];
       await route.fulfill({ status: 201, json: { assignment: incharges[0] } }); return;
     }
     if (path === "/school/class-incharge-assignments/51" && method === "DELETE") {
