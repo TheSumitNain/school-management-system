@@ -3556,3 +3556,10 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Next: inspect/fix new CI results, validate the frontend/browser flow, then implement atomic permanent Class In-charge successor replacement.
 
 - Additional safety boundary: if linked weekly entries exist, Effective To must be today's Asia/Kolkata date. Weekly templates have no occurrence dates, so future/past assignment transitions cannot safely be represented until a date-aware timetable model exists.
+
+### Academic assignment lifecycle — permanent Class In-charge replacement (2026-12-06)
+
+- Implemented one-step replacement for permanent Class In-charge assignments. The old record ends one day before the successor's Effective From; both records and audit events are atomic.
+- Successor must be a different active Teaching teacher in the same school with the system Teacher role. The date must be later than the old Effective From and remain inside the same Academic Year.
+- Added repository integration coverage for success and audit-failure rollback, and a Playwright replacement-flow test.
+- Validation pending. PR #8 remains Draft; no persistent `school_management` migration has been run.
