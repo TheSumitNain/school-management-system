@@ -3282,6 +3282,11 @@ test("academic assignment workspace creates and revokes subject and class in-cha
       await route.fulfill({ json: { teachers: [{ principal_id: 501, username: "teacher.alpha" }] } });
       return;
     }
+    const subjectDependencies = path.match(/^\/school\/teacher-assignments\/(\d+)\/dependencies$/);
+    if (subjectDependencies && method === "GET") {
+      await route.fulfill({ json: { preview: { assignment_id: Number(subjectDependencies[1]), academic_year_id: 2026, section_id: 301, subject_id: 9, teacher_principal_id: 501, dependencies: [] } } });
+      return;
+    }
     if (path === "/school/teacher-assignments" && method === "GET") {
       await route.fulfill({ json: { assignments: teacherAssignments } });
       return;
