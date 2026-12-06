@@ -6,6 +6,13 @@ ALTER TABLE public.teacher_subject_assignments
   ADD COLUMN effective_from DATE,
   ADD COLUMN effective_to DATE;
 
+-- V18 protects assignment history by rejecting every UPDATE to an active
+-- assignment. Temporarily remove only that trigger while backfilling the new
+-- effective_from column; the migration runs as one database migration and
+-- recreates the exact history guard immediately afterwards.
+DROP TRIGGER trg_guard_v18_teacher_subject_assignment_history
+  ON public.teacher_subject_assignments;
+
 UPDATE public.teacher_subject_assignments a
    SET effective_from = GREATEST(
      ay.starts_on,
@@ -14,6 +21,11 @@ UPDATE public.teacher_subject_assignments a
   FROM public.academic_years ay
  WHERE ay.id = a.academic_year_id
    AND ay.school_id = a.school_id;
+
+CREATE TRIGGER trg_guard_v18_teacher_subject_assignment_history
+BEFORE INSERT OR DELETE OR UPDATE ON public.teacher_subject_assignments
+FOR EACH ROW
+EXECUTE FUNCTION public.guard_v18_assignment_history();
 
 ALTER TABLE public.teacher_subject_assignments
   ALTER COLUMN effective_from SET NOT NULL,
