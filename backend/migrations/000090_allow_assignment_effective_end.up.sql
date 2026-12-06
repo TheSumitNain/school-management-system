@@ -22,8 +22,7 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    IF NEW.id IS DISTINCT FROM OLD.id
-       OR NEW.school_id IS DISTINCT FROM OLD.school_id
+    IF NEW.school_id IS DISTINCT FROM OLD.school_id
        OR NEW.academic_year_id IS DISTINCT FROM OLD.academic_year_id
        OR NEW.section_id IS DISTINCT FROM OLD.section_id
        OR (TG_TABLE_NAME = 'teacher_subject_assignments'
@@ -43,7 +42,9 @@ BEGIN
     -- date is allowed. No other column may change in the same update.
     IF OLD.effective_to IS NULL
        AND NEW.effective_to IS NOT NULL
-       AND NEW.revoked_at IS NOT DISTINCT FROM OLD.revoked_at THEN
+       AND NEW.revoked_at IS NOT DISTINCT FROM OLD.revoked_at
+       AND (to_jsonb(NEW) - 'effective_to')
+           = (to_jsonb(OLD) - 'effective_to') THEN
         RETURN NEW;
     END IF;
 
