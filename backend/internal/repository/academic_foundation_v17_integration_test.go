@@ -1033,8 +1033,17 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		t.Fatalf("class in-charge assignment end date was not retained: effective_to=%v err=%v", storedInchargeEnd, err)
 	}
 	classIncharges, err := academicRepo.ListClassInchargeAssignments(ctx, actorPrincipalID, schoolID, apiYear.ID)
-	if err != nil || len(classIncharges) != 1 || classIncharges[0].ID != classIncharge.ID {
-		t.Fatalf("list class in-charge assignments through repository: items=%+v err=%v", classIncharges, err)
+	foundOriginalIncharge, foundEndedIncharge := false, false
+	for _, assignment := range classIncharges {
+		if assignment.ID == classIncharge.ID {
+			foundOriginalIncharge = true
+		}
+		if assignment.ID == endInchargeAssignment.ID && assignment.EffectiveTo != nil {
+			foundEndedIncharge = true
+		}
+	}
+	if err != nil || len(classIncharges) != 2 || !foundOriginalIncharge || !foundEndedIncharge {
+		t.Fatalf("list class in-charge assignments including retained end-date history: items=%+v err=%v", classIncharges, err)
 	}
 	if items, err := academicRepo.ListClassInchargeAssignments(ctx, actorPrincipalID, schoolID, foreignAcademicYearID); err != nil || len(items) != 0 {
 		t.Fatalf("foreign academic year leaked into class in-charge list: items=%+v err=%v", items, err)
