@@ -245,3 +245,13 @@ The goal is to end or replace a responsibility with the fewest necessary admin a
 - The assignment-end modal now presents each linked weekly entry with a replacement/remove choice. If exactly one eligible replacement assignment exists, it is preselected for each entry to avoid repetitive admin steps. Users without timetable.manage cannot resolve linked rows.
 - Added PostgreSQL integration coverage for a mixed replacement/removal transaction and rejection of incomplete dependency resolution. Added Playwright coverage for choosing a replacement and explicitly removing a weekly entry.
 - **Validation pending:** the new implementation has not yet passed CI after these commits; local Go tests/vet, frontend typecheck/build and Playwright have not been run. Keep PR #8 Draft and do not apply migrations to the persistent `school_management` database.
+
+
+### Implementation progress — atomic permanent Class In-charge replacement (2026-12-06)
+
+- Added a dedicated Replace action for an active permanent Class In-charge assignment.
+- The admin selects the successor Teacher and Effective From date. The previous assignment ends the day before the successor starts, with no overlapping responsibility interval.
+- Backend revalidates the current assignment, same-school successor eligibility, date range and academic-year boundary inside one transaction. It updates the previous row, creates the successor row and writes both audit events atomically.
+- A database overlap conflict or audit failure rolls back both changes. Previous assignment history is retained.
+- Added PostgreSQL integration coverage for successful replacement and rollback on successor-audit failure, plus Playwright coverage for the one-request replacement flow.
+- Validation of this batch is pending; keep PR #8 Draft.
