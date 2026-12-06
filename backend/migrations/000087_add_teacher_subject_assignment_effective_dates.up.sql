@@ -29,7 +29,8 @@ BEGIN
   IF NEW.school_id IS DISTINCT FROM OLD.school_id
      OR NEW.academic_year_id IS DISTINCT FROM OLD.academic_year_id
      OR NEW.section_id IS DISTINCT FROM OLD.section_id
-     OR NEW.subject_id IS DISTINCT FROM OLD.subject_id
+     OR (TG_TABLE_NAME = 'teacher_subject_assignments'
+         AND (to_jsonb(NEW) -> 'subject_id') IS DISTINCT FROM (to_jsonb(OLD) -> 'subject_id'))
      OR NEW.teacher_principal_id IS DISTINCT FROM OLD.teacher_principal_id
      OR NEW.assigned_by_principal_id IS DISTINCT FROM OLD.assigned_by_principal_id
      OR NEW.assigned_at IS DISTINCT FROM OLD.assigned_at THEN
@@ -47,11 +48,13 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF NEW.effective_from IS DISTINCT FROM OLD.effective_from
-     AND NEW.effective_to IS NOT DISTINCT FROM OLD.effective_to
-     AND (to_jsonb(NEW) - 'effective_from' - 'effective_to')
-         = (to_jsonb(OLD) - 'effective_from' - 'effective_to') THEN
-    RETURN NEW;
+  IF TG_TABLE_NAME = 'teacher_subject_assignments' THEN
+    IF NEW.effective_from IS DISTINCT FROM OLD.effective_from
+       AND NEW.effective_to IS NOT DISTINCT FROM OLD.effective_to
+       AND (to_jsonb(NEW) - 'effective_from' - 'effective_to')
+           = (to_jsonb(OLD) - 'effective_from' - 'effective_to') THEN
+      RETURN NEW;
+    END IF;
   END IF;
 
   RAISE EXCEPTION 'active teacher assignments may only transition to revoked';
