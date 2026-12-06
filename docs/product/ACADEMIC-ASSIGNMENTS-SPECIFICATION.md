@@ -111,9 +111,12 @@ The original assignment tables currently store `assigned_at` and `revoked_at`, b
 
 ## 8. Cross-module date behavior
 
-- Subject Teacher effective dates also govern the teacher's current student-roster access and whether the teacher may be selected as a substitute on a specific cover date. Those checks must use the assignment's effective range and the school's IST date/date context, not merely `revoked_at IS NULL`.
-- Class In-charge date behavior is introduced in Batch 2; until then, its existing authorization behavior remains unchanged.
-- Weekly timetable entries do not store a calendar date. Until Batch 3, do not attach future-dated or finite-range Subject Teacher assignments to a weekly timetable. The existing V26 guard that blocks revocation while timetable entries depend on an assignment must remain in force.
+- Subject Teacher effective dates govern only the minimal four-field roster/directory visibility for the assigned section and eligibility for dated substitute coverage on the actual `cover_date`. A Subject Teacher assignment does not grant full enrollment-history access or Class In-charge attendance authority.
+- Full student enrollment history is available to School Admin and a currently effective Class In-charge for the student's section, subject to the existing school scope and permissions. A Subject Teacher alone must not gain this access.
+- Class In-charge student roster, enrollment-history and attendance authorization requires the assignment to be effective on today's Asia/Kolkata date, in addition to same-school, active Teaching and permission checks.
+- Weekly timetable entries do not store a calendar occurrence date. Until Batch 3 adds date-aware timetable integration, only an assignment effective today with no Effective To may be attached to a weekly timetable. Future-dated or finite-range assignments must not be attached.
+- Preserve the existing V26 timetable dependency/revoke guard. Batch 3 must add a dependency preview before ending/revoking/changing an assignment and require explicit resolution of future conflicts; historical timetable records must not be silently deleted.
+- Temporary Acting Class In-charge coverage remains a separate later workflow and must not mutate the permanent assignment.
 
 ## 9. Documentation and verification rules
 
