@@ -232,7 +232,9 @@ func (r *AcademicRepository) ListStudentEnrollments(ctx context.Context, actorID
 		 AND r.scope_type='school' AND r.principal_type='staff' AND r.role_key='school_admin' AND r.is_system=TRUE),
 		EXISTS (SELECT 1 FROM class_incharge_assignments cia
 		 WHERE cia.school_id=e.school_id AND cia.academic_year_id=e.academic_year_id
-		 AND cia.section_id=e.section_id AND cia.teacher_principal_id=$4 AND cia.revoked_at IS NULL),
+		 AND cia.section_id=e.section_id AND cia.teacher_principal_id=$4 AND cia.revoked_at IS NULL
+		 AND cia.effective_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+		 AND (cia.effective_to IS NULL OR cia.effective_to >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)),
 		st.status
 		FROM student_enrollments e
 		JOIN students st ON st.id=e.student_id AND st.school_id=e.school_id
