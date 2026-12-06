@@ -144,3 +144,16 @@ Update this specification, the Staff Management roadmap, migration/database docu
 - Added V88 database guards: weekly timetable entries can only reference an assignment effective today with no Effective To (weekly timetable has no occurrence date); dated substitute coverage requires the substitute's matching Subject Teacher assignment to be effective on `cover_date`.
 - V88 retains V26's timetable dependency/revoke guard and V60's substitution validation; the new guards are additive.
 - V88 and the roster query change are authored/committed but have not been run against PostgreSQL. No build, Go test, vet, typecheck, build or Playwright run has been performed in this environment. Phase 1 remains unverified until local validation and any resulting fixes.
+
+## 10. Implementation update — permanent Class In-charge effective dates (V89)
+
+The earlier audit-baseline statements in Sections 5–8 describe the state before the date-lifecycle batches. The following is the current implementation status and supersedes those earlier baseline notes where they conflict.
+
+- V89 adds required `effective_from` and optional `effective_to` to permanent Class In-charge assignments. Legacy Effective From is backfilled from `assigned_at` in Asia/Kolkata, clamped to the saved Academic Year boundaries; legacy Effective To remains NULL because no reliable historical end date exists.
+- V89 replaces the one-row-per-section active unique index with a serialized inclusive date-overlap guard. A section may have sequential non-overlapping permanent in-charge records; it cannot have two unrevoked records whose effective ranges overlap. The old V18 append-only history guard remains enabled after the one-time migration backfill.
+- The Class In-charge create API now requires Effective From and accepts optional Effective To. The repository returns both fields and maps overlap conflicts to HTTP 409. Existing internal callers retain the DB-trigger IST default during rolling compatibility.
+- The Academic Assignments form now uses the same minimum fields as Subject Teacher: Academic Year, Section, Teacher, Effective From and optional Effective To. Dates are constrained to the selected Academic Year's saved boundaries. The list displays the effective period and Scheduled / Active / Expired / Revoked status; the active count includes only assignments effective today in IST.
+- Student roster, enrollment-history and student-attendance authorization now require the Class In-charge assignment to be effective on today's Asia/Kolkata date, in addition to existing same-school, active Teacher and permission checks.
+- PostgreSQL integration coverage now checks returned date fields, adjacent non-overlapping successor ranges, inclusive overlap rejection and out-of-year rejection.
+
+**Verification state:** V89 and the related backend/frontend changes are authored on `work`. They have not yet been applied to a local PostgreSQL database or validated with the local Go/TypeScript/Playwright commands. Do not mark Batch 2 complete until those checks pass. Timetable dependency preview and Acting Class In-charge remain later phases.
