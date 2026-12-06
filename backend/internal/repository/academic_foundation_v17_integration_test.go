@@ -1019,6 +1019,32 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err := academicRepo.RevokeClassInchargeAssignment(ctx, actorPrincipalID, schoolID, classIncharge.ID); err != nil {
 		t.Fatalf("revoke class in-charge assignment through repository: %v", err)
 	}
+
+	// Effective periods are inclusive: a successor may begin the day after
+	// the previous assignment ends, while any overlapping period is rejected.
+	firstIncharge, err := academicRepo.CreateClassInchargeAssignmentWithDates(ctx, actorPrincipalID, schoolID,
+		apiYear.ID, apiSection.ID, teacherPrincipalID,
+		time.Date(2028, 4, 1, 0, 0, 0, 0, time.UTC), func() *time.Time { v := time.Date(2028, 8, 31, 0, 0, 0, 0, time.UTC); return &v }())
+	if err != nil || firstIncharge == nil || firstIncharge.EffectiveFrom.Format("2006-01-02") != "2028-04-01" ||
+		firstIncharge.EffectiveTo == nil || firstIncharge.EffectiveTo.Format("2006-01-02") != "2028-08-31" {
+		t.Fatalf("create dated class in-charge assignment: assignment=%+v err=%v", firstIncharge, err)
+	}
+	secondIncharge, err := academicRepo.CreateClassInchargeAssignmentWithDates(ctx, actorPrincipalID, schoolID,
+		apiYear.ID, apiSection.ID, teacherPrincipalID,
+		time.Date(2028, 9, 1, 0, 0, 0, 0, time.UTC), time.Date(2029, 3, 31, 0, 0, 0, 0, time.UTC))
+	if err != nil || secondIncharge == nil {
+		t.Fatalf("create non-overlapping successor class in-charge assignment: assignment=%+v err=%v", secondIncharge, err)
+	}
+	if _, err := academicRepo.CreateClassInchargeAssignmentWithDates(ctx, actorPrincipalID, schoolID,
+		apiYear.ID, apiSection.ID, teacherPrincipalID,
+		time.Date(2028, 8, 31, 0, 0, 0, 0, time.UTC), time.Date(2028, 9, 2, 0, 0, 0, 0, time.UTC)); !errors.Is(err, ErrClassInchargeAssignmentOverlap) {
+		t.Fatalf("overlapping class in-charge period error=%v; want ErrClassInchargeAssignmentOverlap", err)
+	}
+	if _, err := academicRepo.CreateClassInchargeAssignmentWithDates(ctx, actorPrincipalID, schoolID,
+		apiYear.ID, apiSection.ID, teacherPrincipalID,
+		time.Date(2027, 3, 31, 0, 0, 0, 0, time.UTC), nil); !errors.Is(err, ErrInvalidAcademicInput) {
+		t.Fatalf("out-of-year class in-charge date error=%v; want ErrInvalidAcademicInput", err)
+	}
 	var assignmentAuditEvents int
 	if err := tx.QueryRow(ctx, `
 		SELECT COUNT(*)::integer FROM audit_events
