@@ -3543,3 +3543,14 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Added repository integration assertions for end-date persistence and repeated-submission rejection.
 - **Unverified:** no PostgreSQL migration run, Go tests/vet, frontend typecheck/build, or Playwright execution has been performed in this environment. CI status is not confirmed. Do not merge or apply migrations to the persistent school_management database until validation succeeds.
 - **Still pending:** explicit timetable replacement/removal in one transaction, one-step Class In-charge successor replacement, conflict/race tests, and full validation.
+
+
+### Academic assignment lifecycle — atomic Subject Teacher timetable resolution (2026-12-06)
+
+- Extended Subject Teacher End Assignment to accept explicit per-entry replacement or removal decisions.
+- The server rechecks assignment/timetable permissions, locks the assignment and current linked weekly rows, rejects incomplete or stale resolutions, validates same-scope open-ended replacement assignments and relies on database slot constraints for collision detection.
+- Explicit timetable replacements/removals, per-entry audit events, assignment Effective To and assignment audit event are one transaction.
+- UI presents the linked weekly entries only after End Assignment is selected; a sole eligible replacement is preselected to minimize admin work. Explicit removal remains an individual choice.
+- Added integration and Playwright coverage for mixed replacement/removal and stale/incomplete resolution.
+- Backend CI for the previous end-date batch passed (migrations, Go tests including PostgreSQL integration, and go vet). **CI for this new resolution batch is pending.** Local validation has not been run. PR #8 remains Draft; do not merge or run migrations against persistent `school_management`.
+- Next: inspect/fix new CI results, validate the frontend/browser flow, then implement atomic permanent Class In-charge successor replacement.
