@@ -268,7 +268,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     try {
       const result = await previewTeacherSubjectAssignmentDependencies(item.id);
       const nextDate=item.effective_to?.slice(0,10) ?? defaultAssignmentEndDate(item);
-      const candidates=assignments.filter(candidate=>candidate.id!==item.id && candidate.academic_year_id===item.academic_year_id && candidate.section_id===item.section_id && candidate.subject_id===item.subject_id && !candidate.revoked_at && candidate.effective_from.slice(0,10)<=todayIST && !candidate.effective_to && teachers.some(teacher=>teacher.principal_id===candidate.teacher_principal_id));
+      const candidates=assignments.filter(candidate=>candidate.id!==item.id && candidate.teacher_principal_id!==item.teacher_principal_id && candidate.academic_year_id===item.academic_year_id && candidate.section_id===item.section_id && candidate.subject_id===item.subject_id && !candidate.revoked_at && candidate.effective_from.slice(0,10)<=todayIST && !candidate.effective_to && teachers.some(teacher=>teacher.principal_id===candidate.teacher_principal_id));
       const defaultChoice=candidates.length===1?String(candidates[0].id):"";
       setEndResolutions(Object.fromEntries(result.preview.dependencies.map(entry=>[String(entry.id),defaultChoice])));
       setEndPreview(result.preview);
@@ -382,7 +382,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
               <p>This assignment is used by {endPreview.dependencies.length} weekly timetable {endPreview.dependencies.length===1?"entry":"entries"}. Choose a replacement assignment or explicitly remove each entry.</p>
               {!canManageTimetable && <p className="academic-feedback error" role="alert">Timetable management permission is required to resolve these entries.</p>}
               {endPreview.dependencies.map(entry=>{
-                const candidates=assignments.filter(candidate=>candidate.id!==endTarget.item.id && candidate.academic_year_id===endTarget.item.academic_year_id && candidate.section_id===entry.section_id && candidate.subject_id===entry.subject_id && !candidate.revoked_at && candidate.effective_from.slice(0,10)<=todayIST && !candidate.effective_to && teachers.some(teacher=>teacher.principal_id===candidate.teacher_principal_id));
+                const candidates=assignments.filter(candidate=>candidate.id!==endTarget.item.id && candidate.teacher_principal_id!==endTarget.item.teacher_principal_id && candidate.academic_year_id===endTarget.item.academic_year_id && candidate.section_id===entry.section_id && candidate.subject_id===entry.subject_id && !candidate.revoked_at && candidate.effective_from.slice(0,10)<=todayIST && !candidate.effective_to && teachers.some(teacher=>teacher.principal_id===candidate.teacher_principal_id));
                 return <label key={entry.id}>
                   <FieldLabel label={"Day "+entry.day_of_week+" · "+entry.period_name+" · "+entry.section_name} status="none"/>
                   <Select ariaLabel={"Resolve timetable entry "+entry.id} value={endResolutions[String(entry.id)]??""} onChange={value=>{setEndResolutions(current=>({...current,[String(entry.id)]:value}));setEndError("");}} options={[{value:"",label:"Choose resolution"},...candidates.map(candidate=>({value:String(candidate.id),label:"Replace with "+candidate.teacher_username})),{value:"remove",label:"Remove this weekly timetable entry"}]} />
