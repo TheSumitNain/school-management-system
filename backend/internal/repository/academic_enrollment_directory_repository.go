@@ -5,8 +5,9 @@ import (
 	"fmt"
 )
 
-// enrollmentDirectoryVisibleCTE mirrors the school-admin and teacher roster
-// visibility predicate used by complete per-student enrollment history.
+// enrollmentDirectoryVisibleCTE builds the bounded roster view: School Admin
+// and current Class In-charge receive full rows; Subject Teachers receive only
+// their assigned-section rows, which StudentEnrollment.MarshalJSON minimizes.
 const enrollmentDirectoryVisibleCTE = `WITH visible_enrollments AS (
 	SELECT e.id,e.school_id,e.student_id,e.academic_year_id,e.class_id,e.section_id,e.roll_number,
 		e.class_name_snapshot,e.section_name_snapshot,e.admission_number,e.admission_date,e.status,e.enrolled_at,e.ended_at,e.created_at,e.updated_at,st.full_name,
