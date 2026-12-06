@@ -161,3 +161,39 @@ The earlier audit-baseline statements in Sections 5–8 describe the state befor
 - PostgreSQL integration coverage now checks returned date fields, adjacent non-overlapping successor ranges, inclusive overlap rejection and out-of-year rejection.
 
 **Verification state:** V89 and the related backend/frontend changes are authored on `work`. They have not yet been applied to a local PostgreSQL database or validated with the local Go/TypeScript/Playwright commands. Do not mark Batch 2 complete until those checks pass. Timetable dependency preview and Acting Class In-charge remain later phases.
+
+## 11. Assignment end / replacement workflow — approved implementation direction
+
+The goal is to end or replace a responsibility with the fewest necessary admin actions, without losing history or silently changing the timetable.
+
+### Shared behavior
+
+- Prefer an explicit **End assignment** action over immediate destructive-looking revoke. The admin supplies the effective end date; the record remains in history and its inclusive Effective To is set. Revoked At remains a separate administrative audit timestamp for exceptional immediate revocation, not a substitute for the effective end date.
+- Do not ask for a free-text reason, notes, or a second confirmation when the first confirmation already summarizes the exact change. Show one concise impact review and one final confirmation only when the operation changes linked records.
+- A dependency preview must be read-only and scoped to the selected assignment. Do not fetch unrelated timetable data or make repeated per-period API calls; return all affected weekly entries in one request.
+- If there are no dependencies, ending the assignment requires only the end date and one save/confirmation. Do not show a redundant preview screen.
+- Preserve all assignment and audit history. Never silently delete timetable entries.
+
+### Subject Teacher assignment
+
+- Before ending/replacing an assignment that is linked to weekly timetable entries, show the affected entries together (day, period, section, subject, current teacher).
+- Offer one bulk replacement teacher when a single eligible teacher can take all affected entries. The candidate must have an effective Subject Teacher assignment for the same academic year, section and subject, and the timetable must remain conflict-free. Validate the complete proposed change atomically on the server; do not rely on a frontend-only preview.
+- If a single replacement is not valid for every affected entry, show only the entries that need a different resolution. Admin may select eligible replacements per unresolved entry or explicitly remove selected weekly entries. Removal is always explicit and audited.
+- Do not mutate timetable entries during preview. On confirmation, resolve all selected timetable changes and set the old assignment's Effective To in one database transaction. If any conflict or concurrent change occurs, roll back the entire operation and return a useful conflict response; never partially apply it.
+- Until timetable occurrences have calendar dates, describe these dependencies as weekly timetable entries. Do not claim to distinguish historical from future lessons.
+
+### Permanent Class In-charge
+
+- Changing the Class In-charge does not require timetable edits. The admin chooses the new eligible teacher and effective start date in the replacement flow.
+- End the existing in-charge on the preceding day and create the successor assignment from the selected start date, preserving both records. Validate the section's inclusive date ranges atomically and prevent any gap/overlap only where the admin's chosen effective dates imply one; do not silently alter dates.
+- Use one combined replacement confirmation rather than a separate revoke confirmation followed by a second create confirmation.
+- If the admin only wants to end the role without a successor, collect the Effective To date and save once.
+
+### API and data safety
+
+- Preview endpoints must be read-only, school-scoped, permission-gated and return compact dependency data in one response. They must not create audit events for a read-only preview.
+- The final mutation endpoint must re-check assignment ownership, permissions, current assignment state, date bounds, timetable dependencies, replacement eligibility and timetable conflicts inside the same transaction that applies the change.
+- Use idempotent conflict behavior for repeated submissions; a stale preview must not authorize a changed timetable state.
+- The UI should load the preview only after the admin chooses End/Replace, not during initial page load. Do not add background polling or extra list fetches.
+
+**Status:** Product direction approved for implementation. This section defines the intended workflow; it does not claim the end/replacement APIs or UI are implemented. Automated tests and migration review are required before marking the lifecycle complete.
