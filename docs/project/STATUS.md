@@ -3523,3 +3523,12 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Added V88 database guards: weekly timetable entries can only reference an assignment effective today with no Effective To (weekly timetable has no occurrence date); dated substitute coverage requires the substitute's matching Subject Teacher assignment to be effective on `cover_date`.
 - V88 retains V26's timetable dependency/revoke guard and V60's substitution validation; the new guards are additive.
 - V88 and the roster query change are authored/committed but have not been run against PostgreSQL. No build, Go test, vet, typecheck, build or Playwright run has been performed in this environment. Phase 1 remains unverified until local validation and any resulting fixes.
+
+## Academic Assignments — current implementation status (V89)
+
+- V87/V88 Subject Teacher effective-date changes and V89 permanent Class In-charge effective-date changes are authored on `work`.
+- Class In-charge now has inclusive Effective From / optional Effective To, year-boundary validation, serialized same-section overlap protection and sequential successor history.
+- Legacy Class In-charge dates are backfilled from the IST date of `assigned_at`, clamped to the Academic Year; Effective To remains unknown/NULL.
+- Current-IST effective-date checks now protect Class In-charge student roster, enrollment-history and attendance access.
+- Added repository integration assertions and updated the assignment form/API contract.
+- **Pending local verification:** V89 migration application, complete backend test suite, `go vet`, frontend `npm run typecheck`, `npm run build`, and focused Academic Assignments Playwright tests. No claim of local DB migration success or full browser acceptance is made.
