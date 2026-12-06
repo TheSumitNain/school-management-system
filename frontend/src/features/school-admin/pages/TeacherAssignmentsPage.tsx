@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { notifyToast } from "../../../shared/notifications";
-import { Plus, RefreshCw, UserRoundX } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { api, ApiError } from "../../../lib/api";
 import {
   createClassInchargeAssignment, createTeacherSubjectAssignment,
