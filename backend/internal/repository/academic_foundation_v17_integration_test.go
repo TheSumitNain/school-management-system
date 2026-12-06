@@ -1015,8 +1015,12 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 
 	// A different section's permanent in-charge can be ended without revoking
 	// or rewriting the existing section assignment.
+	endSection, err := academicRepo.SaveSection(ctx, actorPrincipalID, schoolID, 0, apiYear.ID, apiClass.ID, "C", 3, true)
+	if err != nil || endSection == nil {
+		t.Fatalf("create separate section for class in-charge end-date test: section=%+v err=%v", endSection, err)
+	}
 	endInchargeAssignment, err := academicRepo.CreateClassInchargeAssignment(ctx, actorPrincipalID, schoolID,
-		year2, section2, teacherPrincipalID)
+		apiYear.ID, endSection.ID, teacherPrincipalID)
 	if err != nil || endInchargeAssignment == nil {
 		t.Fatalf("create class in-charge assignment for end-date test: assignment=%+v err=%v", endInchargeAssignment, err)
 	}
