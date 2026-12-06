@@ -233,3 +233,14 @@ The goal is to end or replace a responsibility with the fewest necessary admin a
 - Added UI End Assignment actions with a date bounded by Effective From and the selected Academic Year's end. Subject Teacher end opens the dependency preview on demand and blocks submission when weekly entries remain linked. Existing immediate Revoke remains a separate exceptional action.
 - Added Playwright coverage for the Subject Teacher and Class In-charge end-date UI flows.
 - NOT complete / not yet verified: migration execution, backend integration tests for end-date transactions and trigger behavior, bulk/individual timetable dependency resolution, atomic Class In-charge successor replacement, and full CI/browser validation. Do not merge or run migrations against the persistent school_management database yet.
+
+
+### Implementation progress — atomic Subject Teacher timetable resolution (2026-12-06)
+
+- Extended the existing Subject Teacher End Assignment endpoint to accept one explicit resolution per linked weekly timetable entry: replace with another valid assignment for the same Academic Year, section and subject, or explicitly remove that selected weekly entry.
+- The repository requires both assignment-management and timetable-management permissions only when linked timetable rows need changes. It locks the selected assignment and live dependency rows, compares the submitted resolution IDs with the complete current dependency set, and revalidates each replacement teacher and assignment inside the transaction.
+- Replacement assignments must belong to the same school/year/section/subject, be assigned to a different currently active Teaching teacher, be effective on today's Asia/Kolkata date, and have no Effective To. This follows the existing rule that weekly recurring timetable rows cannot reference future-dated or finite assignments because they have no occurrence dates.
+- Timetable replacements and explicit removals each write audit events. Assignment Effective To and its audit event are committed in the same transaction. A stale/partial resolution or timetable slot conflict rolls back the whole operation.
+- The assignment-end modal now presents each linked weekly entry with a replacement/remove choice. If exactly one eligible replacement assignment exists, it is preselected for each entry to avoid repetitive admin steps. Users without timetable.manage cannot resolve linked rows.
+- Added PostgreSQL integration coverage for a mixed replacement/removal transaction and rejection of incomplete dependency resolution. Added Playwright coverage for choosing a replacement and explicitly removing a weekly entry.
+- **Validation pending:** the new implementation has not yet passed CI after these commits; local Go tests/vet, frontend typecheck/build and Playwright have not been run. Keep PR #8 Draft and do not apply migrations to the persistent `school_management` database.
