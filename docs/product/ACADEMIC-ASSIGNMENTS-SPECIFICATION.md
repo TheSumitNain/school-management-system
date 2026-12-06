@@ -343,3 +343,13 @@ The UI intentionally renders End Assignment only for assignments whose Effective
 - Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
 
 **Release state:** Keep PR #8 Draft and unmerged. Do not mark Academic Assignments fully complete until the remaining manual acceptance and qualification-advisory decision/implementation are closed.
+
+### Qualification mismatch advisory — implementation update
+
+- Added a small, school-scoped `GET /school/teacher-assignments/qualification-review` endpoint, protected by `teacher_assignments.manage`. It validates that the selected principal is still an active Teaching Teacher in the same school.
+- The endpoint reads specialization values only for the selected teacher and compares them with the selected subject name after trimming, case-insensitive comparison and collapsing whitespace. It does not load qualifications for every teacher, reuse the broader `users.read` qualification endpoint, or expose institution/score/verification details.
+- When specialization data exists but none exactly matches the selected subject, the Subject Teacher form displays: “No exact specialization match was found … Please review the qualification records.” This is a review prompt, not a judgement that the teacher is unqualified.
+- Missing specialization data produces no warning. A failed advisory lookup does not block assignment creation. The warning itself never blocks assignment creation.
+- Synonyms, abbreviations, subject equivalence, degree-level eligibility and regulatory requirements are deliberately not inferred from free text. A future structured mapping would need explicit product rules.
+- Added Playwright coverage for a mismatch warning, its disappearance for an exact match, and the fact that assignment creation remains available.
+- **Validation pending:** local backend tests/vet, frontend typecheck/build and focused Playwright need to be run against the latest feature-branch head. The endpoint's PostgreSQL query and permission/school scoping still require integration verification.
