@@ -3583,3 +3583,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Frontend CI [47619722299](https://github.com/TheSumitNain/school-management-system/actions/runs/47619722299): TypeScript/Vite build PASS; Playwright 197 passed, 11 failed, 1 flaky. All Academic Assignment-specific and legacy assignment workflow tests passed. Remaining failures belong to other Staff/Leave/Attendance/Settings/report/responsive scenarios; do not treat the full suite as green.
 - PR #8 remains Draft. The feature branch is available for authenticated manual testing, but local Windows checks and manual role/date/timetable acceptance remain outstanding.
 - Next batch: review the complete feature diff and permission/date edge cases, run the user's focused local validation, fix only evidenced Academic Assignment regressions, then update acceptance status. Do not merge until local and manual gates are satisfied. Acting/temporary Class In-charge remains deferred Phase 4; persistent `school_management` must not receive these migrations during validation.
+
+
+## 2026-12-06 — Academic Assignments local validation and empty-preview fix
+
+- User-run Windows validation on the latest feature branch passed: full Go tests with PostgreSQL integration against `school_management_test`, `go vet ./...`, frontend `npm run typecheck` (including design-token check), `npm run build`, and focused `npx playwright test e2e/teacher-assignments.spec.ts` (**6 passed**).
+- The application database `school_management` had its migrations applied successfully earlier; do not rerun or rewrite already-applied migrations.
+- Fixed the Subject Teacher End Assignment dialog to visibly render the successful empty dependency-preview state: “No linked weekly timetable entries. Assignment history will be retained.” Added a Playwright regression assertion. The user confirmed the message in the actual Rahul / Class 12 · Science / Chemistry dialog and cancelled without mutating the assignment.
+- Qualification advisory was manually verified: exact mismatch warning appears for Mathematics specialization against Chemistry; missing specialization produces no warning and assignment remains allowed.
+- Remaining manual acceptance: inspect an assignment with linked weekly timetable entries, confirm dependency details and explicit replacement/removal choices, and cancel without changing live timetable data. Final authenticated read-only/no-manage access-scope checks remain release gates.
+- PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
