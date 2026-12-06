@@ -336,3 +336,34 @@ test("replaces permanent class in-charge in one request and retains previous his
   await expect(page.getByRole("cell",{name:new RegExp("2026-04-01 – "+previousEnd.toISOString().slice(0,10))})).toBeVisible();
   await expect(page.getByRole("cell",{name:new RegExp(effectiveStart+" – Ongoing")})).toBeVisible();
 });
+
+
+test("scheduled class in-charge exposes cancellation wording and retains future lifecycle actions", async ({ page }) => {
+  const scheduled = { id: 71, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", teacher_principal_id: 32, teacher_username: "teacher.two", effective_from: "2026-12-07", effective_to: null, revoked_at: null };
+  await page.route("**/api/**", async route => {
+    const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\/api/,""); const method=request.method();
+    if(path==="/auth/refresh"){await route.fulfill({status:401,json:{message:"No active session"}});return;}
+    if(path==="/auth/login"&&method==="POST"){await route.fulfill({json:{access_token:"e2e-scheduled-token",token_type:"Bearer",principal:{principal_id:124,principal_type:"staff",status:"active",school_id:10}}});return;}
+    if(path==="/auth/me"){await route.fulfill({json:{principal_id:124,principal_type:"staff",school_id:10,username:"e2e-scheduled",permissions:["academic_years.read","classes.read","class_incharge_assignments.read","class_incharge_assignments.manage"]}});return;}
+    if(path==="/school/academic-years"){await route.fulfill({json:{academic_years:[{id:7,name:"2026–2027",starts_on:"2026-04-01",ends_on:"2027-03-31",status:"active",is_current:true}]}});return;}
+    if(path==="/school/classes"){await route.fulfill({json:{classes:[{id:8,name:"Class 4",is_active:true}]}});return;}
+    if(path==="/school/sections"){await route.fulfill({json:{sections:[{id:19,academic_year_id:7,class_id:8,name:"A",is_active:true}]}});return;}
+    if(path==="/school/eligible-teachers"){await route.fulfill({json:{teachers:[{principal_id:31,username:"teacher.one"},{principal_id:32,username:"teacher.two"}]}});return;}
+    if(path==="/school/class-incharge-assignments"&&method==="GET"){await route.fulfill({json:{assignments:[scheduled]}});return;}
+    await route.fulfill({status:404,json:{message:`Unmocked E2E API request: ${method} ${path}`}});
+  });
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-scheduled"); await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button",{name:/Continue/}).click(); await page.getByRole("button",{name:"Academics"}).click();
+  await page.getByRole("tab",{name:"Teacher assignments"}).click();
+  await expect(page.getByRole("cell",{name:"Scheduled",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Replace"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"End assignment"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Cancel scheduled assignment"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Revoke",exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Cancel scheduled assignment"}).click();
+  const dialog=page.getByRole("dialog",{name:"Cancel scheduled class in-charge?"});
+  await expect(dialog.getByText(/will never become effective/)).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Cancel scheduled assignment"})).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Revoke assignment"})).toHaveCount(0);
+});
