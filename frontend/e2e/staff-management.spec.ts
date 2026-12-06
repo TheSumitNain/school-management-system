@@ -3429,8 +3429,8 @@ test("staff profile shows only the selected employee's academic assignments and 
     const url = new URL(route.request().url());
     expect(url.searchParams.get("teacher_principal_id")).toBe("411");
     await route.fulfill({ json: { assignments: [
-      { id: 1, academic_year_id: 3, class_name: "Class 8", section_name: "A", subject_name: "English", assigned_at: "2026-04-01T00:00:00.000Z", teacher_principal_id: 411, revoked_at: null },
-      { id: 2, academic_year_id: 2, class_name: "Class 7", section_name: "B", subject_name: "English", assigned_at: "2025-04-01T00:00:00.000Z", teacher_principal_id: 411, revoked_at: "2026-03-31T00:00:00.000Z" },
+      { id: 1, academic_year_id: 3, class_name: "Class 8", section_name: "A", subject_name: "English", assigned_at: "2026-04-01T00:00:00.000Z", teacher_principal_id: 411, effective_from: "2026-04-01", effective_to: null, revoked_at: null },
+      { id: 2, academic_year_id: 2, class_name: "Class 7", section_name: "B", subject_name: "English", assigned_at: "2025-04-01T00:00:00.000Z", teacher_principal_id: 411, effective_from: "2025-04-01", effective_to: "2026-03-30", revoked_at: "2026-03-31T00:00:00.000Z" },
     ] } });
   });
   await page.route("**/api/school/class-incharge-assignments?*", async route => {
@@ -6024,7 +6024,7 @@ test("staff assignment report only aggregates data allowed by each assignment pe
     return route.fulfill({ json: { assignments: [{
       id: 21, academic_year_id: 3, section_id: 80, section_name: "Class 8 A",
       subject_id: 9, subject_name: "Science", teacher_principal_id: 801,
-      teacher_username: "teacher.subject-only", revoked_at: null,
+      teacher_username: "teacher.subject-only", effective_from: "2026-04-01", effective_to: null, revoked_at: null,
     }] } });
   });
   await page.route("**/api/school/class-incharge-assignments**", route =>
@@ -6063,7 +6063,7 @@ test("staff assignment report excludes class-incharge data without its permissio
     route.fulfill({ json: { assignments: [{
       id: 41, academic_year_id: 3, section_id: 90, section_name: "Class 9 A",
       subject_id: 11, subject_name: "Mathematics", teacher_principal_id: 901,
-      teacher_username: "teacher.subject-only", revoked_at: null,
+      teacher_username: "teacher.subject-only", effective_from: "2026-04-01", effective_to: null, revoked_at: null,
     }] } }),
   );
   await page.route("**/api/school/class-incharge-assignments**", route => {
