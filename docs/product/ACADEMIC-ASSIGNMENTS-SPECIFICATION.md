@@ -363,3 +363,13 @@ The UI intentionally renders End Assignment only for assignments whose Effective
 - Still pending: manually inspect a Subject Teacher assignment with one or more linked weekly timetable entries and verify the preview plus explicit resolution controls; do not mutate the real timetable during inspection.
 - The qualification mismatch advisory is implemented and manually checked: a recorded Mathematics specialization displayed the advisory for Chemistry, while missing specialization data did not display a warning and did not block assignment creation.
 - PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
+
+
+## 15. Latest local verification — 2026-12-06
+
+- After the read-only lifecycle-visibility regression test was made deterministic in commit `a88bfe7bcffab6f91fa328d999aa2895653bf66c`, the user pulled the latest feature branch and reran the complete focused `e2e/teacher-assignments.spec.ts` suite: **8 passed (30.0s)**.
+- The user also ran the full backend `go test ./...` with `RUN_POSTGRES_INTEGRATION_TESTS=1` against `school_management_test`, followed by `go vet ./...`: both passed. The output included the repository and service integration packages.
+- Earlier local frontend checks for the dependency empty-state change passed `npm run typecheck`, `npm run build`, and the focused assignment E2E suite; the latest focused suite includes the read-only permission regression.
+- GitHub Actions for commit `a88bfe7` were still in progress at the time this note was prepared. The preceding full Frontend CI run had **200 passed, 11 failed, 1 flaky** across the wider application; its Academic Assignment read-only test failure was a duplicate navigation locator and has been fixed in `a88bfe7`. Other failures were in unrelated Staff, Leave, Attendance, Reports and responsive scenarios. Do not describe the full frontend suite as green.
+- **Remaining manual acceptance:** inspect a Subject Teacher assignment with one or more linked weekly timetable entries and verify the dependency preview and explicit resolution controls, then cancel without mutating real timetable data. Existing automated tests cover dependency replacement/removal, transaction rollback and permission denial. Do not seed dummy timetable entries in the persistent `school_management` database.
+- PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred. Do not declare the feature 100% complete until the linked-entry manual review and final CI status are recorded.
