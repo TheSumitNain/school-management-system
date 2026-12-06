@@ -36,6 +36,8 @@ type ClassInchargeAssignment struct {
 	AssignedByPrincipalID int64 `json:"assigned_by_principal_id"`
 	AssignedAt time.Time `json:"assigned_at"`
 	RevokedAt *time.Time `json:"revoked_at,omitempty"`
+	EffectiveFrom time.Time `json:"effective_from"`
+	EffectiveTo *time.Time `json:"effective_to,omitempty"`
 }
 
 func (r *AcademicRepository) ListTeacherSubjectAssignments(ctx context.Context, actorID, schoolID, yearID, sectionID int64) ([]TeacherSubjectAssignment,error) {
@@ -122,7 +124,7 @@ func (r *AcademicRepository) ListClassInchargeAssignments(ctx context.Context,ac
 	if r==nil||r.db==nil{return nil,ErrAcademicAccessDenied}
 	if err:=authorizeAcademic(ctx,r.db,actorID,schoolID,"class_incharge_assignments.read");err!=nil{return nil,err}
 	rows,err:=r.db.Query(ctx,`SELECT a.id,a.school_id,a.academic_year_id,a.section_id,s.name,c.name,
-		a.teacher_principal_id,u.username,a.assigned_by_principal_id,a.assigned_at,a.revoked_at
+		a.teacher_principal_id,u.username,a.assigned_by_principal_id,a.assigned_at,a.revoked_at,a.effective_from,a.effective_to
 		FROM class_incharge_assignments a
 		JOIN sections s ON s.id=a.section_id AND s.school_id=a.school_id
 		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
@@ -131,7 +133,7 @@ func (r *AcademicRepository) ListClassInchargeAssignments(ctx context.Context,ac
 		ORDER BY a.academic_year_id,s.class_id,s.display_order,a.section_id,a.id`,schoolID,yearID)
 	if err!=nil{return nil,fmt.Errorf("list class in-charge assignments: %w",err)}
 	defer rows.Close();items:=make([]ClassInchargeAssignment,0)
-	for rows.Next(){var v ClassInchargeAssignment;if err:=rows.Scan(&v.ID,&v.SchoolID,&v.AcademicYearID,&v.SectionID,&v.SectionName,&v.ClassName,&v.TeacherPrincipalID,&v.TeacherUsername,&v.AssignedByPrincipalID,&v.AssignedAt,&v.RevokedAt);err!=nil{return nil,fmt.Errorf("scan class in-charge assignment: %w",err)};items=append(items,v)}
+	for rows.Next(){var v ClassInchargeAssignment;if err:=rows.Scan(&v.ID,&v.SchoolID,&v.AcademicYearID,&v.SectionID,&v.SectionName,&v.ClassName,&v.TeacherPrincipalID,&v.TeacherUsername,&v.AssignedByPrincipalID,&v.AssignedAt,&v.RevokedAt,&v.EffectiveFrom,&v.EffectiveTo);err!=nil{return nil,fmt.Errorf("scan class in-charge assignment: %w",err)};items=append(items,v)}
 	if err:=rows.Err();err!=nil{return nil,fmt.Errorf("iterate class in-charge assignments: %w",err)}
 	return items,nil
 }
@@ -152,14 +154,46 @@ func (r *AcademicRepository) CreateClassInchargeAssignment(ctx context.Context,a
 		actorID,schoolID,fmt.Sprint(id),yearID,sectionID,teacherID);err!=nil{return nil,fmt.Errorf("audit class in-charge assignment: %w",err)}
 	var item ClassInchargeAssignment
 	err=tx.QueryRow(ctx,`SELECT a.id,a.school_id,a.academic_year_id,a.section_id,s.name,c.name,
-		a.teacher_principal_id,u.username,a.assigned_by_principal_id,a.assigned_at,a.revoked_at
+		a.teacher_principal_id,u.username,a.assigned_by_principal_id,a.assigned_at,a.revoked_at,a.effective_from,a.effective_to
 		FROM class_incharge_assignments a
 		JOIN sections s ON s.id=a.section_id AND s.school_id=a.school_id
 		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
 		JOIN users u ON u.principal_id=a.teacher_principal_id AND u.school_id=a.school_id
 		WHERE a.id=$1 AND a.school_id=$2`,id,schoolID).Scan(
 		&item.ID,&item.SchoolID,&item.AcademicYearID,&item.SectionID,&item.SectionName,&item.ClassName,
-		&item.TeacherPrincipalID,&item.TeacherUsername,&item.AssignedByPrincipalID,&item.AssignedAt,&item.RevokedAt)
+		&item.TeacherPrincipalID,&item.TeacherUsername,&item.AssignedByPrincipalID,&item.AssignedAt,&item.RevokedAt,&item.EffectiveFrom,&item.EffectiveTo)
+	if err!=nil{return nil,fmt.Errorf("load created class in-charge assignment: %w",err)}
+	if err=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit class in-charge assignment: %w",err)}
+	return &item,nil
+}
+
+// CreateClassInchargeAssignmentWithDates creates a permanent in-charge assignment
+// with an inclusive effective date range. The database trigger is authoritative
+// for academic-year boundaries and overlapping section responsibility.
+func (r *AcademicRepository) CreateClassInchargeAssignmentWithDates(ctx context.Context,actorID,schoolID,yearID,sectionID,teacherID int64,effectiveFrom time.Time,effectiveTo *time.Time)(*ClassInchargeAssignment,error){
+	if r==nil||r.db==nil{return nil,ErrAcademicAccessDenied}
+	if yearID<=0||sectionID<=0||teacherID<=0||effectiveFrom.IsZero()||(effectiveTo!=nil&&effectiveTo.Before(effectiveFrom)){return nil,ErrInvalidAcademicInput}
+	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin class in-charge assignment: %w",err)}
+	defer func(){_ = tx.Rollback(ctx)}()
+	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"class_incharge_assignments.manage");err!=nil{return nil,err}
+	var id int64
+	err=tx.QueryRow(ctx,`INSERT INTO class_incharge_assignments(school_id,academic_year_id,section_id,teacher_principal_id,assigned_by_principal_id,effective_from,effective_to)
+		VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,schoolID,yearID,sectionID,teacherID,actorID,effectiveFrom,effectiveTo).Scan(&id)
+	if err!=nil{return nil,academicWriteError(err)}
+	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+		VALUES($1,$2,'school.class_incharge_assignment.created','class_incharge_assignment',$3,'success',
+		jsonb_build_object('academic_year_id',$4::bigint,'section_id',$5::bigint,'teacher_principal_id',$6::bigint,'effective_from',$7::date,'effective_to',$8::date))`,
+		actorID,schoolID,fmt.Sprint(id),yearID,sectionID,teacherID,effectiveFrom,effectiveTo);err!=nil{return nil,fmt.Errorf("audit class in-charge assignment: %w",err)}
+	var item ClassInchargeAssignment
+	err=tx.QueryRow(ctx,`SELECT a.id,a.school_id,a.academic_year_id,a.section_id,s.name,c.name,
+		a.teacher_principal_id,u.username,a.assigned_by_principal_id,a.assigned_at,a.revoked_at,a.effective_from,a.effective_to
+		FROM class_incharge_assignments a
+		JOIN sections s ON s.id=a.section_id AND s.school_id=a.school_id
+		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
+		JOIN users u ON u.principal_id=a.teacher_principal_id AND u.school_id=a.school_id
+		WHERE a.id=$1 AND a.school_id=$2`,id,schoolID).Scan(
+		&item.ID,&item.SchoolID,&item.AcademicYearID,&item.SectionID,&item.SectionName,&item.ClassName,
+		&item.TeacherPrincipalID,&item.TeacherUsername,&item.AssignedByPrincipalID,&item.AssignedAt,&item.RevokedAt,&item.EffectiveFrom,&item.EffectiveTo)
 	if err!=nil{return nil,fmt.Errorf("load created class in-charge assignment: %w",err)}
 	if err=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit class in-charge assignment: %w",err)}
 	return &item,nil
