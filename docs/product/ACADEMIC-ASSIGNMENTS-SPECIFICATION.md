@@ -222,3 +222,14 @@ The goal is to end or replace a responsibility with the fewest necessary admin a
 - Class In-charge end-date updates continue through the existing V89 date/overlap trigger.
 - A Subject Teacher assignment with any linked weekly timetable entry cannot receive an Effective To date or be revoked. Weekly timetable rows have no occurrence date, so ending such an assignment safely requires the separate explicit timetable-resolution workflow first. No timetable entry is deleted or reassigned by this migration.
 - Migration is authored on `feature/academic-assignment-lifecycle` only. It has NOT been run against PostgreSQL. Repository/API/UI end-date workflow, transactional replacement, and integration tests are still outstanding; this batch is not complete until those are implemented and validated.
+
+
+### Implementation progress — End Assignment vertical slice (2026-12-06)
+
+- Reused the existing V90 migration 000090_allow_assignment_effective_end (there must be only one migration per version). It allows one-time Effective To updates while preserving immutable identity, one-way revocation and Academic Year/overlap validation.
+- Extended that same V90 migration with a database guard: Subject Teacher assignments linked to weekly timetable entries cannot be ended or revoked until those dependencies are explicitly resolved. The down migration removes this guard while retaining already-recorded Effective To values.
+- Added transactional repository operations for ending Subject Teacher and permanent Class In-charge assignments. Each operation rechecks manage permission, updates only an active open-ended row, writes an audit event, and commits the date change and audit together.
+- Added POST /school/teacher-assignments/:assignmentID/end and POST /school/class-incharge-assignments/:assignmentID/end, both accepting an effective_to YYYY-MM-DD date.
+- Added UI End Assignment actions with a date bounded by Effective From and the selected Academic Year's end. Subject Teacher end opens the dependency preview on demand and blocks submission when weekly entries remain linked. Existing immediate Revoke remains a separate exceptional action.
+- Added Playwright coverage for the Subject Teacher and Class In-charge end-date UI flows.
+- NOT complete / not yet verified: migration execution, backend integration tests for end-date transactions and trigger behavior, bulk/individual timetable dependency resolution, atomic Class In-charge successor replacement, and full CI/browser validation. Do not merge or run migrations against the persistent school_management database yet.
