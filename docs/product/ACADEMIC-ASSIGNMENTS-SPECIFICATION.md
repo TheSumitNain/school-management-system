@@ -296,3 +296,50 @@ Latest CI for commit `6e4b9a0549737d7e6469c48fd8379fe9740c387d`:
 - A currently effective assignment exposes Replace, End assignment and exceptional Revoke actions.
 - An expired/ended or already revoked historical assignment is read-only; it must not expose lifecycle mutation actions.
 - The End Assignment date picker must enforce Effective From as its minimum and the Academic Year end as its maximum. The server remains authoritative for these boundaries.
+
+## 13. Latest implementation and acceptance update — 2026-12-06
+
+This section supersedes earlier "pending implementation" and verification statements where they conflict with the later implementation commits and validation evidence. Earlier entries remain as chronological history.
+
+### Latest branch state
+
+- Feature branch: `feature/academic-assignment-lifecycle`.
+- Latest reviewed commit: `564c254c9519b1913bdc1f863241d8ff87d1c8d2`.
+- PR #8 remains Draft and unmerged.
+- V90 remains unchanged after it was applied to an existing database; V91 is an additive fix for the assignment history guard. Do not rewrite already-applied migrations.
+
+### Local automated validation on the latest reviewed commit
+
+The user ran the following on Windows after pulling commit `564c254c`:
+
+- Full backend `go test -count=1 ./...` with PostgreSQL integration tests: PASS.
+- `go vet ./...`: PASS.
+- Frontend `npm run typecheck`, including the design-token check: PASS.
+- Frontend `npm run build`: PASS.
+- Focused `npx playwright test e2e/teacher-assignments.spec.ts`: **6 passed**.
+
+The automated browser tests cover Subject Teacher create/error/revoke history, stale-row clearing after failed refresh, Class In-charge create/error/revoke history, both end-date flows, atomic permanent Class In-charge replacement/history, and scheduled Class In-charge cancellation wording/actions.
+
+### Local database and authenticated manual acceptance
+
+- The user applied migrations successfully to the local application database `school_management`; the migration command reported: `Database migrations completed successfully`. Automated Go integration tests were run against `school_management_test`.
+- Subject Teacher creation, end-date persistence, refresh persistence and empty dependency preview were manually checked.
+- Class In-charge creation, atomic replacement and retained history were manually checked. The old assignment remains Active through its inclusive Effective To date; the successor is Scheduled from the following date.
+- Scheduled Class In-charge End Assignment date bounds were checked: minimum is its Effective From date and maximum is the Academic Year end.
+- Overlapping Class In-charge and Subject Teacher assignments were rejected with field-level errors.
+- Non-Teaching staff were excluded from both Teacher selectors.
+- Effective From and Effective To boundaries were checked against Academic Year 2026–27.
+- Revoke dialogs were opened for inspection but not confirmed.
+
+### Clarification: End Assignment action visibility
+
+The UI intentionally renders End Assignment only for assignments whose Effective To is blank. The current manually inspected Subject Teacher record has Effective From and Effective To both equal to `2026-12-06`; it already has a finite end date on its start date, so it cannot be shortened to a valid earlier date. Its Revoke action remains a separate exceptional administrative action. This is not a missing action for that particular record.
+
+### Still pending before release
+
+- Manually inspect a Subject Teacher assignment that has linked weekly timetable entries, confirm the preview shows day, period, section and subject, then cancel without changing anything. Automated tests already cover explicit timetable removal/replacement and atomic rollback.
+- Qualification mismatch is still not implemented. The stored specialization is free text and there is no approved subject-to-specialization equivalence mapping. Until a safe comparison policy is implemented, do not claim a qualification warning is available and do not block assignments based on inferred qualification.
+- Read-only/no-manage and the remaining authenticated access-scope checks must be included in the final acceptance review; automated permission and roster-scope tests exist.
+- Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
+
+**Release state:** Keep PR #8 Draft and unmerged. Do not mark Academic Assignments fully complete until the remaining manual acceptance and qualification-advisory decision/implementation are closed.
