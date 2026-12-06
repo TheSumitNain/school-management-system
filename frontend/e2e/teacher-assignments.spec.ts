@@ -243,3 +243,48 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await expect(page.getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
   expect(deleteCalls).toBe(1);
 });
+
+
+test("ends subject teacher and class in-charge assignments with retained effective dates", async ({ page }) => {
+  const subject = { id: 91, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: 31, teacher_username: "teacher.one", effective_from: "2026-04-01", effective_to: null, revoked_at: null };
+  const incharge = { id: 51, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", teacher_principal_id: 32, teacher_username: "teacher.two", effective_from: "2026-04-01", effective_to: null, revoked_at: null };
+  let subjectRow = { ...subject };
+  let inchargeRow = { ...incharge };
+  let subjectEndCalls = 0;
+  let inchargeEndCalls = 0;
+  await page.route("**/api/**", async route => {
+    const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\\/api/,""); const method=request.method();
+    if(path==="/auth/refresh"){await route.fulfill({status:401,json:{message:"No active session"}});return;}
+    if(path==="/auth/login"&&method==="POST"){await route.fulfill({json:{access_token:"e2e-end-token",token_type:"Bearer",principal:{principal_id:124,principal_type:"staff",status:"active",school_id:10}}});return;}
+    if(path==="/auth/me"){await route.fulfill({json:{principal_id:124,principal_type:"staff",school_id:10,username:"e2e-end",permissions:["academic_years.read","classes.read","subjects.read","teacher_assignments.read","teacher_assignments.manage","class_incharge_assignments.read","class_incharge_assignments.manage"]}});return;}
+    if(path==="/school/academic-years"){await route.fulfill({json:{academic_years:[{id:7,name:"2026–2027",starts_on:"2026-04-01",ends_on:"2027-03-31",status:"active",is_current:true}]}});return;}
+    if(path==="/school/classes"){await route.fulfill({json:{classes:[{id:8,name:"Class 4",is_active:true}]}});return;}
+    if(path==="/school/sections"){await route.fulfill({json:{sections:[{id:19,academic_year_id:7,class_id:8,name:"A",is_active:true}]}});return;}
+    if(path==="/school/subjects"){await route.fulfill({json:{subjects:[{id:21,name:"Mathematics",is_active:true}]}});return;}
+    if(path==="/school/eligible-teachers"){await route.fulfill({json:{teachers:[{principal_id:31,username:"teacher.one"},{principal_id:32,username:"teacher.two"}]}});return;}
+    if(path==="/school/teacher-assignments"&&method==="GET"){await route.fulfill({json:{assignments:[subjectRow]}});return;}
+    if(path==="/school/class-incharge-assignments"&&method==="GET"){await route.fulfill({json:{assignments:[inchargeRow]}});return;}
+    if(path==="/school/teacher-assignments/91/dependencies"){await route.fulfill({json:{preview:{assignment_id:91,academic_year_id:7,section_id:19,subject_id:21,teacher_principal_id:31,dependencies:[]}}});return;}
+    if(path==="/school/teacher-assignments/91/end"&&method==="POST"){subjectEndCalls++;const body=request.postDataJSON() as {effective_to:string};subjectRow={...subjectRow,effective_to:body.effective_to};await route.fulfill({json:{message:"Teacher assignment ended",effective_to:body.effective_to}});return;}
+    if(path==="/school/class-incharge-assignments/51/end"&&method==="POST"){inchargeEndCalls++;const body=request.postDataJSON() as {effective_to:string};inchargeRow={...inchargeRow,effective_to:body.effective_to};await route.fulfill({json:{message:"Class in-charge assignment ended",effective_to:body.effective_to}});return;}
+    await route.fulfill({status:404,json:{message:`Unmocked E2E API request: ${method} ${path}`}});
+  });
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-end"); await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button",{name:/Continue/}).click(); await page.getByRole("button",{name:"Academics"}).click();
+  await page.getByRole("tab",{name:"Teacher assignments"}).click();
+  await page.getByRole("button",{name:"End assignment"}).first().click();
+  const subjectDialog=page.getByRole("dialog",{name:"End assignment"});
+  await subjectDialog.getByLabel("Assignment Effective To").fill("2026-12-20");
+  await subjectDialog.getByRole("button",{name:"End assignment"}).click();
+  await expect(subjectDialog).not.toBeVisible();
+  await expect(page.getByRole("cell",{name:/2026-04-01 – 2026-12-20/})).toBeVisible();
+  expect(subjectEndCalls).toBe(1);
+  await page.getByRole("button",{name:"End assignment"}).last().click();
+  const inchargeDialog=page.getByRole("dialog",{name:"End assignment"});
+  await inchargeDialog.getByLabel("Assignment Effective To").fill("2026-12-21");
+  await inchargeDialog.getByRole("button",{name:"End assignment"}).click();
+  await expect(inchargeDialog).not.toBeVisible();
+  await expect(page.getByRole("cell",{name:/2026-04-01 – 2026-12-21/})).toBeVisible();
+  expect(inchargeEndCalls).toBe(1);
+});
