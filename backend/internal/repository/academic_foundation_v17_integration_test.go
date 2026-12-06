@@ -676,21 +676,19 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		_ = subjectOnlyScope.Rollback(ctx)
 		t.Fatalf("temporarily revoke class-in-charge assignment: %v", err)
 	}
-	subjectOnlyEnrollments, err := teacherAcademicRepo.ListStudentEnrollments(ctx, teacherPrincipalID, schoolID, year1, studentID)
-	if err != nil || len(subjectOnlyEnrollments) != 1 || subjectOnlyEnrollments[0].SectionID != section1 {
+	// Subject Teacher access is limited to the minimal directory roster;
+	// it must not expose the full per-student enrollment-history operation.
+	subjectOnlyHistory, err := teacherAcademicRepo.ListStudentEnrollments(ctx, teacherPrincipalID, schoolID, year1, studentID)
+	if err != nil || len(subjectOnlyHistory) != 0 {
 		_ = subjectOnlyScope.Rollback(ctx)
-		t.Fatalf("subject-only teacher roster = %+v, err=%v; want assigned section %d", subjectOnlyEnrollments, err, section1)
-	}
-	if !subjectOnlyEnrollments[0].basicRosterOnly {
-		_ = subjectOnlyScope.Rollback(ctx)
-		t.Fatal("subject-only teacher enrollment was not marked for minimal-field serialization")
+		t.Fatalf("subject-only teacher full enrollment history = %+v, err=%v; want no history rows", subjectOnlyHistory, err)
 	}
 	subjectOnlyPage, subjectOnlyTotal, err := teacherAcademicRepo.ListStudentEnrollmentDirectory(ctx, teacherPrincipalID, schoolID, 0, 10, 0)
-	if err != nil || subjectOnlyTotal != 1 || len(subjectOnlyPage) != 1 || !subjectOnlyPage[0].basicRosterOnly {
+	if err != nil || subjectOnlyTotal != 1 || len(subjectOnlyPage) != 1 || subjectOnlyPage[0].SectionID != section1 || !subjectOnlyPage[0].basicRosterOnly {
 		_ = subjectOnlyScope.Rollback(ctx)
-		t.Fatalf("subject-only paginated roster=%+v total=%d err=%v; want one minimal visible row", subjectOnlyPage, subjectOnlyTotal, err)
+		t.Fatalf("subject-only paginated roster=%+v total=%d err=%v; want one minimal row for assigned section %d", subjectOnlyPage, subjectOnlyTotal, err, section1)
 	}
-	encodedRoster, err := json.Marshal(subjectOnlyEnrollments[0])
+	encodedRoster, err := json.Marshal(subjectOnlyPage[0])
 	if err != nil {
 		_ = subjectOnlyScope.Rollback(ctx)
 		t.Fatalf("marshal subject-only teacher roster: %v", err)
