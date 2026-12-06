@@ -223,6 +223,9 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 		{TimetableEntryID:entryIDs[0],ReplacementAssignmentID:&replacementAssignmentID},
 		{TimetableEntryID:entryIDs[1],Remove:true},
 	}
+	if _,futureErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom.AddDate(0,0,1),resolutions);!errors.Is(futureErr,ErrTimetableAssignmentEndDateMustBeToday){
+		t.Fatalf("linked weekly timetable should reject a future Effective To date, got %v",futureErr)
+	}
 	if _,staleErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,nil);!errors.Is(staleErr,ErrAcademicImpactChanged){
 		t.Fatalf("ending with an incomplete dependency resolution should require a refreshed explicit choice, got %v",staleErr)
 	}
