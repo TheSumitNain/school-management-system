@@ -204,3 +204,12 @@ The goal is to end or replace a responsibility with the fewest necessary admin a
 - Added the typed frontend API client and wired the current Subject Teacher revoke confirmation to fetch this preview only after the admin selects Revoke. If linked weekly entries exist, the UI lists a compact summary and blocks the existing revoke request rather than letting the admin encounter a database-trigger failure or lose timetable context.
 - Added repository integration coverage for the empty preview and foreign-school access denial, plus Playwright coverage for the dependency guard.
 - **Not yet implemented:** explicit End Assignment date, bulk replacement/removal of linked timetable entries, atomic mutation, and one-step Class In-charge replacement. The current revoke endpoint remains for assignments without timetable dependencies only. Do not treat the lifecycle workflow as complete until these items and CI/browser validation pass.
+
+
+### Implementation progress — V90 Effective To history guard (2026-12-06)
+
+- Added V90 up/down migrations to support a one-time, one-way transition from an open-ended assignment to a finite inclusive Effective To date.
+- The V18 history guard continues to reject deletes, identity edits, changes to Effective From, edits after revocation, and attempts to clear/change an already-set Effective To. Immediate administrative revocation remains a separate one-way transition.
+- Subject Teacher date validation now runs for Effective To updates as well as inserts, rechecking Academic Year bounds and same-teacher/section/subject overlap at the database boundary.
+- The down migration restores the prior revocation-only guard and insert-only Subject Teacher date trigger without erasing Effective To data.
+- **Not yet implemented or verified:** application-level End Assignment mutation, timetable resolution/replacement, Class In-charge successor transaction, migration execution, and automated tests. V90 is authored on the feature branch only; do not apply it to the production-like database.
