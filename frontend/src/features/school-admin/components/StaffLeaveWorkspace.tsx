@@ -324,13 +324,15 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   if(cancelTarget===null)return;
   if(!canManageRequests){setCancelTarget(null);return;}
   const target=requests.data?.data.find(item=>item.id===cancelTarget);
-  if(target?.status!=="approved"){setCancelTarget(null);setCancelReason("");setCancelError("");return;}
-  const requiresReason=true;
-  if(requiresReason&&!cancelReason.trim()){setCancelError("A reason is required to cancel approved leave.");return;}
+  if(!target||!(target.status==="pending"||target.status==="approved")){
+   setCancelTarget(null);setCancelReason("");setCancelError("");return;
+  }
+  const isApproved=target.status==="approved";
+  if(isApproved&&!cancelReason.trim()){setCancelError("A reason is required to cancel approved leave.");return;}
   if(writeLocks.current.cancel)return;writeLocks.current.cancel=true;setCancelError("");
   try{
-   await cancel.mutateAsync({requestID:cancelTarget,...(cancelReason.trim()?{reason:cancelReason.trim()}:{})});
-   notifyToast("success",requiresReason?"Approved leave cancellation saved.":"Leave request cancelled.");
+   await cancel.mutateAsync({requestID:cancelTarget,...(isApproved?{reason:cancelReason.trim()}:{})});
+   notifyToast("success",isApproved?"Approved leave cancellation saved.":"Leave request cancelled.");
    setCancelTarget(null);setCancelReason("");
   }catch(e){setCancelError(errorText(e,"Unable to cancel the leave request."));}
   finally{writeLocks.current.cancel=false;}
@@ -381,6 +383,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
         <div className="staff-leave-row-menu-popover" role="group" aria-label="Leave request actions">
          <button type="button" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDetailRequestID(item.id);}}><FileText size={14}/> See more details</button>
          {item.status==="pending"&&canDecide&&<><button type="button" className="is-approve" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><Check size={14}/> Approve</button><button type="button" className="is-reject" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><X size={14}/> Reject</button></>}
+         {item.status==="pending"&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelReason("");setCancelError("");setCancelTarget(item.id);}}><X size={14}/>Cancel request</button>}
          {item.status==="approved"&&item.end_date>=todayDate&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelReason("");setCancelError("");setCancelTarget(item.id);}}><X size={14}/>Cancel approved leave</button>}
         </div>
        </details></td>
@@ -432,6 +435,9 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
       </div>
       {detailRequest.status==="pending"&&canDecide&&<footer>
        <button type="button" className="staff-secondary-button staff-leave-approve" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Approve</button><button type="button" className="staff-secondary-button staff-leave-reject" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Reject</button>
+      </footer>}
+      {detailRequest.status==="pending"&&canManageRequests&&<footer>
+       <button type="button" className="staff-secondary-button" onClick={()=>{setCancelReason("");setCancelError("");setCancelTarget(detailRequest.id);setDetailRequestID(null);}}>Cancel request</button>
       </footer>}
       {detailRequest.status==="approved"&&detailRequest.end_date>=todayDate&&canManageRequests&&<footer>
        <button type="button" className="staff-secondary-button" onClick={()=>{setCancelReason("");setCancelError("");setCancelTarget(detailRequest.id);setDetailRequestID(null);}}>Cancel approved leave</button>
@@ -485,8 +491,8 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   <ConfirmDialog open={holidayCloseConfirmOpen} title="Discard holiday details?" description="The holiday details entered in this form will be lost. No changes have been saved." confirmLabel="Discard details" onCancel={()=>setHolidayCloseConfirmOpen(false)} onConfirm={()=>{setHolidayCloseConfirmOpen(false);setHolidayModalOpen(false);resetHolidayForm();}}/>
   <ConfirmDialog open={holidayConfirmOpen} title={holidayEditingID?"Confirm holiday changes?":"Confirm new school holiday?"} description={<>{holidayEditingID?"Save changes to":"Add"} <strong className="staff-leave-confirm-value">{holidayName.trim()}</strong> from <strong className="staff-leave-confirm-value">{holidayDate&&formatHolidayDate(holidayDate)} to {holidayEndDate&&formatHolidayDate(holidayEndDate)}</strong> ({holidayDate&&holidayEndDate?holidayDurationDays(holidayDate,holidayEndDate):0} inclusive day(s)) in <strong className="staff-leave-confirm-value">{holidayAcademicYear?.name||"the selected Academic Year"}</strong>?</>} confirmLabel={holidayEditingID?"Confirm changes":"Save holiday"} pending={saveHoliday.isPending} onCancel={()=>setHolidayConfirmOpen(false)} onConfirm={()=>void confirmHoliday()}/>
   <Modal open={cancelTarget!==null}
-    title="Cancel approved leave?"
-    description={(()=>{const item=requests.data?.data.find(row=>row.id===cancelTarget);if(!item||item.status!=="approved")return "";const from=item.start_date<todayDate?todayDate:item.start_date;return <>Cancel <strong className="staff-leave-confirm-value">{item.staff_name||"the selected staff member"}</strong>’s approved <strong className="staff-leave-confirm-value">{item.leave_type_name||"Leave"}</strong> from <strong className="staff-leave-confirm-value">{leaveDateRangeLabel(from,item.end_date)}</strong>. Past approved dates will remain unchanged; only today and future dates will be cancelled.</>;})()}
+    title={requests.data?.data.find(item=>item.id===cancelTarget)?.status==="pending"?"Cancel leave request?":"Cancel approved leave?"}
+    description={(()=>{const item=requests.data?.data.find(row=>row.id===cancelTarget);if(!item)return "";if(item.status==="pending")return <>Cancel <strong className="staff-leave-confirm-value">{item.staff_name||"the selected staff member"}</strong>’s pending <strong className="staff-leave-confirm-value">{item.leave_type_name||"Leave"}</strong> request for <strong className="staff-leave-confirm-value">{leaveDateRangeLabel(item.start_date,item.end_date)}</strong>?</>;if(item.status!=="approved")return "";const from=item.start_date<todayDate?todayDate:item.start_date;return <>Cancel <strong className="staff-leave-confirm-value">{item.staff_name||"the selected staff member"}</strong>’s approved <strong className="staff-leave-confirm-value">{item.leave_type_name||"Leave"}</strong> from <strong className="staff-leave-confirm-value">{leaveDateRangeLabel(from,item.end_date)}</strong>. Past approved dates will remain unchanged; only today and future dates will be cancelled.</>;})()}
     onClose={()=>{if(!cancel.isPending){setCancelTarget(null);setCancelReason("");setCancelError("");}}}
     closeDisabled={cancel.isPending}>
     <div className="staff-leave-cancel-content">
@@ -494,7 +500,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
      {cancelError&&<p className="staff-leave-error" role="alert">{cancelError}</p>}
      <div className="app-modal-actions staff-leave-modal-actions">
       <button type="button" className="app-modal-cancel staff-secondary-button" onClick={()=>{setCancelTarget(null);setCancelReason("");setCancelError("");}} disabled={cancel.isPending}>Cancel</button>
-      <button type="button" className="app-modal-confirm primary" onClick={()=>void confirmCancel()} disabled={cancel.isPending}>{cancel.isPending?"Saving…":"Confirm cancellation"}</button>
+      <button type="button" className="app-modal-confirm primary" onClick={()=>void confirmCancel()} disabled={cancel.isPending}>{cancel.isPending?"Saving…":requests.data?.data.find(item=>item.id===cancelTarget)?.status==="pending"?"Cancel request":"Confirm cancellation"}</button>
      </div>
     </div>
    </Modal>
