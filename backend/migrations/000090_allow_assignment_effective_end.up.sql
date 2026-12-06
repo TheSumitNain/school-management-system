@@ -75,3 +75,38 @@ EXECUTE FUNCTION public.validate_v87_teacher_subject_assignment_dates();
 
 COMMENT ON FUNCTION public.guard_v18_assignment_history() IS
 'Assignment identity is append-only. An active assignment may be ended once by setting Effective To, or administratively revoked once; neither transition may rewrite other fields.';
+
+
+-- Weekly timetable rows do not have occurrence dates. Until timetable
+-- resolution is implemented, an assignment referenced by any recurring
+-- timetable entry cannot be ended or revoked.
+CREATE OR REPLACE FUNCTION public.guard_v90_teacher_assignment_end_dependencies()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $v90$
+BEGIN
+    IF (
+        (NEW.effective_to IS DISTINCT FROM OLD.effective_to AND NEW.effective_to IS NOT NULL)
+        OR (OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL)
+    ) AND EXISTS (
+        SELECT 1
+          FROM public.timetable_entries te
+         WHERE te.teacher_subject_assignment_id = OLD.id
+    ) THEN
+        RAISE EXCEPTION 'teacher assignment has weekly timetable dependencies; resolve them before ending or revoking'
+            USING ERRCODE = '23514',
+                  CONSTRAINT = 'teacher_assignment_end_timetable_dependencies';
+    END IF;
+    RETURN NEW;
+END;
+$v90$;
+
+CREATE TRIGGER trg_guard_v90_teacher_assignment_end_dependencies
+BEFORE UPDATE OF effective_to, revoked_at
+ON public.teacher_subject_assignments
+FOR EACH ROW
+EXECUTE FUNCTION public.guard_v90_teacher_assignment_end_dependencies();
+
+COMMENT ON FUNCTION public.guard_v90_teacher_assignment_end_dependencies() IS
+'Weekly timetable dependencies must be explicitly resolved before a Subject Teacher assignment is ended or revoked.';
