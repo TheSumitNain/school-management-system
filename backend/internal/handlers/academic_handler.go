@@ -102,6 +102,8 @@ func academicError(c *gin.Context,err error,resource string){
 	case errors.Is(err,repository.ErrInactiveSubjectAssignment):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"inactive_subject_assignment","message":"An inactive subject cannot receive a new teacher assignment."})
 	case errors.Is(err,repository.ErrTeacherProfileIneligible):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"teacher_profile_ineligible","message":"Only active employees classified as Teaching can receive teacher or class in-charge assignments."})
 	case errors.Is(err,repository.ErrAcademicImpactChanged):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"academic_impact_changed","message":"Academic dependencies changed after preview. Review the updated impact before confirming again."})
+	case errors.Is(err,repository.ErrTimetableTeacherConflict), errors.Is(err,repository.ErrTimetableSectionConflict), errors.Is(err,repository.ErrTimetableConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_conflict","message":"The timetable has a slot conflict. No assignment or timetable changes were saved."})
+	case errors.Is(err,repository.ErrTimetableAccessDenied):c.JSON(http.StatusForbidden,gin.H{"status":"error","message":"Timetable changes are not authorized"})
 	case errors.Is(err,repository.ErrCurriculumSubjectRuleConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"curriculum_subject_rule_conflict","message":"This edit would invalidate existing student subject choices. Keep the current subject/group rules or remove the subject with confirmation first."})
 	case errors.Is(err,repository.ErrAcademicConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","message":resource+" conflicts with an existing record"})
 	case errors.Is(err,repository.ErrInvalidAcademicInput):c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid academic data"})
@@ -253,14 +255,20 @@ func(h *AcademicHandler) CreateTeacherSubjectAssignment(c *gin.Context){
 func(h *AcademicHandler) EndTeacherSubjectAssignment(c *gin.Context) {
  a,s,ok:=h.ready(c); if !ok{return}
  id,valid:=academicID(c,"assignmentID"); if !valid { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid assignment ID"}); return }
- var req struct { EffectiveTo string `json:"effective_to"` }
+ var req struct {
+  EffectiveTo string `json:"effective_to"`
+  Resolutions []repository.TeacherAssignmentTimetableResolution `json:"resolutions"`
+ }
  if c.ShouldBindJSON(&req)!=nil { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid request body"}); return }
  end,err:=parseEnrollmentDate(req.EffectiveTo)
  if err!=nil { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Effective To is required and must be a valid date","field_errors":gin.H{"effective_to":"Select a valid end date."}}); return }
- svc,ok:=h.service.(interface{EndTeacherSubjectAssignment(context.Context,int64,int64,int64,time.Time)error})
+ svc,ok:=h.service.(interface {
+  EndTeacherSubjectAssignmentWithResolutions(context.Context,int64,int64,int64,time.Time,[]repository.TeacherAssignmentTimetableResolution)(*repository.EndTeacherSubjectAssignmentResult,error)
+ })
  if !ok { c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Assignment end operation is unavailable"}); return }
- if err=svc.EndTeacherSubjectAssignment(c.Request.Context(),a,s,id,end);err!=nil { academicError(c,err,"Teacher assignment");return }
- c.JSON(http.StatusOK,gin.H{"status":"success","message":"Teacher assignment ended","effective_to":end.Format("2006-01-02")})
+ result,err:=svc.EndTeacherSubjectAssignmentWithResolutions(c.Request.Context(),a,s,id,end,req.Resolutions)
+ if err!=nil { academicError(c,err,"Teacher assignment");return }
+ c.JSON(http.StatusOK,gin.H{"status":"success","message":"Teacher assignment ended","result":result})
 }
 
 func(h *AcademicHandler) RevokeTeacherSubjectAssignment(c *gin.Context){
