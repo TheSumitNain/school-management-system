@@ -7,3 +7,8 @@
 
 .assignment-form input[type="date"]{width:100%;min-height:var(--control-height-md);padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
 @media(max-width:600px){.assignment-panel table{min-width:760px}}
+
+.assignment-dependency-resolution{display:grid;gap:10px;padding:12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-muted,var(--color-surface))}
+.assignment-dependency-resolution>p{margin:0;color:var(--color-text-muted);font-size:var(--form-control-font-size);line-height:1.5}
+.assignment-dependency-resolution>label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:8px 0;border-top:1px solid var(--color-border)}
+.assignment-dependency-resolution .academic-feedback{margin:0}
