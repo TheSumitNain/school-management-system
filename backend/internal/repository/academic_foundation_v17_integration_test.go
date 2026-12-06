@@ -1069,9 +1069,9 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err=tx.QueryRow(ctx,`SELECT COUNT(*)::integer FROM class_incharge_assignments WHERE id=$1 AND effective_from=$2 AND effective_to IS NULL AND revoked_at IS NULL`,successor.ID,successorStart).Scan(&successorCount);err!=nil || successorCount!=1 {
 		t.Fatalf("successor in-charge not retained with selected start: count=%d err=%v",successorCount,err)
 	}
-	if _,err=tx.Exec(ctx,`CREATE OR REPLACE FUNCTION public.test_fail_class_incharge_replacement_audit() RETURNS trigger LANGUAGE plpgsql AS $ BEGIN
+	if _,err=tx.Exec(ctx,`CREATE OR REPLACE FUNCTION public.test_fail_class_incharge_replacement_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
 		IF NEW.action='school.class_incharge_assignment.created_as_replacement' THEN RAISE EXCEPTION 'forced successor audit failure'; END IF;
-		RETURN NEW; END $`);err!=nil { t.Fatalf("create replacement audit failure function: %v",err) }
+		RETURN NEW; END $$`);err!=nil { t.Fatalf("create replacement audit failure function: %v",err) }
 	if _,err=tx.Exec(ctx,`CREATE TRIGGER trg_test_fail_class_incharge_replacement_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION public.test_fail_class_incharge_replacement_audit()`);err!=nil { t.Fatalf("create replacement audit failure trigger: %v",err) }
 	rollbackSection,err:=academicRepo.SaveSection(ctx,actorPrincipalID,schoolID,0,apiYear.ID,apiClass.ID,"E",5,true)
 	if err!=nil || rollbackSection==nil { t.Fatalf("create rollback section: section=%+v err=%v",rollbackSection,err) }
