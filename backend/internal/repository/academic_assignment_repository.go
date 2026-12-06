@@ -489,12 +489,12 @@ func (r *AcademicRepository) ReviewTeacherSubjectQualification(ctx context.Conte
 			JOIN auth_principals ap ON ap.id=u.principal_id
 			JOIN staff_profiles sp ON sp.principal_id=ap.id AND sp.school_id=u.school_id
 			JOIN principal_roles pr ON pr.principal_id=ap.id AND pr.revoked_at IS NULL
-			JOIN roles role ON role.id=pr.role_id
+			JOIN roles role_record ON role_record.id=pr.role_id
 			WHERE u.school_id=$1 AND ap.id=$2
 			  AND u.status='active' AND ap.principal_type='staff' AND ap.status='active'
 			  AND sp.staff_type='teaching' AND sp.employment_status='active'
-			  AND role.school_id=$1 AND role.scope_type='school'
-			  AND role.principal_type='staff' AND role.role_key='teacher' AND role.is_system=TRUE
+			  AND role_record.school_id=$1 AND role_record.scope_type='school'
+			  AND role_record.principal_type='staff' AND role_record.role_key='teacher' AND role_record.is_system=TRUE
 		)`, schoolID, teacherID).Scan(&eligible)
 	if err != nil { return nil, fmt.Errorf("validate qualification review teacher: %w", err) }
 	if !eligible { return nil, ErrTeacherProfileIneligible }
