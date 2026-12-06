@@ -308,6 +308,7 @@ func setupRouterWithHandlers(
 		router.GET("/school/class-incharge-assignments", academicAuth, middleware.RequirePermission("class_incharge_assignments.read"), academic.ListClassInchargeAssignments)
 		router.POST("/school/class-incharge-assignments", academicAuth, middleware.RequirePermission("class_incharge_assignments.manage"), academic.CreateClassInchargeAssignment)
 		router.POST("/school/class-incharge-assignments/:assignmentID/end", academicAuth, middleware.RequirePermission("class_incharge_assignments.manage"), academic.EndClassInchargeAssignment)
+		router.POST("/school/class-incharge-assignments/:assignmentID/replace", academicAuth, middleware.RequirePermission("class_incharge_assignments.manage"), academic.ReplaceClassInchargeAssignment)
 		router.DELETE("/school/class-incharge-assignments/:assignmentID", academicAuth, middleware.RequirePermission("class_incharge_assignments.manage"), academic.RevokeClassInchargeAssignment)
 		router.GET("/school/students", academicAuth, middleware.RequirePermission("students.read_sensitive"), academic.ListStudents)
 		router.POST("/school/students", academicAuth, middleware.RequirePermission("students.create"), academic.CreateStudentAdmission)
