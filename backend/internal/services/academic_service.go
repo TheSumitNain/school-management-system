@@ -310,3 +310,12 @@ func (s *AcademicService) SaveStudentEnrollmentSubjects(ctx context.Context, act
 	if s == nil || s.repository == nil { return nil, repository.ErrAcademicAccessDenied }
 	return s.repository.SaveStudentEnrollmentSubjects(ctx, actorID, schoolID, enrollmentID, curriculumID, selected)
 }
+
+func (s *AcademicService) PreviewTeacherSubjectAssignmentDependencies(ctx context.Context, actorID, schoolID, assignmentID int64) (*repository.TeacherSubjectAssignmentDependencyPreview, error) {
+	if s == nil || s.repository == nil { return nil, repository.ErrAcademicAccessDenied }
+	repo, ok := s.repository.(interface {
+		PreviewTeacherSubjectAssignmentDependencies(context.Context, int64, int64, int64) (*repository.TeacherSubjectAssignmentDependencyPreview, error)
+	})
+	if !ok { return nil, repository.ErrAcademicAccessDenied }
+	return repo.PreviewTeacherSubjectAssignmentDependencies(ctx, actorID, schoolID, assignmentID)
+}
