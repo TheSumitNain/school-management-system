@@ -6,12 +6,57 @@ ALTER TABLE public.teacher_subject_assignments
   ADD COLUMN effective_from DATE,
   ADD COLUMN effective_to DATE;
 
--- V18 protects assignment history by rejecting every UPDATE to an active
--- assignment. Temporarily remove only that trigger while backfilling the new
--- effective_from column; the migration runs as one database migration and
--- recreates the exact history guard immediately afterwards.
-DROP TRIGGER trg_guard_v18_teacher_subject_assignment_history
-  ON public.teacher_subject_assignments;
+-- Preserve the V18 trigger attachment and temporarily permit only this migration's
+-- effective_from backfill. Every identity field and revocation transition remains
+-- protected. Restore the exact original function immediately after the UPDATE.
+CREATE OR REPLACE FUNCTION public.guard_v18_assignment_history()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $v87_backfill$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'teacher assignment history cannot be deleted';
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.revoked_at IS NOT NULL THEN
+      RAISE EXCEPTION 'new teacher assignments must start active';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.school_id IS DISTINCT FROM OLD.school_id
+     OR NEW.academic_year_id IS DISTINCT FROM OLD.academic_year_id
+     OR NEW.section_id IS DISTINCT FROM OLD.section_id
+     OR NEW.subject_id IS DISTINCT FROM OLD.subject_id
+     OR NEW.teacher_principal_id IS DISTINCT FROM OLD.teacher_principal_id
+     OR NEW.assigned_by_principal_id IS DISTINCT FROM OLD.assigned_by_principal_id
+     OR NEW.assigned_at IS DISTINCT FROM OLD.assigned_at THEN
+    RAISE EXCEPTION 'teacher assignment identity is immutable';
+  END IF;
+
+  IF OLD.revoked_at IS NOT NULL THEN
+    RAISE EXCEPTION 'revoked teacher assignment history is immutable';
+  END IF;
+
+  IF NEW.revoked_at IS DISTINCT FROM OLD.revoked_at THEN
+    IF NEW.revoked_at IS NULL THEN
+      RAISE EXCEPTION 'active teacher assignments may only transition to revoked';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.effective_from IS DISTINCT FROM OLD.effective_from
+     AND NEW.effective_to IS NOT DISTINCT FROM OLD.effective_to
+     AND (to_jsonb(NEW) - 'effective_from' - 'effective_to')
+         = (to_jsonb(OLD) - 'effective_from' - 'effective_to') THEN
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'active teacher assignments may only transition to revoked';
+END;
+$v87_backfill$;
 
 UPDATE public.teacher_subject_assignments a
    SET effective_from = GREATEST(
@@ -22,10 +67,46 @@ UPDATE public.teacher_subject_assignments a
  WHERE ay.id = a.academic_year_id
    AND ay.school_id = a.school_id;
 
-CREATE TRIGGER trg_guard_v18_teacher_subject_assignment_history
-BEFORE INSERT OR DELETE OR UPDATE ON public.teacher_subject_assignments
-FOR EACH ROW
-EXECUTE FUNCTION public.guard_v18_assignment_history();
+-- Restore the original V18 history guard verbatim after the one-time backfill.
+CREATE OR REPLACE FUNCTION public.guard_v18_assignment_history()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public
+AS $v18$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'teacher assignment history cannot be deleted';
+    END IF;
+
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.revoked_at IS NOT NULL THEN
+            RAISE EXCEPTION 'new teacher assignments must start active';
+        END IF;
+        RETURN NEW;
+    END IF;
+
+    IF NEW.school_id IS DISTINCT FROM OLD.school_id
+       OR NEW.academic_year_id IS DISTINCT FROM OLD.academic_year_id
+       OR NEW.section_id IS DISTINCT FROM OLD.section_id
+       OR (TG_TABLE_NAME = 'teacher_subject_assignments'
+           AND (to_jsonb(NEW) -> 'subject_id') IS DISTINCT FROM (to_jsonb(OLD) -> 'subject_id'))
+       OR NEW.teacher_principal_id IS DISTINCT FROM OLD.teacher_principal_id
+       OR NEW.assigned_by_principal_id IS DISTINCT FROM OLD.assigned_by_principal_id
+       OR NEW.assigned_at IS DISTINCT FROM OLD.assigned_at THEN
+        RAISE EXCEPTION 'teacher assignment identity is immutable';
+    END IF;
+
+    IF OLD.revoked_at IS NOT NULL THEN
+        RAISE EXCEPTION 'revoked teacher assignment history is immutable';
+    END IF;
+
+    IF NEW.revoked_at IS NULL THEN
+        RAISE EXCEPTION 'active teacher assignments may only transition to revoked';
+    END IF;
+
+    RETURN NEW;
+END;
+$v18$;
 
 ALTER TABLE public.teacher_subject_assignments
   ALTER COLUMN effective_from SET NOT NULL,
