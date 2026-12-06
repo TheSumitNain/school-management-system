@@ -3554,3 +3554,5 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Added integration and Playwright coverage for mixed replacement/removal and stale/incomplete resolution.
 - Backend CI for the previous end-date batch passed (migrations, Go tests including PostgreSQL integration, and go vet). **CI for this new resolution batch is pending.** Local validation has not been run. PR #8 remains Draft; do not merge or run migrations against persistent `school_management`.
 - Next: inspect/fix new CI results, validate the frontend/browser flow, then implement atomic permanent Class In-charge successor replacement.
+
+- Additional safety boundary: if linked weekly entries exist, Effective To must be today's Asia/Kolkata date. Weekly templates have no occurrence dates, so future/past assignment transitions cannot safely be represented until a date-aware timetable model exists.
