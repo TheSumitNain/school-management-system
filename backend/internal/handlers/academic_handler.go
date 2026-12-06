@@ -764,3 +764,28 @@ func (h *AcademicHandler) SaveStudentEnrollmentSubjects(c *gin.Context) {
 	if err != nil { academicError(c, err, "Student subject selection"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","enrollment_curriculum":item})
 }
+
+// PreviewTeacherSubjectAssignmentDependencies returns all linked weekly timetable
+// entries in one read so the admin can review impact before ending an assignment.
+func (h *AcademicHandler) PreviewTeacherSubjectAssignmentDependencies(c *gin.Context) {
+	actor, school, ok := h.ready(c)
+	if !ok { return }
+	id, valid := academicID(c, "assignmentID")
+	if !valid {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error", "message":"Invalid assignment ID"})
+		return
+	}
+	previewer, ok := h.service.(interface {
+		PreviewTeacherSubjectAssignmentDependencies(context.Context, int64, int64, int64) (*repository.TeacherSubjectAssignmentDependencyPreview, error)
+	})
+	if !ok {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error", "message":"Assignment dependency preview is unavailable"})
+		return
+	}
+	preview, err := previewer.PreviewTeacherSubjectAssignmentDependencies(c.Request.Context(), actor, school, id)
+	if err != nil {
+		academicError(c, err, "Teacher assignment")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status":"success", "preview":preview})
+}
