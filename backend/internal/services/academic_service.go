@@ -157,6 +157,15 @@ func (s *AcademicService) ListEligibleTeachers(ctx context.Context, actorID, sch
 	return s.repository.ListEligibleTeachers(ctx, actorID, schoolID)
 }
 
+func (s *AcademicService) ReviewTeacherSubjectQualification(ctx context.Context, actorID, schoolID, teacherID, subjectID int64) (*repository.TeacherSubjectQualificationReview, error) {
+	if s == nil || s.repository == nil { return nil, repository.ErrAcademicAccessDenied }
+	repo, ok := s.repository.(interface {
+		ReviewTeacherSubjectQualification(context.Context, int64, int64, int64, int64) (*repository.TeacherSubjectQualificationReview, error)
+	})
+	if !ok { return nil, repository.ErrAcademicAccessDenied }
+	return repo.ReviewTeacherSubjectQualification(ctx, actorID, schoolID, teacherID, subjectID)
+}
+
 func (s *AcademicService) ListTeacherSubjectAssignments(ctx context.Context,actorID,schoolID,yearID,sectionID int64)([]repository.TeacherSubjectAssignment,error){
 	if s==nil||s.repository==nil{return nil,repository.ErrAcademicAccessDenied}
 	return s.repository.ListTeacherSubjectAssignments(ctx,actorID,schoolID,yearID,sectionID)
