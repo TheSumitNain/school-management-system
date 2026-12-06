@@ -389,6 +389,9 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		return err
 	})
 
+	// Give the teacher a current-year assignment for the subject-only roster
+	// assertion. The next-year assignment above is intentionally scheduled and
+	// must not grant access before its effective_from date.
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO teacher_subject_assignments
 			(school_id, academic_year_id, section_id, subject_id,
@@ -396,6 +399,14 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		VALUES ($1, $2, $3, $4, $5, $6)
 	`, schoolID, year2, section2, subjectID, teacherPrincipalID, actorPrincipalID); err != nil {
 		t.Fatalf("assign active same-school teacher to subject/section: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO teacher_subject_assignments
+			(school_id, academic_year_id, section_id, subject_id,
+			 teacher_principal_id, assigned_by_principal_id, effective_from)
+		VALUES ($1, $2, $3, $4, $5, $6, DATE '2026-04-01')
+	`, schoolID, year1, section1, subjectID, teacherPrincipalID, actorPrincipalID); err != nil {
+		t.Fatalf("assign current-year subject-only teacher to section: %v", err)
 	}
 	academicRepoForEligibility := NewAcademicRepository(tx)
 	if _, err := academicRepoForEligibility.CreateTeacherSubjectAssignment(ctx, actorPrincipalID, schoolID, year2, section2, subjectAltID, nonTeachingPrincipalID); !errors.Is(err, ErrTeacherProfileIneligible) {
@@ -664,10 +675,10 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		_ = subjectOnlyScope.Rollback(ctx)
 		t.Fatalf("temporarily revoke class-in-charge assignment: %v", err)
 	}
-	subjectOnlyEnrollments, err := teacherAcademicRepo.ListStudentEnrollments(ctx, teacherPrincipalID, schoolID, year2, studentID)
-	if err != nil || len(subjectOnlyEnrollments) != 1 || subjectOnlyEnrollments[0].SectionID != section2 {
+	subjectOnlyEnrollments, err := teacherAcademicRepo.ListStudentEnrollments(ctx, teacherPrincipalID, schoolID, year1, studentID)
+	if err != nil || len(subjectOnlyEnrollments) != 1 || subjectOnlyEnrollments[0].SectionID != section1 {
 		_ = subjectOnlyScope.Rollback(ctx)
-		t.Fatalf("subject-only teacher roster = %+v, err=%v; want assigned section %d", subjectOnlyEnrollments, err, section2)
+		t.Fatalf("subject-only teacher roster = %+v, err=%v; want assigned section %d", subjectOnlyEnrollments, err, section1)
 	}
 	if !subjectOnlyEnrollments[0].basicRosterOnly {
 		_ = subjectOnlyScope.Rollback(ctx)
