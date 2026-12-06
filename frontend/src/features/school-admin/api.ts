@@ -565,6 +565,11 @@ export function getClassInchargeAssignments(academicYearID?: number, signal?: Ab
 export function createClassInchargeAssignment(input: { academic_year_id: number; section_id: number; teacher_principal_id: number; effective_from: string; effective_to?: string | null }) { return api<{ assignment: ClassInchargeAssignment }>("/school/class-incharge-assignments", { method: "POST", body: JSON.stringify(input) }); }
 export function revokeClassInchargeAssignment(assignmentID: number) { return api<{ message: string }>("/school/class-incharge-assignments/" + assignmentID, { method: "DELETE" }); }
 export function endClassInchargeAssignment(assignmentID: number, effectiveTo: string) { return api<{ message: string; effective_to: string }>("/school/class-incharge-assignments/" + assignmentID + "/end", { method: "POST", body: JSON.stringify({ effective_to: effectiveTo }) }); }
+export function replaceClassInchargeAssignment(assignmentID: number, teacherPrincipalID: number, effectiveFrom: string) {
+  return api<{ assignment: ClassInchargeAssignment; message: string }>(`/school/class-incharge-assignments/${assignmentID}/replace`, {
+    method: "POST", body: JSON.stringify({ teacher_principal_id: teacherPrincipalID, effective_from: effectiveFrom }),
+  });
+}
 
 
 export type TimetablePeriod = {
