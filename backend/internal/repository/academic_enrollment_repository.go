@@ -263,27 +263,15 @@ func (r *AcademicRepository) ListStudentEnrollments(ctx context.Context, actorID
 					  AND tr.principal_type='staff' AND tr.role_key='teacher'
 					  AND tr.is_system=TRUE
 				)
-				AND (
-					EXISTS (
-						SELECT 1 FROM class_incharge_assignments cia
-						WHERE cia.school_id=e.school_id
-						  AND cia.academic_year_id=e.academic_year_id
-						  AND cia.section_id=e.section_id
-						  AND cia.teacher_principal_id=$4
-						  AND cia.revoked_at IS NULL
-						  AND cia.effective_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-						  AND (cia.effective_to IS NULL OR cia.effective_to >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)
-					)
-					OR EXISTS (
-						SELECT 1 FROM teacher_subject_assignments tsa
-						WHERE tsa.school_id=e.school_id
-						  AND tsa.academic_year_id=e.academic_year_id
-						  AND tsa.section_id=e.section_id
-						  AND tsa.teacher_principal_id=$4
-						  AND tsa.revoked_at IS NULL
-						  AND (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date >= tsa.effective_from
-						  AND (tsa.effective_to IS NULL OR (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date <= tsa.effective_to)
-					)
+				EXISTS (
+					SELECT 1 FROM class_incharge_assignments cia
+					WHERE cia.school_id=e.school_id
+					  AND cia.academic_year_id=e.academic_year_id
+					  AND cia.section_id=e.section_id
+					  AND cia.teacher_principal_id=$4
+					  AND cia.revoked_at IS NULL
+					  AND cia.effective_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+					  AND (cia.effective_to IS NULL OR cia.effective_to >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)
 				)
 			)
 		  )
