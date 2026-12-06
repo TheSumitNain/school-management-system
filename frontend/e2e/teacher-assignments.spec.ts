@@ -29,7 +29,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
       createCalls += 1;
       const body = request.postDataJSON() as Record<string, unknown>;
       if (failCreate) { failCreate = false; await route.fulfill({ status: 409, json: { status: "error", message: "This teacher already has this subject assignment.", field_errors: { teacher_principal_id: "Choose a different teacher for this subject and section." } } }); return; }
-      assignments = [{ id: 91, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: Number(body.teacher_principal_id), teacher_username: body.teacher_principal_id === 32 ? "teacher.two" : "teacher.one", revoked_at: null }];
+      assignments = [{ id: 91, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: Number(body.teacher_principal_id), teacher_username: body.teacher_principal_id === 32 ? "teacher.two" : "teacher.one", effective_from: body.effective_from, effective_to: body.effective_to ?? null, revoked_at: null }];
       await route.fulfill({ status: 201, json: { assignment: assignments[0] } }); return;
     }
     if (path === "/school/teacher-assignments/91" && method === "DELETE") {
@@ -52,6 +52,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   const dialog = page.getByRole("dialog", { name: "Assign a subject teacher" });
   await dialog.getByRole("button", { name: "Assign subject" }).click();
   await expect(dialog.getByText("Select an academic year.")).toBeVisible();
+  await expect(dialog.getByText("Select an effective start date.")).toBeVisible();
   await expect(dialog.getByText("Select a section.")).toBeVisible();
   await expect(dialog.getByText("Select a subject.")).toBeVisible();
   await expect(dialog.getByText("Select a teacher.")).toBeVisible();
@@ -73,6 +74,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await subjectTeacherSelect.click();
   await page.getByRole("option", { name: "teacher.one" }).click();
   if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
+  await dialog.getByLabel("Effective From").fill("2026-04-01");
   await dialog.getByRole("button", { name: "Assign subject" }).click();
 
   await expect(dialog.getByText("Choose a different teacher for this subject and section.")).toBeVisible();
@@ -82,6 +84,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await subjectTeacherSelect.click();
   await page.getByRole("option", { name: "teacher.two" }).click();
   if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
+  await dialog.getByLabel("Effective From").fill("2026-04-01");
   await dialog.getByRole("button", { name: "Assign subject" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Teacher assigned to the subject and section." })).toBeVisible();
   await expect(dialog).not.toBeVisible();
@@ -123,7 +126,7 @@ test("failed assignment refresh clears stale rows and disables new assignment ac
     if (path === "/school/eligible-teachers") { await route.fulfill({ json: { teachers: [{ principal_id: 31, username: "teacher.one" }] } }); return; }
     if (path === "/school/teacher-assignments" && method === "GET") {
       if (failAssignments) { await route.fulfill({ status: 503, json: { message: "Assignment service temporarily unavailable." } }); return; }
-      await route.fulfill({ json: { assignments: [{ id: 91, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: 31, teacher_username: "teacher.one", revoked_at: null }] } }); return;
+      await route.fulfill({ json: { assignments: [{ id: 91, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: 31, teacher_username: "teacher.one", effective_from: "2026-04-01", effective_to: null, revoked_at: null }] } }); return;
     }
     await route.fulfill({ status: 404, json: { message: `Unmocked E2E API request: ${method} ${path}` } });
   });
@@ -203,6 +206,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await inchargeTeacherSelect.click();
   await page.getByRole("option", { name: "teacher.one" }).click();
   if (await inchargeTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
+  await dialog.getByLabel("Class in-charge Effective From").fill("2026-04-01");
   await dialog.getByRole("button", { name: "Assign in-charge" }).click();
   await expect(dialog.getByText("Choose an eligible teacher for this section.")).toBeVisible();
   expect(createCalls).toBe(1);
@@ -210,6 +214,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await inchargeTeacherSelect.click();
   await page.getByRole("option", { name: "teacher.two" }).click();
   if (await inchargeTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
+  await dialog.getByLabel("Class in-charge Effective From").fill("2026-04-01");
   await dialog.getByRole("button", { name: "Assign in-charge" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Class in-charge assigned successfully." })).toBeVisible();
   await expect(dialog).not.toBeVisible();
