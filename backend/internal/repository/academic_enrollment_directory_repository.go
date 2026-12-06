@@ -15,7 +15,9 @@ const enrollmentDirectoryVisibleCTE = `WITH visible_enrollments AS (
 		 AND r.scope_type='school' AND r.principal_type='staff' AND r.role_key='school_admin' AND r.is_system=TRUE),
 		EXISTS (SELECT 1 FROM class_incharge_assignments cia
 		 WHERE cia.school_id=e.school_id AND cia.academic_year_id=e.academic_year_id
-		 AND cia.section_id=e.section_id AND cia.teacher_principal_id=$3 AND cia.revoked_at IS NULL),
+		 AND cia.section_id=e.section_id AND cia.teacher_principal_id=$3 AND cia.revoked_at IS NULL
+		 AND (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date >= cia.effective_from
+		 AND (cia.effective_to IS NULL OR (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date <= cia.effective_to)),
 		st.status
 	FROM student_enrollments e
 	JOIN students st ON st.id=e.student_id AND st.school_id=e.school_id
@@ -47,6 +49,8 @@ const enrollmentDirectoryVisibleCTE = `WITH visible_enrollments AS (
 					SELECT 1 FROM teacher_subject_assignments tsa
 					WHERE tsa.school_id=e.school_id AND tsa.academic_year_id=e.academic_year_id
 					  AND tsa.section_id=e.section_id AND tsa.teacher_principal_id=$3 AND tsa.revoked_at IS NULL
+					  AND (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date >= tsa.effective_from
+					  AND (tsa.effective_to IS NULL OR (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date <= tsa.effective_to)
 				)
 			)
 		)
