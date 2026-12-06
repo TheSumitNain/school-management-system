@@ -213,3 +213,12 @@ The goal is to end or replace a responsibility with the fewest necessary admin a
 - Subject Teacher date validation now runs for Effective To updates as well as inserts, rechecking Academic Year bounds and same-teacher/section/subject overlap at the database boundary.
 - The down migration restores the prior revocation-only guard and insert-only Subject Teacher date trigger without erasing Effective To data.
 - **Not yet implemented or verified:** application-level End Assignment mutation, timetable resolution/replacement, Class In-charge successor transaction, migration execution, and automated tests. V90 is authored on the feature branch only; do not apply it to the production-like database.
+
+
+### Phase 3 preparation — safe assignment end-date database guard (V90, 2026-12-06)
+
+- Added V90 migration files for a narrowly scoped, one-time `effective_to` update on an otherwise unchanged active assignment. Assignment identity and Effective From remain immutable; Effective To cannot be cleared; revoked rows remain immutable; revocation remains a separate one-way transition.
+- Extended Subject Teacher effective-date validation to UPDATE as well as INSERT, so Academic Year boundaries and same-teacher/section/subject overlap rules remain database-enforced when an end date is recorded.
+- Class In-charge end-date updates continue through the existing V89 date/overlap trigger.
+- A Subject Teacher assignment with any linked weekly timetable entry cannot receive an Effective To date or be revoked. Weekly timetable rows have no occurrence date, so ending such an assignment safely requires the separate explicit timetable-resolution workflow first. No timetable entry is deleted or reassigned by this migration.
+- Migration is authored on `feature/academic-assignment-lifecycle` only. It has NOT been run against PostgreSQL. Repository/API/UI end-date workflow, transactional replacement, and integration tests are still outstanding; this batch is not complete until those are implemented and validated.
