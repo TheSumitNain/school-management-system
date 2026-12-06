@@ -275,13 +275,14 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await page.getByRole("tab",{name:"Teacher assignments"}).click();
   await page.getByRole("button",{name:"End assignment"}).first().click();
   const subjectDialog=page.getByRole("dialog",{name:"End assignment"});
-  await subjectDialog.getByLabel("Assignment Effective To").fill("2026-12-20");
+  const endTodayIST=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+  await subjectDialog.getByLabel("Assignment Effective To").fill(endTodayIST);
   const removeResolution=subjectDialog.getByLabel("Resolve timetable entry 702");
   await removeResolution.click();
   await page.getByRole("option",{name:"Remove this weekly timetable entry"}).click();
   await subjectDialog.getByRole("button",{name:"End assignment"}).click();
   await expect(subjectDialog).not.toBeVisible();
-  await expect(page.getByRole("cell",{name:/2026-04-01 – 2026-12-20/})).toBeVisible();
+  await expect(page.getByRole("cell",{name:new RegExp("2026-04-01 – "+endTodayIST)})).toBeVisible();
   expect(subjectEndCalls).toBe(1);
   await page.getByRole("button",{name:"End assignment"}).last().click();
   const inchargeDialog=page.getByRole("dialog",{name:"End assignment"});
