@@ -666,7 +666,7 @@ func TestAcademicRoutesEnforceResourcePermissions(t *testing.T) {
 		{http.MethodPost, "/school/teacher-assignments", "teacher_assignments.manage", `{"academic_year_id":1,"section_id":1,"subject_id":1,"teacher_principal_id":1}`},
 		{http.MethodDelete, "/school/teacher-assignments/1", "teacher_assignments.manage", ""},
 		{http.MethodGet, "/school/class-incharge-assignments", "class_incharge_assignments.read", ""},
-		{http.MethodPost, "/school/class-incharge-assignments", "class_incharge_assignments.manage", `{"academic_year_id":1,"section_id":1,"teacher_principal_id":1}`},
+		{http.MethodPost, "/school/class-incharge-assignments", "class_incharge_assignments.manage", `{"academic_year_id":1,"section_id":1,"teacher_principal_id":1,"effective_from":"2028-04-01"}`},
 		{http.MethodDelete, "/school/class-incharge-assignments/1", "class_incharge_assignments.manage", ""},
 		{http.MethodGet, "/school/enrollments", "students.read_basic", ""},
 		{http.MethodGet, "/school/enrollment-directory", "students.read_basic", ""},
