@@ -83,6 +83,7 @@ func academicError(c *gin.Context,err error,resource string){
 	case errors.Is(err,repository.ErrAcademicAccessDenied):c.JSON(http.StatusForbidden,gin.H{"status":"error","message":"Academic operation is not authorized"})
 	case errors.Is(err,repository.ErrAcademicNotFound):c.JSON(http.StatusNotFound,gin.H{"status":"error","message":resource+" not found"})
 	case errors.Is(err,repository.ErrTeacherSubjectAssignmentOverlap):c.JSON(http.StatusConflict,gin.H{"status":"error","message":"This teacher already has an overlapping assignment for the selected subject and section","field_errors":gin.H{"teacher_principal_id":"This teacher is already assigned to this subject and section for an overlapping date range."}})
+	case errors.Is(err,repository.ErrClassInchargeAssignmentOverlap):c.JSON(http.StatusConflict,gin.H{"status":"error","message":"This section already has an overlapping permanent class in-charge assignment","field_errors":gin.H{"section_id":"This section already has a permanent class in-charge for an overlapping date range."}})
 	case errors.Is(err,repository.ErrAcademicAdmissionNumberConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","message":"Admission number is already used in this academic year","field_errors":gin.H{"admission_number":"This admission number is already in use for the selected academic year."}})
 	case errors.Is(err,repository.ErrAcademicRollNumberConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","message":"Roll number is already used in this section","field_errors":gin.H{"roll_number":"This roll number is already assigned to an active student in the selected section."}})
 	case errors.Is(err,repository.ErrStudentRegistrationNumberConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","message":"School registration number is already used by another student","field_errors":gin.H{"school_registration_number":"This registration number is already in use for another student in this school."}})
@@ -262,9 +263,30 @@ func(h *AcademicHandler) ListClassInchargeAssignments(c *gin.Context){
 	c.JSON(http.StatusOK,gin.H{"status":"success","assignments":items})
 }
 func(h *AcademicHandler) CreateClassInchargeAssignment(c *gin.Context){
-	a,s,ok:=h.ready(c);if !ok{return};var req struct{AcademicYearID int64 `json:"academic_year_id"`;SectionID int64 `json:"section_id"`;TeacherPrincipalID int64 `json:"teacher_principal_id"`}
+	a,s,ok:=h.ready(c);if !ok{return}
+	var req struct{
+		AcademicYearID int64 `json:"academic_year_id"`
+		SectionID int64 `json:"section_id"`
+		TeacherPrincipalID int64 `json:"teacher_principal_id"`
+		EffectiveFrom string `json:"effective_from"`
+		EffectiveTo *string `json:"effective_to"`
+	}
 	if c.ShouldBindJSON(&req)!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid request body"});return}
-	item,err:=h.service.CreateClassInchargeAssignment(c.Request.Context(),a,s,req.AcademicYearID,req.SectionID,req.TeacherPrincipalID);if err!=nil{academicError(c,err,"Class in-charge assignment");return}
+	from,parseErr:=parseEnrollmentDate(req.EffectiveFrom)
+	if parseErr!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Effective From is required and must be a valid date","field_errors":gin.H{"effective_from":"Select a valid effective start date."}});return}
+	var to *time.Time
+	if req.EffectiveTo!=nil&&strings.TrimSpace(*req.EffectiveTo)!=""{
+		parsed,err:=parseEnrollmentDate(*req.EffectiveTo)
+		if err!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Effective To must be a valid date","field_errors":gin.H{"effective_to":"Select a valid effective end date."}});return}
+		to=&parsed
+		if to.Before(from){c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Effective To cannot be before Effective From","field_errors":gin.H{"effective_to":"End date must be on or after the start date."}});return}
+	}
+	creator,ok:=h.service.(interface{
+		CreateClassInchargeAssignmentWithDates(context.Context,int64,int64,int64,int64,int64,time.Time,*time.Time)(*repository.ClassInchargeAssignment,error)
+	})
+	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Date-based class in-charge assignment is unavailable"});return}
+	item,err:=creator.CreateClassInchargeAssignmentWithDates(c.Request.Context(),a,s,req.AcademicYearID,req.SectionID,req.TeacherPrincipalID,from,to)
+	if err!=nil{academicError(c,err,"Class in-charge assignment");return}
 	c.JSON(http.StatusCreated,gin.H{"status":"success","assignment":item})
 }
 func(h *AcademicHandler) RevokeClassInchargeAssignment(c *gin.Context){
