@@ -395,8 +395,8 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO teacher_subject_assignments
 			(school_id, academic_year_id, section_id, subject_id,
-			 teacher_principal_id, assigned_by_principal_id)
-		VALUES ($1, $2, $3, $4, $5, $6)
+			 teacher_principal_id, assigned_by_principal_id, effective_from)
+		VALUES ($1, $2, $3, $4, $5, $6, DATE '2027-04-01')
 	`, schoolID, year2, section2, subjectID, teacherPrincipalID, actorPrincipalID); err != nil {
 		t.Fatalf("assign active same-school teacher to subject/section: %v", err)
 	}
