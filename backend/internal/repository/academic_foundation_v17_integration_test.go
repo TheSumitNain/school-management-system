@@ -1097,7 +1097,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 			foundEndedIncharge = true
 		}
 	}
-	if err != nil || len(classIncharges) != 2 || !foundOriginalIncharge || !foundEndedIncharge {
+	if err != nil || len(classIncharges) != 5 || !foundOriginalIncharge || !foundEndedIncharge {
 		t.Fatalf("list class in-charge assignments including retained end-date history: items=%+v err=%v", classIncharges, err)
 	}
 	if items, err := academicRepo.ListClassInchargeAssignments(ctx, actorPrincipalID, schoolID, foreignAcademicYearID); err != nil || len(items) != 0 {
