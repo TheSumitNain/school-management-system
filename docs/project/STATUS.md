@@ -3563,3 +3563,12 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Successor must be a different active Teaching teacher in the same school with the system Teacher role. The date must be later than the old Effective From and remain inside the same Academic Year.
 - Added repository integration coverage for success and audit-failure rollback, and a Playwright replacement-flow test.
 - Validation pending. PR #8 remains Draft; no persistent `school_management` migration has been run.
+
+### Latest academic-assignment lifecycle checkpoint — 2026-12-06
+
+This checkpoint supersedes earlier lifecycle entries above that list timetable resolution and Class In-charge successor replacement as pending:
+- Subject Teacher timetable dependency resolution now supports explicit per-entry replacement/removal in one transaction, with live-state/permission revalidation and audit records.
+- Permanent Class In-charge replacement now updates the old Effective To to the day before the successor start, creates the successor, and writes both audits atomically.
+- Integration tests cover incomplete resolution, audit-failure rollback, Class In-charge replacement and successor-audit rollback. Playwright covers both assignment resolution and Class In-charge replacement.
+- Current PR-head CI: migration application passed; Go integration tests and Playwright are running; frontend TypeScript/Vite build passed. Final CI conclusions and local validation remain pending.
+- PR #8 remains Draft. Do not run migrations against persistent `school_management`.
