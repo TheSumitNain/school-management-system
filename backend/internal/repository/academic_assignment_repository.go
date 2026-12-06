@@ -120,6 +120,32 @@ func (r *AcademicRepository) RevokeTeacherSubjectAssignment(ctx context.Context,
 	return nil
 }
 
+
+ // EndTeacherSubjectAssignment records an inclusive Effective To date without
+ // deleting history. Database triggers revalidate overlap and timetable links.
+ func (r *AcademicRepository) EndTeacherSubjectAssignment(ctx context.Context, actorID, schoolID, assignmentID int64, effectiveTo time.Time) error {
+  if r == nil || r.db == nil || assignmentID <= 0 { return ErrAcademicAccessDenied }
+  tx, err := r.db.Begin(ctx); if err != nil { return fmt.Errorf("begin teacher assignment end: %w", err) }
+  defer func(){ _ = tx.Rollback(ctx) }()
+  if err = authorizeAcademic(ctx, tx, actorID, schoolID, "teacher_assignments.manage"); err != nil { return err }
+  var yearID, sectionID, subjectID, teacherID int64
+  err = tx.QueryRow(ctx, `UPDATE teacher_subject_assignments
+    SET effective_to=$3
+    WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL AND effective_to IS NULL
+    RETURNING academic_year_id,section_id,subject_id,teacher_principal_id`,
+    assignmentID, schoolID, effectiveTo).Scan(&yearID,&sectionID,&subjectID,&teacherID)
+  if err != nil { return academicWriteError(err) }
+  if _, err = tx.Exec(ctx, `INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+    VALUES($1,$2,'school.teacher_subject_assignment.ended','teacher_subject_assignment',$3,'success',
+    jsonb_build_object('academic_year_id',$4::bigint,'section_id',$5::bigint,'subject_id',$6::bigint,
+      'teacher_principal_id',$7::bigint,'effective_to',$8::date))`,
+    actorID,schoolID,fmt.Sprint(assignmentID),yearID,sectionID,subjectID,teacherID,effectiveTo); err != nil {
+      return fmt.Errorf("audit teacher assignment end: %w",err)
+  }
+  if err=tx.Commit(ctx); err!=nil { return fmt.Errorf("commit teacher assignment end: %w",err) }
+  return nil
+}
+
 func (r *AcademicRepository) ListClassInchargeAssignments(ctx context.Context,actorID,schoolID,yearID int64)([]ClassInchargeAssignment,error){
 	if r==nil||r.db==nil{return nil,ErrAcademicAccessDenied}
 	if err:=authorizeAcademic(ctx,r.db,actorID,schoolID,"class_incharge_assignments.read");err!=nil{return nil,err}
@@ -215,6 +241,32 @@ func (r *AcademicRepository) RevokeClassInchargeAssignment(ctx context.Context,a
 		actorID,schoolID,fmt.Sprint(assignmentID),yearID,sectionID,teacherID);err!=nil{return fmt.Errorf("audit class in-charge assignment revocation: %w",err)}
 	if err=tx.Commit(ctx);err!=nil{return fmt.Errorf("commit class in-charge assignment revocation: %w",err)}
 	return nil
+}
+
+
+ // EndClassInchargeAssignment records the inclusive end date while retaining
+ // the permanent assignment row and its audit history.
+ func (r *AcademicRepository) EndClassInchargeAssignment(ctx context.Context, actorID, schoolID, assignmentID int64, effectiveTo time.Time) error {
+  if r == nil || r.db == nil || assignmentID <= 0 { return ErrAcademicAccessDenied }
+  tx, err := r.db.Begin(ctx); if err != nil { return fmt.Errorf("begin class in-charge assignment end: %w",err) }
+  defer func(){ _ = tx.Rollback(ctx) }()
+  if err=authorizeAcademic(ctx,tx,actorID,schoolID,"class_incharge_assignments.manage"); err!=nil { return err }
+  var yearID,sectionID,teacherID int64
+  err=tx.QueryRow(ctx,`UPDATE class_incharge_assignments
+    SET effective_to=$3
+    WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL AND effective_to IS NULL
+    RETURNING academic_year_id,section_id,teacher_principal_id`,
+    assignmentID,schoolID,effectiveTo).Scan(&yearID,&sectionID,&teacherID)
+  if err!=nil { return academicWriteError(err) }
+  if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+    VALUES($1,$2,'school.class_incharge_assignment.ended','class_incharge_assignment',$3,'success',
+    jsonb_build_object('academic_year_id',$4::bigint,'section_id',$5::bigint,
+      'teacher_principal_id',$6::bigint,'effective_to',$7::date))`,
+    actorID,schoolID,fmt.Sprint(assignmentID),yearID,sectionID,teacherID,effectiveTo);err!=nil {
+      return fmt.Errorf("audit class in-charge assignment end: %w",err)
+  }
+  if err=tx.Commit(ctx);err!=nil { return fmt.Errorf("commit class in-charge assignment end: %w",err) }
+  return nil
 }
 
 
