@@ -3593,3 +3593,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Qualification advisory was manually verified: exact mismatch warning appears for Mathematics specialization against Chemistry; missing specialization produces no warning and assignment remains allowed.
 - Remaining manual acceptance: inspect an assignment with linked weekly timetable entries, confirm dependency details and explicit replacement/removal choices, and cancel without changing live timetable data. Final authenticated read-only/no-manage access-scope checks remain release gates.
 - PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
+
+
+## 2026-12-06 — Academic Assignments focused verification checkpoint
+
+- User pulled commit `a88bfe7bcffab6f91fa328d999aa2895653bf66c`, which makes the read-only assignment E2E navigation locator deterministic, and reran the complete `frontend/e2e/teacher-assignments.spec.ts`: **8 passed (30.0s)**.
+- User ran full backend `go test ./...` with `RUN_POSTGRES_INTEGRATION_TESTS=1` and `DB_NAME=school_management_test`, followed by `go vet ./...`: both passed.
+- Previous focused frontend validation after the dependency empty-state UI fix included `npm run typecheck`, `npm run build`, and 6/6 focused assignment tests. The current focused suite is 8/8.
+- GitHub Actions for `a88bfe7` were still in progress when checked. The preceding full frontend CI run had 200 passed, 11 failed and 1 flaky across the wider app; unrelated Staff/Leave/Attendance/Reports/responsive failures remain visible. The read-only assignment test's duplicate Academics locator was corrected in `a88bfe7`.
+- Remaining manual acceptance: inspect a Subject Teacher assignment with linked weekly timetable entries, verify dependency preview and explicit resolution choices, then cancel without changing real timetable data. Do not seed dummy rows in `school_management`.
+- PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred. Do not mark Academic Assignments 100% complete until the linked-entry manual review and latest CI results are confirmed.
