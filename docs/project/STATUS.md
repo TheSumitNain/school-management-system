@@ -3532,3 +3532,14 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Current-IST effective-date checks now protect Class In-charge student roster, enrollment-history and attendance access.
 - Added repository integration assertions and updated the assignment form/API contract.
 - **Pending local verification:** V89 migration application, complete backend test suite, `go vet`, frontend `npm run typecheck`, `npm run build`, and focused Academic Assignments Playwright tests. No claim of local DB migration success or full browser acceptance is made.
+
+
+## Academic Assignments — lifecycle batch (feature branch, 2026-12-06)
+
+- Draft PR #8 contains the read-only Subject Teacher timetable dependency preview and revoke guard.
+- Reused existing V90 migration to allow a one-time Effective To update on Subject Teacher and Class In-charge rows while preserving append-only identity and audit history. Added a database guard preventing Subject Teacher end/revoke while weekly timetable entries remain linked.
+- Added transactional repository/service/handler/API paths for ending both assignment types; date update and audit write share one transaction.
+- Added End Assignment UI actions and Playwright coverage for both assignment types. Existing immediate Revoke remains separately available.
+- Added repository integration assertions for end-date persistence and repeated-submission rejection.
+- **Unverified:** no PostgreSQL migration run, Go tests/vet, frontend typecheck/build, or Playwright execution has been performed in this environment. CI status is not confirmed. Do not merge or apply migrations to the persistent school_management database until validation succeeds.
+- **Still pending:** explicit timetable replacement/removal in one transaction, one-step Class In-charge successor replacement, conflict/race tests, and full validation.
