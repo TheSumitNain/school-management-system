@@ -69,6 +69,8 @@ func attendanceSectionAllowed(ctx context.Context, db repositoryDB, actorID, sch
 		 AND sp.staff_type='teaching' AND sp.employment_status='active'
 		WHERE a.school_id=$1 AND a.section_id=$2 AND a.teacher_principal_id=$3
 		  AND a.revoked_at IS NULL AND ap.status='active' AND u.status='active'
+		  AND a.effective_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+		  AND (a.effective_to IS NULL OR a.effective_to >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)
 		  AND EXISTS (
 			SELECT 1 FROM principal_roles tpr
 			JOIN roles tr ON tr.id=tpr.role_id
@@ -142,6 +144,8 @@ func (r *AcademicRepository) ListAttendance(ctx context.Context,actorID,schoolID
 		       JOIN users cu ON cu.principal_id=cap.id AND cu.school_id=ci.school_id
 		       WHERE ci.school_id=$1 AND ci.section_id=e.section_id
 		         AND ci.teacher_principal_id=$5 AND ci.revoked_at IS NULL
+		         AND ci.effective_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+		         AND (ci.effective_to IS NULL OR ci.effective_to >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)
 		         AND cap.status='active' AND cu.status='active'
 		         AND EXISTS (
 				SELECT 1 FROM staff_profiles csp
