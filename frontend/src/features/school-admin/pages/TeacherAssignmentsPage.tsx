@@ -324,7 +324,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     const earliest = dayAfterCurrent.toISOString().slice(0,10);
     const yearEnd = years.find(year=>year.id===item.academic_year_id)?.ends_on.slice(0,10) ?? "";
     const start = todayIST > earliest ? todayIST : earliest;
-    setReplacementTeacherID("");
+    const eligibleSuccessors=teachers.filter(teacher=>teacher.principal_id!==item.teacher_principal_id);
+    setReplacementTeacherID(eligibleSuccessors.length===1?String(eligibleSuccessors[0].principal_id):"");
     setReplacementEffectiveFrom(start <= yearEnd ? start : "");
     setReplacementError("");
     setReplaceInchargeTarget(item);
