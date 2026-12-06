@@ -3466,9 +3466,9 @@ test("staff profile clears the previous employee's academic assignments while th
     if (teacherID === "412") await new Promise(resolve => setTimeout(resolve, 300));
     try {
       await route.fulfill({ json: { assignments: teacherID === "411" ? [
-        { id: 1, academic_year_id: 3, class_name: "Class 8", section_name: "A", subject_name: "First Teacher Private Subject", assigned_at: "2026-04-01T00:00:00.000Z", teacher_principal_id: 411, revoked_at: null },
+        { id: 1, academic_year_id: 3, class_name: "Class 8", section_name: "A", subject_name: "First Teacher Private Subject", assigned_at: "2026-04-01T00:00:00.000Z", teacher_principal_id: 411, effective_from: "2026-04-01", effective_to: null, revoked_at: null },
       ] : [
-        { id: 2, academic_year_id: 3, class_name: "Class 9", section_name: "B", subject_name: "Second Teacher Subject", assigned_at: "2026-04-01T00:00:00.000Z", teacher_principal_id: 412, revoked_at: null },
+        { id: 2, academic_year_id: 3, class_name: "Class 9", section_name: "B", subject_name: "Second Teacher Subject", assigned_at: "2026-04-01T00:00:00.000Z", teacher_principal_id: 412, effective_from: "2026-04-01", effective_to: null, revoked_at: null },
       ] } });
     } catch {
       // The first employee's in-flight request is intentionally aborted on profile change.
