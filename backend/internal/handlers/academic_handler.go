@@ -311,6 +311,20 @@ func(h *AcademicHandler) CreateClassInchargeAssignment(c *gin.Context){
 	if err!=nil{academicError(c,err,"Class in-charge assignment");return}
 	c.JSON(http.StatusCreated,gin.H{"status":"success","assignment":item})
 }
+func(h *AcademicHandler) ReplaceClassInchargeAssignment(c *gin.Context) {
+	a,s,ok:=h.ready(c); if !ok{return}
+	id,valid:=academicID(c,"assignmentID"); if !valid { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid assignment ID"}); return }
+	var req struct { TeacherPrincipalID int64 `json:"teacher_principal_id"`; EffectiveFrom string `json:"effective_from"` }
+	if c.ShouldBindJSON(&req)!=nil || req.TeacherPrincipalID<=0 { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Select a valid replacement teacher"}); return }
+	start,err:=parseEnrollmentDate(req.EffectiveFrom)
+	if err!=nil { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Effective From is required and must be a valid date","field_errors":gin.H{"effective_from":"Select a valid start date."}}); return }
+	svc,ok:=h.service.(interface{ReplaceClassInchargeAssignment(context.Context,int64,int64,int64,int64,time.Time)(*repository.ClassInchargeAssignment,error)})
+	if !ok { c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Class in-charge replacement is unavailable"}); return }
+	item,err:=svc.ReplaceClassInchargeAssignment(c.Request.Context(),a,s,id,req.TeacherPrincipalID,start)
+	if err!=nil { academicError(c,err,"Class in-charge replacement"); return }
+	c.JSON(http.StatusCreated,gin.H{"status":"success","assignment":item,"message":"Class in-charge replacement saved"})
+}
+
 func(h *AcademicHandler) EndClassInchargeAssignment(c *gin.Context) {
  a,s,ok:=h.ready(c); if !ok{return}
  id,valid:=academicID(c,"assignmentID"); if !valid { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid assignment ID"}); return }
