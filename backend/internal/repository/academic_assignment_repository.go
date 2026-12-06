@@ -218,13 +218,13 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 			JOIN auth_principals ap ON ap.id=a.teacher_principal_id AND ap.principal_type='staff' AND ap.status='active'
 			JOIN staff_profiles sp ON sp.principal_id=a.teacher_principal_id AND sp.school_id=a.school_id
 			WHERE a.id=$1 AND a.school_id=$2 AND a.academic_year_id=$3 AND a.section_id=$4 AND a.subject_id=$5
-			  AND a.revoked_at IS NULL AND a.effective_from<=$6 AND (a.effective_to IS NULL OR a.effective_to>=$6)
+			  AND a.revoked_at IS NULL AND a.effective_from<=(NOW() AT TIME ZONE 'Asia/Kolkata')::date AND a.effective_to IS NULL
 			  AND sp.staff_type='teaching' AND sp.employment_status='active'
 			  AND EXISTS (SELECT 1 FROM principal_roles pr JOIN roles ro ON ro.id=pr.role_id
 				WHERE pr.principal_id=a.teacher_principal_id AND pr.revoked_at IS NULL
 				AND ro.school_id=a.school_id AND ro.scope_type='school' AND ro.principal_type='staff'
 				AND ro.role_key='teacher' AND ro.is_system=TRUE)
-			FOR UPDATE OF a`,replacementID,schoolID,yearID,sectionID,subjectID,effectiveTo).Scan(&replacementTeacherID)
+			FOR UPDATE OF a`,replacementID,schoolID,yearID,sectionID,subjectID).Scan(&replacementTeacherID)
 		if err!=nil { return nil,ErrInvalidAcademicInput }
 		if replacementTeacherID==teacherID { return nil,ErrInvalidAcademicInput }
 		_,err=tx.Exec(ctx,`UPDATE timetable_entries
