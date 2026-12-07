@@ -941,3 +941,16 @@
 .staff-management-page .staff-attendance-inline-choice.status-absent[aria-pressed=true]{border-color:var(--color-danger);color:var(--color-danger);background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface));}
 .staff-management-page .staff-attendance-inline-choice.status-half_day[aria-pressed=true],.staff-management-page .staff-attendance-inline-choice.status-leave[aria-pressed=true]{border-color:var(--color-info);color:var(--color-info);background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface));}
 .staff-management-page .staff-attendance-inline-choice.status-late[aria-pressed=true]{border-color:var(--color-warning);color:var(--color-warning);background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface));}
+
+
+/* Employee profile dialogs render in a portal outside the Staff page root. */
+.staff-workload-summary{grid-auto-rows:64px;}
+.staff-workload-summary article{min-height:0;}
+.staff-workload-summary article>span{font-size:10px!important;line-height:1.2;white-space:nowrap;}
+.staff-workload-summary article>small{font-size:9px!important;line-height:1.2;white-space:nowrap;}
+
+/* Selected inline attendance marks must override the accent-colour base control rule. */
+:root .staff-attendance-inline-choice.status-present[aria-pressed="true"]{border-color:var(--color-success)!important;color:var(--color-success)!important;background:color-mix(in srgb,var(--color-success) 13%,var(--color-surface))!important;}
+:root .staff-attendance-inline-choice.status-absent[aria-pressed="true"]{border-color:var(--color-danger)!important;color:var(--color-danger)!important;background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface))!important;}
+:root .staff-attendance-inline-choice.status-half_day[aria-pressed="true"],:root .staff-attendance-inline-choice.status-leave[aria-pressed="true"]{border-color:var(--color-info)!important;color:var(--color-info)!important;background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface))!important;}
+:root .staff-attendance-inline-choice.status-late[aria-pressed="true"]{border-color:var(--color-warning)!important;color:var(--color-warning)!important;background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface))!important;}
