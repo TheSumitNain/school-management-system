@@ -132,6 +132,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await page.getByRole("option", { name: "Mathematics" }).click();
   if (await subjectSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   const subjectTeacherSelect = dialog.getByRole("combobox", { name: "Subject assignment teacher" });
+  await expect(dialog.getByRole("option")).toHaveCount(0);
   await subjectTeacherSelect.fill("teacher.one");
   await expect(dialog.getByRole("option", { name: "teacher.one" })).toBeVisible();
   await expect(dialog.getByRole("option", { name: "teacher.two" })).toHaveCount(0);
@@ -310,6 +311,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await page.getByRole("option", { name: "Class 4 · A" }).click();
   if (await inchargeSectionSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   const inchargeTeacherSelect = dialog.getByRole("combobox", { name: "Class in-charge teacher" });
+  await expect(dialog.getByRole("option")).toHaveCount(0);
   await inchargeTeacherSelect.fill("teacher.one");
   await expect(dialog.getByRole("option", { name: "teacher.one" })).toBeVisible();
   await expect(dialog.getByRole("option", { name: "teacher.two" })).toHaveCount(0);
