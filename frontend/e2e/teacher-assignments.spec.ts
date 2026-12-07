@@ -224,6 +224,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
   let createCalls = 0;
   let deleteCalls = 0;
   let failCreate = true;
+  let failDelete = true;
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -246,6 +247,11 @@ test("class in-charge assignment validates fields, recovers from server errors a
     }
     if (path === "/school/class-incharge-assignments/51" && method === "DELETE") {
       deleteCalls += 1;
+      if (failDelete) {
+        failDelete = false;
+        await route.fulfill({ status: 500, json: { status: "error", message: "Temporary class in-charge revoke failure." } });
+        return;
+      }
       incharges = incharges.map(item => ({ ...item, revoked_at: "2026-11-21T10:00:00Z" }));
       await route.fulfill({ json: { message: "Class in-charge revoked." } }); return;
     }
@@ -298,10 +304,13 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await page.getByRole("button", { name: "Revoke", exact: true }).click();
   const revokeDialog = page.getByRole("dialog", { name: "Revoke class in-charge?" });
   await revokeDialog.getByRole("button", { name: "Revoke assignment" }).click();
+  await expect(revokeDialog.getByText("Temporary class in-charge revoke failure.")).toBeVisible();
+  expect(deleteCalls).toBe(1);
+  await revokeDialog.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Class in-charge assignment revoked. Its history has been retained." })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: `${formatAssignmentDate("2026-04-01")} – Revoked on ${formatAssignmentDate("2026-11-21")}`, exact: true })).toBeVisible();
-  expect(deleteCalls).toBe(1);
+  expect(deleteCalls).toBe(2);
 });
 
 
