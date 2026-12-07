@@ -642,7 +642,7 @@ test("academic year filter resets both assignment lists to the first server page
 });
 
 
-test("a delayed dependency preview cannot replace the newer assignment preview", async ({ page }) => {
+test("a delayed end preview cannot overwrite a newer revoke preview", async ({ page }) => {
   const first = { id: 101, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: 31, teacher_username: "teacher.one", effective_from: "2026-04-01", effective_to: null, revoked_at: null };
   const second = { ...first, id: 102, teacher_principal_id: 32, teacher_username: "teacher.two" };
   let firstPreviewCalls = 0;
@@ -691,7 +691,7 @@ test("a delayed dependency preview cannot replace the newer assignment preview",
 
   const subjectRows = page.locator(".assignment-panel").first().getByRole("row");
   await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.one" }));
-  await page.getByRole("button", { name: "Revoke", exact: true }).click();
+  await page.getByRole("button", { name: "End assignment", exact: true }).click();
   await expect.poll(() => firstPreviewCalls).toBe(1);
 
   await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.two" }));
