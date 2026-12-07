@@ -352,7 +352,9 @@ test("replaces permanent class in-charge in one request and retains previous his
 
 
 test("scheduled class in-charge exposes cancellation wording and retains future lifecycle actions", async ({ page }) => {
-  const scheduled = { id: 71, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", teacher_principal_id: 32, teacher_username: "teacher.two", effective_from: "2026-12-07", effective_to: null, revoked_at: null };
+  const tomorrowIST = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) + "T00:00:00Z");
+  tomorrowIST.setUTCDate(tomorrowIST.getUTCDate() + 1);
+  const scheduled = { id: 71, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", teacher_principal_id: 32, teacher_username: "teacher.two", effective_from: tomorrowIST.toISOString().slice(0, 10), effective_to: null, revoked_at: null };
   await page.route("**/api/**", async route => {
     const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\/api/,""); const method=request.method();
     if(path==="/auth/refresh"){await route.fulfill({status:401,json:{message:"No active session"}});return;}
