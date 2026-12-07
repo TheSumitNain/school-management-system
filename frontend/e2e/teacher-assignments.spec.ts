@@ -1021,7 +1021,7 @@ test("read-only subject assignment access loads only required data", async ({ pa
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
-    const path = url.pathname.replace(/^\\/api/, "");
+    const path = url.pathname.startsWith("/api/") ? url.pathname.slice(4) : url.pathname;
     const method = request.method();
     requestCounts[`${method} ${path}`] = (requestCounts[`${method} ${path}`] ?? 0) + 1;
 
