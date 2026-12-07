@@ -650,7 +650,7 @@ test("staff directory filters independently narrow staff type, employment, login
   await page.getByRole("button", { name: "Filter by employment status" }).click();
   await page.getByRole("option", { name: "All employment", exact: true }).click();
 
-  const profileCompletenessFilter = page.locator(".staff-directory-advanced-filters .app-select").nth(1).locator("button.app-select-trigger");
+  const profileCompletenessFilter = page.locator(".staff-directory-advanced-filters .app-select").nth(3).locator("button.app-select-trigger");
   await expect(profileCompletenessFilter).toBeVisible();
   await profileCompletenessFilter.click();
   await page.getByRole("option", { name: "Incomplete", exact: true }).click();
