@@ -598,6 +598,13 @@ test("staff directory filters independently narrow staff type, employment, login
   await expect(directoryControls.getByRole("textbox", { name: "Search staff by name, code, designation, mobile or username" })).toBeVisible();
   await expect(directoryControls.getByRole("button", { name: "Advanced filters" })).toBeVisible();
   expect((await directoryControls.boundingBox())!.y).toBeLessThan((await directoryFilterRow.boundingBox())!.y);
+  await expect(page.getByRole("button", { name: "Filter by staff type" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Filter by employment status" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Filter by login account status" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Filter by profile completeness" })).toHaveCount(0);
+  const advancedFiltersToggle = page.getByRole("button", { name: "Advanced filters" });
+  await advancedFiltersToggle.click();
+  await expect(page.getByRole("button", { name: "Hide advanced filters" })).toHaveAttribute("aria-expanded", "true");
 
   await page.getByRole("button", { name: "Filter by staff type" }).click();
   await page.getByRole("option", { name: "Teaching", exact: true }).click();
@@ -626,11 +633,6 @@ test("staff directory filters independently narrow staff type, employment, login
   await expect(page.getByRole("button", { name: "View profile for profile.unknown" })).toBeVisible();
   await expect(page.getByRole("button", { name: "View profile for inactive.disabled" })).toHaveCount(0);
 
-  const advancedFiltersToggle = page.getByRole("button", { name: "Advanced filters" });
-  await expect(advancedFiltersToggle).toHaveAttribute("aria-expanded", "false");
-  await advancedFiltersToggle.click();
-  await expect(page.getByRole("button", { name: "Hide advanced filters" })).toHaveAttribute("aria-expanded", "true");
-
   await page.getByRole("button", { name: "Filter by login account status" }).click();
   await page.getByRole("option", { name: "Disabled", exact: true }).click();
   await expect(page.getByText("1–3 of 3 staff members")).toBeVisible();
@@ -639,10 +641,10 @@ test("staff directory filters independently narrow staff type, employment, login
   await expect(page.getByRole("button", { name: "View profile for profile.unknown" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Enable profile.unknown" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "View profile for active.enabled" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Hide advanced filters.*1/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Hide advanced filters.*2/ })).toBeVisible();
   await page.getByRole("button", { name: "Hide advanced filters" }).click();
-  await expect(page.getByRole("button", { name: /Advanced filters.*1/ })).toBeVisible();
-  await page.getByRole("button", { name: /Advanced filters.*1/ }).click();
+  await expect(page.getByRole("button", { name: /Advanced filters.*2/ })).toBeVisible();
+  await page.getByRole("button", { name: /Advanced filters.*2/ }).click();
   await page.getByRole("button", { name: "Filter by login account status" }).click();
   await page.getByRole("option", { name: "All accounts", exact: true }).click();
   await page.getByRole("button", { name: "Filter by employment status" }).click();
