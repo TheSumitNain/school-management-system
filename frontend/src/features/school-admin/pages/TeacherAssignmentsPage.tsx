@@ -416,6 +416,13 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     return todayIST < start ? start : todayIST > yearEnd ? yearEnd : todayIST;
   }
 
+  function minimumReplacementStartDate(item: ClassInchargeAssignment) {
+    const dayAfterCurrent = new Date(item.effective_from.slice(0,10) + "T00:00:00Z");
+    dayAfterCurrent.setUTCDate(dayAfterCurrent.getUTCDate() + 1);
+    const earliest = dayAfterCurrent.toISOString().slice(0,10);
+    return todayIST > earliest ? todayIST : earliest;
+  }
+
   async function requestEndSubject(item: TeacherSubjectAssignment) {
     lifecyclePreviewControllerRef.current?.abort();
     const controller = new AbortController();
@@ -505,11 +512,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   }
 
   function requestReplaceIncharge(item: ClassInchargeAssignment) {
-    const dayAfterCurrent = new Date(item.effective_from.slice(0,10) + "T00:00:00Z");
-    dayAfterCurrent.setUTCDate(dayAfterCurrent.getUTCDate()+1);
-    const earliest = dayAfterCurrent.toISOString().slice(0,10);
     const yearEnd = years.find(year=>year.id===item.academic_year_id)?.ends_on.slice(0,10) ?? "";
-    const start = todayIST > earliest ? todayIST : earliest;
+    const start = minimumReplacementStartDate(item);
     const eligibleSuccessors=teachers.filter(teacher=>teacher.principal_id!==item.teacher_principal_id);
     setReplacementTeacherID(eligibleSuccessors.length===1?String(eligibleSuccessors[0].principal_id):"");
     setReplacementEffectiveFrom(start <= yearEnd ? start : "");
@@ -521,8 +525,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     if (!replaceInchargeTarget) return;
     if (!replacementTeacherID) { setReplacementError("Select the successor teacher."); return; }
     if (!replacementEffectiveFrom) { setReplacementError("Select the successor Effective From date."); return; }
-    if (replacementEffectiveFrom <= replaceInchargeTarget.effective_from.slice(0,10)) {
-      setReplacementError("Successor must start after the current assignment begins."); return;
+    if (replacementEffectiveFrom < minimumReplacementStartDate(replaceInchargeTarget)) {
+      setReplacementError("Successor must start today or later and after the current assignment begins."); return;
     }
     const assignmentYearEnd = years.find(year=>year.id===replaceInchargeTarget.academic_year_id)?.ends_on.slice(0,10);
     if (assignmentYearEnd && replacementEffectiveFrom > assignmentYearEnd) {
@@ -683,7 +687,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
             <Select ariaLabel="Successor class in-charge teacher" value={replacementTeacherID} onChange={setReplacementTeacherID} options={[{value:"",label:"Select teacher"},...teachers.filter(teacher=>teacher.principal_id!==replaceInchargeTarget.teacher_principal_id).map(teacher=>({value:String(teacher.principal_id),label:teacher.username}))]}/>
           </label>
           <label><FieldLabel label="Successor Effective From" required/>
-            <DatePicker ariaLabel="Successor Effective From" value={replacementEffectiveFrom} onChange={value=>{setReplacementEffectiveFrom(value);setReplacementError("");}} min={(()=>{const d=new Date(replaceInchargeTarget.effective_from.slice(0,10)+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10)})()} max={years.find(year=>year.id===replaceInchargeTarget.academic_year_id)?.ends_on.slice(0,10)} withinModal />
+            <DatePicker ariaLabel="Successor Effective From" value={replacementEffectiveFrom} onChange={value=>{setReplacementEffectiveFrom(value);setReplacementError("");}} min={minimumReplacementStartDate(replaceInchargeTarget)} max={years.find(year=>year.id===replaceInchargeTarget.academic_year_id)?.ends_on.slice(0,10)} withinModal />
           </label>
           <p className="assignment-record-context">The previous in-charge will end on the day before the selected start date.</p>
           {replacementError && <p className="academic-feedback error" role="alert">{replacementError}</p>}
