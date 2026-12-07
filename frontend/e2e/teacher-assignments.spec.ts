@@ -707,3 +707,65 @@ test("a delayed end preview cannot overwrite a newer revoke preview", async ({ p
   await expect(dialog.getByText("Day 3 · Period 2 · A · Mathematics")).toBeVisible();
   await expect(dialog.getByText(/Revoke teacher\.one’s subject assignment/)).toHaveCount(0);
 });
+
+test("scheduled subject assignment uses cancellation wording and retains history", async ({ page }) => {
+  const tomorrowIST = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) + "T00:00:00Z");
+  tomorrowIST.setUTCDate(tomorrowIST.getUTCDate() + 1);
+  const scheduled = { id: 111, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: 31, teacher_username: "teacher.one", effective_from: tomorrowIST.toISOString().slice(0, 10), effective_to: null, revoked_at: null };
+  let row = { ...scheduled };
+  let revokeCalls = 0;
+
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api/, "");
+    const method = request.method();
+    if (path === "/auth/refresh") { await route.fulfill({ status: 401, json: { message: "No active session" } }); return; }
+    if (path === "/auth/login" && method === "POST") {
+      await route.fulfill({ json: { access_token: "e2e-scheduled-subject-token", token_type: "Bearer", principal: { principal_id: 127, principal_type: "staff", status: "active", school_id: 10 } } }); return;
+    }
+    if (path === "/auth/me") {
+      await route.fulfill({ json: { principal_id: 127, principal_type: "staff", school_id: 10, username: "e2e-scheduled-subject", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "teacher_assignments.manage"] } }); return;
+    }
+    if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return; }
+    if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
+    if (path === "/school/sections") { await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
+    if (path === "/school/subjects") { await route.fulfill({ json: { subjects: [{ id: 21, name: "Mathematics", is_active: true }] } }); return; }
+    if (path === "/school/eligible-teachers") { await route.fulfill({ json: { teachers: [{ principal_id: 31, username: "teacher.one" }] } }); return; }
+    if (path === "/school/teacher-assignments" && method === "GET") {
+      await route.fulfill({ json: { assignments: [row], pagination: { limit: 50, offset: 0, total: 1 } } }); return;
+    }
+    if (path === "/school/teacher-assignments/111/dependencies" && method === "GET") {
+      await route.fulfill({ json: { preview: { assignment_id: 111, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 31, dependencies: [] } } }); return;
+    }
+    if (path === "/school/teacher-assignments/111" && method === "DELETE") {
+      revokeCalls += 1;
+      row = { ...row, revoked_at: new Date().toISOString() };
+      await route.fulfill({ json: { message: "Assignment revoked." } }); return;
+    }
+    await route.fulfill({ status: 404, json: { message: `Unmocked E2E API request: ${method} ${path}` } });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-scheduled-subject");
+  await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("tab", { name: "Teacher assignments" }).click();
+
+  const scheduledRow = page.getByRole("row").filter({ hasText: "teacher.one" });
+  await expect(scheduledRow.getByRole("cell", { name: "Scheduled", exact: true })).toBeVisible();
+  await openAssignmentRowMenu(scheduledRow);
+  await page.getByRole("button", { name: "Cancel scheduled assignment", exact: true }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Cancel scheduled subject assignment?" });
+  await expect(dialog).toContainText("Cancel teacher.one’s subject assignment");
+  await expect(dialog).toContainText("will never become effective");
+  await expect(dialog.getByRole("button", { name: "Cancel scheduled assignment", exact: true })).toBeVisible();
+  expect(revokeCalls).toBe(0);
+
+  await dialog.getByRole("button", { name: "Cancel scheduled assignment", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Subject assignment revoked. Its history has been retained." })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
+  expect(revokeCalls).toBe(1);
+});
