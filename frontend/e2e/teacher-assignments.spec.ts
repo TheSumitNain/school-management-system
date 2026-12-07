@@ -1,4 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
+
+async function chooseDate(dialog: Locator, label: string, isoDate: string) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const trigger = dialog.getByRole("button", { name: label, exact: true });
+  await trigger.click();
+  const calendar = dialog.getByRole("dialog", { name: `Choose ${label.toLowerCase()}` });
+  await calendar.getByRole("button", { name: "Choose year" }).click();
+  await calendar.getByRole("button", { name: String(year), exact: true }).click();
+  await calendar.getByRole("button", { name: "Choose month" }).click();
+  const monthLabel = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+  await calendar.getByRole("button", { name: monthLabel, exact: true }).click();
+  await calendar.locator(".app-date-day").filter({ hasText: new RegExp(`^${day}) }).click();
+}
 
 test("subject teacher assignment validates fields, maps server errors and preserves revoke history", async ({ page }) => {
   let assignments: Array<Record<string, unknown>> = [];
@@ -83,7 +96,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await page.getByRole("option", { name: "teacher.one" }).click();
   if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await expect(dialog.getByText(/No exact specialization match was found/)).toBeVisible();
-  await dialog.getByLabel("Effective From").fill("2026-04-01");
+  await chooseDate(dialog, "Effective From", "2026-04-01");
   await dialog.getByRole("button", { name: "Assign subject" }).click();
 
   await expect(dialog.getByText("Choose a different teacher for this subject and section.")).toBeVisible();
@@ -94,7 +107,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await page.getByRole("option", { name: "teacher.two" }).click();
   if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await expect(dialog.getByText(/No exact specialization match was found/)).not.toBeVisible();
-  await dialog.getByLabel("Effective From").fill("2026-04-01");
+  await chooseDate(dialog, "Effective From", "2026-04-01");
   await dialog.getByRole("button", { name: "Assign subject" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Teacher assigned to the subject and section." })).toBeVisible();
   await expect(dialog).not.toBeVisible();
@@ -228,7 +241,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await inchargeTeacherSelect.click();
   await page.getByRole("option", { name: "teacher.one" }).click();
   if (await inchargeTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
-  await dialog.getByLabel("Class in-charge Effective From").fill("2026-04-01");
+  await chooseDate(dialog, "Class in-charge Effective From", "2026-04-01");
   await dialog.getByRole("button", { name: "Assign in-charge" }).click();
   await expect(dialog.getByText("Choose an eligible teacher for this section.")).toBeVisible();
   expect(createCalls).toBe(1);
@@ -236,7 +249,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await inchargeTeacherSelect.click();
   await page.getByRole("option", { name: "teacher.two" }).click();
   if (await inchargeTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
-  await dialog.getByLabel("Class in-charge Effective From").fill("2026-04-01");
+  await chooseDate(dialog, "Class in-charge Effective From", "2026-04-01");
   await dialog.getByRole("button", { name: "Assign in-charge" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Class in-charge assigned successfully." })).toBeVisible();
   await expect(dialog).not.toBeVisible();
@@ -285,7 +298,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await page.getByRole("button",{name:"End assignment"}).first().click();
   const subjectDialog=page.getByRole("dialog",{name:"End assignment"});
   const endTodayIST=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
-  await subjectDialog.getByLabel("Assignment Effective To").fill(endTodayIST);
+  await chooseDate(subjectDialog, "Assignment Effective To", endTodayIST);
   const removeResolution=subjectDialog.getByLabel("Resolve timetable entry 702");
   await removeResolution.click();
   await page.getByRole("option",{name:"Remove this weekly timetable entry"}).click();
@@ -299,7 +312,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await noDependencyDialog.getByRole("button",{name:"Cancel"}).click();
   await page.getByRole("button",{name:"End assignment"}).last().click();
   const inchargeDialog=page.getByRole("dialog",{name:"End assignment"});
-  await inchargeDialog.getByLabel("Assignment Effective To").fill("2026-12-21");
+  await chooseDate(inchargeDialog, "Assignment Effective To", "2026-12-21");
   await inchargeDialog.getByRole("button",{name:"End assignment"}).click();
   await expect(inchargeDialog).not.toBeVisible();
   await expect(page.getByRole("cell",{name:/2026-04-01 – 2026-12-21/})).toBeVisible();
@@ -341,7 +354,7 @@ test("replaces permanent class in-charge in one request and retains previous his
   await page.getByRole("option",{name:"teacher.one"}).click();
   const start=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
   const effectiveStart=start>"2026-04-02"?start:"2026-04-02";
-  await dialog.getByLabel("Successor Effective From").fill(effectiveStart);
+  await chooseDate(dialog, "Successor Effective From", effectiveStart);
   await dialog.getByRole("button",{name:"Confirm replacement"}).click();
   await expect(dialog).toBeHidden();
   expect(replacementCalls).toBe(1);
