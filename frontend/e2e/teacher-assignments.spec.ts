@@ -186,9 +186,9 @@ test("failed assignment refresh clears stale rows and disables new assignment ac
     if (path === "/auth/login" && method === "POST") { await route.fulfill({ json: { access_token: "e2e-teacher-load-token", token_type: "Bearer", principal: { principal_id: 122, principal_type: "staff", status: "active", school_id: 10 } } }); return; }
     if (path === "/auth/me") { await route.fulfill({ json: { principal_id: 122, principal_type: "staff", school_id: 10, username: "e2e-teacher-load", permissions: ["academic_years.read","classes.read","subjects.read","teacher_assignments.read","teacher_assignments.manage"] } }); return; }
     if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return; }
-    if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
-    if (path === "/school/sections") { await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
-    if (path === "/school/subjects") { await route.fulfill({ json: { subjects: [{ id: 21, name: "Mathematics", is_active: true }] } }); return; }
+    if (path === "/school/classes") { classCalls += 1; await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
+    if (path === "/school/sections") { sectionCalls += 1; await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
+    if (path === "/school/subjects") { subjectCalls += 1; await route.fulfill({ json: { subjects: [{ id: 21, name: "Mathematics", is_active: true }] } }); return; }
     if (path === "/school/eligible-teachers") { await route.fulfill({ json: { teachers: [{ principal_id: 31, username: "teacher.one" }] } }); return; }
     if (path === "/school/teacher-assignments" && method === "GET") {
       if (failAssignments) { await route.fulfill({ status: 503, json: { message: "Assignment service temporarily unavailable." } }); return; }
