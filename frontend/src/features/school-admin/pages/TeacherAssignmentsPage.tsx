@@ -22,6 +22,97 @@ type Subject = { id: number; name: string; is_active: boolean };
 
 type Props = { permissions: string[] };
 
+
+type TeacherAutocompleteProps = {
+  teachers: EligibleSchoolTeacher[];
+  value: string;
+  onChange: (value: string) => void;
+  ariaLabel: string;
+  invalid?: boolean;
+  describedBy?: string;
+  disabled?: boolean;
+};
+
+function TeacherAutocomplete({ teachers, value, onChange, ariaLabel, invalid = false, describedBy, disabled = false }: TeacherAutocompleteProps) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const selected = teachers.find(teacher => String(teacher.principal_id) === value);
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const matches = normalizedQuery
+    ? teachers.filter(teacher => teacher.username.toLocaleLowerCase().includes(normalizedQuery)).slice(0, 8)
+    : [];
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open]);
+
+  function chooseTeacher(teacher: EligibleSchoolTeacher) {
+    onChange(String(teacher.principal_id));
+    setQuery(teacher.username);
+    setOpen(false);
+  }
+
+  return (
+    <div className="assignment-teacher-autocomplete" ref={rootRef}>
+      <input
+        type="text"
+        role="combobox"
+        aria-label={ariaLabel}
+        aria-autocomplete="list"
+        aria-expanded={open && normalizedQuery.length > 0}
+        aria-controls={`${ariaLabel.replace(/[^a-z0-9]/gi, "-").toLowerCase()}-results`}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        autoComplete="off"
+        placeholder="Type teacher name or username"
+        value={open ? query : selected?.username ?? query}
+        disabled={disabled}
+        onFocus={() => setOpen(true)}
+        onChange={event => {
+          setQuery(event.target.value);
+          setOpen(true);
+          if (value) onChange("");
+        }}
+        onKeyDown={event => {
+          if (event.key === "Escape") setOpen(false);
+          if (event.key === "Enter" && matches.length === 1) {
+            event.preventDefault();
+            chooseTeacher(matches[0]);
+          }
+        }}
+      />
+      {open && normalizedQuery.length > 0 && (
+        <div
+          className="assignment-teacher-results"
+          id={`${ariaLabel.replace(/[^a-z0-9]/gi, "-").toLowerCase()}-results`}
+          role="listbox"
+          aria-label={`${ariaLabel} matching results`}
+        >
+          {matches.length > 0 ? matches.map(teacher => (
+            <button
+              key={teacher.principal_id}
+              type="button"
+              role="option"
+              aria-selected={String(teacher.principal_id) === value}
+              onMouseDown={event => event.preventDefault()}
+              onClick={() => chooseTeacher(teacher)}
+            >
+              <span>{teacher.username}</span>
+              {String(teacher.principal_id) === value && <span aria-hidden="true">Selected</span>}
+            </button>
+          )) : <p role="status">No matching teachers found.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function positionAssignmentMenu(menu: HTMLDetailsElement) {
   const trigger = menu.querySelector("summary");
   const popover = menu.querySelector<HTMLElement>(".assignment-row-menu-popover");
@@ -645,7 +736,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
           <label><FieldLabel label="Academic year" required/><Select ariaLabel="Subject assignment academic year" invalid={Boolean(fieldErrors.yearID)} describedBy={fieldErrors.yearID?"year-error":undefined} value={yearID} onChange={value=>{const year=activeYears.find(item=>String(item.id)===value);const today=getISTDateISO();const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setYearID(value);setSectionID("");setEffectiveFrom(year?today<start?start:today>end?end:today:"");setEffectiveTo("");setFieldErrors(current=>({...current,yearID:"",sectionID:"",effectiveFrom:"",effectiveTo:""}));}} placeholder="Select year" options={activeYears.map(item=>({value:String(item.id),label:item.name}))}/>{activeYears.length===0&&<small>No active academic year is available. Create or activate an academic year first.</small>}{fieldErrors.yearID&&<small className="app-field-error" id="year-error" role="alert">{fieldErrors.yearID}</small>}</label>
           <label><FieldLabel label="Section" required/><Select ariaLabel="Subject assignment section" invalid={Boolean(fieldErrors.sectionID)} describedBy={fieldErrors.sectionID?"section-error":undefined} value={sectionID} onChange={value=>{setSectionID(value);setFieldErrors(current=>({...current,sectionID:""}));}} placeholder="Select section" disabled={!yearID} options={subjectSections.filter(item=>String(item.academic_year_id)===yearID).map(item=>({value:String(item.id),label:`${classes.find(c=>c.id===item.class_id)?.name??"Class"} · ${item.name}`}))}/>{yearID&&subjectSections.filter(item=>String(item.academic_year_id)===yearID).length===0&&<small>No active sections exist for this academic year. Create or activate a section first.</small>}{fieldErrors.sectionID&&<small className="app-field-error" id="section-error" role="alert">{fieldErrors.sectionID}</small>}</label>
           <label><FieldLabel label="Subject" required/><Select ariaLabel="Subject" invalid={Boolean(fieldErrors.subjectID)} describedBy={fieldErrors.subjectID?"subject-error":undefined} value={subjectID} onChange={value=>{setSubjectID(value);setFieldErrors(current=>({...current,subjectID:""}));}} placeholder="Select subject" disabled={subjects.filter(item=>item.is_active).length===0} options={subjects.filter(item=>item.is_active).map(item=>({value:String(item.id),label:item.name}))}/>{subjects.filter(item=>item.is_active).length===0&&<small>No active subjects are available. Add or activate a subject first.</small>}{fieldErrors.subjectID&&<small className="app-field-error" id="subject-error" role="alert">{fieldErrors.subjectID}</small>}</label>
-          <label><FieldLabel label="Teacher" required/><Select ariaLabel="Subject assignment teacher" invalid={Boolean(fieldErrors.teacherID)} describedBy={fieldErrors.teacherID?"teacher-error":undefined} value={teacherID} onChange={value=>{setTeacherID(value);setFieldErrors(current=>({...current,teacherID:""}));}} placeholder="Select teacher" disabled={teachers.length===0} options={teachers.map(item=>({value:String(item.principal_id),label:item.username}))}/>{teachers.length===0&&<small>No eligible active Teachers are available. Create or enable a Teacher account first.</small>}{fieldErrors.teacherID&&<small className="app-field-error" id="teacher-error" role="alert">{fieldErrors.teacherID}</small>}</label>
+          <label><FieldLabel label="Teacher" required/><TeacherAutocomplete ariaLabel="Subject assignment teacher" teachers={teachers} value={teacherID} onChange={value=>{setTeacherID(value);setFieldErrors(current=>({...current,teacherID:""}));}} invalid={Boolean(fieldErrors.teacherID)} describedBy={fieldErrors.teacherID?"teacher-error":undefined} disabled={teachers.length===0}/>{teachers.length===0&&<small>No eligible active Teachers are available. Create or enable a Teacher account first.</small>}{fieldErrors.teacherID&&<small className="app-field-error" id="teacher-error" role="alert">{fieldErrors.teacherID}</small>}</label>
           {qualificationReviewLoading && <small className="assignment-qualification-review" role="status">Checking recorded specialization…</small>}
           {qualificationReview?.has_specialization_data && !qualificationReview.has_exact_subject_match && <p className="academic-feedback warning assignment-qualification-review" role="status">No exact specialization match was found for this subject in the teacher's recorded qualifications. Please review the qualification records. This is advisory only; assignment is still allowed.</p>}
           <div className="assignment-date-fields">
@@ -660,7 +751,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
         <form className="assignment-form" onSubmit={submitIncharge} noValidate>
           <label><FieldLabel label="Academic year" required/><Select ariaLabel="Class in-charge academic year" invalid={Boolean(fieldErrors.inchargeYearID)} describedBy={fieldErrors.inchargeYearID?"incharge-year-error":undefined} value={inchargeYearID} onChange={value=>{const year=activeYears.find(item=>String(item.id)===value);const today=getISTDateISO();const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setInchargeYearID(value);setInchargeSectionID("");setInchargeEffectiveFrom(year?today<start?start:today>end?end:today:"");setInchargeEffectiveTo("");setFieldErrors(current=>({...current,inchargeYearID:"",inchargeSectionID:"",inchargeEffectiveFrom:"",inchargeEffectiveTo:""}));}} placeholder="Select year" options={activeYears.map(item=>({value:String(item.id),label:item.name}))}/>{activeYears.length===0&&<small>No active academic year is available. Create or activate an academic year first.</small>}{fieldErrors.inchargeYearID&&<small className="app-field-error" id="incharge-year-error" role="alert">{fieldErrors.inchargeYearID}</small>}</label>
           <label><FieldLabel label="Section" required/><Select ariaLabel="Class in-charge section" invalid={Boolean(fieldErrors.inchargeSectionID)} describedBy={fieldErrors.inchargeSectionID?"incharge-section-error":undefined} value={inchargeSectionID} onChange={value=>{setInchargeSectionID(value);setFieldErrors(current=>({...current,inchargeSectionID:""}));}} placeholder="Select section" disabled={!inchargeYearID} options={inchargeSections.filter(item=>String(item.academic_year_id)===inchargeYearID).map(item=>({value:String(item.id),label:`${classes.find(c=>c.id===item.class_id)?.name??"Class"} · ${item.name}`}))}/>{inchargeYearID&&inchargeSections.filter(item=>String(item.academic_year_id)===inchargeYearID).length===0&&<small>No active sections exist for this academic year. Create or activate a section first.</small>}{fieldErrors.inchargeSectionID&&<small className="app-field-error" id="incharge-section-error" role="alert">{fieldErrors.inchargeSectionID}</small>}</label>
-          <label><FieldLabel label="Teacher" required/><Select ariaLabel="Class in-charge teacher" invalid={Boolean(fieldErrors.inchargeTeacherID)} describedBy={fieldErrors.inchargeTeacherID?"incharge-teacher-error":undefined} value={inchargeTeacherID} onChange={value=>{setInchargeTeacherID(value);setFieldErrors(current=>({...current,inchargeTeacherID:""}));}} placeholder="Select teacher" disabled={teachers.length===0} options={teachers.map(item=>({value:String(item.principal_id),label:item.username}))}/>{teachers.length===0&&<small>No eligible active Teachers are available. Create or enable a Teacher account first.</small>}{fieldErrors.inchargeTeacherID&&<small className="app-field-error" id="incharge-teacher-error" role="alert">{fieldErrors.inchargeTeacherID}</small>}</label>
+          <label><FieldLabel label="Teacher" required/><TeacherAutocomplete ariaLabel="Class in-charge teacher" teachers={teachers} value={inchargeTeacherID} onChange={value=>{setInchargeTeacherID(value);setFieldErrors(current=>({...current,inchargeTeacherID:""}));}} invalid={Boolean(fieldErrors.inchargeTeacherID)} describedBy={fieldErrors.inchargeTeacherID?"incharge-teacher-error":undefined} disabled={teachers.length===0}/>{teachers.length===0&&<small>No eligible active Teachers are available. Create or enable a Teacher account first.</small>}{fieldErrors.inchargeTeacherID&&<small className="app-field-error" id="incharge-teacher-error" role="alert">{fieldErrors.inchargeTeacherID}</small>}</label>
           <div className="assignment-date-fields">
             <label><FieldLabel label="Effective From" required/><DatePicker ariaLabel="Class in-charge Effective From" value={inchargeEffectiveFrom} onChange={value=>{setInchargeEffectiveFrom(value);setFieldErrors(current=>({...current,inchargeEffectiveFrom:""}));}} min={inchargeYearStart} max={inchargeYearEnd} withinModal invalid={Boolean(fieldErrors.inchargeEffectiveFrom)} />{fieldErrors.inchargeEffectiveFrom&&<small className="app-field-error" role="alert">{fieldErrors.inchargeEffectiveFrom}</small>}</label>
             <label><FieldLabel label="Effective To" status="optional"/><DatePicker ariaLabel="Class in-charge Effective To" value={inchargeEffectiveTo} onChange={value=>{setInchargeEffectiveTo(value);setFieldErrors(current=>({...current,inchargeEffectiveTo:""}));}} min={inchargeEffectiveFrom || inchargeYearStart} max={inchargeYearEnd} withinModal invalid={Boolean(fieldErrors.inchargeEffectiveTo)} />{fieldErrors.inchargeEffectiveTo&&<small className="app-field-error" role="alert">{fieldErrors.inchargeEffectiveTo}</small>}</label>
