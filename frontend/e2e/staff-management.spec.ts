@@ -3299,16 +3299,37 @@ test("academic assignment workspace creates and revokes subject and class in-cha
       return;
     }
     if (path === "/school/eligible-teachers" && method === "GET") {
-      await route.fulfill({ json: { teachers: [{ principal_id: 501, username: "teacher.alpha" }] } });
+      await route.fulfill({ json: { teachers: [{ principal_id: 501, username: "teacher.alpha" }, { principal_id: 502, username: "teacher.beta" }] } });
       return;
     }
     const subjectDependencies = path.match(/^\/school\/teacher-assignments\/(\d+)\/dependencies$/);
     if (subjectDependencies && method === "GET") {
-      await route.fulfill({ json: { preview: { assignment_id: Number(subjectDependencies[1]), academic_year_id: 2026, section_id: 301, subject_id: 9, teacher_principal_id: 501, dependencies: [] } } });
+      await route.fulfill({ json: { preview: { assignment_id: Number(subjectDependencies[1]), academic_year_id: 2026, section_id: 301, subject_id: 9, teacher_principal_id: 501, dependencies: [{ id: 811, section_id: 301, section_name: "A", subject_id: 9, subject_name: "Mathematics", day_of_week: 1, period_id: 4, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45" }] } } });
       return;
     }
     if (path === "/school/teacher-assignments" && method === "GET") {
-      await route.fulfill({ json: { assignments: teacherAssignments } });
+      const limit = Number(url.searchParams.get("limit") ?? 0);
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      if (limit === 100 && offset === 0) {
+        const firstPage = Array.from({ length: 100 }, (_, index) => ({
+          id: 2000 + index, academic_year_id: 2026, section_id: 301, section_name: "A",
+          class_name: "Class 6", subject_id: 9, subject_name: "Mathematics",
+          teacher_principal_id: 501, teacher_username: "teacher.alpha",
+          effective_from: "2026-04-01", effective_to: null, revoked_at: null,
+        }));
+        await route.fulfill({ json: { assignments: firstPage, pagination: { limit: 100, offset: 0, total: 101 } } });
+        return;
+      }
+      if (limit === 100 && offset === 100) {
+        await route.fulfill({ json: { assignments: [{
+          id: 3001, academic_year_id: 2026, section_id: 301, section_name: "A",
+          class_name: "Class 6", subject_id: 9, subject_name: "Mathematics",
+          teacher_principal_id: 502, teacher_username: "teacher.beta",
+          effective_from: "2026-04-01", effective_to: null, revoked_at: null,
+        }], pagination: { limit: 100, offset: 100, total: 101 } } });
+        return;
+      }
+      await route.fulfill({ json: { assignments: teacherAssignments, pagination: { limit: limit || 50, offset, total: teacherAssignments.length } } });
       return;
     }
     if (path === "/school/class-incharge-assignments" && method === "GET") {
@@ -3365,6 +3386,13 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   const subjectRow = page.getByRole("row").filter({ hasText: "Mathematics" });
   await expect(subjectRow).toContainText("teacher.alpha");
   await expect(subjectRow).toContainText("Active");
+  await subjectRow.locator(".assignment-row-menu > summary").click();
+  await subjectRow.locator(".assignment-row-menu-popover").getByRole("button", { name: "End assignment" }).click();
+  const endDialog = page.getByRole("dialog", { name: "End assignment" });
+  await endDialog.getByRole("button", { name: "Resolve timetable entry 811" }).click();
+  await expect(page.locator(".app-select-popup").getByRole("option", { name: "Replace with teacher.beta" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await endDialog.getByRole("button", { name: "Cancel" }).click();
   await subjectRow.locator(".assignment-row-menu > summary").click();
   await subjectRow.locator(".assignment-row-menu-popover").getByRole("button", { name: "Revoke" }).click();
   const subjectConfirm = page.getByRole("dialog", { name: "Revoke subject assignment?" });
