@@ -620,6 +620,11 @@ test("staff directory filters independently narrow staff type, employment, login
   await expect(page.getByRole("button", { name: "View profile for profile.unknown" })).toBeVisible();
   await expect(page.getByRole("button", { name: "View profile for inactive.disabled" })).toHaveCount(0);
 
+  const advancedFiltersToggle = page.getByRole("button", { name: "Advanced filters" });
+  await expect(advancedFiltersToggle).toHaveAttribute("aria-expanded", "false");
+  await advancedFiltersToggle.click();
+  await expect(page.getByRole("button", { name: "Hide advanced filters" })).toHaveAttribute("aria-expanded", "true");
+
   await page.getByRole("button", { name: "Filter by login account status" }).click();
   await page.getByRole("option", { name: "Disabled", exact: true }).click();
   await expect(page.getByText("1–3 of 3 staff members")).toBeVisible();
@@ -628,12 +633,16 @@ test("staff directory filters independently narrow staff type, employment, login
   await expect(page.getByRole("button", { name: "View profile for profile.unknown" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Enable profile.unknown" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "View profile for active.enabled" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Hide advanced filters.*1/ })).toBeVisible();
+  await page.getByRole("button", { name: "Hide advanced filters" }).click();
+  await expect(page.getByRole("button", { name: /Advanced filters.*1/ })).toBeVisible();
+  await page.getByRole("button", { name: /Advanced filters.*1/ }).click();
   await page.getByRole("button", { name: "Filter by login account status" }).click();
   await page.getByRole("option", { name: "All accounts", exact: true }).click();
   await page.getByRole("button", { name: "Filter by employment status" }).click();
   await page.getByRole("option", { name: "All employment", exact: true }).click();
 
-  const profileCompletenessFilter = page.locator(".staff-directory-filters .app-select").nth(3).locator("button.app-select-trigger");
+  const profileCompletenessFilter = page.locator(".staff-directory-advanced-filters .app-select").nth(1).locator("button.app-select-trigger");
   await expect(profileCompletenessFilter).toBeVisible();
   await profileCompletenessFilter.click();
   await page.getByRole("option", { name: "Incomplete", exact: true }).click();
