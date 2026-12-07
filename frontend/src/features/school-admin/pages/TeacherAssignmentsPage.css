@@ -317,3 +317,45 @@
   .app-modal-content .assignment-form { gap: 12px; }
   .assignment-record-context { padding: 9px 10px; }
 }
+
+
+/* Keep assignment selectors aligned exactly like the shared Leave/Holiday controls.
+   The page's generic button rules must not alter the select trigger's text geometry. */
+.assignment-panel .app-select-trigger,
+.app-modal-content .assignment-form .app-select-trigger {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--control-height-md, 42px);
+  min-height: var(--control-height-md, 42px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 0 12px;
+  border-width: 1px;
+  line-height: 1;
+  text-align: left;
+  vertical-align: middle;
+}
+.assignment-panel .app-select-trigger > .app-select-value,
+.assignment-panel .app-select-trigger > .app-select-placeholder,
+.app-modal-content .assignment-form .app-select-trigger > .app-select-value,
+.app-modal-content .assignment-form .app-select-trigger > .app-select-placeholder {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  line-height: 1.35;
+  text-align: left;
+  white-space: nowrap;
+  transform: none;
+}
+.assignment-panel .app-select-trigger > svg,
+.app-modal-content .assignment-form .app-select-trigger > svg {
+  display: block;
+  flex: 0 0 auto;
+  margin: 0;
+  align-self: center;
+}
