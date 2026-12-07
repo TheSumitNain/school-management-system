@@ -905,3 +905,19 @@
   background: var(--color-surface-muted);
   border-bottom: 1px solid var(--color-border);
 }
+
+/* Keep staff workspace cards consistent and prevent nested content from widening them. */
+.staff-management-page :is(
+  .staff-profile-section,
+  .staff-profile-overview > div,
+  .staff-record-card,
+  .staff-history-item,
+  .staff-role-panel,
+  .staff-override-panel,
+  .assignment-panel
+) {
+  min-width: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: var(--color-surface);
+}
