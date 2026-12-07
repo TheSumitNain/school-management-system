@@ -184,7 +184,7 @@ test("failed assignment refresh clears stale rows and disables new assignment ac
     const method = request.method();
     if (path === "/auth/refresh") { await route.fulfill({ status: 401, json: { message: "No active session" } }); return; }
     if (path === "/auth/login" && method === "POST") { await route.fulfill({ json: { access_token: "e2e-teacher-load-token", token_type: "Bearer", principal: { principal_id: 122, principal_type: "staff", status: "active", school_id: 10 } } }); return; }
-    if (path === "/auth/me") { await route.fulfill({ json: { principal_id: 122, principal_type: "staff", school_id: 10, username: "e2e-teacher-load", permissions: ["academic_years.read","classes.read","subjects.read","teacher_assignments.read","teacher_assignments.manage"] } }); return; }
+    if (path === "/auth/me") { await route.fulfill({ json: { principal_id: 122, principal_type: "staff", school_id: 10, username: "e2e-teacher-load", permissions: ["academic_years.read","classes.read","subjects.read","teacher_assignments.read","teacher_assignments.manage","class_incharge_assignments.read"] } }); return; }
     if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return; }
     if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
     if (path === "/school/sections") { await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
@@ -193,6 +193,10 @@ test("failed assignment refresh clears stale rows and disables new assignment ac
     if (path === "/school/teacher-assignments" && method === "GET") {
       if (failAssignments) { await route.fulfill({ status: 503, json: { message: "Assignment service temporarily unavailable." } }); return; }
       await route.fulfill({ json: { assignments: [{ id: 91, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: 31, teacher_username: "teacher.one", effective_from: "2026-04-01", effective_to: null, revoked_at: null }] } }); return;
+    }
+    if (path === "/school/class-incharge-assignments" && method === "GET") {
+      if (failAssignments) { await route.fulfill({ status: 503, json: { message: "Assignment service temporarily unavailable." } }); return; }
+      await route.fulfill({ json: { assignments: [{ id: 51, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", teacher_principal_id: 41, teacher_username: "incharge.teacher", effective_from: "2026-04-01", effective_to: null, revoked_at: null }] } }); return;
     }
     await route.fulfill({ status: 404, json: { message: `Unmocked E2E API request: ${method} ${path}` } });
   });
@@ -204,11 +208,13 @@ test("failed assignment refresh clears stale rows and disables new assignment ac
   await page.getByRole("button", { name: "Academics" }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
   await expect(page.getByRole("cell", { name: "teacher.one" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "incharge.teacher" })).toBeVisible();
 
   failAssignments = true;
   await page.locator(".teacher-assignments .assignment-heading > button").click();
   await expect(page.getByRole("alert").filter({ hasText: "Assignment service temporarily unavailable." })).toBeVisible();
   await expect(page.getByRole("cell", { name: "teacher.one" })).not.toBeVisible();
+  await expect(page.getByRole("cell", { name: "incharge.teacher" })).not.toBeVisible();
   await expect(page.getByRole("button", { name: "Assign subject teacher" })).toBeDisabled();
 });
 
