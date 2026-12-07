@@ -309,7 +309,7 @@
 .app-modal-content .assignment-form .app-modal-actions .assignment-end-confirm {
   border-color: var(--color-warning);
   background: var(--color-warning);
-  color: #fff;
+  color: var(--color-on-brand);
 }
 @media (max-width: 600px) {
   .assignment-panel .toolbar { align-items: flex-start; }
