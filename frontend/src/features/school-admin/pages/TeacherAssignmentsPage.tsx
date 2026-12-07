@@ -131,6 +131,18 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     setLoading(false);
   }, [canReadYears, canReadClasses, canReadSubjects, canReadTeacherAssignments, canReadIncharges]);
 
+  useEffect(() => {
+    const closeOutsideMenus = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      document.querySelectorAll(".assignment-row-menu[open]").forEach(menu => {
+        if (!menu.contains(target)) menu.removeAttribute("open");
+      });
+    };
+    document.addEventListener("pointerdown", closeOutsideMenus);
+    return () => document.removeEventListener("pointerdown", closeOutsideMenus);
+  }, []);
+
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
