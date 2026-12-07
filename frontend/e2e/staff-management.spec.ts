@@ -3389,7 +3389,8 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   const inchargeRow = inchargePanel.getByRole("row").filter({ hasText: "teacher.alpha" }).filter({ hasText: "Class 6 · A" });
   await expect(inchargeRow).toContainText("Active");
   await expect(inchargeRow).toContainText("Ongoing");
-  await inchargeRow.getByRole("button", { name: "Revoke" }).click();
+  await inchargeRow.locator(".assignment-row-menu > summary").click();
+  await inchargeRow.locator(".assignment-row-menu-popover").getByRole("button", { name: "Revoke" }).click();
   const inchargeConfirm = page.getByRole("dialog", { name: "Revoke class in-charge?" });
   await inchargeConfirm.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(inchargePanel.getByRole("row").filter({ hasText: "teacher.alpha" }).filter({ hasText: "Class 6 · A" })).toContainText("Revoked");
@@ -4922,7 +4923,7 @@ test("leave decisions refresh approved-leave context when attendance is reopened
   const decision=page.getByRole("dialog",{name:"Approve leave request"});
   await decision.getByRole("button",{name:"Confirm approval"}).click();
   await expect(page.getByText("Leave request approved.")).toBeVisible();
-  await expect(requestRow).toContainText("approved");
+  await expect(requestRow).toContainText(/Approved/);
   await page.getByRole("button", { name: "Attendance",exact:true}).click();
    await switchStaffAttendanceView(page, "daily");
   await expect.poll(()=>approvedContextReads).toBeGreaterThan(initialReads);
