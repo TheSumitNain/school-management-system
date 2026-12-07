@@ -77,7 +77,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const [incharges, setIncharges] = useState<ClassInchargeAssignment[]>([]);
   const [subjectOffset, setSubjectOffset] = useState(0);
   const [inchargeOffset, setInchargeOffset] = useState(0);
-  const [assignmentRefreshKey, setAssignmentRefreshKey] = useState(0);
+  const [subjectRefreshKey, setSubjectRefreshKey] = useState(0);
+  const [inchargeRefreshKey, setInchargeRefreshKey] = useState(0);
   const [subjectPagination, setSubjectPagination] = useState({ limit: 50, offset: 0, total: 0 });
   const [inchargePagination, setInchargePagination] = useState({ limit: 50, offset: 0, total: 0 });
   const [subjectListLoading, setSubjectListLoading] = useState(false);
@@ -159,7 +160,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     });
     setLoadErrors(errors);
     setLoading(false);
-    setAssignmentRefreshKey(value => value + 1);
+    setSubjectRefreshKey(value => value + 1);
+    setInchargeRefreshKey(value => value + 1);
   }, [canReadYears, canReadClasses, canReadSubjects, canReadTeacherAssignments, canReadIncharges]);
 
   useEffect(() => {
@@ -232,7 +234,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       if (!controller.signal.aborted) setLoadErrors(current => ({ ...current, assignments: error instanceof Error ? error.message : "Unable to load subject assignments." }));
     }).finally(() => { if (!controller.signal.aborted) setSubjectListLoading(false); });
     return () => controller.abort();
-  }, [loading, canReadTeacherAssignments, selectedListYearID, subjectOffset, assignmentRefreshKey]);
+  }, [loading, canReadTeacherAssignments, selectedListYearID, subjectOffset, subjectRefreshKey]);
 
   useEffect(() => {
     if (loading || !canReadIncharges) return;
@@ -251,7 +253,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       if (!controller.signal.aborted) setLoadErrors(current => ({ ...current, incharges: error instanceof Error ? error.message : "Unable to load class in-charge assignments." }));
     }).finally(() => { if (!controller.signal.aborted) setInchargeListLoading(false); });
     return () => controller.abort();
-  }, [loading, canReadIncharges, selectedListYearID, inchargeOffset, assignmentRefreshKey]);
+  }, [loading, canReadIncharges, selectedListYearID, inchargeOffset, inchargeRefreshKey]);
   const activeSections = useMemo(() => sections.filter(item => item.is_active), [sections]);
   const subjectSections = activeSections.filter(item => !yearID || String(item.academic_year_id) === yearID);
   const inchargeSections = activeSections.filter(item => !inchargeYearID || String(item.academic_year_id) === inchargeYearID);
@@ -282,7 +284,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       setFeedback(null);
       setSubjectDialogOpen(false);
       setSubjectID(""); setTeacherID(""); setFieldErrors({});
-      await load();
+      setSubjectOffset(0);
+      setSubjectRefreshKey(value => value + 1);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to create teacher assignment.";
       const serverErrors = error instanceof ApiError ? error.fieldErrors : {};
@@ -325,7 +328,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       setFeedback(null);
       setInchargeDialogOpen(false);
       setInchargeTeacherID(""); setFieldErrors({});
-      await load();
+      setInchargeOffset(0);
+      setInchargeRefreshKey(value => value + 1);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to assign class in-charge.";
       const serverErrors = error instanceof ApiError ? error.fieldErrors : {};
@@ -370,7 +374,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       setSubjectRevokeError("");
       notifyToast("success", "Subject assignment revoked. Its history has been retained.");
       setFeedback(null);
-      await load();
+      setSubjectRefreshKey(value => value + 1);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to revoke assignment. Please try again.";
       notifyToast("error", message);
@@ -433,7 +437,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       else await endClassInchargeAssignment(item.id,endDate);
       setEndTarget(null); setEndPreview(null); setEndResolutions({});
       notifyToast("success","Assignment end date saved. Its history has been retained.");
-      await load();
+      if (endTarget.kind === "subject") setSubjectRefreshKey(value => value + 1);
+      else setInchargeRefreshKey(value => value + 1);
     } catch (error) {
       const message=error instanceof Error?error.message:"Unable to end assignment.";
       setEndError(message); notifyToast("error",message);
@@ -465,7 +470,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       await replaceClassInchargeAssignment(replaceInchargeTarget.id,Number(replacementTeacherID),replacementEffectiveFrom);
       setReplaceInchargeTarget(null);
       notifyToast("success","Class in-charge replaced. Previous assignment history has been retained.");
-      await load();
+      setInchargeRefreshKey(value => value + 1);
     } catch(error) {
       const message=error instanceof Error?error.message:"Unable to replace class in-charge.";
       setReplacementError(message); notifyToast("error",message);
@@ -482,7 +487,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       setInchargeRevokeError("");
       notifyToast("success", "Class in-charge assignment revoked. Its history has been retained.");
       setFeedback(null);
-      await load();
+      setInchargeRefreshKey(value => value + 1);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to revoke assignment. Please try again.";
       notifyToast("error", message);
