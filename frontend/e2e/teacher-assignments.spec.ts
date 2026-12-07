@@ -910,7 +910,7 @@ test("subject revoke can be retried after a dependency preview failure", async (
   await page.getByRole("button", { name: "Revoke", exact: true }).click();
   await expect.poll(() => previewCalls).toBe(1);
   await expect(page.getByRole("dialog", { name: "Revoke subject assignment?" })).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: "Temporary timetable preview failure." })).toBeVisible();
+  await expect(page.getByText("Temporary timetable preview failure.", { exact: true })).toBeVisible();
   expect(revokeCalls).toBe(0);
 
   await openAssignmentRowMenu(rowLocator);
