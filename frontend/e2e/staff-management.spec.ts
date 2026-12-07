@@ -3272,6 +3272,7 @@ test("staff experience rejects end dates before start dates without an API reque
 test("academic assignment workspace creates and revokes subject and class in-charge assignments", async ({ page }) => {
   const teacherAssignments: Array<Record<string, unknown>> = [];
   const inchargeAssignments: Array<Record<string, unknown>> = [];
+  let subjectDependencyPreviewCalls = 0;
   await signInAndOpenStaff(page, [], undefined, [
     "teacher_assignments.read", "teacher_assignments.manage",
     "class_incharge_assignments.read", "class_incharge_assignments.manage",
@@ -3304,7 +3305,11 @@ test("academic assignment workspace creates and revokes subject and class in-cha
     }
     const subjectDependencies = path.match(/^\/school\/teacher-assignments\/(\d+)\/dependencies$/);
     if (subjectDependencies && method === "GET") {
-      await route.fulfill({ json: { preview: { assignment_id: Number(subjectDependencies[1]), academic_year_id: 2026, section_id: 301, subject_id: 9, teacher_principal_id: 501, dependencies: [{ id: 811, section_id: 301, section_name: "A", subject_id: 9, subject_name: "Mathematics", day_of_week: 1, period_id: 4, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45" }] } } });
+      subjectDependencyPreviewCalls += 1;
+      const dependencies = subjectDependencyPreviewCalls === 1
+        ? [{ id: 811, section_id: 301, section_name: "A", subject_id: 9, subject_name: "Mathematics", day_of_week: 1, period_id: 4, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45" }]
+        : [];
+      await route.fulfill({ json: { preview: { assignment_id: Number(subjectDependencies[1]), academic_year_id: 2026, section_id: 301, subject_id: 9, teacher_principal_id: 501, dependencies } } });
       return;
     }
     if (path === "/school/teacher-assignments" && method === "GET") {
