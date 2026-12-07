@@ -3371,6 +3371,20 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   await subjectConfirm.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Mathematics" })).toContainText("Revoked");
 
+  teacherAssignments.push({
+    id: 905, academic_year_id: 2026, section_id: 301, section_name: "A",
+    class_name: "Class 6", subject_id: 9, subject_name: "Mathematics",
+    teacher_principal_id: 501, teacher_username: "teacher.alpha",
+    assigned_at: "2026-12-07T00:00:00.000Z", effective_from: "2027-01-15",
+    effective_to: null, revoked_at: null,
+  });
+  await page.getByRole("button", { name: "Refresh" }).click();
+  const scheduledSubjectRow = page.getByRole("row").filter({ hasText: "Mathematics" }).filter({ hasText: "Scheduled" });
+  await expect(scheduledSubjectRow).toBeVisible();
+  await scheduledSubjectRow.locator(".assignment-row-menu > summary").click();
+  await expect(scheduledSubjectRow.locator(".assignment-row-menu-popover").getByRole("button", { name: "Cancel scheduled assignment" })).toBeVisible();
+  await expect(scheduledSubjectRow.locator(".assignment-row-menu-popover").getByRole("button", { name: "Revoke", exact: true })).toHaveCount(0);
+
   await page.getByRole("button", { name: "Assign class in-charge" }).click();
   const inchargeDialog = page.getByRole("dialog", { name: "Assign class in-charge" });
   await inchargeDialog.getByRole("button", { name: "Class in-charge academic year" }).click();
