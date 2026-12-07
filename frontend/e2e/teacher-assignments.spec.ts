@@ -313,6 +313,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   let subjectEndCalls = 0;
   let inchargeEndCalls = 0;
   let candidatePageCalls = 0;
+  const candidateSubjectFilters: Array<string | null> = [];
   await page.route("**/api/**", async route => {
     const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\/api/,""); const method=request.method();
     if(path==="/auth/refresh"){await route.fulfill({status:401,json:{message:"No active session"}});return;}
@@ -324,7 +325,10 @@ test("ends subject teacher and class in-charge assignments with retained effecti
     if(path==="/school/subjects"){await route.fulfill({json:{subjects:[{id:21,name:"Mathematics",is_active:true}]}});return;}
     if(path==="/school/eligible-teachers"){await route.fulfill({json:{teachers:[{principal_id:31,username:"teacher.one"},{principal_id:32,username:"teacher.two"}]}});return;}
     if(path==="/school/teacher-assignments"&&method==="GET"){
-      if(url.searchParams.get("limit")==="100")candidatePageCalls++;
+      if(url.searchParams.get("limit")==="100"){
+        candidatePageCalls++;
+        candidateSubjectFilters.push(url.searchParams.get("subject_id"));
+      }
       await route.fulfill({json:{assignments:[subjectRow,{...subject,id:92,teacher_principal_id:32,teacher_username:"teacher.two",effective_to:null}]}});return;
     }
     if(path==="/school/class-incharge-assignments"&&method==="GET"){await route.fulfill({json:{assignments:[inchargeRow]}});return;}
@@ -355,6 +359,8 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await expect(subjectDialog).not.toBeVisible();
   await expect(page.getByRole("cell",{name: new RegExp(`${formatAssignmentDate("2026-04-01")} – ${formatAssignmentDate(endTodayIST)}`)})).toBeVisible();
   expect(subjectEndCalls).toBe(1);
+  expect(candidatePageCalls).toBeGreaterThan(0);
+  expect(candidateSubjectFilters.every(subjectID => subjectID === "21")).toBe(true);
   const candidateCallsBeforeNoDependencyEnd = candidatePageCalls;
   await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.two" }));
   await page.getByRole("button",{name:"End assignment"}).click();
