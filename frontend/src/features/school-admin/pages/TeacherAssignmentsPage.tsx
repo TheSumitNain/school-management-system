@@ -66,6 +66,13 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const [teachers, setTeachers] = useState<EligibleSchoolTeacher[]>([]);
   const [assignments, setAssignments] = useState<TeacherSubjectAssignment[]>([]);
   const [incharges, setIncharges] = useState<ClassInchargeAssignment[]>([]);
+  const [subjectOffset, setSubjectOffset] = useState(0);
+  const [inchargeOffset, setInchargeOffset] = useState(0);
+  const [assignmentRefreshKey, setAssignmentRefreshKey] = useState(0);
+  const [subjectPagination, setSubjectPagination] = useState({ limit: 50, offset: 0, total: 0 });
+  const [inchargePagination, setInchargePagination] = useState({ limit: 50, offset: 0, total: 0 });
+  const [subjectListLoading, setSubjectListLoading] = useState(false);
+  const [inchargeListLoading, setInchargeListLoading] = useState(false);
   const [yearID, setYearID] = useState("");
   const [sectionID, setSectionID] = useState("");
   const [subjectID, setSubjectID] = useState("");
@@ -116,8 +123,6 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     if (canReadTeacherAssignments || canReadIncharges) {
       keys.push("teachers"); jobs.push(getEligibleSchoolTeachers());
     }
-    if (canReadTeacherAssignments) { keys.push("assignments"); jobs.push(getTeacherSubjectAssignments()); }
-    if (canReadIncharges) { keys.push("incharges"); jobs.push(getClassInchargeAssignments()); }
     const results = await Promise.allSettled(jobs);
     const errors: Record<string, string> = {};
     results.forEach((result, index) => {
@@ -128,8 +133,6 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
           case "sections": setSections([]); break;
           case "subjects": setSubjects([]); break;
           case "teachers": setTeachers([]); break;
-          case "assignments": setAssignments([]); break;
-          case "incharges": setIncharges([]); break;
         }
         errors[keys[index]] = result.reason instanceof Error ? result.reason.message : "Unable to load assignment data.";
         return;
@@ -141,12 +144,11 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
         case "sections": setSections((data.sections as Section[]) ?? []); break;
         case "subjects": setSubjects((data.subjects as Subject[]) ?? []); break;
         case "teachers": setTeachers((data.teachers as EligibleSchoolTeacher[]) ?? []); break;
-        case "assignments": setAssignments((data.assignments as TeacherSubjectAssignment[]) ?? []); break;
-        case "incharges": setIncharges((data.assignments as ClassInchargeAssignment[]) ?? []); break;
       }
     });
     setLoadErrors(errors);
     setLoading(false);
+    setAssignmentRefreshKey(value => value + 1);
   }, [canReadYears, canReadClasses, canReadSubjects, canReadTeacherAssignments, canReadIncharges]);
 
   useEffect(() => {
@@ -200,8 +202,45 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const inchargeStatus = (item: ClassInchargeAssignment) => item.revoked_at ? "Revoked" : item.effective_from.slice(0, 10) > todayIST ? "Scheduled" : item.effective_to && item.effective_to.slice(0, 10) < todayIST ? "Expired" : "Active";
   const listYearSelection = assignmentYearID === "current" && !currentYearID ? "all" : assignmentYearID;
   const selectedListYearID = listYearSelection === "current" ? currentYearID : listYearSelection === "all" ? "" : listYearSelection;
-  const visibleAssignments = assignments.filter(item => !selectedListYearID || String(item.academic_year_id) === selectedListYearID);
-  const visibleIncharges = incharges.filter(item => !selectedListYearID || String(item.academic_year_id) === selectedListYearID);
+  const visibleAssignments = assignments;
+  const visibleIncharges = incharges;
+
+  useEffect(() => {
+    if (loading || !canReadTeacherAssignments) return;
+    const controller = new AbortController();
+    setSubjectListLoading(true);
+    getTeacherSubjectAssignments({
+      academicYearID: selectedListYearID ? Number(selectedListYearID) : undefined,
+      limit: 50,
+      offset: subjectOffset,
+    }, controller.signal).then(result => {
+      setAssignments(result.assignments ?? []);
+      setSubjectPagination(result.pagination ?? { limit: 50, offset: subjectOffset, total: result.assignments?.length ?? 0 });
+      setLoadErrors(current => { const next = { ...current }; delete next.assignments; return next; });
+    }).catch(error => {
+      if (!controller.signal.aborted) setLoadErrors(current => ({ ...current, assignments: error instanceof Error ? error.message : "Unable to load subject assignments." }));
+    }).finally(() => { if (!controller.signal.aborted) setSubjectListLoading(false); });
+    return () => controller.abort();
+  }, [loading, canReadTeacherAssignments, selectedListYearID, subjectOffset, assignmentRefreshKey]);
+
+  useEffect(() => {
+    if (loading || !canReadIncharges) return;
+    const controller = new AbortController();
+    setInchargeListLoading(true);
+    getClassInchargeAssignments(
+      selectedListYearID ? Number(selectedListYearID) : undefined,
+      controller.signal,
+      undefined,
+      { limit: 50, offset: inchargeOffset },
+    ).then(result => {
+      setIncharges(result.assignments ?? []);
+      setInchargePagination(result.pagination ?? { limit: 50, offset: inchargeOffset, total: result.assignments?.length ?? 0 });
+      setLoadErrors(current => { const next = { ...current }; delete next.incharges; return next; });
+    }).catch(error => {
+      if (!controller.signal.aborted) setLoadErrors(current => ({ ...current, incharges: error instanceof Error ? error.message : "Unable to load class in-charge assignments." }));
+    }).finally(() => { if (!controller.signal.aborted) setInchargeListLoading(false); });
+    return () => controller.abort();
+  }, [loading, canReadIncharges, selectedListYearID, inchargeOffset, assignmentRefreshKey]);
   const activeSections = useMemo(() => sections.filter(item => item.is_active), [sections]);
   const subjectSections = activeSections.filter(item => !yearID || String(item.academic_year_id) === yearID);
   const inchargeSections = activeSections.filter(item => !inchargeYearID || String(item.academic_year_id) === inchargeYearID);
@@ -437,12 +476,12 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
 
   return <div className="teacher-assignments">
     <div className="assignment-heading"><div><h2>Teacher assignments</h2><p>Assign active Teachers to subjects, sections and class in-charge responsibilities.</p></div><button type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
-    {(canReadTeacherAssignments || canReadIncharges) && <div className="toolbar assignment-year-filter"><label><FieldLabel label="Academic year" status="none"/><Select ariaLabel="Filter assignments by academic year" value={listYearSelection} onChange={setAssignmentYearID} options={[{value:"current",label:currentYearID ? "Current academic year" : "Current year (not set)"},{value:"all",label:"All academic years"},...years.map(item=>({value:String(item.id),label:item.name}))]} /></label></div>}
+    {(canReadTeacherAssignments || canReadIncharges) && <div className="toolbar assignment-year-filter"><label><FieldLabel label="Academic year" status="none"/><Select ariaLabel="Filter assignments by academic year" value={listYearSelection} onChange={value=>{setAssignmentYearID(value);setSubjectOffset(0);setInchargeOffset(0);}} options={[{value:"current",label:currentYearID ? "Current academic year" : "Current year (not set)"},{value:"all",label:"All academic years"},...years.map(item=>({value:String(item.id),label:item.name}))]} /></label></div>}
     {feedback && !((subjectDialogOpen||inchargeDialogOpen)&&feedback.kind==="error") && <div className={"academic-feedback " + feedback.kind} role="status">{feedback.message}</div>}
     {Object.keys(loadErrors).length > 0 && <div className="academic-feedback error" role="alert">{Object.values(loadErrors).join(" · ")} <button type="button" onClick={() => void load()} disabled={loading}>Try again</button></div>}
     {loading ? <div className="table-message">Loading teacher assignments…</div> : <>
       {canReadTeacherAssignments && <section className="table-panel assignment-panel">
-        <div className="toolbar"><div><h3>Subject teachers</h3><small>{visibleAssignments.filter(item => assignmentStatus(item) === "Active").length} active assignments</small></div>{canManageTeacherAssignments && <button type="button" className="primary assignment-open-dialog" disabled={loading||subjectLoadError||subjectPrerequisitesMissing} onClick={()=>{const year=activeYears.find(item=>String(item.id)===currentYearID);const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setYearID(currentYearID);setSectionID("");setSubjectID("");setTeacherID("");setQualificationReview(null);setEffectiveFrom(year?today<start?start:today>end?end:today:"");setEffectiveTo("");setFieldErrors({});setFeedback(null);setSubjectDialogOpen(true);}}><Plus size={15}/> Assign subject teacher</button>}</div>
+        <div className="toolbar"><div><h3>Subject teachers</h3><small>{visibleAssignments.filter(item => assignmentStatus(item) === "Active").length} active on this page</small></div>{canManageTeacherAssignments && <button type="button" className="primary assignment-open-dialog" disabled={loading||subjectLoadError||subjectPrerequisitesMissing} onClick={()=>{const year=activeYears.find(item=>String(item.id)===currentYearID);const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setYearID(currentYearID);setSectionID("");setSubjectID("");setTeacherID("");setQualificationReview(null);setEffectiveFrom(year?today<start?start:today>end?end:today:"");setEffectiveTo("");setFieldErrors({});setFeedback(null);setSubjectDialogOpen(true);}}><Plus size={15}/> Assign subject teacher</button>}</div>
         {visibleAssignments.length === 0 ? <div className="table-message">No subject teacher assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Subject</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageTeacherAssignments && <th>Action</th>}</tr></thead><tbody>{visibleAssignments.map(item => <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.subject_name}</td><td>{item.teacher_username}</td><td>{assignmentPeriod(item)}</td><td><span className={`assignment-status is-${assignmentStatus(item).toLowerCase()}`}>{assignmentStatus(item)}</span></td>{canManageTeacherAssignments && <td>{(() => {
           const actions = [
             ...(!item.revoked_at && !item.effective_to ? [{ label: "End assignment", className: "assignment-action is-end", onClick: () => void requestEndSubject(item) }] : []),
@@ -461,9 +500,10 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
           </details>;
           return null;
         })()}</td>}</tr>)}</tbody></table></div>}
+        <div className="assignment-pagination"><span>Showing {subjectPagination.total === 0 ? 0 : subjectPagination.offset + 1}–{Math.min(subjectPagination.offset + subjectPagination.limit, subjectPagination.total)} of {subjectPagination.total} records</span><div><button type="button" onClick={() => setSubjectOffset(Math.max(0, subjectOffset - 50))} disabled={subjectListLoading || subjectOffset === 0}>Previous</button><button type="button" onClick={() => setSubjectOffset(subjectOffset + 50)} disabled={subjectListLoading || subjectOffset + 50 >= subjectPagination.total}>Next</button></div></div>
       </section>}
       {canReadIncharges && <section className="table-panel assignment-panel">
-        <div className="toolbar"><div><h3>Class in-charge</h3><small>{visibleIncharges.filter(item => inchargeStatus(item) === "Active").length} active assignments</small></div>{canManageIncharges && <button type="button" className="primary assignment-open-dialog" disabled={loading||inchargeLoadError||inchargePrerequisitesMissing} onClick={()=>{const year=activeYears.find(item=>String(item.id)===currentYearID);const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setInchargeYearID(currentYearID);setInchargeSectionID("");setInchargeEffectiveFrom(year?today<start?start:today>end?end:today:"");setInchargeEffectiveTo("");setFieldErrors({});setFeedback(null);setInchargeDialogOpen(true);}}><Plus size={15}/> Assign class in-charge</button>}</div>
+        <div className="toolbar"><div><h3>Class in-charge</h3><small>{visibleIncharges.filter(item => inchargeStatus(item) === "Active").length} active on this page</small></div>{canManageIncharges && <button type="button" className="primary assignment-open-dialog" disabled={loading||inchargeLoadError||inchargePrerequisitesMissing} onClick={()=>{const year=activeYears.find(item=>String(item.id)===currentYearID);const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setInchargeYearID(currentYearID);setInchargeSectionID("");setInchargeEffectiveFrom(year?today<start?start:today>end?end:today:"");setInchargeEffectiveTo("");setFieldErrors({});setFeedback(null);setInchargeDialogOpen(true);}}><Plus size={15}/> Assign class in-charge</button>}</div>
         {visibleIncharges.length === 0 ? <div className="table-message">No class in-charge assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageIncharges && <th>Action</th>}</tr></thead><tbody>{visibleIncharges.map(item => { const status=inchargeStatus(item); const canChange=status==="Active"||status==="Scheduled"; return <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.teacher_username}</td><td>{assignmentPeriod(item)}</td><td><span className={`assignment-status is-${status.toLowerCase()}`}>{status}</span></td>{canManageIncharges && <td>{(() => {
           const actions = [
             ...(canChange && !item.effective_to ? [
@@ -485,6 +525,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
           </details>;
           return null;
         })()}</td>}</tr>; })}</tbody></table></div>}
+        <div className="assignment-pagination"><span>Showing {inchargePagination.total === 0 ? 0 : inchargePagination.offset + 1}–{Math.min(inchargePagination.offset + inchargePagination.limit, inchargePagination.total)} of {inchargePagination.total} records</span><div><button type="button" onClick={() => setInchargeOffset(Math.max(0, inchargeOffset - 50))} disabled={inchargeListLoading || inchargeOffset === 0}>Previous</button><button type="button" onClick={() => setInchargeOffset(inchargeOffset + 50)} disabled={inchargeListLoading || inchargeOffset + 50 >= inchargePagination.total}>Next</button></div></div>
       </section>}
     </>}
       <Modal open={subjectDialogOpen} title="Assign a subject teacher" description="Choose the academic year, section, subject and active teacher for this assignment." onClose={()=>setSubjectDialogOpen(false)} closeDisabled={saving}>
