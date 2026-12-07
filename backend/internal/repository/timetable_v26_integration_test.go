@@ -209,8 +209,8 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 		t.Fatalf("load old assignment effective start: %v",err)
 	}
 	var replacementAssignmentID int64
-	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
-		VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,schoolID,yearID,sectionID,subjectID,peerID,actorID).Scan(&replacementAssignmentID);err!=nil{
+	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_to)
+		VALUES($1,$2,$3,$4,$5,$6,DATE '2027-02-01') RETURNING id`,schoolID,yearID,sectionID,subjectID,peerID,actorID).Scan(&replacementAssignmentID);err!=nil{
 		t.Fatalf("create replacement subject assignment: %v",err)
 	}
 	entryRows,err:=tx.Query(ctx,`SELECT id FROM timetable_entries WHERE teacher_subject_assignment_id=$1 ORDER BY day_of_week`,assignmentID)
