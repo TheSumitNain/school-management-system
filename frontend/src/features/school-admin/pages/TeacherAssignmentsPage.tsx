@@ -381,12 +381,12 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
 
   async function confirmRevokeSubject() {
     if (!subjectToRevoke || lifecycleActionInFlightRef.current) return;
-    lifecycleActionInFlightRef.current = true;
     const target = subjectToRevoke;
     if (subjectDependencyPreview?.dependencies.length) {
       setSubjectRevokeError("This assignment is linked to weekly timetable entries. Resolve those entries before ending the assignment. No changes were made.");
       return;
     }
+    lifecycleActionInFlightRef.current = true;
     setSaving(true); setFeedback(null);
     try {
       await revokeTeacherSubjectAssignment(target.id);
