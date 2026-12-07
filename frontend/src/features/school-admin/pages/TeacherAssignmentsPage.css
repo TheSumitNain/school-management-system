@@ -440,3 +440,10 @@
     min-width: 0;
   }
 }
+
+
+/* Match the table header surface used by the Staff Leave register. */
+.assignment-panel .table-scroll thead th {
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border);
+}
