@@ -110,6 +110,7 @@ func (r *AcademicRepository) RevokeTeacherSubjectAssignment(ctx context.Context,
 	var yearID,sectionID,subjectID,teacherID int64
 	err=tx.QueryRow(ctx,`UPDATE teacher_subject_assignments SET revoked_at=NOW()
 		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL
+		  AND (effective_to IS NULL OR effective_to >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date)
 		RETURNING academic_year_id,section_id,subject_id,teacher_principal_id`,assignmentID,schoolID).Scan(&yearID,&sectionID,&subjectID,&teacherID)
 	if err!=nil{return academicWriteError(err)}
 	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
