@@ -336,6 +336,31 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	}
 	if _,err=tx.Exec(ctx,`DROP TRIGGER trg_test_fail_timetable_assignment_end_audit ON audit_events`);err!=nil{t.Fatalf("drop timetable audit failure trigger: %v",err)}
 	if _,err=tx.Exec(ctx,`DROP FUNCTION public.test_fail_timetable_assignment_end_audit()`);err!=nil{t.Fatalf("drop timetable audit failure function: %v",err)}
+	// A replacement audit failure must roll back the reassignment as well as
+	// the eventual assignment end, not just the removal path tested above.
+	if _,err=tx.Exec(ctx,`CREATE OR REPLACE FUNCTION public.test_fail_timetable_replacement_audit() RETURNS trigger
+		LANGUAGE plpgsql AS $ BEGIN
+			IF NEW.action='school.timetable.entry.reassigned_for_assignment_end' THEN
+				RAISE EXCEPTION 'forced timetable replacement audit failure';
+			END IF;
+			RETURN NEW;
+		END $`);err!=nil{t.Fatalf("create timetable replacement audit failure function: %v",err)}
+	if _,err=tx.Exec(ctx,`CREATE TRIGGER trg_test_fail_timetable_replacement_audit
+		BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION public.test_fail_timetable_replacement_audit()`);err!=nil{t.Fatalf("create timetable replacement audit failure trigger: %v",err)}
+	if _,replacementAuditErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions);replacementAuditErr==nil{
+		t.Fatal("assignment end succeeded despite a timetable-replacement audit failure")
+	}
+	if err=tx.QueryRow(ctx,`SELECT COUNT(*)::integer FROM timetable_entries WHERE teacher_subject_assignment_id=$1`,assignmentID).Scan(&rollbackOldRows);err!=nil||rollbackOldRows!=2{
+		t.Fatalf("replacement audit failure partially changed old timetable rows: count=%d err=%v",rollbackOldRows,err)
+	}
+	if err=tx.QueryRow(ctx,`SELECT COUNT(*)::integer FROM timetable_entries WHERE teacher_subject_assignment_id=$1`,replacementAssignmentID).Scan(&rollbackReplacementRows);err!=nil||rollbackReplacementRows!=0{
+		t.Fatalf("replacement audit failure left replacement timetable rows behind: count=%d err=%v",rollbackReplacementRows,err)
+	}
+	if err=tx.QueryRow(ctx,`SELECT effective_to FROM teacher_subject_assignments WHERE id=$1`,assignmentID).Scan(&unchangedEnd);err!=nil||unchangedEnd!=nil{
+		t.Fatalf("replacement audit failure partially ended source assignment: end=%v err=%v",unchangedEnd,err)
+	}
+	if _,err=tx.Exec(ctx,`DROP TRIGGER trg_test_fail_timetable_replacement_audit ON audit_events`);err!=nil{t.Fatalf("drop timetable replacement audit failure trigger: %v",err)}
+	if _,err=tx.Exec(ctx,`DROP FUNCTION public.test_fail_timetable_replacement_audit()`);err!=nil{t.Fatalf("drop timetable replacement audit failure function: %v",err)}
 	resolved,err:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions)
 	if err!=nil{t.Fatalf("end assignment with explicit timetable resolutions: %v",err)}
 	if resolved==nil||resolved.ReplacedEntries!=1||resolved.RemovedEntries!=1{
