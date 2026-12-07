@@ -396,6 +396,7 @@ test("replaces permanent class in-charge in one request and retains previous his
   const original = { id: 61, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", teacher_principal_id: 32, teacher_username: "teacher.two", effective_from: "2026-04-01", effective_to: null, revoked_at: null };
   let rows = [{ ...original }];
   let replacementCalls = 0;
+  let failReplacement = true;
   let expectedStart = "";
   await page.route("**/api/**", async route => {
     const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\/api/,""); const method=request.method();
@@ -410,6 +411,7 @@ test("replaces permanent class in-charge in one request and retains previous his
     if(path==="/school/class-incharge-assignments/61/replace"&&method==="POST"){
       replacementCalls++;const body=request.postDataJSON() as {teacher_principal_id:number;effective_from:string};
       expectedStart=body.effective_from;expect(body.teacher_principal_id).toBe(31);
+      if(failReplacement){failReplacement=false;await route.fulfill({status:500,json:{status:"error",message:"Temporary class in-charge replacement failure."}});return;}
       const previousEnd=new Date(expectedStart+"T00:00:00Z");previousEnd.setUTCDate(previousEnd.getUTCDate()-1);
       rows=[{...original,effective_to:previousEnd.toISOString().slice(0,10)},{...original,id:62,teacher_principal_id:31,teacher_username:"teacher.one",effective_from:expectedStart}];
       await route.fulfill({status:201,json:{message:"Class in-charge replacement saved",assignment:rows[1]}});return;
@@ -433,8 +435,13 @@ test("replaces permanent class in-charge in one request and retains previous his
   const effectiveStart=start>"2026-04-02"?start:"2026-04-02";
   await chooseDate(dialog, "Successor Effective From", effectiveStart);
   await dialog.getByRole("button",{name:"Confirm replacement"}).click();
-  await expect(dialog).toBeHidden();
+  await expect(dialog.getByText("Temporary class in-charge replacement failure.")).toBeVisible();
   expect(replacementCalls).toBe(1);
+  await expect(inchargeRow.getByRole("cell",{name:"teacher.two"})).toBeVisible();
+  await expect(inchargeRow.getByRole("cell",{name:"01-Apr-2026 – Ongoing",exact:true})).toBeVisible();
+  await dialog.getByRole("button",{name:"Confirm replacement"}).click();
+  await expect(dialog).toBeHidden();
+  expect(replacementCalls).toBe(2);
   const previousEnd=new Date(effectiveStart+"T00:00:00Z");previousEnd.setUTCDate(previousEnd.getUTCDate()-1);
   const previousEndLabel=formatAssignmentDate(previousEnd.toISOString().slice(0,10));
   await expect(page.getByRole("cell",{name:`01-Apr-2026 – ${previousEndLabel}`,exact:true})).toBeVisible();
