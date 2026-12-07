@@ -127,11 +127,11 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     const jobs: Promise<unknown>[] = [];
     const keys: string[] = [];
     if (canReadYears) { keys.push("years"); jobs.push(api<{ academic_years: Year[] }>("/school/academic-years")); }
-    if (canReadClasses) {
+    if (canManageTeacherAssignments || canManageIncharges) {
       keys.push("classes"); jobs.push(api<{ classes: SchoolClass[] }>("/school/classes"));
       keys.push("sections"); jobs.push(api<{ sections: Section[] }>("/school/sections"));
     }
-    if (canReadSubjects) { keys.push("subjects"); jobs.push(api<{ subjects: Subject[] }>("/school/subjects")); }
+    if (canManageTeacherAssignments) { keys.push("subjects"); jobs.push(api<{ subjects: Subject[] }>("/school/subjects")); }
     if (canManageTeacherAssignments || canManageIncharges) {
       keys.push("teachers"); jobs.push(getEligibleSchoolTeachers());
     }
@@ -162,7 +162,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     setLoading(false);
     setSubjectRefreshKey(value => value + 1);
     setInchargeRefreshKey(value => value + 1);
-  }, [canReadYears, canReadClasses, canReadSubjects, canReadTeacherAssignments, canReadIncharges]);
+  }, [canReadYears, canManageTeacherAssignments, canManageIncharges]);
 
   useEffect(() => {
     const closeOutsideMenus = (event: Event) => {
