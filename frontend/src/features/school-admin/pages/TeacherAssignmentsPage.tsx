@@ -460,7 +460,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
             </div> : null}
             {endTarget.kind === "subject" && endPreview && endPreview.dependencies.length === 0 && <p className="assignment-dependency-empty">No linked weekly timetable entries. Assignment history will be retained.</p>}
             {endError && <p className="academic-feedback error" role="alert">{endError}</p>}
-            <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>{setEndTarget(null);setEndPreview(null);setEndError("");}} disabled={saving}>Cancel</button><button className="primary" type="button" onClick={()=>void confirmEndAssignment()} disabled={saving || (endTarget.kind==="subject" && Boolean(endPreview?.dependencies.length) && (!canManageTimetable || endDate!==todayIST || Boolean(endPreview?.dependencies.some(entry=>!endResolutions[String(entry.id)]))))}>{saving?"Saving…":"End assignment"}</button></div>
+            <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>{setEndTarget(null);setEndPreview(null);setEndError("");}} disabled={saving}>Cancel</button><button className="primary assignment-end-confirm" type="button" onClick={()=>void confirmEndAssignment()} disabled={saving || (endTarget.kind==="subject" && Boolean(endPreview?.dependencies.length) && (!canManageTimetable || endDate!==todayIST || Boolean(endPreview?.dependencies.some(entry=>!endResolutions[String(entry.id)]))))}>{saving?"Saving…":"End assignment"}</button></div>
           </div>
         </>}
       </Modal>
