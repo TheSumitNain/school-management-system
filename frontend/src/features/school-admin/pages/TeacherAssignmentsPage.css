@@ -586,3 +586,42 @@
 @media(max-width:520px) {
   .assignment-pagination { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* Quick navigation to the second assignment register. */
+.assignment-heading-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.assignment-heading-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 600 11px var(--font-family);
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.assignment-heading-actions > button:hover:not(:disabled) {
+  border-color: var(--color-focus);
+  background: var(--color-surface-muted, var(--color-background));
+  color: var(--color-primary);
+}
+.assignment-heading-actions > button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.assignment-heading-actions > button:disabled { opacity: .55; cursor: not-allowed; }
+#class-incharge-assignments { scroll-margin-top: 20px; }
+@media (max-width: 600px) {
+  .assignment-heading { align-items: flex-start; }
+  .assignment-heading-actions { justify-content: flex-start; }
+}
