@@ -9,8 +9,8 @@ function formatAssignmentDate(isoDate: string) {
 async function chooseDate(dialog: Locator, label: string, isoDate: string) {
   const [year, month, day] = isoDate.split("-").map(Number);
   const trigger = dialog.getByRole("button", { name: label, exact: true });
-  await trigger.click();
   const calendar = dialog.getByRole("dialog", { name: `Choose ${label.toLowerCase()}` });
+  if (!(await calendar.isVisible().catch(() => false))) await trigger.click();
   await calendar.getByRole("button", { name: "Choose year" }).click();
   await calendar.getByRole("button", { name: String(year), exact: true }).click();
   await calendar.getByRole("button", { name: "Choose month" }).click();
