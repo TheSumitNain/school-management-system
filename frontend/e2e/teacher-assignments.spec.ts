@@ -1,5 +1,16 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+function getISTDateISO(value: Date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(value);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 function formatAssignmentDate(isoDate: string) {
   const [year, month, day] = isoDate.split("-").map(Number);
   const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -144,7 +155,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await page.getByRole("option", { name: "teacher.two" }).click();
   if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await expect(dialog.getByText(/No exact specialization match was found/)).not.toBeVisible();
-  const todayIST = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const todayIST = getISTDateISO();
   await chooseDate(dialog, "Effective From", todayIST);
   await dialog.getByRole("button", { name: "Effective To", exact: true }).click();
   await dialog.getByRole("dialog", { name: "Choose effective to" }).getByRole("button", { name: "Clear date" }).click();
@@ -382,7 +393,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.one" }));
   await page.getByRole("button",{name:"End assignment"}).click();
   const subjectDialog=page.getByRole("dialog",{name:"End assignment"});
-  const endTodayIST=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+  const endTodayIST=getISTDateISO();
   await chooseDate(subjectDialog, "Assignment Effective To", endTodayIST);
   const removeResolution=subjectDialog.getByLabel("Resolve timetable entry 702");
   await removeResolution.click();
@@ -458,7 +469,7 @@ test("replaces permanent class in-charge in one request and retains previous his
   const dialog=page.getByRole("dialog",{name:"Replace class in-charge"});
   await dialog.getByLabel("Successor class in-charge teacher").click();
   await page.getByRole("option",{name:"teacher.one"}).click();
-  const start=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+  const start=getISTDateISO();
   const yesterdayDate=new Date(start+"T00:00:00Z");yesterdayDate.setUTCDate(yesterdayDate.getUTCDate()-1);
   await dialog.getByLabel("Successor Effective From").click();
   const yesterdayCell=dialog.locator(".app-date-day").filter({hasText:new RegExp("^"+yesterdayDate.getUTCDate()+"$")});
@@ -485,7 +496,7 @@ test("replaces permanent class in-charge in one request and retains previous his
 
 
 test("scheduled class in-charge exposes cancellation wording and retains future lifecycle actions", async ({ page }) => {
-  const tomorrowIST = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) + "T00:00:00Z");
+  const tomorrowIST = new Date(getISTDateISO() + "T00:00:00Z");
   tomorrowIST.setUTCDate(tomorrowIST.getUTCDate() + 1);
   const scheduled = { id: 71, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", teacher_principal_id: 32, teacher_username: "teacher.two", effective_from: tomorrowIST.toISOString().slice(0, 10), effective_to: null, revoked_at: null as string | null };
   let row = { ...scheduled };
@@ -779,7 +790,7 @@ test("a delayed end preview cannot overwrite a newer revoke preview", async ({ p
 });
 
 test("scheduled subject assignment uses cancellation wording and retains history", async ({ page }) => {
-  const tomorrowIST = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) + "T00:00:00Z");
+  const tomorrowIST = new Date(getISTDateISO() + "T00:00:00Z");
   tomorrowIST.setUTCDate(tomorrowIST.getUTCDate() + 1);
   const scheduled = { id: 111, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: 31, teacher_username: "teacher.one", effective_from: tomorrowIST.toISOString().slice(0, 10), effective_to: null, revoked_at: null };
   let row = { ...scheduled };
