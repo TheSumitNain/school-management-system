@@ -201,7 +201,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     setQualificationReview(null);
     setQualificationReviewLoading(true);
     getTeacherSubjectQualificationReview(Number(teacherID), Number(subjectID), controller.signal)
-      .then(result => setQualificationReview(result.review))
+      .then(result => { if (!controller.signal.aborted) setQualificationReview(result.review); })
       .catch(() => { /* Advisory lookup failures never block assignment creation. */ })
       .finally(() => { if (!controller.signal.aborted) setQualificationReviewLoading(false); });
     return () => controller.abort();
