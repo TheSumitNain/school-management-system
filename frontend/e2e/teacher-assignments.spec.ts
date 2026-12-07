@@ -10,7 +10,19 @@ async function chooseDate(dialog: Locator, label: string, isoDate: string) {
   await calendar.getByRole("button", { name: "Choose month" }).click();
   const monthLabel = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
   await calendar.getByRole("button", { name: monthLabel, exact: true }).click();
-  await calendar.locator(".app-date-day").filter({ hasText: new RegExp(`^${day}) }).click();
+  await calendar.locator(".app-date-day").filter({ hasText: new RegExp(`^${day}import { expect, test, type Locator } from "@playwright/test";
+
+async function chooseDate(dialog: Locator, label: string, isoDate: string) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const trigger = dialog.getByRole("button", { name: label, exact: true });
+  await trigger.click();
+  const calendar = dialog.getByRole("dialog", { name: `Choose ${label.toLowerCase()}` });
+  await calendar.getByRole("button", { name: "Choose year" }).click();
+  await calendar.getByRole("button", { name: String(year), exact: true }).click();
+  await calendar.getByRole("button", { name: "Choose month" }).click();
+  const monthLabel = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+  await calendar.getByRole("button", { name: monthLabel, exact: true }).click();
+  await calendar.locator(".app-date-day").filter({ hasText: ) }).click();
 }
 
 test("subject teacher assignment validates fields, maps server errors and preserves revoke history", async ({ page }) => {
