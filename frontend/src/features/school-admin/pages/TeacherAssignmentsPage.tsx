@@ -65,6 +65,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [teachers, setTeachers] = useState<EligibleSchoolTeacher[]>([]);
   const [assignments, setAssignments] = useState<TeacherSubjectAssignment[]>([]);
+  const [assignmentCandidates, setAssignmentCandidates] = useState<TeacherSubjectAssignment[]>([]);
   const [incharges, setIncharges] = useState<ClassInchargeAssignment[]>([]);
   const [subjectOffset, setSubjectOffset] = useState(0);
   const [inchargeOffset, setInchargeOffset] = useState(0);
@@ -372,9 +373,14 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   async function requestEndSubject(item: TeacherSubjectAssignment) {
     setEndError(""); setEndPreview(null);
     try {
-      const result = await previewTeacherSubjectAssignmentDependencies(item.id);
+      const [result, candidateResult] = await Promise.all([
+        previewTeacherSubjectAssignmentDependencies(item.id),
+        getTeacherSubjectAssignments({ academicYearID: item.academic_year_id, sectionID: item.section_id, limit: 100, offset: 0 }),
+      ]);
       const nextDate=item.effective_to?.slice(0,10) ?? defaultAssignmentEndDate(item);
-      const candidates=assignments.filter(candidate=>candidate.id!==item.id && candidate.teacher_principal_id!==item.teacher_principal_id && candidate.academic_year_id===item.academic_year_id && candidate.section_id===item.section_id && candidate.subject_id===item.subject_id && !candidate.revoked_at && candidate.effective_from.slice(0,10)<=todayIST && !candidate.effective_to && teachers.some(teacher=>teacher.principal_id===candidate.teacher_principal_id));
+      const availableCandidates=candidateResult.assignments ?? [];
+      setAssignmentCandidates(availableCandidates);
+      const candidates=availableCandidates.filter(candidate=>candidate.id!==item.id && candidate.teacher_principal_id!==item.teacher_principal_id && candidate.academic_year_id===item.academic_year_id && candidate.section_id===item.section_id && candidate.subject_id===item.subject_id && !candidate.revoked_at && candidate.effective_from.slice(0,10)<=todayIST && !candidate.effective_to && teachers.some(teacher=>teacher.principal_id===candidate.teacher_principal_id));
       const defaultChoice=candidates.length===1?String(candidates[0].id):"";
       setEndResolutions(Object.fromEntries(result.preview.dependencies.map(entry=>[String(entry.id),defaultChoice])));
       setEndPreview(result.preview);
@@ -557,7 +563,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
           <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>setInchargeDialogOpen(false)} disabled={saving}>Cancel</button><button className="primary" type="submit" disabled={saving||loading||inchargeLoadError||inchargePrerequisitesMissing||!teachers.length||!activeYears.length}>{saving?"Assigning…":"Assign in-charge"}</button></div>
         </form>
       </Modal>
-      <Modal open={endTarget !== null} title="End assignment" description="Set the last date this responsibility remains effective. Assignment history will be retained." onClose={()=>{if(!saving){setEndTarget(null);setEndPreview(null);setEndResolutions({});setEndError("");}}} closeDisabled={saving}>
+      <Modal open={endTarget !== null} title="End assignment" description="Set the last date this responsibility remains effective. Assignment history will be retained." onClose={()=>{if(!saving){setEndTarget(null);setEndPreview(null);setEndResolutions({});setAssignmentCandidates([]);setEndError("");}}} closeDisabled={saving}>
         {endTarget && <>
           <div className="assignment-form">
             <p className="assignment-record-context">This will end <strong>{endTarget.item.teacher_username}</strong>’s {endTarget.kind === "subject" ? <>subject assignment for <strong>{endTarget.item.class_name} · {endTarget.item.section_name} · {endTarget.item.subject_name}</strong></> : <>class in-charge responsibility for <strong>{endTarget.item.class_name} · {endTarget.item.section_name}</strong></>} in Academic Year <strong>{years.find(year=>year.id===endTarget.item.academic_year_id)?.name ?? "—"}</strong>, currently effective from <strong>{endTarget.item.effective_from.slice(0,10)}</strong>. Assignment history will be retained.</p>
@@ -567,7 +573,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
               <p>These are recurring weekly entries without calendar dates, so the assignment end date must be today ({todayIST}) when resolving them.</p>
               {!canManageTimetable && <p className="academic-feedback error" role="alert">Timetable management permission is required to resolve these entries.</p>}
               {endPreview.dependencies.map(entry=>{
-                const candidates=assignments.filter(candidate=>candidate.id!==endTarget.item.id && candidate.teacher_principal_id!==endTarget.item.teacher_principal_id && candidate.academic_year_id===endTarget.item.academic_year_id && candidate.section_id===entry.section_id && candidate.subject_id===entry.subject_id && !candidate.revoked_at && candidate.effective_from.slice(0,10)<=todayIST && !candidate.effective_to && teachers.some(teacher=>teacher.principal_id===candidate.teacher_principal_id));
+                const candidates=assignmentCandidates.filter(candidate=>candidate.id!==endTarget.item.id && candidate.teacher_principal_id!==endTarget.item.teacher_principal_id && candidate.academic_year_id===endTarget.item.academic_year_id && candidate.section_id===entry.section_id && candidate.subject_id===entry.subject_id && !candidate.revoked_at && candidate.effective_from.slice(0,10)<=todayIST && !candidate.effective_to && teachers.some(teacher=>teacher.principal_id===candidate.teacher_principal_id));
                 return <label key={entry.id}>
                   <FieldLabel label={"Day "+entry.day_of_week+" · "+entry.period_name+" · "+entry.section_name} status="none"/>
                   <Select ariaLabel={"Resolve timetable entry "+entry.id} value={endResolutions[String(entry.id)]??""} onChange={value=>{setEndResolutions(current=>({...current,[String(entry.id)]:value}));setEndError("");}} options={[{value:"",label:"Choose resolution"},...candidates.map(candidate=>({value:String(candidate.id),label:"Replace with "+candidate.teacher_username})),{value:"remove",label:"Remove this weekly timetable entry"}]} />
@@ -576,7 +582,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
             </div> : null}
             {endTarget.kind === "subject" && endPreview && endPreview.dependencies.length === 0 && <p className="assignment-dependency-empty">No linked weekly timetable entries. Assignment history will be retained.</p>}
             {endError && <p className="academic-feedback error" role="alert">{endError}</p>}
-            <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>{setEndTarget(null);setEndPreview(null);setEndError("");}} disabled={saving}>Cancel</button><button className="primary assignment-end-confirm" type="button" onClick={()=>void confirmEndAssignment()} disabled={saving || (endTarget.kind==="subject" && Boolean(endPreview?.dependencies.length) && (!canManageTimetable || endDate!==todayIST || Boolean(endPreview?.dependencies.some(entry=>!endResolutions[String(entry.id)]))))}>{saving?"Saving…":"End assignment"}</button></div>
+            <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>{setEndTarget(null);setEndPreview(null);setEndError("");setAssignmentCandidates([]);}} disabled={saving}>Cancel</button><button className="primary assignment-end-confirm" type="button" onClick={()=>void confirmEndAssignment()} disabled={saving || (endTarget.kind==="subject" && Boolean(endPreview?.dependencies.length) && (!canManageTimetable || endDate!==todayIST || Boolean(endPreview?.dependencies.some(entry=>!endResolutions[String(entry.id)]))))}>{saving?"Saving…":"End assignment"}</button></div>
           </div>
         </>}
       </Modal>
