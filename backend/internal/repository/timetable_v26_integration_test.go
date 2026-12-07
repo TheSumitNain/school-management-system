@@ -253,6 +253,17 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	if _,selfErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,selfReplacementResolutions);!errors.Is(selfErr,ErrInvalidAcademicInput){
 		t.Fatalf("self-replacement resolution error=%v; want ErrInvalidAcademicInput",selfErr)
 	}
+	// A revoked replacement assignment must not be accepted, even when its
+	// scope and teacher otherwise match the timetable dependency.
+	if _,err=tx.Exec(ctx,`UPDATE teacher_subject_assignments SET revoked_at=NOW() WHERE id=$1`,replacementAssignmentID);err!=nil{
+		t.Fatalf("revoke replacement assignment fixture: %v",err)
+	}
+	if _,revokedErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions);!errors.Is(revokedErr,ErrInvalidAcademicInput){
+		t.Fatalf("revoked replacement resolution error=%v; want ErrInvalidAcademicInput",revokedErr)
+	}
+	if _,err=tx.Exec(ctx,`UPDATE teacher_subject_assignments SET revoked_at=NULL WHERE id=$1`,replacementAssignmentID);err!=nil{
+		t.Fatalf("restore replacement assignment fixture after revoked-candidate check: %v",err)
+	}
 	var unchangedEnd *time.Time
 	if err=tx.QueryRow(ctx,`SELECT effective_to FROM teacher_subject_assignments WHERE id=$1`,assignmentID).Scan(&unchangedEnd);err!=nil||unchangedEnd!=nil{
 		t.Fatalf("incomplete resolution partially ended the assignment: end=%v err=%v",unchangedEnd,err)
