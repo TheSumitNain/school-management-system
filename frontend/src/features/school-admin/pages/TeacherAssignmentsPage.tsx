@@ -73,7 +73,8 @@ function TeacherAutocomplete({ teachers, value, onChange, ariaLabel, invalid = f
         placeholder="Type teacher name or username"
         value={open ? query : selected?.username ?? query}
         disabled={disabled}
-        onFocus={() => setOpen(true)}
+        onFocus={() => setOpen(false)}
+        onBlur={() => setOpen(false)}
         onChange={event => {
           setQuery(event.target.value);
           setOpen(true);
