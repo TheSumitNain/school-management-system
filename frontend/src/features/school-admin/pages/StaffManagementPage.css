@@ -915,3 +915,15 @@
   background: var(--color-surface-muted);
   border-bottom: 1px solid var(--color-border);
 }
+
+/* Keep verification actions in a single compact horizontal row. */
+.staff-management-page .staff-record-card > .staff-record-verification-actions{display:flex;flex-direction:row;align-items:center;}
+
+/* Prevent workload summary labels from increasing the height of every metric card. */
+.staff-workload-summary article>span,.staff-workload-summary article>small{white-space:nowrap;}
+
+/* Selected daily attendance statuses retain semantic colours regardless of the active accent palette. */
+.staff-attendance-table .staff-attendance-status-choice.status-present[aria-pressed=true]{border:2px solid var(--color-success);background:color-mix(in srgb,var(--color-success) 13%,var(--color-surface));color:var(--color-success);}
+.staff-attendance-table .staff-attendance-status-choice.status-absent[aria-pressed=true]{border:2px solid var(--color-danger);background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface));color:var(--color-danger);}
+.staff-attendance-table .staff-attendance-status-choice.status-half_day[aria-pressed=true],.staff-attendance-table .staff-attendance-status-choice.status-leave[aria-pressed=true]{border:2px solid var(--color-info);background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface));color:var(--color-info);}
+.staff-attendance-table .staff-attendance-status-choice.status-late[aria-pressed=true]{border:2px solid var(--color-warning);background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface));color:var(--color-warning);}
