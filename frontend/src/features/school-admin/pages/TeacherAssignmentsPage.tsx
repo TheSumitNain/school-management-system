@@ -120,8 +120,10 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const [replacementError,setReplacementError]=useState("");
   const inchargeSectionRef = useRef<HTMLElement>(null);
   const assignmentCreateInFlightRef = useRef(false);
+  const loadRequestIDRef = useRef(0);
 
   const load = useCallback(async () => {
+    const requestID = ++loadRequestIDRef.current;
     setLoading(true);
     setLoadErrors({});
     const jobs: Promise<unknown>[] = [];
@@ -136,6 +138,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       keys.push("teachers"); jobs.push(getEligibleSchoolTeachers());
     }
     const results = await Promise.allSettled(jobs);
+    if (requestID !== loadRequestIDRef.current) return;
     const errors: Record<string, string> = {};
     results.forEach((result, index) => {
       if (result.status === "rejected") {
