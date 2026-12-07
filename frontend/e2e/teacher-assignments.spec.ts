@@ -460,6 +460,7 @@ test("requires timetable management permission before resolving linked entries",
   const assignment = { id: 95, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: 31, teacher_username: "teacher.one", effective_from: "2026-04-01", effective_to: null, revoked_at: null };
   let endCalls = 0;
   let previewCalls = 0;
+  let candidatePageCalls = 0;
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -477,7 +478,7 @@ test("requires timetable management permission before resolving linked entries",
     if (path === "/school/sections") { await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
     if (path === "/school/subjects") { await route.fulfill({ json: { subjects: [{ id: 21, name: "Mathematics", is_active: true }] } }); return; }
     if (path === "/school/eligible-teachers") { await route.fulfill({ json: { teachers: [{ principal_id: 31, username: "teacher.one" }] } }); return; }
-    if (path === "/school/teacher-assignments" && method === "GET") { await route.fulfill({ json: { assignments: [assignment] } }); return; }
+    if (path === "/school/teacher-assignments" && method === "GET") { if (url.searchParams.get("limit") === "100") candidatePageCalls += 1; await route.fulfill({ json: { assignments: [assignment] } }); return; }
     if (path === "/school/class-incharge-assignments") { await route.fulfill({ json: { assignments: [] } }); return; }
     if (path === "/school/teacher-assignments/95/dependencies" && method === "GET") {
       previewCalls += 1;
@@ -504,6 +505,7 @@ test("requires timetable management permission before resolving linked entries",
   await expect(dialog.getByText("Timetable management permission is required to resolve these entries.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "End assignment" })).toBeDisabled();
   expect(previewCalls).toBe(1);
+  expect(candidatePageCalls).toBe(0);
   expect(endCalls).toBe(0);
 });
 
