@@ -432,6 +432,10 @@ test("replaces permanent class in-charge in one request and retains previous his
   await dialog.getByLabel("Successor class in-charge teacher").click();
   await page.getByRole("option",{name:"teacher.one"}).click();
   const start=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+  const yesterdayDate=new Date(start+"T00:00:00Z");yesterdayDate.setUTCDate(yesterdayDate.getUTCDate()-1);
+  const yesterdayLabel=yesterdayDate.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  await dialog.getByLabel("Successor Effective From").click();
+  await expect(dialog.getByRole("button",{name:yesterdayLabel})).toBeDisabled();
   const effectiveStart=start>"2026-04-02"?start:"2026-04-02";
   await chooseDate(dialog, "Successor Effective From", effectiveStart);
   const confirmReplacement=dialog.getByRole("button",{name:"Confirm replacement"});
