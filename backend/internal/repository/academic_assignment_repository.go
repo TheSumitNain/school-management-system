@@ -2,8 +2,11 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type TeacherSubjectAssignment struct {
@@ -147,6 +150,16 @@ func (r *AcademicRepository) RevokeTeacherSubjectAssignment(ctx context.Context,
   return nil
 }
 
+
+// academicReplacementAssignmentError treats a missing or no-longer-eligible
+// replacement as invalid input, while preserving unexpected database failures.
+func academicReplacementAssignmentError(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrInvalidAcademicInput
+	}
+	return fmt.Errorf("validate replacement teacher assignment: %w", err)
+}
+
 // EndTeacherSubjectAssignmentWithResolutions resolves every linked weekly
 // timetable row and records the inclusive end date atomically. A stale or partial
 // preview cannot authorize a mutation: the live dependency set is locked and compared.
@@ -230,7 +243,7 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 				AND ro.school_id=a.school_id AND ro.scope_type='school' AND ro.principal_type='staff'
 				AND ro.role_key='teacher' AND ro.is_system=TRUE)
 			FOR UPDATE OF a`,replacementID,schoolID,yearID,sectionID,subjectID).Scan(&replacementTeacherID)
-		if err!=nil { return nil,ErrInvalidAcademicInput }
+		if err!=nil { return nil,academicReplacementAssignmentError(err) }
 		if replacementTeacherID==teacherID { return nil,ErrInvalidAcademicInput }
 		_,err=tx.Exec(ctx,`UPDATE timetable_entries
 			SET teacher_principal_id=$1,teacher_subject_assignment_id=$2,updated_by_principal_id=$3,updated_at=NOW()
