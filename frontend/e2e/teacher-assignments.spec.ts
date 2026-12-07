@@ -329,7 +329,9 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await expect(dialog.getByText("Choose an eligible teacher for this section.")).toBeVisible();
   expect(createCalls).toBe(1);
 
-  await inchargeTeacherSelect.click();
+  await inchargeTeacherSelect.fill("teacher.two");
+  await expect(page.getByRole("option", { name: "teacher.two" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "teacher.one" })).toHaveCount(0);
   await page.getByRole("option", { name: "teacher.two" }).click();
   if (await inchargeTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await chooseDate(dialog, "Class in-charge Effective From", "2026-04-01");
