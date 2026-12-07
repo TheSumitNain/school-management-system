@@ -425,7 +425,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       const result = await previewTeacherSubjectAssignmentDependencies(item.id, controller.signal);
       if (controller.signal.aborted) return;
       const availableCandidates: TeacherSubjectAssignment[] = [];
-      if (result.preview.dependencies.length > 0) {
+      if (result.preview.dependencies.length > 0 && canManageTimetable) {
         const firstCandidatePage = await getTeacherSubjectAssignments({
           academicYearID: item.academic_year_id,
           sectionID: item.section_id,
