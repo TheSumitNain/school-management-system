@@ -229,6 +229,30 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	if _,staleErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,nil);!errors.Is(staleErr,ErrAcademicImpactChanged){
 		t.Fatalf("ending with an incomplete dependency resolution should require a refreshed explicit choice, got %v",staleErr)
 	}
+	// Duplicate and unknown timetable IDs must not be accepted as a complete live resolution set.
+	duplicateResolutions:=[]TeacherAssignmentTimetableResolution{
+		{TimetableEntryID:entryIDs[0],ReplacementAssignmentID:&replacementAssignmentID},
+		{TimetableEntryID:entryIDs[0],Remove:true},
+	}
+	if _,duplicateErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,duplicateResolutions);!errors.Is(duplicateErr,ErrAcademicImpactChanged){
+		t.Fatalf("duplicate timetable-entry resolution error=%v; want ErrAcademicImpactChanged",duplicateErr)
+	}
+	unknownResolutions:=[]TeacherAssignmentTimetableResolution{
+		{TimetableEntryID:entryIDs[0],ReplacementAssignmentID:&replacementAssignmentID},
+		{TimetableEntryID:entryIDs[1]+999999,Remove:true},
+	}
+	if _,unknownErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,unknownResolutions);!errors.Is(unknownErr,ErrAcademicImpactChanged){
+		t.Fatalf("unknown timetable-entry resolution error=%v; want ErrAcademicImpactChanged",unknownErr)
+	}
+	// The source assignment itself can never be used as its own replacement.
+	selfReplacement:=assignmentID
+	selfReplacementResolutions:=[]TeacherAssignmentTimetableResolution{
+		{TimetableEntryID:entryIDs[0],ReplacementAssignmentID:&selfReplacement},
+		{TimetableEntryID:entryIDs[1],Remove:true},
+	}
+	if _,selfErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,selfReplacementResolutions);!errors.Is(selfErr,ErrInvalidAcademicInput){
+		t.Fatalf("self-replacement resolution error=%v; want ErrInvalidAcademicInput",selfErr)
+	}
 	var unchangedEnd *time.Time
 	if err=tx.QueryRow(ctx,`SELECT effective_to FROM teacher_subject_assignments WHERE id=$1`,assignmentID).Scan(&unchangedEnd);err!=nil||unchangedEnd!=nil{
 		t.Fatalf("incomplete resolution partially ended the assignment: end=%v err=%v",unchangedEnd,err)
