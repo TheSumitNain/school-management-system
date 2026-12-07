@@ -259,7 +259,7 @@ func(h *AcademicHandler) ListTeacherSubjectAssignments(c *gin.Context){
 	// Preserve the legacy teacher-scoped profile lookup contract.
 	if teacherID>0 {
 		items,err:=h.service.ListTeacherSubjectAssignments(c.Request.Context(),a,s,yearID,sectionID);if err!=nil{academicError(c,err,"Teacher assignment");return}
-		filtered:=make([]repository.TeacherSubjectAssignment,0);for _,item:=range items{if item.TeacherPrincipalID==teacherID{filtered=append(filtered,item)}}
+		filtered:=make([]repository.TeacherSubjectAssignment,0);for _,item:=range items{if item.TeacherPrincipalID==teacherID&&(subjectID==0||item.SubjectID==subjectID){filtered=append(filtered,item)}}
 		c.JSON(http.StatusOK,gin.H{"status":"success","assignments":filtered});return
 	}
 	limit,offset:=0,0
@@ -267,6 +267,7 @@ func(h *AcademicHandler) ListTeacherSubjectAssignments(c *gin.Context){
 	if raw:=c.Query("offset");raw!=""{v,e:=strconv.Atoi(raw);if e!=nil||v<0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid offset"});return};offset=v}
 	if limit==0 {
 		items,err:=h.service.ListTeacherSubjectAssignments(c.Request.Context(),a,s,yearID,sectionID);if err!=nil{academicError(c,err,"Teacher assignment");return}
+		if subjectID>0{filtered:=make([]repository.TeacherSubjectAssignment,0);for _,item:=range items{if item.SubjectID==subjectID{filtered=append(filtered,item)}};items=filtered}
 		c.JSON(http.StatusOK,gin.H{"status":"success","assignments":items});return
 	}
 	pager,ok:=h.service.(interface{ListTeacherSubjectAssignmentsPage(context.Context,int64,int64,int64,int64,int64,int,int)([]repository.TeacherSubjectAssignment,int64,error)})
