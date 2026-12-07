@@ -120,6 +120,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const [replacementError,setReplacementError]=useState("");
   const inchargeSectionRef = useRef<HTMLElement>(null);
   const assignmentCreateInFlightRef = useRef(false);
+  const lifecycleActionInFlightRef = useRef(false);
   const loadRequestIDRef = useRef(0);
 
   const load = useCallback(async () => {
@@ -379,7 +380,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   }
 
   async function confirmRevokeSubject() {
-    if (!subjectToRevoke) return;
+    if (!subjectToRevoke || lifecycleActionInFlightRef.current) return;
+    lifecycleActionInFlightRef.current = true;
     const target = subjectToRevoke;
     if (subjectDependencyPreview?.dependencies.length) {
       setSubjectRevokeError("This assignment is linked to weekly timetable entries. Resolve those entries before ending the assignment. No changes were made.");
@@ -397,7 +399,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       const message = error instanceof Error ? error.message : "Unable to revoke assignment. Please try again.";
       notifyToast("error", message);
       setSubjectRevokeError(message);
-    } finally { setSaving(false); }
+    } finally { lifecycleActionInFlightRef.current = false; setSaving(false); }
   }
 
   function defaultAssignmentEndDate(item: TeacherSubjectAssignment | ClassInchargeAssignment) {
@@ -465,6 +467,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       const unresolved=endPreview.dependencies.filter(entry=>!endResolutions[String(entry.id)]);
       if (unresolved.length) { setEndError("Choose a replacement teacher assignment or explicitly remove every linked timetable entry."); return; }
     }
+    if (lifecycleActionInFlightRef.current) return;
+    lifecycleActionInFlightRef.current = true;
     setSaving(true); setEndError("");
     try {
       if (endTarget.kind === "subject") {
@@ -482,7 +486,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     } catch (error) {
       const message=error instanceof Error?error.message:"Unable to end assignment.";
       setEndError(message); notifyToast("error",message);
-    } finally { setSaving(false); }
+    } finally { lifecycleActionInFlightRef.current = false; setSaving(false); }
   }
 
   function requestReplaceIncharge(item: ClassInchargeAssignment) {
@@ -509,6 +513,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     if (assignmentYearEnd && replacementEffectiveFrom > assignmentYearEnd) {
       setReplacementError("Successor start date must be within the assignment's academic year."); return;
     }
+    if (lifecycleActionInFlightRef.current) return;
+    lifecycleActionInFlightRef.current = true;
     setSaving(true); setReplacementError("");
     try {
       await replaceClassInchargeAssignment(replaceInchargeTarget.id,Number(replacementTeacherID),replacementEffectiveFrom);
@@ -518,11 +524,12 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     } catch(error) {
       const message=error instanceof Error?error.message:"Unable to replace class in-charge.";
       setReplacementError(message); notifyToast("error",message);
-    } finally { setSaving(false); }
+    } finally { lifecycleActionInFlightRef.current = false; setSaving(false); }
   }
 
   async function confirmRevokeIncharge() {
-    if (!inchargeToRevoke) return;
+    if (!inchargeToRevoke || lifecycleActionInFlightRef.current) return;
+    lifecycleActionInFlightRef.current = true;
     const target = inchargeToRevoke;
     setSaving(true); setFeedback(null);
     try {
@@ -536,7 +543,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       const message = error instanceof Error ? error.message : "Unable to revoke assignment. Please try again.";
       notifyToast("error", message);
       setInchargeRevokeError(message);
-    } finally { setSaving(false); }
+    } finally { lifecycleActionInFlightRef.current = false; setSaving(false); }
   }
 
   const subjectRevokeDescription = subjectToRevoke ? <span className="assignment-confirm-detail">
