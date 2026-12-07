@@ -167,3 +167,153 @@
   .assignment-record-summary dl { grid-template-columns: minmax(0, 1fr); }
 }
 
+
+
+/* Academic Assignment: match the compact, paragraph-led Staff Leave dialogs. */
+.assignment-record-context {
+  margin: 0;
+  padding: 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--color-info) 24%, var(--color-border));
+  border-left: 3px solid var(--color-info);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-info) 5%, var(--color-surface));
+  color: var(--color-text);
+  font-size: var(--form-control-font-size);
+  line-height: 1.6;
+}
+.assignment-record-context strong,
+.assignment-confirm-detail strong {
+  color: var(--color-text);
+  font-weight: 700;
+}
+.assignment-confirm-detail {
+  display: inline;
+  color: var(--color-text);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.assignment-confirm-detail .assignment-confirm-warning,
+.assignment-confirm-detail .assignment-confirm-info {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-weight: 650;
+}
+.assignment-confirm-detail .assignment-confirm-warning { color: var(--color-warning); }
+.assignment-confirm-detail .assignment-confirm-info { color: var(--color-info); }
+.assignment-confirm-detail .assignment-confirm-entry {
+  display: block;
+  margin: 5px 0 0 9px;
+  padding-left: 9px;
+  border-left: 2px solid color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+.assignment-dependency-resolution {
+  border-color: color-mix(in srgb, var(--color-warning) 28%, var(--color-border));
+  background: color-mix(in srgb, var(--color-warning) 4%, var(--color-surface));
+}
+.assignment-dependency-resolution > p:nth-child(2) { color: var(--color-warning); }
+.assignment-dependency-empty {
+  border-color: color-mix(in srgb, var(--color-info) 26%, var(--color-border));
+  background: color-mix(in srgb, var(--color-info) 5%, var(--color-surface));
+  color: var(--color-info);
+}
+.assignment-status.is-active {
+  border-color: color-mix(in srgb, var(--color-success) 42%, var(--color-border));
+  background: color-mix(in srgb, var(--color-success) 11%, var(--color-surface));
+  color: var(--color-success);
+}
+.assignment-status.is-scheduled {
+  border-color: color-mix(in srgb, var(--color-info) 38%, var(--color-border));
+  background: color-mix(in srgb, var(--color-info) 10%, var(--color-surface));
+  color: var(--color-info);
+}
+.assignment-status.is-expired {
+  border-color: var(--color-border);
+  background: var(--color-surface-muted, var(--color-surface));
+  color: var(--color-text-muted);
+}
+.assignment-status.is-revoked {
+  border-color: color-mix(in srgb, var(--color-danger) 38%, var(--color-border));
+  background: color-mix(in srgb, var(--color-danger) 9%, var(--color-surface));
+  color: var(--color-danger);
+}
+.assignment-action.is-end {
+  border-color: color-mix(in srgb, var(--color-warning) 34%, var(--color-border));
+  background: color-mix(in srgb, var(--color-warning) 7%, var(--color-surface));
+  color: var(--color-warning);
+}
+.assignment-action.is-end:hover:not(:disabled) {
+  border-color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 13%, var(--color-surface));
+}
+.assignment-action.is-replace {
+  border-color: color-mix(in srgb, var(--color-info) 34%, var(--color-border));
+  background: color-mix(in srgb, var(--color-info) 7%, var(--color-surface));
+  color: var(--color-info);
+}
+.assignment-action.is-replace:hover:not(:disabled) {
+  border-color: var(--color-info);
+  background: color-mix(in srgb, var(--color-info) 13%, var(--color-surface));
+}
+.assignment-revoke {
+  border-color: color-mix(in srgb, var(--color-danger) 32%, var(--color-border));
+  background: color-mix(in srgb, var(--color-danger) 6%, var(--color-surface));
+  color: var(--color-danger);
+}
+.assignment-revoke:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 13%, var(--color-surface));
+}
+.assignment-panel .toolbar { gap: 12px; }
+.assignment-panel .toolbar > div:first-child { display: grid; gap: 4px; min-width: 0; }
+.assignment-panel .toolbar > div:first-child small {
+  color: var(--color-text-muted);
+  font-size: var(--form-helper-font-size);
+  line-height: 1.4;
+}
+.assignment-panel .table-scroll th {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .015em;
+}
+.assignment-panel .table-scroll td {
+  color: var(--color-text);
+  font-size: 11px;
+  line-height: 1.45;
+  vertical-align: middle;
+}
+.assignment-panel .table-scroll tbody tr:hover { background: color-mix(in srgb, var(--color-info) 4%, var(--color-surface)); }
+.assignment-row-actions { gap: 7px; }
+.assignment-row-actions > button { min-height: 30px; }
+.app-modal-content .assignment-form { gap: 13px; }
+.app-modal-content .assignment-form .app-modal-actions { margin-top: 3px; }
+.app-modal-content .assignment-form .assignment-record-context { margin-bottom: 1px; }
+.app-modal-content .assignment-form .app-modal-actions .primary {
+  min-height: 36px;
+  padding: 8px 13px;
+}
+.app-modal:has(.assignment-confirm-detail) .app-modal-confirm {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: #fff;
+}
+.app-modal:has(.assignment-confirm-detail) .app-modal-confirm:hover:not(:disabled) {
+  filter: brightness(.94);
+}
+.app-modal-content .assignment-form .app-modal-actions .assignment-end-confirm {
+  border-color: var(--color-warning);
+  background: var(--color-warning);
+  color: #fff;
+}
+@media (max-width: 600px) {
+  .assignment-panel .toolbar { align-items: flex-start; }
+  .assignment-panel .table-scroll { overflow-x: auto; }
+  .app-modal-content .assignment-form { gap: 12px; }
+  .assignment-record-context { padding: 9px 10px; }
+}
