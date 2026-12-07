@@ -1005,7 +1005,9 @@ test("assignment status respects inclusive effective dates for both assignment t
   await page.getByRole("button", { name: "Academics" }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
-  for (const panel of page.locator(".assignment-panel").all ? await page.locator(".assignment-panel").all() : []) {
+  const panels = page.locator(".assignment-panel");
+  await expect(panels).toHaveCount(2);
+  for (const panel of await panels.all()) {
     await expect(panel.getByRole("row").filter({ hasText: "active.today" }).getByRole("cell", { name: "Active", exact: true })).toBeVisible();
     await expect(panel.getByRole("row").filter({ hasText: "expired.yesterday" }).getByRole("cell", { name: "Expired", exact: true })).toBeVisible();
     await expect(panel.getByRole("row").filter({ hasText: "scheduled.tomorrow" }).getByRole("cell", { name: "Scheduled", exact: true })).toBeVisible();
