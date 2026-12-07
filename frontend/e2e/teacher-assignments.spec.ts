@@ -144,7 +144,10 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await page.getByRole("option", { name: "teacher.two" }).click();
   if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await expect(dialog.getByText(/No exact specialization match was found/)).not.toBeVisible();
-  await chooseDate(dialog, "Effective From", "2026-04-01");
+  const todayIST = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  await chooseDate(dialog, "Effective From", todayIST);
+  await dialog.getByRole("button", { name: "Effective To", exact: true }).click();
+  await dialog.getByRole("dialog", { name: "Choose effective to" }).getByRole("button", { name: "Clear date" }).click();
   const subjectSubmit=dialog.getByRole("button", { name: "Assign subject" });
   await subjectSubmit.evaluate(element=>{
     element.dispatchEvent(new MouseEvent("click",{bubbles:true}));
