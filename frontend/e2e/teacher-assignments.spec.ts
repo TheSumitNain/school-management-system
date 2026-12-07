@@ -952,3 +952,63 @@ test("academic assignment workspace stays within mobile tablet and desktop viewp
     expect(dimensions.body, `body overflow at ${viewport.width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(dimensions.viewport);
   }
 });
+
+
+test("assignment status respects inclusive effective dates for both assignment types", async ({ page }) => {
+  const today = getISTDateISO();
+  const yesterdayDate = new Date(today + "T00:00:00Z");
+  yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+  const yesterday = yesterdayDate.toISOString().slice(0, 10);
+  const tomorrowDate = new Date(today + "T00:00:00Z");
+  tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1);
+  const tomorrow = tomorrowDate.toISOString().slice(0, 10);
+  const subjectRows = [
+    { id: 201, teacher_username: "active.today", effective_from: today, effective_to: today, revoked_at: null },
+    { id: 202, teacher_username: "expired.yesterday", effective_from: "2026-04-01", effective_to: yesterday, revoked_at: null },
+    { id: 203, teacher_username: "scheduled.tomorrow", effective_from: tomorrow, effective_to: null, revoked_at: null },
+    { id: 204, teacher_username: "revoked.assignment", effective_from: "2026-04-01", effective_to: null, revoked_at: new Date().toISOString() },
+  ].map(row => ({ academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: 31, ...row }));
+  const inchargeRows = subjectRows.map((row, index) => ({
+    id: 301 + index, academic_year_id: 7, section_id: 19, section_name: "A",
+    class_name: "Class 4", teacher_principal_id: 31, teacher_username: row.teacher_username,
+    effective_from: row.effective_from, effective_to: row.effective_to, revoked_at: row.revoked_at,
+  }));
+
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api/, "");
+    const method = request.method();
+    if (path === "/auth/refresh") { await route.fulfill({ status: 401, json: { message: "No active session" } }); return; }
+    if (path === "/auth/login" && method === "POST") {
+      await route.fulfill({ json: { access_token: "e2e-assignment-status-token", token_type: "Bearer", principal: { principal_id: 129, principal_type: "staff", status: "active", school_id: 10 } } }); return;
+    }
+    if (path === "/auth/me") {
+      await route.fulfill({ json: { principal_id: 129, principal_type: "staff", school_id: 10, username: "e2e-assignment-status", permissions: ["academic_years.read", "teacher_assignments.read", "class_incharge_assignments.read"] } }); return;
+    }
+    if (path === "/school/academic-years") {
+      await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return;
+    }
+    if (path === "/school/teacher-assignments" && method === "GET") {
+      await route.fulfill({ json: { assignments: subjectRows, pagination: { limit: 50, offset: 0, total: subjectRows.length } } }); return;
+    }
+    if (path === "/school/class-incharge-assignments" && method === "GET") {
+      await route.fulfill({ json: { assignments: inchargeRows, pagination: { limit: 50, offset: 0, total: inchargeRows.length } } }); return;
+    }
+    await route.fulfill({ status: 404, json: { message: `Unmocked E2E API request: ${method} ${path}` } });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-assignment-status");
+  await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("tab", { name: "Teacher assignments" }).click();
+
+  for (const panel of page.locator(".assignment-panel").all ? await page.locator(".assignment-panel").all() : []) {
+    await expect(panel.getByRole("row").filter({ hasText: "active.today" }).getByRole("cell", { name: "Active", exact: true })).toBeVisible();
+    await expect(panel.getByRole("row").filter({ hasText: "expired.yesterday" }).getByRole("cell", { name: "Expired", exact: true })).toBeVisible();
+    await expect(panel.getByRole("row").filter({ hasText: "scheduled.tomorrow" }).getByRole("cell", { name: "Scheduled", exact: true })).toBeVisible();
+    await expect(panel.getByRole("row").filter({ hasText: "revoked.assignment" }).getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
+  }
+});
