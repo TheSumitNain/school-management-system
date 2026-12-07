@@ -236,7 +236,11 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       setSubjectPagination(result.pagination ?? { limit: 50, offset: subjectOffset, total: result.assignments?.length ?? 0 });
       setLoadErrors(current => { const next = { ...current }; delete next.assignments; return next; });
     }).catch(error => {
-      if (!controller.signal.aborted) setLoadErrors(current => ({ ...current, assignments: error instanceof Error ? error.message : "Unable to load subject assignments." }));
+      if (!controller.signal.aborted) {
+        setAssignments([]);
+        setSubjectPagination({ limit: 50, offset: subjectOffset, total: 0 });
+        setLoadErrors(current => ({ ...current, assignments: error instanceof Error ? error.message : "Unable to load subject assignments." }));
+      }
     }).finally(() => { if (!controller.signal.aborted) setSubjectListLoading(false); });
     return () => controller.abort();
   }, [loading, canReadTeacherAssignments, selectedListYearID, subjectOffset, subjectRefreshKey]);
@@ -255,7 +259,11 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       setInchargePagination(result.pagination ?? { limit: 50, offset: inchargeOffset, total: result.assignments?.length ?? 0 });
       setLoadErrors(current => { const next = { ...current }; delete next.incharges; return next; });
     }).catch(error => {
-      if (!controller.signal.aborted) setLoadErrors(current => ({ ...current, incharges: error instanceof Error ? error.message : "Unable to load class in-charge assignments." }));
+      if (!controller.signal.aborted) {
+        setIncharges([]);
+        setInchargePagination({ limit: 50, offset: inchargeOffset, total: 0 });
+        setLoadErrors(current => ({ ...current, incharges: error instanceof Error ? error.message : "Unable to load class in-charge assignments." }));
+      }
     }).finally(() => { if (!controller.signal.aborted) setInchargeListLoading(false); });
     return () => controller.abort();
   }, [loading, canReadIncharges, selectedListYearID, inchargeOffset, inchargeRefreshKey]);
