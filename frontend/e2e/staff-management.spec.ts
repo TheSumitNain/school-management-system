@@ -572,7 +572,7 @@ test("staff workspace opens on a real-data overview and hides permission-gated o
   await expect(readiness.locator("li").nth(1).locator("strong")).toHaveAttribute("data-status", "warning");
   await expect(readiness.locator("li").nth(2).locator("strong")).toHaveAttribute("data-status", "neutral");
   await expect(page.getByRole("button", { name: /Attendance/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Leave/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Leave/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Reports", exact: true })).toBeEnabled();
   expect(unboundedStaffListRequests).toEqual([]);
   await page.getByRole("button", { name: /Staff Directory/ }).click();
@@ -606,6 +606,7 @@ test("staff directory filters independently narrow staff type, employment, login
   await advancedFiltersToggle.click();
   await expect(page.getByRole("button", { name: "Hide advanced filters" })).toHaveAttribute("aria-expanded", "true");
 
+  await page.getByRole("button", { name: /Advanced filters/i }).click();
   await page.getByRole("button", { name: "Filter by staff type" }).click();
   await page.getByRole("option", { name: "Teaching", exact: true }).click();
   await expect(page.getByText("1–2 of 2 staff members")).toBeVisible();
@@ -770,7 +771,9 @@ test("staff directory filters stay within mobile, tablet and desktop layouts", a
   await page.getByRole("button", { name: /Staff Directory/ }).click();
 
   const controls = page.locator(".staff-directory-controls");
-  const filters = controls.locator(".staff-directory-filters");
+  await expect(controls.getByRole("button", { name: /Advanced filters/i })).toHaveAttribute("aria-expanded", "false");
+  await controls.getByRole("button", { name: /Advanced filters/i }).click();
+  const filters = page.locator(".staff-directory-filter-row .staff-directory-filters");
   const labels = filters.locator("label");
   await expect(labels).toHaveCount(4);
 
@@ -3362,7 +3365,8 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   const subjectRow = page.getByRole("row").filter({ hasText: "Mathematics" });
   await expect(subjectRow).toContainText("teacher.alpha");
   await expect(subjectRow).toContainText("Active");
-  await subjectRow.getByRole("button", { name: "Revoke" }).click();
+  await subjectRow.locator(".assignment-row-menu > summary").click();
+  await subjectRow.locator(".assignment-row-menu-popover").getByRole("button", { name: "Revoke" }).click();
   const subjectConfirm = page.getByRole("dialog", { name: "Revoke subject assignment?" });
   await subjectConfirm.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Mathematics" })).toContainText("Revoked");
@@ -6204,6 +6208,7 @@ test("staff directory filters stay locked while the complete CSV is being prepar
   }));
   await signInAndOpenStaff(page,rows,undefined,["users.read"]);
   await page.getByRole("button", { name: "Staff Directory",exact:true}).click();
+  await page.getByRole("button", { name: /Advanced filters/i }).click();
   await page.getByLabel("Filter by employment status").click();
   await page.getByRole("option",{name:"Active",exact:true}).click();
   await page.route("**/api/school/staff?**",async route=>{
