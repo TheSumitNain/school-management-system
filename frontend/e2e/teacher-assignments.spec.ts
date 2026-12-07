@@ -498,6 +498,7 @@ test("read-only assignment users cannot see lifecycle actions or request depende
   let previewCalls = 0;
   let endCalls = 0;
   let revokeCalls = 0;
+  let eligibleTeacherCalls = 0;
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -514,6 +515,7 @@ test("read-only assignment users cannot see lifecycle actions or request depende
     if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
     if (path === "/school/sections") { await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
     if (path === "/school/subjects") { await route.fulfill({ json: { subjects: [{ id: 21, name: "Mathematics", is_active: true }] } }); return; }
+    if (path === "/school/eligible-teachers" && method === "GET") { eligibleTeacherCalls += 1; await route.fulfill({ json: { teachers: [] } }); return; }
     if (path === "/school/teacher-assignments" && method === "GET") { await route.fulfill({ json: { assignments: [assignment] } }); return; }
     if (path === "/school/class-incharge-assignments" && method === "GET") { await route.fulfill({ json: { assignments: [] } }); return; }
     if (path === "/school/teacher-assignments/96/dependencies" && method === "GET") { previewCalls += 1; await route.fulfill({ json: { preview: { assignment_id: 96, dependencies: [] } } }); return; }
@@ -536,4 +538,5 @@ test("read-only assignment users cannot see lifecycle actions or request depende
   expect(previewCalls).toBe(0);
   expect(endCalls).toBe(0);
   expect(revokeCalls).toBe(0);
+  expect(eligibleTeacherCalls).toBe(0);
 });
