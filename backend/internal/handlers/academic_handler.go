@@ -255,10 +255,20 @@ func(h *AcademicHandler) ListTeacherSubjectAssignments(c *gin.Context){
 	yearID,valid:=queryPositiveID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid academic_year_id"});return}
 	sectionID,valid:=queryPositiveID(c,"section_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid section_id"});return}
 	teacherID,valid:=queryPositiveID(c,"teacher_principal_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid teacher_principal_id"});return}
-	items,err:=h.service.ListTeacherSubjectAssignments(c.Request.Context(),a,s,yearID,sectionID);if err!=nil{academicError(c,err,"Teacher assignment");return}
-	// Keep staff-profile reads scoped to one teacher while preserving the existing school-wide list contract.
-	if teacherID>0{filtered:=make([]repository.TeacherSubjectAssignment,0);for _,item:=range items{if item.TeacherPrincipalID==teacherID{filtered=append(filtered,item)}};items=filtered}
-	c.JSON(http.StatusOK,gin.H{"status":"success","assignments":items})
+	// Preserve the legacy teacher-scoped profile lookup contract.
+	if teacherID>0 {
+		items,err:=h.service.ListTeacherSubjectAssignments(c.Request.Context(),a,s,yearID,sectionID);if err!=nil{academicError(c,err,"Teacher assignment");return}
+		filtered:=make([]repository.TeacherSubjectAssignment,0);for _,item:=range items{if item.TeacherPrincipalID==teacherID{filtered=append(filtered,item)}}
+		c.JSON(http.StatusOK,gin.H{"status":"success","assignments":filtered});return
+	}
+	limit,offset:=50,0
+	if raw:=c.Query("limit");raw!=""{v,e:=strconv.Atoi(raw);if e!=nil||v<1||v>100{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid limit"});return};limit=v}
+	if raw:=c.Query("offset");raw!=""{v,e:=strconv.Atoi(raw);if e!=nil||v<0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid offset"});return};offset=v}
+	pager,ok:=h.service.(interface{ListTeacherSubjectAssignmentsPage(context.Context,int64,int64,int64,int64,int,int)([]repository.TeacherSubjectAssignment,int64,error)})
+	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Assignment pagination is unavailable"});return}
+	items,total,err:=pager.ListTeacherSubjectAssignmentsPage(c.Request.Context(),a,s,yearID,sectionID,limit,offset)
+	if err!=nil{academicError(c,err,"Teacher assignment");return}
+	c.JSON(http.StatusOK,gin.H{"status":"success","assignments":items,"pagination":gin.H{"limit":limit,"offset":offset,"total":total}})
 }
 func(h *AcademicHandler) CreateTeacherSubjectAssignment(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return}
@@ -299,11 +309,22 @@ func(h *AcademicHandler) RevokeTeacherSubjectAssignment(c *gin.Context){
 	c.JSON(http.StatusOK,gin.H{"status":"success","message":"Teacher assignment revoked"})
 }
 func(h *AcademicHandler) ListClassInchargeAssignments(c *gin.Context){
-	a,s,ok:=h.ready(c);if !ok{return};yearID,valid:=queryPositiveID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid academic_year_id"});return}
+	a,s,ok:=h.ready(c);if !ok{return}
+	yearID,valid:=queryPositiveID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid academic_year_id"});return}
 	teacherID,valid:=queryPositiveID(c,"teacher_principal_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid teacher_principal_id"});return}
-	items,err:=h.service.ListClassInchargeAssignments(c.Request.Context(),a,s,yearID);if err!=nil{academicError(c,err,"Class in-charge assignment");return}
-	if teacherID>0{filtered:=make([]repository.ClassInchargeAssignment,0);for _,item:=range items{if item.TeacherPrincipalID==teacherID{filtered=append(filtered,item)}};items=filtered}
-	c.JSON(http.StatusOK,gin.H{"status":"success","assignments":items})
+	if teacherID>0 {
+		items,err:=h.service.ListClassInchargeAssignments(c.Request.Context(),a,s,yearID);if err!=nil{academicError(c,err,"Class in-charge assignment");return}
+		filtered:=make([]repository.ClassInchargeAssignment,0);for _,item:=range items{if item.TeacherPrincipalID==teacherID{filtered=append(filtered,item)}}
+		c.JSON(http.StatusOK,gin.H{"status":"success","assignments":filtered});return
+	}
+	limit,offset:=50,0
+	if raw:=c.Query("limit");raw!=""{v,e:=strconv.Atoi(raw);if e!=nil||v<1||v>100{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid limit"});return};limit=v}
+	if raw:=c.Query("offset");raw!=""{v,e:=strconv.Atoi(raw);if e!=nil||v<0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid offset"});return};offset=v}
+	pager,ok:=h.service.(interface{ListClassInchargeAssignmentsPage(context.Context,int64,int64,int64,int,int)([]repository.ClassInchargeAssignment,int64,error)})
+	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Assignment pagination is unavailable"});return}
+	items,total,err:=pager.ListClassInchargeAssignmentsPage(c.Request.Context(),a,s,yearID,limit,offset)
+	if err!=nil{academicError(c,err,"Class in-charge assignment");return}
+	c.JSON(http.StatusOK,gin.H{"status":"success","assignments":items,"pagination":gin.H{"limit":limit,"offset":offset,"total":total}})
 }
 func(h *AcademicHandler) CreateClassInchargeAssignment(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return}
