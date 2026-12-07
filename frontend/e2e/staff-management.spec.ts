@@ -947,8 +947,8 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(approvedDetails).toContainText("Decision by");
   await expect(approvedDetails).toContainText("staff-e2e-admin");
   await expect(approvedDetails).toContainText("Decision date");
-  await expect(approvedDetails.getByRole("button", { name: "Approve" })).toHaveCount(0);
-  await expect(approvedDetails.getByRole("button", { name: "Reject" })).toHaveCount(0);
+  await expect(approvedDetails.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+  await expect(approvedDetails.getByRole("button", { name: "Reject", exact: true })).toHaveCount(0);
   await expect(approvedDetails.getByRole("button", { name: "Cancel request" })).toHaveCount(0);
   await expect(approvedDetails.getByRole("button", { name: "Cancel approved leave" })).toBeVisible();
   await approvedDetails.getByRole("button", { name: "Close leave request details" }).click();
