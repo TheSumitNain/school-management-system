@@ -395,7 +395,8 @@ test("replaces permanent class in-charge in one request and retains previous his
   await page.getByLabel("Username").fill("e2e-replace"); await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button",{name:/Continue/}).click(); await page.getByRole("button",{name:"Academics"}).click();
   await page.getByRole("tab",{name:"Teacher assignments"}).click();
-  const inchargeRow = page.locator(".assignment-panel").nth(1).getByRole("row").filter({ hasText: "teacher.two" });
+  // This test user only has class in-charge permissions, so that is the first and only panel.
+  const inchargeRow = page.locator(".assignment-panel").first().getByRole("row").filter({ hasText: "teacher.two" });
   await expect(inchargeRow).toBeVisible();
   await expect(inchargeRow.locator(".assignment-row-menu > summary")).toBeVisible();
   await openAssignmentRowMenu(inchargeRow);
@@ -540,13 +541,13 @@ test("read-only assignment users cannot see lifecycle actions or request depende
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByRole("button", { name: "Academics" }).first().click();
-  // Ignore dashboard metrics requests; measure assignment-page prerequisite calls only.
+  await page.getByRole("tab", { name: "Teacher assignments" }).click();
+  await expect(page.getByRole("cell", { name: "teacher.one" })).toBeVisible();
+  // Wait for any dashboard metrics requests to finish before measuring this page.
+  await page.waitForLoadState("networkidle");
   classCalls = 0;
   sectionCalls = 0;
   subjectCalls = 0;
-  await page.getByRole("tab", { name: "Teacher assignments" }).click();
-
-  await expect(page.getByRole("cell", { name: "teacher.one" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Assign subject teacher" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "End assignment" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Revoke", exact: true })).toHaveCount(0);
