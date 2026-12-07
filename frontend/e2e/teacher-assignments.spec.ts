@@ -640,3 +640,70 @@ test("academic year filter resets both assignment lists to the first server page
   expect(subjectRequests.some(item => item.year === "8" && item.offset === "50")).toBe(false);
   expect(inchargeRequests.some(item => item.year === "8" && item.offset === "50")).toBe(false);
 });
+
+
+test("a delayed dependency preview cannot replace the newer assignment preview", async ({ page }) => {
+  const first = { id: 101, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", teacher_principal_id: 31, teacher_username: "teacher.one", effective_from: "2026-04-01", effective_to: null, revoked_at: null };
+  const second = { ...first, id: 102, teacher_principal_id: 32, teacher_username: "teacher.two" };
+  let firstPreviewCalls = 0;
+  let secondPreviewCalls = 0;
+
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api/, "");
+    const method = request.method();
+    if (path === "/auth/refresh") { await route.fulfill({ status: 401, json: { message: "No active session" } }); return; }
+    if (path === "/auth/login" && method === "POST") {
+      await route.fulfill({ json: { access_token: "e2e-preview-race-token", token_type: "Bearer", principal: { principal_id: 126, principal_type: "staff", status: "active", school_id: 10 } } }); return;
+    }
+    if (path === "/auth/me") {
+      await route.fulfill({ json: { principal_id: 126, principal_type: "staff", school_id: 10, username: "e2e-preview-race", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "teacher_assignments.manage"] } }); return;
+    }
+    if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return; }
+    if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
+    if (path === "/school/sections") { await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
+    if (path === "/school/subjects") { await route.fulfill({ json: { subjects: [{ id: 21, name: "Mathematics", is_active: true }] } }); return; }
+    if (path === "/school/eligible-teachers") { await route.fulfill({ json: { teachers: [{ principal_id: 31, username: "teacher.one" }, { principal_id: 32, username: "teacher.two" }] } }); return; }
+    if (path === "/school/teacher-assignments" && method === "GET") { await route.fulfill({ json: { assignments: [first, second] } }); return; }
+    if (path === "/school/class-incharge-assignments") { await route.fulfill({ json: { assignments: [] } }); return; }
+    if (path === "/school/teacher-assignments/101/dependencies" && method === "GET") {
+      firstPreviewCalls += 1;
+      await new Promise(resolve => setTimeout(resolve, 700));
+      try {
+        await route.fulfill({ json: { preview: { assignment_id: 101, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 31, dependencies: [] } } });
+      } catch { /* The browser may already have cancelled this stale request. */ }
+      return;
+    }
+    if (path === "/school/teacher-assignments/102/dependencies" && method === "GET") {
+      secondPreviewCalls += 1;
+      await route.fulfill({ json: { preview: { assignment_id: 102, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 32, dependencies: [{ id: 902, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", day_of_week: 3, period_id: 2, period_number: 2, period_name: "Period 2", starts_at: "09:45", ends_at: "10:30" }] } } }); return;
+    }
+    await route.fulfill({ status: 404, json: { message: `Unmocked E2E API request: ${method} ${path}` } });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-preview-race");
+  await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("tab", { name: "Teacher assignments" }).click();
+
+  const subjectRows = page.locator(".assignment-panel").first().getByRole("row");
+  await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.one" }));
+  await page.getByRole("button", { name: "Revoke", exact: true }).click();
+  await expect.poll(() => firstPreviewCalls).toBe(1);
+
+  await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.two" }));
+  await page.getByRole("button", { name: "Revoke", exact: true }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Revoke subject assignment?" });
+  await expect(dialog.getByText(/Revoke teacher\.two’s subject assignment/)).toBeVisible();
+  await expect(dialog.getByText("Day 3 · Period 2 · A · Mathematics")).toBeVisible();
+  expect(secondPreviewCalls).toBe(1);
+
+  await page.waitForTimeout(800);
+  await expect(dialog.getByText(/Revoke teacher\.two’s subject assignment/)).toBeVisible();
+  await expect(dialog.getByText("Day 3 · Period 2 · A · Mathematics")).toBeVisible();
+  await expect(dialog.getByText(/Revoke teacher\.one’s subject assignment/)).toHaveCount(0);
+});
