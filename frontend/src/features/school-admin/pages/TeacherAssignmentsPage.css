@@ -447,3 +447,18 @@
   background: var(--color-surface-muted);
   border-bottom: 1px solid var(--color-border);
 }
+
+
+/* Let assignment table edges and row dividers meet the enclosing card edges,
+   matching the full-bleed register treatment used in Staff Leave. */
+.assignment-panel .table-scroll {
+  width: calc(100% + 32px);
+  max-width: none;
+  margin: 0 -16px -16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.assignment-panel .table-scroll table {
+  width: 100%;
+}
