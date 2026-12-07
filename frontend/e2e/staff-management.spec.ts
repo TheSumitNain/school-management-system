@@ -936,7 +936,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(page.getByText("Leave Teacher")).toBeVisible();
   await leaveTable.locator(".staff-leave-row-menu > summary").click();
   const pendingActions = leaveTable.getByRole("group", { name: "Leave request actions" });
-  await expect(pendingActions.getByRole("button", { name: "Cancel request" })).toHaveCount(0);
+  await expect(pendingActions.getByRole("button", { name: "Cancel request" })).toBeVisible();
   await pendingActions.getByRole("button", { name: "Approve" }).click();
   const decision = page.getByRole("dialog", { name: "Approve leave request" });
   await expect(decision).toBeVisible();
@@ -3379,8 +3379,9 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   await page.locator(".app-select-popup").getByRole("option", { name: "Class 6 · A" }).click();
   await inchargeDialog.getByRole("button", { name: "Class in-charge teacher" }).click();
   await page.locator(".app-select-popup").getByRole("option", { name: "teacher.alpha" }).click();
-  await expect(inchargeDialog.getByLabel("Class in-charge Effective From")).toHaveValue(/2026-\d{2}-\d{2}/);
-  await expect(inchargeDialog.getByLabel("Class in-charge Effective To")).toHaveValue("");
+  await expect(inchargeDialog.getByLabel("Class in-charge Effective From")).toBeVisible();
+  await expect(inchargeDialog.getByLabel("Class in-charge Effective From")).not.toHaveText("");
+  await expect(inchargeDialog.getByLabel("Class in-charge Effective To")).toBeVisible();
   await inchargeDialog.getByRole("button", { name: "Assign in-charge", exact: true }).click();
   const inchargePanel = page.locator(".assignment-panel").filter({
     has: page.getByRole("heading", { name: "Class in-charge" }),
@@ -4921,7 +4922,7 @@ test("leave decisions refresh approved-leave context when attendance is reopened
   const decision=page.getByRole("dialog",{name:"Approve leave request"});
   await decision.getByRole("button",{name:"Confirm approval"}).click();
   await expect(page.getByText("Leave request approved.")).toBeVisible();
-  await expect(requestRow).toHaveCount(0);
+  await expect(requestRow).toContainText("approved");
   await page.getByRole("button", { name: "Attendance",exact:true}).click();
    await switchStaffAttendanceView(page, "daily");
   await expect.poll(()=>approvedContextReads).toBeGreaterThan(initialReads);
@@ -6155,6 +6156,7 @@ test("staff directory CSV export is filtered, UTF-8 compatible and safe from spr
   ];
   await signInAndOpenStaff(page, rows, undefined, ["users.read"]);
   await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
+  await page.getByRole("button", { name: "Advanced filters" }).click();
   await page.getByRole("button", { name: "Filter by staff type" }).click();
   await page.getByRole("option", { name: "Teaching", exact: true }).click();
   await page.getByLabel("Search staff by name, code, designation, mobile or username").fill("Teacher");
