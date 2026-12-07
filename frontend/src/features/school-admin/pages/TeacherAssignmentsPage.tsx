@@ -397,6 +397,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
         const firstCandidatePage = await getTeacherSubjectAssignments({
           academicYearID: item.academic_year_id,
           sectionID: item.section_id,
+          subjectID: item.subject_id,
           limit: 100,
           offset: 0,
         });
@@ -406,6 +407,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
           const candidatePage = await getTeacherSubjectAssignments({
             academicYearID: item.academic_year_id,
             sectionID: item.section_id,
+            subjectID: item.subject_id,
             limit: 100,
             offset,
           });
