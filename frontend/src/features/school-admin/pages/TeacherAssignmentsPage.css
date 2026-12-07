@@ -410,3 +410,33 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Keep the page-level Academic Year filter compact beneath the assignment heading.
+   The shared toolbar defaults add card-like padding and a divider that are not needed here. */
+.teacher-assignments { gap: 12px; }
+.teacher-assignments > .assignment-year-filter {
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.teacher-assignments > .assignment-year-filter > label {
+  display: grid;
+  width: min(100%, 280px);
+  min-width: 220px;
+  gap: var(--form-label-control-gap, 6px);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--form-label-font-size);
+  font-weight: var(--form-label-font-weight);
+  line-height: var(--form-label-line-height);
+}
+@media (max-width: 520px) {
+  .teacher-assignments > .assignment-year-filter > label {
+    width: 100%;
+    min-width: 0;
+  }
+}
