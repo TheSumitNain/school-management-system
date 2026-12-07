@@ -27,7 +27,7 @@ function assignmentPeriod(item: { effective_from: string; effective_to?: string 
   const revokedOn = item.revoked_at
     ? new Date(item.revoked_at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
     : "";
-  const ending = end || (revokedOn ? `Revoked ${revokedOn}` : "Ongoing");
+  const ending = end || (revokedOn ? `Revoked on ${revokedOn}` : "Ongoing");
   return `${start} – ${ending}`;
 }
 
