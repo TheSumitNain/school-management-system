@@ -122,6 +122,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const assignmentCreateInFlightRef = useRef(false);
   const lifecycleActionInFlightRef = useRef(false);
   const loadRequestIDRef = useRef(0);
+  const lifecyclePreviewControllerRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
     const requestID = ++loadRequestIDRef.current;
@@ -190,6 +191,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => () => lifecyclePreviewControllerRef.current?.abort(), []);
 
   useEffect(() => {
     if (!subjectDialogOpen || !teacherID || !subjectID) {
@@ -367,13 +370,18 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   }
 
   async function requestSubjectRevoke(item: TeacherSubjectAssignment) {
+    lifecyclePreviewControllerRef.current?.abort();
+    const controller = new AbortController();
+    lifecyclePreviewControllerRef.current = controller;
     setSubjectRevokeError("");
     setSubjectDependencyPreview(null);
     try {
-      const result = await previewTeacherSubjectAssignmentDependencies(item.id);
+      const result = await previewTeacherSubjectAssignmentDependencies(item.id, controller.signal);
+      if (controller.signal.aborted) return;
       setSubjectDependencyPreview(result.preview);
       setSubjectToRevoke(item);
     } catch (error) {
+      if (controller.signal.aborted) return;
       const message = error instanceof Error ? error.message : "Unable to check linked timetable entries.";
       notifyToast("error", message);
     }
@@ -409,9 +417,13 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   }
 
   async function requestEndSubject(item: TeacherSubjectAssignment) {
+    lifecyclePreviewControllerRef.current?.abort();
+    const controller = new AbortController();
+    lifecyclePreviewControllerRef.current = controller;
     setEndError(""); setEndPreview(null); setAssignmentCandidates([]);
     try {
-      const result = await previewTeacherSubjectAssignmentDependencies(item.id);
+      const result = await previewTeacherSubjectAssignmentDependencies(item.id, controller.signal);
+      if (controller.signal.aborted) return;
       const availableCandidates: TeacherSubjectAssignment[] = [];
       if (result.preview.dependencies.length > 0) {
         const firstCandidatePage = await getTeacherSubjectAssignments({
@@ -420,7 +432,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
           subjectID: item.subject_id,
           limit: 100,
           offset: 0,
-        });
+        }, controller.signal);
+        if (controller.signal.aborted) return;
         availableCandidates.push(...(firstCandidatePage.assignments ?? []));
         const candidateTotal = firstCandidatePage.pagination?.total ?? availableCandidates.length;
         for (let offset = availableCandidates.length; offset < candidateTotal; offset += 100) {
@@ -430,7 +443,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
             subjectID: item.subject_id,
             limit: 100,
             offset,
-          });
+          }, controller.signal);
+          if (controller.signal.aborted) return;
           const nextPage = candidatePage.assignments ?? [];
           if (nextPage.length === 0) break;
           availableCandidates.push(...nextPage);
@@ -445,6 +459,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       setEndTarget({kind:"subject",item});
       setEndDate(nextDate);
     } catch (error) {
+      if (controller.signal.aborted) return;
       notifyToast("error", error instanceof Error ? error.message : "Unable to check timetable dependencies.");
     }
   }
