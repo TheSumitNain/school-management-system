@@ -397,7 +397,16 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     } finally { setSaving(false); }
   }
 
-  const subjectRevokeDescription = subjectToRevoke ? (subjectDependencyPreview?.dependencies.length ? "Linked weekly timetable entries: " + subjectDependencyPreview.dependencies.slice(0,5).map(entry => "Day " + entry.day_of_week + ", " + entry.period_name + ", " + entry.section_name + " · " + entry.subject_name).join("; ") + (subjectDependencyPreview.dependencies.length > 5 ? "; and " + (subjectDependencyPreview.dependencies.length - 5) + " more" : "") + ". Resolve these entries first; revoke is blocked." : "No linked weekly timetable entries. Assignment history will be retained.") : "";
+  const subjectRevokeDescription = subjectToRevoke ? <span className="assignment-confirm-detail">
+    <strong>{subjectToRevoke.teacher_username}</strong>
+    <span>{subjectToRevoke.class_name} · {subjectToRevoke.section_name} · {subjectToRevoke.subject_name}</span>
+    <span>Academic year: {years.find(year=>year.id===subjectToRevoke.academic_year_id)?.name ?? "—"}</span>
+    {subjectDependencyPreview?.dependencies.length ? <>
+      <span className="assignment-confirm-warning">{subjectDependencyPreview.dependencies.length} linked weekly timetable {subjectDependencyPreview.dependencies.length===1?"entry":"entries"} must be resolved first. Revoke is blocked.</span>
+      {subjectDependencyPreview.dependencies.slice(0,5).map(entry=><span className="assignment-confirm-entry" key={entry.id}>Day {entry.day_of_week} · {entry.period_name} · {entry.section_name} · {entry.subject_name}</span>)}
+      {subjectDependencyPreview.dependencies.length>5&&<span>And {subjectDependencyPreview.dependencies.length-5} more entries.</span>}
+    </> : <span>No linked weekly timetable entries. Assignment history will be retained.</span>}
+  </span> : "";
 
   return <div className="teacher-assignments">
     <div className="assignment-heading"><div><h2>Teacher assignments</h2><p>Assign active Teachers to subjects, sections and class in-charge responsibilities.</p></div><button type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
@@ -444,7 +453,16 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       <Modal open={endTarget !== null} title="End assignment" description="Set the last date this responsibility remains effective. Assignment history will be retained." onClose={()=>{if(!saving){setEndTarget(null);setEndPreview(null);setEndResolutions({});setEndError("");}}} closeDisabled={saving}>
         {endTarget && <>
           <div className="assignment-form">
-            <p><strong>{endTarget.kind === "subject" ? endTarget.item.teacher_username + " · " + endTarget.item.class_name + " · " + endTarget.item.section_name + " · " + endTarget.item.subject_name : endTarget.item.teacher_username + " · " + endTarget.item.class_name + " · " + endTarget.item.section_name}</strong></p>
+            <div className="assignment-record-summary">
+              <span className="assignment-record-kicker">{endTarget.kind === "subject" ? "Subject teacher assignment" : "Class in-charge assignment"}</span>
+              <strong className="assignment-record-primary">{endTarget.item.teacher_username}</strong>
+              <dl>
+                <div><dt>Class / Section</dt><dd>{endTarget.item.class_name} · {endTarget.item.section_name}</dd></div>
+                {endTarget.kind === "subject" && <div><dt>Subject</dt><dd>{endTarget.item.subject_name}</dd></div>}
+                <div><dt>Academic year</dt><dd>{years.find(year=>year.id===endTarget.item.academic_year_id)?.name ?? "—"}</dd></div>
+                <div><dt>Effective from</dt><dd>{endTarget.item.effective_from.slice(0,10)}</dd></div>
+              </dl>
+            </div>
             <label><FieldLabel label="Effective To" required/><DatePicker ariaLabel="Assignment Effective To" value={endDate} onChange={value=>{setEndDate(value);setEndError("");}} min={endTarget.item.effective_from.slice(0,10)} max={years.find(year=>year.id===endTarget.item.academic_year_id)?.ends_on.slice(0,10)} withinModal /></label>
             {endTarget.kind === "subject" && endPreview?.dependencies.length ? <div className="assignment-dependency-resolution">
               <p>This assignment is used by {endPreview.dependencies.length} weekly timetable {endPreview.dependencies.length===1?"entry":"entries"}. Choose a replacement assignment or explicitly remove each entry.</p>
@@ -466,8 +484,15 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       </Modal>
       <Modal open={replaceInchargeTarget!==null} title="Replace class in-charge" description="The current assignment ends the day before the successor starts. Both changes are saved together." onClose={()=>setReplaceInchargeTarget(null)} closeDisabled={saving}>
         {replaceInchargeTarget && <div className="assignment-form">
-          <p><strong>{replaceInchargeTarget.class_name} · {replaceInchargeTarget.section_name}</strong></p>
-          <p>Current in-charge: {replaceInchargeTarget.teacher_username}</p>
+          <div className="assignment-record-summary">
+            <span className="assignment-record-kicker">Current class in-charge</span>
+            <strong className="assignment-record-primary">{replaceInchargeTarget.teacher_username}</strong>
+            <dl>
+              <div><dt>Class / Section</dt><dd>{replaceInchargeTarget.class_name} · {replaceInchargeTarget.section_name}</dd></div>
+              <div><dt>Academic year</dt><dd>{years.find(year=>year.id===replaceInchargeTarget.academic_year_id)?.name ?? "—"}</dd></div>
+              <div><dt>Current assignment from</dt><dd>{replaceInchargeTarget.effective_from.slice(0,10)}</dd></div>
+            </dl>
+          </div>
           <label><FieldLabel label="Successor teacher" required/>
             <Select ariaLabel="Successor class in-charge teacher" value={replacementTeacherID} onChange={setReplacementTeacherID} options={[{value:"",label:"Select teacher"},...teachers.filter(teacher=>teacher.principal_id!==replaceInchargeTarget.teacher_principal_id).map(teacher=>({value:String(teacher.principal_id),label:teacher.username}))]}/>
           </label>
@@ -480,6 +505,14 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
         </div>}
       </Modal>
       <ConfirmDialog open={subjectToRevoke !== null} title="Revoke subject assignment?" description={subjectRevokeDescription} confirmLabel="Revoke assignment" pending={saving} error={subjectRevokeError || undefined} onCancel={() => {setSubjectToRevoke(null);setSubjectRevokeError("");setSubjectDependencyPreview(null);}} onConfirm={() => void confirmRevokeSubject()}/>
-      <ConfirmDialog open={inchargeToRevoke !== null} title={inchargeToRevoke && inchargeStatus(inchargeToRevoke)==="Scheduled" ? "Cancel scheduled class in-charge?" : "Revoke class in-charge?"} description={inchargeToRevoke ? inchargeStatus(inchargeToRevoke)==="Scheduled" ? `Cancel the future class in-charge assignment for ${inchargeToRevoke.teacher_username} in ${inchargeToRevoke.class_name} · ${inchargeToRevoke.section_name}? It will remain in assignment history and will never become effective.` : `Remove ${inchargeToRevoke.teacher_username} as class in-charge for ${inchargeToRevoke.class_name} · ${inchargeToRevoke.section_name}? The assignment history will be retained.` : ""} confirmLabel={inchargeToRevoke && inchargeStatus(inchargeToRevoke)==="Scheduled" ? "Cancel scheduled assignment" : "Revoke assignment"} pending={saving} error={inchargeRevokeError || undefined} onCancel={() => {setInchargeToRevoke(null);setInchargeRevokeError("");}} onConfirm={() => void confirmRevokeIncharge()}/>
+      <ConfirmDialog open={inchargeToRevoke !== null} title={inchargeToRevoke && inchargeStatus(inchargeToRevoke)==="Scheduled" ? "Cancel scheduled class in-charge?" : "Revoke class in-charge?"} description={inchargeToRevoke ? <span className="assignment-confirm-detail">
+        <strong>{inchargeToRevoke.teacher_username}</strong>
+        <span>{inchargeToRevoke.class_name} · Section {inchargeToRevoke.section_name}</span>
+        <span>Academic year: {years.find(year=>year.id===inchargeToRevoke.academic_year_id)?.name ?? "—"}</span>
+        <span>Effective from: {inchargeToRevoke.effective_from.slice(0,10)}</span>
+        {inchargeStatus(inchargeToRevoke)==="Scheduled"
+          ? <span className="assignment-confirm-warning">This future assignment will be cancelled, retained in history and will never become effective.</span>
+          : <span>Assignment history will be retained.</span>}
+      </span> : ""} confirmLabel={inchargeToRevoke && inchargeStatus(inchargeToRevoke)==="Scheduled" ? "Cancel scheduled assignment" : "Revoke assignment"} pending={saving} error={inchargeRevokeError || undefined} onCancel={() => {setInchargeToRevoke(null);setInchargeRevokeError("");}} onConfirm={() => void confirmRevokeIncharge()}/>
   </div>;
 }
