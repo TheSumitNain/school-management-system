@@ -13,6 +13,23 @@ async function chooseDate(dialog: Locator, label: string, isoDate: string) {
   await calendar.locator(".app-date-day").filter({ hasText: new RegExp(`^${day}$`) }).click();
 }
 
+async function expectSelectTextAligned(trigger: Locator) {
+  const text = trigger.locator(".app-select-value, .app-select-placeholder");
+  const geometry = await trigger.evaluate((element, textSelector) => {
+    const field = element.getBoundingClientRect();
+    const value = element.querySelector(textSelector)?.getBoundingClientRect();
+    if (!value) throw new Error("Select value text is missing.");
+    return {
+      verticalCenterOffset: Math.abs((field.top + field.height / 2) - (value.top + value.height / 2)),
+      leftInset: value.left - field.left,
+    };
+  }, ".app-select-value, .app-select-placeholder");
+  await expect(text).toBeVisible();
+  expect(geometry.verticalCenterOffset).toBeLessThanOrEqual(2);
+  expect(geometry.leftInset).toBeGreaterThanOrEqual(8);
+  expect(geometry.leftInset).toBeLessThanOrEqual(16);
+}
+
 test("subject teacher assignment validates fields, maps server errors and preserves revoke history", async ({ page }) => {
   let assignments: Array<Record<string, unknown>> = [];
   let createCalls = 0;
@@ -80,8 +97,10 @@ test("subject teacher assignment validates fields, maps server errors and preser
   expect(createCalls).toBe(0);
 
   const subjectYearSelect = dialog.locator('button[aria-label="Subject assignment academic year"]');
+  await expectSelectTextAligned(subjectYearSelect);
   await subjectYearSelect.click();
   await page.getByRole("option", { name: "2026–2027" }).click();
+  await expectSelectTextAligned(subjectYearSelect);
   if (await subjectYearSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   const subjectSectionSelect = dialog.locator('button[aria-label="Subject assignment section"]');
   await subjectSectionSelect.click();
