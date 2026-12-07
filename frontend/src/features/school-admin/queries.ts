@@ -529,10 +529,9 @@ export function useDecideStaffLeaveRequestMutation(){
  };
  return useMutation({
   mutationFn:(input:{requestID:number;decision:"approve"|"reject";comment?:string})=>decideStaffLeaveRequest(input.requestID,input.decision,input.comment),
-  onMutate:async input=>{
+  onMutate:async()=>{
    // Stop an older list response from restoring the pre-decision status after approval.
    await client.cancelQueries({queryKey:staffLeaveQueryKeys.requestLists()});
-   updateDecisionInCachedRequests(input);
   },
   onSuccess:async(_result,input)=>{
    await Promise.all([
