@@ -159,6 +159,27 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 		VALUES($1,$2,1,'Period 1',TIME '09:00',TIME '09:40') RETURNING id`,schoolID,yearID).Scan(&periodID);err!=nil{t.Fatalf("create workload period: %v",err)}
 	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
 		VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,schoolID,yearID,sectionID,subjectID,teacherID,actorID).Scan(&assignmentID);err!=nil{t.Fatalf("create workload assignment: %v",err)}
+
+	// Candidate pagination can be constrained to the exact subject, rather than
+	// loading every assignment in the section and filtering it in the browser.
+	var otherSubjectID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO subjects(school_id,name) VALUES($1,$2) RETURNING id`,schoolID,fmt.Sprintf("Other Workload Subject %d",suffix)).Scan(&otherSubjectID);err!=nil{
+		t.Fatalf("create second workload subject: %v",err)
+	}
+	if _,err=tx.Exec(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
+		VALUES($1,$2,$3,$4,$5,$6)`,schoolID,yearID,sectionID,otherSubjectID,peerID,actorID);err!=nil{
+		t.Fatalf("create assignment for second subject: %v",err)
+	}
+	pagedAssignments,pagedTotal,err:=NewAcademicRepository(tx).ListTeacherSubjectAssignmentsPage(ctx,actorID,schoolID,yearID,sectionID,subjectID,100,0)
+	if err!=nil{t.Fatalf("list subject-filtered teacher assignments: %v",err)}
+	if pagedTotal!=1||len(pagedAssignments)!=1||pagedAssignments[0].ID!=assignmentID||pagedAssignments[0].SubjectID!=subjectID{
+		t.Fatalf("subject-filtered page returned total=%d assignments=%+v; want only assignment %d for subject %d",pagedTotal,pagedAssignments,assignmentID,subjectID)
+	}
+	allPagedAssignments,allPagedTotal,err:=NewAcademicRepository(tx).ListTeacherSubjectAssignmentsPage(ctx,actorID,schoolID,yearID,sectionID,0,100,0)
+	if err!=nil{t.Fatalf("list unfiltered teacher assignments: %v",err)}
+	if allPagedTotal!=2||len(allPagedAssignments)!=2{
+		t.Fatalf("unfiltered page total=%d assignments=%d; want both section subjects",allPagedTotal,len(allPagedAssignments))
+	}
 	if _,err=tx.Exec(ctx,`INSERT INTO timetable_entries(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,updated_by_principal_id)
 		VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$8)`,schoolID,yearID,sectionID,subjectID,teacherID,assignmentID,periodID,actorID);err!=nil{t.Fatalf("create Monday workload timetable entry: %v",err)}
 	if _,err=tx.Exec(ctx,`INSERT INTO timetable_entries(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,updated_by_principal_id)
