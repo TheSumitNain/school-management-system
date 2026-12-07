@@ -897,3 +897,11 @@
   outline:3px solid var(--color-brand-border);
   outline-offset:3px;
 }
+
+
+/* Keep Staff Directory and Attendance table headers consistent with Staff Leave. */
+.staff-management-page .staff-directory-table thead th,
+.staff-management-page .staff-attendance-table thead th {
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border);
+}
