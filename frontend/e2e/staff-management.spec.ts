@@ -3330,7 +3330,7 @@ test("academic assignment workspace creates and revokes subject and class in-cha
           id: 3001, academic_year_id: 2026, section_id: 301, section_name: "A",
           class_name: "Class 6", subject_id: 9, subject_name: "Mathematics",
           teacher_principal_id: 502, teacher_username: "teacher.beta",
-          effective_from: "2026-04-01", effective_to: null, revoked_at: null,
+          effective_from: "2026-04-01", effective_to: "2027-02-01", revoked_at: null,
         }], pagination: { limit: 100, offset: 100, total: 101 } } });
         return;
       }
