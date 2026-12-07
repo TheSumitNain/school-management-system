@@ -70,7 +70,7 @@ function TeacherAutocomplete({ teachers, value, onChange, ariaLabel, invalid = f
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         autoComplete="off"
-        placeholder="Type teacher name or username"
+        placeholder="Type to search eligible teachers..."
         value={open ? query : selected?.username ?? query}
         disabled={disabled}
         onFocus={() => setOpen(false)}
