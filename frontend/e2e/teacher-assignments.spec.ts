@@ -1,5 +1,11 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+function formatAssignmentDate(isoDate: string) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${String(day).padStart(2, "0")}-${monthNames[month - 1]}-${year}`;
+}
+
 async function chooseDate(dialog: Locator, label: string, isoDate: string) {
   const [year, month, day] = isoDate.split("-").map(Number);
   const trigger = dialog.getByRole("button", { name: label, exact: true });
@@ -333,7 +339,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await page.getByRole("option",{name:"Remove this weekly timetable entry"}).click();
   await subjectDialog.getByRole("button",{name:"End assignment"}).click();
   await expect(subjectDialog).not.toBeVisible();
-  await expect(page.getByRole("cell",{name:new RegExp("2026-04-01 – "+endTodayIST)})).toBeVisible();
+  await expect(page.getByRole("cell",{name: new RegExp(`${formatAssignmentDate("2026-04-01")} – ${formatAssignmentDate(endTodayIST)}`)})).toBeVisible();
   expect(subjectEndCalls).toBe(1);
   await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.two" }));
   await page.getByRole("button",{name:"End assignment"}).click();
@@ -347,7 +353,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await chooseDate(inchargeDialog, "Assignment Effective To", "2026-12-21");
   await inchargeDialog.getByRole("button",{name:"End assignment"}).click();
   await expect(inchargeDialog).not.toBeVisible();
-  await expect(page.getByRole("cell",{name:/2026-04-01 – 2026-12-21/})).toBeVisible();
+  await expect(page.getByRole("cell",{name: new RegExp(`${formatAssignmentDate("2026-04-01")} – ${formatAssignmentDate("2026-12-21")}`)})).toBeVisible();
   expect(inchargeEndCalls).toBe(1);
 });
 
