@@ -472,3 +472,86 @@
 .assignment-panel .table-scroll tbody td {
   border-top: 1px solid var(--color-border);
 }
+
+
+/* Compact overflow menu for rows with more than one available action.
+   Mirrors the Staff Leave request action menu. */
+.assignment-row-menu {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+.assignment-row-menu > summary {
+  display: inline-flex;
+  width: 34px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  list-style: none;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.assignment-row-menu > summary::-webkit-details-marker { display: none; }
+.assignment-row-menu > summary:hover,
+.assignment-row-menu[open] > summary {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 9%, var(--color-surface));
+  color: var(--color-primary);
+}
+.assignment-row-menu > summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.assignment-row-menu-popover {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 5px);
+  right: 0;
+  display: grid;
+  min-width: 184px;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+.assignment-row-menu-popover > button {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text);
+  font: 600 11px var(--font-family);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.assignment-row-menu-popover > button:hover,
+.assignment-row-menu-popover > button:focus-visible {
+  outline: none;
+  background: var(--color-surface-muted);
+}
+.assignment-row-menu-popover > button.is-end { color: var(--color-warning); }
+.assignment-row-menu-popover > button.is-replace { color: var(--color-info); }
+.assignment-row-menu-popover > button.assignment-revoke { color: var(--color-danger); }
+.assignment-row-menu-popover > button.is-end:hover {
+  background: color-mix(in srgb, var(--color-warning) 9%, var(--color-surface));
+}
+.assignment-row-menu-popover > button.is-replace:hover {
+  background: color-mix(in srgb, var(--color-info) 9%, var(--color-surface));
+}
+.assignment-row-menu-popover > button.assignment-revoke:hover {
+  background: color-mix(in srgb, var(--color-danger) 9%, var(--color-surface));
+}
+@media (max-width: 600px) {
+  .assignment-row-menu { justify-content: flex-end; }
+}
