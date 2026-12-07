@@ -150,7 +150,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   }, [canReadYears, canReadClasses, canReadSubjects, canReadTeacherAssignments, canReadIncharges]);
 
   useEffect(() => {
-    const closeOutsideMenus = (event: PointerEvent) => {
+    const closeOutsideMenus = (event: Event) => {
       const target = event.target;
       if (!(target instanceof Node)) return;
       document.querySelectorAll(".assignment-row-menu[open]").forEach(menu => {
