@@ -1014,3 +1014,78 @@ test("assignment status respects inclusive effective dates for both assignment t
     await expect(panel.getByRole("row").filter({ hasText: "revoked.assignment" }).getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
   }
 });
+
+
+test("class in-charge revoke can be retried after a server failure", async ({ page }) => {
+  let revokeCalls = 0;
+  let row = {
+    id: 141, academic_year_id: 7, section_id: 19, section_name: "A",
+    class_name: "Class 4", teacher_principal_id: 32, teacher_username: "teacher.retry",
+    effective_from: "2026-04-01", effective_to: null, revoked_at: null as string | null,
+  };
+
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api/, "");
+    const method = request.method();
+    if (path === "/auth/refresh") { await route.fulfill({ status: 401, json: { message: "No active session" } }); return; }
+    if (path === "/auth/login" && method === "POST") {
+      await route.fulfill({ json: { access_token: "e2e-incharge-retry-token", token_type: "Bearer", principal: { principal_id: 131, principal_type: "staff", status: "active", school_id: 10 } } }); return;
+    }
+    if (path === "/auth/me") {
+      await route.fulfill({ json: { principal_id: 131, principal_type: "staff", school_id: 10, username: "e2e-incharge-retry", permissions: ["academic_years.read", "classes.read", "class_incharge_assignments.read", "class_incharge_assignments.manage"] } }); return;
+    }
+    if (path === "/school/academic-years") {
+      await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return;
+    }
+    if (path === "/school/classes") {
+      await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return;
+    }
+    if (path === "/school/sections") {
+      await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return;
+    }
+    if (path === "/school/eligible-teachers") {
+      await route.fulfill({ json: { teachers: [{ principal_id: 32, username: "teacher.retry" }] } }); return;
+    }
+    if (path === "/school/class-incharge-assignments" && method === "GET") {
+      await route.fulfill({ json: { assignments: [row], pagination: { limit: 50, offset: 0, total: 1 } } }); return;
+    }
+    if (path === "/school/class-incharge-assignments/141" && method === "DELETE") {
+      revokeCalls += 1;
+      if (revokeCalls === 1) {
+        await route.fulfill({ status: 500, json: { status: "error", message: "Temporary class in-charge revoke failure." } });
+      } else {
+        row = { ...row, revoked_at: new Date().toISOString() };
+        await route.fulfill({ json: { message: "Class in-charge assignment revoked." } });
+      }
+      return;
+    }
+    await route.fulfill({ status: 404, json: { message: `Unmocked E2E API request: ${method} ${path}` } });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-incharge-retry");
+  await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("tab", { name: "Teacher assignments" }).click();
+
+  const rowLocator = page.locator(".assignment-panel").first().getByRole("row").filter({ hasText: "teacher.retry" });
+  await expect(rowLocator).toBeVisible();
+  await openAssignmentRowMenu(rowLocator);
+  await page.getByRole("button", { name: "Revoke", exact: true }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Revoke class in-charge?" });
+  await expect(dialog).toContainText("teacher.retry");
+  await dialog.getByRole("button", { name: "Revoke assignment" }).click();
+  await expect(dialog.getByText("Temporary class in-charge revoke failure.")).toBeVisible();
+  expect(revokeCalls).toBe(1);
+  await expect(rowLocator.getByRole("cell", { name: "Active", exact: true })).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Revoke assignment" }).click();
+  await expect(dialog).toBeHidden();
+  expect(revokeCalls).toBe(2);
+  await expect(rowLocator.getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
+  await expect(rowLocator.getByRole("cell", { name: /Revoked on/ })).toBeVisible();
+});
