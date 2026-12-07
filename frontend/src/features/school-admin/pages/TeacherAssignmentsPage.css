@@ -507,10 +507,10 @@
   outline-offset: 2px;
 }
 .assignment-row-menu-popover {
-  position: absolute;
+  position: fixed;
   z-index: 40;
-  top: calc(100% + 5px);
-  right: 0;
+  top: 0;
+  left: 0;
   display: grid;
   min-width: 184px;
   gap: 3px;
