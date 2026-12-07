@@ -389,24 +389,30 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   }
 
   async function requestEndSubject(item: TeacherSubjectAssignment) {
-    setEndError(""); setEndPreview(null);
+    setEndError(""); setEndPreview(null); setAssignmentCandidates([]);
     try {
-      const [result, firstCandidatePage] = await Promise.all([
-        previewTeacherSubjectAssignmentDependencies(item.id),
-        getTeacherSubjectAssignments({ academicYearID: item.academic_year_id, sectionID: item.section_id, limit: 100, offset: 0 }),
-      ]);
-      const availableCandidates = [...(firstCandidatePage.assignments ?? [])];
-      const candidateTotal = firstCandidatePage.pagination?.total ?? availableCandidates.length;
-      for (let offset = availableCandidates.length; offset < candidateTotal; offset += 100) {
-        const candidatePage = await getTeacherSubjectAssignments({
+      const result = await previewTeacherSubjectAssignmentDependencies(item.id);
+      const availableCandidates: TeacherSubjectAssignment[] = [];
+      if (result.preview.dependencies.length > 0) {
+        const firstCandidatePage = await getTeacherSubjectAssignments({
           academicYearID: item.academic_year_id,
           sectionID: item.section_id,
           limit: 100,
-          offset,
+          offset: 0,
         });
-        const nextPage = candidatePage.assignments ?? [];
-        if (nextPage.length === 0) break;
-        availableCandidates.push(...nextPage);
+        availableCandidates.push(...(firstCandidatePage.assignments ?? []));
+        const candidateTotal = firstCandidatePage.pagination?.total ?? availableCandidates.length;
+        for (let offset = availableCandidates.length; offset < candidateTotal; offset += 100) {
+          const candidatePage = await getTeacherSubjectAssignments({
+            academicYearID: item.academic_year_id,
+            sectionID: item.section_id,
+            limit: 100,
+            offset,
+          });
+          const nextPage = candidatePage.assignments ?? [];
+          if (nextPage.length === 0) break;
+          availableCandidates.push(...nextPage);
+        }
       }
       const nextDate=item.effective_to?.slice(0,10) ?? defaultAssignmentEndDate(item);
       setAssignmentCandidates(availableCandidates);
