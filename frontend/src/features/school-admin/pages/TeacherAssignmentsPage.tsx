@@ -514,7 +514,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
           const canChange = status === "Active" || status === "Scheduled";
           const actions = [
             ...(canChange && !item.effective_to ? [{ label: "End assignment", className: "assignment-action is-end", onClick: () => void requestEndSubject(item) }] : []),
-            ...(canChange && !item.revoked_at ? [{ label: "Revoke", className: "assignment-revoke", icon: UserRoundX, onClick: () => void requestSubjectRevoke(item) }] : []),
+            ...(canChange && !item.revoked_at ? [{ label: status === "Scheduled" ? "Cancel scheduled assignment" : "Revoke", className: "assignment-revoke", icon: UserRoundX, onClick: () => void requestSubjectRevoke(item) }] : []),
           ];
           if (actions.length === 1) {
             const action = actions[0];
