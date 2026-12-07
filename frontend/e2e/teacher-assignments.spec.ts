@@ -347,8 +347,11 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await expect(noDependencyDialog.getByText("No linked weekly timetable entries. Assignment history will be retained.")).toBeVisible();
   await noDependencyDialog.getByRole("button",{name:"Cancel"}).click();
   const inchargeRows = page.locator(".assignment-panel").nth(1).getByRole("row");
-  await openAssignmentRowMenu(inchargeRows.filter({ hasText: "teacher.two" }));
-  await page.getByRole("button",{name:"End assignment"}).click();
+  const inchargeTeacherRow = inchargeRows.filter({ hasText: "teacher.two" });
+  await openAssignmentRowMenu(inchargeTeacherRow);
+  const inchargeActionMenu = inchargeTeacherRow.locator(".assignment-row-menu-popover");
+  await expect(inchargeActionMenu).toBeVisible();
+  await inchargeActionMenu.getByRole("button",{name:"End assignment",exact:true}).click();
   const inchargeDialog=page.getByRole("dialog",{name:"End assignment"});
   await chooseDate(inchargeDialog, "Assignment Effective To", "2026-12-21");
   await inchargeDialog.getByRole("button",{name:"End assignment"}).click();
