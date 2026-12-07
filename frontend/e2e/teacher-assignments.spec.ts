@@ -10,7 +10,7 @@ async function chooseDate(dialog: Locator, label: string, isoDate: string) {
   await calendar.getByRole("button", { name: "Choose month" }).click();
   const monthLabel = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
   await calendar.getByRole("button", { name: monthLabel, exact: true }).click();
-  await calendar.locator(".app-date-day").filter({ hasText: new RegExp(`^${day}import { expect, test, type Locator } from "@playwright/test";
+  await calendar.locator(".app-date-day").filter({ hasText: new RegExp(`^${day}$`) }).click();
 
 async function chooseDate(dialog: Locator, label: string, isoDate: string) {
   const [year, month, day] = isoDate.split("-").map(Number);
