@@ -124,7 +124,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   hasDependencies = true;
   await page.getByRole("button", { name: "Revoke" }).click();
   const dependencyDialog = page.getByRole("dialog", { name: "Revoke subject assignment?" });
-  await expect(dependencyDialog).toContainText("Linked weekly timetable entries");
+  await expect(dependencyDialog).toContainText("1 linked weekly timetable entry must be resolved first. Revoke is blocked.");
   await dependencyDialog.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(dependencyDialog.getByText("Resolve those entries before ending the assignment. No changes were made.")).toBeVisible();
   expect(deleteCalls).toBe(0);
