@@ -461,3 +461,14 @@
   box-sizing: border-box;
   width: 100%;
 }
+
+/* Keep the assignment register visually full-bleed inside its card.
+   The shared table's 20px cell inset made the grid look detached from the card edges. */
+.assignment-panel .table-scroll th,
+.assignment-panel .table-scroll td {
+  padding-right: 14px;
+  padding-left: 14px;
+}
+.assignment-panel .table-scroll tbody td {
+  border-top: 1px solid var(--color-border);
+}
