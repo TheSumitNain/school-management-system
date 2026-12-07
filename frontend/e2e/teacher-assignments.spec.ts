@@ -434,7 +434,11 @@ test("replaces permanent class in-charge in one request and retains previous his
   const start=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
   const effectiveStart=start>"2026-04-02"?start:"2026-04-02";
   await chooseDate(dialog, "Successor Effective From", effectiveStart);
-  await dialog.getByRole("button",{name:"Confirm replacement"}).click();
+  const confirmReplacement=dialog.getByRole("button",{name:"Confirm replacement"});
+  await confirmReplacement.evaluate(element=>{
+    element.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+    element.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+  });
   await expect(dialog.getByText("Temporary class in-charge replacement failure.")).toBeVisible();
   expect(replacementCalls).toBe(1);
   await expect(inchargeRow.getByRole("cell",{name:"teacher.two"})).toBeVisible();
