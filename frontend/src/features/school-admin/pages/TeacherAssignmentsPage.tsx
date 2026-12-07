@@ -437,6 +437,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     if (!endTarget || !endDate) { setEndError("Select an Effective To date."); return; }
     const item = endTarget.item;
     if (endDate < item.effective_from.slice(0,10)) { setEndError("End date cannot be before Effective From."); return; }
+    const assignmentYearEnd = years.find(year=>year.id===item.academic_year_id)?.ends_on.slice(0,10);
+    if (assignmentYearEnd && endDate > assignmentYearEnd) { setEndError("End date must be within the assignment's academic year."); return; }
     if (endTarget.kind === "subject" && endPreview?.dependencies.length) {
       if (!canManageTimetable) { setEndError("You need timetable management permission to resolve linked weekly entries."); return; }
       if (endDate !== todayIST) { setEndError("Because weekly timetable entries have no occurrence dates, a linked assignment can only end effective today. Choose today's date to resolve these entries."); return; }
@@ -482,6 +484,10 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     if (!replacementEffectiveFrom) { setReplacementError("Select the successor Effective From date."); return; }
     if (replacementEffectiveFrom <= replaceInchargeTarget.effective_from.slice(0,10)) {
       setReplacementError("Successor must start after the current assignment begins."); return;
+    }
+    const assignmentYearEnd = years.find(year=>year.id===replaceInchargeTarget.academic_year_id)?.ends_on.slice(0,10);
+    if (assignmentYearEnd && replacementEffectiveFrom > assignmentYearEnd) {
+      setReplacementError("Successor start date must be within the assignment's academic year."); return;
     }
     setSaving(true); setReplacementError("");
     try {
