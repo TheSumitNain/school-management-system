@@ -592,6 +592,12 @@ test("staff directory filters independently narrow staff type, employment, login
   await signInAndOpenStaff(page, rows);
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await expect(page.getByText("1–5 of 5 staff members")).toBeVisible();
+  const directoryControls = page.locator(".staff-directory-controls");
+  const directoryFilterRow = page.locator(".staff-directory-filter-row");
+  await expect(directoryControls.getByRole("button", { name: "Export CSV" })).toBeVisible();
+  await expect(directoryControls.getByRole("textbox", { name: "Search staff by name, code, designation, mobile or username" })).toBeVisible();
+  await expect(directoryControls.getByRole("button", { name: "Advanced filters" })).toBeVisible();
+  expect((await directoryControls.boundingBox())!.y).toBeLessThan((await directoryFilterRow.boundingBox())!.y);
 
   await page.getByRole("button", { name: "Filter by staff type" }).click();
   await page.getByRole("option", { name: "Teaching", exact: true }).click();
