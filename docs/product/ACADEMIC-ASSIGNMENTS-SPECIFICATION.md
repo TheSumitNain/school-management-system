@@ -373,3 +373,12 @@ The UI intentionally renders End Assignment only for assignments whose Effective
 - GitHub Actions for commit `a88bfe7` were still in progress at the time this note was prepared. The preceding full Frontend CI run had **200 passed, 11 failed, 1 flaky** across the wider application; its Academic Assignment read-only test failure was a duplicate navigation locator and has been fixed in `a88bfe7`. Other failures were in unrelated Staff, Leave, Attendance, Reports and responsive scenarios. Do not describe the full frontend suite as green.
 - **Remaining manual acceptance:** inspect a Subject Teacher assignment with one or more linked weekly timetable entries and verify the dependency preview and explicit resolution controls, then cancel without mutating real timetable data. Existing automated tests cover dependency replacement/removal, transaction rollback and permission denial. Do not seed dummy timetable entries in the persistent `school_management` database.
 - PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred. Do not declare the feature 100% complete until the linked-entry manual review and final CI status are recorded.
+
+
+## 16. Final regression testing strategy (2026-12-07)
+
+- The user has decided to defer the final broad regression run until the remaining application pages/work are ready, so the affected pages can be tested together in one coordinated final testing cycle.
+- Until that combined cycle, run only focused tests required by a specific code change, regression, or unresolved safety gap on the Academic Assignments page.
+- Do not rerun tests that have already passed unless a relevant production-code change or a newly discovered issue justifies rerunning them.
+- The final combined cycle should include the remaining pages in scope at that time, plus the relevant Academic Assignments regression coverage; record the exact commands, pass/fail counts, and any unrelated pre-existing failures.
+- Keep PR #8 Draft and unmerged until the user explicitly approves the next step. Do not treat deferring broad regression testing as permission to skip targeted validation for new changes.
