@@ -60,9 +60,9 @@ test("subject teacher assignment validates fields, maps server errors and preser
       await route.fulfill({ json: { principal_id: 121, principal_type: "staff", school_id: 10, username: "e2e-teacher-assignments", permissions: ["academic_years.read","classes.read","subjects.read","teacher_assignments.read","teacher_assignments.manage","class_incharge_assignments.read","class_incharge_assignments.manage"] } }); return;
     }
     if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: false }] } }); return; }
-    if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
-    if (path === "/school/sections") { await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
-    if (path === "/school/subjects") { await route.fulfill({ json: { subjects: [{ id: 21, name: "Mathematics", is_active: true }] } }); return; }
+    if (path === "/school/classes") { classCalls += 1; await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
+    if (path === "/school/sections") { sectionCalls += 1; await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
+    if (path === "/school/subjects") { subjectCalls += 1; await route.fulfill({ json: { subjects: [{ id: 21, name: "Mathematics", is_active: true }] } }); return; }
     if (path === "/school/eligible-teachers") { await route.fulfill({ json: { teachers: [{ principal_id: 31, username: "teacher.one" },{ principal_id: 32, username: "teacher.two" }] } }); return; }
     if (path === "/school/teacher-assignments/qualification-review" && method === "GET") {
       const teacherID = url.searchParams.get("teacher_principal_id");
@@ -499,6 +499,9 @@ test("read-only assignment users cannot see lifecycle actions or request depende
   let endCalls = 0;
   let revokeCalls = 0;
   let eligibleTeacherCalls = 0;
+  let classCalls = 0;
+  let sectionCalls = 0;
+  let subjectCalls = 0;
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -539,4 +542,7 @@ test("read-only assignment users cannot see lifecycle actions or request depende
   expect(endCalls).toBe(0);
   expect(revokeCalls).toBe(0);
   expect(eligibleTeacherCalls).toBe(0);
+  expect(classCalls).toBe(0);
+  expect(sectionCalls).toBe(0);
+  expect(subjectCalls).toBe(0);
 });
