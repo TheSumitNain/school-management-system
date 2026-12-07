@@ -172,11 +172,16 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
         if (!menu.contains(target)) menu.removeAttribute("open");
       });
     };
+    const repositionOpenMenus = () => {
+      document.querySelectorAll<HTMLDetailsElement>(".assignment-row-menu[open]").forEach(positionAssignmentMenu);
+    };
     document.addEventListener("pointerdown", closeOutsideMenus);
-    document.addEventListener("scroll", closeOutsideMenus, true);
+    document.addEventListener("scroll", repositionOpenMenus, true);
+    window.addEventListener("resize", repositionOpenMenus);
     return () => {
       document.removeEventListener("pointerdown", closeOutsideMenus);
-      document.removeEventListener("scroll", closeOutsideMenus, true);
+      document.removeEventListener("scroll", repositionOpenMenus, true);
+      window.removeEventListener("resize", repositionOpenMenus);
     };
   }, []);
 
