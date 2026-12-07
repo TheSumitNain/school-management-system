@@ -411,8 +411,9 @@ test("replaces permanent class in-charge in one request and retains previous his
   await expect(dialog).toBeHidden();
   expect(replacementCalls).toBe(1);
   const previousEnd=new Date(effectiveStart+"T00:00:00Z");previousEnd.setUTCDate(previousEnd.getUTCDate()-1);
-  await expect(page.getByRole("cell",{name:new RegExp("2026-04-01 – "+previousEnd.toISOString().slice(0,10))})).toBeVisible();
-  await expect(page.getByRole("cell",{name:new RegExp(effectiveStart+" – Ongoing")})).toBeVisible();
+  const previousEndLabel=formatAssignmentDate(previousEnd.toISOString().slice(0,10));
+  await expect(page.getByRole("cell",{name:`01-Apr-2026 – ${previousEndLabel}`,exact:true})).toBeVisible();
+  await expect(page.getByRole("cell",{name:`${formatAssignmentDate(effectiveStart)} – Ongoing`,exact:true})).toBeVisible();
 });
 
 
