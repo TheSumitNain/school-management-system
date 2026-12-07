@@ -927,3 +927,17 @@
 .staff-attendance-table .staff-attendance-status-choice.status-absent[aria-pressed=true]{border:2px solid var(--color-danger);background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface));color:var(--color-danger);}
 .staff-attendance-table .staff-attendance-status-choice.status-half_day[aria-pressed=true],.staff-attendance-table .staff-attendance-status-choice.status-leave[aria-pressed=true]{border:2px solid var(--color-info);background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface));color:var(--color-info);}
 .staff-attendance-table .staff-attendance-status-choice.status-late[aria-pressed=true]{border:2px solid var(--color-warning);background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface));color:var(--color-warning);}
+
+
+/* Keep profile credential actions horizontal inside the shared modal content. */
+.app-modal-content .staff-record-verification-actions{display:flex!important;flex-direction:row;align-items:center;}
+
+/* Workload metrics use compact, single-line labels and fit the summary row. */
+.staff-management-page .staff-workload-summary article>span{font-size:10px;line-height:1.2;white-space:nowrap;}
+.staff-management-page .staff-workload-summary article>small{font-size:9px;line-height:1.2;white-space:nowrap;}
+
+/* Selected attendance controls always use their semantic status token. */
+.staff-management-page .staff-attendance-status-choice.status-present[aria-pressed=true]{border-color:var(--color-success);color:var(--color-success);background:color-mix(in srgb,var(--color-success) 13%,var(--color-surface));}
+.staff-management-page .staff-attendance-status-choice.status-absent[aria-pressed=true]{border-color:var(--color-danger);color:var(--color-danger);background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface));}
+.staff-management-page .staff-attendance-status-choice.status-half_day[aria-pressed=true],.staff-management-page .staff-attendance-status-choice.status-leave[aria-pressed=true]{border-color:var(--color-info);color:var(--color-info);background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface));}
+.staff-management-page .staff-attendance-status-choice.status-late[aria-pressed=true]{border-color:var(--color-warning);color:var(--color-warning);background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface));}
