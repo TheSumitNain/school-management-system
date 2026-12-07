@@ -132,7 +132,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       keys.push("sections"); jobs.push(api<{ sections: Section[] }>("/school/sections"));
     }
     if (canReadSubjects) { keys.push("subjects"); jobs.push(api<{ subjects: Subject[] }>("/school/subjects")); }
-    if (canReadTeacherAssignments || canReadIncharges) {
+    if (canManageTeacherAssignments || canManageIncharges) {
       keys.push("teachers"); jobs.push(getEligibleSchoolTeachers());
     }
     const results = await Promise.allSettled(jobs);
