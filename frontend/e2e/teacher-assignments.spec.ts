@@ -804,3 +804,33 @@ test("scheduled subject assignment uses cancellation wording and retains history
   await expect(page.getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
   expect(revokeCalls).toBe(1);
 });
+
+test("academic assignment workspace stays within mobile tablet and desktop viewports", async ({ page }) => {
+  await page.route("**/api/**", async route => {
+    const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\/api/,""); const method=request.method();
+    if(path==="/auth/refresh"){await route.fulfill({status:401,json:{message:"No active session"}});return;}
+    if(path==="/auth/login"&&method==="POST"){await route.fulfill({json:{access_token:"e2e-responsive-token",token_type:"Bearer",principal:{principal_id:126,principal_type:"staff",status:"active",school_id:10}}});return;}
+    if(path==="/auth/me"){await route.fulfill({json:{principal_id:126,principal_type:"staff",school_id:10,username:"e2e-responsive",permissions:["academic_years.read","classes.read","class_incharge_assignments.read","class_incharge_assignments.manage"]}});return;}
+    if(path==="/school/academic-years"){await route.fulfill({json:{academic_years:[{id:7,name:"2026–2027",starts_on:"2026-04-01",ends_on:"2027-03-31",status:"active",is_current:true}]}});return;}
+    if(path==="/school/classes"){await route.fulfill({json:{classes:[{id:8,name:"Class 4",is_active:true}]}});return;}
+    if(path==="/school/sections"){await route.fulfill({json:{sections:[{id:19,academic_year_id:7,class_id:8,name:"A",is_active:true}]}});return;}
+    if(path==="/school/eligible-teachers"){await route.fulfill({json:{teachers:[{principal_id:31,username:"teacher.with.a.longer.username"},{principal_id:32,username:"another.teacher.username"}]}});return;}
+    if(path==="/school/class-incharge-assignments"&&method==="GET"){await route.fulfill({json:{assignments:[{id:81,academic_year_id:7,section_id:19,section_name:"A",class_name:"Class 4",teacher_principal_id:31,teacher_username:"teacher.with.a.longer.username",effective_from:"2026-04-01",effective_to:null,revoked_at:null}]}});return;}
+    await route.fulfill({status:404,json:{message:`Unmocked E2E API request: ${method} ${path}`}});
+  });
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-responsive");
+  await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button",{name:/Continue/}).click();
+  await page.getByRole("button",{name:"Academics"}).click();
+  await page.getByRole("tab",{name:"Teacher assignments"}).click();
+  await expect(page.getByRole("cell",{name:"teacher.with.a.longer.username"})).toBeVisible();
+
+  for (const viewport of [{width:375,height:812},{width:768,height:1024},{width:1440,height:900}]) {
+    await page.setViewportSize(viewport);
+    await expect(page.getByRole("tab",{name:"Teacher assignments"})).toBeVisible();
+    const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
+    expect(dimensions.document, `document overflow at ${viewport.width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(dimensions.viewport);
+    expect(dimensions.body, `body overflow at ${viewport.width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(dimensions.viewport);
+  }
+});
