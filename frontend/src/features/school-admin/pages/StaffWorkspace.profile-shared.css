@@ -461,3 +461,12 @@
   box-sizing:border-box;width:171.66px;min-width:0;max-width:100%;flex:0 1 171.66px;
   white-space:nowrap;justify-content:center;
 }
+
+
+/* Shared Staff card geometry — intentionally last in the Staff workspace stylesheet cascade. */
+.staff-management-page :is(.staff-profile-section,.staff-profile-overview>div,.staff-record-card,.staff-history-item,.staff-role-panel,.staff-override-panel,.assignment-panel) {
+  min-width: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: var(--color-surface);
+}
