@@ -4903,7 +4903,11 @@ test("leave decisions refresh approved-leave context when attendance is reopened
   });
   await signInAndOpenStaff(page,staffRows,undefined,[
     "users.read","staff.attendance.read","staff.leave.read","staff.leave.decide",
-  ]);
+  ],undefined,[{
+    id: 21, staff_principal_id: 530, employee_code: "EMP-LEAVE-CONTEXT", staff_name: "Leave Context Teacher",
+    leave_type_id: 1, leave_type_name: "Casual Leave", start_date: schoolDateValue(), end_date: schoolDateValue(),
+    duration_type: "full_day", reason: "Family commitment", status: "pending", created_at: "2026-11-21T00:00:00.000Z",
+  }]);
   await page.getByRole("button", { name: "Attendance",exact:true}).click();
    await switchStaffAttendanceView(page, "daily");
   await expect.poll(()=>approvedContextReads).toBeGreaterThan(0);
