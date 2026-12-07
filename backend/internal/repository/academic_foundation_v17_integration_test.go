@@ -1042,6 +1042,13 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err := academicRepo.EndTeacherSubjectAssignment(ctx, actorPrincipalID, schoolID, endSubjectAssignment.ID, endSubjectAssignment.EffectiveFrom); err == nil {
 		t.Fatal("teacher subject assignment end date was overwritten by a repeated request")
 	}
+	if err := academicRepo.RevokeTeacherSubjectAssignment(ctx, actorPrincipalID, schoolID, endSubjectAssignment.ID); !errors.Is(err, ErrAcademicNotFound) {
+		t.Fatalf("revoke an already-ended subject assignment error = %v, want ErrAcademicNotFound", err)
+	}
+	var endedSubjectRevokedAt *time.Time
+	if err := tx.QueryRow(ctx, `SELECT revoked_at FROM teacher_subject_assignments WHERE id=$1`, endSubjectAssignment.ID).Scan(&endedSubjectRevokedAt); err != nil || endedSubjectRevokedAt != nil {
+		t.Fatalf("attempt to revoke ended subject assignment changed retained history: revoked_at=%v err=%v", endedSubjectRevokedAt, err)
+	}
 	if _, err := tx.Exec(ctx, `SELECT set_config('test.fail_academic_assignment_audit', 'school.class_incharge_assignment.created', true)`); err != nil { t.Fatal(err) }
 	if _, err := academicRepo.CreateClassInchargeAssignment(ctx, actorPrincipalID, schoolID, apiYear.ID, apiSection.ID, teacherPrincipalID); err == nil {
 		t.Fatal("class in-charge assignment create succeeded despite audit failure")
