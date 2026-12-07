@@ -171,7 +171,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await retryDialog.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Subject assignment revoked. Its history has been retained." })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "2026-04-01 – Revoked on 2026-11-21", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: `${formatAssignmentDate("2026-04-01")} – Revoked on ${formatAssignmentDate("2026-11-21")}`, exact: true })).toBeVisible();
   expect(deleteCalls).toBe(2);
 });
 
@@ -300,7 +300,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await revokeDialog.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Class in-charge assignment revoked. Its history has been retained." })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "2026-04-01 – Revoked on 2026-11-21", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: `${formatAssignmentDate("2026-04-01")} – Revoked on ${formatAssignmentDate("2026-11-21")}`, exact: true })).toBeVisible();
   expect(deleteCalls).toBe(1);
 });
 
@@ -396,6 +396,8 @@ test("replaces permanent class in-charge in one request and retains previous his
   await page.getByRole("button",{name:/Continue/}).click(); await page.getByRole("button",{name:"Academics"}).click();
   await page.getByRole("tab",{name:"Teacher assignments"}).click();
   const inchargeRow = page.locator(".assignment-panel").nth(1).getByRole("row").filter({ hasText: "teacher.two" });
+  await expect(inchargeRow).toBeVisible();
+  await expect(inchargeRow.locator(".assignment-row-menu > summary")).toBeVisible();
   await openAssignmentRowMenu(inchargeRow);
   await page.getByRole("button",{name:"Replace"}).click();
   const dialog=page.getByRole("dialog",{name:"Replace class in-charge"});
@@ -538,6 +540,10 @@ test("read-only assignment users cannot see lifecycle actions or request depende
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByRole("button", { name: "Academics" }).first().click();
+  // Ignore dashboard metrics requests; measure assignment-page prerequisite calls only.
+  classCalls = 0;
+  sectionCalls = 0;
+  subjectCalls = 0;
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
   await expect(page.getByRole("cell", { name: "teacher.one" })).toBeVisible();
