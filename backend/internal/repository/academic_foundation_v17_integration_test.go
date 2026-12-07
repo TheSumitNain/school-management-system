@@ -1000,6 +1000,30 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		t.Fatalf("revoke teacher subject assignment through repository: %v", err)
 	}
 
+	// Revocation retains the old row but releases its effective range, so the
+	// same teacher may be assigned again. A different teacher may also co-teach
+	// the same section/subject; overlap protection is teacher-specific.
+	reassignedTeacherAssignment, err := academicRepo.CreateTeacherSubjectAssignmentWithDates(
+		ctx, actorPrincipalID, schoolID, apiYear.ID, apiSection.ID, apiSubject.ID,
+		teacherPrincipalID, teacherAssignment.EffectiveFrom, nil,
+	)
+	if err != nil || reassignedTeacherAssignment == nil {
+		t.Fatalf("reassign teacher after revocation: assignment=%+v err=%v", reassignedTeacherAssignment, err)
+	}
+	coTeachingAssignment, err := academicRepo.CreateTeacherSubjectAssignmentWithDates(
+		ctx, actorPrincipalID, schoolID, apiYear.ID, apiSection.ID, apiSubject.ID,
+		successorTeacherPrincipalID, teacherAssignment.EffectiveFrom, nil,
+	)
+	if err != nil || coTeachingAssignment == nil {
+		t.Fatalf("allow a second teacher to co-teach the same subject and section: assignment=%+v err=%v", coTeachingAssignment, err)
+	}
+	if _, err := academicRepo.CreateTeacherSubjectAssignmentWithDates(
+		ctx, actorPrincipalID, schoolID, apiYear.ID, apiSection.ID, apiSubject.ID,
+		teacherPrincipalID, teacherAssignment.EffectiveFrom, nil,
+	); !errors.Is(err, ErrTeacherSubjectAssignmentOverlap) {
+		t.Fatalf("reject overlapping re-assignment for the same teacher: err=%v; want ErrTeacherSubjectAssignmentOverlap", err)
+	}
+
 	// Ending a separate subject assignment must persist its inclusive date and
 	// audit event without mutating the original assignment's retained history.
 	endSubjectAssignment, err := academicRepo.CreateTeacherSubjectAssignmentWithDates(ctx, actorPrincipalID, schoolID,
