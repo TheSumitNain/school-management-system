@@ -359,3 +359,54 @@
   margin: 0;
   align-self: center;
 }
+
+
+/* Date fields in assignment dialogs mirror the paired date layout used by Leave/Holiday forms. */
+.app-modal-content .assignment-form .assignment-date-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--form-row-gap, 12px);
+  min-width: 0;
+}
+.app-modal-content .assignment-form .assignment-date-fields > label {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+.assignment-form .app-date-picker {
+  align-self: stretch;
+  min-width: 0;
+}
+.assignment-form button.app-date-trigger {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-height-md, 42px);
+  margin: 0;
+  padding: 9px 11px;
+  text-align: left;
+  line-height: var(--form-control-line-height, 1.4);
+}
+.assignment-form button.app-date-trigger > span {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  line-height: inherit;
+}
+.assignment-form button.app-date-trigger > svg {
+  display: block;
+  flex: 0 0 auto;
+  align-self: center;
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .app-modal-content .assignment-form .assignment-date-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
