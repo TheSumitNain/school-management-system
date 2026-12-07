@@ -343,7 +343,11 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   const removeResolution=subjectDialog.getByLabel("Resolve timetable entry 702");
   await removeResolution.click();
   await page.getByRole("option",{name:"Remove this weekly timetable entry"}).click();
-  await subjectDialog.getByRole("button",{name:"End assignment"}).click();
+  const subjectEndButton = subjectDialog.getByRole("button",{name:"End assignment"});
+  await subjectEndButton.evaluate(element => {
+    element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
   await expect(subjectDialog).not.toBeVisible();
   await expect(page.getByRole("cell",{name: new RegExp(`${formatAssignmentDate("2026-04-01")} – ${formatAssignmentDate(endTodayIST)}`)})).toBeVisible();
   expect(subjectEndCalls).toBe(1);
