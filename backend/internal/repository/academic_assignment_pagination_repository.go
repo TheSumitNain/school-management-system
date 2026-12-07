@@ -25,7 +25,7 @@ func (r *AcademicRepository) ListTeacherSubjectAssignmentsPage(ctx context.Conte
 		JOIN subjects sub ON sub.id=a.subject_id AND sub.school_id=a.school_id
 		JOIN users u ON u.principal_id=a.teacher_principal_id AND u.school_id=a.school_id
 		WHERE a.school_id=$1 AND ($2=0 OR a.academic_year_id=$2) AND ($3=0 OR a.section_id=$3)
-		ORDER BY a.assigned_at DESC,a.effective_from DESC,s.class_id,s.display_order,a.section_id,sub.name,a.id DESC
+		ORDER BY a.effective_from DESC,a.assigned_at DESC,s.class_id,s.display_order,a.section_id,sub.name,a.id DESC
 		LIMIT $4 OFFSET $5`, schoolID, yearID, sectionID, limit, offset)
 	if err != nil { return nil, 0, fmt.Errorf("list paginated teacher subject assignments: %w", err) }
 	defer rows.Close()
@@ -60,7 +60,7 @@ func (r *AcademicRepository) ListClassInchargeAssignmentsPage(ctx context.Contex
 		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
 		JOIN users u ON u.principal_id=a.teacher_principal_id AND u.school_id=a.school_id
 		WHERE a.school_id=$1 AND ($2=0 OR a.academic_year_id=$2)
-		ORDER BY a.assigned_at DESC,a.effective_from DESC,s.class_id,s.display_order,a.section_id,a.id DESC
+		ORDER BY a.effective_from DESC,a.assigned_at DESC,s.class_id,s.display_order,a.section_id,a.id DESC
 		LIMIT $3 OFFSET $4`, schoolID, yearID, limit, offset)
 	if err != nil { return nil, 0, fmt.Errorf("list paginated class in-charge assignments: %w", err) }
 	defer rows.Close()
