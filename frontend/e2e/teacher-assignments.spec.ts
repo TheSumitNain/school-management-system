@@ -13,6 +13,10 @@ async function chooseDate(dialog: Locator, label: string, isoDate: string) {
   await calendar.locator(".app-date-day").filter({ hasText: new RegExp(`^${day}$`) }).click();
 }
 
+async function openAssignmentRowMenu(row: Locator) {
+  await row.locator(".assignment-row-menu > summary").click();
+}
+
 async function expectSelectTextAligned(trigger: Locator) {
   const text = trigger.locator(".app-select-value, .app-select-placeholder");
   const geometry = await trigger.evaluate((element, textSelector) => {
@@ -133,7 +137,8 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await expect(page.getByRole("cell", { name: "teacher.two" })).toBeVisible();
   expect(createCalls).toBe(2);
 
-  await page.getByRole("button", { name: "Revoke" }).click();
+  await openAssignmentRowMenu(page.getByRole("row").filter({ hasText: "teacher.two" }));
+  await page.getByRole("button", { name: "Revoke", exact: true }).click();
   const revokeDialog = page.getByRole("dialog", { name: "Revoke subject assignment?" });
   await revokeDialog.getByRole("button", { name: "Cancel" }).click();
   await expect(revokeDialog).not.toBeVisible();
@@ -141,7 +146,8 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await expect(page.getByRole("cell", { name: "Active", exact: true })).toBeVisible();
 
   hasDependencies = true;
-  await page.getByRole("button", { name: "Revoke" }).click();
+  await openAssignmentRowMenu(page.getByRole("row").filter({ hasText: "teacher.two" }));
+  await page.getByRole("button", { name: "Revoke", exact: true }).click();
   const dependencyDialog = page.getByRole("dialog", { name: "Revoke subject assignment?" });
   await expect(dependencyDialog).toContainText("1 linked weekly timetable entry must be resolved first. Revoke is blocked.");
   await dependencyDialog.getByRole("button", { name: "Revoke assignment" }).click();
@@ -150,7 +156,8 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await dependencyDialog.getByRole("button", { name: "Cancel" }).click();
   hasDependencies = false;
 
-  await page.getByRole("button", { name: "Revoke" }).click();
+  await openAssignmentRowMenu(page.getByRole("row").filter({ hasText: "teacher.two" }));
+  await page.getByRole("button", { name: "Revoke", exact: true }).click();
   const retryDialog = page.getByRole("dialog", { name: "Revoke subject assignment?" });
   await retryDialog.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(retryDialog.getByText("Temporary revoke failure.")).toBeVisible();
@@ -314,7 +321,9 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await page.getByLabel("Username").fill("e2e-end"); await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button",{name:/Continue/}).click(); await page.getByRole("button",{name:"Academics"}).click();
   await page.getByRole("tab",{name:"Teacher assignments"}).click();
-  await page.getByRole("button",{name:"End assignment"}).first().click();
+  const subjectRows = page.locator(".assignment-panel").first().getByRole("row");
+  await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.one" }));
+  await page.getByRole("button",{name:"End assignment"}).click();
   const subjectDialog=page.getByRole("dialog",{name:"End assignment"});
   const endTodayIST=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
   await chooseDate(subjectDialog, "Assignment Effective To", endTodayIST);
@@ -325,11 +334,14 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await expect(subjectDialog).not.toBeVisible();
   await expect(page.getByRole("cell",{name:new RegExp("2026-04-01 – "+endTodayIST)})).toBeVisible();
   expect(subjectEndCalls).toBe(1);
-  await page.getByRole("button",{name:"End assignment"}).first().click();
+  await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.two" }));
+  await page.getByRole("button",{name:"End assignment"}).click();
   const noDependencyDialog=page.getByRole("dialog",{name:"End assignment"});
   await expect(noDependencyDialog.getByText("No linked weekly timetable entries. Assignment history will be retained.")).toBeVisible();
   await noDependencyDialog.getByRole("button",{name:"Cancel"}).click();
-  await page.getByRole("button",{name:"End assignment"}).last().click();
+  const inchargeRows = page.locator(".assignment-panel").nth(1).getByRole("row");
+  await openAssignmentRowMenu(inchargeRows.filter({ hasText: "teacher.two" }));
+  await page.getByRole("button",{name:"End assignment"}).click();
   const inchargeDialog=page.getByRole("dialog",{name:"End assignment"});
   await chooseDate(inchargeDialog, "Assignment Effective To", "2026-12-21");
   await inchargeDialog.getByRole("button",{name:"End assignment"}).click();
@@ -367,6 +379,8 @@ test("replaces permanent class in-charge in one request and retains previous his
   await page.getByLabel("Username").fill("e2e-replace"); await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button",{name:/Continue/}).click(); await page.getByRole("button",{name:"Academics"}).click();
   await page.getByRole("tab",{name:"Teacher assignments"}).click();
+  const inchargeRow = page.locator(".assignment-panel").nth(1).getByRole("row").filter({ hasText: "teacher.two" });
+  await openAssignmentRowMenu(inchargeRow);
   await page.getByRole("button",{name:"Replace"}).click();
   const dialog=page.getByRole("dialog",{name:"Replace class in-charge"});
   await dialog.getByLabel("Successor class in-charge teacher").click();
@@ -404,11 +418,14 @@ test("scheduled class in-charge exposes cancellation wording and retains future 
   await page.getByRole("button",{name:/Continue/}).click(); await page.getByRole("button",{name:"Academics"}).click();
   await page.getByRole("tab",{name:"Teacher assignments"}).click();
   await expect(page.getByRole("cell",{name:"Scheduled",exact:true})).toBeVisible();
-  await expect(page.getByRole("button",{name:"Replace"})).toBeVisible();
-  await expect(page.getByRole("button",{name:"End assignment"})).toBeVisible();
-  await expect(page.getByRole("button",{name:"Cancel scheduled assignment"})).toBeVisible();
-  await expect(page.getByRole("button",{name:"Revoke",exact:true})).toHaveCount(0);
-  await page.getByRole("button",{name:"Cancel scheduled assignment"}).click();
+  const scheduledRow = page.getByRole("row").filter({ hasText: "teacher.two" });
+  await expect(scheduledRow.locator(".assignment-row-menu > summary")).toBeVisible();
+  await openAssignmentRowMenu(scheduledRow);
+  await expect(scheduledRow.getByRole("button",{name:"Replace"})).toBeVisible();
+  await expect(scheduledRow.getByRole("button",{name:"End assignment"})).toBeVisible();
+  await expect(scheduledRow.getByRole("button",{name:"Cancel scheduled assignment"})).toBeVisible();
+  await expect(scheduledRow.getByRole("button",{name:"Revoke",exact:true})).toHaveCount(0);
+  await scheduledRow.getByRole("button",{name:"Cancel scheduled assignment"}).click();
   const dialog=page.getByRole("dialog",{name:"Cancel scheduled class in-charge?"});
   await expect(dialog.getByText(/will never become effective/)).toBeVisible();
   await expect(dialog.getByRole("button",{name:"Cancel scheduled assignment"})).toBeVisible();
@@ -456,6 +473,8 @@ test("requires timetable management permission before resolving linked entries",
   await page.getByRole("button", { name: "Academics" }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
+  const assignmentRow = page.getByRole("row").filter({ hasText: "teacher.one" });
+  await openAssignmentRowMenu(assignmentRow);
   await page.getByRole("button", { name: "End assignment" }).click();
   const dialog = page.getByRole("dialog", { name: "End assignment" });
   await expect(dialog.getByText("Timetable management permission is required to resolve these entries.")).toBeVisible();
