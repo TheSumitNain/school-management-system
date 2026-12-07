@@ -264,6 +264,53 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	if _,err=tx.Exec(ctx,`UPDATE teacher_subject_assignments SET revoked_at=NULL WHERE id=$1`,replacementAssignmentID);err!=nil{
 		t.Fatalf("restore replacement assignment fixture after revoked-candidate check: %v",err)
 	}
+	// An assignment whose inclusive end date is before today is not an
+	// eligible timetable replacement, even if its teacher is otherwise active.
+	var expiredTeacherID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO users(school_id,username,password_hash,status)
+		VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,schoolID,fmt.Sprintf("wle-%d",suffix)).Scan(&expiredTeacherID);err!=nil{
+		t.Fatalf("create expired-candidate teacher: %v",err)
+	}
+	if _,err=tx.Exec(ctx,`INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type)
+		VALUES($1,$2,$3,'Expired Candidate Teacher','Teacher','9876543221','teaching')`,expiredTeacherID,schoolID,fmt.Sprintf("WE-%d",suffix));err!=nil{
+		t.Fatalf("create expired-candidate teacher profile: %v",err)
+	}
+	if _,err=tx.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)`,expiredTeacherID,teacherRoleID,actorID);err!=nil{
+		t.Fatalf("assign Teacher role to expired-candidate teacher: %v",err)
+	}
+	var expiredAssignmentID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from,effective_to)
+		VALUES($1,$2,$3,$4,$5,$6,(NOW() AT TIME ZONE 'Asia/Kolkata')::date-2,(NOW() AT TIME ZONE 'Asia/Kolkata')::date-1) RETURNING id`,
+		schoolID,yearID,sectionID,subjectID,expiredTeacherID,actorID).Scan(&expiredAssignmentID);err!=nil{
+		t.Fatalf("create expired replacement assignment fixture: %v",err)
+	}
+	expiredResolutions:=[]TeacherAssignmentTimetableResolution{
+		{TimetableEntryID:entryIDs[0],ReplacementAssignmentID:&expiredAssignmentID},
+		{TimetableEntryID:entryIDs[1],Remove:true},
+	}
+	if _,expiredErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,expiredResolutions);!errors.Is(expiredErr,ErrInvalidAcademicInput){
+		t.Fatalf("expired replacement resolution error=%v; want ErrInvalidAcademicInput",expiredErr)
+	}
+	// An otherwise valid replacement is rejected when its teacher is inactive.
+	if _,err=tx.Exec(ctx,`UPDATE staff_profiles SET employment_status='inactive' WHERE principal_id=$1 AND school_id=$2`,peerID,schoolID);err!=nil{
+		t.Fatalf("deactivate replacement teacher fixture: %v",err)
+	}
+	if _,inactiveErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions);!errors.Is(inactiveErr,ErrInvalidAcademicInput){
+		t.Fatalf("inactive replacement teacher resolution error=%v; want ErrInvalidAcademicInput",inactiveErr)
+	}
+	if _,err=tx.Exec(ctx,`UPDATE staff_profiles SET employment_status='active' WHERE principal_id=$1 AND school_id=$2`,peerID,schoolID);err!=nil{
+		t.Fatalf("restore replacement teacher employment fixture: %v",err)
+	}
+	// The teacher must also retain the active system Teacher role.
+	if _,err=tx.Exec(ctx,`UPDATE principal_roles SET revoked_at=NOW() WHERE principal_id=$1 AND role_id=$2 AND revoked_at IS NULL`,peerID,teacherRoleID);err!=nil{
+		t.Fatalf("revoke replacement Teacher role fixture: %v",err)
+	}
+	if _,roleErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions);!errors.Is(roleErr,ErrInvalidAcademicInput){
+		t.Fatalf("replacement without active Teacher role error=%v; want ErrInvalidAcademicInput",roleErr)
+	}
+	if _,err=tx.Exec(ctx,`UPDATE principal_roles SET revoked_at=NULL WHERE principal_id=$1 AND role_id=$2 AND revoked_at IS NOT NULL`,peerID,teacherRoleID);err!=nil{
+		t.Fatalf("restore replacement Teacher role fixture: %v",err)
+	}
 	var unchangedEnd *time.Time
 	if err=tx.QueryRow(ctx,`SELECT effective_to FROM teacher_subject_assignments WHERE id=$1`,assignmentID).Scan(&unchangedEnd);err!=nil||unchangedEnd!=nil{
 		t.Fatalf("incomplete resolution partially ended the assignment: end=%v err=%v",unchangedEnd,err)
