@@ -505,9 +505,11 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       {canReadTeacherAssignments && <section className="table-panel assignment-panel">
         <div className="toolbar"><div><h3>Subject teachers</h3><small>{visibleAssignments.filter(item => assignmentStatus(item) === "Active").length} active on this page</small></div>{canManageTeacherAssignments && <button type="button" className="primary assignment-open-dialog" disabled={loading||subjectLoadError||subjectPrerequisitesMissing} onClick={()=>{const year=activeYears.find(item=>String(item.id)===currentYearID);const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setYearID(currentYearID);setSectionID("");setSubjectID("");setTeacherID("");setQualificationReview(null);setEffectiveFrom(year?today<start?start:today>end?end:today:"");setEffectiveTo("");setFieldErrors({});setFeedback(null);setSubjectDialogOpen(true);}}><Plus size={15}/> Assign subject teacher</button>}</div>
         {visibleAssignments.length === 0 ? <div className="table-message">No subject teacher assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Subject</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageTeacherAssignments && <th>Action</th>}</tr></thead><tbody>{visibleAssignments.map(item => <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.subject_name}</td><td>{item.teacher_username}</td><td>{assignmentPeriod(item)}</td><td><span className={`assignment-status is-${assignmentStatus(item).toLowerCase()}`}>{assignmentStatus(item)}</span></td>{canManageTeacherAssignments && <td>{(() => {
+          const status = assignmentStatus(item);
+          const canChange = status === "Active" || status === "Scheduled";
           const actions = [
-            ...(!item.revoked_at && !item.effective_to ? [{ label: "End assignment", className: "assignment-action is-end", onClick: () => void requestEndSubject(item) }] : []),
-            ...(!item.revoked_at ? [{ label: "Revoke", className: "assignment-revoke", icon: UserRoundX, onClick: () => void requestSubjectRevoke(item) }] : []),
+            ...(canChange && !item.effective_to ? [{ label: "End assignment", className: "assignment-action is-end", onClick: () => void requestEndSubject(item) }] : []),
+            ...(canChange && !item.revoked_at ? [{ label: "Revoke", className: "assignment-revoke", icon: UserRoundX, onClick: () => void requestSubjectRevoke(item) }] : []),
           ];
           if (actions.length === 1) {
             const action = actions[0];
