@@ -546,3 +546,77 @@ test("read-only assignment users cannot see lifecycle actions or request depende
   expect(sectionCalls).toBe(0);
   expect(subjectCalls).toBe(0);
 });
+
+
+test("academic year filter resets both assignment lists to the first server page", async ({ page }) => {
+  const subjectRequests: Array<{ year: string | null; offset: string | null }> = [];
+  const inchargeRequests: Array<{ year: string | null; offset: string | null }> = [];
+  const subjectRow = (offset: number) => ({
+    id: 900 + offset, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4",
+    subject_id: 21, subject_name: "Mathematics", teacher_principal_id: 31 + offset,
+    teacher_username: `subject.teacher.${offset}`, effective_from: "2026-04-01", effective_to: null, revoked_at: null,
+  });
+  const inchargeRow = (offset: number) => ({
+    id: 800 + offset, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4",
+    teacher_principal_id: 41 + offset, teacher_username: `incharge.teacher.${offset}`,
+    effective_from: "2026-04-01", effective_to: null, revoked_at: null,
+  });
+
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\\/api/, "");
+    const method = request.method();
+    if (path === "/auth/refresh") { await route.fulfill({ status: 401, json: { message: "No active session" } }); return; }
+    if (path === "/auth/login" && method === "POST") { await route.fulfill({ json: { access_token: "e2e-assignment-pagination-token", token_type: "Bearer", principal: { principal_id: 124, principal_type: "staff", status: "active", school_id: 10 } } }); return; }
+    if (path === "/auth/me") { await route.fulfill({ json: { principal_id: 124, principal_type: "staff", school_id: 10, username: "e2e-assignment-pagination", permissions: ["academic_years.read","teacher_assignments.read","class_incharge_assignments.read"] } }); return; }
+    if (path === "/school/academic-years") {
+      await route.fulfill({ json: { academic_years: [
+        { id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
+        { id: 8, name: "2027–2028", starts_on: "2027-04-01", ends_on: "2028-03-31", status: "active", is_current: false },
+      ] } }); return;
+    }
+    if (path === "/school/teacher-assignments" && method === "GET") {
+      const year = url.searchParams.get("academic_year_id");
+      const offset = url.searchParams.get("offset");
+      subjectRequests.push({ year, offset });
+      await route.fulfill({ json: { assignments: [subjectRow(Number(offset ?? 0))], pagination: { limit: 50, offset: Number(offset ?? 0), total: 100 } } }); return;
+    }
+    if (path === "/school/class-incharge-assignments" && method === "GET") {
+      const year = url.searchParams.get("academic_year_id");
+      const offset = url.searchParams.get("offset");
+      inchargeRequests.push({ year, offset });
+      await route.fulfill({ json: { assignments: [inchargeRow(Number(offset ?? 0))], pagination: { limit: 50, offset: Number(offset ?? 0), total: 100 } } }); return;
+    }
+    await route.fulfill({ status: 404, json: { message: `Unmocked E2E API request: ${method} ${path}` } });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-assignment-pagination");
+  await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("tab", { name: "Teacher assignments" }).click();
+
+  const panels = page.locator(".assignment-panel");
+  const subjectPanel = panels.nth(0);
+  const inchargePanel = panels.nth(1);
+  await expect(subjectPanel.getByText("Showing 1–50 of 100 records")).toBeVisible();
+  await expect(inchargePanel.getByText("Showing 1–50 of 100 records")).toBeVisible();
+
+  await subjectPanel.getByRole("button", { name: "Next" }).click();
+  await inchargePanel.getByRole("button", { name: "Next" }).click();
+  await expect(subjectPanel.getByText("Showing 51–100 of 100 records")).toBeVisible();
+  await expect(inchargePanel.getByText("Showing 51–100 of 100 records")).toBeVisible();
+
+  const yearFilter = page.locator('button[aria-label="Filter assignments by academic year"]');
+  await yearFilter.click();
+  await page.getByRole("option", { name: "2027–2028" }).click();
+
+  await expect(subjectPanel.getByText("Showing 1–50 of 100 records")).toBeVisible();
+  await expect(inchargePanel.getByText("Showing 1–50 of 100 records")).toBeVisible();
+  await expect.poll(() => subjectRequests.some(item => item.year === "8" && item.offset === "0")).toBe(true);
+  await expect.poll(() => inchargeRequests.some(item => item.year === "8" && item.offset === "0")).toBe(true);
+  expect(subjectRequests.some(item => item.year === "8" && item.offset === "50")).toBe(false);
+  expect(inchargeRequests.some(item => item.year === "8" && item.offset === "50")).toBe(false);
+});
