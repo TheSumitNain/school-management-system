@@ -1016,6 +1016,48 @@ test("assignment status respects inclusive effective dates for both assignment t
 });
 
 
+test("read-only subject assignment access loads only required data", async ({ page }) => {
+  const requestCounts: Record<string, number> = {};
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\\/api/, "");
+    const method = request.method();
+    requestCounts[`${method} ${path}`] = (requestCounts[`${method} ${path}`] ?? 0) + 1;
+
+    if (path === "/auth/refresh") { await route.fulfill({ status: 401, json: { message: "No active session" } }); return; }
+    if (path === "/auth/login" && method === "POST") {
+      await route.fulfill({ json: { access_token: "e2e-read-only-subject-token", token_type: "Bearer", principal: { principal_id: 132, principal_type: "staff", status: "active", school_id: 10 } } }); return;
+    }
+    if (path === "/auth/me") {
+      await route.fulfill({ json: { principal_id: 132, principal_type: "staff", school_id: 10, username: "e2e-read-only-subject", permissions: ["academic_years.read", "teacher_assignments.read"] } }); return;
+    }
+    if (path === "/school/academic-years") {
+      await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return;
+    }
+    if (path === "/school/teacher-assignments" && method === "GET") {
+      await route.fulfill({ json: { assignments: [], pagination: { limit: 50, offset: 0, total: 0 } } }); return;
+    }
+    await route.fulfill({ status: 404, json: { message: `Unmocked E2E API request: ${method} ${path}` } });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-read-only-subject");
+  await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("tab", { name: "Teacher assignments" }).click();
+
+  await expect(page.getByRole("heading", { name: "Subject teachers" })).toBeVisible();
+  await expect(page.locator(".assignment-panel")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Assign subject teacher" })).toHaveCount(0);
+  expect(requestCounts["GET /school/academic-years"]).toBe(1);
+  expect(requestCounts["GET /school/teacher-assignments"]).toBe(1);
+  for (const unnecessaryPath of ["/school/classes", "/school/sections", "/school/subjects", "/school/eligible-teachers", "/school/class-incharge-assignments"]) {
+    expect(requestCounts[`GET ${unnecessaryPath}`] ?? 0, `${unnecessaryPath} should not load for read-only subject assignment access`).toBe(0);
+  }
+});
+
 test("class in-charge revoke can be retried after a server failure", async ({ page }) => {
   let revokeCalls = 0;
   let row = {
