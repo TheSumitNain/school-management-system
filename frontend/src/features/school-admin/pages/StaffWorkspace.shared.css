@@ -227,3 +227,12 @@
   .app-modal-content button{transition:none}
   .app-modal-content button:not(:disabled):hover{transform:none}
 }
+
+
+/* Daily register and monthly summary use the same header surface as Staff Leave.
+   Keep this override after the shared table defaults so neither view falls back to raised. */
+.staff-management-page .staff-attendance-table-wrap .staff-attendance-table thead th,
+.staff-management-page .staff-attendance-monthly-table-wrap .staff-attendance-monthly-table thead th {
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border);
+}
