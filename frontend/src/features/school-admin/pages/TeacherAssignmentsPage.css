@@ -625,3 +625,77 @@
   .assignment-heading { align-items: flex-start; }
   .assignment-heading-actions { justify-content: flex-start; }
 }
+
+
+/* Inline teacher autocomplete: results stay directly below the field and only
+   appear after a query, so users never have to scroll an unfiltered roster. */
+.assignment-teacher-autocomplete { position: relative; display: grid; gap: 0; min-width: 0; }
+.assignment-teacher-autocomplete > input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-height-md, 42px);
+  padding: 9px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 9px);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--form-control-font-size);
+  font-weight: var(--form-control-font-weight);
+  line-height: var(--form-control-line-height);
+  outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.assignment-teacher-autocomplete > input::placeholder { color: var(--color-text-muted); opacity: 1; }
+.assignment-teacher-autocomplete > input:focus {
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-focus) 16%, transparent);
+}
+.assignment-teacher-autocomplete > input:disabled { opacity: .55; cursor: not-allowed; }
+.assignment-teacher-results {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  display: grid;
+  max-height: min(220px, 32vh);
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 9px);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+.assignment-teacher-results > button {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text);
+  font: var(--form-control-font-weight) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);
+  text-align: left;
+  cursor: pointer;
+}
+.assignment-teacher-results > button:hover,
+.assignment-teacher-results > button:focus-visible {
+  outline: none;
+  background: var(--color-surface-muted);
+  color: var(--color-primary);
+}
+.assignment-teacher-results > button > span:last-child:not(:first-child) {
+  color: var(--color-success);
+  font-size: 10px;
+  font-weight: 650;
+}
+.assignment-teacher-results > p {
+  margin: 0;
+  padding: 9px 10px;
+  color: var(--color-text-muted);
+  font-size: var(--form-helper-font-size);
+}
