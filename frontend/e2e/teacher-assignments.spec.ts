@@ -424,7 +424,9 @@ test("replaces permanent class in-charge in one request and retains previous his
 test("scheduled class in-charge exposes cancellation wording and retains future lifecycle actions", async ({ page }) => {
   const tomorrowIST = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) + "T00:00:00Z");
   tomorrowIST.setUTCDate(tomorrowIST.getUTCDate() + 1);
-  const scheduled = { id: 71, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", teacher_principal_id: 32, teacher_username: "teacher.two", effective_from: tomorrowIST.toISOString().slice(0, 10), effective_to: null, revoked_at: null };
+  const scheduled = { id: 71, academic_year_id: 7, section_id: 19, section_name: "A", class_name: "Class 4", teacher_principal_id: 32, teacher_username: "teacher.two", effective_from: tomorrowIST.toISOString().slice(0, 10), effective_to: null, revoked_at: null as string | null };
+  let row = { ...scheduled };
+  let revokeCalls = 0;
   await page.route("**/api/**", async route => {
     const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\/api/,""); const method=request.method();
     if(path==="/auth/refresh"){await route.fulfill({status:401,json:{message:"No active session"}});return;}
@@ -434,7 +436,8 @@ test("scheduled class in-charge exposes cancellation wording and retains future 
     if(path==="/school/classes"){await route.fulfill({json:{classes:[{id:8,name:"Class 4",is_active:true}]}});return;}
     if(path==="/school/sections"){await route.fulfill({json:{sections:[{id:19,academic_year_id:7,class_id:8,name:"A",is_active:true}]}});return;}
     if(path==="/school/eligible-teachers"){await route.fulfill({json:{teachers:[{principal_id:31,username:"teacher.one"},{principal_id:32,username:"teacher.two"}]}});return;}
-    if(path==="/school/class-incharge-assignments"&&method==="GET"){await route.fulfill({json:{assignments:[scheduled]}});return;}
+    if(path==="/school/class-incharge-assignments"&&method==="GET"){await route.fulfill({json:{assignments:[row]}});return;}
+    if(path==="/school/class-incharge-assignments/71"&&method==="DELETE"){revokeCalls++;row={...row,revoked_at:new Date().toISOString()};await route.fulfill({json:{message:"Class in-charge assignment revoked."}});return;}
     await route.fulfill({status:404,json:{message:`Unmocked E2E API request: ${method} ${path}`}});
   });
   await page.goto("/");
@@ -454,6 +457,10 @@ test("scheduled class in-charge exposes cancellation wording and retains future 
   await expect(dialog.getByText(/will never become effective/)).toBeVisible();
   await expect(dialog.getByRole("button",{name:"Cancel scheduled assignment"})).toBeVisible();
   await expect(dialog.getByRole("button",{name:"Revoke assignment"})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Cancel scheduled assignment"}).click();
+  await expect(page.getByRole("status").filter({hasText:"Class in-charge assignment revoked. Its history has been retained."})).toBeVisible();
+  await expect(page.getByRole("cell",{name:"Revoked",exact:true})).toBeVisible();
+  expect(revokeCalls).toBe(1);
 });
 
 test("requires timetable management permission before resolving linked entries", async ({ page }) => {
