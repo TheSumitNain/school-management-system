@@ -1026,8 +1026,9 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 
 	// Ending a separate subject assignment must persist its inclusive date and
 	// audit event without mutating the original assignment's retained history.
+	endedHistoryStart := time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
 	endSubjectAssignment, err := academicRepo.CreateTeacherSubjectAssignmentWithDates(ctx, actorPrincipalID, schoolID,
-		apiYear.ID, apiSection.ID, subjectAltID, teacherPrincipalID, teacherAssignment.EffectiveFrom, nil)
+		apiYear.ID, apiSection.ID, subjectAltID, teacherPrincipalID, endedHistoryStart, nil)
 	if err != nil || endSubjectAssignment == nil {
 		t.Fatalf("create assignment for end-date test: assignment=%+v err=%v", endSubjectAssignment, err)
 	}
