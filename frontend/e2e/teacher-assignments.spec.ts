@@ -125,7 +125,15 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await page.getByRole("option", { name: "teacher.one" }).click();
   if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await expect(dialog.getByText(/No exact specialization match was found/)).toBeVisible();
-  await chooseDate(dialog, "Effective From", "2026-04-01");
+  await chooseDate(dialog, "Effective From", "2026-04-10");
+  await dialog.getByRole("button", { name: "Effective To", exact: true }).click();
+  const subjectEndCalendar=dialog.getByRole("dialog",{name:"Choose effective to"});
+  await subjectEndCalendar.getByRole("button",{name:"Choose year"}).click();
+  await subjectEndCalendar.getByRole("button",{name:"2026",exact:true}).click();
+  await subjectEndCalendar.getByRole("button",{name:"Choose month"}).click();
+  await subjectEndCalendar.getByRole("button",{name:"Apr",exact:true}).click();
+  await expect(subjectEndCalendar.locator(".app-date-day").filter({hasText:/^9$/})).toBeDisabled();
+  await chooseDate(dialog,"Effective To","2026-04-10");
   await dialog.getByRole("button", { name: "Assign subject" }).click();
 
   await expect(dialog.getByText("Choose a different teacher for this subject and section.")).toBeVisible();
@@ -289,7 +297,15 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await inchargeTeacherSelect.click();
   await page.getByRole("option", { name: "teacher.one" }).click();
   if (await inchargeTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
-  await chooseDate(dialog, "Class in-charge Effective From", "2026-04-01");
+  await chooseDate(dialog, "Class in-charge Effective From", "2026-04-10");
+  await dialog.getByRole("button", { name: "Class in-charge Effective To", exact: true }).click();
+  const inchargeEndCalendar=dialog.getByRole("dialog",{name:"Choose class in-charge effective to"});
+  await inchargeEndCalendar.getByRole("button",{name:"Choose year"}).click();
+  await inchargeEndCalendar.getByRole("button",{name:"2026",exact:true}).click();
+  await inchargeEndCalendar.getByRole("button",{name:"Choose month"}).click();
+  await inchargeEndCalendar.getByRole("button",{name:"Apr",exact:true}).click();
+  await expect(inchargeEndCalendar.locator(".app-date-day").filter({hasText:/^9$/})).toBeDisabled();
+  await chooseDate(dialog,"Class in-charge Effective To","2026-04-10");
   await dialog.getByRole("button", { name: "Assign in-charge" }).click();
   await expect(dialog.getByText("Choose an eligible teacher for this section.")).toBeVisible();
   expect(createCalls).toBe(1);
