@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { notifyToast } from "../../../shared/notifications";
-import { Plus, RefreshCw, UserRoundX } from "lucide-react";
+import { MoreVertical, Plus, RefreshCw, UserRoundX } from "lucide-react";
 import { api, ApiError } from "../../../lib/api";
 import {
   createClassInchargeAssignment, createTeacherSubjectAssignment,
@@ -409,11 +409,48 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     {loading ? <div className="table-message">Loading teacher assignments…</div> : <>
       {canReadTeacherAssignments && <section className="table-panel assignment-panel">
         <div className="toolbar"><div><h3>Subject teachers</h3><small>{visibleAssignments.filter(item => assignmentStatus(item) === "Active").length} active assignments</small></div>{canManageTeacherAssignments && <button type="button" className="primary assignment-open-dialog" disabled={loading||subjectLoadError||subjectPrerequisitesMissing} onClick={()=>{const year=activeYears.find(item=>String(item.id)===currentYearID);const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setYearID(currentYearID);setSectionID("");setSubjectID("");setTeacherID("");setQualificationReview(null);setEffectiveFrom(year?today<start?start:today>end?end:today:"");setEffectiveTo("");setFieldErrors({});setFeedback(null);setSubjectDialogOpen(true);}}><Plus size={15}/> Assign subject teacher</button>}</div>
-        {visibleAssignments.length === 0 ? <div className="table-message">No subject teacher assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Subject</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageTeacherAssignments && <th>Action</th>}</tr></thead><tbody>{visibleAssignments.map(item => <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.subject_name}</td><td>{item.teacher_username}</td><td>{assignmentPeriod(item)}</td><td><span className={`assignment-status is-${assignmentStatus(item).toLowerCase()}`}>{assignmentStatus(item)}</span></td>{canManageTeacherAssignments && <td><div className="assignment-row-actions">{!item.revoked_at && !item.effective_to && <button className="assignment-action is-end" type="button" onClick={() => void requestEndSubject(item)} disabled={saving}>End assignment</button>} {!item.revoked_at && <button className="assignment-revoke" type="button" onClick={() => void requestSubjectRevoke(item)} disabled={saving}><UserRoundX size={14}/> Revoke</button>}</div></td>}</tr>)}</tbody></table></div>}
+        {visibleAssignments.length === 0 ? <div className="table-message">No subject teacher assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Subject</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageTeacherAssignments && <th>Action</th>}</tr></thead><tbody>{visibleAssignments.map(item => <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.subject_name}</td><td>{item.teacher_username}</td><td>{assignmentPeriod(item)}</td><td><span className={`assignment-status is-${assignmentStatus(item).toLowerCase()}`}>{assignmentStatus(item)}</span></td>{canManageTeacherAssignments && <td>{(() => {
+          const actions = [
+            ...(!item.revoked_at && !item.effective_to ? [{ label: "End assignment", className: "assignment-action is-end", onClick: () => void requestEndSubject(item) }] : []),
+            ...(!item.revoked_at ? [{ label: "Revoke", className: "assignment-revoke", icon: UserRoundX, onClick: () => void requestSubjectRevoke(item) }] : []),
+          ];
+          if (actions.length === 1) {
+            const action = actions[0];
+            const ActionIcon = "icon" in action ? action.icon : null;
+            return <button className={action.className} type="button" onClick={action.onClick} disabled={saving}>{ActionIcon && <ActionIcon size={14}/>} {action.label}</button>;
+          }
+          if (actions.length > 1) return <details className="assignment-row-menu">
+            <summary aria-label={"Actions for " + item.teacher_username + " subject assignment"} title="Actions"><MoreVertical size={19}/></summary>
+            <div className="assignment-row-menu-popover" role="group" aria-label="Subject assignment actions">
+              {actions.map(action => { const ActionIcon = "icon" in action ? action.icon : null; return <button key={action.label} className={action.className} type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); action.onClick(); }} disabled={saving}>{ActionIcon && <ActionIcon size={14}/>} {action.label}</button>; })}
+            </div>
+          </details>;
+          return null;
+        })()}</td>}</tr>)}</tbody></table></div>}
       </section>}
       {canReadIncharges && <section className="table-panel assignment-panel">
         <div className="toolbar"><div><h3>Class in-charge</h3><small>{visibleIncharges.filter(item => inchargeStatus(item) === "Active").length} active assignments</small></div>{canManageIncharges && <button type="button" className="primary assignment-open-dialog" disabled={loading||inchargeLoadError||inchargePrerequisitesMissing} onClick={()=>{const year=activeYears.find(item=>String(item.id)===currentYearID);const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setInchargeYearID(currentYearID);setInchargeSectionID("");setInchargeEffectiveFrom(year?today<start?start:today>end?end:today:"");setInchargeEffectiveTo("");setFieldErrors({});setFeedback(null);setInchargeDialogOpen(true);}}><Plus size={15}/> Assign class in-charge</button>}</div>
-        {visibleIncharges.length === 0 ? <div className="table-message">No class in-charge assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageIncharges && <th>Action</th>}</tr></thead><tbody>{visibleIncharges.map(item => { const status=inchargeStatus(item); const canChange=status==="Active"||status==="Scheduled"; return <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.teacher_username}</td><td>{assignmentPeriod(item)}</td><td><span className={`assignment-status is-${status.toLowerCase()}`}>{status}</span></td>{canManageIncharges && <td><div className="assignment-row-actions">{canChange && !item.effective_to && <><button className="assignment-action is-replace" type="button" onClick={() => requestReplaceIncharge(item)} disabled={saving}>Replace</button><button className="assignment-action is-end" type="button" onClick={() => requestEndIncharge(item)} disabled={saving}>End assignment</button></>}{canChange && !item.revoked_at && <button className="assignment-revoke" type="button" onClick={() => setInchargeToRevoke(item)} disabled={saving}><UserRoundX size={14}/> {status==="Scheduled"?"Cancel scheduled assignment":"Revoke"}</button>}</div></td>}</tr>; })}</tbody></table></div>}
+        {visibleIncharges.length === 0 ? <div className="table-message">No class in-charge assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageIncharges && <th>Action</th>}</tr></thead><tbody>{visibleIncharges.map(item => { const status=inchargeStatus(item); const canChange=status==="Active"||status==="Scheduled"; return <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.teacher_username}</td><td>{assignmentPeriod(item)}</td><td><span className={`assignment-status is-${status.toLowerCase()}`}>{status}</span></td>{canManageIncharges && <td>{(() => {
+          const actions = [
+            ...(canChange && !item.effective_to ? [
+              { label: "Replace", className: "assignment-action is-replace", onClick: () => requestReplaceIncharge(item) },
+              { label: "End assignment", className: "assignment-action is-end", onClick: () => requestEndIncharge(item) },
+            ] : []),
+            ...(canChange && !item.revoked_at ? [{ label: status === "Scheduled" ? "Cancel scheduled assignment" : "Revoke", className: "assignment-revoke", icon: UserRoundX, onClick: () => setInchargeToRevoke(item) }] : []),
+          ];
+          if (actions.length === 1) {
+            const action = actions[0];
+            const ActionIcon = "icon" in action ? action.icon : null;
+            return <button className={action.className} type="button" onClick={action.onClick} disabled={saving}>{ActionIcon && <ActionIcon size={14}/>} {action.label}</button>;
+          }
+          if (actions.length > 1) return <details className="assignment-row-menu">
+            <summary aria-label={"Actions for " + item.teacher_username + " class in-charge assignment"} title="Actions"><MoreVertical size={19}/></summary>
+            <div className="assignment-row-menu-popover" role="group" aria-label="Class in-charge actions">
+              {actions.map(action => { const ActionIcon = "icon" in action ? action.icon : null; return <button key={action.label} className={action.className} type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); action.onClick(); }} disabled={saving}>{ActionIcon && <ActionIcon size={14}/>} {action.label}</button>; })}
+            </div>
+          </details>;
+          return null;
+        })()}</td>}</tr>; })}</tbody></table></div>}
       </section>}
     </>}
       <Modal open={subjectDialogOpen} title="Assign a subject teacher" description="Choose the academic year, section, subject and active teacher for this assignment." onClose={()=>setSubjectDialogOpen(false)} closeDisabled={saving}>
