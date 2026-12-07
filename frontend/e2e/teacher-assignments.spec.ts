@@ -282,7 +282,8 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await expect(page.getByRole("cell", { name: "teacher.two" })).toBeVisible();
   expect(createCalls).toBe(2);
 
-  await page.getByRole("button", { name: "Revoke" }).click();
+  await openAssignmentRowMenu(page.getByRole("row").filter({ hasText: "teacher.two" }));
+  await page.getByRole("button", { name: "Revoke", exact: true }).click();
   const revokeDialog = page.getByRole("dialog", { name: "Revoke class in-charge?" });
   await revokeDialog.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Class in-charge assignment revoked. Its history has been retained." })).toBeVisible();
