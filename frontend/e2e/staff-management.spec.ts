@@ -4910,8 +4910,10 @@ test("leave decisions refresh approved-leave context when attendance is reopened
   const initialReads=approvedContextReads;
   await page.getByRole("button", { name: "Leave",exact:true}).click();
 
-  const requestRow=page.locator("article.staff-leave-request").filter({hasText:"Family commitment"});
-  await requestRow.getByRole("button",{name:"Approve"}).click();
+  const requestRow=page.getByRole("row").filter({hasText:"Leave Context Teacher"});
+  await expect(requestRow).toContainText("pending");
+  await requestRow.locator(".staff-leave-row-menu > summary").click();
+  await requestRow.getByRole("group", { name: "Leave request actions" }).getByRole("button", { name: "Approve" }).click();
   const decision=page.getByRole("dialog",{name:"Approve leave request"});
   await decision.getByRole("button",{name:"Confirm approval"}).click();
   await expect(page.getByText("Leave request approved.")).toBeVisible();
