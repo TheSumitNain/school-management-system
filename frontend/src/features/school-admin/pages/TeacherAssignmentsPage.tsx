@@ -22,6 +22,24 @@ type Subject = { id: number; name: string; is_active: boolean };
 
 type Props = { permissions: string[] };
 
+function positionAssignmentMenu(menu: HTMLDetailsElement) {
+  const trigger = menu.querySelector("summary");
+  const popover = menu.querySelector<HTMLElement>(".assignment-row-menu-popover");
+  if (!trigger || !popover) return;
+  const triggerRect = trigger.getBoundingClientRect();
+  const popoverRect = popover.getBoundingClientRect();
+  const gap = 5;
+  const edge = 8;
+  const fitsBelow = window.innerHeight - triggerRect.bottom >= popoverRect.height + gap + edge;
+  const fitsAbove = triggerRect.top >= popoverRect.height + gap + edge;
+  const top = fitsBelow || !fitsAbove
+    ? Math.max(edge, Math.min(window.innerHeight - popoverRect.height - edge, triggerRect.bottom + gap))
+    : Math.max(edge, triggerRect.top - popoverRect.height - gap);
+  const left = Math.max(edge, Math.min(window.innerWidth - popoverRect.width - edge, triggerRect.right - popoverRect.width));
+  popover.style.top = `${top}px`;
+  popover.style.left = `${left}px`;
+}
+
 function assignmentPeriod(item: { effective_from: string; effective_to?: string | null; revoked_at?: string | null }) {
   const start = item.effective_from.slice(0, 10);
   const end = item.effective_to?.slice(0, 10);
@@ -140,7 +158,11 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       });
     };
     document.addEventListener("pointerdown", closeOutsideMenus);
-    return () => document.removeEventListener("pointerdown", closeOutsideMenus);
+    document.addEventListener("scroll", closeOutsideMenus, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutsideMenus);
+      document.removeEventListener("scroll", closeOutsideMenus, true);
+    };
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -431,7 +453,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
             const ActionIcon = "icon" in action ? action.icon : null;
             return <button className={action.className} type="button" onClick={action.onClick} disabled={saving}>{ActionIcon && <ActionIcon size={14}/>} {action.label}</button>;
           }
-          if (actions.length > 1) return <details className="assignment-row-menu">
+          if (actions.length > 1) return <details className="assignment-row-menu" onToggle={event => { if (event.currentTarget.open) positionAssignmentMenu(event.currentTarget); }}>
             <summary aria-label={"Actions for " + item.teacher_username + " subject assignment"} title="Actions"><MoreVertical size={19}/></summary>
             <div className="assignment-row-menu-popover" role="group" aria-label="Subject assignment actions">
               {actions.map(action => { const ActionIcon = "icon" in action ? action.icon : null; return <button key={action.label} className={action.className} type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); action.onClick(); }} disabled={saving}>{ActionIcon && <ActionIcon size={14}/>} {action.label}</button>; })}
@@ -455,7 +477,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
             const ActionIcon = "icon" in action ? action.icon : null;
             return <button className={action.className} type="button" onClick={action.onClick} disabled={saving}>{ActionIcon && <ActionIcon size={14}/>} {action.label}</button>;
           }
-          if (actions.length > 1) return <details className="assignment-row-menu">
+          if (actions.length > 1) return <details className="assignment-row-menu" onToggle={event => { if (event.currentTarget.open) positionAssignmentMenu(event.currentTarget); }}>
             <summary aria-label={"Actions for " + item.teacher_username + " class in-charge assignment"} title="Actions"><MoreVertical size={19}/></summary>
             <div className="assignment-row-menu-popover" role="group" aria-label="Class in-charge actions">
               {actions.map(action => { const ActionIcon = "icon" in action ? action.icon : null; return <button key={action.label} className={action.className} type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); action.onClick(); }} disabled={saving}>{ActionIcon && <ActionIcon size={14}/>} {action.label}</button>; })}
