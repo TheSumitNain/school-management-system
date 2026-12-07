@@ -118,6 +118,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const [replacementEffectiveFrom,setReplacementEffectiveFrom]=useState("");
   const [replacementError,setReplacementError]=useState("");
   const inchargeSectionRef = useRef<HTMLElement>(null);
+  const assignmentCreateInFlightRef = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -268,6 +269,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     if(effectiveTo && (effectiveTo < effectiveFrom || effectiveTo > subjectYearEnd))errors.effectiveTo="End date must be within the academic year and on or after the start date.";
     setFieldErrors(errors);
     if(Object.keys(errors).length)return;
+    if (assignmentCreateInFlightRef.current) return;
+    assignmentCreateInFlightRef.current = true;
     setSaving(true); setFeedback(null);
     try {
       await createTeacherSubjectAssignment({
@@ -294,7 +297,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       if (Object.keys(mapped).length) setFieldErrors(current => ({ ...current, ...mapped }));
       else setFeedback({ kind: "error", message });
       notifyToast("error", message);
-    } finally { setSaving(false); }
+    } finally { assignmentCreateInFlightRef.current = false; setSaving(false); }
   }
 
   async function submitIncharge(event: FormEvent<HTMLFormElement>) {
@@ -309,6 +312,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     if(inchargeEffectiveTo && (inchargeEffectiveTo < inchargeEffectiveFrom || inchargeEffectiveTo > inchargeYearEnd))errors.inchargeEffectiveTo="End date must be within the academic year and on or after the start date.";
     setFieldErrors(errors);
     if(Object.keys(errors).length)return;
+    if (assignmentCreateInFlightRef.current) return;
+    assignmentCreateInFlightRef.current = true;
     setSaving(true); setFeedback(null);
     try {
       await createClassInchargeAssignment({
@@ -335,7 +340,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       if (Object.keys(mapped).length) setFieldErrors(current => ({ ...current, ...mapped }));
       else setFeedback({ kind: "error", message });
       notifyToast("error", message);
-    } finally { setSaving(false); }
+    } finally { assignmentCreateInFlightRef.current = false; setSaving(false); }
   }
 
   async function requestSubjectRevoke(item: TeacherSubjectAssignment) {
