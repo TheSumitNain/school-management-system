@@ -137,7 +137,11 @@ test("subject teacher assignment validates fields, maps server errors and preser
   if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await expect(dialog.getByText(/No exact specialization match was found/)).not.toBeVisible();
   await chooseDate(dialog, "Effective From", "2026-04-01");
-  await dialog.getByRole("button", { name: "Assign subject" }).click();
+  const subjectSubmit=dialog.getByRole("button", { name: "Assign subject" });
+  await subjectSubmit.evaluate(element=>{
+    element.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+    element.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+  });
   await expect(page.getByRole("status").filter({ hasText: "Teacher assigned to the subject and section." })).toBeVisible();
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole("cell", { name: "teacher.two" })).toBeVisible();
@@ -294,7 +298,11 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await page.getByRole("option", { name: "teacher.two" }).click();
   if (await inchargeTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
   await chooseDate(dialog, "Class in-charge Effective From", "2026-04-01");
-  await dialog.getByRole("button", { name: "Assign in-charge" }).click();
+  const inchargeSubmit=dialog.getByRole("button", { name: "Assign in-charge" });
+  await inchargeSubmit.evaluate(element=>{
+    element.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+    element.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+  });
   await expect(page.getByRole("status").filter({ hasText: "Class in-charge assigned successfully." })).toBeVisible();
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole("cell", { name: "teacher.two" })).toBeVisible();
