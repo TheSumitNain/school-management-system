@@ -925,7 +925,7 @@ test("staff leave workspace reviews applications and displays configured leave t
   await expect(detailDrawer).toContainText("Awaiting decision");
   await expect(detailDrawer.getByRole("button", { name: "Approve" })).toBeVisible();
   await expect(detailDrawer.getByRole("button", { name: "Reject" })).toBeVisible();
-  await expect(detailDrawer.getByRole("button", { name: "Cancel request" })).toHaveCount(0);
+  await expect(detailDrawer.getByRole("button", { name: "Cancel request" })).toBeVisible();
   await detailDrawer.getByRole("button", { name: "Close leave request details" }).click();
   await expect(detailDrawer).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => ({
@@ -3576,9 +3576,9 @@ test("staff profile does not retain the previous employee's timetable while the 
   await expect(dialog.getByText("Second Teacher Timetable")).toBeVisible();
   const workloadMetrics = dialog.locator(".staff-workload-summary article");
   await expect(workloadMetrics).toHaveCount(5);
-  await expect(workloadMetrics.first().locator("span")).toHaveCSS("font-size", "12px");
-  await expect(workloadMetrics.first().locator("span svg")).toHaveCSS("width", "15px");
-  await expect(workloadMetrics.first().locator("strong")).toHaveCSS("font-size", "20px");
+  await expect(workloadMetrics.first().locator("span")).toHaveCSS("font-size", "10px");
+  await expect(workloadMetrics.first().locator("span svg")).toHaveCount(0);
+  await expect(workloadMetrics.first().locator("strong")).toHaveCSS("font-size", "19px");
   const metricRows = await workloadMetrics.evaluateAll(elements => elements.map(element => Math.round(element.getBoundingClientRect().top)));
   expect(new Set(metricRows).size).toBe(1);
   await expect(dialog.locator(".staff-workload-heading h3")).toHaveCSS("font-size", "14px");
