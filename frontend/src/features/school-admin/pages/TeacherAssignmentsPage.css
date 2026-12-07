@@ -301,7 +301,7 @@
 .app-modal:has(.assignment-confirm-detail) .app-modal-confirm {
   border-color: var(--color-danger);
   background: var(--color-danger);
-  color: #fff;
+  color: var(--color-on-brand);
 }
 .app-modal:has(.assignment-confirm-detail) .app-modal-confirm:hover:not(:disabled) {
   filter: brightness(.94);
