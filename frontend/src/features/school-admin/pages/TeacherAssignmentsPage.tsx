@@ -232,6 +232,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       limit: 50,
       offset: subjectOffset,
     }, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
       setAssignments(result.assignments ?? []);
       setSubjectPagination(result.pagination ?? { limit: 50, offset: subjectOffset, total: result.assignments?.length ?? 0 });
       setLoadErrors(current => { const next = { ...current }; delete next.assignments; return next; });
@@ -255,6 +256,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       undefined,
       { limit: 50, offset: inchargeOffset },
     ).then(result => {
+      if (controller.signal.aborted) return;
       setIncharges(result.assignments ?? []);
       setInchargePagination(result.pagination ?? { limit: 50, offset: inchargeOffset, total: result.assignments?.length ?? 0 });
       setLoadErrors(current => { const next = { ...current }; delete next.incharges; return next; });
