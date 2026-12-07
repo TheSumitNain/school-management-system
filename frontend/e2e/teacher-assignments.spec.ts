@@ -186,7 +186,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await retryDialog.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Subject assignment revoked. Its history has been retained." })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
-  await expect(page.getByRole("cell", { name: `${formatAssignmentDate("2026-04-01")} – Revoked on ${formatAssignmentDate("2026-11-21")}`, exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: `${formatAssignmentDate(todayIST)} – Revoked on ${formatAssignmentDate("2026-11-21")}`, exact: true })).toBeVisible();
   expect(deleteCalls).toBe(2);
 });
 
