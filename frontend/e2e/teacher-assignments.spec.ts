@@ -312,6 +312,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   let inchargeRow = { ...incharge };
   let subjectEndCalls = 0;
   let inchargeEndCalls = 0;
+  let candidatePageCalls = 0;
   await page.route("**/api/**", async route => {
     const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\/api/,""); const method=request.method();
     if(path==="/auth/refresh"){await route.fulfill({status:401,json:{message:"No active session"}});return;}
@@ -322,7 +323,10 @@ test("ends subject teacher and class in-charge assignments with retained effecti
     if(path==="/school/sections"){await route.fulfill({json:{sections:[{id:19,academic_year_id:7,class_id:8,name:"A",is_active:true}]}});return;}
     if(path==="/school/subjects"){await route.fulfill({json:{subjects:[{id:21,name:"Mathematics",is_active:true}]}});return;}
     if(path==="/school/eligible-teachers"){await route.fulfill({json:{teachers:[{principal_id:31,username:"teacher.one"},{principal_id:32,username:"teacher.two"}]}});return;}
-    if(path==="/school/teacher-assignments"&&method==="GET"){await route.fulfill({json:{assignments:[subjectRow,{...subject,id:92,teacher_principal_id:32,teacher_username:"teacher.two",effective_to:null}]}});return;}
+    if(path==="/school/teacher-assignments"&&method==="GET"){
+      if(url.searchParams.get("limit")==="100")candidatePageCalls++;
+      await route.fulfill({json:{assignments:[subjectRow,{...subject,id:92,teacher_principal_id:32,teacher_username:"teacher.two",effective_to:null}]}});return;
+    }
     if(path==="/school/class-incharge-assignments"&&method==="GET"){await route.fulfill({json:{assignments:[inchargeRow]}});return;}
     if(path==="/school/teacher-assignments/91/dependencies"){await route.fulfill({json:{preview:{assignment_id:91,academic_year_id:7,section_id:19,subject_id:21,teacher_principal_id:31,dependencies:[{id:701,section_id:19,section_name:"A",class_name:"Class 4",subject_id:21,subject_name:"Mathematics",day_of_week:1,period_id:1,period_number:1,period_name:"Period 1",starts_at:"09:00",ends_at:"09:40"},{id:702,section_id:19,section_name:"A",class_name:"Class 4",subject_id:21,subject_name:"Mathematics",day_of_week:3,period_id:1,period_number:1,period_name:"Period 1",starts_at:"09:00",ends_at:"09:40"}]}}});return;}
     if(path==="/school/teacher-assignments/92/dependencies"){await route.fulfill({json:{preview:{assignment_id:92,academic_year_id:7,section_id:19,subject_id:21,teacher_principal_id:32,dependencies:[]}}});return;}
@@ -351,10 +355,12 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await expect(subjectDialog).not.toBeVisible();
   await expect(page.getByRole("cell",{name: new RegExp(`${formatAssignmentDate("2026-04-01")} – ${formatAssignmentDate(endTodayIST)}`)})).toBeVisible();
   expect(subjectEndCalls).toBe(1);
+  const candidateCallsBeforeNoDependencyEnd = candidatePageCalls;
   await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.two" }));
   await page.getByRole("button",{name:"End assignment"}).click();
   const noDependencyDialog=page.getByRole("dialog",{name:"End assignment"});
   await expect(noDependencyDialog.getByText("No linked weekly timetable entries. Assignment history will be retained.")).toBeVisible();
+  expect(candidatePageCalls).toBe(candidateCallsBeforeNoDependencyEnd);
   await noDependencyDialog.getByRole("button",{name:"Cancel"}).click();
   const inchargeRows = page.locator(".assignment-panel").nth(1).getByRole("row");
   const inchargeTeacherRow = inchargeRows.filter({ hasText: "teacher.two" });
