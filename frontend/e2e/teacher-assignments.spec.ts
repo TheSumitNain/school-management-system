@@ -126,6 +126,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await retryDialog.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Subject assignment revoked. Its history has been retained." })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "2026-04-01 – Revoked 2026-11-21", exact: true })).toBeVisible();
   expect(deleteCalls).toBe(2);
 });
 
@@ -247,6 +248,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await revokeDialog.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Class in-charge assignment revoked. Its history has been retained." })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "2026-04-01 – Revoked 2026-11-21", exact: true })).toBeVisible();
   expect(deleteCalls).toBe(1);
 });
 
