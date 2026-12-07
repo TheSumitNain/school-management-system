@@ -321,7 +321,7 @@ func(h *AcademicHandler) ListClassInchargeAssignments(c *gin.Context){
 		filtered:=make([]repository.ClassInchargeAssignment,0);for _,item:=range items{if item.TeacherPrincipalID==teacherID{filtered=append(filtered,item)}}
 		c.JSON(http.StatusOK,gin.H{"status":"success","assignments":filtered});return
 	}
-	limit,offset:=50,0
+	limit,offset:=0,0
 	if raw:=c.Query("limit");raw!=""{v,e:=strconv.Atoi(raw);if e!=nil||v<1||v>100{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid limit"});return};limit=v}
 	if raw:=c.Query("offset");raw!=""{v,e:=strconv.Atoi(raw);if e!=nil||v<0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid offset"});return};offset=v}
 	if limit==0 {
