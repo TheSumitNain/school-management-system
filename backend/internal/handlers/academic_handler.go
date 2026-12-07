@@ -254,6 +254,7 @@ func(h *AcademicHandler) ListTeacherSubjectAssignments(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return}
 	yearID,valid:=queryPositiveID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid academic_year_id"});return}
 	sectionID,valid:=queryPositiveID(c,"section_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid section_id"});return}
+	subjectID,valid:=queryPositiveID(c,"subject_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid subject_id"});return}
 	teacherID,valid:=queryPositiveID(c,"teacher_principal_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid teacher_principal_id"});return}
 	// Preserve the legacy teacher-scoped profile lookup contract.
 	if teacherID>0 {
@@ -268,9 +269,9 @@ func(h *AcademicHandler) ListTeacherSubjectAssignments(c *gin.Context){
 		items,err:=h.service.ListTeacherSubjectAssignments(c.Request.Context(),a,s,yearID,sectionID);if err!=nil{academicError(c,err,"Teacher assignment");return}
 		c.JSON(http.StatusOK,gin.H{"status":"success","assignments":items});return
 	}
-	pager,ok:=h.service.(interface{ListTeacherSubjectAssignmentsPage(context.Context,int64,int64,int64,int64,int,int)([]repository.TeacherSubjectAssignment,int64,error)})
+	pager,ok:=h.service.(interface{ListTeacherSubjectAssignmentsPage(context.Context,int64,int64,int64,int64,int64,int,int)([]repository.TeacherSubjectAssignment,int64,error)})
 	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Assignment pagination is unavailable"});return}
-	items,total,err:=pager.ListTeacherSubjectAssignmentsPage(c.Request.Context(),a,s,yearID,sectionID,limit,offset)
+	items,total,err:=pager.ListTeacherSubjectAssignmentsPage(c.Request.Context(),a,s,yearID,sectionID,subjectID,limit,offset)
 	if err!=nil{academicError(c,err,"Teacher assignment");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","assignments":items,"pagination":gin.H{"limit":limit,"offset":offset,"total":total}})
 }
