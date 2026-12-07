@@ -211,7 +211,7 @@ test("failed assignment refresh clears stale rows and disables new assignment ac
   await expect(page.getByRole("cell", { name: "incharge.teacher" })).toBeVisible();
 
   failAssignments = true;
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.locator(".teacher-assignments .assignment-heading-actions").getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Assignment service temporarily unavailable." })).toBeVisible();
   await expect(page.getByRole("cell", { name: "teacher.one" })).not.toBeVisible();
   await expect(page.getByRole("cell", { name: "incharge.teacher" })).not.toBeVisible();
