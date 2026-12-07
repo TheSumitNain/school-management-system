@@ -131,10 +131,11 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await subjectSelect.click();
   await page.getByRole("option", { name: "Mathematics" }).click();
   if (await subjectSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
-  const subjectTeacherSelect = dialog.locator('button[aria-label="Subject assignment teacher"]');
-  await subjectTeacherSelect.click();
-  await page.getByRole("option", { name: "teacher.one" }).click();
-  if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
+  const subjectTeacherSelect = dialog.getByRole("combobox", { name: "Subject assignment teacher" });
+  await subjectTeacherSelect.fill("teacher.one");
+  await expect(dialog.getByRole("option", { name: "teacher.one" })).toBeVisible();
+  await expect(dialog.getByRole("option", { name: "teacher.two" })).toHaveCount(0);
+  await dialog.getByRole("option", { name: "teacher.one" }).click();
   await expect(dialog.getByText(/No exact specialization match was found/)).toBeVisible();
   await chooseDate(dialog, "Effective From", "2026-04-10");
   await dialog.getByRole("button", { name: "Effective To", exact: true }).click();
@@ -151,9 +152,10 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await expect(page.locator(".app-toast-error").filter({ hasText: "This teacher already has this subject assignment." })).toBeVisible();
   expect(createCalls).toBe(1);
 
-  await subjectTeacherSelect.click();
-  await page.getByRole("option", { name: "teacher.two" }).click();
-  if (await subjectTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
+  await subjectTeacherSelect.fill("teacher.two");
+  await expect(dialog.getByRole("option", { name: "teacher.two" })).toBeVisible();
+  await expect(dialog.getByRole("option", { name: "teacher.one" })).toHaveCount(0);
+  await dialog.getByRole("option", { name: "teacher.two" }).click();
   await expect(dialog.getByText(/No exact specialization match was found/)).not.toBeVisible();
   const todayIST = getISTDateISO();
   await chooseDate(dialog, "Effective From", todayIST);
@@ -307,10 +309,11 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await inchargeSectionSelect.click();
   await page.getByRole("option", { name: "Class 4 · A" }).click();
   if (await inchargeSectionSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
-  const inchargeTeacherSelect = dialog.locator('button[aria-label="Class in-charge teacher"]');
-  await inchargeTeacherSelect.click();
-  await page.getByRole("option", { name: "teacher.one" }).click();
-  if (await inchargeTeacherSelect.getAttribute("aria-expanded") === "true") await page.keyboard.press("Escape");
+  const inchargeTeacherSelect = dialog.getByRole("combobox", { name: "Class in-charge teacher" });
+  await inchargeTeacherSelect.fill("teacher.one");
+  await expect(dialog.getByRole("option", { name: "teacher.one" })).toBeVisible();
+  await expect(dialog.getByRole("option", { name: "teacher.two" })).toHaveCount(0);
+  await dialog.getByRole("option", { name: "teacher.one" }).click();
   await chooseDate(dialog, "Class in-charge Effective From", "2026-04-10");
   await dialog.getByRole("button", { name: "Class in-charge Effective To", exact: true }).click();
   const inchargeEndCalendar=dialog.getByRole("dialog",{name:"Choose class in-charge effective to"});
