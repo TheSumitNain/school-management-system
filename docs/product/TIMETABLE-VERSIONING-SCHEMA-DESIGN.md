@@ -291,3 +291,11 @@ V63, V60 staff/assignment/principal lifecycle guards, V71/V72 leave checks and V
 - The test asserts the final timetable teacher/assignment, no substitution history row, and atomic assignment-end plus entry-replacement audit events.
 - The fixture explicitly grants the School Admin role using the existing Platform Admin lifecycle test helper; it uses the dedicated integration database guard.
 - **Validation:** passed once locally against PostgreSQL using the dedicated `school_management_test` database (0.69s). Repeat runs are still required for stability. This does not prove global deadlock freedom or cover unrelated-entry and multi-entry interleavings.
+
+
+### Replacement-assignment eligibility serialization test added — execution pending (2026-12-08)
+
+- Added a forced PostgreSQL interleaving where assignment-end queues first on the replacement teacher-assignment row after locking two linked recurring entries.
+- A substitution on a separate weekday/entry then queues on the same eligibility row. Releasing the barrier must serialize both writes: assignment-end replaces both entries and commits; substitution then validates against the still-active replacement assignment and commits.
+- Assertions cover both recurring-entry replacements, unchanged original identity of the separately covered entry, one active substitution, and assignment/entry/substitution audit atomicity.
+- **Validation pending:** run against `school_management_test`; this targeted scenario does not establish global deadlock freedom.
