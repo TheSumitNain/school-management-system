@@ -31,6 +31,8 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
     unresolved: schools.filter(school => !school.timezone_configured).length,
     invalid: schools.filter(school => school.timezone_configured && !school.timezone_valid).length,
     validated: schools.filter(school => school.timezone_configured && school.timezone_valid).length,
+    activeNeedsReview: schools.filter(school => school.status === "active" && (!school.timezone_configured || !school.timezone_valid)).length,
+    nonActiveNeedsReview: schools.filter(school => school.status !== "active" && (!school.timezone_configured || !school.timezone_valid)).length,
   }), [schools]);
   const visibleSchools = useMemo(() => schools.filter(school => {
     if (configurationFilter === "unresolved") return !school.timezone_configured;
@@ -111,6 +113,8 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
             <div><b>{timezoneCounts.unresolved}</b><span>Unresolved</span></div>
             <div><b>{timezoneCounts.invalid}</b><span>Invalid identifier</span></div>
             <div><b>{timezoneCounts.validated}</b><span>Validated</span></div>
+            <div><b>{timezoneCounts.activeNeedsReview}</b><span>Active schools needing review</span></div>
+            <div><b>{timezoneCounts.nonActiveNeedsReview}</b><span>Inactive / pending needing review</span></div>
             <div><b>{schools.length}</b><span>Total schools</span></div>
           </div>
           <label className="platform-timezone-filter"><FieldLabel label="Filter schools" />
@@ -131,6 +135,7 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
                 <td><span className={`pill ${!school.timezone_configured ? "inactive" : school.timezone_valid ? "active" : "inactive"}`}>{!school.timezone_configured ? "Unresolved" : school.timezone_valid ? "Validated" : "Invalid identifier"}</span></td>
               </tr>)}</tbody>
             </table>
+            {!visibleSchools.length && <div className="table-message">No schools match this timezone configuration filter.</div>}
           </div>
           <form className="platform-timezone-form" onSubmit={submit} noValidate>
             <label><FieldLabel label="School" required />
