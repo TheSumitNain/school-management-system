@@ -171,12 +171,13 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 			return nil, fmt.Errorf("iterate timetable entry locks: %w", lockErr)
 		}
 		lockedEntries.Close()
-		var oldStartsAt, oldEndsAt string
+		var oldName, oldStartsAt, oldEndsAt string
+		var oldPeriodNumber int
 		var oldIsBreak bool
-		err = tx.QueryRow(ctx, `SELECT to_char(starts_at,'HH24:MI'),to_char(ends_at,'HH24:MI'),is_break
+		err = tx.QueryRow(ctx, `SELECT period_number,name,to_char(starts_at,'HH24:MI'),to_char(ends_at,'HH24:MI'),is_break
 			FROM timetable_periods
 			WHERE id=$1 AND school_id=$2 AND academic_year_id=$3
-			FOR UPDATE`, id, schoolID, yearID).Scan(&oldStartsAt, &oldEndsAt, &oldIsBreak)
+			FOR UPDATE`, id, schoolID, yearID).Scan(&oldPeriodNumber, &oldName, &oldStartsAt, &oldEndsAt, &oldIsBreak)
 		if err != nil {
 			return nil, timetableWriteError(err)
 		}
@@ -187,7 +188,7 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 			}
 			if hasEntries { return nil, ErrTimetablePeriodInUse }
 		}
-		if oldStartsAt != startsAt || oldEndsAt != endsAt || oldIsBreak != isBreak {
+		if oldPeriodNumber != number || oldName != name || oldStartsAt != startsAt || oldEndsAt != endsAt || oldIsBreak != isBreak {
 			var hasActiveSubstitution bool
 			err = tx.QueryRow(ctx, `SELECT EXISTS(
 				SELECT 1
