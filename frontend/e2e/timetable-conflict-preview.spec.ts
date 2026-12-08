@@ -191,6 +191,9 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(timetable).toHaveAccessibleName("2026–2027 weekly timetable for Class 6 · Section A");
   const addPeriodAction = page.getByRole("button", { name: "Add period" });
   await addPeriodAction.focus();
+  // Switch Playwright's input modality to keyboard before checking :focus-visible.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
   await expect(addPeriodAction).toHaveCSS("outline-style", "solid");
   await expect(addPeriodAction).toHaveCSS("outline-width", "2px");
   await expect(timetable.locator("thead th").first()).toHaveAttribute("scope", "col");
