@@ -192,3 +192,21 @@ The active branch tree contains no backend Go source files whose filenames match
 3. Resolve the school's timezone once in the authenticated school context and pass it down; do not add per-picker API calls.
 4. Keep frontend date eligibility aligned with backend/SQL rules, including academic-year, admission, joining, employment-end, and no-future-date restrictions.
 5. This pass is an inventory only. No frontend or production code changed.
+
+
+### Date helper and picker call-site findings
+
+The following feature-branch consumers were inspected directly:
+
+- `frontend/src/features/school-admin/pages/AttendanceManagementPage.tsx`: imports `schoolDateValue()` for its current date and passes derived min/max DATE strings to the shared DatePicker. Both inherit the global IST assumption.
+- `frontend/src/features/school-admin/components/StaffAttendanceWorkspace.tsx`: imports `schoolDateValue()` for the current-day boundary used by the daily and monthly attendance pickers. Month labels explicitly format a UTC-midnight month value with `timeZone: "UTC"`; this is appropriate for a date-only month label and should not be changed to a tenant timestamp conversion. The component also uses UTC-based date arithmetic for monthly calendar iteration and weekday calculations; preserve this date-only approach.
+- `frontend/src/features/school-admin/pages/AcademicStructurePage.tsx`: academic-year start/end values use the shared DatePicker as DATE strings. Server-side eligibility remains authoritative; the picker needs the same tenant-local today context when date bounds are applied.
+- `frontend/src/features/school-admin/components/StaffAcademicAssignmentsPanel.tsx`: contains a hard-coded `todayIST` current-date calculation. Its `formatDate` helper currently parses a value with `new Date(value)` and formats it in `Asia/Kolkata`. This helper is used for both DATE fields (effective_from/effective_to) and timestamp fields (assigned_at/revoked_at). These must be separated: format DATE strings from their year/month/day components without timezone shifting; format actual timestamps as instants in the school's IANA timezone. A date-only string parsed as UTC midnight and formatted in a timezone west of UTC can display the previous calendar day.
+- `frontend/src/features/school-admin/components/StaffOperationalReportsWorkspace.tsx`: uses `schoolDateValue()` for month defaults and also computes `todayIST` directly with `toLocaleDateString(..., { timeZone: "Asia/Kolkata" })`. Both need the explicit tenant timezone; preserve DATE-only month boundary arithmetic.
+
+### Additional frontend rollout requirements
+
+1. Audit and split mixed formatters that currently accept both DATE strings and timestamp strings. DATE fields must not be formatted as instants; TIMESTAMPTZ fields must be formatted as instants in the school's timezone.
+2. Remove duplicate hard-coded IST calculations such as `todayIST`; route all current-school-date decisions through the shared school context/date helper.
+3. Keep UTC arithmetic for DATE-only month/day iteration where it is deliberately used to avoid browser DST shifts. Do not switch those values to local-midnight instants.
+4. Server-side validation remains authoritative; frontend date-picker min/max are usability constraints and must match the same tenant-local DATE.
