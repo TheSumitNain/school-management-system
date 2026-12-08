@@ -7,6 +7,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   };
   const entryQueries: string[] = [];
   let createRequests = 0;
+  const deleteRequests: string[] = [];
   const updateRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
   const periodUpdateRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
   const periodReorderRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
@@ -104,6 +105,11 @@ test("timetable conflict preview checks the teacher across all sections despite 
     if (path === "/school/timetable/entries/900" && method === "PATCH") {
       updateRequests.push({ url: request.url(), body: request.postDataJSON() as Record<string, unknown> });
       await route.fulfill({ json: { entry: {} } });
+      return;
+    }
+    if (path === "/school/timetable/entries/900" && method === "DELETE") {
+      deleteRequests.push(request.url());
+      await route.fulfill({ status: 204, body: "" });
       return;
     }
     if (path === "/school/timetable/periods/1" && method === "PATCH") {
@@ -271,4 +277,19 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(page.locator(".timetable-section-empty").getByRole("button", { name: "Add first class" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add class to Tuesday, Period 1" })).toBeVisible();
   expect(entryQueries).toHaveLength(queryCountBeforeMobileNavigation);
+
+  await page.locator(".timetable-filters").getByRole("button", { name: "Class / section" }).click();
+  await page.getByRole("option", { name: "Class 6 · Section A" }).click();
+  const removeClass = page.getByRole("button", { name: "Remove Mathematics from Monday" });
+  await removeClass.click();
+  const removeDialog = page.getByRole("dialog", { name: "Remove timetable class?" });
+  await expect(removeDialog).toContainText("Remove Mathematics from Class 6 · Section A on Monday?");
+  await expect(removeDialog.getByRole("button").first()).toHaveText("Cancel");
+  await expect(removeDialog.getByRole("button").last()).toHaveText("Remove class");
+  await removeDialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(removeDialog).toHaveCount(0);
+  await removeClass.click();
+  await removeDialog.getByRole("button", { name: "Remove class" }).click();
+  await expect.poll(() => deleteRequests.length).toBe(1);
+  await expect(removeDialog).toHaveCount(0);
 });
