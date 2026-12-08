@@ -8,6 +8,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   const entryQueries: string[] = [];
   let createRequests = 0;
   const updateRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
+  const periodUpdateRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
 
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -93,6 +94,11 @@ test("timetable conflict preview checks the teacher across all sections despite 
       await route.fulfill({ json: { entry: {} } });
       return;
     }
+    if (path === "/school/timetable/periods/1" && method === "PATCH") {
+      periodUpdateRequests.push({ url: request.url(), body: request.postDataJSON() as Record<string, unknown> });
+      await route.fulfill({ json: { period: {} } });
+      return;
+    }
     await route.fulfill({ status: 404, json: { message: `No timetable conflict fixture for ${method} ${path}.` } });
   });
 
@@ -156,6 +162,20 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(page.getByRole("option", { name: "Physics · teacher.two" })).toBeVisible();
   await expect(page.getByRole("option", { name: "Chemistry · teacher.three" })).toHaveCount(0);
   await slotForm.getByRole("button", { name: "Cancel" }).click();
+
+  await page.getByRole("button", { name: "Edit Period 1" }).click();
+  const periodDialog = page.getByRole("dialog", { name: "Edit timetable period" });
+  await expect(periodDialog.locator(".timetable-period-impact")).toContainText("1 class use this period");
+  await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Monday");
+  await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Class 6 · Section A");
+  await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Mathematics · teacher.one");
+  await periodDialog.getByLabel("Starts at").fill("09:05");
+  await periodDialog.getByRole("button", { name: "Save period" }).click();
+  await expect.poll(() => periodUpdateRequests.length).toBe(1);
+  expect(periodUpdateRequests[0].url).toContain("/school/timetable/periods/1");
+  expect(periodUpdateRequests[0].body).toMatchObject({
+    academic_year_id: 7, period_number: 1, name: "Period 1", starts_at: "09:05", ends_at: "09:40", is_break: false,
+  });
 
   const editAction = page.getByRole("button", { name: "Edit Mathematics for Monday" });
   const removeAction = page.getByRole("button", { name: "Remove Mathematics from Monday" });
