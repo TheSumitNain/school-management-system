@@ -247,7 +247,7 @@ Only after all callers are migrated, rollback window passes and history checks a
 The four product/architecture decisions are closed in Section 15 after comparison with official Untis, PowerSchool SIS and WebUntis documentation:
 
 1. Unknown legacy weekdays use explicit `needs_review` state and require authorized administrator confirmation before first new-version publication.
-2. School-local dates/times use a persisted school-level IANA timezone; existing Indian schools are explicitly backfilled to `Asia/Kolkata`.
+2. School-local dates/times use a persisted school-level IANA timezone. Backfill `Asia/Kolkata` only for tenants confirmed as India-based by authoritative school records; unresolved tenants block the NOT NULL cutover until explicitly resolved.
 3. Published schedule content is immutable. Effective-date assignment and replacement history live in an append-only publication ledger, not mutable effective-date fields on the version.
 4. One-off closures and exceptional/special schedules are a separate later date-override feature, excluded from the initial weekly versioning rollout.
 
@@ -278,14 +278,14 @@ A follow-up source inspection checked the existing school, academic-year and tim
 ### Recommended product/technical defaults for approval
 
 1. **Legacy weekdays:** introduce an explicit `needs_review` migration state. Do not infer working/non-working from whether entries happen to exist. Keep the legacy timetable's current read/write behavior during compatibility rollout; before a school publishes its first newly configured version, require an administrator to confirm all seven weekday states. Once confirmed, working-day eligibility is enforced server-side. This avoids silently treating an empty weekday as a holiday or silently making every weekday a working day.
-2. **Timezone:** add a school-level IANA timezone setting, default existing Indian schools to `Asia/Kolkata` during the additive migration, and allow authorized school settings management to change it. Validate against the runtime's supported IANA timezone database. All timetable effective dates remain DATE values interpreted in this school timezone; never derive the date from UTC midnight. The default should be explicit and persisted, not an implicit server setting.
+2. **Timezone:** add a school-level IANA timezone setting, backfill `Asia/Kolkata` only for schools confirmed as India-based by authoritative records during the additive migration; unresolved tenants block the NOT NULL cutover, and allow authorized school settings management to change it. Validate against the runtime's supported IANA timezone database. All timetable effective dates remain DATE values interpreted in this school timezone; never derive the date from UTC midnight. The default should be explicit and persisted, not an implicit server setting.
 3. **Published replacement:** keep the published timetable definition immutable. Represent effective-date assignment/supersession as a separate append-only publication record: a new publication names the replacement version, the superseded publication and the first effective school-local date. The resolver selects the latest valid publication in that explicit supersession chain for the requested date. This preserves original publication/audit evidence without editing the contents or silently rewriting historical allocations. A replacement must not retroactively alter dates before its effective-from date.
 4. **One-off days:** keep one-off closures/special schedules out of the weekly version model. In a later, separately scoped phase, add explicit date overrides (closed day, exceptional working day or special-day schedule) with school/section scope, reason, audit trail and precedence rules. Do not infer exceptions from holidays or silently mutate the weekly pattern. The initial versioning rollout should not ship a partial exception feature.
 
 ### Consequence for the logical schema
 
 If these defaults are approved, refine the draft schema before implementation:
-- Add `schools.timezone` as an IANA timezone identifier with an explicit `Asia/Kolkata` backfill for existing Indian tenants.
+- Add `schools.timezone` as an IANA timezone identifier. Inventory tenant timezone evidence first; backfill `Asia/Kolkata` only for confirmed India-based tenants and explicitly resolve all others before enforcing NOT NULL.
 - Give each legacy version/day a migration review state; only fully reviewed versions can be published as newly configured versions.
 - Separate immutable version content from append-only publication/effective-date assignment records. Effective-date replacement is an audited publication operation, not an in-place edit to a published version.
 - Keep date overrides out of the first migration and track them as a later product phase.
@@ -317,7 +317,7 @@ These references establish useful product patterns, not a claim that our schema 
 - `timetable_versions`: immutable-after-publication schedule definition, academic year, school/section scope, name, revision metadata and draft/published lifecycle. Remove `effective_from`/`effective_to` as authoritative version fields; effective assignment belongs to publication records.
 - `timetable_publications`: append-only ledger with publication ID, school/year/scope, section where applicable, timetable version ID, inclusive `effective_from` school-local DATE, optional `supersedes_publication_id`, published actor/time, reason and integrity metadata. Scope and tenant ownership are enforced. A publication's effective interval is resolved from the ordered supersession lineage; old publication rows are never updated to close their range.
 - `timetable_version_weekdays`: distinguish `needs_review`, `working` and `non_working` states for migrated legacy data. A fully configured new version must have an explicit state for all seven days. Working days map to a timing set; non-working days do not.
-- `schools.timezone`: persisted IANA timezone, explicit `Asia/Kolkata` backfill for existing Indian tenants.
+- `schools.timezone`: persisted IANA timezone; `Asia/Kolkata` backfill applies only to tenants confirmed as India-based by authoritative records.
 - One-off date overrides remain out of the first migration.
 
 ### Resolver and publication invariants
