@@ -425,6 +425,30 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	}
 	if _,err=tx.Exec(ctx,`DROP TRIGGER trg_test_fail_timetable_replacement_audit ON audit_events`);err!=nil{t.Fatalf("drop timetable replacement audit failure trigger: %v",err)}
 	if _,err=tx.Exec(ctx,`DROP FUNCTION public.test_fail_timetable_replacement_audit()`);err!=nil{t.Fatalf("drop timetable replacement audit failure function: %v",err)}
+	// Capture the underlying PostgreSQL trigger/constraint error before the
+	// repository intentionally maps it to a public domain error. Each probe is
+	// isolated in a savepoint and rolled back, so the fixture remains unchanged.
+	updateProbe,probeErr:=tx.Begin(ctx)
+	if probeErr!=nil{t.Fatalf("begin raw replacement update probe: %v",probeErr)}
+	_,probeErr=updateProbe.Exec(ctx,`UPDATE timetable_entries
+		SET teacher_principal_id=$1,teacher_subject_assignment_id=$2,updated_by_principal_id=$3,updated_at=NOW()
+		WHERE id=$4 AND school_id=$5 AND academic_year_id=$6 AND teacher_subject_assignment_id=$7`,
+		peerID,replacementAssignmentID,actorID,entryIDs[0],schoolID,yearID,assignmentID)
+	if probeErr!=nil{
+		_ = updateProbe.Rollback(ctx)
+		t.Fatalf("raw replacement UPDATE failed before domain error mapping: %v",probeErr)
+	}
+	if rollbackErr:=updateProbe.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback raw replacement update probe: %v",rollbackErr)}
+	deleteProbe,probeErr:=tx.Begin(ctx)
+	if probeErr!=nil{t.Fatalf("begin raw timetable removal probe: %v",probeErr)}
+	_,probeErr=deleteProbe.Exec(ctx,`DELETE FROM timetable_entries
+		WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND teacher_subject_assignment_id=$4`,
+		entryIDs[1],schoolID,yearID,assignmentID)
+	if probeErr!=nil{
+		_ = deleteProbe.Rollback(ctx)
+		t.Fatalf("raw timetable DELETE failed before domain error mapping: %v",probeErr)
+	}
+	if rollbackErr:=deleteProbe.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback raw timetable removal probe: %v",rollbackErr)}
 	resolved,err:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions)
 	if err!=nil{t.Fatalf("end assignment with explicit timetable resolutions: %v",err)}
 	if resolved==nil||resolved.ReplacedEntries!=1||resolved.RemovedEntries!=1{
