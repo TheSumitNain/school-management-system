@@ -288,6 +288,14 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - **Validation passed (2026-12-08):** `npm run typecheck` (including design-token check), `npm run build`, and `npx playwright test e2e/timetable-conflict-preview.spec.ts --workers=1` (1/1).
 
 
+### Timetable keyboard focus visibility — implementation added (validation pending, 2026-12-08)
+
+- Added a consistent 2px semantic focus-ring outline to custom timetable actions: primary/secondary/refresh actions, state retry buttons, entry edit/remove actions, period move/edit actions and empty-slot launch buttons.
+- Kept focus treatment on `:focus-visible` so pointer users do not get a persistent outline.
+- Extended the focused Playwright test to assert the primary Add period action receives the visible focus ring.
+- Styling uses the shared semantic focus-ring token and does not introduce hard-coded theme colours.
+- **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright test.
+
 ### Timetable table and state accessibility — validated (2026-12-08)
 
 - Added an accessible, visually hidden table caption that identifies the academic year and selected section when one is active.
