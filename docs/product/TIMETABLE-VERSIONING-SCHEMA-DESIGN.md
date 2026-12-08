@@ -363,3 +363,21 @@ The publication ledger and resolver are design-only. Do not implement publicatio
 - Tenant, academic-year and section scope cannot leak across lock keys or resolver results.
 
 **Gate:** these tests and the shared lock/resolution contract must be reviewed before publication DDL or API implementation. The current legacy V60–V94 period-ID locks are not a substitute for this date-resolved protocol.
+
+
+## 14. Composite-FK feasibility — legacy entry/substitution identity (2026-12-08)
+
+Read-only inspection of `000026_create_timetable_foundation.up.sql` and `000060_create_staff_substitutions.up.sql` confirms:
+
+- `timetable_entries` already has `UNIQUE (id, school_id)` and a period-scope FK `(period_id, school_id, academic_year_id)` to `timetable_periods`.
+- V60 adds `UNIQUE (id, school_id, period_id)` on `timetable_entries` specifically to support substitution identity/period integrity.
+- `staff_substitutions` currently has two separate FKs: `(timetable_entry_id, school_id)` → `timetable_entries(id, school_id)`, and `(period_id, school_id, academic_year_id)` → `timetable_periods(id, school_id, academic_year_id)`. Those independent FKs do not, by themselves, prove that the referenced period is the period of the referenced entry.
+- The V60 INSERT trigger supplies the additional runtime guarantee: it locks the entry, copies its academic year, and rejects a supplied period that differs from the entry's period. The substitution-history trigger then makes entry ID, period ID and academic year immutable after creation. Existing snapshot columns are also immutable.
+
+### Safe schema-evolution direction (not DDL approval)
+
+A declarative composite relationship is feasible without replacing legacy entry or period IDs: after validating all existing substitution rows, add a unique key on `timetable_entries(id, school_id, academic_year_id, period_id)` and a composite FK from `staff_substitutions(timetable_entry_id, school_id, academic_year_id, period_id)` to that key. Keep the existing restrictive FKs during expand/validation; only remove redundant constraints in a separately reviewed contract migration, if ever needed. This would make the entry/period/year association enforceable by PostgreSQL in addition to the immutable trigger contract.
+
+This finding does **not** yet prove the full versioned schema's composite-FK plan. The proposed `timetable_version_id` ownership path still needs exact unique keys and composite FKs for version, timing set, period and entry, plus a staged backfill that preserves all current IDs. Historical substitutions must retain their original entry/period references and snapshots; they must not be repointed to newly cloned version rows.
+
+**Decision:** mark the narrow legacy substitution entry/period relationship as structurally supportable with an additive composite key/FK, subject to a data-integrity preflight. Keep the broader schema compatibility gate open. No migration or runtime code was changed in this audit.
