@@ -235,7 +235,7 @@ func TestAuthMeWithValidToken(t *testing.T) {
 		},
 	}
 
-	router, err := setupTestRouter(fakeDatabase{}, nil, validator, fakePrincipalLoader{principal: &models.AuthPrincipal{ID: 10, Type: "staff", Status: "active", TokenVersion: 1, SchoolID: 2, Username: "tester"}}, fakePermissionLoader{permissions: []string{"users.read", "attendance.read"}})
+	router, err := setupTestRouter(fakeDatabase{}, nil, validator, fakePrincipalLoader{principal: &models.AuthPrincipal{ID: 10, Type: "staff", Status: "active", TokenVersion: 1, SchoolID: 2, SchoolTimezone: stringPointer("Asia/Kolkata"), Username: "tester"}}, fakePermissionLoader{permissions: []string{"users.read", "attendance.read"}})
 	if err != nil {
 		t.Fatalf("failed to setup router: %v", err)
 	}
@@ -251,11 +251,13 @@ func TestAuthMeWithValidToken(t *testing.T) {
 			http.StatusOK, rec.Code, rec.Body.String())
 	}
 
-	expectedBody := `{"must_change_password":false,"permissions":["attendance.read","users.read"],"principal_id":10,"principal_type":"staff","school_id":2,"status":"success","username":"tester"}`
+	expectedBody := `{"must_change_password":false,"permissions":["attendance.read","users.read"],"principal_id":10,"principal_type":"staff","school_id":2,"school_timezone":"Asia/Kolkata","school_timezone_configured":true,"status":"success","username":"tester"}`
 	if rec.Body.String() != expectedBody {
 		t.Fatalf("expected body %s, got %s", expectedBody, rec.Body.String())
 	}
 }
+
+func stringPointer(value string) *string { return &value }
 
 func TestAuthMeWithoutToken(t *testing.T) {
 	gin.SetMode(gin.TestMode)
