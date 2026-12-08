@@ -92,3 +92,64 @@ GitHub code search returns results from the repository default branch, not neces
 6. Preserve authorization, lock ordering, transaction boundaries, and existing eligibility rules.
 7. Do not enable tenant-local date behavior until Go, SQL, frontend, scheduled jobs, and multi-timezone boundary tests are migrated.
 8. The 240-file Go / 188-file migration tree count is a scope measurement, not proof every file has been exhaustively audited. Full branch-specific Go/SQL/frontend/job inventory remains open.
+
+
+---
+
+## Active SQL timezone consumers — branch-ref verification
+
+The following `.up.sql` files were fetched from the exact `feature/academic-assignment-lifecycle` ref. These findings describe the active definitions introduced/replaced by those migrations; migration history must still be considered when determining which function body is current.
+
+### Student attendance, DOB, and physical measurements — V49
+
+`backend/migrations/000049_use_ist_school_calendar_for_attendance.up.sql`:
+
+- Replaces `validate_v20_attendance_record()`; the future-attendance boundary is `CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata'`.
+- Replaces the `student_basic_details_birth_date` CHECK with a global IST date comparison.
+- Adds `student_physical_details_measured_on_not_future`, also using global IST.
+- Attendance identity immutability, enrollment-period bounds, and academic-year bounds are separate invariants and must remain intact.
+- DOB and physical detail rows carry `school_id`, but a CHECK constraint cannot safely perform a cross-table lookup of `schools.timezone`. For tenant-local validation, use a row-aware trigger (or trusted application validation plus an appropriately designed DB guard), preserving DOB nullability and physical-history append-only rules.
+
+### Staff attendance — V58
+
+`backend/migrations/000058_create_staff_attendance.up.sql` defines `validate_staff_attendance_date()` with `v_school_today := (NOW() AT TIME ZONE 'Asia/Kolkata')::date`.
+
+- This is a direct staff-attendance future-date trigger and remains a global IST consumer in the inspected definition.
+- The trigger has the affected row's `NEW.school_id`; a tenant-aware replacement can resolve that school's timezone without relying on session timezone.
+- Preserve the one-record-per-staff-per-school-date uniqueness and the existing school-scoped foreign keys.
+
+### Substitution lifecycle — V60, V63, V67, V70, V92, V93
+
+The migration history contains several replacement definitions. Relevant current behavior from the inspected files:
+
+- V60 creates the core substitution validator and lifecycle guards. Its validator itself checks academic-year membership, timetable weekday/period, active employment/login, matching assignment, and approved leave reference. Its assignment-revoke, staff-inactivation, and canonical-principal-disable guards include current/future cover checks.
+- V63 replaces the recurring-timetable history guard and introduces a global IST `v_today_ist` for current/future substitution checks. It retains historical substitutions while blocking conflicting edits for current/future active coverage.
+- V67 replaces the login-disable guard to use explicit global IST instead of V60's session-dependent `CURRENT_DATE`.
+- V70 replaces the canonical principal-disable and staff-inactivation lifecycle guards; both use global IST current-date comparisons and cover both original and substitute teachers.
+- V92 replaces `validate_v60_staff_substitution()` to change row-lock modes from `FOR UPDATE` to `FOR SHARE` for staff/user rows. This is a concurrency/deadlock correction; preserve its lock compatibility and ordering when changing date semantics.
+- V93 adds `guard_v93_teacher_assignment_future_substitutions()`, with a global IST `v_today`. It protects future active cover when an assignment is ended/revoked, including the alternate-effective-assignment exception. Preserve that exception and assignment-row serialization.
+
+**Important:** V60's login guard is superseded by V67; V70 replaces the canonical-principal and staff-profile lifecycle definitions; V63 replaces the timetable-history guard; V92 replaces the substitution validator. Do not edit an old migration definition and assume it is the live function body. Add a forward migration that replaces the latest function definitions.
+
+### Leave approval versus substitution — V71, V72, V94
+
+- V71 introduces leave-approval and substitution-overlap guards. Its leave-approval check uses global IST for deciding which active cover dates are current/future.
+- V72 replaces the leave-approval function to acquire per-school/per-teacher/per-weekday/per-period advisory locks in deterministic order before checking overlap. Its date boundary remains global IST.
+- V94 is the latest replacement of that leave-approval function. It narrows lock acquisition to timetable periods belonging to academic years overlapping the leave interval, preserving the existing advisory-lock key format and deterministic order. The active-cover overlap predicate still uses global IST.
+- V71's substitution-side approved-leave overlap check is date-range based and has no current-date timezone expression; preserve it and its trigger semantics.
+- The V94 replacement must be the base for any future tenant-timezone change. Preserve V72/V94 lock ordering, key format, academic-year scoping, and the V92/V60 substitution-side lock protocol.
+
+### Concurrency-only migrations
+
+- V61 adds a substitution slot-lock trigger and does not introduce a calendar-timezone expression.
+- V63's timetable guard includes date semantics as described above; its advisory lock format and history checks are concurrency/integrity invariants.
+- V70's active-principal lock ordering and V92's compatible row-lock modes are unrelated to timezone but must not be disturbed by the migration.
+
+### SQL rollout requirements from this pass
+
+1. Add a trusted helper/function contract that resolves the IANA timezone by the affected row's `school_id`; do not use PostgreSQL session timezone or a process-wide default.
+2. Replace the latest active definitions, not historical migration files: student attendance V49; staff attendance V58; substitution timetable guard V63; login guard V67; principal/profile lifecycle V70; assignment dependency V93; leave approval V94. Also inspect the still-active V60 assignment lifecycle guard before implementation.
+3. For DOB and physical measurements, replace global-timezone CHECK constraints with a row-aware validation design; do not put cross-table timezone lookup into a CHECK constraint.
+4. Keep DATE comparisons as DATE comparisons. Do not convert attendance, cover, leave, DOB, or measurement dates to timestamps.
+5. Preserve all existing error SQLSTATE/constraint names, trigger timing, lock keys, lock ordering, row-lock modes, and transaction behavior.
+6. This is an inventory only. No production code or migration was changed.
