@@ -61,7 +61,9 @@ func (h *SchoolOnboardingHandler) Create(c *gin.Context) {
 	})
 	if err != nil {
 		switch {
-		case errors.Is(err, services.ErrInvalidSchoolOnboarding), errors.Is(err, services.ErrInvalidSchoolTimezone):
+		case errors.Is(err, services.ErrInvalidSchoolTimezone):
+			c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Enter a timezone recognized by both the application and database", "field_errors": gin.H{"timezone": "Enter a valid IANA timezone identifier, such as Asia/Kolkata."}})
+		case errors.Is(err, services.ErrInvalidSchoolOnboarding):
 			c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "School name, code, timezone or School Admin username is invalid"})
 		case errors.Is(err, services.ErrInvalidPassword):
 			c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "School Admin initial password must meet the password policy", "field_errors": gin.H{"school_admin_initial_password": "Enter a password that meets the password policy."}})
