@@ -17,6 +17,8 @@ function datePartsInTimezone(timeZone: string, instant: Date): CalendarDateParts
 
   const parts = new Intl.DateTimeFormat("en", {
     timeZone,
+    calendar: "gregory",
+    numberingSystem: "latn",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -107,7 +109,9 @@ export function formatSchoolDateOnly(value: string, locale = "en-IN") {
     return value;
   }
 
-  const calendarDate = new Date(Date.UTC(year, month - 1, day));
+  const calendarDate = new Date(0);
+  calendarDate.setUTCFullYear(year, month - 1, day);
+  calendarDate.setUTCHours(0, 0, 0, 0);
   return new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeZone: "UTC",
