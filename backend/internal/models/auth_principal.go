@@ -15,6 +15,7 @@ type AuthPrincipal struct {
 
 	// Staff-only context. Zero/empty for platform administrators and parents.
 	SchoolID int64  `json:"school_id,omitempty"`
+	SchoolTimezone *string `json:"-"`
 	Username string `json:"username,omitempty"`
 
 	// False for a parent until the mobile number is verified.
