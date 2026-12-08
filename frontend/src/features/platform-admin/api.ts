@@ -87,6 +87,7 @@ export function getPlatformSchools(signal?: AbortSignal) {
 export type UpdatePlatformSchoolTimezoneInput = {
   timezone: string;
   reason: string;
+  expected_previous_timezone: string | null;
   confirmed: boolean;
 };
 export type UpdatePlatformSchoolTimezoneResponse = {
