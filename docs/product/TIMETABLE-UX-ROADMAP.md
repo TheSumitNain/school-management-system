@@ -310,3 +310,12 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The timetable loading spinner and interactive action transitions respect the operating-system `prefers-reduced-motion` setting.
 - The focused Playwright spec emulates reduced motion and verifies the spinner animation is disabled and the action transition resolves to zero duration.
 - **Validation passed (2026-12-08):** frontend `npm run typecheck` (including design-token check), production `npm run build`, and `npx playwright test e2e/timetable-conflict-preview.spec.ts --workers=1` (1/1).
+
+
+### Timetable no-op edit protection — implementation added (validation pending, 2026-12-08)
+
+- Editing a period or recurring class and submitting an unchanged normalized draft now shows the informational **No changes to save.** notification and skips the PATCH request.
+- Period comparison covers period number, trimmed name, start/end times and break state. Entry comparison covers section, subject, teacher, assignment, period, weekday and normalized optional room.
+- Playwright coverage verifies unchanged period and class submissions issue no update request, while a subsequent real edit still submits normally.
+- Follows UX Standards: save only actual changes; no-op outcomes use information feedback rather than success.
+- Validation pending: frontend typecheck/design-token check, production build and focused timetable Playwright spec.
