@@ -102,3 +102,29 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Avoid changing academic-assignment lifecycle behavior without a dedicated compatibility test.
 - Ship a usable slice at each phase; do not expose controls before their backend rules exist.
 - The current weekly timetable is the compatibility baseline until the new version resolver and migration are complete.
+
+
+## Existing timetable consumer audit — 2026-12-08
+
+**Audit status:** Initial schema, repository, service, handler, route, substitution and academic-assignment lifecycle review completed. No schema change is approved by this audit.
+
+### Confirmed dependencies and safeguards
+
+- `timetable_entries` is the stable recurring weekly allocation record. Each row is school/year/section/subject/teacher/teacher-subject-assignment/period scoped with composite foreign keys.
+- Database unique indexes enforce one class per section slot and one section per teacher slot. The entry trigger requires an active teacher-subject assignment, active section/subject/teacher, open academic year and a non-break period.
+- Teacher-subject assignment history is protected from deletion/identity mutation. The assignment-end workflow previews and locks all linked timetable entries, requires an explicit remove-or-replace resolution for every live dependency, and performs those resolutions atomically with the end date. When linked entries exist, the current workflow restricts the end date to the current IST date.
+- Dated staff substitutions reference the recurring timetable entry and period with `ON DELETE RESTRICT`; therefore an entry with any substitution history cannot be deleted. Substitution records retain snapshots of class, section, subject, staff names, period timing and room.
+- Current/future active substitutions block changes to their recurring timetable entry. Past/completed substitution history remains retained and does not block a future recurring-entry update. The substitution validation and timetable writes share advisory-lock coordination to prevent slot races.
+- Periods are academic-year-wide today. Their time ranges cannot overlap within the year. Entries reference periods, and substitutions also reference periods; period deletion is therefore restricted while referenced. Editing a period changes the recurring timetable's displayed time because entries join the live period row, while existing substitution snapshots preserve their historical timing.
+- Existing backend routes already support `PATCH /school/timetable/entries/:entryID` and `PATCH /school/timetable/periods/:periodID`. Repository save methods support update-by-ID and audit create/update actions.
+- The current timetable page only calls the create-entry client path and exposes Remove; it does not expose Edit. The workload report endpoint exists and is permission-scoped, but is not yet surfaced in the page.
+
+### Implementation implications
+
+1. A safe **Edit class** action can use the existing entry PATCH contract; no new table or migration is needed for that slice. The UI must seed the existing values, exclude the edited row from client-side section/teacher conflict checks, preserve the linked assignment identity unless the user deliberately selects another valid active assignment, and display server-side substitution/history errors clearly.
+2. Do not offer Delete for entries with substitution history. The current list response does not expose that history, so either keep deletion as a server-validated action with a clear recoverable error or add a narrowly scoped dependency/read signal before promising conditional delete UX.
+3. Editing a period is higher impact than editing one class: it changes the displayed time for every recurring entry using it. Before exposing period editing, add an impact preview listing affected entries and ensure current/future substitution rules and historical snapshots are respected.
+4. Do not build seasonal timing sets, school-wide defaults or section overrides on the current academic-year-wide period model. Those require the versioned schedule model in the specification and a separate migration/consumer compatibility plan.
+5. Before a versioning migration, extend this audit to every frontend/backend query and consumer of `timetable_periods` and `timetable_entries`, including any reporting/export or future attendance consumers, and test migration rollback with existing substitution history.
+
+**Next implementation slice:** expose Edit class using the existing PATCH path and add focused tests for normal edits, teacher/section conflict on edit, stale assignment rejection, and current/future substitution protection.
