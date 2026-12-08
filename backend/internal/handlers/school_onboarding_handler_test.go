@@ -50,7 +50,7 @@ func TestSchoolOnboardingCreateSuccess(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/platform/schools", strings.NewReader(`{
 		"name":"Example School","code":"example-12",
 		"school_admin_username":"School.Admin",
-		"school_admin_initial_password":"LongStrong!Pass123"
+		"school_admin_initial_password":"LongStrong!Pass123","timezone":"Asia/Kolkata"
 	}`))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -63,7 +63,7 @@ func TestSchoolOnboardingCreateSuccess(t *testing.T) {
 		t.Fatalf("service did not receive authenticated actor: %+v", service)
 	}
 	if service.input.Name != "Example School" || service.input.Code != "example-12" ||
-		service.input.AdminUsername != "School.Admin" {
+		service.input.AdminUsername != "School.Admin" || service.input.Timezone != "Asia/Kolkata" {
 		t.Fatalf("unexpected onboarding input: %+v", service.input)
 	}
 	if strings.Contains(rec.Body.String(), "LongStrong") || strings.Contains(rec.Body.String(), "school_admin_initial_password") {
@@ -108,7 +108,7 @@ func TestSchoolOnboardingCreateMapsValidationAndConflictErrors(t *testing.T) {
 				c.Set(middleware.ContextPrincipalIDKey, int64(7))
 				c.Next()
 			}, NewSchoolOnboardingHandler(service).Create)
-			req := httptest.NewRequest(http.MethodPost, "/platform/schools", strings.NewReader(`{"name":"X","code":"XX","school_admin_username":"abc","school_admin_initial_password":"LongStrong!Pass123"}`))
+			req := httptest.NewRequest(http.MethodPost, "/platform/schools", strings.NewReader(`{"name":"X","code":"XX","school_admin_username":"abc","school_admin_initial_password":"LongStrong!Pass123","timezone":"Asia/Kolkata"}`))
 			req.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, req)
