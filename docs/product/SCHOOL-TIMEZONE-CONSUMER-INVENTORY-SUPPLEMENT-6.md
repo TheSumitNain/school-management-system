@@ -196,3 +196,15 @@ The safe tenant-aware function contract is:
 ### Handler error mapping boundary
 
 The Staff Attendance handler now maps repository timezone configuration/stale-snapshot/missing-school domain errors to explicit HTTP responses. The PostgreSQL configuration SQLSTATE still needs to be introduced and mapped when the trigger migration is implemented; it is intentionally not guessed or overloaded onto SQLSTATE `23514`.
+
+
+## Existing-school reconciliation visibility — implemented
+
+The Platform Admin school directory now reports two distinct facts for every school in its existing single directory query:
+
+- `timezone_configured`: a non-null, non-empty timezone value exists.
+- `timezone_valid`: the exact stored identifier is present in PostgreSQL's `pg_timezone_names` catalog.
+
+The timezone management table displays **Unresolved**, **Validated**, or **Invalid identifier** instead of treating every non-empty value as trustworthy. This detects legacy/manual database values that may satisfy the nonblank schema constraint but are not recognized by PostgreSQL. The API type and repository integration test cover the new field. The list remains permission-gated by `platform.schools.read`; timezone mutation remains separately gated by `platform.schools.update`.
+
+This is a visibility/review aid, not automatic reconciliation. No timezone is inferred or bulk-assigned, and no tenant-local lifecycle enforcement is enabled. Go-side validation is still required when an operator submits a replacement value; the directory's validity flag is specifically the PostgreSQL catalog check used by the database trigger/runtime.
