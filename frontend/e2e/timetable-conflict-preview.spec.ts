@@ -254,6 +254,39 @@ test("timetable conflict preview checks the teacher across all sections despite 
     academic_year_id: 7, period_number: 1, name: "Period 1", starts_at: "09:05", ends_at: "09:40", is_break: false,
   });
 
+  await periodDialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Add period" }).click();
+  const addPeriodDialog = page.getByRole("dialog", { name: "Add timetable period" });
+  const periodNumber = addPeriodDialog.getByLabel("Period number");
+  const periodName = addPeriodDialog.getByLabel("Period name");
+  const periodStart = addPeriodDialog.getByLabel("Starts at");
+  const periodEnd = addPeriodDialog.getByLabel("Ends at");
+  await expect(addPeriodDialog.locator("label").filter({ hasText: "Period number *" })).toBeVisible();
+  await expect(addPeriodDialog.locator("label").filter({ hasText: "Period name *" })).toBeVisible();
+  await expect(addPeriodDialog.locator("label").filter({ hasText: "Starts at *" })).toBeVisible();
+  await expect(addPeriodDialog.locator("label").filter({ hasText: "Ends at *" })).toBeVisible();
+  await addPeriodDialog.getByRole("button", { name: "Save period" }).click();
+  await expect(periodName).toBeFocused();
+  await expect(periodName).toHaveAttribute("aria-invalid", "true");
+  await expect(periodName).toHaveAttribute("aria-describedby", "timetable-period-name-error");
+  await expect(addPeriodDialog.getByText("Enter a period name.")).toBeVisible();
+  await periodName.fill("Period 3");
+  await expect(periodName).not.toHaveAttribute("aria-invalid", "true");
+  await addPeriodDialog.getByRole("button", { name: "Save period" }).click();
+  await expect(periodStart).toBeFocused();
+  await expect(periodStart).toHaveAttribute("aria-invalid", "true");
+  await expect(periodStart).toHaveAttribute("aria-describedby", "timetable-period-start-error");
+  await periodStart.fill("10:20");
+  await expect(periodStart).not.toHaveAttribute("aria-invalid", "true");
+  await addPeriodDialog.getByRole("button", { name: "Save period" }).click();
+  await expect(periodEnd).toBeFocused();
+  await expect(periodEnd).toHaveAttribute("aria-invalid", "true");
+  await expect(periodEnd).toHaveAttribute("aria-describedby", "timetable-period-end-error");
+  await expect(addPeriodDialog.getByText("Choose an end time.")).toBeVisible();
+  await periodEnd.fill("11:00");
+  await expect(periodEnd).not.toHaveAttribute("aria-invalid", "true");
+  await addPeriodDialog.getByRole("button", { name: "Cancel" }).click();
+
   const editAction = page.getByRole("button", { name: "Edit Mathematics for Monday" });
   const removeAction = page.getByRole("button", { name: "Remove Mathematics from Monday" });
   const editBounds = await editAction.boundingBox();
