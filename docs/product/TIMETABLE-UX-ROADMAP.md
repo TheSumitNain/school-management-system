@@ -416,3 +416,32 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The latest user-run focused Playwright suite passed **4/4**.
 - No schema or API changes are required to close Phase 0.
 - **Next:** Phase 1 guided school-day setup. Begin with a read-only audit of the existing period API/repository constraints and timetable consumers; do not introduce a migration or change the academic-year-wide period contract without a separate compatibility proposal and approval.
+
+
+## Phase 1 — Existing school-day model compatibility audit (2026-12-08)
+
+**Audit status:** Read-only source review completed for the current period/entry schema, repository/service/handler contracts, frontend API, timetable workspace, teacher workload panel and dated substitution references. No migration or API change is approved by this audit.
+
+### Current contract
+
+- `timetable_periods` is scoped only by school and academic year. Its period number is unique for that entire year; each row has one name, start/end time and break flag. There is no timing-set ID, weekday scope, working-day configuration or effective date.
+- A timetable entry references one `period_id` and one `day_of_week`. Teacher/section uniqueness is enforced for that weekday + period ID, not by comparing arbitrary clock-time ranges across different period definitions.
+- A database trigger prevents time overlap between any two periods in the same school and academic year. Therefore two different weekday schedules cannot safely reuse period numbers with different clock times in the current catalogue.
+- The current period list API and write DTO expose only academic year, period number, name, start/end and break status. There is no existing endpoint or persisted setting for working days or per-weekday timing sets.
+- The timetable workspace and `StaffWorkloadPanel` both consume the same academic-year-wide period list. The workload grid renders that one period catalogue against every weekday; introducing day-specific period sets without updating this consumer would display misleading schedules.
+- Dated staff substitutions retain both the recurring timetable-entry reference and period reference; substitution reporting joins the period record. Period/timing changes therefore have downstream historical and active-substitution implications already covered by the existing period guards.
+
+### Consequences for Phase 1
+
+1. A simple guided wizard that only creates the existing year-wide period list can support one shared timing pattern, but it cannot persist which weekdays are working days or represent a Saturday half-day independently.
+2. Creating separate period rows for each weekday is not a safe workaround: the current schema does not bind a period to a weekday, and the global period overlap constraint plus consumers assume one year-wide catalogue.
+3. Working-day eligibility must eventually be enforced server-side for timetable allocations; hiding days in the UI alone would not protect API writes or concurrent changes.
+4. Supporting the specification's same-pattern and different-weekday-pattern options requires a deliberate model for version-scoped working days and timing sets, plus coordinated updates to timetable reads/writes, conflict validation, staff workload, dated substitutions and historical snapshots.
+5. The already-locked school-default/section-override and date-effective version architecture remains the target. Do not add a temporary weekday-only schema that would need to be replaced by that model.
+
+### Recommended next implementation boundary
+
+- First produce a migration/API compatibility proposal for a version-scoped schedule model that includes working days, timing sets, weekday-to-timing-set mapping and allocations.
+- Include a data-preserving migration plan for existing year-wide periods/entries, substitution history and teacher workload reads; specify how current timetable consumers resolve the legacy schedule during rollout.
+- Add repository integration coverage for working-day enforcement, cross-day timing differences, teacher/section time overlap and substitution history before exposing the setup wizard.
+- Keep the existing timetable behavior unchanged until that proposal is reviewed and explicitly approved. No database migration or endpoint was added in this audit.
