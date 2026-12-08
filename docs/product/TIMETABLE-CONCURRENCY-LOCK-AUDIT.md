@@ -281,3 +281,33 @@ Added `TestSubstitutionCreationSerializesBehindTimetablePeriodReorderPostgresInt
 Final assertions require the adjacent period numbers to be swapped, exactly one reorder audit event to exist, and exactly one active substitution to exist. This establishes the reorder-first ordering for this adjacent-period case; it does not prove every period-set mutation or every leave/substitution ordering.
 
 **Validation status: authored; PostgreSQL execution pending.**
+
+
+## 21. Shared replacement-assignment dependency across concurrent assignment ends
+
+A previously proposed overlapping assignment-end scenario is feasible and should be tested explicitly. V87's overlap guard is keyed by school/year/section/subject/teacher, so two different teachers can have active assignments for the same section and subject. Both source assignments can therefore be resolved to one third, ongoing replacement assignment for that same scope.
+
+### Deterministic fixture
+
+- One school, one academic year, one section and one subject.
+- Source assignment A belongs to teacher A; source assignment B belongs to teacher B. Both are currently effective and ongoing.
+- One replacement assignment belongs to teacher C, is currently effective and ongoing, and matches the same school/year/section/subject.
+- Teacher A and teacher B each own at least one linked recurring entry. Use distinct weekday/period slots so the test isolates replacement-assignment row serialization rather than section/teacher/room slot conflict.
+- Both assignment-end transactions request replacement with the same teacher-C assignment and end effective today (the current API rule while recurring entries exist).
+
+### Forced interleaving and expected outcome
+
+1. Start transaction A and transaction B together. Each locks its own source assignment and its own linked timetable-entry set.
+2. Force both to reach the SELECT FOR UPDATE of the shared replacement assignment. Observe the PostgreSQL wait edge; do not rely on a sleep-only race.
+3. Allow the lock winner to replace its entry set, write its audit events, end its source assignment, and commit.
+4. The waiting transaction must then acquire the still-eligible replacement assignment, revalidate its own source/entry dependency set, replace its entries, end its source assignment, and commit.
+5. Both operations should succeed serially. The shared replacement remains ongoing; all moved entries reference it; neither source remains ongoing; each entry has exactly one reassignment audit and each source has exactly one end audit.
+
+### Negative controls and safety assertions
+
+- A second attempt to end either already-ended source must fail without changing entries or adding audit rows.
+- If the two source entries are deliberately put in the same section slot, the existing timetable conflict guard must reject the conflicting write atomically; do not misclassify that expected slot conflict as replacement-row serialization failure.
+- Inject an audit failure in either transaction and assert that only that transaction rolls back; the other transaction's committed replacement remains intact.
+- Assert bounded wait and no SQLSTATE 40P01 deadlock across repeated runs.
+
+**Scope:** This tests two distinct source assignments sharing one replacement row. It does not establish safety for arbitrary overlapping lock sets, same-source duplicate requests, publication writes, or date-resolved interval conflicts.
