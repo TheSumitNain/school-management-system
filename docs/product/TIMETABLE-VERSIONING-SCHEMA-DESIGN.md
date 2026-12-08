@@ -381,3 +381,29 @@ A declarative composite relationship is feasible without replacing legacy entry 
 This finding does **not** yet prove the full versioned schema's composite-FK plan. The proposed `timetable_version_id` ownership path still needs exact unique keys and composite FKs for version, timing set, period and entry, plus a staged backfill that preserves all current IDs. Historical substitutions must retain their original entry/period references and snapshots; they must not be repointed to newly cloned version rows.
 
 **Decision:** mark the narrow legacy substitution entry/period relationship as structurally supportable with an additive composite key/FK, subject to a data-integrity preflight. Keep the broader schema compatibility gate open. No migration or runtime code was changed in this audit.
+
+
+## 15. School timezone evidence and tenant-inventory blocker (2026-12-08)
+
+A read-only source audit checked the school table, onboarding write path, platform school listing, and current calendar-timezone implementation.
+
+### Verified repository facts
+
+- V1 `schools` stores only `id`, `name`, `code`, `status`, `created_at` and `updated_at`. It has no country, state, city, postal address, geographic coordinates, locale or timezone column.
+- School onboarding (`SchoolOnboardingInput`, handler request and `CreateSchoolWithAdmin`) accepts only school name/code and initial School Admin credentials. The repository inserts only `(name, code, status)`.
+- Platform school listing returns only school ID/name/code/status/created timestamp. It does not expose a reliable location field.
+- The Go `schooltime` package currently defines one global `Asia/Kolkata` timezone. V49, V63 and V67 migration guards also embed `Asia/Kolkata` in database date calculations. These are global India-calendar assumptions, not evidence that every tenant is in India.
+- The repository source therefore cannot produce a trustworthy tenant-to-IANA-timezone mapping. The fact that this product is India-oriented is not sufficient evidence to backfill every existing or future tenant to `Asia/Kolkata`.
+
+### Migration and product consequences
+
+1. **No automatic timezone backfill from current school data.** A migration must not assign `Asia/Kolkata` to all rows, infer timezone from database/server location, school code, language, or the operator's location, or make the new column `NOT NULL` before unresolved tenants have been explicitly configured.
+2. **Add explicit school-local configuration.** School onboarding and an authorized school settings workflow must capture a validated IANA timezone (and, if product needs it, country/region as separate display metadata). The timezone is the authoritative operational field; country/region must not be used as a substitute for timezone.
+3. **Existing tenants require affirmative resolution.** Add an explicit unresolved/review state. Require an authorized administrator to confirm the timezone for each existing school before enabling date-resolved timetable publication or tenant-local lifecycle guards. Record actor, timestamp and previous/new values in the audit trail.
+4. **Expand before enforcing.** First add a nullable timezone plus explicit configuration state and validation path. Inventory existing tenant IDs without assigning values; produce a reconciliation report. Only after every tenant is resolved may a later migration enforce `NOT NULL`/configured state. Keep unresolved tenants on the legacy compatibility path; do not silently treat a missing timezone as India.
+5. **Replace every hard-coded date assumption as one coordinated change.** The migration plan must inventory and migrate the Go `schooltime` package and all SQL guards that compare against `Asia/Kolkata`, including the inspected V49 attendance/birth/measurement checks, V63 current/future substitution guard and V67 login lifecycle guard, plus any remaining occurrences. A timezone column alone does not make those guards tenant-aware.
+6. **Define timezone-change semantics.** A timezone change is an audited school-settings operation. It changes future local-date interpretation only under a documented policy; it must not rewrite stored `DATE` values, historical substitution snapshots, publication effective dates or UTC audit instants. Define whether a timezone change is blocked while active future substitutions/publications exist, or requires explicit resolution.
+
+**Decision:** the timezone architecture remains school-level IANA timezone, but the required authoritative tenant mapping is absent from the current schema/onboarding data. The next implementation prerequisite is product-level capture and explicit existing-tenant reconciliation, not a bulk `Asia/Kolkata` backfill. No schema, migration, API or UI code was changed by this audit.
+
+**Validation:** read-only source inspection only; no local tests claimed.
