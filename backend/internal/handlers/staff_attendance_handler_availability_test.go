@@ -39,6 +39,8 @@ func TestStaffAttendanceHandlersReturnUnavailableWithoutService(t *testing.T) {
 				router.Any("/staff/:recordID", func(c *gin.Context) {
 					c.Set(middleware.ContextPrincipalIDKey, int64(100))
 					c.Set(middleware.ContextSchoolIDKey, int64(10))
+		c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+		c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 					method.handler(receiver.handler, c)
 				})
 				recorder := httptest.NewRecorder()
@@ -115,6 +117,8 @@ func TestStaffAttendanceWriteHandlersRejectNilSuccessfulResults(t *testing.T) {
 			router.Any("/staff/attendance", func(c *gin.Context) {
 				c.Set(middleware.ContextPrincipalIDKey, int64(100))
 				c.Set(middleware.ContextSchoolIDKey, int64(10))
+		c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+		c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 				if c.Request.Method == http.MethodPost {
 					handler.Mark(c)
 					return
@@ -124,6 +128,8 @@ func TestStaffAttendanceWriteHandlersRejectNilSuccessfulResults(t *testing.T) {
 			router.PUT("/staff/attendance/:recordID", func(c *gin.Context) {
 				c.Set(middleware.ContextPrincipalIDKey, int64(100))
 				c.Set(middleware.ContextSchoolIDKey, int64(10))
+		c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+		c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 				handler.Update(c)
 			})
 			recorder := httptest.NewRecorder()
@@ -155,6 +161,8 @@ func TestStaffAttendanceDailyHandlerPassesGlobalFiltersAndPagination(t *testing.
     router.GET("/daily", func(c *gin.Context) {
         c.Set(middleware.ContextPrincipalIDKey, int64(100))
         c.Set(middleware.ContextSchoolIDKey, int64(10))
+		c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+		c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
         handler.ListDaily(c)
     })
     recorder := httptest.NewRecorder()
