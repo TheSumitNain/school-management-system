@@ -16,9 +16,10 @@ type fakeSchoolOnboardingRepository struct {
 	actorID int64
 	schools []repository.PlatformSchoolRecord
 	listErr error
+	timezoneValidationErr error
 }
 
-func (f *fakeSchoolOnboardingRepository) ValidateSchoolTimezone(_ context.Context, timezone string) error { if timezone != "Asia/Kolkata" { return repository.ErrInvalidSchoolTimezone }; return nil }
+func (f *fakeSchoolOnboardingRepository) ValidateSchoolTimezone(_ context.Context, timezone string) error { if f.timezoneValidationErr != nil { return f.timezoneValidationErr }; if timezone != "Asia/Kolkata" { return repository.ErrInvalidSchoolTimezone }; return nil }
 
 func (f *fakeSchoolOnboardingRepository) ListPlatformSchools(_ context.Context, actorID int64) ([]repository.PlatformSchoolRecord, error) { f.actorID = actorID; return f.schools, f.listErr }
 
@@ -126,4 +127,41 @@ func TestSchoolOnboardingServiceListsPlatformSchoolsForActor(t *testing.T) {
 	schools, err := service.ListPlatformSchools(context.Background(), 19)
 	if err != nil { t.Fatalf("ListPlatformSchools returned error: %v", err) }
 	if repo.actorID != 19 || len(schools) != 1 || schools[0].ID != 4 { t.Fatalf("unexpected school listing: actor=%d schools=%+v", repo.actorID, schools) }
+}
+
+
+func TestSchoolOnboardingRejectsGoInvalidTimezoneBeforeRepositoryValidation(t *testing.T) {
+	repo := &fakeSchoolOnboardingRepository{}
+	service := NewSchoolOnboardingService(repo, alwaysClearPasswordChecker{})
+	_, err := service.CreateSchoolWithAdmin(context.Background(), 9, SchoolOnboardingInput{
+		Name: "School", Code: "SCH-5", AdminUsername: "admin.user",
+		AdminInitialPassword: "StrongUnique!Pass123", Timezone: "IST",
+	})
+	if !errors.Is(err, ErrInvalidSchoolOnboarding) || repo.called {
+		t.Fatalf("invalid timezone must be rejected before repository write, err=%v called=%v", err, repo.called)
+	}
+}
+
+func TestSchoolOnboardingRejectsTimezoneNotRecognizedByPostgres(t *testing.T) {
+	repo := &fakeSchoolOnboardingRepository{timezoneValidationErr: repository.ErrInvalidSchoolTimezone}
+	service := NewSchoolOnboardingService(repo, alwaysClearPasswordChecker{})
+	_, err := service.CreateSchoolWithAdmin(context.Background(), 9, SchoolOnboardingInput{
+		Name: "School", Code: "SCH-6", AdminUsername: "admin.user",
+		AdminInitialPassword: "StrongUnique!Pass123", Timezone: "Asia/Kolkata",
+	})
+	if !errors.Is(err, ErrInvalidSchoolTimezone) || repo.called {
+		t.Fatalf("PostgreSQL timezone mismatch must reject onboarding, err=%v called=%v", err, repo.called)
+	}
+}
+
+func TestSchoolOnboardingPropagatesTimezoneDatabaseFailure(t *testing.T) {
+	repo := &fakeSchoolOnboardingRepository{timezoneValidationErr: errors.New("database unavailable")}
+	service := NewSchoolOnboardingService(repo, alwaysClearPasswordChecker{})
+	_, err := service.CreateSchoolWithAdmin(context.Background(), 9, SchoolOnboardingInput{
+		Name: "School", Code: "SCH-7", AdminUsername: "admin.user",
+		AdminInitialPassword: "StrongUnique!Pass123", Timezone: "Asia/Kolkata",
+	})
+	if err == nil || errors.Is(err, ErrInvalidSchoolTimezone) || repo.called {
+		t.Fatalf("database outage must remain an operational error, err=%v called=%v", err, repo.called)
+	}
 }
