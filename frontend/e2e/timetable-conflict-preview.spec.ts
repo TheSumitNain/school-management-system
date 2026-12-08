@@ -178,6 +178,11 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(page.getByRole("option", { name: "Chemistry · teacher.three" })).toHaveCount(0);
   await slotForm.getByRole("button", { name: "Cancel" }).click();
 
+  const timetable = page.getByRole("table");
+  await expect(timetable).toHaveAccessibleName("2026–2027 weekly timetable");
+  await expect(timetable.locator("thead th").first()).toHaveAttribute("scope", "col");
+  await expect(timetable.locator("tbody th").first()).toHaveAttribute("scope", "row");
+
   const entryQueryCountBeforePeriodPreview = entryQueries.length;
   await page.getByRole("button", { name: "Edit Period 1" }).click();
   expect(entryQueries).toHaveLength(entryQueryCountBeforePeriodPreview);
