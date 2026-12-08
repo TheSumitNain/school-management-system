@@ -7,7 +7,8 @@ import { notifyToast } from "../../../shared/notifications";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { DatePicker } from "../../../shared/components/DatePicker";
-import { schoolDateValue } from "../../../shared/date/schoolDate";
+import { formatSchoolDateOnly, formatSchoolTimestamp, schoolDateValue } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import { getStaffLeaveRequests, SCHOOL_HOLIDAY_CATEGORIES, type SchoolHoliday, type SchoolHolidayCategory, type StaffLeaveRequest, type StaffRecord } from "../api";
@@ -23,8 +24,7 @@ type Duration="full_day"|"half_day";
 function errorText(error:unknown,fallback:string){return error instanceof ApiError?error.message:fallback;}
 function holidayCategoryLabel(category:SchoolHolidayCategory){return SCHOOL_HOLIDAY_CATEGORIES.find(item=>item.value===category)?.label??"Other";}
 function formatHolidayDate(value:string){
- const [year,month,day]=value.slice(0,10).split("-").map(Number);
- return new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric"}).format(new Date(year,month-1,day));
+ return formatSchoolDateOnly(value);
 }
 function leaveDurationLabel(item:{start_date:string;end_date:string;duration_type:"full_day"|"half_day"}){
  if(item.duration_type==="half_day")return "0.5 day";
@@ -208,6 +208,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const holidayRows=[...(holidays.data?.data??[])].sort((a,b)=>a.start_date.localeCompare(b.start_date)||a.end_date.localeCompare(b.end_date)||a.name.localeCompare(b.name));
  const activeStaff=staff.filter(item=>item.employment_status==="active"&&item.profile_complete===true);
  const selectedRequestStaff=activeStaff.find(item=>String(item.principal_id)===requestStaffID)??null;
+ const { timeZone } = useSchoolTimezone();
  const todayDate=schoolDateValue();
  const requestMinDate=selectedRequestStaff?.joining_date&&selectedRequestStaff.joining_date.slice(0,10)>todayDate?selectedRequestStaff.joining_date.slice(0,10):todayDate;
  const requestMaxDate=selectedRequestStaff?.employment_end_date?.slice(0,10)||undefined;
@@ -410,7 +411,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
          <div className="staff-leave-detail-wide"><dt>Original leave dates</dt><dd>{leaveDateRangeLabel(detailRequest.start_date,detailRequest.end_date)}</dd></div>
          {detailRequest.status==="partially_cancelled"&&<div className="staff-leave-detail-wide"><dt>Remaining approved dates</dt><dd>{leaveDateRangeLabel(detailRequest.start_date,detailRequest.effective_end_date||detailRequest.end_date)}</dd></div>}
          {detailRequest.cancelled_start_date&&detailRequest.cancelled_end_date&&<div className="staff-leave-detail-wide"><dt>Cancelled dates</dt><dd>{leaveDateRangeLabel(detailRequest.cancelled_start_date,detailRequest.cancelled_end_date)}</dd></div>}
-         <div><dt>Submitted on</dt><dd>{detailRequest.created_at?new Date(detailRequest.created_at).toLocaleString("en-IN"):"—"}</dd></div>
+         <div><dt>Submitted on</dt><dd>{detailRequest.created_at?formatSchoolTimestamp(detailRequest.created_at,timeZone):"—"}</dd></div>
         </dl>
        </section>
        <section className="staff-leave-detail-section staff-leave-detail-reason-section" aria-label="Reason for leave">
@@ -420,7 +421,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
         <h4><Clock3 size={15}/> Decision history</h4>
         <dl>
          <div><dt>Decision by</dt><dd>{detailRequest.decided_by_username||"Awaiting decision"}</dd></div>
-         <div><dt>Decision date</dt><dd>{detailRequest.decided_at?new Date(detailRequest.decided_at).toLocaleString("en-IN"):"—"}</dd></div>
+         <div><dt>Decision date</dt><dd>{detailRequest.decided_at?formatSchoolTimestamp(detailRequest.decided_at,timeZone):"—"}</dd></div>
          <div className="staff-leave-detail-wide"><dt>Decision comment</dt><dd>{detailRequest.decision_comment||"No decision comment"}</dd></div>
         </dl>
        </section>
@@ -428,7 +429,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
         <h4><Clock3 size={15}/> Cancellation history</h4>
         <dl>
          <div><dt>Cancelled by</dt><dd>{detailRequest.cancelled_by_username||"—"}</dd></div>
-         <div><dt>Cancelled on</dt><dd>{detailRequest.cancelled_at?new Date(detailRequest.cancelled_at).toLocaleString("en-IN"):"—"}</dd></div>
+         <div><dt>Cancelled on</dt><dd>{detailRequest.cancelled_at?formatSchoolTimestamp(detailRequest.cancelled_at,timeZone):"—"}</dd></div>
          <div className="staff-leave-detail-wide"><dt>Cancellation reason</dt><dd>{detailRequest.cancellation_reason||"—"}</dd></div>
         </dl>
        </section>}
