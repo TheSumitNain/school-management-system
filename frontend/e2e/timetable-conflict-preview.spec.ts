@@ -110,7 +110,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
   const protectedRemove = page.getByRole("button", { name: "Cannot remove History from Monday: substitution history exists" });
   await expect(protectedRemove).toBeDisabled();
-  await expect(protectedRemove).toHaveAttribute("title", "This class has substitution history and must be kept for historical records.");
+  await expect(protectedRemove).toHaveAttribute("data-tooltip", "This class has substitution history and must be kept for historical records.");
 
   await page.getByRole("button", { name: "Show days" }).click();
   await page.getByRole("option", { name: "Monday" }).click();
