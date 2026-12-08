@@ -90,6 +90,16 @@ func TestListPlatformSchoolsPostgresIntegration(t *testing.T) {
 			if school.CreatedAt.IsZero() {
 				t.Fatal("school listing omitted created_at")
 			}
+			if school.TimezoneConfigured != (school.Timezone != nil && *school.Timezone != "") {
+				t.Fatalf("timezone_configured=%v does not match timezone=%v", school.TimezoneConfigured, school.Timezone)
+			}
+			var expectedTimezoneValid bool
+			if err := pool.QueryRow(ctx, `SELECT $1::text IS NOT NULL AND EXISTS (SELECT 1 FROM pg_timezone_names WHERE name=$1)`, school.Timezone).Scan(&expectedTimezoneValid); err != nil {
+				t.Fatalf("verify fixture timezone against PostgreSQL catalog: %v", err)
+			}
+			if school.TimezoneValid != expectedTimezoneValid {
+				t.Fatalf("timezone_valid=%v, PostgreSQL catalog says %v (timezone=%v)", school.TimezoneValid, expectedTimezoneValid, school.Timezone)
+			}
 			break
 		}
 	}
