@@ -17,11 +17,27 @@ type fakeSchoolOnboardingRepository struct {
 	schools []repository.PlatformSchoolRecord
 	listErr error
 	timezoneValidationErr error
+	updateCalled bool
+	updateSchoolID int64
+	updateTimezone, updateReason string
+	updateConfirmed bool
+	updateResult *repository.SchoolTimezoneUpdateResult
+	updateErr error
 }
 
 func (f *fakeSchoolOnboardingRepository) ValidateSchoolTimezone(_ context.Context, timezone string) error { if f.timezoneValidationErr != nil { return f.timezoneValidationErr }; if timezone != "Asia/Kolkata" { return repository.ErrInvalidSchoolTimezone }; return nil }
 
 func (f *fakeSchoolOnboardingRepository) ListPlatformSchools(_ context.Context, actorID int64) ([]repository.PlatformSchoolRecord, error) { f.actorID = actorID; return f.schools, f.listErr }
+
+func (f *fakeSchoolOnboardingRepository) UpdateSchoolTimezone(_ context.Context, actorID, schoolID int64, timezone, reason string, confirmed bool) (*repository.SchoolTimezoneUpdateResult, error) {
+	f.updateCalled = true
+	f.actorID = actorID
+	f.updateSchoolID = schoolID
+	f.updateTimezone = timezone
+	f.updateReason = reason
+	f.updateConfirmed = confirmed
+	return f.updateResult, f.updateErr
+}
 
 func (f *fakeSchoolOnboardingRepository) CreateSchoolWithAdmin(_ context.Context, actorID int64, name, code, timezone, username, passwordHash string) (*repository.SchoolOnboardingResult, error) {
 	f.called = true
@@ -176,5 +192,43 @@ func TestSchoolOnboardingRequiresTimezoneBeforeRepositoryValidation(t *testing.T
 	})
 	if !errors.Is(err, ErrInvalidSchoolTimezone) || repo.called {
 		t.Fatalf("missing timezone must be rejected before repository access, err=%v called=%v", err, repo.called)
+	}
+}
+
+
+func TestSchoolTimezoneUpdateValidatesAndForwardsAuditedChange(t *testing.T) {
+	repo := &fakeSchoolOnboardingRepository{updateResult: &repository.SchoolTimezoneUpdateResult{SchoolID: 41, Timezone: "Asia/Kolkata", Changed: true}}
+	service := NewSchoolOnboardingService(repo, alwaysClearPasswordChecker{})
+	result, err := service.UpdateSchoolTimezone(context.Background(), 9, 41, "Asia/Kolkata", "School relocation approved by management", true)
+	if err != nil { t.Fatalf("UpdateSchoolTimezone returned error: %v", err) }
+	if result == nil || !result.Changed || !repo.updateCalled || repo.actorID != 9 || repo.updateSchoolID != 41 ||
+		repo.updateTimezone != "Asia/Kolkata" || repo.updateReason != "School relocation approved by management" || !repo.updateConfirmed {
+		t.Fatalf("unexpected timezone update forwarding: result=%+v repo=%+v", result, repo)
+	}
+}
+
+func TestSchoolTimezoneUpdateRejectsInvalidTimezoneAndReasonBeforeTransaction(t *testing.T) {
+	tests := []struct{name, timezone, reason string; want error}{
+		{name:"invalid identifier", timezone:"IST", reason:"valid reason for timezone update", want:ErrInvalidSchoolTimezone},
+		{name:"short reason", timezone:"Asia/Kolkata", reason:"short", want:ErrInvalidSchoolTimezoneReason},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			repo := &fakeSchoolOnboardingRepository{}
+			service := NewSchoolOnboardingService(repo, alwaysClearPasswordChecker{})
+			_, err := service.UpdateSchoolTimezone(context.Background(), 9, 41, test.timezone, test.reason, true)
+			if !errors.Is(err, test.want) || repo.updateCalled {
+				t.Fatalf("expected %v before transaction, err=%v called=%v", test.want, err, repo.updateCalled)
+			}
+		})
+	}
+}
+
+func TestSchoolTimezoneUpdateRejectsPostgresTimezoneMismatch(t *testing.T) {
+	repo := &fakeSchoolOnboardingRepository{timezoneValidationErr: repository.ErrInvalidSchoolTimezone}
+	service := NewSchoolOnboardingService(repo, alwaysClearPasswordChecker{})
+	_, err := service.UpdateSchoolTimezone(context.Background(), 9, 41, "Asia/Kolkata", "Approved school timezone correction", true)
+	if !errors.Is(err, ErrInvalidSchoolTimezone) || repo.updateCalled {
+		t.Fatalf("expected PostgreSQL timezone mismatch to reject update, err=%v called=%v", err, repo.updateCalled)
 	}
 }
