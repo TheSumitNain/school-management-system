@@ -311,3 +311,10 @@ A previously proposed overlapping assignment-end scenario is feasible and should
 - Assert bounded wait and no SQLSTATE 40P01 deadlock across repeated runs.
 
 **Scope:** This tests two distinct source assignments sharing one replacement row. It does not establish safety for arbitrary overlapping lock sets, same-source duplicate requests, publication writes, or date-resolved interval conflicts.
+
+
+### Validation — shared replacement assignment (2026-12-08)
+
+Added `TestConcurrentTeacherAssignmentEndsSerializeOnSharedReplacementAssignmentPostgresIntegration` to `backend/internal/repository/academic_assignment_substitution_concurrency_integration_test.go`. The test uses two distinct source assignments and one shared ongoing replacement assignment, holds the replacement row in a barrier transaction, and observes both real assignment-end operations waiting on that row before releasing it. It asserts that both operations commit serially, both source assignments end, both linked entries move to the shared replacement, and the expected per-entry reassignment and per-assignment end audit events are present.
+
+**CI validation: passed** on commit `bd4d0bd3f777ef2f2a0b14415f5617ac55e2dcf2` in Backend CI run `48047682586`: the complete backend test suite, PostgreSQL integration tests, and `go vet` all completed successfully. The new integration test was included in that run. This closes the execution-pending status for this exact shared-replacement interleaving; it does not establish safety for arbitrary overlapping dependency sets or global deadlock freedom. Repeated local `-count=5` execution remains useful additional stability evidence, but is not required to treat the CI run as a pass.
