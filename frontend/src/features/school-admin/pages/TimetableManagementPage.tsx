@@ -269,7 +269,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     <section className="content timetable-page">
       <div className="heading">
         <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Plan the weekly teaching schedule and keep class and teacher periods conflict-free.</p></div>
-        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={openPeriodDialog}><Plus size={15}/> Add period</button><button type="button" className="timetable-primary" onClick={() => openEntryDialog()} disabled={!periods.some(period => !period.is_break) || !sections.length || !assignments.length}><Plus size={15}/> Add class</button></div>}
+        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()}><Plus size={15}/> Add period</button><button type="button" className="timetable-primary" onClick={() => openEntryDialog()} disabled={!periods.some(period => !period.is_break) || !sections.length || !assignments.length}><Plus size={15}/> Add class</button></div>}
       </div>
 
       <div className="timetable-filters">
