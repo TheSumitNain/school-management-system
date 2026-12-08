@@ -123,12 +123,27 @@ test("timetable conflict preview checks the teacher across all sections despite 
     await route.fulfill({ status: 404, json: { message: `No timetable conflict fixture for ${method} ${path}.` } });
   });
 
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.getByLabel("Username").fill("e2e-timetable-admin");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
+  const reducedMotionStyles = await page.evaluate(() => {
+    const spinner = document.createElement("span");
+    spinner.className = "timetable-spinner";
+    document.body.append(spinner);
+    const spinnerAnimation = getComputedStyle(spinner).animationName;
+    spinner.remove();
+    const action = document.querySelector(".timetable-primary");
+    return {
+      spinnerAnimation,
+      actionTransition: action ? getComputedStyle(action).transitionDuration : null,
+    };
+  });
+  expect(reducedMotionStyles.spinnerAnimation).toBe("none");
+  expect(reducedMotionStyles.actionTransition).toBe("0s");
   const protectedRemove = page.getByRole("button", { name: "Cannot remove History from Monday: substitution history exists" });
   await expect(protectedRemove).toBeDisabled();
   await expect(protectedRemove).toHaveAttribute("data-tooltip", "This class has substitution history and must be kept for historical records.");
