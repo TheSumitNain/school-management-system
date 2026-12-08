@@ -104,7 +104,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await page.getByRole("option", { name: "All days" }).click();
   await expect(page.locator(".timetable-grid thead")).toContainText("Tuesday");
 
-  await page.getByRole("button", { name: "Class / section" }).click();
+  await page.locator(".timetable-filters").getByRole("button", { name: "Class / section" }).click();
   await page.getByRole("option", { name: "Class 6 · Section B" }).click();
   expect(entryQueries.length).toBeGreaterThan(0);
   expect(entryQueries.every(query => !new URLSearchParams(query).has("section_id"))).toBe(true);
