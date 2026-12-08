@@ -156,7 +156,7 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The weekly grid exposes an Edit action on each period header for timetable managers.
 - The edit dialog lists every loaded recurring entry using that period, including weekday, class/section, subject and teacher, with a total count. This uses entries already fetched for the selected academic year; opening the preview makes no additional API request.
 - The existing period PATCH endpoint is used for updates. The UI excludes the period being edited from duplicate-number and overlap checks.
-- The backend locks recurring entries before the period row (matching substitution-write lock order) and rejects timing or break-state changes while a linked current/future active dated substitution exists. Past/cancelled substitution history does not block a period change; saved substitution snapshots remain unchanged.
+- The backend locks recurring entries before the period row (matching substitution-write lock order) and rejects period name, number, timing or break-state changes while a linked current/future active dated substitution exists. Past/cancelled substitution history does not block a period change; saved substitution snapshots remain unchanged.
 - A period with scheduled classes cannot be converted into a break; the UI previews the affected classes and blocks this invalid transition before sending a request, with a server-side guard as well.
 - The server remains authoritative if substitution state changes after the preview opens.
 - Focused Playwright coverage checks the impact list, no-extra-fetch behavior, break-period guard and PATCH payload. Local validation passed on 2026-12-08: typecheck/design-token check, production build, focused Playwright (1/1), backend repository/handler/service tests and go vet ./....
@@ -202,3 +202,12 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Focused PostgreSQL integration `TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration` passed.
 - `go test -count=1 ./internal/repository ./internal/handlers ./internal/services` passed; `go vet ./...` completed without errors.
 - An earlier Windows temporary executable lock interrupted one combined run; rerunning the backend suite separately completed successfully. This was an environment/process lock, not a test failure.
+
+
+### Active-substitution period identity guard — implementation added (validation pending)
+
+- The period update transaction now locks and reads the existing period number and name alongside its timing and break state.
+- Any change to period number, name, start/end time or break state is rejected with `ErrTimetableSubstitutionConflict` while a linked current/future active dated substitution exists. This prevents the live recurring schedule from diverging from the context already saved for a future cover.
+- Cancelled or completed/past substitution history continues to allow period identity/timing changes; immutable substitution snapshots remain unchanged.
+- The PostgreSQL workflow integration test now asserts that active cover blocks period name and number changes, while cancelled/past history permits period name, number and timing edits.
+- Validation pending: focused PostgreSQL integration test, backend repository/handler/service suite and `go vet ./...`.
