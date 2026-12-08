@@ -142,6 +142,17 @@ func (r *AcademicRepository) ListTimetablePeriods(ctx context.Context, actorID, 
 	return items, nil
 }
 
+func lockTimetablePeriodSet(ctx context.Context, tx pgx.Tx, schoolID, yearID int64) error {
+	// Serialize period-set mutations within one tenant and academic year.
+	// This protects the temporary number used by atomic swaps from another
+	// concurrent reorder or a manual period create/update.
+	lockKey := fmt.Sprintf("timetable-periods:%d:%d", schoolID, yearID)
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, lockKey); err != nil {
+		return fmt.Errorf("lock timetable period set: %w", err)
+	}
+	return nil
+}
+
 func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, schoolID, id, yearID int64, number int, name, startsAt, endsAt string, isBreak bool) (*TimetablePeriod, error) {
 	if r == nil || r.db == nil { return nil, ErrTimetableAccessDenied }
 
@@ -149,6 +160,7 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 	if err != nil { return nil, fmt.Errorf("begin timetable period save: %w", err) }
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
+	if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return nil, err }
 	name = strings.TrimSpace(name)
 	if yearID <= 0 || number <= 0 || name == "" || len([]rune(name)) > 80 { return nil, ErrInvalidTimetableInput }
 	if id != 0 {
@@ -239,6 +251,7 @@ func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID
 	if err != nil { return nil, fmt.Errorf("begin timetable period reorder: %w", err) }
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
+	if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return nil, err }
 
 	// Lock recurring entries first, in the same order as period edits and
 	// substitution creation, then lock the period rows in a stable order.
