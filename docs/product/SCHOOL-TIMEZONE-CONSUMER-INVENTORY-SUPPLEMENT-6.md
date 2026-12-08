@@ -125,3 +125,23 @@ A reusable Go `schooltime.Calendar` now represents one explicitly configured ten
 The middleware helper `SchoolCalendarFromContext` reads only the timezone and configured flag already populated by the authenticated principal lookup. It performs no DB call and accepts no client-supplied timezone. Missing, unresolved, malformed or invalid context returns an explicit error.
 
 Tests cover timezone boundary divergence, local-midnight calculation, unresolved/invalid/zero calendar behavior, and trusted auth-context extraction. These helpers are a foundation only: Staff Attendance and Staff Leave handlers/services/repositories have not yet been switched to pass the calendar through their complete write/read paths. Their legacy eligibility checks remain unchanged until that coordinated migration is complete.
+
+
+## Database date-guard inventory — expanded audit
+
+The migration history contains additional fixed-IST database consumers that must be included in the coordinated tenant-calendar rollout:
+
+- **V49 — student attendance:** `validate_v20_attendance_record()` compares the row's DATE to `CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata'`. The existing enrollment and academic-year DATE boundaries remain independent and must not be rewritten.
+- **V49 — student DOB and physical measurements:** CHECK constraints compare date-only columns against an IST-derived current date. A PostgreSQL CHECK constraint cannot safely look up a tenant timezone through another table; a tenant-aware replacement needs a row-local trusted timezone strategy or a trigger, with careful handling of updates to the school's timezone.
+- **V58 — staff attendance:** `validate_staff_attendance_date()` derives `v_school_today` from `NOW() AT TIME ZONE 'Asia/Kolkata'`.
+- **V80 and V86 — staff attendance:** both redefine `validate_staff_attendance_date()`; V86 also preserves canonical approved-leave projection checks. Any tenant-aware replacement must retain the V86 leave-link validation, approved request identity, effective-end-date behavior, and the existing trigger contract.
+- **V71, V72 and V94 — leave/substitution concurrency:** `guard_v71_leave_approval_against_substitution()` compares substitution `cover_date` against an IST-derived current date while serializing leave approval against substitution slot writes. This date comparison must be migrated without changing advisory-lock keys, lock acquisition order, affected academic-year scope, or conflict checks.
+- **V86 — partial leave cancellation:** leave projection uses `effective_end_date`; timezone work must not weaken its canonical leave projection checks or partial cancellation semantics.
+- **V59 — leave request schema:** date range integrity is enforced with DATE constraints; it does not itself impose a current-day/backdating rule. The Go repository currently enforces backdating and cancellation boundaries using global `schooltime.TodayDate()`.
+
+Important rollout constraints:
+1. A tenant-local SQL trigger must obtain timezone from the affected row's trusted `school_id` (or a validated immutable operation context), never `current_setting('TimeZone')` or a client-settable session variable.
+2. Existing schools may still have `schools.timezone IS NULL`. Do not deploy a trigger that rejects unresolved timezone until a deliberate reconciliation/backfill policy is approved and all date-sensitive writes are handled safely.
+3. Avoid cross-table lookups inside CHECK constraints. PostgreSQL does not guarantee CHECK constraints remain valid when referenced rows change; use an appropriately scoped trigger or a stable row-local representation instead.
+4. A school timezone change affects the interpretation of "today" immediately but must not rewrite historical DATE values or UTC event timestamps. Confirm concurrent timezone-change locking is compatible with the business row locks used by attendance and leave operations.
+5. The future migration must replace the latest definitions, not just V49/V58 originals. In particular, preserve V86 canonical leave validation and V94's overlapping-academic-year lock scope.
