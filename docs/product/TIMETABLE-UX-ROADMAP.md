@@ -156,6 +156,7 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The weekly grid exposes an Edit action on each period header for timetable managers.
 - The edit dialog lists every loaded recurring entry using that period, including weekday, class/section, subject and teacher, with a total count. This uses entries already fetched for the selected academic year; opening the preview makes no additional API request.
 - The existing period PATCH endpoint is used for updates. The UI excludes the period being edited from duplicate-number and overlap checks.
-- The backend locks the period row and rejects timing or break-state changes while a linked current/future active dated substitution exists. Past/cancelled substitution history does not block a period change; saved substitution snapshots remain unchanged.
+- The backend locks recurring entries before the period row (matching substitution-write lock order) and rejects timing or break-state changes while a linked current/future active dated substitution exists. Past/cancelled substitution history does not block a period change; saved substitution snapshots remain unchanged.
+- A period with scheduled classes cannot be converted into a break; the UI previews the affected classes and blocks this invalid transition before sending a request, with a server-side guard as well.
 - The server remains authoritative if substitution state changes after the preview opens.
 - Focused Playwright coverage checks the impact list and PATCH payload. Local validation is pending.
