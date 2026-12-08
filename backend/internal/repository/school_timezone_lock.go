@@ -47,6 +47,17 @@ func lockAndVerifySchoolTimezone(ctx context.Context, tx pgx.Tx, schoolID int64,
 	if actualTimezone == nil || *actualTimezone == "" {
 		return ErrSchoolTimezoneNotConfigured
 	}
+	var validTimezone bool
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = $1
+		)
+	`, *actualTimezone).Scan(&validTimezone); err != nil {
+		return fmt.Errorf("validate locked school timezone: %w", err)
+	}
+	if !validTimezone {
+		return ErrSchoolTimezoneInvalid
+	}
 	if *actualTimezone != expectedTimezone {
 		return ErrSchoolTimezoneChanged
 	}
