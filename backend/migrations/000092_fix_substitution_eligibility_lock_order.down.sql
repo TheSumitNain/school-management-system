@@ -135,7 +135,7 @@ BEGIN
     EXTRACT(ISODOW FROM NEW.cover_date)::integer::text||':'||v_period_id::text,0));
   RETURN NEW;
 END;
-$v92$;
+$v60$;
 
 COMMENT ON FUNCTION public.validate_v60_staff_substitution() IS
 'Validates dated substitution eligibility and locks the timetable entry, original/substitute staff, substitute user, and matching assignment before accepting cover.';
