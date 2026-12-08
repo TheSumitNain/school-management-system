@@ -275,3 +275,12 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Keep day changes client-side; no timetable API request is introduced.
 - Extend the focused Playwright scenario to verify tablet portrait navigation, keyboard activation with Enter, single-day rendering and no document-level horizontal overflow at 768px.
 - Existing phone-width checks continue to verify the selected-section empty state and first-class action.
+
+
+### Timetable table and state accessibility — implementation added (validation pending, 2026-12-08)
+
+- Added an accessible, visually hidden table caption that identifies the academic year and selected section when one is active.
+- Added explicit column and row header scopes so screen readers can associate each schedule cell with its weekday and period.
+- Loading now announces itself as a polite status; load failures use an alert; no-year, no-period and no-class states expose status semantics. Decorative spinner/calendar icons are hidden from assistive technology.
+- Extended the focused Playwright test to assert the table's accessible name and header scopes. No API or database behavior changed.
+- **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright test.
