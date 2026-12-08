@@ -27,17 +27,19 @@ type fakeSchoolOnboardingService struct {
 	updateErr error
 	updateSchoolID int64
 	updateTimezone, updateReason string
+	updateExpectedPreviousTimezone *string
 	updateConfirmed bool
 	updateCalls int
 }
 
 func (f *fakeSchoolOnboardingService) ListPlatformSchools(_ context.Context, actorID int64) ([]repository.PlatformSchoolRecord, error) { f.actorID = actorID; return f.schools, f.listErr }
 
-func (f *fakeSchoolOnboardingService) UpdateSchoolTimezone(_ context.Context, actorID, schoolID int64, timezone, reason string, confirmed bool) (*repository.SchoolTimezoneUpdateResult, error) {
+func (f *fakeSchoolOnboardingService) UpdateSchoolTimezone(_ context.Context, actorID, schoolID int64, timezone, reason string, expectedPreviousTimezone *string, confirmed bool) (*repository.SchoolTimezoneUpdateResult, error) {
 	f.actorID = actorID
 	f.updateSchoolID = schoolID
 	f.updateTimezone = timezone
 	f.updateReason = reason
+	f.updateExpectedPreviousTimezone = expectedPreviousTimezone
 	f.updateConfirmed = confirmed
 	f.updateCalls++
 	return f.updateResult, f.updateErr
@@ -156,12 +158,12 @@ func TestSchoolTimezoneUpdateHandlerForwardsActorAndConfirmation(t *testing.T) {
 	service := &fakeSchoolOnboardingService{updateResult:&repository.SchoolTimezoneUpdateResult{SchoolID:12,Timezone:"Asia/Dubai",Changed:true}}
 	router := gin.New()
 	router.PATCH("/platform/schools/:schoolID/metadata/timezone", func(c *gin.Context) { c.Set(middleware.ContextPrincipalIDKey,int64(7)); c.Next() }, NewSchoolOnboardingHandler(service).UpdateTimezone)
-	req := httptest.NewRequest(http.MethodPatch,"/platform/schools/12/metadata/timezone",strings.NewReader(`{"timezone":"Asia/Dubai","reason":"School relocation approved","confirmed":true}`))
+	req := httptest.NewRequest(http.MethodPatch,"/platform/schools/12/metadata/timezone",strings.NewReader(`{"timezone":"Asia/Dubai","reason":"School relocation approved","expected_previous_timezone":"Asia/Kolkata","confirmed":true}`))
 	req.Header.Set("Content-Type","application/json")
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec,req)
 	if rec.Code != http.StatusOK || service.updateCalls != 1 || service.actorID != 7 || service.updateSchoolID != 12 ||
-		service.updateTimezone != "Asia/Dubai" || service.updateReason != "School relocation approved" || !service.updateConfirmed {
+		service.updateTimezone != "Asia/Dubai" || service.updateReason != "School relocation approved" || service.updateExpectedPreviousTimezone == nil || *service.updateExpectedPreviousTimezone != "Asia/Kolkata" || !service.updateConfirmed {
 		t.Fatalf("unexpected timezone update: status=%d body=%s service=%+v",rec.Code,rec.Body.String(),service)
 	}
 }
@@ -170,6 +172,7 @@ func TestSchoolTimezoneUpdateHandlerMapsConfirmationAndValidationErrors(t *testi
 	gin.SetMode(gin.TestMode)
 	tests := []struct{name string; err error; status int}{
 		{name:"confirmation required",err:services.ErrSchoolTimezoneConfirmationRequired,status:http.StatusConflict},
+		{name:"timezone changed after review",err:services.ErrSchoolTimezoneStateChanged,status:http.StatusConflict},
 		{name:"invalid timezone",err:services.ErrInvalidSchoolTimezone,status:http.StatusBadRequest},
 		{name:"invalid reason",err:services.ErrInvalidSchoolTimezoneReason,status:http.StatusBadRequest},
 		{name:"school not found",err:services.ErrPlatformSchoolNotFound,status:http.StatusNotFound},
@@ -179,7 +182,7 @@ func TestSchoolTimezoneUpdateHandlerMapsConfirmationAndValidationErrors(t *testi
 		service:=&fakeSchoolOnboardingService{updateErr:test.err}
 		router:=gin.New()
 		router.PATCH("/platform/schools/:schoolID/metadata/timezone",func(c *gin.Context){c.Set(middleware.ContextPrincipalIDKey,int64(7));c.Next()},NewSchoolOnboardingHandler(service).UpdateTimezone)
-		req:=httptest.NewRequest(http.MethodPatch,"/platform/schools/12/metadata/timezone",strings.NewReader(`{"timezone":"Asia/Dubai","reason":"School relocation approved","confirmed":true}`))
+		req:=httptest.NewRequest(http.MethodPatch,"/platform/schools/12/metadata/timezone",strings.NewReader(`{"timezone":"Asia/Dubai","reason":"School relocation approved","expected_previous_timezone":"Asia/Kolkata","confirmed":true}`))
 		req.Header.Set("Content-Type","application/json")
 		rec:=httptest.NewRecorder();router.ServeHTTP(rec,req)
 		if rec.Code!=test.status {t.Fatalf("expected %d, got %d: %s",test.status,rec.Code,rec.Body.String())}
