@@ -392,3 +392,11 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The repeated year requests were caused by the regression test logging in on `/` (Dashboard) and navigating to `/timetable` only after authentication. Dashboard itself requests academic years, so those unrelated requests polluted the timetable request count and could consume the mocked first-failure response.
 - The test now opens `/timetable` before login, allowing the application to mount the requested page directly after authentication. The request-count assertion can now accurately measure the timetable's initial academic-year load.
 - This is a test setup correction; retry validation remains pending until the focused suite passes.
+
+
+### Initial academic-year retry — account for React StrictMode effect replay (2026-12-08)
+
+- The isolated timetable-route test still observed two initial academic-year requests. The app is intentionally mounted under `React.StrictMode`, which replays mount effects in the development/test build; the first request is cleaned up and its result ignored, while the second attempt owns the visible page state.
+- The fixture now returns a transient 503 for both initial discovery attempts, so the active attempt deterministically displays the error and the explicit Try again action becomes request three and succeeds.
+- Assertions now verify two initial discovery requests, three total after the user retry, and exactly one periods request after recovery. This preserves the meaningful recovery assertion without treating StrictMode's development-only effect replay as a product retry or adding any application API traffic.
+- **Validation pending:** rerun the focused four-test timetable Playwright spec. Do not mark the regression passed until the user reports all four tests passing.
