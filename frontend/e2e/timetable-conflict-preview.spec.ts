@@ -163,8 +163,18 @@ test("timetable conflict preview checks the teacher across all sections despite 
 
   await page.getByRole("button", { name: "Add class", exact: true }).click();
   const form = page.locator("form.timetable-form");
-  await form.getByRole("button", { name: "Teacher and subject assignment" }).click();
+  await expect(form.locator("label").filter({ hasText: "Class / section *" })).toBeVisible();
+  await expect(form.locator("label").filter({ hasText: "Teacher and subject assignment *" })).toBeVisible();
+  await expect(form.locator("label").filter({ hasText: "Room (Optional)" })).toBeVisible();
+  await form.getByRole("button", { name: "Add to timetable" }).click();
+  const assignmentSelect = form.getByRole("button", { name: "Teacher and subject assignment" });
+  await expect(form.getByText("Select an active teacher-subject assignment.")).toBeVisible();
+  await expect(assignmentSelect).toHaveAttribute("aria-invalid", "true");
+  await expect(assignmentSelect).toHaveAttribute("aria-describedby", "timetable-assignment-error");
+  await expect(assignmentSelect).toBeFocused();
+  await assignmentSelect.click();
   await page.getByRole("option", { name: "Science · teacher.one" }).click();
+  await expect(assignmentSelect).not.toHaveAttribute("aria-invalid", "true");
 
   const review = page.locator(".timetable-slot-review");
   await expect(review).toContainText("Slot review · Monday · Period 1");
@@ -226,11 +236,16 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await periodDialog.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("No changes to save.")).toBeVisible();
   expect(periodUpdateRequests).toHaveLength(0);
-  await periodDialog.getByLabel("This is a break period").check();
+  const breakCheckbox = periodDialog.getByLabel("This is a break period");
+  await breakCheckbox.check();
   await periodDialog.getByRole("button", { name: "Save changes" }).click();
   await expect(periodDialog.getByRole("alert")).toContainText("Move the scheduled classes to another teaching period");
+  await expect(breakCheckbox).toHaveAttribute("aria-invalid", "true");
+  await expect(breakCheckbox).toHaveAttribute("aria-describedby", "timetable-period-break-error");
+  await expect(breakCheckbox).toBeFocused();
   expect(periodUpdateRequests).toHaveLength(0);
-  await periodDialog.getByLabel("This is a break period").uncheck();
+  await breakCheckbox.uncheck();
+  await expect(breakCheckbox).not.toHaveAttribute("aria-invalid", "true");
   await periodDialog.getByLabel("Starts at").fill("09:05");
   await periodDialog.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(() => periodUpdateRequests.length).toBe(1);
