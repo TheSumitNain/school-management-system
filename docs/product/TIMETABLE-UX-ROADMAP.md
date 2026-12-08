@@ -399,4 +399,12 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The isolated timetable-route test still observed two initial academic-year requests. The app is intentionally mounted under `React.StrictMode`, which replays mount effects in the development/test build; the first request is cleaned up and its result ignored, while the second attempt owns the visible page state.
 - The fixture now returns a transient 503 for both initial discovery attempts, so the active attempt deterministically displays the error and the explicit Try again action becomes request three and succeeds.
 - Assertions now verify two initial discovery requests, three total after the user retry, and exactly one periods request after recovery. This preserves the meaningful recovery assertion without treating StrictMode's development-only effect replay as a product retry or adding any application API traffic.
-- **Validation pending:** rerun the focused four-test timetable Playwright spec. Do not mark the regression passed until the user reports all four tests passing.
+- **Validation passed (2026-12-08):** the user reran `npx playwright test e2e/timetable-conflict-preview.spec.ts --workers=1`; all four tests passed (4/4), including the initial academic-year failure, visible error state, explicit retry, successful schedule recovery and request-count assertions.
+
+
+### Initial academic-year retry — validation passed (2026-12-08)
+
+- The user pulled the StrictMode-aware fixture and reran `npx playwright test e2e/timetable-conflict-preview.spec.ts --workers=1`.
+- **All four focused tests passed (4/4)**: teacher conflict preview, read-only permissions, timetable entry failure/recovery, and initial academic-year failure/retry.
+- The academic-year retry regression confirms two initial discovery attempts are failed, the explicit user retry succeeds, and only one timetable-period request is made after recovery.
+- This validates the focused Playwright suite. It does not replace a fresh typecheck/build run if application source changes later; this batch changed only the E2E fixture and documentation.
