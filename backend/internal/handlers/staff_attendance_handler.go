@@ -206,6 +206,12 @@ func (h *StaffAttendanceHandler) Update(c *gin.Context) {
 
 func writeStaffAttendanceError(c *gin.Context, err error) {
     switch {
+    case errors.Is(err, repository.ErrSchoolTimezoneNotConfigured), errors.Is(err, schooltime.ErrTimezoneNotConfigured):
+        c.JSON(http.StatusConflict, gin.H{"status":"error","message":"School timezone must be configured before date-sensitive attendance operations"})
+    case errors.Is(err, repository.ErrSchoolTimezoneChanged):
+        c.JSON(http.StatusConflict, gin.H{"status":"error","message":"School timezone changed. Refresh the school session and retry the operation"})
+    case errors.Is(err, repository.ErrSchoolTimezoneSchoolNotFound):
+        c.JSON(http.StatusNotFound, gin.H{"status":"error","message":"School not found"})
     case errors.Is(err, repository.ErrStaffAttendanceAccessDenied):
         c.JSON(http.StatusForbidden, gin.H{"status":"error","message":"You are not authorized to access staff attendance"})
     case errors.Is(err, repository.ErrStaffAttendanceNotFound):
