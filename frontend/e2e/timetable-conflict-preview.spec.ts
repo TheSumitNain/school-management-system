@@ -254,7 +254,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
     academic_year_id: 7, period_number: 1, name: "Period 1", starts_at: "09:05", ends_at: "09:40", is_break: false,
   });
 
-  await periodDialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(periodDialog).toBeHidden();
   await page.getByRole("button", { name: "Add period" }).click();
   const addPeriodDialog = page.getByRole("dialog", { name: "Add timetable period" });
   const periodNumber = addPeriodDialog.getByLabel("Period number");
