@@ -232,3 +232,14 @@ The test holds the exact V61 substitute/weekday/period advisory key, starts real
 Final-state assertions require the recurring entry to remain, exactly one active dated substitution to exist, no timetable-entry-deleted audit event, and exactly one substitution-assigned audit event referencing the entry. The test uses a bounded 45-second context and 10-second waiter-observation deadlines.
 
 **Validation status: added, not yet executed locally.** Run this test repeatedly against the dedicated PostgreSQL integration database before marking the deletion interleaving verified. The test does not yet cover substitution vs entry teacher/period update or period timing/reorder operations.
+
+
+## 16. Next forced interleaving added — substitution vs recurring-entry update (2026-12-08)
+
+Added `TestSubstitutionCreationSerializesWithTimetableEntryUpdatePostgresIntegration` to the PostgreSQL integration test file.
+
+The test creates a second valid teacher assignment and a second period, then holds the V61 substitute/day/period advisory lock. It starts substitution creation and waits until the INSERT is blocked on that advisory key (after V61 has locked the recurring entry row). It then starts the real `SaveTimetableEntry` repository update, changing the recurring entry's teacher, teacher-assignment link, period and weekday, and waits until PostgreSQL reports the UPDATE blocked on the entry row. After releasing the barrier, substitution must commit first and the queued update must fail with `ErrTimetableSubstitutionConflict` from the V63 guard.
+
+The final assertions require the original recurring teacher and period to remain unchanged, the active substitution and its audit event to exist, and no timetable-entry-updated audit event to be written. This covers the substitution-first ordering for a combined teacher/period/weekday update; the reverse ordering (update commits first, then substitution must validate against the new entry state and reject stale entry details) remains a separate useful assertion.
+
+**Validation status: added, not yet executed locally.** Run this test repeatedly against the dedicated PostgreSQL integration database before marking it verified.
