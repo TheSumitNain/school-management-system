@@ -340,11 +340,14 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 		t.Fatalf("create inactive replacement teacher: %v",err)
 	}
 	if _,err=tx.Exec(ctx,`INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type,employment_status)
-		VALUES($1,$2,$3,'Inactive Candidate Teacher','Teacher','9876543223','teaching','inactive')`,inactiveTeacherID,schoolID,fmt.Sprintf("WIC-%d",suffix));err!=nil{
+		VALUES($1,$2,$3,'Inactive Candidate Teacher','Teacher','9876543223','teaching','active')`,inactiveTeacherID,schoolID,fmt.Sprintf("WIC-%d",suffix));err!=nil{
 		t.Fatalf("create inactive replacement teacher profile: %v",err)
 	}
 	if _,err=tx.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)`,inactiveTeacherID,teacherRoleID,actorID);err!=nil{
 		t.Fatalf("assign Teacher role to inactive replacement candidate: %v",err)
+	}
+	if _,err=tx.Exec(ctx,`UPDATE staff_profiles SET employment_status='inactive' WHERE principal_id=$1`,inactiveTeacherID);err!=nil{
+		t.Fatalf("mark replacement teacher inactive after role assignment: %v",err)
 	}
 	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
 		VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,schoolID,yearID,sectionID,subjectID,inactiveTeacherID,actorID).Scan(&inactiveAssignmentID);err!=nil{
