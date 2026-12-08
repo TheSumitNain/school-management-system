@@ -189,6 +189,10 @@ test("timetable conflict preview checks the teacher across all sections despite 
 
   const timetable = page.getByRole("table");
   await expect(timetable).toHaveAccessibleName("2026–2027 weekly timetable for Class 6 · Section A");
+  const addPeriodAction = page.getByRole("button", { name: "Add period" });
+  await addPeriodAction.focus();
+  await expect(addPeriodAction).toHaveCSS("outline-style", "solid");
+  await expect(addPeriodAction).toHaveCSS("outline-width", "2px");
   await expect(timetable.locator("thead th").first()).toHaveAttribute("scope", "col");
   await expect(timetable.locator("tbody th").first()).toHaveAttribute("scope", "row");
 
