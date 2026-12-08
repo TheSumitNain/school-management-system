@@ -470,3 +470,10 @@ The proposal defines:
 - The publication ledger, not mutable `effective_to` edits on a version, is authoritative for effective-date history. A replacement publication records its effective-from date and predecessor; the resolver preserves the old publication for earlier dates. Retroactive corrections require a separately audited privileged operation and are excluded from the initial rollout.
 - Updated the versioning proposal with the platform comparison, final schema consequences, resolver invariants and staged implementation gates. Earlier “approval pending/open decision” language is superseded by the final decision section.
 - **Next:** detailed ERD, SQL constraints, lock ordering, publication-chain rules and expand/backfill/reconciliation design review. No application code or database migration has been implemented in this decision batch.
+
+### Timetable versioning — detailed schema and migration design (2026-12-08)
+
+- Added [TIMETABLE-VERSIONING-SCHEMA-DESIGN.md](TIMETABLE-VERSIONING-SCHEMA-DESIGN.md) with ERD and concrete table contracts for school timezone, immutable versions, version-owned timing sets, seven weekday states, periods/entries and append-only publication lineage.
+- Specified composite tenant/year/scope FK strategy, root/successor uniqueness, strict forward-only publication dates, published-content immutability, publish/resolver transactions and actual-interval conflict checks.
+- Documented expand/backfill/reconciliation/shadow-read/switch/contract gates, preservation of existing period/entry IDs and substitution snapshots, index/query expectations, and five read-only repository checks required before exact SQL.
+- **No application code, schema, migration, API or UI changed.** Next: inspect substitution FKs/joins, assignment/substitution lock order, migration runner behavior, tenant timezone evidence and composite-FK feasibility. Only then finalize exact DDL and migration tests.
