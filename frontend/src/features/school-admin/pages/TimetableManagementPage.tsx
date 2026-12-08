@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { notifyToast } from "../../../shared/notifications";
-import { CalendarClock, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments,
-  getTimetablePeriods, getTimetableEntries, saveTimetablePeriod, updateTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
+  getTimetablePeriods, getTimetableEntries, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry,
 } from "../api";
@@ -33,6 +33,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [assignments, setAssignments] = useState<TeacherSubjectAssignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [reorderingPeriodID, setReorderingPeriodID] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -211,6 +212,24 @@ export function TimetableManagementPage({ permissions }: Props) {
     } finally { setSaving(false); }
   }
 
+  async function movePeriod(period: TimetablePeriod, direction: "up" | "down") {
+    if (reorderingPeriodID !== null) return;
+    setReorderingPeriodID(period.id);
+    setFeedback(null);
+    try {
+      const result = await reorderTimetablePeriod(period.id, { academic_year_id: yearID, direction });
+      setPeriods(result.periods ?? []);
+      notifyToast("success", "Timetable period order updated.");
+    } catch (reason) {
+      const message = errorText(reason);
+      notifyToast("error", message);
+      setFeedback({ kind: "error", message });
+      await loadSchedule(yearID);
+    } finally {
+      setReorderingPeriodID(null);
+    }
+  }
+
   async function submitEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const errors: Record<string, string> = {};
@@ -293,8 +312,12 @@ export function TimetableManagementPage({ permissions }: Props) {
         : !canManage && visibleEntries.length === 0 ? <div className="timetable-state"><CalendarClock size={24}/><b>No classes scheduled yet</b><span>No timetable entries are assigned to your account for this academic year.</span></div>
         : <div className="timetable-table-wrap"><table className={"timetable-grid" + (dayFilter === "all" ? "" : " single-day")}>
           <thead><tr><th>Period</th>{visibleWeekdays.map(({ day }) => <th key={day}>{day}</th>)}</tr></thead>
-          <tbody>{orderedPeriods.map(period => <tr key={period.id} className={period.is_break ? "break-row" : ""}>
-            <th><b>{period.name}</b><span>{period.starts_at}–{period.ends_at}</span>{canManage && <button type="button" className="timetable-period-edit" aria-label={`Edit ${period.name}`} onClick={() => openPeriodDialog(period)}><Pencil size={12}/> Edit</button>}</th>
+          <tbody>{orderedPeriods.map((period, periodIndex) => <tr key={period.id} className={period.is_break ? "break-row" : ""}>
+            <th><b>{period.name}</b><span>{period.starts_at}–{period.ends_at}</span>{canManage && <div className="timetable-period-actions">
+              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={periodIndex === 0 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "up")}><ArrowUp size={12}/></button>
+              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={periodIndex === orderedPeriods.length - 1 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "down")}><ArrowDown size={12}/></button>
+              <button type="button" className="timetable-period-edit" aria-label={`Edit ${period.name}`} onClick={() => openPeriodDialog(period)}><Pencil size={12}/> Edit</button>
+            </div>}</th>
             {visibleWeekdays.map(({ day, index }) => {
               const cell = visibleEntries.filter(entry => entry.period_id === period.id && entry.day_of_week === index + 1);
               return <td key={day}>{period.is_break ? <span className="break-label">Break</span> : cell.length ? cell.map(entry => <article className="timetable-entry" key={entry.id}>
