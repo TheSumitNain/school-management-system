@@ -37,7 +37,7 @@ func TestSchoolOnboardingServiceNormalizesAndHashesCredentials(t *testing.T) {
 	service := NewSchoolOnboardingService(repo, alwaysClearPasswordChecker{})
 	result, err := service.CreateSchoolWithAdmin(context.Background(), 9, SchoolOnboardingInput{
 		Name: " Example School ", Code: " ex-3 ", AdminUsername: " Admin.User ",
-		AdminInitialPassword: "StrongUnique!Pass123", Timezone: "Asia/Kolkata", Timezone: "Asia/Kolkata",
+		AdminInitialPassword: "StrongUnique!Pass123", Timezone: "Asia/Kolkata",
 	})
 	if err != nil {
 		t.Fatalf("CreateSchoolWithAdmin returned error: %v", err)
