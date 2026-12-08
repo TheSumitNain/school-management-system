@@ -53,3 +53,13 @@ Date-only helper call sites observed in this audit:
 ## Current state
 
 The backend authenticated principal query, middleware context, `/auth/me` response and frontend provider now transport the exact configured staff-school timezone. The provider is not yet consumed by date helpers or UI date components. Existing IST helpers, SQL consumers, date-picker behavior and timestamp display remain unchanged. This is intentional: tenant-local behavior must not be partially activated.
+
+## Existing-school timezone update concurrency guard
+
+The Platform Admin timezone update now carries the exact `expected_previous_timezone` value shown during review (including `null` for an unresolved school). The repository compares this snapshot with the row-locked current value before treating the request as a no-op, requiring confirmation, or writing an update.
+
+- If the stored value differs from the reviewed value, the repository returns a dedicated stale-state error and does not update the school or write an audit event.
+- The handler returns HTTP 409 with `state_changed=true`; the frontend closes the stale confirmation, refreshes the school directory, and requires a fresh review.
+- The comparison is performed after `SELECT ... FOR UPDATE`, so concurrent administrators cannot confirm against an obsolete timezone snapshot.
+- Integration coverage simulates a concurrent timezone change and verifies that the stale approval is rejected.
+- This guard protects configuration metadata only. It does not enable tenant-local date behavior or rewrite stored DATE values / UTC timestamps.
