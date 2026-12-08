@@ -13,6 +13,14 @@ import (
 // holds the real V60 slot key, starts both writes independently, then releases
 // them together. Exactly one operation may commit: approved leave or cover.
 func TestStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLockPostgresIntegration(t *testing.T) {
+	for _, first := range []string{"leave approval", "substitution assignment"} {
+		t.Run(first+"-locks-first", func(t *testing.T) {
+			runStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLock(t, first)
+		})
+	}
+}
+
+func runStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLock(t *testing.T, first string) {
 	f := newStaffLeaveIntegrationFixture(t)
 	ctx, cancel := context.WithTimeout(f.ctx, 45*time.Second)
 	defer cancel()
@@ -138,34 +146,54 @@ func TestStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLockPostgresIntegra
 		err       error
 	}
 	results := make(chan outcome, 2)
-	go func() {
-		results <- outcome{operation: "leave approval", err: f.repo.Decide(ctx, f.adminPrincipalID, f.schoolID, leave.ID, true, nil)}
-	}()
-	go func() {
-		_, createErr := (&AcademicRepository{db: f.pool}).CreateStaffSubstitution(
-			ctx, f.adminPrincipalID, f.schoolID, entryID, originalID, f.staffPrincipalID,
-			coverDate, nil, "Race with leave approval",
-		)
-		results <- outcome{operation: "substitution assignment", err: createErr}
-	}()
-
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		var waiting int
-		if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks
-			WHERE locktype='advisory' AND NOT granted AND objsubid=1
-			AND classid=(($1::bigint >> 32) & 4294967295)::oid
-			AND objid=($1::bigint & 4294967295)::oid`, lockKey).Scan(&waiting); err != nil {
-			t.Fatalf("inspect waiters on shared substitution slot lock: %v", err)
-		}
-		if waiting >= 2 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("both writes did not wait on the exact shared slot lock; waiting=%d", waiting)
-		}
-		time.Sleep(10 * time.Millisecond)
+	startLeave := func() {
+		go func() {
+			results <- outcome{operation: "leave approval", err: f.repo.Decide(ctx, f.adminPrincipalID, f.schoolID, leave.ID, true, nil)}
+		}()
 	}
+	startSubstitution := func() {
+		go func() {
+			_, createErr := (&AcademicRepository{db: f.pool}).CreateStaffSubstitution(
+				ctx, f.adminPrincipalID, f.schoolID, entryID, originalID, f.staffPrincipalID,
+				coverDate, nil, "Race with leave approval",
+			)
+			results <- outcome{operation: "substitution assignment", err: createErr}
+		}()
+	}
+	waitForWaiters := func(want int) {
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			var waiting int
+			if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks
+				WHERE locktype='advisory' AND NOT granted AND objsubid=1
+				AND classid=(($1::bigint >> 32) & 4294967295)::oid
+				AND objid=($1::bigint & 4294967295)::oid`, lockKey).Scan(&waiting); err != nil {
+				t.Fatalf("inspect waiters on shared substitution slot lock: %v", err)
+			}
+			if waiting >= want {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("expected %d write(s) waiting on the exact shared slot lock; waiting=%d", want, waiting)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+
+	// Queue the selected first operation before starting the second. Each
+	// subtest exercises the opposite lock-acquisition order independently.
+	if first == "leave approval" {
+		startLeave()
+	} else {
+		startSubstitution()
+	}
+	waitForWaiters(1)
+	if first == "leave approval" {
+		startSubstitution()
+	} else {
+		startLeave()
+	}
+	waitForWaiters(2)
 	if _, err := barrierConn.Exec(ctx, "SELECT pg_advisory_unlock($1)", lockKey); err != nil {
 		t.Fatalf("release shared slot lock: %v", err)
 	}
