@@ -166,6 +166,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await page.getByRole("button", { name: "Edit Period 1" }).click();
   const periodDialog = page.getByRole("dialog", { name: "Edit timetable period" });
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("1 class use this period");
+  await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Current time: 09:00–09:40");
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Monday");
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Class 6 · Section A");
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Mathematics · teacher.one");
