@@ -18,7 +18,7 @@ import (
 type SchoolOnboardingService interface {
 	CreateSchoolWithAdmin(ctx context.Context, actorPrincipalID int64, input services.SchoolOnboardingInput) (*services.SchoolOnboardingResult, error)
 	ListPlatformSchools(ctx context.Context, actorPrincipalID int64) ([]repository.PlatformSchoolRecord, error)
-	UpdateSchoolTimezone(ctx context.Context, actorPrincipalID, schoolID int64, timezone, reason string, confirmed bool) (*repository.SchoolTimezoneUpdateResult, error)
+	UpdateSchoolTimezone(ctx context.Context, actorPrincipalID, schoolID int64, timezone, reason string, expectedPreviousTimezone *string, confirmed bool) (*repository.SchoolTimezoneUpdateResult, error)
 }
 
 type SchoolOnboardingHandler struct {
@@ -133,6 +133,7 @@ func (h *SchoolOnboardingHandler) List(c *gin.Context) {
 type updateSchoolTimezoneRequest struct {
 	Timezone string `json:"timezone"`
 	Reason string `json:"reason"`
+	ExpectedPreviousTimezone *string `json:"expected_previous_timezone"`
 	Confirmed bool `json:"confirmed"`
 }
 
@@ -157,7 +158,7 @@ func (h *SchoolOnboardingHandler) UpdateTimezone(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid request body"})
 		return
 	}
-	result, err := h.service.UpdateSchoolTimezone(c.Request.Context(), actorID, schoolID, request.Timezone, request.Reason, request.Confirmed)
+	result, err := h.service.UpdateSchoolTimezone(c.Request.Context(), actorID, schoolID, request.Timezone, request.Reason, request.ExpectedPreviousTimezone, request.Confirmed)
 	if err != nil {
 		switch {
 		case errors.Is(err, services.ErrInvalidSchoolTimezone):
@@ -166,6 +167,8 @@ func (h *SchoolOnboardingHandler) UpdateTimezone(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A reason between 10 and 500 characters is required","field_errors":gin.H{"reason":"Enter a reason between 10 and 500 characters."}})
 		case errors.Is(err, services.ErrSchoolTimezoneConfirmationRequired):
 			c.JSON(http.StatusConflict, gin.H{"status":"error","message":"Confirm the impact before changing this school's existing timezone","confirmation_required":true})
+		case errors.Is(err, services.ErrSchoolTimezoneStateChanged):
+			c.JSON(http.StatusConflict, gin.H{"status":"error","message":"The school timezone changed after this update was reviewed. Reload the school list and review the change again.","state_changed":true})
 		case errors.Is(err, services.ErrPlatformSchoolNotFound):
 			c.JSON(http.StatusNotFound, gin.H{"status":"error","message":"School not found"})
 		case errors.Is(err, services.ErrSchoolTimezoneUpdateDenied):
