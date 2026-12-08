@@ -87,3 +87,21 @@
 .timetable-period-move{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text-muted);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
 .timetable-period-move:hover:not(:disabled){border-color:var(--color-brand);background:var(--color-brand-subtle);color:var(--color-brand)}
 .timetable-period-move:disabled{opacity:.4;cursor:not-allowed}
+
+
+/* Mobile day navigation keeps weekday selection reachable without widening the weekly grid. */
+.timetable-mobile-day-nav{display:none;align-items:center;gap:6px;overflow-x:auto;padding:2px 0 5px;scrollbar-width:thin}
+.timetable-mobile-day-nav button{flex:0 0 auto;min-width:42px;min-height:36px;padding:0 10px;border:1px solid var(--color-border);border-radius:var(--radius-full);background:var(--color-surface);color:var(--color-text-muted);font:600 11px var(--font-family);cursor:pointer}
+.timetable-mobile-day-nav button.active{border-color:var(--color-brand);background:var(--color-brand-subtle);color:var(--color-brand)}
+.timetable-mobile-day-nav button:focus-visible{outline:2px solid var(--color-focus-ring);outline-offset:2px}
+.timetable-section-empty{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 15px;border:1px solid var(--color-info-border);border-left:3px solid var(--color-info);border-radius:var(--radius-md);background:var(--color-info-soft)}
+.timetable-section-empty>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.timetable-section-empty b{color:var(--color-text);font-size:12px}
+.timetable-section-empty span{color:var(--color-text-muted);font-size:11px;line-height:1.45}
+.timetable-section-empty button{flex:0 0 auto;min-height:34px;font-size:11px}
+@media(max-width:760px){
+  .timetable-mobile-day-nav{display:flex}
+  .timetable-filters label:nth-child(2){display:none}
+  .timetable-section-empty{align-items:stretch;flex-direction:column}
+  .timetable-section-empty button{width:100%}
+}
