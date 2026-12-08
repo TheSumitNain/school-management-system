@@ -277,14 +277,14 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Existing phone-width checks continue to verify the selected-section empty state and first-class action.
 
 
-### Destructive timetable entry confirmation — implementation added (validation pending, 2026-12-08)
+### Destructive timetable entry confirmation — validated (2026-12-08)
 
 - Replaced the browser-native `window.confirm` prompt for removing a recurring timetable class with the shared accessible `Modal` component.
 - The confirmation identifies the subject, class, section and weekday, and uses the shared modal action classes with Cancel first and the danger action second.
 - The delete action now has an explicit pending state; repeated confirmation clicks are ignored and the action stays disabled while the request is in flight.
 - Successful removal uses the global toast with the actual action described. A failed request leaves the confirmation open and reports the error for recovery.
 - The focused Playwright test verifies the in-app confirmation content, action order, cancel behavior and successful DELETE request.
-- **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright test.
+- **Validation passed (2026-12-08):** `npm run typecheck` (including design-token check), `npm run build`, and `npx playwright test e2e/timetable-conflict-preview.spec.ts --workers=1` (1/1).
 
 
 ### Timetable table and state accessibility — implementation added (validation pending, 2026-12-08)
