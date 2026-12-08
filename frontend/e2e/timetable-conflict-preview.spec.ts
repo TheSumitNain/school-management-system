@@ -163,7 +163,9 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(page.getByRole("option", { name: "Chemistry · teacher.three" })).toHaveCount(0);
   await slotForm.getByRole("button", { name: "Cancel" }).click();
 
+  const entryQueryCountBeforePeriodPreview = entryQueries.length;
   await page.getByRole("button", { name: "Edit Period 1" }).click();
+  expect(entryQueries).toHaveLength(entryQueryCountBeforePeriodPreview);
   const periodDialog = page.getByRole("dialog", { name: "Edit timetable period" });
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("1 class use this period");
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Current time: 09:00–09:40");
@@ -171,7 +173,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Class 6 · Section A");
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Mathematics · teacher.one");
   await periodDialog.getByLabel("Starts at").fill("09:05");
-  await periodDialog.getByRole("button", { name: "Save period" }).click();
+  await periodDialog.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(() => periodUpdateRequests.length).toBe(1);
   expect(periodUpdateRequests[0].url).toContain("/school/timetable/periods/1");
   expect(periodUpdateRequests[0].body).toMatchObject({
