@@ -318,3 +318,19 @@ A previously proposed overlapping assignment-end scenario is feasible and should
 Added `TestConcurrentTeacherAssignmentEndsSerializeOnSharedReplacementAssignmentPostgresIntegration` to `backend/internal/repository/academic_assignment_substitution_concurrency_integration_test.go`. The test uses two distinct source assignments and one shared ongoing replacement assignment, holds the replacement row in a barrier transaction, and observes both real assignment-end operations waiting on that row before releasing it. It asserts that both operations commit serially, both source assignments end, both linked entries move to the shared replacement, and the expected per-entry reassignment and per-assignment end audit events are present.
 
 **CI validation: passed** on commit `bd4d0bd3f777ef2f2a0b14415f5617ac55e2dcf2` in Backend CI run `48047682586`: the complete backend test suite, PostgreSQL integration tests, and `go vet` all completed successfully. The new integration test was included in that run. This closes the execution-pending status for this exact shared-replacement interleaving; it does not establish safety for arbitrary overlapping dependency sets or global deadlock freedom. Repeated local `-count=5` execution remains useful additional stability evidence, but is not required to treat the CI run as a pass.
+
+
+## 22. CI verification update — legacy mutation interleavings (2026-12-08)
+
+Backend CI run `48047682586` completed successfully on commit `bd4d0bd3f777ef2f2a0b14415f5617ac55e2dcf2`. The workflow explicitly sets `RUN_POSTGRES_INTEGRATION_TESTS=1`, applies every migration to an ephemeral PostgreSQL 18 database, runs `go test -count=1 -p 1 ./...`, and then runs `go vet ./...`. Both the full backend test step and vet step passed.
+
+Because the integration gate was enabled, this run also executes the repository's existing PostgreSQL interleaving tests, including:
+
+- `TestSubstitutionCreationSerializesWithTimetableEntryDeletionPostgresIntegration`.
+- `TestSubstitutionCreationSerializesWithTimetableEntryUpdatePostgresIntegration` and `TestTimetableEntryUpdateBeforeSubstitutionCreationRejectsStaleEntryPostgresIntegration`.
+- `TestTimetablePeriodEditSerializesBehindSubstitutionCreationPostgresIntegration`.
+- `TestTimetablePeriodReorderSerializesBehindSubstitutionCreationPostgresIntegration` and `TestSubstitutionCreationSerializesBehindTimetablePeriodReorderPostgresIntegration`.
+- `TestStaffLeaveApprovalDoesNotLockPeriodsFromNonOverlappingAcademicYearsPostgresIntegration`.
+- `TestConcurrentTeacherAssignmentEndsSerializeOnSharedReplacementAssignmentPostgresIntegration`.
+
+**Result:** the listed test cases passed as part of the full backend CI run, each once (`-count=1`). This upgrades their earlier execution-pending entries in Sections 15–21 to CI-verified for the exact tested interleavings. It does not supply repeated-run stability evidence, prove arbitrary lock-set safety, or establish global deadlock freedom. The half-day leave rule remains conservative, and all version-publication/date-resolved interval scenarios remain design-stage gates.
