@@ -159,4 +159,28 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The backend locks recurring entries before the period row (matching substitution-write lock order) and rejects timing or break-state changes while a linked current/future active dated substitution exists. Past/cancelled substitution history does not block a period change; saved substitution snapshots remain unchanged.
 - A period with scheduled classes cannot be converted into a break; the UI previews the affected classes and blocks this invalid transition before sending a request, with a server-side guard as well.
 - The server remains authoritative if substitution state changes after the preview opens.
-- Focused Playwright coverage checks the impact list and PATCH payload. Local validation is pending.
+- Focused Playwright coverage checks the impact list, no-extra-fetch behavior, break-period guard and PATCH payload. Local validation passed on 2026-12-08: typecheck/design-token check, production build, focused Playwright (1/1), backend repository/handler/service tests and go vet ./....
+
+
+### Timetable consumer compatibility audit — 2026-12-08
+
+**Audit status:** Application-level consumers and database dependencies have been traced for the current schema. This is a compatibility inventory, not approval for a versioning migration.
+
+| Consumer | Current read/write behavior | Compatibility requirement |
+|---|---|---|
+| Timetable Management page | Reads current academic year, year-scoped periods and recurring entries; creates/updates/deletes entries and creates/updates periods. | Keep the existing API contract working until the version resolver is shipped. Period timing changes affect every recurring entry using that period. |
+| Staff Substitution workspace | Reads the current year and recurring entries to choose a lesson; creates dated coverage against the recurring entry. History list/export reads immutable substitution snapshots (including period timing and room), not the current period row. | Preserve stable recurring-entry references and all substitution snapshot fields. Do not rebuild historical substitution displays from the current timetable. |
+| Staff workload profile panel | Reads current-year periods and teacher-scoped recurring entries, then derives weekday totals and grid display in the browser. | New schedule resolution must supply the correct effective periods and entries for the selected year/date; do not treat an empty slot as staff availability. |
+| School-wide / teacher workload report | Reads the workload endpoint, which aggregates recurring entries and joins periods for period-number bounds. School Admin scope is school-wide; Teacher scope is self-only. | Preserve the endpoint's permission boundary and report meaning (recurring lessons only); ensure version resolution does not double-count multiple drafts or historical versions. |
+| Teacher-subject assignment lifecycle | Dependency preview and end-with-resolutions lock/read linked recurring entries, join periods for display, and atomically replace/remove entries with assignment end date and audit records. | Preserve entry identity where substitutions reference it; retain explicit dependency resolution and transaction/lock ordering. |
+| Staff substitution repository | Creates cover by reading the recurring entry's period; dated coverage rows retain a period FK plus immutable class/section/subject/staff/period/room snapshots. | Keep historical rows readable after recurring timetable changes; maintain period and entry FK semantics or provide a deliberate history-preserving migration. |
+| Database constraints/triggers | V26 enforces year/school scoping, active assignment and teaching-period validity, section/teacher slot uniqueness and period overlap. V60/V61/V63 protect substitution history and serialize recurring schedule/substitution writes. | Reproduce tenant, assignment, slot, substitution and concurrency invariants in any new versioned schema before switching reads/writes. |
+
+**Migration guardrails confirmed:**
+- timetable_entries is referenced by dated substitutions with restrictive deletion behavior; an entry with any substitution history cannot be hard-deleted.
+- staff_substitutions.period_id is also retained as a foreign-key reference, while snapshot columns remain the historical source for substitution display/export.
+- Workload is computed from recurring entries, not dated substitute coverage. The workload panel additionally consumes the raw periods list; the school-wide report joins periods inside its repository query.
+- Teacher-assignment end/replacement is a transactional consumer and must be included in migration rehearsals, not treated as a timetable-page-only change.
+- Existing V26/V60/V61/V63 triggers and advisory-lock ordering are part of the compatibility contract. No table rename/drop or destructive backfill is authorized by this audit.
+
+**Repository regression coverage added (validation pending):** the PostgreSQL substitution workflow integration test now exercises SaveTimetableEntry itself for three cases: a current/future active substitution returns ErrTimetableSubstitutionConflict; a cancelled substitution no longer blocks a recurring-entry update; and a past completed substitution remains editable while its saved room/class/section/subject/period/teacher snapshots remain unchanged. The test uses the production repository transaction path rather than only raw SQL trigger checks.
