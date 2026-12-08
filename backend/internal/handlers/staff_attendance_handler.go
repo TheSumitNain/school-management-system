@@ -192,7 +192,7 @@ func (h *StaffAttendanceHandler) MarkBulk(c *gin.Context) {
         c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"attendance_date must use YYYY-MM-DD"})
         return
     }
-    operationCtx, contextErr := staffAttendanceWriteContext(c)
+    operationCtx, _, contextErr := staffAttendanceCalendarContext(c)
     if contextErr != nil { writeStaffAttendanceError(c, contextErr); return }
     if len(req.Entries)>0 {
         created,err:=h.service.MarkBulkMixed(operationCtx,actor,school,req.Entries,day)
@@ -220,7 +220,7 @@ func (h *StaffAttendanceHandler) Update(c *gin.Context) {
     if err != nil || recordID <= 0 { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid staff attendance record ID"}); return }
     var req staffAttendanceUpdateRequest
     if err := c.ShouldBindJSON(&req); err != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid staff attendance payload"}); return }
-    operationCtx, contextErr := staffAttendanceWriteContext(c)
+    operationCtx, _, contextErr := staffAttendanceCalendarContext(c)
     if contextErr != nil { writeStaffAttendanceError(c, contextErr); return }
     var item *repository.StaffAttendanceRecord
     if req.Status == "leave" {
