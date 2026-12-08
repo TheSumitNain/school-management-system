@@ -19,7 +19,7 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
   const [reason, setReason] = useState("");
   const [fieldError, setFieldError] = useState("");
   const [confirmationOpen, setConfirmationOpen] = useState(false);
-  const [pendingChange, setPendingChange] = useState<{ schoolID: number; timezone: string; reason: string } | null>(null);
+  const [pendingChange, setPendingChange] = useState<{ schoolID: number; timezone: string; reason: string; expectedPreviousTimezone: string | null } | null>(null);
   const updateTimezone = useUpdatePlatformSchoolTimezoneMutation();
 
   const selectedSchool = useMemo(
@@ -44,7 +44,7 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
   async function save(confirmed: boolean) {
     if (!pendingChange) return;
     try {
-      const result = await updateTimezone.mutateAsync({ schoolID: pendingChange.schoolID, timezone: pendingChange.timezone, reason: pendingChange.reason, confirmed });
+      const result = await updateTimezone.mutateAsync({ schoolID: pendingChange.schoolID, timezone: pendingChange.timezone, reason: pendingChange.reason, expected_previous_timezone: pendingChange.expectedPreviousTimezone, confirmed });
       const update = result.timezone_update;
       setConfirmationOpen(false);
       setPendingChange(null);
@@ -53,6 +53,11 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
       notifyToast("success", update.changed ? `School timezone updated to ${update.timezone}.` : "School timezone is already configured with this value.");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to update school timezone.";
+      if (error instanceof ApiError && error.status === 409 && message.toLowerCase().includes("changed after")) {
+        setConfirmationOpen(false);
+        setPendingChange(null);
+        onRetry();
+      }
       if (error instanceof ApiError && error.fieldErrors.reason) setFieldError(error.fieldErrors.reason);
       notifyToast("error", message);
     }
@@ -72,7 +77,7 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
       return;
     }
     setFieldError("");
-    setPendingChange({ schoolID: selectedSchool.id, timezone: normalizedTimezone, reason: normalizedReason });
+    setPendingChange({ schoolID: selectedSchool.id, timezone: normalizedTimezone, reason: normalizedReason, expectedPreviousTimezone: selectedSchool.timezone });
     if (selectedSchool.timezone && selectedSchool.timezone !== normalizedTimezone) {
       setConfirmationOpen(true);
       return;
