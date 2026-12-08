@@ -78,3 +78,16 @@ The old `schoolDateValue`, `schoolDateValueYearsAgo`, and `schoolDateValueYearsA
 Playwright coverage in `frontend/e2e/school-timezone-date.spec.ts` verifies timezone boundary differences (Asia/Kolkata, Asia/Dubai, Europe/London and America/Los_Angeles), leap-day year offsets, invalid/missing zones, invalid instants and invalid year offsets.
 
 The shared DatePicker and page callers are intentionally not switched yet. DatePicker remains a broad shared dependency; switching it before existing-school timezone reconciliation and an explicit unresolved-school UX would either partially activate tenant-local behavior or block date workflows for unresolved schools.
+
+## Shared DatePicker timezone integration — implemented
+
+`frontend/src/shared/components/DatePicker.tsx` now reads the authenticated `SchoolTimezoneProvider` context. Its `Today` action and current-day marker are derived from `schoolDateValueForTimezone(timeZone)` only when the tenant timezone is configured.
+
+For an unresolved school timezone:
+- The picker remains usable for manually selecting a date-only value.
+- The `Today` shortcut and current-day marker are omitted; the component does not silently use IST or the browser timezone as the school's current date.
+- If no value is selected, the browser's current date is used only as an initial visual navigation month. It is not marked as today, returned from the picker, or used as a date default. A selected `YYYY-MM-DD` value remains authoritative.
+
+The calendar continues to parse, compare, navigate and emit date-only `YYYY-MM-DD` values without converting them through UTC. The shared component's selected date, min/max bounds, keyboard navigation, month/year selection, clear behavior and modal portal behavior remain unchanged.
+
+This is a narrow shared-component integration, not a full page migration. All date consumers still need audit for default values and API semantics; the browser-month navigation behavior for unresolved schools should be revisited once timezone reconciliation policy is finalized.
