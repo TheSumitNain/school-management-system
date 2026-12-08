@@ -305,3 +305,27 @@ V63, V60 staff/assignment/principal lifecycle guards, V71/V72 leave checks and V
 Migration 000093_guard_assignment_future_substitutions adds the reverse dependency guard missing from the earlier substitution effective-date check. A teacher-subject assignment cannot be ended before an active cover date that relies on that teacher as substitute, nor revoked while current/future active covers remain. The substitution validator and assignment-end operation serialize on the matching assignment row; V88 validates the cover if assignment-end wins, and V93 validates existing active covers if substitution wins.
 
 Regression test `TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration` covers substitution-first ordering. PostgreSQL execution is pending. This legacy guard must be carried into the eventual shared date-resolved interval contract rather than treated as the final versioned lock model.
+
+## 13. Verification update — legacy assignment/substitution concurrency (2026-12-08)
+
+The assignment/substitution concurrency work documented in the companion lock audit has now been executed against the dedicated PostgreSQL integration database after applying migrations V92 and V93.
+
+The restored integration tests passed **5/5 each (15/15 total executions)**:
+
+- Linked-entry assignment end vs substitution creation.
+- Assignment-end replacement vs substitution eligibility on the replacement assignment.
+- Future active substitution vs ending/revoking its supporting teacher assignment (substitution-first interleaving).
+
+This closes the earlier execution-pending statements in Sections 10–12 for these three specific scenarios. In particular, the V92 lock-mode correction has passed the previously deadlocking replacement-eligibility interleaving, and V93 has passed the substitution-first future-cover dependency interleaving.
+
+This result is deliberately narrow. It does not prove a global lock order, does not prove all recurring-entry mutations are safe against substitution writes, and does not validate the proposed versioned publication model. The legacy paths still use period-ID slot identity and hard-coded `Asia/Kolkata` date calculations.
+
+### Updated implementation gates
+
+1. **Legacy mutation matrix:** forced tests are still required for substitution vs timetable-entry removal, substitution vs teacher/period update, and overlapping concurrent assignment-end/replacement dependency sets.
+2. **Version publication:** no versioned publication implementation or DDL has been established by this audit. Publication concurrency, publication vs substitution, and version clone/freeze behavior remain design-only.
+3. **Interval conflict contract:** period-ID equality is insufficient when different timing sets can contain overlapping clock intervals. Define one date-resolved half-open interval predicate and a compatible deterministic lock identity shared by recurring entries, substitutions, approved leave, assignment replacement and publication. Prove both no missed conflicts and bounded contention before switching writers.
+4. **Tenant timezone:** the repository currently has no verified per-school timezone inventory. Do not backfill every tenant to `Asia/Kolkata` or make a timezone column NOT NULL until an authoritative school-to-IANA-timezone mapping is supplied and unresolved tenants are handled explicitly.
+5. **Schema compatibility:** composite FK feasibility, legacy ID preservation, substitution snapshot/history compatibility and expand/backfill/switch/contract rollback behavior remain to be verified before migration authoring.
+
+**Current decision:** continue read-only source/design verification. Do not author versioning DDL or weaken V61/V63/V72 legacy guards until the interval-aware replacement is implemented and tested across every writer. The three legacy concurrency scenarios are verified; the overall versioned timetable remains a design-stage effort.
