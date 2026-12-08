@@ -320,15 +320,16 @@ export function TimetableManagementPage({ permissions }: Props) {
       </div>}
 
       {feedback && <div className={"timetable-feedback " + feedback.kind} role={feedback.kind === "error" ? "alert" : "status"}>{feedback.message}</div>}
-      {error ? <div className="timetable-state error"><b>Could not load timetable</b><span>{error}</span><button type="button" onClick={() => void loadSchedule(yearID)}>Try again</button></div>
-        : loading ? <div className="timetable-state"><span className="timetable-spinner"/>Loading timetable…</div>
-        : !selectedYear ? <div className="timetable-state"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
-        : periods.length === 0 ? <div className="timetable-state"><CalendarClock size={24}/><b>No periods configured</b><span>{canManage ? "Add the school's teaching periods and breaks to begin." : "The school has not configured timetable periods for this academic year yet."}</span></div>
-        : !canManage && visibleEntries.length === 0 ? <div className="timetable-state"><CalendarClock size={24}/><b>No classes scheduled yet</b><span>No timetable entries are assigned to your account for this academic year.</span></div>
+      {error ? <div className="timetable-state error" role="alert"><b>Could not load timetable</b><span>{error}</span><button type="button" onClick={() => void loadSchedule(yearID)}>Try again</button></div>
+        : loading ? <div className="timetable-state" role="status" aria-live="polite"><span className="timetable-spinner" aria-hidden="true"/>Loading timetable…</div>
+        : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
+        : periods.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No periods configured</b><span>{canManage ? "Add the school's teaching periods and breaks to begin." : "The school has not configured timetable periods for this academic year yet."}</span></div>
+        : !canManage && visibleEntries.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No classes scheduled yet</b><span>No timetable entries are assigned to your account for this academic year.</span></div>
         : <div className="timetable-table-wrap"><table className={"timetable-grid" + (dayFilter === "all" ? "" : " single-day")}>
-          <thead><tr><th>Period</th>{visibleWeekdays.map(({ day }) => <th key={day}>{day}</th>)}</tr></thead>
+          <caption className="timetable-visually-hidden">{selectedYear?.name ?? "Selected academic year"} weekly timetable{selectedSection ? ` for ${selectedSection.class_name} · Section ${selectedSection.name}` : ""}</caption>
+          <thead><tr><th scope="col">Period</th>{visibleWeekdays.map(({ day }) => <th key={day} scope="col">{day}</th>)}</tr></thead>
           <tbody>{orderedPeriods.map((period, periodIndex) => <tr key={period.id} className={period.is_break ? "break-row" : ""}>
-            <th><b>{period.name}</b><span>{period.starts_at}–{period.ends_at}</span>{canManage && <div className="timetable-period-actions">
+            <th scope="row"><b>{period.name}</b><span>{period.starts_at}–{period.ends_at}</span>{canManage && <div className="timetable-period-actions">
               <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={periodIndex === 0 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "up")}><ArrowUp size={12}/></button>
               <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={periodIndex === orderedPeriods.length - 1 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "down")}><ArrowDown size={12}/></button>
               <button type="button" className="timetable-period-edit" aria-label={`Edit ${period.name}`} onClick={() => openPeriodDialog(period)}><Pencil size={12}/> Edit</button>
