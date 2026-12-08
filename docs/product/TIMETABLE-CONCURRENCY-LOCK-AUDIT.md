@@ -429,3 +429,23 @@ Keep each race independently diagnosable rather than combining all cases into on
 - Use a single shared helper only for fixture creation and bounded lock-wait observation; keep each test's lock acquisition order and expected domain result explicit in the test body.
 
 **Implementation gate:** these are test names and acceptance criteria, not claimed existing tests. The current test suite only proves the legacy assignment/substitution and period/substitution lock interactions. Do not add production publication code until the tests can target the proposed shared date-resolved lock primitive and the full writer lock order (including leave approval and recurring-entry/period edits) has been reviewed.
+
+
+## 25. Reverse assignment-end/substitution interleaving and period-set lock order — source verification (2026-12-08)
+
+A follow-up repository search found that the reverse assignment-end-first ordering is already covered by the existing PostgreSQL integration test `TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgresIntegration` in `backend/internal/repository/academic_assignment_substitution_concurrency_integration_test.go`. It holds the replacement assignment row, queues assignment-end until it is waiting on that row, then queues substitution creation behind the same eligibility row. After release, assignment-end commits first and substitution creation resolves successfully against the still-effective replacement assignment. The test asserts the two reassigned entries, independent substitution entry, active substitution row, and corresponding audit rows. This complements `TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration`, which covers the other assignment-row winner/dependency outcome.
+
+**Correction to the previous continuation note:** the reverse-order test is not a missing test and should not be duplicated. The remaining validation gap is repeated-run stability and broader lock-set coverage, not the existence of this specific ordering test.
+
+### Period mutation lock order
+
+A source read of `lockTimetablePeriodSet`, `SaveTimetablePeriod`, and `ReorderTimetablePeriod` confirms:
+
+1. Period-set mutation first acquires transaction advisory key `timetable-periods:<school_id>:<academic_year_id>`.
+2. Existing period edit then locks linked `timetable_entries` in ascending entry ID, followed by its `timetable_periods` row.
+3. Reorder locks the linked entries for both periods in ascending entry ID, then locks both period rows in ascending period ID.
+4. Substitution creation does not acquire the period-set advisory key; its trigger locks the recurring entry before the teacher/day/period advisory key.
+
+This is the intentional entry-before-period-row ordering documented by the existing forced-interleaving tests. The period-set advisory lock serializes period-set writers with each other, but it is not a date-resolved substitution/publication lock. A future publication lock must not be assumed compatible merely because it uses an advisory lock; its exact acquisition point relative to entry rows, assignment rows, leave approval, and substitution slot locks still requires a shared lock-order design and forced tests.
+
+**Validation:** read-only source verification only. No test or production code was changed by this section. The existing CI run on `ebce3603b4cbdfbfca27ab085ccee933196443ce` remains the validation run for the current branch state; frontend Playwright status must be reported separately when complete.
