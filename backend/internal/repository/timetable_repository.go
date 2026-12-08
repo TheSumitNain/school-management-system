@@ -19,6 +19,7 @@ var (
 	ErrTimetableSubstitutionConflict = errors.New("cancel current or future dated substitutions before changing this recurring class")
 	ErrTimetableHistoryProtected = errors.New("this timetable class has substitution history and cannot be removed")
 	ErrTimetablePeriodInUse = errors.New("a period with scheduled classes cannot be changed into a break")
+	ErrTimetablePeriodBoundary = errors.New("there is no period in that direction")
 	ErrTimetableTeacherConflict = errors.New("teacher is already scheduled in this period")
 	ErrTimetableSectionConflict = errors.New("section already has a class in this period")
 	ErrInvalidTimetableInput = errors.New("invalid timetable input")
@@ -227,6 +228,88 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 		actorID,schoolID,action,fmt.Sprint(v.ID),yearID,number); err != nil { return nil, fmt.Errorf("audit timetable period: %w", err) }
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable period: %w", err) }
 	return &v, nil
+}
+
+// ReorderTimetablePeriod atomically swaps a period with its adjacent neighbour.
+func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID, schoolID, yearID, periodID int64, direction string) ([]TimetablePeriod, error) {
+	if r == nil || r.db == nil { return nil, ErrTimetableAccessDenied }
+	if yearID <= 0 || periodID <= 0 || (direction != "up" && direction != "down") { return nil, ErrInvalidTimetableInput }
+
+	tx, err := r.db.Begin(ctx)
+	if err != nil { return nil, fmt.Errorf("begin timetable period reorder: %w", err) }
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
+
+	// Lock recurring entries first, in the same order as period edits and
+	// substitution creation, then lock the period rows in a stable order.
+	var targetNumber int
+	if err = tx.QueryRow(ctx, `SELECT period_number FROM timetable_periods WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`, periodID, schoolID, yearID).Scan(&targetNumber); err != nil {
+		return nil, timetableWriteError(err)
+	}
+	var neighbourID int64
+	var neighbourNumber int
+	operator, order := "<", "DESC"
+	if direction == "down" { operator, order = ">", "ASC" }
+	query := fmt.Sprintf(`SELECT id,period_number FROM timetable_periods
+		WHERE school_id=$1 AND academic_year_id=$2 AND period_number %s $3
+		ORDER BY period_number %s,id %s LIMIT 1`, operator, order, order)
+	if err = tx.QueryRow(ctx, query, schoolID, yearID, targetNumber).Scan(&neighbourID, &neighbourNumber); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) { return nil, ErrTimetablePeriodBoundary }
+		return nil, fmt.Errorf("find adjacent timetable period: %w", err)
+	}
+
+	lockedEntries, lockErr := tx.Query(ctx, `SELECT id FROM timetable_entries
+		WHERE school_id=$1 AND academic_year_id=$2 AND period_id=ANY($3::bigint[])
+		ORDER BY id FOR UPDATE`, schoolID, yearID, []int64{periodID, neighbourID})
+	if lockErr != nil { return nil, fmt.Errorf("lock timetable entries before period reorder: %w", lockErr) }
+	for lockedEntries.Next() {
+		var entryID int64
+		if scanErr := lockedEntries.Scan(&entryID); scanErr != nil { lockedEntries.Close(); return nil, fmt.Errorf("scan timetable entry lock: %w", scanErr) }
+	}
+	if lockErr = lockedEntries.Err(); lockErr != nil { lockedEntries.Close(); return nil, fmt.Errorf("iterate timetable entry locks: %w", lockErr) }
+	lockedEntries.Close()
+
+	rows, err := tx.Query(ctx, `SELECT id,period_number FROM timetable_periods
+		WHERE school_id=$1 AND academic_year_id=$2 AND id=ANY($3::bigint[])
+		ORDER BY id FOR UPDATE`, schoolID, yearID, []int64{periodID, neighbourID})
+	if err != nil { return nil, fmt.Errorf("lock timetable periods: %w", err) }
+	locked := map[int64]int{}
+	for rows.Next() { var id int64; var number int; if err := rows.Scan(&id,&number); err != nil { rows.Close(); return nil, err }; locked[id]=number }
+	if err := rows.Err(); err != nil { rows.Close(); return nil, err }
+	rows.Close()
+	if len(locked) != 2 || locked[periodID] != targetNumber || locked[neighbourID] != neighbourNumber { return nil, ErrTimetableConflict }
+
+	var hasActiveSubstitution bool
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(
+		SELECT 1 FROM staff_substitutions ss
+		JOIN timetable_entries te ON te.id=ss.timetable_entry_id AND te.school_id=ss.school_id
+		WHERE ss.school_id=$1 AND te.academic_year_id=$2 AND te.period_id=ANY($3::bigint[])
+		  AND ss.status='active'
+		  AND ss.cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
+	)`, schoolID, yearID, []int64{periodID,neighbourID}).Scan(&hasActiveSubstitution); err != nil {
+		return nil, fmt.Errorf("check active substitutions before period reorder: %w", err)
+	}
+	if hasActiveSubstitution { return nil, ErrTimetableSubstitutionConflict }
+
+	var temporaryNumber int
+	if err = tx.QueryRow(ctx, `SELECT COALESCE(MAX(period_number),0)+1 FROM timetable_periods WHERE school_id=$1 AND academic_year_id=$2`, schoolID, yearID).Scan(&temporaryNumber); err != nil {
+		return nil, fmt.Errorf("allocate temporary period number: %w", err)
+	}
+	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`, periodID,schoolID,yearID,temporaryNumber); err != nil { return nil, timetableWriteError(err) }
+	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`, neighbourID,schoolID,yearID,targetNumber); err != nil { return nil, timetableWriteError(err) }
+	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`, periodID,schoolID,yearID,neighbourNumber); err != nil { return nil, timetableWriteError(err) }
+
+	if _, err = tx.Exec(ctx, `INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+		VALUES($1,$2,'school.timetable.period.reordered','timetable_period',$3,'success',
+		jsonb_build_object('academic_year_id',$4::bigint,'swapped_with_period_id',$5::bigint,'from_period_number',$6::integer,'to_period_number',$7::integer,'direction',$8::text))`,
+		actorID,schoolID,fmt.Sprint(periodID),yearID,neighbourID,targetNumber,neighbourNumber,direction); err != nil {
+		return nil, fmt.Errorf("audit timetable period reorder: %w", err)
+	}
+	if err = tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable period reorder: %w", err) }
+
+	items, err := r.ListTimetablePeriods(ctx,actorID,schoolID,yearID)
+	if err != nil { return nil, err }
+	return items,nil
 }
 
 const timetableEntryColumns = `te.id,te.school_id,te.academic_year_id,te.section_id,s.name,c.name,
