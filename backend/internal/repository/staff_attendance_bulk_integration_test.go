@@ -55,6 +55,43 @@ func newStaffAttendanceIntegrationFixture(t *testing.T) *staffAttendanceIntegrat
 	return f
 }
 
+
+func TestStaffAttendanceWriteRequiresAuthenticatedSchoolCalendarPostgresIntegration(t *testing.T) {
+	f := newStaffAttendanceIntegrationFixture(t)
+	day, err := time.Parse("2006-01-02", schooltime.TodayDate())
+	if err != nil { t.Fatalf("parse attendance date: %v", err) }
+
+	_, err = f.repo.Mark(context.Background(), f.actorID, f.schoolID, f.staffIDs[0], day, "present", nil)
+	if !errors.Is(err, ErrSchoolTimezoneNotConfigured) {
+		t.Fatalf("write without authenticated calendar error=%v; want ErrSchoolTimezoneNotConfigured", err)
+	}
+
+	var records int
+	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM staff_attendance_records WHERE school_id=$1 AND attendance_date=$2::date`, f.schoolID, schooltime.TodayDate()).Scan(&records); err != nil {
+		t.Fatalf("count rows after missing-calendar rejection: %v", err)
+	}
+	if records != 0 { t.Fatalf("rows after missing-calendar rejection=%d; want 0", records) }
+}
+
+func TestStaffAttendanceWriteRejectsStaleAuthenticatedTimezonePostgresIntegration(t *testing.T) {
+	f := newStaffAttendanceIntegrationFixture(t)
+	day, err := time.Parse("2006-01-02", schooltime.TodayDate())
+	if err != nil { t.Fatalf("parse attendance date: %v", err) }
+	if _, err := f.pool.Exec(f.ctx, `UPDATE public.schools SET timezone='Asia/Dubai' WHERE id=$1`, f.schoolID); err != nil {
+		t.Fatalf("change school timezone during stale-session test: %v", err)
+	}
+
+	_, err = f.repo.Mark(f.ctx, f.actorID, f.schoolID, f.staffIDs[0], day, "present", nil)
+	if !errors.Is(err, ErrSchoolTimezoneChanged) {
+		t.Fatalf("write with stale authenticated timezone error=%v; want ErrSchoolTimezoneChanged", err)
+	}
+	var records int
+	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM staff_attendance_records WHERE school_id=$1 AND attendance_date=$2::date`, f.schoolID, schooltime.TodayDate()).Scan(&records); err != nil {
+		t.Fatalf("count rows after stale-timezone rejection: %v", err)
+	}
+	if records != 0 { t.Fatalf("rows after stale-timezone rejection=%d; want 0", records) }
+}
+
 func TestStaffAttendanceRejectsDatesAfterEmploymentEndDatePostgresIntegration(t *testing.T) {
 	f := newStaffAttendanceIntegrationFixture(t)
 	today, err := time.Parse("2006-01-02", schooltime.TodayDate())
