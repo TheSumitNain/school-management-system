@@ -140,3 +140,12 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The action group now overrides the legacy absolute positioning, gives both controls separate 28px hit areas, and preserves danger styling only for Remove.
 - The focused Playwright test now asserts the Edit and Remove hit areas do not overlap before clicking Edit.
 - Re-run typecheck, build and the focused timetable Playwright spec after pulling this fix; this change is not yet locally validated.
+
+
+### Assignment dependency preview — 2026-12-08
+
+- The assignment-end dependency response now reports whether each recurring timetable entry has any substitution history and how many dated substitutions are currently active.
+- The resolution UI no longer offers removal when substitution history exists; it explains that the recurring entry must be retained and replaced instead.
+- Entries with active dated substitutions cannot be resolved until those substitutions are cancelled. The preview must be reopened after cancellation so the server-provided dependency state is refreshed.
+- Backend database constraints remain authoritative; the preview is guidance, not a replacement for transactional checks.
+- Focused E2E coverage now distinguishes an entry with retained substitution history from one with no history. Local validation is pending.
