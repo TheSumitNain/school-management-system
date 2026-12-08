@@ -609,6 +609,12 @@ export function createTimetableEntry(input: {
 }) {
   return api<{ entry: TimetableEntry }>("/school/timetable/entries", { method: "POST", body: JSON.stringify(input) });
 }
+export function updateTimetableEntry(entryID: number, input: {
+  academic_year_id: number; section_id: number; subject_id: number; teacher_principal_id: number;
+  teacher_subject_assignment_id: number; period_id: number; day_of_week: number; room?: string | null;
+}) {
+  return api<{ entry: TimetableEntry }>(`/school/timetable/entries/${entryID}`, { method: "PATCH", body: JSON.stringify(input) });
+}
 export function deleteTimetableEntry(entryID: number, academicYearID: number) {
   return api<{ message: string }>(`/school/timetable/entries/${entryID}?academic_year_id=${academicYearID}`, { method: "DELETE" });
 }
