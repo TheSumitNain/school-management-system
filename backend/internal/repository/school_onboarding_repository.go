@@ -131,9 +131,10 @@ func (r *SchoolOnboardingRepository) CreateSchoolWithAdmin(
 }
 
 
-// UpdateSchoolTimezone serializes changes per school and writes the metadata
-// update and its audit event atomically. Existing calendar DATEs and UTC
-// timestamps are intentionally left untouched.
+// UpdateSchoolTimezone serializes changes per school, verifies the reviewed
+// previous value against the row-locked value, and writes the metadata update
+// and audit event atomically. Existing calendar DATEs and UTC timestamps are
+// intentionally left untouched.
 type SchoolTimezoneUpdateResult struct {
 	SchoolID int64 `json:"school_id"`
 	PreviousTimezone *string `json:"previous_timezone"`
