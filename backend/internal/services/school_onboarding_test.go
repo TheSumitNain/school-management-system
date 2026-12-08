@@ -137,7 +137,7 @@ func TestSchoolOnboardingRejectsGoInvalidTimezoneBeforeRepositoryValidation(t *t
 		Name: "School", Code: "SCH-5", AdminUsername: "admin.user",
 		AdminInitialPassword: "StrongUnique!Pass123", Timezone: "IST",
 	})
-	if !errors.Is(err, ErrInvalidSchoolOnboarding) || repo.called {
+	if !errors.Is(err, ErrInvalidSchoolTimezone) || repo.called {
 		t.Fatalf("invalid timezone must be rejected before repository write, err=%v called=%v", err, repo.called)
 	}
 }
