@@ -133,3 +133,10 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 **Edit-class slice implemented (validation pending):** the page now exposes Edit on each scheduled class, preloads the existing section/assignment/period/day/room, uses the existing PATCH endpoint, excludes the edited row from local teacher/section conflict checks, and labels the modal/save action clearly. Server errors for current/future substitution protection and retained substitution history now return specific conflict codes/messages instead of a generic invalid-input response. The focused Playwright spec now covers the edit form and PATCH payload; run it locally before treating this slice as verified.
 
 **Next implementation slice:** complete the remaining consumer audit across all timetable references (including less-obvious query/report consumers), then add repository integration coverage for updating an entry with no active dated substitution, rejecting updates with current/future active coverage, and preserving past substitution snapshots.
+
+### Edit-action layout regression — 2026-12-08
+
+- Local validation reported that the Edit and Remove controls occupied the same absolute-positioned coordinates because the legacy `.timetable-entry button` rule still applied to both buttons.
+- The action group now overrides the legacy absolute positioning, gives both controls separate 28px hit areas, and preserves danger styling only for Remove.
+- The focused Playwright test now asserts the Edit and Remove hit areas do not overlap before clicking Edit.
+- Re-run typecheck, build and the focused timetable Playwright spec after pulling this fix; this change is not yet locally validated.
