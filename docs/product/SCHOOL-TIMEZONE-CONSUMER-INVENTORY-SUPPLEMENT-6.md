@@ -63,3 +63,18 @@ The Platform Admin timezone update now carries the exact `expected_previous_time
 - The comparison is performed after `SELECT ... FOR UPDATE`, so concurrent administrators cannot confirm against an obsolete timezone snapshot.
 - Integration coverage simulates a concurrent timezone change and verifies that the stale approval is rejected.
 - This guard protects configuration metadata only. It does not enable tenant-local date behavior or rewrite stored DATE values / UTC timestamps.
+
+## Explicit-timezone frontend calendar helpers — implemented, not yet adopted by pages
+
+`frontend/src/shared/date/schoolDate.ts` now exposes:
+- `schoolDateValueForTimezone(timeZone, instant)`
+- `schoolDateValueYearsAgoForTimezone(years, timeZone, instant)`
+- `schoolDateValueYearsAheadForTimezone(years, timeZone, instant)`
+
+These functions require a non-empty, whitespace-exact timezone identifier and a valid instant. Invalid timezone identifiers fail closed through `Intl.DateTimeFormat`; year offsets must be non-negative safe integers and resulting calendar years must remain within 0001–9999. Leap-day clamping uses Gregorian calendar arithmetic without converting the instant or date-only value through the browser timezone.
+
+The old `schoolDateValue`, `schoolDateValueYearsAgo`, and `schoolDateValueYearsAhead` exports remain as deprecated Asia/Kolkata compatibility wrappers so existing pages do not change behavior in this foundation batch. New school-scoped callers must use the explicit-timezone exports with `useSchoolTimezone()` context and must handle `configured=false` rather than falling back.
+
+Playwright coverage in `frontend/e2e/school-timezone-date.spec.ts` verifies timezone boundary differences (Asia/Kolkata, Asia/Dubai, Europe/London and America/Los_Angeles), leap-day year offsets, invalid/missing zones, invalid instants and invalid year offsets.
+
+The shared DatePicker and page callers are intentionally not switched yet. DatePicker remains a broad shared dependency; switching it before existing-school timezone reconciliation and an explicit unresolved-school UX would either partially activate tenant-local behavior or block date workflows for unresolved schools.
