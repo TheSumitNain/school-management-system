@@ -29,6 +29,15 @@ func newStaffAttendanceIntegrationFixture(t *testing.T) *staffAttendanceIntegrat
 	t.Cleanup(cancel)
 	var actorID, schoolID int64
 	if err := pool.QueryRow(ctx, `SELECT principal_id, school_id FROM users WHERE id=$1`, userID).Scan(&actorID, &schoolID); err != nil { t.Fatalf("load attendance actor: %v", err) }
+	// Configure a known tenant zone so repository writes exercise the
+	// authenticated-calendar contract used by production handlers.
+	if _, err := pool.Exec(ctx, `UPDATE public.schools SET timezone='Asia/Kolkata' WHERE id=$1`, schoolID); err != nil {
+		t.Fatalf("configure attendance fixture timezone: %v", err)
+	}
+	calendar, err := schooltime.NewCalendar("Asia/Kolkata")
+	if err != nil { t.Fatalf("create attendance fixture calendar: %v", err) }
+	ctx, err = schooltime.WithCalendar(ctx, calendar)
+	if err != nil { t.Fatalf("attach attendance fixture calendar: %v", err) }
 	platformAdminID := ensurePlatformAdminLifecycleActor(t, pool)
 	var roleID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='school_admin' AND principal_type='staff' AND scope_type='school' AND is_system=TRUE`, schoolID).Scan(&roleID); err != nil { t.Fatalf("load School Admin role: %v", err) }
