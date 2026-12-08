@@ -208,3 +208,10 @@ The Platform Admin school directory now reports two distinct facts for every sch
 The timezone management table displays **Unresolved**, **Validated**, or **Invalid identifier** instead of treating every non-empty value as trustworthy. This detects legacy/manual database values that may satisfy the nonblank schema constraint but are not recognized by PostgreSQL. The API type and repository integration test cover the new field. The list remains permission-gated by `platform.schools.read`; timezone mutation remains separately gated by `platform.schools.update`.
 
 This is a visibility/review aid, not automatic reconciliation. No timezone is inferred or bulk-assigned, and no tenant-local lifecycle enforcement is enabled. Go-side validation is still required when an operator submits a replacement value; the directory's validity flag is specifically the PostgreSQL catalog check used by the database trigger/runtime.
+
+## Tenant-local SQL date resolver — foundation only
+
+Migration V96 adds `public.school_local_date(school_id, instant)`. It resolves the timezone exclusively from the matching `schools` row and converts the supplied UTC instant to that tenant's calendar DATE. Its default instant is `statement_timestamp()`, allowing a caller to use one statement-stable reference time. The helper rejects missing schools, unresolved timezones, invalid/non-catalog timezone identifiers, and null instants with distinct SQLSTATE values (`PZ001`–`PZ004`).
+
+The PostgreSQL integration test covers Kolkata, Dubai, London, and Los Angeles around a UTC date boundary, plus all four failure classes. The helper is deliberately not yet wired into triggers or application writes: this creates a reusable database primitive without changing current behavior for schools whose timezone has not been reconciled. Future trigger migration must still use the affected row's `NEW.school_id`, preserve V86 canonical-leave semantics, and coordinate with the application transaction's `schools FOR SHARE` lock.
+
