@@ -68,3 +68,5 @@
 .timetable-empty-slot-hint{display:block;padding:8px 2px;color:var(--color-text-muted);font-size:10px;text-align:center}
 .timetable-form input[type="search"]{width:100%;min-height:40px;padding:0 11px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);color:var(--color-text);font:400 13px var(--font-family)}
 .timetable-form input[type="search"]:focus{outline:2px solid var(--color-focus-ring);outline-offset:1px;border-color:var(--color-brand)}
+
+.timetable-search-empty{color:var(--color-text-muted);font-size:11px;font-weight:500}
