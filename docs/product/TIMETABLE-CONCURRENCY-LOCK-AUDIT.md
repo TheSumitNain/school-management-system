@@ -380,3 +380,22 @@ Also inventory row counts and constraint/index definitions before and after the 
 The parent unique key is logically guaranteed by the primary key's uniqueness but still needs its exact declared column order for FK eligibility. The FK protects only the identity association; it does not solve date-resolved interval conflicts, publication concurrency, or tenant-timezone handling.
 
 **Decision:** this is a viable additive legacy integrity improvement, subject to preflight, lock-duration review, and migration/rollback tests. It is not authorization to implement the versioned timetable schema or to remove existing guards. No runtime code or migration was changed in this section.
+
+## 23. Source-level lock-order verification for substitution writes (2026-12-08)
+
+A read-only pass over `staff_substitution_repository.go` and migrations V60, V61, V92 and V94 confirms the following concrete legacy write path:
+
+1. `CreateStaffSubstitution` begins a transaction, authorizes the actor, reads the recurring entry's `period_id`, then inserts the substitution. The initial period lookup is not itself a row lock; the database BEFORE INSERT triggers provide the serialization/validation boundary.
+2. V61's `trg_lock_v61_staff_substitution_slot` locks the referenced `timetable_entries` row with `FOR UPDATE`, reads weekday/period, then acquires the legacy advisory key `school:substitute:ISO-weekday:period`.
+3. V60's validation trigger then locks the same entry, verifies school/year/date/weekday and teacher identity, checks original/substitute staff eligibility and the matching subject assignment, and snapshots the recurring entry/period data. It also acquires the same legacy substitute slot key before returning.
+4. V92 changes substitute staff/user eligibility row locks to `FOR SHARE` to permit FK `KEY SHARE` while retaining serialization against status changes. The assignment row remains a separate eligibility serialization resource.
+5. V72/V94 leave approval takes the compatible legacy advisory keys for each date/weekday/period in deterministic order. V94 limits periods to academic years overlapping the leave interval; it does not change the key identity.
+
+### Implications for version publication
+
+- The existing substitution writer does not acquire a school/year/scope/date publication lock, and its recurring-entry identity is still a legacy `timetable_entries.id` plus `period_id`. A publication implementation cannot claim serialization merely because it locks a version row, period row, or one of the V60/V61 advisory keys.
+- The V61/V60 path owns the entry row before it waits on the substitute-slot advisory key. Any new publication or schedule mutation that waits on the entry after holding a new scope lock could create a lock-order inversion. The shared protocol must be designed around the actual trigger order and verified with forced PostgreSQL wait edges.
+- V94's deterministic legacy key is period-ID based and leave approval expands it across overlapping academic years. It is not a date-resolved clock-interval identity and cannot prevent conflicts between different period IDs whose wall-clock intervals overlap in different timing sets.
+- Substitution snapshots are written by the V60 trigger from the live recurring entry/period. The versioned resolver must preserve this historical snapshot contract and must not silently repoint existing substitution rows when a publication becomes effective.
+
+**Gate remains unchanged:** no publication DDL, resolver write path, or weakening/replacement of V60–V94 guards is approved by this source review. Before implementation, define one shared date-resolved interval/resource identity and acquire its locks in a stable order across publication, substitution, leave approval, recurring-entry mutation and assignment replacement. Add forced tests for both transaction orders and assert actual PostgreSQL blocking edges, persisted snapshots, ledger state and audit atomicity.
