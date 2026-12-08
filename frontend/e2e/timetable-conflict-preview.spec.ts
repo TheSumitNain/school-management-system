@@ -172,6 +172,11 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Monday");
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Class 6 · Section A");
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Mathematics · teacher.one");
+  await periodDialog.getByLabel("This is a break period").check();
+  await periodDialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(periodDialog.getByRole("alert")).toContainText("Move the scheduled classes to another teaching period");
+  expect(periodUpdateRequests).toHaveLength(0);
+  await periodDialog.getByLabel("This is a break period").uncheck();
   await periodDialog.getByLabel("Starts at").fill("09:05");
   await periodDialog.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(() => periodUpdateRequests.length).toBe(1);
