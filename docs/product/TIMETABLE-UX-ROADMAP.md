@@ -30,7 +30,7 @@
 
 ## Phase 0 — Immediate usability improvements
 
-**Progress:** Day filtering, empty-slot editor launch, local assignment search, responsive weekday navigation (including tablet portrait), selected-section empty state, accessible table headers/caption, and loading/error/empty-state announcements are implemented. Phone/tablet keyboard and overflow checks, accessible table semantics, and the removal-confirmation flow are covered by the focused Playwright spec. Frontend typecheck/design-token check, production build and focused Playwright test have passed for the latest batches. Phase 0 remains in progress for the remaining responsive/accessibility review and any uncovered state gaps. The timetable workspace now also respects the operating-system reduced-motion preference for its loading spinner and interactive transitions; focused coverage is included in the timetable Playwright spec.
+**Progress: Complete (2026-12-08).** Day filtering, empty-slot editor launch, local assignment search, responsive weekday navigation (including tablet portrait), selected-section empty state, accessible table headers/caption, and loading/error/empty-state announcements are implemented. The focused Playwright spec covers phone/tablet keyboard navigation, tablet and phone horizontal-overflow checks, accessible table semantics, reduced-motion behavior, field-validation focus/associations, and the removal-confirmation flow. The user-confirmed focused suite passed all 4 tests, including conflict preview, read-only permission boundaries, timetable load recovery and initial academic-year retry. Frontend typecheck/design-token check and production build had passed in the preceding application-code validation batch; the latest retry-fixture batch changed only tests and documentation. Phase 0 exit criteria are met; proceed to Phase 1 with a data-contract and existing-period compatibility audit before implementation.
 
 Do this before adding complex version-management controls:
 - Keep the weekly grid as the default desktop view.
@@ -408,3 +408,11 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - **All four focused tests passed (4/4)**: teacher conflict preview, read-only permissions, timetable entry failure/recovery, and initial academic-year failure/retry.
 - The academic-year retry regression confirms two initial discovery attempts are failed, the explicit user retry succeeds, and only one timetable-period request is made after recovery.
 - This validates the focused Playwright suite. It does not replace a fresh typecheck/build run if application source changes later; this batch changed only the E2E fixture and documentation.
+
+
+### Phase 0 — UX foundation complete (2026-12-08)
+
+- Confirmed the Phase 0 exit criteria against the implemented page and focused E2E coverage: year/section/day context, mobile and tablet day navigation, actionable empty states, accessible table/state semantics, keyboard interaction, reduced-motion handling and responsive overflow.
+- The latest user-run focused Playwright suite passed **4/4**.
+- No schema or API changes are required to close Phase 0.
+- **Next:** Phase 1 guided school-day setup. Begin with a read-only audit of the existing period API/repository constraints and timetable consumers; do not introduce a migration or change the academic-year-wide period contract without a separate compatibility proposal and approval.
