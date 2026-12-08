@@ -109,9 +109,10 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
 
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Staff attendance" })).toBeVisible();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Monthly summary", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Daily register", exact: true }).click();
+  await page.getByRole("button", { name: "Switch to monthly summary", exact: true }).click();
+  const dailyRegisterToggle = page.getByRole("button", { name: "Switch to daily register", exact: true });
+  await expect(dailyRegisterToggle).toHaveText("Daily register");
+  await dailyRegisterToggle.click();
 
   await page.getByRole("button", { name: "Staff Directory", exact: true }).click();
   await expect(page.getByRole("heading", { name: "All staff" })).toBeVisible();
