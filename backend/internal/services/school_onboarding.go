@@ -7,9 +7,11 @@ import (
 	"strings"
 
 	"school-management-system/internal/repository"
+	"school-management-system/internal/schooltime"
 )
 
 var ErrInvalidSchoolOnboarding = errors.New("invalid school onboarding data")
+var ErrInvalidSchoolTimezone = errors.New("invalid school timezone")
 
 var (
 	schoolCodePattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{1,49}$`)
@@ -21,19 +23,22 @@ type SchoolOnboardingInput struct {
 	Code                 string
 	AdminUsername        string
 	AdminInitialPassword string
+	Timezone string
 }
 
 type SchoolOnboardingResult struct {
 	SchoolID         int64  `json:"id"`
 	SchoolName       string `json:"name"`
 	SchoolCode       string `json:"code"`
+	Timezone         string `json:"timezone"`
 	SchoolStatus     string `json:"status"`
 	AdminPrincipalID int64  `json:"principal_id"`
 	AdminUsername    string `json:"username"`
 }
 
 type schoolOnboardingRepository interface {
-	CreateSchoolWithAdmin(ctx context.Context, actorPrincipalID int64, name, code, adminUsername, passwordHash string) (*repository.SchoolOnboardingResult, error)
+	ValidateSchoolTimezone(ctx context.Context, timezone string) error
+	CreateSchoolWithAdmin(ctx context.Context, actorPrincipalID int64, name, code, timezone, adminUsername, passwordHash string) (*repository.SchoolOnboardingResult, error)
 	ListPlatformSchools(ctx context.Context, actorPrincipalID int64) ([]repository.PlatformSchoolRecord, error)
 }
 
@@ -62,8 +67,12 @@ func (s *SchoolOnboardingService) CreateSchoolWithAdmin(ctx context.Context, act
 	username := strings.ToLower(strings.TrimSpace(input.AdminUsername))
 	if len([]rune(name)) < 2 || len([]rune(name)) > 150 ||
 		!schoolCodePattern.MatchString(code) ||
-		!staffUsernamePattern.MatchString(username) {
+		!staffUsernamePattern.MatchString(username) || schooltime.ValidateIdentifier(input.Timezone) != nil {
 		return nil, ErrInvalidSchoolOnboarding
+	}
+
+	if err := s.repository.ValidateSchoolTimezone(ctx, input.Timezone); err != nil {
+		return nil, ErrInvalidSchoolTimezone
 	}
 
 	passwordHash, err := hashPasswordWithChecker(ctx, input.AdminInitialPassword, s.breachChecker)
@@ -71,7 +80,7 @@ func (s *SchoolOnboardingService) CreateSchoolWithAdmin(ctx context.Context, act
 		return nil, err
 	}
 
-	created, err := s.repository.CreateSchoolWithAdmin(ctx, actorPrincipalID, name, code, username, passwordHash)
+	created, err := s.repository.CreateSchoolWithAdmin(ctx, actorPrincipalID, name, code, input.Timezone, username, passwordHash)
 	if err != nil {
 		return nil, err
 	}
@@ -79,6 +88,7 @@ func (s *SchoolOnboardingService) CreateSchoolWithAdmin(ctx context.Context, act
 		SchoolID: created.SchoolID,
 		SchoolName: created.SchoolName,
 		SchoolCode: created.SchoolCode,
+		Timezone: created.Timezone,
 		SchoolStatus: created.SchoolStatus,
 		AdminPrincipalID: created.AdminPrincipalID,
 		AdminUsername: created.AdminUsername,
