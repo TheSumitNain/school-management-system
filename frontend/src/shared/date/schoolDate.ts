@@ -119,3 +119,22 @@ export function formatSchoolDateOnly(value: string, locale = "en-IN") {
     numberingSystem: "latn",
   }).format(calendarDate);
 }
+
+
+/**
+ * Formats an RFC3339 timestamp as a school-local instant.
+ * When the school timezone is unresolved, preserve the source timestamp rather
+ * than silently formatting it in the browser or machine timezone.
+ */
+export function formatSchoolTimestamp(value: string, timeZone: string | null, locale = "en-IN") {
+  if (!timeZone) return value;
+  const instant = new Date(value);
+  if (!Number.isFinite(instant.getTime())) return value;
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone,
+    calendar: "gregory",
+    numberingSystem: "latn",
+  }).format(instant);
+}
