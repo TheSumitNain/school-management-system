@@ -258,3 +258,33 @@ Only after all callers are migrated, rollback window passes and history checks a
 ## 13. Approval boundary
 
 This proposal is ready for product/technical review only. No schema, migration, API, resolver, setup wizard or user-visible versioning controls should be implemented until the model, legacy weekday handling, replacement semantics and timezone source are approved. Existing timetable behavior remains the compatibility baseline.
+
+
+## 14. Technical review follow-up — recommended defaults (2026-12-08)
+
+A follow-up source inspection checked the existing school, academic-year and timetable foundation migrations.
+
+### Confirmed repository facts
+
+- The current `schools` table stores name, code, status and timestamps; it has no timezone column.
+- `academic_years` already stores authoritative school-scoped `starts_on` and `ends_on` DATE values, with a valid-range check. These should be the migration boundary source; do not derive year dates from the school calendar or server clock.
+- V26 period and entry rows are school/year scoped. Period numbers are unique across the year, entries reference period IDs, and current DB guards enforce global year-wide period overlap plus weekday/period uniqueness.
+- The current timetable model has no persisted working-day schedule. An empty weekday therefore does not prove that the school is closed that day.
+- No authoritative school timezone field or persisted one-off timetable exception model was found in the inspected foundation schema.
+
+### Recommended product/technical defaults for approval
+
+1. **Legacy weekdays:** introduce an explicit `needs_review` migration state. Do not infer working/non-working from whether entries happen to exist. Keep the legacy timetable's current read/write behavior during compatibility rollout; before a school publishes its first newly configured version, require an administrator to confirm all seven weekday states. Once confirmed, working-day eligibility is enforced server-side. This avoids silently treating an empty weekday as a holiday or silently making every weekday a working day.
+2. **Timezone:** add a school-level IANA timezone setting, default existing Indian schools to `Asia/Kolkata` during the additive migration, and allow authorized school settings management to change it. Validate against the runtime's supported IANA timezone database. All timetable effective dates remain DATE values interpreted in this school timezone; never derive the date from UTC midnight. The default should be explicit and persisted, not an implicit server setting.
+3. **Published replacement:** keep the published timetable definition immutable. Represent effective-date assignment/supersession as a separate append-only publication record: a new publication names the replacement version, the superseded publication and the first effective school-local date. The resolver selects the latest valid publication in that explicit supersession chain for the requested date. This preserves original publication/audit evidence without editing the contents or silently rewriting historical allocations. A replacement must not retroactively alter dates before its effective-from date.
+4. **One-off days:** keep one-off closures/special schedules out of the weekly version model. In a later, separately scoped phase, add explicit date overrides (closed day, exceptional working day or special-day schedule) with school/section scope, reason, audit trail and precedence rules. Do not infer exceptions from holidays or silently mutate the weekly pattern. The initial versioning rollout should not ship a partial exception feature.
+
+### Consequence for the logical schema
+
+If these defaults are approved, refine the draft schema before implementation:
+- Add `schools.timezone` as an IANA timezone identifier with an explicit `Asia/Kolkata` backfill for existing Indian tenants.
+- Give each legacy version/day a migration review state; only fully reviewed versions can be published as newly configured versions.
+- Separate immutable version content from append-only publication/effective-date assignment records. Effective-date replacement is an audited publication operation, not an in-place edit to a published version.
+- Keep date overrides out of the first migration and track them as a later product phase.
+
+These are recommendations, not approved requirements. No migration or application code has been changed.
