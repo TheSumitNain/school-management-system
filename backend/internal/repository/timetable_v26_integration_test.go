@@ -274,16 +274,35 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	if _,selfErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,selfReplacementResolutions);!errors.Is(selfErr,ErrInvalidAcademicInput){
 		t.Fatalf("self-replacement resolution error=%v; want ErrInvalidAcademicInput",selfErr)
 	}
-	// A revoked replacement assignment must not be accepted, even when its
-	// scope and teacher otherwise match the timetable dependency.
-	if _,err=tx.Exec(ctx,`UPDATE teacher_subject_assignments SET revoked_at=NOW() WHERE id=$1`,replacementAssignmentID);err!=nil{
+	// A revoked replacement assignment must not be accepted. Use a dedicated
+	// candidate so the immutable history row stays revoked while the valid
+	// replacement remains available to the later eligibility checks.
+	var revokedCandidateID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO users(school_id,username,password_hash,status)
+		VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,schoolID,fmt.Sprintf("wlr-%d",suffix)).Scan(&revokedCandidateID);err!=nil{
+		t.Fatalf("create revoked replacement candidate: %v",err)
+	}
+	if _,err=tx.Exec(ctx,`INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type)
+		VALUES($1,$2,$3,'Revoked Candidate Teacher','Teacher','9876543222','teaching')`,revokedCandidateID,schoolID,fmt.Sprintf("WR-%d",suffix));err!=nil{
+		t.Fatalf("create revoked replacement candidate profile: %v",err)
+	}
+	if _,err=tx.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)`,revokedCandidateID,teacherRoleID,actorID);err!=nil{
+		t.Fatalf("assign Teacher role to revoked replacement candidate: %v",err)
+	}
+	var revokedReplacementAssignmentID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
+		VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,schoolID,yearID,sectionID,subjectID,revokedCandidateID,actorID).Scan(&revokedReplacementAssignmentID);err!=nil{
+		t.Fatalf("create revoked replacement assignment fixture: %v",err)
+	}
+	if _,err=tx.Exec(ctx,`UPDATE teacher_subject_assignments SET revoked_at=NOW() WHERE id=$1`,revokedReplacementAssignmentID);err!=nil{
 		t.Fatalf("revoke replacement assignment fixture: %v",err)
 	}
-	if _,revokedErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions);!errors.Is(revokedErr,ErrInvalidAcademicInput){
-		t.Fatalf("revoked replacement resolution error=%v; want ErrInvalidAcademicInput",revokedErr)
+	revokedResolutions:=[]TeacherAssignmentTimetableResolution{
+		{TimetableEntryID:entryIDs[0],ReplacementAssignmentID:&revokedReplacementAssignmentID},
+		{TimetableEntryID:entryIDs[1],Remove:true},
 	}
-	if _,err=tx.Exec(ctx,`UPDATE teacher_subject_assignments SET revoked_at=NULL WHERE id=$1`,replacementAssignmentID);err!=nil{
-		t.Fatalf("restore replacement assignment fixture after revoked-candidate check: %v",err)
+	if _,revokedErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,revokedResolutions);!errors.Is(revokedErr,ErrInvalidAcademicInput){
+		t.Fatalf("revoked replacement resolution error=%v; want ErrInvalidAcademicInput",revokedErr)
 	}
 	// An assignment whose inclusive end date is before today is not an
 	// eligible timetable replacement, even if its teacher is otherwise active.
