@@ -157,7 +157,14 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(page.getByRole("option", { name: "Chemistry · teacher.three" })).toHaveCount(0);
   await slotForm.getByRole("button", { name: "Cancel" }).click();
 
-  await page.getByRole("button", { name: "Edit Mathematics for Monday" }).click();
+  const editAction = page.getByRole("button", { name: "Edit Mathematics for Monday" });
+  const removeAction = page.getByRole("button", { name: "Remove Mathematics from Monday" });
+  const editBounds = await editAction.boundingBox();
+  const removeBounds = await removeAction.boundingBox();
+  expect(editBounds).not.toBeNull();
+  expect(removeBounds).not.toBeNull();
+  expect(editBounds!.x + editBounds!.width).toBeLessThanOrEqual(removeBounds!.x);
+  await editAction.click();
   const editDialog = page.getByRole("dialog", { name: "Edit timetable class" });
   const editForm = editDialog.locator("form.timetable-form");
   await expect(editForm.getByRole("button", { name: "Class / section" })).toContainText("Class 6 · Section A");
