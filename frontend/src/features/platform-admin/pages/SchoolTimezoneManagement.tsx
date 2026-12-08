@@ -147,9 +147,9 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
               <input value={timezone} onChange={event => { setTimezone(event.target.value); setFieldError(""); }} autoCapitalize="none" spellCheck={false} placeholder="e.g. Asia/Kolkata" required />
               <small>Examples: Asia/Kolkata, Asia/Dubai, Europe/London. Use the school’s actual timezone.</small>
             </label>
-            <label><FieldLabel label="Reason for change" required />
-              <textarea value={reason} onChange={event => { setReason(event.target.value); setFieldError(""); }} minLength={10} maxLength={500} rows={3} placeholder="Explain why this school's timezone needs to change." required />
-              <small>{reason.trim().length}/500 characters · 10 minimum</small>
+            <label><FieldLabel label="Reason and verification evidence" required />
+              <textarea value={reason} onChange={event => { setReason(event.target.value); setFieldError(""); }} minLength={10} maxLength={500} rows={3} placeholder="Record who at the school confirmed the timezone, the verification date, and the reason for this setting." required />
+              <small>Include the confirmation source and date (for example, School Admin confirmation on 2026-12-08). Do not paste passwords or sensitive documents. {reason.trim().length}/500 characters · 10 minimum</small>
             </label>
             {fieldError && <small className="app-field-error" role="alert">{fieldError}</small>}
             <button type="submit" className="primary" disabled={!selectedSchool || updateTimezone.isPending}>{updateTimezone.isPending ? "Updating…" : "Review timezone update"}</button>
