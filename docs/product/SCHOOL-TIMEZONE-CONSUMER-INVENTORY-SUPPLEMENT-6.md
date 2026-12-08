@@ -215,3 +215,10 @@ Migration V96 adds `public.school_local_date(school_id, instant)`. It resolves t
 
 The PostgreSQL integration test covers Kolkata, Dubai, London, and Los Angeles around a UTC date boundary, plus all four failure classes. The helper is deliberately not yet wired into triggers or application writes: this creates a reusable database primitive without changing current behavior for schools whose timezone has not been reconciled. Future trigger migration must still use the affected row's `NEW.school_id`, preserve V86 canonical-leave semantics, and coordinate with the application transaction's `schools FOR SHARE` lock.
 
+
+
+## Staff Attendance SQL timezone error translation — implemented
+
+The Staff Attendance repository now translates the tenant-local SQL resolver's reserved SQLSTATE family into stable domain errors: `PZ001` (school row missing), `PZ002` (timezone unresolved), `PZ003` (timezone identifier invalid), and `PZ004` (invalid/null instant). The HTTP handler returns explicit 404/409 responses for missing, unresolved, and invalid school timezone configuration; an invalid instant is treated as invalid attendance input. Unit tests cover all four SQLSTATE mappings and the invalid-timezone HTTP response.
+
+This is forward-compatible error handling only. V96 is still not invoked by Staff Attendance queries or writes, and the V86 IST-based trigger remains active. No date eligibility behavior has changed in this batch.
