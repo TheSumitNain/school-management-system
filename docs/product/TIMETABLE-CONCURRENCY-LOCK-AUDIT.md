@@ -334,3 +334,49 @@ Because the integration gate was enabled, this run also executes the repository'
 - `TestConcurrentTeacherAssignmentEndsSerializeOnSharedReplacementAssignmentPostgresIntegration`.
 
 **Result:** the listed test cases passed as part of the full backend CI run, each once (`-count=1`). This upgrades their earlier execution-pending entries in Sections 15–21 to CI-verified for the exact tested interleavings. It does not supply repeated-run stability evidence, prove arbitrary lock-set safety, or establish global deadlock freedom. The half-day leave rule remains conservative, and all version-publication/date-resolved interval scenarios remain design-stage gates.
+
+
+## 15. Composite entry/period/year FK — migration preflight and rollout gates (2026-12-08)
+
+The legacy schema inspection confirms that all four candidate columns are present and non-null on both sides:
+
+- Parent: `timetable_entries(id, school_id, academic_year_id, period_id)`.
+- Child: `staff_substitutions(timetable_entry_id, school_id, academic_year_id, period_id)`.
+
+The existing V26/V60 constraints independently scope the entry by `(id, school_id)`, the academic year by `(academic_year_id, school_id)`, and the period by `(period_id, school_id, academic_year_id)`. The V60 trigger also verifies that the supplied period equals the referenced entry's period and then makes the entry/period/year identity immutable. The composite FK is therefore an additional declarative integrity layer, not a replacement for the trigger's runtime checks or the immutable-history guard.
+
+### Required preflight
+
+Before adding the parent candidate key or child FK, run this read-only check on a production-like copy and record that it returns zero rows:
+
+```sql
+SELECT ss.id,
+       ss.timetable_entry_id,
+       ss.school_id,
+       ss.academic_year_id,
+       ss.period_id,
+       te.academic_year_id AS entry_academic_year_id,
+       te.period_id AS entry_period_id
+  FROM public.staff_substitutions ss
+  LEFT JOIN public.timetable_entries te
+    ON te.id = ss.timetable_entry_id
+   AND te.school_id = ss.school_id
+   AND te.academic_year_id = ss.academic_year_id
+   AND te.period_id = ss.period_id
+ WHERE te.id IS NULL
+ ORDER BY ss.id;
+```
+
+Also inventory row counts and constraint/index definitions before and after the migration. Do not "repair" mismatches by rewriting substitution history or snapshots. A mismatch requires an explicit, reviewed data-repair decision before the constraint is introduced.
+
+### Expand/validate/contract sequence
+
+1. Add the exact parent unique key on `timetable_entries(id, school_id, academic_year_id, period_id)`. Although `id` is already globally unique, PostgreSQL requires a matching unique key for the referenced composite column list.
+2. Add the child composite FK as `NOT VALID`, retaining the existing three scope FKs and all V60/V60-history triggers.
+3. Validate the new FK in a separate migration/deployment step after preflight and operational lock-duration review.
+4. Keep the old FKs until the new relationship has been validated in every supported environment and rollback has been rehearsed. Any later removal of redundant constraints is a separate contract decision, not part of the expand migration.
+5. Test both valid writes and rejected cross-entry period/year combinations, plus cancellation/history immutability and delete-restrict behavior. Verify that no legacy ID or substitution snapshot changes.
+
+The parent unique key is logically guaranteed by the primary key's uniqueness but still needs its exact declared column order for FK eligibility. The FK protects only the identity association; it does not solve date-resolved interval conflicts, publication concurrency, or tenant-timezone handling.
+
+**Decision:** this is a viable additive legacy integrity improvement, subject to preflight, lock-duration review, and migration/rollback tests. It is not authorization to implement the versioned timetable schema or to remove existing guards. No runtime code or migration was changed in this section.
