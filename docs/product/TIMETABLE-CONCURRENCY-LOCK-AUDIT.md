@@ -115,3 +115,18 @@ Leave approval must resolve every affected date against the applicable timetable
 - Migration rollback and legacy trigger compatibility are demonstrated before contract-stage cleanup.
 
 **Current conclusion:** the code confirms different lock prefixes and the V60/V61/V62/V72 trigger interactions. The simple assignment-row/entry-row cycle is excluded for a substitution on the very entry linked to that same assignment, but multi-entry and cross-dependency interleavings remain unproven. No global lock order is approved, no deadlock-freedom claim is made, and no DDL should be authored until the forced tests establish the safe contract.
+
+
+## 8. First forced-concurrency regression test added (pending execution)
+
+Added `backend/internal/repository/academic_assignment_substitution_concurrency_integration_test.go` with a deterministic linked-entry interleaving:
+
+1. A session-level advisory lock holds the replacement teacher's exact legacy weekday/period key.
+2. The real `EndTeacherSubjectAssignmentWithResolutions` repository operation locks the ending assignment and linked entry, then is observed waiting inside the recurring-entry UPDATE trigger on that key.
+3. The real `CreateStaffSubstitution` operation starts for the same entry. The test waits until its INSERT is observed blocked on the entry row held by assignment-end.
+4. Releasing the advisory barrier lets assignment-end replace the entry and commit. The waiting substitution must then re-read the entry, reject the now-stale original-teacher identity, and leave no substitution row.
+5. Final assertions check the replacement teacher/assignment, absence of partial substitution history, and exactly one assignment-end and entry-replacement audit event.
+
+The barrier is a real PostgreSQL advisory lock and waiter observations establish the interleaving; short polling intervals are used only to observe database lock state, not to create ordering. The test uses the dedicated PostgreSQL integration fixture and must be run with `RUN_POSTGRES_INTEGRATION_TESTS=1` and `DB_NAME=school_management_test`.
+
+**Validation status: not yet executed.** Do not treat this test as passing or as proof of global deadlock freedom until it is run repeatedly against PostgreSQL. It covers the linked-entry replacement path only; unrelated-entry assignment eligibility and multi-entry replacement races remain separate cases.
