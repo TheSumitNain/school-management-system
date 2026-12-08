@@ -240,3 +240,16 @@ Application and SQL implementation must migrate together for assignment lifecycl
 8. V87/V89 historical backfill values remain immutable; no retroactive timezone rewrite.
 
 **No application code, tests, or SQL migrations changed in this pass.** This is an inventory and test-coverage clarification only.
+
+
+## Class In-charge assignment date consumers in the same repository
+
+The assignment audit also found tenant-date dependencies for permanent Class In-charge assignments in `academic_assignment_repository.go`:
+
+- `RevokeClassInchargeAssignment` filters revocation with `effective_to IS NULL OR effective_to >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date`. Replace with the same trusted operation-local school DATE used by teacher-assignment revocation.
+- `PreviewTeacherSubjectAssignmentDependencies` counts active linked substitutions with `cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date`. The preview is school-scoped; its blocking count must use the school's resolved local DATE so it agrees with the subsequent transaction/trigger decision. Preserve the single-query dependency preview and no per-row date lookup.
+- `ReplaceClassInchargeAssignment` closes the previous row at `effectiveFrom - 1 day`; that is date arithmetic on an explicit DATE and must remain timezone-independent.
+- `EndClassInchargeAssignment` stores the supplied inclusive DATE; it does not need a current-date conversion in the repository body.
+- V89's omitted-effective_from trigger default uses explicit IST today, while its historical backfill from assigned_at is a one-time persisted DATE and must not be rewritten.
+
+This expands the assignment migration batch to include both Teacher Subject and Class In-charge current-date boundaries. Keep effective_from/effective_to and cover_date as DATE values throughout.
