@@ -366,7 +366,7 @@ func (r *AcademicRepository) DeleteTimetableEntry(ctx context.Context,actorID,sc
 	defer func(){_=tx.Rollback(ctx)}()
 	if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return err}
 	tag,err:=tx.Exec(ctx,`DELETE FROM timetable_entries WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`,id,schoolID,yearID)
-	if err!=nil{return fmt.Errorf("delete timetable entry: %w",err)}
+	if err!=nil{return fmt.Errorf("delete timetable entry: %w",timetableWriteError(err))}
 	if tag.RowsAffected()==0{return ErrTimetableNotFound}
 	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome)
 		VALUES($1,$2,'school.timetable.entry.deleted','timetable_entry',$3,'success')`,actorID,schoolID,fmt.Sprint(id));err!=nil{return fmt.Errorf("audit timetable entry deletion: %w",err)}
