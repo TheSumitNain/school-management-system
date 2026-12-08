@@ -369,6 +369,8 @@ export function TimetableManagementPage({ permissions }: Props) {
         {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()}><Plus size={15}/> Add period</button><button type="button" className="timetable-primary" onClick={() => openEntryDialog()} disabled={!periods.some(period => !period.is_break) || !sections.length || !assignments.length}><Plus size={15}/> Add class</button></div>}
       </div>
 
+      {!canManage && <div className="timetable-note" role="status">Read-only view: you can review the timetable, but you do not have permission to change periods or class assignments.</div>}
+
       <div className="timetable-filters">
         <label>Academic year
           <Select ariaLabel="Academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => { const nextYearID = Number(value); if (nextYearID === yearID) return; referenceRequestRef.current?.abort(); setLoading(true); setError(""); setPeriods([]); setEntries([]); setSections([]); setAssignments([]); setYearID(nextYearID); setSectionID(0); }} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
