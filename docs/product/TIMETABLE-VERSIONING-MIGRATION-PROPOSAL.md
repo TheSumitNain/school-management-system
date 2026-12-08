@@ -29,30 +29,24 @@ Names below are conceptual. Final SQL names, key types and index conventions mus
 
 ### 3.1 timetable_versions
 
-One row represents a complete weekly schedule definition for one scope and effective date range.
+One row represents a complete weekly schedule definition for one school, academic year and scope. It does **not** own authoritative effective-date boundaries; those belong exclusively to the append-only `timetable_publications` ledger.
 
 Fields:
 - id, school_id, academic_year_id
 - name
 - scope: school_default or section_override
 - section_id: null for school default; required for section override
-- effective_from, effective_to (inclusive school-local date)
-- status: draft, published, archived
-- revision_number and optional replaces_version_id
-- created/updated/published actor IDs and timestamps
-- change_reason for publish/replacement audit
+- status: draft or published
+- revision_number and optional source/revision lineage metadata
+- created/updated actor IDs and timestamps
 
 Constraints:
 - School, academic year and section ownership enforced with composite foreign keys or equivalent tenant-safe constraints.
-- Effective dates ordered and within the academic year.
 - section_id is null exactly when scope is school_default.
-- Only published versions participate in effective resolution.
-- Published versions are immutable. Corrections create a new draft/revision.
-- Published school-default ranges cannot overlap for the same school/year.
-- Published override ranges cannot overlap for the same school/year/section.
-- Default and override ranges may overlap; overrides for different sections may overlap.
-- Drafts may overlap; publish rechecks under a scope-specific lock to prevent concurrent conflicting publishes.
-
+- A version belongs to exactly one scope and academic year.
+- Published versions and all version-owned schedule content are immutable. Corrections clone into a new draft/revision.
+- Effective-date validity, forward-only succession and publication overlap/branch prevention are enforced by `timetable_publications`, not by mutable ranges on this table.
+- Draft versions may coexist. Publication serializes on the exact school/year/scope (and section for overrides), validates the current lineage tail, then appends a publication.
 ### 3.2 timetable_timing_sets
 
 A timing set belongs to exactly one timetable version. It stores a reusable day-clock pattern such as Regular or Saturday Half-Day.
@@ -314,7 +308,7 @@ These references establish useful product patterns, not a claim that our schema 
 ### Final decisions
 
 1. **Legacy weekdays — explicit administrator review.** Existing timetable rows do not prove whether an empty weekday is a working day. Migration records weekday state as `needs_review` where it cannot be safely determined. Existing legacy reads/writes remain on the compatibility path. Before the first newly configured version can be published, an authorized school administrator must confirm all seven weekdays as working/non-working and select a timing set for each working day. After publication, working-day and period eligibility is enforced by the server. No automatic inference from missing entries.
-2. **Timezone — persisted school-level IANA timezone.** Add a school-level timezone identifier. Backfill existing India-based schools to the explicit value `Asia/Kolkata`; do not leave the value implicit or derive it from the host/server. Validate IANA identifiers. Academic-year `DATE` boundaries remain authoritative; effective dates and wall-clock timetable times are interpreted in the school's timezone. Audit/event timestamps remain UTC instants. An authorized school settings workflow may change the timezone, with an audited change and no silent rewriting of historical dates.
+2. **Timezone — persisted school-level IANA timezone.** Add a school-level timezone identifier. Backfill `Asia/Kolkata` only for tenants whose India location is confirmed by authoritative school records. Inventory every tenant first; unresolved or non-India tenants must be reported and explicitly resolved rather than silently assigned an India timezone. Never infer timezone from server location. Validate IANA identifiers. Academic-year `DATE` boundaries remain authoritative; effective dates and wall-clock timetable times are interpreted in the school's timezone. Audit/event timestamps remain UTC instants. An authorized school settings workflow may change the timezone, with an audited change and no silent rewriting of historical dates.
 3. **Publication and replacement — immutable content plus append-only publication ledger.** A timetable version stores schedule content and scope, not mutable effective-date boundaries. Draft content can be edited; once published, the version content is immutable. A separate append-only publication record assigns a version to a scope from an inclusive school-local effective date and records the publication actor/time, reason and the publication it supersedes. The record is never edited or deleted. The resolver follows the explicit supersession lineage and selects the publication effective on the requested date; the prior publication remains resolvable for dates before the replacement's effective date. New publications cannot silently rewrite dates before their effective-from date. Any exceptional retroactive correction requires a separate privileged, explicitly audited correction operation and is not part of the initial rollout. Publish is serialized per school/year/scope (section for overrides), and the transaction rejects invalid, overlapping or branched lineage.
 4. **One-off dates — separate later feature.** Closures, exceptional working days and special-day schedules are not encoded as weekly versions or fake weekday patterns. A later date-override feature will define school/section scope, date, override type, optional schedule, reason, audit trail and explicit precedence. It is excluded from the first weekly versioning rollout.
 
