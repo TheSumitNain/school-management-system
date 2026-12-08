@@ -434,3 +434,17 @@ Implemented on this branch after the assignment-consumer audit:
 - Tests were added/updated for Go identifier policy and onboarding validation paths.
 
 The change is configuration foundation only. It does not add the existing-school update endpoint, does not resolve any legacy NULL timezone, does not add timezone to authenticated tenant context, and does not change any DATE/timestamp consumer or SQL trigger. V87/V89 and all previously inventoried IST consumers remain active until the complete tenant-context migration is ready.
+
+### Existing-school timezone metadata update — implemented
+
+The next configuration batch adds the explicit update path without enabling tenant-local date behavior:
+
+- `PATCH /platform/schools/:schoolID/metadata/timezone` uses `platform.schools.update` permission middleware. Repository authorization independently requires an active Platform Admin with the same permission.
+- The service performs Go tzdata validation and one PostgreSQL `pg_timezone_names` lookup before opening the update transaction. Lookup outages remain operational errors.
+- The repository authorizes inside the transaction, locks the school row with `FOR UPDATE`, then compares the current timezone. An identical value is an idempotent no-op and does not create an audit event.
+- A configured timezone cannot be changed without explicit confirmation. Every actual change requires a trimmed 10–500 character reason.
+- School timezone update and `platform.school.timezone.updated` audit event (old/new identifiers and reason) commit atomically. Failure to write audit rolls back the metadata change.
+- Platform Admin now has a permission-gated School timezones tab showing each school's configured/unresolved status and current IANA identifier. Existing timezone changes require a confirmation dialog.
+- A PostgreSQL integration test covers initial configuration, missing confirmation, successful change, audit metadata and denial for a staff principal.
+
+No existing school is backfilled or inferred. This batch does not add trusted tenant context, migrate Go/SQL/frontend date consumers, change historical DATE values or UTC instants, or enable enforcement for unresolved schools.
