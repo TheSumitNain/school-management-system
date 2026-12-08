@@ -221,12 +221,17 @@ test("school onboarding refreshes the school list and delegated permissions can 
   await expect(summary.getByText("1", { exact: true }).first()).toBeVisible();
   await expect(summary.getByText("Unresolved")).toBeVisible();
   await expect(summary.getByText("Invalid identifier")).toBeVisible();
+  await expect(summary.getByText("Active schools needing review")).toBeVisible();
+  await expect(summary.getByText("Inactive / pending needing review")).toBeVisible();
   const configurationFilter = page.getByRole("combobox", { name: "Filter schools" });
   await configurationFilter.selectOption("unresolved");
   await expect(page.getByRole("row").filter({ hasText: "Unresolved School" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Sunrise Public School" })).toHaveCount(0);
   await configurationFilter.selectOption("invalid");
   await expect(page.getByRole("row").filter({ hasText: "Invalid Zone School" })).toBeVisible();
+  await configurationFilter.selectOption("all");
+  await configurationFilter.selectOption("validated");
+  await expect(page.getByRole("row").filter({ hasText: "Sunrise Public School" })).toBeVisible();
   await configurationFilter.selectOption("all");
 });
 
