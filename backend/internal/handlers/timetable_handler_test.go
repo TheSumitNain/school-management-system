@@ -143,3 +143,16 @@ func TestTimetableErrorExplainsSpecificSlotConflict(t *testing.T) {
 		})
 	}
 }
+
+
+func TestTimetableHistoryProtectedDeletionReturnsConflict(t *testing.T) {
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	timetableError(ctx, repository.ErrTimetableHistoryProtected, "Timetable entry")
+	if recorder.Code != 409 {
+		t.Fatalf("expected status 409, got %d: %s", recorder.Code, recorder.Body.String())
+	}
+	body := recorder.Body.String()
+	if !strings.Contains(body, "timetable_history_protected") || !strings.Contains(body, "has substitution history and cannot be removed") {
+		t.Fatalf("history-protection response is unclear: %s", body)
+	}
+}
