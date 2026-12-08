@@ -22,6 +22,7 @@ type PlatformSchoolRecord struct {
 	ID int64 `json:"id"`
 	Timezone *string `json:"timezone"`
 	TimezoneConfigured bool `json:"timezone_configured"`
+	TimezoneValid bool `json:"timezone_valid"`
 	Name string `json:"name"`
 	Code string `json:"code"`
 	Status string `json:"status"`
@@ -257,7 +258,8 @@ func (r *SchoolOnboardingRepository) ListPlatformSchools(ctx context.Context, ac
 		return nil, ErrPlatformSchoolListDenied
 	}
 	rows, err := r.db.Query(ctx, `
-		SELECT id, name, code, status, created_at, timezone
+		SELECT id, name, code, status, created_at, timezone,
+		       (timezone IS NOT NULL AND EXISTS (SELECT 1 FROM pg_timezone_names zone WHERE zone.name = schools.timezone)) AS timezone_valid
 		FROM schools
 		ORDER BY LOWER(name), id
 	`)
@@ -268,7 +270,7 @@ func (r *SchoolOnboardingRepository) ListPlatformSchools(ctx context.Context, ac
 	schools := make([]PlatformSchoolRecord, 0)
 	for rows.Next() {
 		var school PlatformSchoolRecord
-		if err := rows.Scan(&school.ID, &school.Name, &school.Code, &school.Status, &school.CreatedAt, &school.Timezone); err != nil {
+		if err := rows.Scan(&school.ID, &school.Name, &school.Code, &school.Status, &school.CreatedAt, &school.Timezone, &school.TimezoneValid); err != nil {
 			return nil, fmt.Errorf("scan platform school: %w", err)
 		}
 		school.TimezoneConfigured = school.Timezone != nil && *school.Timezone != ""
