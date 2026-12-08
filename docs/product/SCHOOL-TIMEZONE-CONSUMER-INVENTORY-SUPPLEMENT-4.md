@@ -261,3 +261,44 @@ File: `frontend/src/features/school-admin/pages/TeacherAssignmentsPage.tsx`
 3. Platform Admin views need a separately defined platform timestamp display policy; school-specific records may require an owning-school timezone field or server-provided display context.
 4. Onboarding must accept and validate the timezone before creating the school, persist it atomically with school/principal/audit records, and return it in the creation response. Existing schools without verified timezone remain unresolved rather than silently defaulting to IST.
 5. Do not derive a tenant timezone from browser locale, browser offset, IP geolocation, or a presumed India default.
+
+
+---
+
+## Backend authenticated-school context and onboarding — direct implementation audit
+
+The following files were fetched from the exact feature branch.
+
+### Authentication principal and middleware
+
+- `backend/internal/models/auth_principal.go`: `AuthPrincipal` contains principal ID/type/status, school ID, username, token version, and session flags; it has no school timezone.
+- `backend/internal/repository/principal_authorization_repository.go`: `LoadPrincipalForAuthentication` already joins `users` to `schools` to verify that a staff member's school is active. It currently selects school status only, not `schools.timezone`.
+- `backend/internal/middleware/auth.go`: after loading the live principal, middleware sets principal ID/type/token version and, for staff, school ID in Gin context. It does not resolve or set a school timezone.
+- `backend/internal/handlers/auth_handler.go`: login, MFA completion, and refresh responses serialize a principal response containing ID/type/status/school_id/username/password-change flag only. No timezone is returned.
+- This is a promising single authenticated-boundary integration point for staff requests: the existing live principal load can carry the tenant timezone alongside school ID without putting mutable timezone metadata into JWT claims or the browser's pinned principal identity. However, timezone changes must become visible on the next request/context refresh, and the principal identity key must remain based on principal identity only.
+- Parent principals can have links to multiple schools and do not have one canonical `school_id`; any parent-facing tenant context must resolve the explicitly selected/authorized school, not infer a default school. Platform Admin principals likewise have no tenant timezone and require a separate platform display policy.
+
+### School repository
+
+- `backend/internal/repository/school_repository.go` exposes `GetByID`, currently selecting only id/name/code/status.
+- This repository is a natural explicit school-context lookup point if the application needs a reusable school metadata read independent of authentication. It should return the nullable/unresolved timezone state and should not silently fall back to IST.
+
+### School onboarding path
+
+- `backend/internal/handlers/school_onboarding_handler.go`: request currently accepts name, code, school-admin username, and initial password; response returns school id/name/code/status.
+- `backend/internal/services/school_onboarding.go`: service validates school name/code/username, checks/hashes password, then delegates the atomic creation. There is no timezone input or validation.
+- `backend/internal/repository/school_onboarding_repository.go`: a single transaction inserts the school, creates the first user principal, assigns School Admin, writes `platform.school.created` audit metadata, and commits. The school insert currently writes only name/code/status. The school list query returns id/name/code/status/created_at.
+- The onboarding transaction is the correct place to persist an already validated timezone atomically with school creation and include the chosen timezone in the creation audit metadata. Validate the IANA identifier before beginning the transaction. Return timezone and configured state in the response/list contract.
+- Do not add a fallback timezone to this repository. Legacy schools remain unresolved until explicitly verified.
+
+### Architecture note
+
+The existing per-request live principal load provides a low-N+1 path for staff timezone context, but it is not a universal school-context solution for parent/platform principals. Design one explicit tenant-context contract that:
+1. derives staff school ID from the live authenticated principal;
+2. derives parent school ID only from an explicitly selected, authorized school relationship;
+3. keeps Platform Admin context separate;
+4. carries the validated timezone and configured/unresolved state through request context/API;
+5. never trusts a client-supplied school ID or timezone without authorization;
+6. keeps timezone mutable metadata out of signed token identity claims unless a deliberate version/invalidation design is introduced.
+
+No backend production code or migration was changed in this audit.
