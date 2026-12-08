@@ -534,7 +534,10 @@ test("timetable retry recovers when the initial academic-year request fails", as
     } });
     if (path === "/school/academic-years") {
       yearRequests += 1;
-      if (yearRequests === 1) return route.fulfill({ status: 503, json: { message: "Academic years are temporarily unavailable." } });
+      // React.StrictMode mounts effects twice in the development E2E build.
+      // Fail both initial discovery attempts so the live attempt exposes the error state;
+      // the explicit user retry is the third request and succeeds.
+      if (yearRequests <= 2) return route.fulfill({ status: 503, json: { message: "Academic years are temporarily unavailable." } });
       return route.fulfill({ json: { academic_years: [
         { id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
       ] } });
@@ -556,14 +559,14 @@ test("timetable retry recovers when the initial academic-year request fails", as
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
-  await expect.poll(() => yearRequests).toBe(1);
+  await expect.poll(() => yearRequests).toBe(2);
   const loadError = page.getByRole("alert");
   await expect(loadError).toContainText("Could not load timetable");
   await expect(loadError).toContainText("Academic years are temporarily unavailable.");
   await loadError.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  expect(yearRequests).toBe(2);
+  expect(yearRequests).toBe(3);
   expect(periodRequests).toBe(1);
 });
 
