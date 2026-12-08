@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { notifyToast } from "../../../shared/notifications";
-import { CalendarClock, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { CalendarClock, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments,
-  getTimetablePeriods, getTimetableEntries, saveTimetablePeriod, createTimetableEntry, deleteTimetableEntry,
+  getTimetablePeriods, getTimetableEntries, saveTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry,
 } from "../api";
@@ -36,6 +36,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [editingEntry, setEditingEntry] = useState<TimetableEntry | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [periodDraft, setPeriodDraft] = useState({ period_number: "", name: "", starts_at: "", ends_at: "", is_break: false });
   const [entryDraft, setEntryDraft] = useState({ section_id: "", assignment_id: "", period_id: "", day_of_week: "1", room: "" });
@@ -59,17 +60,17 @@ export function TimetableManagementPage({ permissions }: Props) {
   const selectedEntryDay = Number(entryDraft.day_of_week);
   const teacherDayEntries = useMemo(
     () => selectedEntryAssignment
-      ? entries.filter(item => item.teacher_principal_id === selectedEntryAssignment.teacher_principal_id && item.day_of_week === selectedEntryDay)
+      ? entries.filter(item => item.id !== editingEntry?.id && item.teacher_principal_id === selectedEntryAssignment.teacher_principal_id && item.day_of_week === selectedEntryDay)
           .sort((a, b) => a.period_number - b.period_number)
       : [],
-    [entries, selectedEntryAssignment, selectedEntryDay],
+    [entries, selectedEntryAssignment, selectedEntryDay, editingEntry],
   );
   const sectionDayEntries = useMemo(
     () => selectedEntrySection
-      ? entries.filter(item => item.section_id === selectedEntrySection.id && item.day_of_week === selectedEntryDay)
+      ? entries.filter(item => item.id !== editingEntry?.id && item.section_id === selectedEntrySection.id && item.day_of_week === selectedEntryDay)
           .sort((a, b) => a.period_number - b.period_number)
       : [],
-    [entries, selectedEntrySection, selectedEntryDay],
+    [entries, selectedEntrySection, selectedEntryDay, editingEntry],
   );
   const teacherSlotConflictEntry = selectedEntryPeriod
     ? teacherDayEntries.find(item => item.period_id === selectedEntryPeriod.id)
@@ -155,6 +156,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   function closeDialog() {
     if (saving) return;
     setDialog(null);
+    setEditingEntry(null);
     setFieldErrors({});
   }
   function openPeriodDialog() {
@@ -162,8 +164,15 @@ export function TimetableManagementPage({ permissions }: Props) {
     setFieldErrors({});
     setDialog("period");
   }
-  function openEntryDialog(slot?: { day: number; periodID: number }) {
-    setEntryDraft({ section_id: String(sectionID || sections[0]?.id || ""), assignment_id: "", period_id: String(slot?.periodID ?? periods.find(period => !period.is_break)?.id ?? ""), day_of_week: String(slot?.day ?? 1), room: "" });
+  function openEntryDialog(slot?: { day: number; periodID: number }, entry?: TimetableEntry) {
+    setEditingEntry(entry ?? null);
+    setEntryDraft({
+      section_id: String(entry?.section_id ?? (sectionID || sections[0]?.id || "")),
+      assignment_id: String(entry?.teacher_subject_assignment_id ?? ""),
+      period_id: String(entry?.period_id ?? slot?.periodID ?? periods.find(period => !period.is_break)?.id ?? ""),
+      day_of_week: String(entry?.day_of_week ?? slot?.day ?? 1),
+      room: entry?.room ?? "",
+    });
     setAssignmentSearch("");
     setFieldErrors({});
     setDialog("entry");
@@ -205,20 +214,23 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (!period || period.is_break) errors.period_id = "Select a teaching period, not a break.";
     if (!Number(entryDraft.day_of_week)) errors.day_of_week = "Select a weekday.";
     if (section && assignment && period && Number(entryDraft.day_of_week)) {
-      if (entries.some(item => item.section_id === section.id && item.day_of_week === Number(entryDraft.day_of_week) && item.period_id === period.id)) errors.period_id = "This section already has a class in that period and day.";
-      if (entries.some(item => item.teacher_principal_id === assignment.teacher_principal_id && item.day_of_week === Number(entryDraft.day_of_week) && item.period_id === period.id)) errors.assignment_id = "This teacher is already scheduled in that period and day.";
+      if (entries.some(item => item.id !== editingEntry?.id && item.section_id === section.id && item.day_of_week === Number(entryDraft.day_of_week) && item.period_id === period.id)) errors.period_id = "This section already has a class in that period and day.";
+      if (entries.some(item => item.id !== editingEntry?.id && item.teacher_principal_id === assignment.teacher_principal_id && item.day_of_week === Number(entryDraft.day_of_week) && item.period_id === period.id)) errors.assignment_id = "This teacher is already scheduled in that period and day.";
     }
     if (Object.keys(errors).length) { setFieldErrors(errors); return; }
     if (!assignment || !section || !period) return;
     setSaving(true); setFeedback(null);
     try {
-      await createTimetableEntry({
+      const input = {
         academic_year_id: yearID, section_id: section.id, subject_id: assignment.subject_id,
         teacher_principal_id: assignment.teacher_principal_id, teacher_subject_assignment_id: assignment.id,
         period_id: period.id, day_of_week: Number(entryDraft.day_of_week), room: entryDraft.room.trim() || null,
-      });
+      };
+      if (editingEntry) await updateTimetableEntry(editingEntry.id, input);
+      else await createTimetableEntry(input);
       setDialog(null);
-      notifyToast("success", "Class added to the weekly timetable.");
+      setEditingEntry(null);
+      notifyToast("success", editingEntry ? "Timetable class updated." : "Class added to the weekly timetable.");
       setFeedback(null);
       await loadSchedule(yearID);
     } catch (reason) {
@@ -279,7 +291,10 @@ export function TimetableManagementPage({ permissions }: Props) {
               const cell = visibleEntries.filter(entry => entry.period_id === period.id && entry.day_of_week === index + 1);
               return <td key={day}>{period.is_break ? <span className="break-label">Break</span> : cell.length ? cell.map(entry => <article className="timetable-entry" key={entry.id}>
                 <b>{entry.subject_name}</b><span>{entry.class_name} · {entry.section_name}</span><small>{entry.teacher_username}{entry.room ? ` · ${entry.room}` : ""}</small>
-                {canManage && <button type="button" aria-label={`Remove ${entry.subject_name} from ${day}`} onClick={() => void removeEntry(entry)}><Trash2 size={13}/></button>}
+                {canManage && <div className="timetable-entry-actions">
+                  <button type="button" aria-label={`Edit ${entry.subject_name} for ${day}`} onClick={() => openEntryDialog(undefined, entry)}><Pencil size={13}/></button>
+                  <button type="button" aria-label={`Remove ${entry.subject_name} from ${day}`} onClick={() => void removeEntry(entry)}><Trash2 size={13}/></button>
+                </div>}
               </article>) : canManage && sectionID ? <button type="button" className="timetable-empty-slot" aria-label={`Add class to ${day}, ${period.name}`} onClick={() => openEntryDialog({ day: index + 1, periodID: period.id })}><Plus size={13}/> Add class</button> : <span className="timetable-empty-slot-hint">{canManage ? "Select a section to add a class" : "—"}</span>}</td>;
             })}
           </tr>)}</tbody>
@@ -327,7 +342,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             </div>}
             <small>Only saved recurring timetable entries are shown. An empty slot does not establish staff availability. The database rechecks conflicts when you save.</small>
           </section>}
-          <div className="timetable-form-actions"><button type="button" className="timetable-secondary" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="timetable-primary" disabled={saving}>{saving ? "Saving…" : "Add to timetable"}</button></div>
+          <div className="timetable-form-actions"><button type="button" className="timetable-secondary" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="timetable-primary" disabled={saving}>{saving ? "Saving…" : editingEntry ? "Save changes" : "Add to timetable"}</button></div>
         </form>
       </Modal>
     </section>
