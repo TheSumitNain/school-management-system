@@ -486,3 +486,13 @@ The proposal defines:
 - Migration command uses golang-migrate `m.Up()`; driver/version transaction semantics still need verification before assuming whole-migration atomicity.
 - Updated the schema design with these findings and corrected the candidate lock order so resource advisory locks are not acquired before existing entry-row locks.
 - **No application/schema/migration changes.** Remaining read-only checks: fetch exact V61/V63 SQL, inspect assignment-end/replacement lock order, verify tenant timezone geography and prove composite FK compatibility.
+
+### Timetable versioning — assignment-lock and migration-runner follow-up (2026-12-08)
+
+- Audited V26/V60 SQL and current `academic_assignment_repository.go`: period overlap currently uses a school/year advisory lock; substitution creation locks the recurring entry, then staff/user and substitute assignment eligibility rows, snapshots legacy schedule values and takes a teacher/day/period advisory lock; assignment-end resolution locks the assignment row, then all linked timetable entries in ascending ID order before applying replacement/removal.
+- This confirms multiple lock families and a potential concurrency interaction that must be tested rather than papered over with an assumed global lock order. Added six forced-concurrency scenarios to the schema design exit gate.
+- Class-in-charge replacement locks the previous assignment and creates a successor atomically; it does not directly rewrite timetable entries.
+- Verified backend dependency is golang-migrate v4.20.1. Under the configured default PostgreSQL driver path, each migration file is sent as one query and PostgreSQL's implicit transaction applies to the multi-statement query; migration chain as a whole is not one transaction. Non-transactional statements such as CREATE INDEX CONCURRENTLY need separate handling.
+- Confirmed `schools` has no reliable timezone/geography column. Asia/Kolkata cannot be assigned to every tenant based only on existing code assumptions; an authoritative per-school timezone mapping must be confirmed by the operator before backfill.
+- Exact V61/V63 migration SQL still has not been located/fetched, so their detailed trigger predicates and lock order remain unverified. No schema or application changes.
+- Updated [TIMETABLE-VERSIONING-SCHEMA-DESIGN.md](TIMETABLE-VERSIONING-SCHEMA-DESIGN.md) with the source facts, transaction semantics, test matrix and remaining gates.
