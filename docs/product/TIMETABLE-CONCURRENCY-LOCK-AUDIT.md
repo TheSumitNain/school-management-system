@@ -257,3 +257,11 @@ This is a bounded contention reduction, **not** the final date-resolved timetabl
 V94 regression coverage: `staff_leave_substitution_v94_lock_scope_integration_test.go` holds the exact legacy-compatible advisory key for a period in a non-overlapping academic year and asserts that approval of a leave request in the target year completes without waiting for that unrelated lock. This is intended to fail against V72's school-wide period expansion and pass with V94. Database execution remains pending.
 
 Period-edit race regression coverage: `timetable_period_substitution_concurrency_integration_test.go` forces substitution creation to acquire the timetable entry before the period editor, pauses substitution on the exact legacy slot advisory key, and confirms the period editor waits on the entry then rejects the timing change after the substitution commits. Database execution is pending.
+
+## 18. Period reorder versus substitution creation — forced interleaving added (2026-12-08)
+
+Added `TestTimetablePeriodReorderSerializesBehindSubstitutionCreationPostgresIntegration`. It creates two adjacent periods and a recurring entry in the target period, holds the substitute teacher's exact legacy weekday/period advisory key, then starts real substitution creation. Once PostgreSQL confirms substitution creation is waiting on that key (after it has locked the recurring entry), the test starts `ReorderTimetablePeriod` and observes its linked-entry `FOR UPDATE` query waiting on the same entry.
+
+After releasing the advisory barrier, substitution must commit first and reorder must return `ErrTimetableSubstitutionConflict`. Final assertions require both period numbers to remain unchanged, no reorder audit event to be written, and exactly one active substitution to exist. This covers the substitution-first interleaving for a two-period adjacent swap; it does not establish global lock-order safety or cover the reverse ordering.
+
+**Validation status: authored; PostgreSQL execution pending.** Run the targeted test against `school_management_test` before marking this interleaving verified.
