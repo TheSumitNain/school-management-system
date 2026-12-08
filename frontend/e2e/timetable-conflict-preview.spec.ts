@@ -238,6 +238,19 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(page.getByRole("button", { name: "Move Period 1 down" })).toBeDisabled();
 
   const queryCountBeforeMobileNavigation = entryQueries.length;
+  // Tablet portrait should use the focused day navigator too, rather than the
+  // compressed seven-column grid.
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const tabletDayNav = page.getByRole("navigation", { name: "Choose timetable day" });
+  await expect(tabletDayNav).toBeVisible();
+  await tabletDayNav.getByRole("button", { name: "Wed" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".timetable-grid")).toHaveClass(/single-day/);
+  await expect(page.locator(".timetable-grid thead")).toContainText("Wednesday");
+  expect(entryQueries).toHaveLength(queryCountBeforeMobileNavigation);
+  const tabletDocumentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(tabletDocumentWidth).toBeLessThanOrEqual(768);
+
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileDayNav = page.getByRole("navigation", { name: "Choose timetable day" });
   await expect(mobileDayNav).toBeVisible();
