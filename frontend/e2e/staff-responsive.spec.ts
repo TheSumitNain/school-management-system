@@ -119,7 +119,7 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
   await expect(page.getByRole("textbox", { name: "Search staff by name, code, designation, mobile or username" })).toBeVisible();
 
   await page.getByRole("button", { name: "Leave", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Leave & Holidays" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
   const holidayRow = page.locator(".staff-leave-holiday-row");
   await expect(holidayRow).toContainText("Annual School Foundation and Community Celebration Day");
