@@ -51,7 +51,7 @@
 .timetable-checkbox input{width:16px;height:16px;accent-color:var(--color-brand)}
 .timetable-form-actions{display:flex;justify-content:flex-end;gap:9px;padding-top:8px;border-top:1px solid var(--color-border)}
 .timetable-form .app-select{width:100%}
-@media(max-width:760px){.timetable-page .heading{flex-direction:column;align-items:stretch}.timetable-actions{width:100%}.timetable-actions button{flex:1}.timetable-filters{align-items:stretch}.timetable-filters label{min-width:100%;}.timetable-refresh{margin-left:0;width:100%}.timetable-time-fields{grid-template-columns:1fr}}
+@media(max-width:820px){.timetable-page .heading{flex-direction:column;align-items:stretch}.timetable-actions{width:100%}.timetable-actions button{flex:1}.timetable-filters{align-items:stretch}.timetable-filters label{min-width:100%;}.timetable-refresh{margin-left:0;width:100%}.timetable-time-fields{grid-template-columns:1fr}}
 
 /* Timetable filters and editor fields use the shared project form scale. */
 .timetable-filters label,.timetable-form > label{gap:var(--form-label-control-gap);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
@@ -61,7 +61,7 @@
 
 /* A focused single-day view avoids the full weekly grid width on smaller screens. */
 .timetable-grid.single-day{min-width:560px}
-@media(max-width:760px){.timetable-grid.single-day{min-width:100%;table-layout:auto}.timetable-grid.single-day th:first-child{width:112px}.timetable-grid.single-day th,.timetable-grid.single-day td{padding:8px 6px}.timetable-grid.single-day td{min-width:0}}
+@media(max-width:820px){.timetable-grid.single-day{min-width:100%;table-layout:auto}.timetable-grid.single-day th:first-child{width:112px}.timetable-grid.single-day th,.timetable-grid.single-day td{padding:8px 6px}.timetable-grid.single-day td{min-width:0}}
 
 .timetable-empty-slot{width:100%;min-height:42px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px dashed var(--color-brand-border);border-radius:var(--radius-sm);background:var(--color-surface-muted);color:var(--color-brand);font:600 10px var(--font-family);cursor:pointer;opacity:.8;transition:background .15s,border-color .15s,opacity .15s}
 .timetable-empty-slot:hover{background:var(--color-brand-subtle);border-color:var(--color-brand);opacity:1}
@@ -99,7 +99,7 @@
 .timetable-section-empty b{color:var(--color-text);font-size:12px}
 .timetable-section-empty span{color:var(--color-text-muted);font-size:11px;line-height:1.45}
 .timetable-section-empty button{flex:0 0 auto;min-height:34px;font-size:11px}
-@media(max-width:760px){
+@media(max-width:820px){
   .timetable-mobile-day-nav{display:flex}
   .timetable-filters label:nth-child(2){display:none}
   .timetable-section-empty{align-items:stretch;flex-direction:column}
