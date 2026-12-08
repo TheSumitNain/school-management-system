@@ -115,6 +115,18 @@ func TestTimetableErrorExplainsSpecificSlotConflict(t *testing.T) {
 			code: "timetable_section_conflict",
 			message: "This section already has a class during the selected period. Choose another period.",
 		},
+		{
+			name: "active substitution protects period timing",
+			err: repository.ErrTimetableSubstitutionConflict,
+			code: "timetable_substitution_conflict",
+			message: "A current or future substitute assignment uses this timetable slot.",
+		},
+		{
+			name: "occupied period cannot become break",
+			err: repository.ErrTimetablePeriodInUse,
+			code: "timetable_period_in_use",
+			message: "Move the scheduled classes to another teaching period before converting this period into a break.",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
