@@ -250,3 +250,12 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - This serializes period creation, manual number edits and adjacent swaps for one academic year without blocking period changes in other schools or academic years.
 - The existing entry-first row-lock order and active-substitution protection remain in place after the advisory lock is acquired.
 - **Validation passed (2026-12-08):** focused PostgreSQL integration test `TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration` passed (1.730s); backend repository (2.736s), handler (1.709s) and service (22.379s) package suites passed with `-count=1`; `go vet ./...` completed without errors. A Windows temporary `repository.test.exe` cleanup lock interrupted the first combined run after the focused test passed; rerunning the backend suite separately completed successfully. Frontend code is unchanged by this hardening.
+
+### Mobile day navigation and section empty state — implementation added (validation pending, 2026-12-08)
+
+- Added a compact weekday navigation strip for mobile. Selecting All or a weekday changes only the already-loaded timetable view; it does not issue another timetable API request.
+- The existing desktop Show days filter remains the control on larger screens; the mobile strip replaces that select at the mobile breakpoint to make day switching easier to reach.
+- Selecting one day uses the existing single-day grid layout, so the period column and selected weekday remain readable without forcing the full seven-day grid width onto a phone.
+- When an administrator filters to a section with no scheduled classes, the page now explains that the section is empty and offers an Add first class action. Empty period cells remain directly actionable.
+- Added focused Playwright assertions for mobile navigation, single-day rendering, no additional API fetch on day/section filtering, and the empty-section call to action.
+- **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright test.
