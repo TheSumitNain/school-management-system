@@ -74,7 +74,7 @@ func TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgr
 		var principalID int64
 		if err := pool.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status)
 			VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id`,
-			schoolID, "asrace-"+label+"-"+suffix).Scan(&principalID); err != nil {
+			schoolID, "asr-"+label+"-"+suffix).Scan(&principalID); err != nil {
 			t.Fatalf("create %s teacher account: %v", label, err)
 		}
 		if _, err := pool.Exec(ctx, `INSERT INTO staff_profiles
