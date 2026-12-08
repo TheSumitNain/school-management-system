@@ -288,8 +288,8 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await removeClass.click();
   const removeDialog = page.getByRole("dialog", { name: "Remove timetable class?" });
   await expect(removeDialog).toContainText("Remove Mathematics from Class 6 · Section A on Monday?");
-  await expect(removeDialog.getByRole("button").first()).toHaveText("Cancel");
-  await expect(removeDialog.getByRole("button").last()).toHaveText("Remove class");
+  await expect(removeDialog.locator(".app-modal-actions button").first()).toHaveText("Cancel");
+  await expect(removeDialog.locator(".app-modal-actions button").last()).toHaveText("Remove class");
   await removeDialog.getByRole("button", { name: "Cancel" }).click();
   await expect(removeDialog).toHaveCount(0);
   await removeClass.click();
