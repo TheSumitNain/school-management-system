@@ -101,3 +101,78 @@ func TestListPlatformSchoolsPostgresIntegration(t *testing.T) {
 		t.Fatalf("School staff listing error = %v, want ErrPlatformSchoolListDenied", err)
 	}
 }
+
+
+// TestUpdateSchoolTimezonePostgresIntegration verifies confirmation, row-locked
+// update, permission enforcement, and atomic audit metadata in PostgreSQL.
+func TestUpdateSchoolTimezonePostgresIntegration(t *testing.T) {
+	_, pool, actorUserID := newPostgresIntegrationRepository(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	var actorID, schoolID int64
+	err := pool.QueryRow(ctx, `
+		SELECT ap.id, u.school_id
+		FROM users u
+		JOIN auth_principals ap ON ap.id=u.principal_id
+		WHERE u.id=$1
+	`, actorUserID).Scan(&actorID, &schoolID)
+	if err != nil { t.Fatalf("load staff and school fixture: %v", err) }
+
+	var platformAdminID int64
+	err = pool.QueryRow(ctx, `
+		SELECT ap.id
+		FROM platform_admin_accounts pa
+		JOIN auth_principals ap ON ap.id=pa.principal_id
+		JOIN principal_roles pr ON pr.principal_id=ap.id AND pr.revoked_at IS NULL
+		JOIN roles r ON r.id=pr.role_id
+		JOIN role_permissions rp ON rp.role_id=r.id
+		JOIN permissions p ON p.id=rp.permission_id
+		WHERE ap.status='active' AND p.permission_key='platform.schools.update'
+		  AND p.scope_type='platform' AND p.is_active=TRUE
+		LIMIT 1
+	`).Scan(&platformAdminID)
+	if errors.Is(err, pgx.ErrNoRows) { t.Skip("no active Platform Admin fixture with platform.schools.update") }
+	if err != nil { t.Fatalf("find authorized Platform Admin fixture: %v", err) }
+
+	var originalTimezone *string
+	if err := pool.QueryRow(ctx,`SELECT timezone FROM schools WHERE id=$1`,schoolID).Scan(&originalTimezone); err != nil {
+		t.Fatalf("read original school timezone: %v",err)
+	}
+	defer func(){ _,_ = pool.Exec(context.Background(),`UPDATE schools SET timezone=$2 WHERE id=$1`,schoolID,originalTimezone) }()
+
+	repo := NewSchoolOnboardingRepository(pool)
+	first, err := repo.UpdateSchoolTimezone(ctx,platformAdminID,schoolID,"Asia/Kolkata","Initial timezone configuration for integration test",false)
+	if err != nil { t.Fatalf("configure unresolved school timezone: %v",err) }
+	if !first.Changed || first.Timezone!="Asia/Kolkata" { t.Fatalf("unexpected initial timezone update: %+v",first) }
+
+	if _,err:=repo.UpdateSchoolTimezone(ctx,platformAdminID,schoolID,"Asia/Dubai","Approved timezone change for integration test",false); !errors.Is(err,ErrPlatformSchoolTimezoneConfirmationRequired) {
+		t.Fatalf("existing timezone change without confirmation error=%v",err)
+	}
+	var stillConfigured string
+	if err:=pool.QueryRow(ctx,`SELECT timezone FROM schools WHERE id=$1`,schoolID).Scan(&stillConfigured);err!=nil || stillConfigured!="Asia/Kolkata" {
+		t.Fatalf("unconfirmed update changed timezone: value=%q err=%v",stillConfigured,err)
+	}
+
+	second,err:=repo.UpdateSchoolTimezone(ctx,platformAdminID,schoolID,"Asia/Dubai","Approved timezone change for integration test",true)
+	if err!=nil { t.Fatalf("confirmed timezone change: %v",err) }
+	if !second.Changed || second.PreviousTimezone==nil || *second.PreviousTimezone!="Asia/Kolkata" || second.Timezone!="Asia/Dubai" {
+		t.Fatalf("unexpected confirmed timezone update: %+v",second)
+	}
+
+	var auditCount int
+	if err:=pool.QueryRow(ctx,`
+		SELECT COUNT(*) FROM audit_events
+		WHERE actor_principal_id=$1 AND school_id=$2
+		  AND action='platform.school.timezone.updated'
+		  AND metadata->>'previous_timezone'='Asia/Kolkata'
+		  AND metadata->>'new_timezone'='Asia/Dubai'
+		  AND metadata->>'reason'='Approved timezone change for integration test'
+	`,platformAdminID,schoolID).Scan(&auditCount);err!=nil || auditCount!=1 {
+		t.Fatalf("expected one atomic timezone audit event, count=%d err=%v",auditCount,err)
+	}
+
+	if _,err:=repo.UpdateSchoolTimezone(ctx,actorID,schoolID,"Asia/Kolkata","Unauthorized attempt by staff actor",true); !errors.Is(err,ErrPlatformSchoolTimezoneUpdateDenied) {
+		t.Fatalf("staff timezone update error=%v, want denied",err)
+	}
+}
