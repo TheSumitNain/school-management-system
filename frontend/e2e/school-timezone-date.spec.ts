@@ -3,6 +3,7 @@ import {
   schoolDateValueForTimezone,
   schoolDateValueYearsAgoForTimezone,
   schoolDateValueYearsAheadForTimezone,
+  formatSchoolDateOnly,
 } from "../src/shared/date/schoolDate";
 
 test("school calendar date is derived from the supplied tenant timezone, not the browser timezone", () => {
@@ -39,12 +40,11 @@ test("timezone helpers reject invalid instants", () => {
 
 
 test("date-only formatting preserves the calendar day independently of browser timezone", async () => {
-  const { formatSchoolDateOnly } = await import("../src/shared/date/schoolDate");
-
   expect(formatSchoolDateOnly("2026-12-31")).toBe(
     new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC", calendar: "gregory", numberingSystem: "latn" }).format(new Date("2026-12-31T00:00:00.000Z")),
   );
   expect(formatSchoolDateOnly("2026-12-31T00:00:00Z")).toBe(formatSchoolDateOnly("2026-12-31"));
   expect(formatSchoolDateOnly("2026-02-30")).toBe("2026-02-30");
+  expect(formatSchoolDateOnly("0001-01-01")).not.toBe("0001-01-01");
   expect(formatSchoolDateOnly("not-a-date")).toBe("not-a-date");
 });
