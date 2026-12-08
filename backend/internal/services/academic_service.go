@@ -224,6 +224,15 @@ func (s *AcademicService) CreateClassInchargeAssignment(ctx context.Context,acto
 	if s==nil||s.repository==nil{return nil,repository.ErrAcademicAccessDenied}
 	return s.repository.CreateClassInchargeAssignment(ctx,actorID,schoolID,yearID,sectionID,teacherID)
 }
+
+// CreateClassInchargeAssignmentWithDates preserves the date-only API contract
+// while delegating to repositories that support explicit effective ranges.
+func (s *AcademicService) CreateClassInchargeAssignmentWithDates(ctx context.Context,actorID,schoolID,yearID,sectionID,teacherID int64,effectiveFrom time.Time,effectiveTo *time.Time)(*repository.ClassInchargeAssignment,error){
+	if s==nil||s.repository==nil{return nil,repository.ErrAcademicAccessDenied}
+	creator,ok:=s.repository.(interface{CreateClassInchargeAssignmentWithDates(context.Context,int64,int64,int64,int64,int64,time.Time,*time.Time)(*repository.ClassInchargeAssignment,error)})
+	if !ok{return nil,repository.ErrAcademicAccessDenied}
+	return creator.CreateClassInchargeAssignmentWithDates(ctx,actorID,schoolID,yearID,sectionID,teacherID,effectiveFrom,effectiveTo)
+}
 func (s *AcademicService) RevokeClassInchargeAssignment(ctx context.Context,actorID,schoolID,assignmentID int64)error{
 	if s==nil||s.repository==nil{return repository.ErrAcademicAccessDenied}
 	return s.repository.RevokeClassInchargeAssignment(ctx,actorID,schoolID,assignmentID)
