@@ -303,3 +303,10 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Loading now announces itself as a polite status; load failures use an alert; no-year, no-period and no-class states expose status semantics. Decorative spinner/calendar icons are hidden from assistive technology.
 - Extended the focused Playwright test to assert the table's accessible name and header scopes. No API or database behavior changed.
 - **Validation passed (2026-12-08):** frontend typecheck/design-token check, production build and focused `timetable-conflict-preview.spec.ts` Playwright test (1/1), including the accessible table name and header-scope assertions.
+
+
+### Timetable reduced-motion support — validated (2026-12-08)
+
+- The timetable loading spinner and interactive action transitions respect the operating-system `prefers-reduced-motion` setting.
+- The focused Playwright spec emulates reduced motion and verifies the spinner animation is disabled and the action transition resolves to zero duration.
+- **Validation passed (2026-12-08):** frontend `npm run typecheck` (including design-token check), production `npm run build`, and `npx playwright test e2e/timetable-conflict-preview.spec.ts --workers=1` (1/1).
