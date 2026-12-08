@@ -44,6 +44,7 @@ func timetableError(c *gin.Context,err error,resource string){
 	case errors.Is(err,repository.ErrTimetableConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_slot_conflict","message":"This timetable slot conflicts with an existing entry. Refresh the timetable and choose another slot."})
 	case errors.Is(err,repository.ErrTimetableSubstitutionConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_substitution_conflict","message":"A current or future substitute assignment uses this timetable slot. Cancel it before changing the recurring class or period timing."})
 	case errors.Is(err,repository.ErrTimetableHistoryProtected):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_history_protected","message":"This class has substitution history and cannot be removed. Keep the historical record and edit only if no current or future substitution is active."})
+	case errors.Is(err,repository.ErrTimetablePeriodInUse):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_period_in_use","message":"Move the scheduled classes to another teaching period before converting this period into a break."})
 	case errors.Is(err,repository.ErrInvalidTimetableInput):c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable data; check the academic year, active assignment, period and time values"})
 	default:c.JSON(http.StatusInternalServerError,gin.H{"status":"error","message":"Unable to process timetable request"})
 	}
