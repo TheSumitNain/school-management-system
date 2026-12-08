@@ -556,6 +556,8 @@ test("timetable retry recovers when the initial academic-year request fails", as
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
+  await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
+  await expect.poll(() => yearRequests).toBe(1);
   const loadError = page.getByRole("alert");
   await expect(loadError).toContainText("Could not load timetable");
   await expect(loadError).toContainText("Academic years are temporarily unavailable.");
