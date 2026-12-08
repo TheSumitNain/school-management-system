@@ -103,7 +103,16 @@ func TestStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLockPostgresIntegra
 		t.Fatalf("create recurring timetable entry: %v", err)
 	}
 
-	leave := f.request(t, f.staffPrincipalID, coverDate, coverDate)
+	// The cover falls inside a multi-day full-day leave interval. This verifies
+	// that approval expands the same weekday/period key for every date in the
+	// interval, not only when the request is a single-day absence.
+	coverDay, err := time.Parse("2006-01-02", coverDate)
+	if err != nil {
+		t.Fatalf("parse substitution cover date: %v", err)
+	}
+	leaveStart := coverDay.AddDate(0, 0, -2).Format("2006-01-02")
+	leaveEnd := coverDay.AddDate(0, 0, 2).Format("2006-01-02")
+	leave := f.request(t, f.staffPrincipalID, leaveStart, leaveEnd)
 	lockText := fmt.Sprintf("%d:%d:1:%d", f.schoolID, f.staffPrincipalID, periodID)
 	var lockKey int64
 	if err := f.pool.QueryRow(ctx, "SELECT hashtextextended($1,0)", lockText).Scan(&lockKey); err != nil {
