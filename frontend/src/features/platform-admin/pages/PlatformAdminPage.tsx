@@ -107,18 +107,20 @@ export function PlatformAdminPage({ permissions }: Props) {
     const code = String(form.get("code") ?? "").trim();
     const username = String(form.get("school_admin_username") ?? "").trim();
     const password = String(form.get("school_admin_initial_password") ?? "");
+    const timezone = String(form.get("timezone") ?? "");
     const errors: Record<string, string> = {};
     if (Array.from(name).length < 2 || Array.from(name).length > 150) errors.name = "School name must contain 2–150 characters.";
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{1,49}$/.test(code)) errors.code = "Use 2–50 letters, numbers, underscores or hyphens; start with a letter or number.";
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/.test(username)) errors.school_admin_username = "Use 3–32 letters, numbers, dots, underscores or hyphens.";
     if (password.length < 12) errors.school_admin_initial_password = "Password must contain at least 12 characters.";
+    if (!timezone || timezone !== timezone.trim()) errors.timezone = "Enter an IANA timezone identifier without surrounding spaces (for example, Asia/Kolkata).";
     setFieldErrors(errors);
     if (Object.keys(errors).length) return;
     setFeedback(null);
     try {
       const result = await onboardSchool.mutateAsync({
         name, code, school_admin_username: username,
-        school_admin_initial_password: password,
+        school_admin_initial_password: password, timezone,
       });
       formElement.reset();
       setSchoolDialogOpen(false);
@@ -128,7 +130,7 @@ export function PlatformAdminPage({ permissions }: Props) {
       const message = error instanceof Error ? error.message : "Unable to onboard school.";
       if (error instanceof ApiError) {
         const mapped: Record<string, string> = {};
-        for (const key of ["name", "code", "school_admin_username", "school_admin_initial_password"]) {
+        for (const key of ["name", "code", "school_admin_username", "school_admin_initial_password", "timezone"]) {
           if (error.fieldErrors[key]) mapped[key] = error.fieldErrors[key];
         }
         if (Object.keys(mapped).length) setFieldErrors(current => ({ ...current, ...mapped }));
@@ -343,6 +345,7 @@ export function PlatformAdminPage({ permissions }: Props) {
         <form onSubmit={submitSchool} noValidate>
           <label><FieldLabel label="School name" required/><input name="name" autoComplete="organization" placeholder="e.g. Sunrise Public School" minLength={2} maxLength={150} required aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name?"school-name-error":undefined} onChange={()=>setFieldErrors(current=>({...current,name:""}))}/>{fieldErrors.name && <small className="app-field-error" id="school-name-error" role="alert">{fieldErrors.name}</small>}</label>
           <label><FieldLabel label="School code" required/><input name="code" autoCapitalize="characters" placeholder="e.g. SUNRISE01" minLength={2} maxLength={50} pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,49}" required aria-invalid={Boolean(fieldErrors.code)} aria-describedby={fieldErrors.code?"school-code-error":undefined} onChange={()=>setFieldErrors(current=>({...current,code:""}))}/><small>Use 2–50 letters, numbers, underscores or hyphens; start with a letter or number.</small>{fieldErrors.code && <small className="app-field-error" id="school-code-error" role="alert">{fieldErrors.code}</small>}</label>
+          <label><FieldLabel label="School timezone (IANA)" required/><input name="timezone" autoCapitalize="none" spellCheck={false} placeholder="e.g. Asia/Kolkata" required aria-invalid={Boolean(fieldErrors.timezone)} aria-describedby={fieldErrors.timezone?"school-timezone-error":"school-timezone-help"} onChange={()=>setFieldErrors(current=>({...current,timezone:""}))}/><small id="school-timezone-help">Enter the school’s actual timezone, such as Asia/Kolkata, Asia/Dubai or Europe/London. It is not inferred from location.</small>{fieldErrors.timezone && <small className="app-field-error" id="school-timezone-error" role="alert">{fieldErrors.timezone}</small>}</label>
           <label><FieldLabel label="School Admin username" required/><input name="school_admin_username" autoComplete="username" placeholder="e.g. schooladmin" autoCapitalize="none" minLength={3} maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}" required aria-invalid={Boolean(fieldErrors.school_admin_username)} aria-describedby={fieldErrors.school_admin_username?"school-admin-username-error":undefined} onChange={()=>setFieldErrors(current=>({...current,school_admin_username:""}))}/><small>Use 3–32 letters, numbers, dots, underscores or hyphens.</small>{fieldErrors.school_admin_username && <small className="app-field-error" id="school-admin-username-error" role="alert">{fieldErrors.school_admin_username}</small>}</label>
           <label><FieldLabel label="Initial password" required/><div className="password-input-wrap"><input name="school_admin_initial_password" type={showSchoolAdminPassword ? "text" : "password"} placeholder="Set an initial password (12+ characters)" autoComplete="new-password" minLength={12} required aria-invalid={Boolean(fieldErrors.school_admin_initial_password)} aria-describedby={fieldErrors.school_admin_initial_password?"school-admin-password-error":"school-admin-password-help"} onChange={()=>setFieldErrors(current=>({...current,school_admin_initial_password:""}))}/><button className="password-visibility" type="button" aria-label={showSchoolAdminPassword ? "Hide initial password" : "Show initial password"} aria-pressed={showSchoolAdminPassword} onClick={() => setShowSchoolAdminPassword(value => !value)}>{showSchoolAdminPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div><small id="school-admin-password-help">At least 12 characters. The School Admin must change it after signing in.</small>{fieldErrors.school_admin_initial_password && <small className="app-field-error" id="school-admin-password-error" role="alert">{fieldErrors.school_admin_initial_password}</small>}</label>
           <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={() => setSchoolDialogOpen(false)} disabled={onboardSchool.isPending}>Cancel</button><button className="primary" type="submit" disabled={onboardSchool.isPending}>{onboardSchool.isPending ? "Creating school…" : "Create school and School Admin"}</button></div>
