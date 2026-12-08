@@ -107,5 +107,18 @@
 }
 
 
+/* Give every custom timetable action a visible keyboard focus indicator. */
+.timetable-primary:focus-visible,
+.timetable-secondary:focus-visible,
+.timetable-refresh:focus-visible,
+.timetable-state button:focus-visible,
+.timetable-entry-actions button:focus-visible,
+.timetable-period-edit:focus-visible,
+.timetable-period-move:focus-visible,
+.timetable-empty-slot:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
 /* Keep the table caption available to assistive technology without changing the visual grid. */
 .timetable-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
