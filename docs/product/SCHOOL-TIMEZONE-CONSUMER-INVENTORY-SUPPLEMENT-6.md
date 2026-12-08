@@ -173,7 +173,7 @@ The daily and monthly read paths also use the global date to classify current-da
 
 ### Current implementation boundary
 
-The repository helper `lockAndVerifySchoolTimezone` and its PostgreSQL integration test exist, but the six Staff Attendance write paths above do **not** call it yet. The handler/service/repository interfaces do not yet carry a `schooltime.Calendar`, and the V58/V80/V86 trigger definition remains IST-based. Therefore the helper is not evidence that Staff Attendance has been migrated. No tenant-local attendance eligibility behavior is enabled by this audit update.
+The repository helper `lockAndVerifySchoolTimezone` is now consumed by all six Staff Attendance write paths (`Mark`, `MarkLeave`, `UpdateLeave`, `Update`, `MarkBulk`, and `MarkBulkMixed`). The authenticated handler attaches the validated `schooltime.Calendar` to the operation context; each repository transaction checks authorization, then acquires `schools FOR SHARE` and verifies the exact timezone snapshot before any staff timeline/profile/attendance/leave locks. The V58/V80/V86 trigger definition remains IST-based, and date eligibility/defaults in these paths still use legacy IST. This is a transaction-concurrency/configuration guard, not yet the full tenant-local attendance date migration.
 
 
 ## Staff Attendance trigger migration — V58/V80/V86 source-level design
@@ -235,4 +235,6 @@ The helper remains a foundation: Staff Attendance transaction call sites have no
 - `backend/internal/schooltime/context.go` adds `WithCalendar` and `CalendarFromContext` for carrying an immutable, already authenticated school calendar through Go request/service/repository contexts.
 - The carrier rejects nil contexts, missing calendars, and zero-value calendars. It performs no database lookup and has no browser, process-local, IST, or request-parameter fallback.
 - Unit tests cover round-trip preservation, tenant-local date derivation, missing context, nil context, and zero-value calendar rejection.
-- This is a transport foundation only: Staff Attendance handlers do not yet attach the calendar, and repository write transactions do not yet consume it or acquire the school-row lock. No attendance date eligibility behavior has changed.
+- Staff Attendance write handlers now attach this calendar for Mark, Mark Leave, Update, Update Leave, and both bulk write modes. All six repository write transactions consume it through the shared timezone-lock guard. Missing context fails closed; stale authenticated snapshots and invalid stored identifiers are rejected before business row locks or writes.
+- The bulk integration fixture now configures `Asia/Kolkata` explicitly and attaches its calendar. PostgreSQL integration coverage verifies missing-context rejection and stale-timezone rejection without creating attendance rows.
+- Read operations and omitted daily/monthly date defaults are not yet migrated. The V86 trigger and attendance date eligibility still use legacy IST, so this batch does not claim complete tenant-local attendance semantics.
