@@ -302,3 +302,33 @@ The existing per-request live principal load provides a low-N+1 path for staff t
 6. keeps timezone mutable metadata out of signed token identity claims unless a deliberate version/invalidation design is introduced.
 
 No backend production code or migration was changed in this audit.
+
+
+## Backend date-consumer and scheduler entrypoint audit
+
+### API process and scheduled work
+
+- Inspected backend/cmd/api/main.go around server startup and shutdown. The visible goroutine serves the HTTP listener; no in-process cron/ticker/worker scheduler is started in this API entrypoint.
+- The active branch tree has no dedicated backend/cmd scheduler/worker executable or obvious Go source filename for cron/worker/notification/reminder/background jobs.
+- This only establishes that no scheduler entrypoint was found in the inspected Go API/command tree. It does not rule out database-side scheduled jobs, deployment-platform cron, external queue consumers, or a future worker hidden under a generic name. Deployment manifests and external infrastructure still need review before declaring scheduled notifications covered.
+- time.Now()/ticker use in API startup, HTTP timeouts, session/authentication, MFA/TOTP and token expiry is operational/absolute-time behavior, not a tenant-local calendar rule. Do not rewrite it to school wall time.
+
+### Staff joining-date validation
+
+File: backend/internal/services/staff_account.go
+
+- validStaffJoiningDate(joiningDate, now) loads Asia/Kolkata directly, with a fixed UTC+05:30 fallback, then calculates the maximum allowed joining DATE as one calendar year ahead, clamping month-end day where necessary.
+- CreateWithProfile calls this validator with time.Now(); the validator is also used by profile update paths (covered in the prior Go call-site inventory).
+- This is a tenant-local business DATE rule, not a timestamp expiry. Pass an explicitly validated school timezone/location and an injected clock from the authorized school context. Preserve the one-calendar-year limit, leap-day/month-end clamping, and DATE-only comparison. Test identical instants near midnight across at least two tenant zones.
+
+### Service-layer delegation
+
+The inspected attendance_service.go, staff_attendance.go, staff_leave.go, staff_substitution.go, and academic_service.go do not independently calculate calendar dates in their service bodies; they delegate to repositories. The date/time contract therefore needs to reach repository calls/transactions, not merely service-layer formatting.
+
+### Shared Go helper status
+
+The current backend/internal/schooltime/date.go is a package-global Asia/Kolkata singleton:
+- DateAt, Today, and TodayDate have no tenant timezone parameter.
+- Fallback is fixed UTC+05:30 and cannot represent arbitrary IANA zones or daylight-saving transitions.
+- Today() calls time.Now() internally, so deterministic boundary tests require a clock-injected variant.
+- Keep temporary compatibility wrappers only during migration; new tenant-aware paths must use an explicit validated timezone/location and must not perform DB lookups inside the helper.
