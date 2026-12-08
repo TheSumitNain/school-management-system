@@ -1,3 +1,4 @@
+// Compatibility-only default for unmigrated callers; tenant-aware code must pass its authenticated timezone.
 const LEGACY_SCHOOL_TIME_ZONE = "Asia/Kolkata";
 
 type CalendarDateParts = {
