@@ -172,3 +172,71 @@ V60's `guard_v60_substitution_assignment_lifecycle()` and V93's `guard_v93_teach
 10. Add boundary tests around each school's local midnight and run existing concurrency tests with real interleavings.
 
 **No production code or migration changed in this audit.** This section records verified migration behavior and a guard-interaction issue for deliberate resolution before implementation.
+
+
+---
+
+## Repository assignment lifecycle call sites and test coverage
+
+Exact branch files inspected:
+
+- `backend/internal/repository/academic_assignment_repository.go`
+- `backend/internal/repository/academic_assignment_substitution_concurrency_integration_test.go`
+- `backend/internal/repository/staff_substitution_v60_workflow_integration_test.go`
+- `backend/internal/repository/staff_substitution_v60_integration_test.go`
+- `backend/internal/repository/staff_substitution_v67_calendar_integration_test.go`
+
+### Additional application-side hard-coded IST boundaries
+
+`AcademicRepository.RevokeTeacherSubjectAssignment`:
+- The UPDATE includes `effective_to IS NULL OR effective_to >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date`.
+- This is an application repository write predicate in addition to the V60/V93 database triggers.
+- Pass the single trusted school-local DATE into the repository operation or resolve it from the already-authorized operation context. Do not sample a separate clock/date inside the SQL statement.
+- Keep the school-scoped UPDATE, one-way revoked_at transition, audit write and transaction atomic.
+
+`AcademicRepository.EndTeacherSubjectAssignmentWithResolutions`:
+- When linked weekly timetable entries exist, it fetches `(NOW() AT TIME ZONE 'Asia/Kolkata')::date` and requires `effectiveTo` to equal that day. The error is `ErrTimetableAssignmentEndDateMustBeToday`.
+- Replacement teacher eligibility independently uses `effective_from <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date`.
+- Both boundaries must use the same operation-local school DATE. The selected replacement assignment's effective date remains a DATE comparison.
+- Preserve authorization for `timetable.manage`, complete live dependency-set locking, ordered timetable-entry row locks, assignment row lock, replacement assignment FOR UPDATE, audit events, and all-or-nothing transaction.
+- `EndTeacherSubjectAssignment` without linked timetable resolution does not derive today's date in its repository body; its database validation triggers remain authoritative.
+
+### What current tests establish — and what they do not
+
+`TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration`:
+- Creates a future active cover, serializes substitution creation against assignment-end on the matching assignment row, and asserts assignment-end fails while the future cover remains active.
+- It proves the assignment-row serialization / no-orphan invariant for that scenario.
+
+`staff_substitution_v60_workflow_integration_test.go`:
+- Asserts that revoking the substitute's matching assignment fails while future cover remains active.
+- Also tests staff inactivation/login disable guards, timetable edits, duplicate cover and audit rollback.
+
+`staff_substitution_v60_integration_test.go`:
+- Verifies the V60 assignment lifecycle trigger is installed.
+
+`staff_substitution_v67_calendar_integration_test.go`:
+- Verifies the V67 login guard no longer contains the old session-dependent `ss.cover_date >= CURRENT_DATE` expression.
+
+**Coverage gap:** inspected tests do not create an alternate active assignment for the same teacher/scope and then verify whether revoking/ending the original assignment is allowed when future cover is still valid under the alternate assignment. They therefore do not establish V93's alternate-assignment exception as end-to-end behavior. V60's still-installed assignment-revocation guard has no equivalent alternate-assignment predicate and may independently reject that operation. Add a focused PostgreSQL integration test before deciding whether to consolidate/retire V60 or change V93 semantics. Do not change either behavior as a timezone-only refactor.
+
+### V87/V89 historical backfill note
+
+- V87 backfills teacher assignment `effective_from` from `assigned_at AT TIME ZONE 'Asia/Kolkata'`, clamped to academic-year bounds.
+- V89 backfills Class In-charge `effective_from` using the same historical IST interpretation.
+- These are one-time historical migrations. The resulting DATE values are persisted business history. Do not re-run or reinterpret existing dates when a school timezone is configured or changed.
+- Future assignment defaults/validation in V87/V89 and V88's ongoing timetable assignment guard are separate live consumers. Replace only live default/eligibility calculations with tenant-local DATE semantics; retain persisted historical dates unchanged.
+
+### Expanded implementation inventory
+
+Application and SQL implementation must migrate together for assignment lifecycle:
+
+1. Repository revoke eligibility predicate.
+2. Repository timetable-resolution current-day requirement.
+3. Repository replacement-teacher effective_from eligibility.
+4. V60 assignment-revocation lifecycle trigger (resolve V93 alternate-assignment semantics first).
+5. V88 recurring timetable assignment effective-date trigger.
+6. V93 assignment future-substitution dependency trigger.
+7. V87/V89 live omitted-effective_from defaults (after API callers are migrated to explicit trusted dates).
+8. V87/V89 historical backfill values remain immutable; no retroactive timezone rewrite.
+
+**No application code, tests, or SQL migrations changed in this pass.** This is an inventory and test-coverage clarification only.
