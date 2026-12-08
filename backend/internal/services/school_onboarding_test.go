@@ -63,7 +63,7 @@ func TestSchoolOnboardingServiceRejectsInvalidInputBeforeRepository(t *testing.T
 	service := NewSchoolOnboardingService(repo)
 	_, err := service.CreateSchoolWithAdmin(context.Background(), 9, SchoolOnboardingInput{
 		Name: "School", Code: "bad code", AdminUsername: "admin.user",
-		AdminInitialPassword: "StrongUnique!Pass123",
+		AdminInitialPassword: "StrongUnique!Pass123", Timezone: "Asia/Kolkata",
 	})
 	if !errors.Is(err, ErrInvalidSchoolOnboarding) || repo.called {
 		t.Fatalf("expected validation failure without repository call, err=%v called=%v", err, repo.called)
@@ -76,7 +76,7 @@ func TestSchoolOnboardingServiceRejectsTooShortSchoolNameBeforeRepository(t *tes
 	service := NewSchoolOnboardingService(repo, alwaysClearPasswordChecker{})
 	_, err := service.CreateSchoolWithAdmin(context.Background(), 9, SchoolOnboardingInput{
 		Name: "a", Code: "SCH-4", AdminUsername: "admin.user",
-		AdminInitialPassword: "StrongUnique!Pass123",
+		AdminInitialPassword: "StrongUnique!Pass123", Timezone: "Asia/Kolkata",
 	})
 	if !errors.Is(err, ErrInvalidSchoolOnboarding) || repo.called {
 		t.Fatalf("one-character school name must be rejected before repository call, err=%v called=%v", err, repo.called)
@@ -163,5 +163,18 @@ func TestSchoolOnboardingPropagatesTimezoneDatabaseFailure(t *testing.T) {
 	})
 	if err == nil || errors.Is(err, ErrInvalidSchoolTimezone) || repo.called {
 		t.Fatalf("database outage must remain an operational error, err=%v called=%v", err, repo.called)
+	}
+}
+
+
+func TestSchoolOnboardingRequiresTimezoneBeforeRepositoryValidation(t *testing.T) {
+	repo := &fakeSchoolOnboardingRepository{}
+	service := NewSchoolOnboardingService(repo, alwaysClearPasswordChecker{})
+	_, err := service.CreateSchoolWithAdmin(context.Background(), 9, SchoolOnboardingInput{
+		Name: "School", Code: "SCH-8", AdminUsername: "admin.user",
+		AdminInitialPassword: "StrongUnique!Pass123",
+	})
+	if !errors.Is(err, ErrInvalidSchoolTimezone) || repo.called {
+		t.Fatalf("missing timezone must be rejected before repository access, err=%v called=%v", err, repo.called)
 	}
 }
