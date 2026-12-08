@@ -109,7 +109,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   expect(entryQueries.length).toBeGreaterThan(0);
   expect(entryQueries.every(query => !new URLSearchParams(query).has("section_id"))).toBe(true);
 
-  await page.getByRole("button", { name: "Add class" }).click();
+  await page.getByRole("button", { name: "Add class", exact: true }).click();
   const form = page.locator("form.timetable-form");
   await form.getByRole("button", { name: "Teacher and subject assignment" }).click();
   await page.getByRole("option", { name: "Science · teacher.one" }).click();
