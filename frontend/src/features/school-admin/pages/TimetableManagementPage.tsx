@@ -34,6 +34,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [reorderingPeriodID, setReorderingPeriodID] = useState<number | null>(null);
+  const [entryToRemove, setEntryToRemove] = useState<TimetableEntry | null>(null);
+  const [removingEntryID, setRemovingEntryID] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -268,18 +270,28 @@ export function TimetableManagementPage({ permissions }: Props) {
     } finally { setSaving(false); }
   }
 
-  async function removeEntry(entry: TimetableEntry) {
-    if (!window.confirm(`Remove ${entry.subject_name} from ${entry.class_name} · ${entry.section_name}?`)) return;
+  function requestRemoveEntry(entry: TimetableEntry) {
+    if (entry.has_substitution_history || removingEntryID !== null) return;
+    setEntryToRemove(entry);
+  }
+
+  async function confirmRemoveEntry() {
+    if (!entryToRemove || removingEntryID !== null) return;
+    const entry = entryToRemove;
+    setRemovingEntryID(entry.id);
     setFeedback(null);
     try {
       await deleteTimetableEntry(entry.id, yearID);
-      notifyToast("success", "Timetable entry removed.");
+      setEntryToRemove(null);
+      notifyToast("success", `Removed ${entry.subject_name} from the weekly timetable.`);
       setFeedback(null);
       await loadSchedule(yearID);
     } catch (reason) {
       const message = errorText(reason);
       notifyToast("error", message);
       setFeedback({ kind: "error", message });
+    } finally {
+      setRemovingEntryID(null);
     }
   }
 
@@ -340,13 +352,30 @@ export function TimetableManagementPage({ permissions }: Props) {
                 <b>{entry.subject_name}</b><span>{entry.class_name} · {entry.section_name}</span><small>{entry.teacher_username}{entry.room ? ` · ${entry.room}` : ""}</small>
                 {canManage && <div className="timetable-entry-actions">
                   <button type="button" aria-label={`Edit ${entry.subject_name} for ${day}`} onClick={() => openEntryDialog(undefined, entry)}><Pencil size={13}/></button>
-                  <button type="button" aria-label={entry.has_substitution_history ? `Cannot remove ${entry.subject_name} from ${day}: substitution history exists` : `Remove ${entry.subject_name} from ${day}`} title={entry.has_substitution_history ? "This class has substitution history and must be kept for historical records." : "Remove class"} disabled={entry.has_substitution_history} onClick={() => void removeEntry(entry)}><Trash2 size={13}/></button>
+                  <button type="button" aria-label={entry.has_substitution_history ? `Cannot remove ${entry.subject_name} from ${day}: substitution history exists` : `Remove ${entry.subject_name} from ${day}`} title={entry.has_substitution_history ? "This class has substitution history and must be kept for historical records." : "Remove class"} disabled={entry.has_substitution_history || removingEntryID === entry.id} onClick={() => requestRemoveEntry(entry)}><Trash2 size={13}/></button>
                 </div>}
               </article>) : canManage && sectionID ? <button type="button" className="timetable-empty-slot" aria-label={`Add class to ${day}, ${period.name}`} onClick={() => openEntryDialog({ day: index + 1, periodID: period.id })}><Plus size={13}/> Add class</button> : <span className="timetable-empty-slot-hint">{canManage ? "Select a section to add a class" : "—"}</span>}</td>;
             })}
           </tr>)}</tbody>
         </table></div>}
       {canManage && <div className="timetable-note">Choose a class/section to add classes directly from an empty timetable slot. Changes are checked against active teacher-subject assignments. A section or teacher cannot be scheduled twice in the same period.</div>}
+
+      <Modal
+        open={Boolean(entryToRemove)}
+        title="Remove timetable class?"
+        description={entryToRemove
+          ? `Remove ${entryToRemove.subject_name} from ${entryToRemove.class_name} · Section ${entryToRemove.section_name} on ${weekdays[entryToRemove.day_of_week - 1]}? This removes the recurring weekly slot.`
+          : undefined}
+        onClose={() => { if (removingEntryID === null) setEntryToRemove(null); }}
+        closeDisabled={removingEntryID !== null}
+      >
+        <div className="app-modal-actions">
+          <button type="button" className="app-modal-cancel" onClick={() => setEntryToRemove(null)} disabled={removingEntryID !== null}>Cancel</button>
+          <button type="button" className="app-modal-confirm" onClick={() => void confirmRemoveEntry()} disabled={removingEntryID !== null}>
+            {removingEntryID !== null ? "Removing…" : "Remove class"}
+          </button>
+        </div>
+      </Modal>
 
       <Modal open={dialog === "period"} title={editingPeriod ? "Edit timetable period" : "Add timetable period"} description={editingPeriod ? "Review every class using this period before changing its shared timing." : "Define a school-wide teaching period or break for this academic year."} onClose={closeDialog} closeDisabled={saving}>
         <form className="timetable-form" onSubmit={submitPeriod} noValidate>
