@@ -253,3 +253,33 @@ The assignment audit also found tenant-date dependencies for permanent Class In-
 - V89's omitted-effective_from trigger default uses explicit IST today, while its historical backfill from assigned_at is a one-time persisted DATE and must not be rewritten.
 
 This expands the assignment migration batch to include both Teacher Subject and Class In-charge current-date boundaries. Keep effective_from/effective_to and cover_date as DATE values throughout.
+
+
+## V60/V93 overlapping assignment-revocation guards — exact trigger verification
+
+Exact migration files inspected on `feature/academic-assignment-lifecycle`:
+
+- `backend/migrations/000060_create_staff_substitutions.up.sql`
+- `backend/migrations/000093_guard_assignment_future_substitutions.up.sql`
+
+Both migrations install independent BEFORE UPDATE triggers on `public.teacher_subject_assignments` for the `revoked_at` column:
+
+- V60: `trg_guard_v60_substitution_assignment_lifecycle` calls `guard_v60_substitution_assignment_lifecycle()`. It rejects a transition from `revoked_at IS NULL` to non-NULL if an active substitution exists for the same school, substitute teacher, academic year, section and subject, with `cover_date >= IST today`. It does not look for another eligible assignment.
+- V93: `trg_guard_v93_teacher_assignment_future_substitutions` calls `guard_v93_teacher_assignment_future_substitutions()`. It fires for `effective_to` and `revoked_at`. Before rejecting, it checks whether another assignment for the same school, academic year, section, subject and teacher (excluding the row being changed) remains unrevoked and covers the substitution date through `effective_from/effective_to`. Its revocation boundary is `cover_date >= v_today`.
+
+Therefore, when a second assignment legitimately covers the same future substitution, V93's dependency query can consider the substitution still authorized after the first row is revoked, but V60 can still reject revocation solely because an active future substitution exists in the same scope. These are separate triggers; the V93 exception cannot override a V60 exception. Trigger execution order does not resolve the semantic conflict.
+
+### Exact inspected coverage
+
+- `staff_substitution_v60_workflow_integration_test.go` explicitly asserts that revoking the sole matching substitute assignment is rejected while future cover remains active.
+- `academic_assignment_substitution_concurrency_integration_test.go` covers assignment-row serialization and rejection when a future substitution depends on the ending assignment.
+- The inspected tests do not create a second overlapping eligible assignment and then assert the intended result when the first assignment is revoked. The V93 alternate-assignment exception is therefore not verified end-to-end by these tests.
+- The V60 workflow fixture also verifies the legacy guard's installed behavior; it does not test the alternate-assignment case.
+
+### Required resolution before timezone migration
+
+Add a focused PostgreSQL integration test with two eligible assignments for the same substitute teacher and scope, where the future cover date is covered by both. Revoke/end one assignment while preserving the other, and assert the product's intended result, persisted assignment state, active substitution, and audit behavior. Also retain the existing sole-assignment rejection test.
+
+Only after that semantic decision should a forward migration consolidate or replace the guards. Do not drop V60 or weaken its sole-assignment protection as part of a timezone-only change. When tenant timezone support is implemented, both guards must use the same trusted school-local DATE while preserving the alternate-assignment rule selected by the test.
+
+**Audit-only finding: no production SQL, application code, or tests changed.**
