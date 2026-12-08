@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+    "school-management-system/internal/schooltime"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -259,7 +261,7 @@ func (r *SchoolOnboardingRepository) ListPlatformSchools(ctx context.Context, ac
 	}
 	rows, err := r.db.Query(ctx, `
 		SELECT id, name, code, status, created_at, timezone,
-		       (timezone IS NOT NULL AND EXISTS (SELECT 1 FROM pg_timezone_names zone WHERE zone.name = schools.timezone)) AS timezone_valid
+		       (timezone IS NOT NULL AND EXISTS (SELECT 1 FROM pg_timezone_names zone WHERE zone.name = schools.timezone)) AS timezone_valid_in_postgres
 		FROM schools
 		ORDER BY LOWER(name), id
 	`)
@@ -270,10 +272,12 @@ func (r *SchoolOnboardingRepository) ListPlatformSchools(ctx context.Context, ac
 	schools := make([]PlatformSchoolRecord, 0)
 	for rows.Next() {
 		var school PlatformSchoolRecord
-		if err := rows.Scan(&school.ID, &school.Name, &school.Code, &school.Status, &school.CreatedAt, &school.Timezone, &school.TimezoneValid); err != nil {
+        var timezoneValidInPostgres bool
+		if err := rows.Scan(&school.ID, &school.Name, &school.Code, &school.Status, &school.CreatedAt, &school.Timezone, &timezoneValidInPostgres); err != nil {
 			return nil, fmt.Errorf("scan platform school: %w", err)
 		}
 		school.TimezoneConfigured = school.Timezone != nil && *school.Timezone != ""
+        school.TimezoneValid = timezoneValidInPostgres && school.TimezoneConfigured && schooltime.ValidateIdentifier(*school.Timezone) == nil
 		schools = append(schools, school)
 	}
 	if err := rows.Err(); err != nil {
