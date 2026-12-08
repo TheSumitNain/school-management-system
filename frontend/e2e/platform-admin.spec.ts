@@ -208,10 +208,26 @@ test("school onboarding refreshes the school list and delegated permissions can 
   await expect(page.getByText("No active permission delegations for this school.")).toBeVisible();
   expect(revokeCalls).toBe(1);
 
+  schools = [
+    ...schools,
+    { id: 3, name: "Unresolved School", code: "UNRESOLVED", status: "active", created_at: "2026-02-01T00:00:00Z", timezone: null, timezone_configured: false, timezone_valid: false },
+    { id: 4, name: "Invalid Zone School", code: "INVALID", status: "suspended", created_at: "2026-03-01T00:00:00Z", timezone: "Mars/Olympus", timezone_configured: true, timezone_valid: false },
+  ];
   await page.getByRole("tab", { name: "School timezones" }).click();
   await expect(page.getByRole("heading", { name: "School timezone configuration" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Validated" }).first()).toBeVisible();
   await expect(page.getByRole("combobox", { name: "School" })).toBeVisible();
+  const summary = page.getByLabel("Timezone reconciliation summary");
+  await expect(summary.getByText("1", { exact: true }).first()).toBeVisible();
+  await expect(summary.getByText("Unresolved")).toBeVisible();
+  await expect(summary.getByText("Invalid identifier")).toBeVisible();
+  const configurationFilter = page.getByRole("combobox", { name: "Filter schools" });
+  await configurationFilter.selectOption("unresolved");
+  await expect(page.getByRole("row").filter({ hasText: "Unresolved School" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Sunrise Public School" })).toHaveCount(0);
+  await configurationFilter.selectOption("invalid");
+  await expect(page.getByRole("row").filter({ hasText: "Invalid Zone School" })).toBeVisible();
+  await configurationFilter.selectOption("all");
 });
 
 test("Platform Admin audit history is read-only, scoped, and paginated", async ({ page }) => {
