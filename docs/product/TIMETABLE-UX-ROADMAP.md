@@ -125,14 +125,14 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 ### Implementation implications
 
 1. A safe **Edit class** action can use the existing entry PATCH contract; no new table or migration is needed for that slice. The UI must seed the existing values, exclude the edited row from client-side section/teacher conflict checks, preserve the linked assignment identity unless the user deliberately selects another valid active assignment, and display server-side substitution/history errors clearly.
-2. Do not offer Delete for entries with substitution history. The current list response does not expose that history, so either keep deletion as a server-validated action with a clear recoverable error or add a narrowly scoped dependency/read signal before promising conditional delete UX.
+2. Do not offer Delete for entries with substitution history. **Implemented:** timetable entry reads expose a minimal `has_substitution_history` boolean via SQL `EXISTS`; the UI disables Remove for those entries, while the database trigger remains authoritative for races.
 3. Editing a period is higher impact than editing one class: it changes the displayed time for every recurring entry using it. Before exposing period editing, add an impact preview listing affected entries and ensure current/future substitution rules and historical snapshots are respected.
 4. Do not build seasonal timing sets, school-wide defaults or section overrides on the current academic-year-wide period model. Those require the versioned schedule model in the specification and a separate migration/consumer compatibility plan.
 5. Before a versioning migration, extend this audit to every frontend/backend query and consumer of `timetable_periods` and `timetable_entries`, including any reporting/export or future attendance consumers, and test migration rollback with existing substitution history.
 
-**Edit-class slice implemented (validation pending):** the page now exposes Edit on each scheduled class, preloads the existing section/assignment/period/day/room, uses the existing PATCH endpoint, excludes the edited row from local teacher/section conflict checks, and labels the modal/save action clearly. Server errors for current/future substitution protection and retained substitution history now return specific conflict codes/messages instead of a generic invalid-input response. The focused Playwright spec now covers the edit form and PATCH payload; run it locally before treating this slice as verified.
+**Edit-class slice implemented:** the page now exposes Edit on each scheduled class, preloads the existing section/assignment/period/day/room, uses the existing PATCH endpoint, excludes the edited row from local teacher/section conflict checks, and labels the modal/save action clearly. Server errors for current/future substitution protection and retained substitution history now return specific conflict codes/messages instead of a generic invalid-input response. The focused Playwright spec now covers the edit form and PATCH payload; run it locally before treating this slice as verified.
 
-**Next implementation slice:** complete the remaining consumer audit across all timetable references (including less-obvious query/report consumers), then add repository integration coverage for updating an entry with no active dated substitution, rejecting updates with current/future active coverage, and preserving past substitution snapshots.
+**Edit-class repository coverage:** the PostgreSQL workflow integration test now exercises update behavior with active, cancelled and completed substitution coverage and verifies that historical snapshots remain unchanged. The broader consumer compatibility inventory is recorded below.
 
 ### Edit-action layout regression — 2026-12-08
 
@@ -167,8 +167,8 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Timetable entry reads now include a boolean `has_substitution_history`, computed with a correlated SQL `EXISTS`; substitution rows and snapshot payloads are not loaded into the timetable list.
 - The timetable management page disables the Remove action for entries with substitution history and explains that the historical record must be retained.
 - The repository maps the database history-protection trigger to `ErrTimetableHistoryProtected` during deletion, allowing the handler to return the existing clear HTTP 409 conflict instead of an internal-server error. The database trigger remains authoritative for races after the list was loaded.
-- Handler serialization and PostgreSQL integration coverage were added for the flag and protected delete path; Playwright coverage verifies the disabled action and explanatory title.
-- Validation is pending: run the focused PostgreSQL integration test, backend repository/handler/service tests and `go vet ./...`, plus frontend typecheck/build and `e2e/timetable-conflict-preview.spec.ts`.
+- Handler serialization and PostgreSQL integration coverage were added for the flag and protected delete path; Playwright coverage verifies the disabled action and explanatory tooltip.
+- **Validation passed on 2026-12-08:** frontend typecheck (including design-token check), production build, focused Playwright (1/1), focused PostgreSQL integration test, backend repository/handler/service suites and `go vet ./...`.
 
 ### Timetable consumer compatibility audit — 2026-12-08
 
@@ -191,4 +191,14 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Teacher-assignment end/replacement is a transactional consumer and must be included in migration rehearsals, not treated as a timetable-page-only change.
 - Existing V26/V60/V61/V63 triggers and advisory-lock ordering are part of the compatibility contract. No table rename/drop or destructive backfill is authorized by this audit.
 
-**Repository regression coverage added (validation pending):** the PostgreSQL substitution workflow integration test exercises the production repository paths for recurring-entry updates and period edits. Current/future active coverage blocks both entry and period timing changes with ErrTimetableSubstitutionConflict. After cancellation, period timing edits are allowed and the dated substitution's original room/class/section/subject/period/teacher/time snapshots remain unchanged. Past completed coverage likewise allows recurring period timing changes without rewriting its saved period name or times. A period with recurring timetable entries cannot be converted into a break (ErrTimetablePeriodInUse). Run the focused PostgreSQL integration test and backend package/vet suite before treating this expanded batch as verified.
+**Repository regression coverage added and validated:** the PostgreSQL substitution workflow integration test exercises the production repository paths for recurring-entry updates and period edits. Current/future active coverage blocks both entry and period timing changes with ErrTimetableSubstitutionConflict. After cancellation, period timing edits are allowed and the dated substitution's original room/class/section/subject/period/teacher/time snapshots remain unchanged. Past completed coverage likewise allows recurring period timing changes without rewriting its saved period name or times. A period with recurring timetable entries cannot be converted into a break (ErrTimetablePeriodInUse). Run the focused PostgreSQL integration test and backend package/vet suite before treating this expanded batch as verified.
+
+
+### Timetable entry deletion-safety batch — validation record (2026-12-08)
+
+- `npm run typecheck` passed, including the design-token check.
+- `npm run build` passed.
+- `npx playwright test e2e/timetable-conflict-preview.spec.ts --workers=1` passed (1/1).
+- Focused PostgreSQL integration `TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration` passed.
+- `go test -count=1 ./internal/repository ./internal/handlers ./internal/services` passed; `go vet ./...` completed without errors.
+- An earlier Windows temporary executable lock interrupted one combined run; rerunning the backend suite separately completed successfully. This was an environment/process lock, not a test failure.
