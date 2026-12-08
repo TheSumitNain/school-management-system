@@ -62,3 +62,9 @@
 /* A focused single-day view avoids the full weekly grid width on smaller screens. */
 .timetable-grid.single-day{min-width:560px}
 @media(max-width:760px){.timetable-grid.single-day{min-width:100%;table-layout:auto}.timetable-grid.single-day th:first-child{width:112px}.timetable-grid.single-day th,.timetable-grid.single-day td{padding:8px 6px}.timetable-grid.single-day td{min-width:0}}
+
+.timetable-empty-slot{width:100%;min-height:42px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px dashed var(--color-brand-border);border-radius:var(--radius-sm);background:var(--color-surface-muted);color:var(--color-brand);font:600 10px var(--font-family);cursor:pointer;opacity:.8;transition:background .15s,border-color .15s,opacity .15s}
+.timetable-empty-slot:hover{background:var(--color-brand-subtle);border-color:var(--color-brand);opacity:1}
+.timetable-empty-slot-hint{display:block;padding:8px 2px;color:var(--color-text-muted);font-size:10px;text-align:center}
+.timetable-form input[type="search"]{width:100%;min-height:40px;padding:0 11px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);color:var(--color-text);font:400 13px var(--font-family)}
+.timetable-form input[type="search"]:focus{outline:2px solid var(--color-focus-ring);outline-offset:1px;border-color:var(--color-brand)}
