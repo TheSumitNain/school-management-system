@@ -90,3 +90,85 @@ File: `backend/internal/handlers/staff_attendance_handler.go`
 9. Remove global IST wrappers and old SQL expressions only after all consumers are migrated.
 
 **No production code or migration changed in this supplement.**
+
+
+---
+
+## Exact SQL lifecycle audit — V60 through V94
+
+**Baseline:** exact branch commit `0851a45fe0ff75c5c9fe83ddf922e8b0f1899e94`.
+
+### V60 — original substitution guards
+
+File: `backend/migrations/000060_create_staff_substitutions.up.sql`
+
+- `validate_v60_staff_substitution()` validates academic-year containment, weekday, matching timetable entry/period, staff employment/login state, matching subject assignment, recurring timetable conflicts, optional approved leave reference, and snapshot fields. It has no current-date timezone expression. V92 later replaces its staff/user row locks from FOR UPDATE to FOR SHARE; preserve that concurrency fix and existing timetable/assignment locks.
+- `guard_v60_timetable_substitution_history()` initially blocks timetable edits when active substitutions exist. V63 replaces its live definition with current/future-only behavior.
+- `guard_v60_substitution_assignment_lifecycle()` is a separate BEFORE UPDATE OF revoked_at trigger on teacher_subject_assignments. It blocks revocation if an active substitution exists with cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date for the same school, substitute teacher, academic year, section and subject. **No later migration in this audited range replaces or drops this function/trigger. It remains an active hard-coded IST consumer.**
+- `guard_v60_substitution_staff_lifecycle()` initially blocks staff profile inactivation for active current/future substitution dates. V70 replaces its live function definition.
+- `guard_v60_substitution_login_lifecycle()` initially uses database-session CURRENT_DATE for login disable. V67 replaces its live function definition with explicit IST.
+
+### V63 — timetable history guard replacement
+
+File: `000063_allow_timetable_edits_after_completed_substitutions.up.sql`
+
+Replaces `guard_v60_timetable_substitution_history()` and uses one IST current DATE for:
+- blocking timetable edits when active cover is on/after today;
+- blocking a teacher weekly-slot assignment when that teacher has active cover on/after today.
+
+Preserve the independent all-history DELETE restriction, active-cover status filter, weekly-slot advisory-lock key and acquisition before conflict lookup. Tenant-local conversion must derive one trusted school-local DATE for the affected timetable row's school_id.
+
+### V67 — login disable guard replacement
+
+File: `000067_use_ist_date_for_substitution_login_guard.up.sql`
+
+Replaces `guard_v60_substitution_login_lifecycle()`. It checks active substitution cover on/after explicit IST current DATE before disabling the substitute user's login. The affected user row carries school_id. Preserve the status-transition condition, active-only filter and SQLSTATE 23514.
+
+### V70 — staff account/profile lifecycle replacements
+
+File: `000070_guard_staff_disable_active_substitutions.up.sql`
+
+- Replaces `guard_v60_substitution_principal_lifecycle()` to cover both original and substitute teachers when disabling the canonical auth principal. It resolves school_id from staff_profiles and checks active cover on/after IST today.
+- Replaces `guard_v60_substitution_staff_lifecycle()` to cover both original and substitute teachers when employment_status becomes inactive; uses NEW.school_id and active cover on/after IST today.
+- Also changes principal locking: deterministic refresh-principal advisory locks, canonical principal row locks ordered by ID, then profile locks in the V60 validator. Preserve this lock order and stable constraint name.
+- V70 does not replace the V60 assignment-revocation guard.
+
+### V71/V72/V94 — leave approval versus substitution
+
+- V71 adds approved-leave overlap validation against active substitution cover. It uses explicit IST today for the current/future cover filter and the shared principal advisory lock.
+- V72 replaces leave approval to acquire per-school/per-teacher/per-weekday/per-period advisory locks in deterministic (weekday, period_id) order, matching V60's substitution-side slot-key format.
+- V94 replaces the V72 lock query to include only timetable periods in academic years overlapping the leave interval. It preserves the same lock-key format and deterministic ordering. Its overlap check still uses explicit IST today.
+- The substitution-side leave overlap function is date-range based and has no current-date timezone expression in this migration.
+- Preserve V92's staff/user FOR SHARE correction and the V60/V61/V72/V94 compatible slot lock protocol. Do not reorder or narrow locks as part of a timezone-only change.
+
+### V88/V90/V91/V93 — assignment effective dates and dependency guards
+
+- V88's weekly timetable assignment guard uses IST today to require effective_from <= today and effective_to IS NULL. Substitution assignment eligibility uses explicit cover DATE and does not need timezone conversion.
+- V90 adds one-way effective_to and revocation history semantics plus a weekly timetable dependency guard. It does not remove V60's substitution assignment-revocation trigger.
+- V91 replaces the assignment history function for row-level BEFORE trigger compatibility; it does not remove V60's substitution assignment-revocation trigger.
+- V93 adds a separate assignment dependency trigger for ending/revoking assignments while active substitution cover relies on them. It uses IST today for the revocation boundary and preserves an exception when another still-effective assignment covers that same substitution date. Assignment-row serialization with V60 substitution creation is a key concurrency invariant.
+
+### Potential overlapping-guard inconsistency requiring a dedicated decision
+
+V60's `guard_v60_substitution_assignment_lifecycle()` and V93's `guard_v93_teacher_assignment_future_substitutions()` are both installed as BEFORE UPDATE OF revoked_at triggers on `teacher_subject_assignments`.
+
+- V93 permits a dependency when another active assignment for the same teacher/scope is effective on that substitution's cover_date.
+- V60 does not have that alternate-assignment exception. It blocks revocation whenever any active cover exists in the same scope on/after IST today.
+- Therefore, for a revocation that V93 would allow because an alternate assignment covers the date, the still-active V60 trigger can independently reject the update. Trigger firing order does not make the V93 exception effective if V60 still rejects it.
+- This is not a timezone-only change. Before implementation, inspect repository semantics and integration tests for alternate assignment coverage. Decide whether V60's trigger should be retired/replaced by a forward migration or whether V93's exception is not intended to permit that revocation. Do not silently drop V60 as part of timezone work.
+- When active guards are consolidated, preserve V60/V93 assignment-row serialization and existing SQLSTATE/constraint contracts unless separately approved.
+
+### Tenant-timezone migration checklist from this pass
+
+1. V60 assignment revocation guard: replace its IST boundary with the affected assignment's school-local DATE; resolve the overlapping V93 semantics first.
+2. V63 timetable history guard: resolve timezone from NEW/OLD.school_id; preserve history and advisory-lock semantics.
+3. V67 login guard: use the owning user's school timezone.
+4. V70 canonical principal and staff profile guards: resolve the correct school scope; preserve original/substitute checks and lock ordering.
+5. V71/V94 leave approval guard: use NEW.school_id timezone but preserve V72/V94 academic-year-scoped lock set and ordering.
+6. V88 timetable assignment effective-date guard: use the timetable row's school-local current DATE; leave substitution cover_date comparisons date-only.
+7. V93 assignment dependency guard: use OLD.school_id local DATE; preserve alternate-assignment predicate and assignment-row serialization.
+8. V49 student attendance trigger and DOB/physical CHECK redesign, and V58 staff attendance trigger remain separate work items.
+9. Keep DATE fields as DATE. Never use DB session timezone as fallback for unresolved school timezone.
+10. Add boundary tests around each school's local midnight and run existing concurrency tests with real interleavings.
+
+**No production code or migration changed in this audit.** This section records verified migration behavior and a guard-interaction issue for deliberate resolution before implementation.
