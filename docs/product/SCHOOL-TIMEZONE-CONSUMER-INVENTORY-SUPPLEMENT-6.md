@@ -111,3 +111,17 @@ Current backend inventory for this workflow:
 - Existing migration guards also need a row-owned school timezone audit before changing SQL. Preserve current transaction boundaries, row/advisory lock order, and atomic leave/attendance behavior.
 
 Do not remove these legacy calls or enable tenant-local eligibility until the authenticated school timezone is passed into the relevant service/repository operations and the SQL guards use the same trusted school-local date. Unresolved school timezone must return an explicit configuration error for date-sensitive writes; it must not silently fall back to IST or DB session timezone.
+
+
+## Explicit tenant calendar and authenticated-context bridge — implemented
+
+A reusable Go `schooltime.Calendar` now represents one explicitly configured tenant calendar:
+- `NewCalendar` validates and loads the exact IANA identifier using the shared timezone policy.
+- `CalendarForTimezone` rejects nil/empty school timezone with `ErrTimezoneNotConfigured`; it does not fall back to the legacy global Asia/Kolkata calendar.
+- `DateAt` / `TodayDateAt` derive a school-local `YYYY-MM-DD` from an explicitly supplied instant. Callers can capture one instant per operation and reuse its date consistently.
+- `StartOfDayAt` computes local midnight only when an operation genuinely needs a timestamp boundary; persisted DATE values remain DATE values.
+- The zero value fails closed instead of implicitly selecting a timezone.
+
+The middleware helper `SchoolCalendarFromContext` reads only the timezone and configured flag already populated by the authenticated principal lookup. It performs no DB call and accepts no client-supplied timezone. Missing, unresolved, malformed or invalid context returns an explicit error.
+
+Tests cover timezone boundary divergence, local-midnight calculation, unresolved/invalid/zero calendar behavior, and trusted auth-context extraction. These helpers are a foundation only: Staff Attendance and Staff Leave handlers/services/repositories have not yet been switched to pass the calendar through their complete write/read paths. Their legacy eligibility checks remain unchanged until that coordinated migration is complete.
