@@ -199,8 +199,12 @@ export function TimetableManagementPage({ permissions }: Props) {
     else if (periodDraft.starts_at && periods.some(period => period.id !== editingPeriod?.id && period.starts_at < periodDraft.ends_at && period.ends_at > periodDraft.starts_at)) { errors.starts_at = "This period overlaps an existing period."; errors.ends_at = "Choose a time range that does not overlap another period."; }
     if (editingPeriod && !editingPeriod.is_break && periodDraft.is_break && periodImpactEntries.length > 0) errors.is_break = "Move the scheduled classes to another teaching period before converting this period into a break.";
     if (Object.keys(errors).length) { setFieldErrors(errors); return; }
+    const input = { academic_year_id: yearID, period_number: number, name: periodDraft.name.trim(), starts_at: periodDraft.starts_at, ends_at: periodDraft.ends_at, is_break: periodDraft.is_break };
+    if (editingPeriod && input.period_number === editingPeriod.period_number && input.name === editingPeriod.name && input.starts_at === editingPeriod.starts_at && input.ends_at === editingPeriod.ends_at && input.is_break === editingPeriod.is_break) {
+      notifyToast("info", "No changes to save.");
+      return;
+    }
     setSaving(true); setFeedback(null);    try {
-      const input = { academic_year_id: yearID, period_number: number, name: periodDraft.name.trim(), starts_at: periodDraft.starts_at, ends_at: periodDraft.ends_at, is_break: periodDraft.is_break };
       if (editingPeriod) await updateTimetablePeriod(editingPeriod.id, input);
       else await saveTimetablePeriod(input);
       setDialog(null);
@@ -249,13 +253,17 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
     if (Object.keys(errors).length) { setFieldErrors(errors); return; }
     if (!assignment || !section || !period) return;
+    const input = {
+      academic_year_id: yearID, section_id: section.id, subject_id: assignment.subject_id,
+      teacher_principal_id: assignment.teacher_principal_id, teacher_subject_assignment_id: assignment.id,
+      period_id: period.id, day_of_week: Number(entryDraft.day_of_week), room: entryDraft.room.trim() || null,
+    };
+    if (editingEntry && input.section_id === editingEntry.section_id && input.subject_id === editingEntry.subject_id && input.teacher_principal_id === editingEntry.teacher_principal_id && input.teacher_subject_assignment_id === editingEntry.teacher_subject_assignment_id && input.period_id === editingEntry.period_id && input.day_of_week === editingEntry.day_of_week && input.room === (editingEntry.room?.trim() || null)) {
+      notifyToast("info", "No changes to save.");
+      return;
+    }
     setSaving(true); setFeedback(null);
     try {
-      const input = {
-        academic_year_id: yearID, section_id: section.id, subject_id: assignment.subject_id,
-        teacher_principal_id: assignment.teacher_principal_id, teacher_subject_assignment_id: assignment.id,
-        period_id: period.id, day_of_week: Number(entryDraft.day_of_week), room: entryDraft.room.trim() || null,
-      };
       if (editingEntry) await updateTimetableEntry(editingEntry.id, input);
       else await createTimetableEntry(input);
       setDialog(null);
