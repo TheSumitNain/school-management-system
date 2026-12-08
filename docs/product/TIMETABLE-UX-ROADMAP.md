@@ -30,7 +30,7 @@
 
 ## Phase 0 — Immediate usability improvements
 
-**Progress:** Day filter shipped and verified. The next editor slice now lets an administrator with a selected section open an empty weekly slot directly; day, period and section are prefilled. Teacher/subject assignments can be filtered instantly by typing locally (no per-keystroke API calls). The focused Playwright test covers slot prefill and local search. Phase 0 remains in progress; broader mobile and empty-state polish is still pending.
+**Progress:** Day filtering, empty-slot editor launch, local assignment search, mobile weekday navigation and the selected-section empty state are implemented. The mobile day strip and empty-state slice passed typecheck, production build and focused Playwright validation on 2026-12-08. Phase 0 remains in progress pending a broader responsive/accessibility review and any remaining loading/error/empty-state gaps.
 
 Do this before adding complex version-management controls:
 - Keep the weekly grid as the default desktop view.
@@ -259,3 +259,11 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - When an administrator filters to a section with no scheduled classes, the page now explains that the section is empty and offers an Add first class action. Empty period cells remain directly actionable.
 - Added focused Playwright assertions for mobile navigation, single-day rendering, no additional API fetch on day/section filtering, and the empty-section call to action.
 - **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright test.
+
+
+### Mobile day navigation and section empty state — validation record (2026-12-08)
+
+- Frontend `npm run typecheck` passed, including the centralized design-token check.
+- Frontend production `npm run build` passed.
+- Focused `e2e/timetable-conflict-preview.spec.ts --workers=1` passed (1/1), including mobile weekday navigation, single-day rendering, no-extra-fetch filtering and the empty-section call to action.
+- No backend files changed in this slice; backend tests were not rerun.
