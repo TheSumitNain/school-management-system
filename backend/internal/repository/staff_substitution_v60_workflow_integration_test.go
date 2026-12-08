@@ -98,6 +98,24 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
 		VALUES($1,$2,$3,$4::date,$5,$6,'Cover for approved absence',$5) RETURNING id`,schoolID,timetableEntryID,periodID,coverDate,originalID,substituteID).Scan(&substitutionID);err!=nil{t.Fatalf("create valid dated substitution: %v",err)}
 
+	// List reads expose only a boolean history signal; they do not load or
+	// serialize the substitution records themselves.
+	timetableRepo := NewAcademicRepository(tx)
+	listedEntries, listErr := timetableRepo.ListTimetableEntries(ctx, actorPrincipalID, schoolID, yearID, 0, 0)
+	if listErr != nil { t.Fatalf("list timetable entries with substitution history: %v", listErr) }
+	foundHistory := false
+	for _, entry := range listedEntries {
+		if entry.ID == timetableEntryID {
+			foundHistory = entry.HasSubstitutionHistory
+			break
+		}
+	}
+	if !foundHistory { t.Fatal("expected timetable entry with substitution history to expose has_substitution_history=true") }
+
+	if deleteErr := timetableRepo.DeleteTimetableEntry(ctx, actorPrincipalID, schoolID, yearID, timetableEntryID); !errors.Is(deleteErr, ErrTimetableHistoryProtected) {
+		t.Fatalf("expected history-protected deletion error, got %v", deleteErr)
+	}
+
 	// Create a second period on the same cover date so the repository test
 	// verifies actual page boundaries and deterministic period ordering.
 	var secondTimetableEntryID int64
