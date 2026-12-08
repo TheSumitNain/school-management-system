@@ -73,6 +73,39 @@ func TestStaffAttendanceWriteRequiresAuthenticatedSchoolCalendarPostgresIntegrat
 	if records != 0 { t.Fatalf("rows after missing-calendar rejection=%d; want 0", records) }
 }
 
+
+func TestAllStaffAttendanceWritePathsRequireAuthenticatedSchoolCalendarPostgresIntegration(t *testing.T) {
+	f := newStaffAttendanceIntegrationFixture(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	day, err := time.Parse("2006-01-02", schooltime.TodayDate())
+	if err != nil { t.Fatalf("parse attendance date: %v", err) }
+
+	tests := []struct {
+		name string
+		write func() error
+	}{
+		{name: "Mark", write: func() error { _, err := f.repo.Mark(ctx, f.actorID, f.schoolID, f.staffIDs[0], day, "present", nil); return err }},
+		{name: "MarkLeave", write: func() error { _, err := f.repo.MarkLeave(ctx, f.actorID, f.schoolID, f.staffIDs[0], day, "CL", "full_day", nil, nil); return err }},
+		{name: "UpdateLeave", write: func() error { _, err := f.repo.UpdateLeave(ctx, f.actorID, f.schoolID, 999999999, "CL", "full_day", nil, nil); return err }},
+		{name: "Update", write: func() error { _, err := f.repo.Update(ctx, f.actorID, f.schoolID, 999999999, "present", nil); return err }},
+		{name: "MarkBulk", write: func() error { _, err := f.repo.MarkBulk(ctx, f.actorID, f.schoolID, f.staffIDs, day, "present", nil); return err }},
+		{name: "MarkBulkMixed", write: func() error { _, err := f.repo.MarkBulkMixed(ctx, f.actorID, f.schoolID, []StaffAttendanceBulkEntry{{StaffPrincipalID:f.staffIDs[0],Status:"present"}}, day); return err }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.write(); !errors.Is(err, ErrSchoolTimezoneNotConfigured) {
+				t.Fatalf("write without authenticated calendar error=%v; want ErrSchoolTimezoneNotConfigured", err)
+			}
+		})
+	}
+	var records int
+	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM staff_attendance_records WHERE school_id=$1 AND attendance_date=$2::date`, f.schoolID, day.Format("2006-01-02")).Scan(&records); err != nil {
+		t.Fatalf("count rows after missing-calendar rejections: %v", err)
+	}
+	if records != 0 { t.Fatalf("attendance rows after missing-calendar rejections=%d; want 0", records) }
+}
+
 func TestStaffAttendanceWriteRejectsStaleAuthenticatedTimezonePostgresIntegration(t *testing.T) {
 	f := newStaffAttendanceIntegrationFixture(t)
 	day, err := time.Parse("2006-01-02", schooltime.TodayDate())
