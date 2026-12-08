@@ -118,6 +118,7 @@ func setupRouterWithHandlers(
 
 	if schoolOnboardingHandler != nil {
 		router.GET("/platform/schools", authMiddleware(), middleware.RequirePermission("platform.schools.read"), schoolOnboardingHandler.List)
+		router.PATCH("/platform/schools/:schoolID/metadata/timezone", authMiddleware(), middleware.RequirePermission("platform.schools.update"), schoolOnboardingHandler.UpdateTimezone)
 		router.POST("/platform/schools",
 			authMiddleware(),
 			middleware.RequirePermission("platform.schools.create"),
