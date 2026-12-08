@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
+	"time"\n\t"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestLockAndVerifySchoolTimezonePostgresIntegration(t *testing.T) {
@@ -37,6 +37,25 @@ func TestLockAndVerifySchoolTimezonePostgresIntegration(t *testing.T) {
 		_ = tx.Rollback(ctx)
 		t.Fatalf("matching timezone snapshot should acquire school FOR SHARE lock: %v", err)
 	}
+
+	// A Platform Admin timezone update takes FOR UPDATE. It must not pass an
+	// in-flight date-sensitive operation holding the shared school-row lock.
+	updateTx, err := pool.Begin(ctx)
+	if err != nil {
+		_ = tx.Rollback(ctx)
+		t.Fatalf("begin concurrent timezone update transaction: %v", err)
+	}
+	var lockedSchoolID int64
+	lockErr := updateTx.QueryRow(ctx, `
+		SELECT id FROM public.schools WHERE id=$1 FOR UPDATE NOWAIT
+	`, schoolID).Scan(&lockedSchoolID)
+	_ = updateTx.Rollback(ctx)
+	var pgErr *pgconn.PgError
+	if !errors.As(lockErr, &pgErr) || pgErr.Code != "55P03" {
+		_ = tx.Rollback(ctx)
+		t.Fatalf("concurrent timezone update should be blocked by shared lock, error=%v", lockErr)
+	}
+
 	if err := tx.Rollback(ctx); err != nil {
 		t.Fatalf("release matching timezone transaction: %v", err)
 	}
