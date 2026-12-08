@@ -332,7 +332,7 @@ func TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgr
 	}
 	endingTeacherID := createTeacher("ending", "ASB-END")
 	replacementTeacherID := createTeacher("replacement", "ASB-REPL")
-	originalTeacherID := createTeacher("cover-original", "ASB-ORIG")
+	originalTeacherID := createTeacher("cover", "ASB-ORIG")
 
 	var teacherRoleID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND principal_type='staff' AND scope_type='school' AND role_key='teacher' AND is_system=TRUE`, schoolID).Scan(&teacherRoleID); err != nil {
