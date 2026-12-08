@@ -399,3 +399,33 @@ A read-only pass over `staff_substitution_repository.go` and migrations V60, V61
 - Substitution snapshots are written by the V60 trigger from the live recurring entry/period. The versioned resolver must preserve this historical snapshot contract and must not silently repoint existing substitution rows when a publication becomes effective.
 
 **Gate remains unchanged:** no publication DDL, resolver write path, or weakening/replacement of V60–V94 guards is approved by this source review. Before implementation, define one shared date-resolved interval/resource identity and acquire its locks in a stable order across publication, substitution, leave approval, recurring-entry mutation and assignment replacement. Add forced tests for both transaction orders and assert actual PostgreSQL blocking edges, persisted snapshots, ledger state and audit atomicity.
+
+## 24. Reusable PostgreSQL forced-interleaving test harness (2026-12-08)
+
+A source review of the existing repository integration tests confirms that the project already has the primitives needed for deterministic publication races:
+
+- `newPostgresIntegrationRepository(t)` provisions the isolated PostgreSQL-backed repository and authenticated school actor.
+- Existing race tests create isolated academic years, sections, subjects, periods, staff principals, assignments and recurring entries with unique suffixes.
+- A dedicated pooled connection can hold a transaction-scoped/advisory barrier while repository operations run concurrently.
+- Tests observe actual lock waits via `pg_locks` (advisory waiters) or `pg_stat_activity.wait_event_type='Lock'`, with bounded deadlines; they do not rely on sleeps alone to create the race.
+- Outcomes are asserted after both goroutines finish, including final timetable/assignment state, substitution history and audit rows.
+
+### Proposed publication test decomposition
+
+Keep each race independently diagnosable rather than combining all cases into one large test:
+
+1. `TestTimetablePublicationWaitsForSubstitutionAndRejectsDependencyPostgresIntegration`: substitution transaction owns the date-resolved slot resource first; publication waits; after substitution commits, publication must reject or enter an explicit resolution workflow. Assert no new ledger row, draft remains editable, substitution snapshots remain byte-for-byte unchanged, and no publication audit is written.
+2. `TestSubstitutionResolvesPublishedTimetableAfterPublicationCommitsPostgresIntegration`: publication owns the resource first; substitution waits; after publication commits, substitution resolves exactly one complete effective version and snapshots the selected entry/period. Assert one ledger successor and one substitution.
+3. `TestConcurrentTimetablePublicationsAppendSingleSuccessorPostgresIntegration`: two publishers target the same school/year/scope/effective date lineage. Force the second to wait behind the first; exactly one successor commits, the loser returns a stable domain conflict, and the ledger remains linear with one audit.
+4. `TestDefaultPublicationSerializesWithSectionOverrideResolutionPostgresIntegration`: race a school-default publication with a section-scoped publication/resolution. Assert the resolver chooses the section override when one is effective and otherwise the default; never merge the two allocation sets.
+5. `TestTimetablePublicationRejectsExistingFutureSubstitutionDependencyPostgresIntegration`: seed a future substitution referencing the current effective schedule, then attempt a publication that would reinterpret its entry/period. Assert explicit conflict and immutable substitution snapshots.
+
+### Test correctness constraints
+
+- Each test must prove the waiting transaction's actual PostgreSQL lock edge before releasing its barrier, using backend PID/application_name where practical to avoid matching unrelated test queries.
+- Assert both transaction orders, not merely a successful final state from one order.
+- Assert publication ledger cardinality, predecessor/successor linkage, effective-date boundaries, immutable version content, draft state, substitution row/snapshots, and audit cardinality after commit/rollback.
+- Include same-school/year/scope serialization and cross-school/year/section isolation controls.
+- Use a single shared helper only for fixture creation and bounded lock-wait observation; keep each test's lock acquisition order and expected domain result explicit in the test body.
+
+**Implementation gate:** these are test names and acceptance criteria, not claimed existing tests. The current test suite only proves the legacy assignment/substitution and period/substitution lock interactions. Do not add production publication code until the tests can target the proposed shared date-resolved lock primitive and the full writer lock order (including leave approval and recurring-entry/period edits) has been reviewed.
