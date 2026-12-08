@@ -461,3 +461,12 @@ The proposal defines:
 - Added recommended defaults to [TIMETABLE-VERSIONING-MIGRATION-PROPOSAL.md](TIMETABLE-VERSIONING-MIGRATION-PROPOSAL.md): legacy weekdays remain explicitly `needs_review` rather than being inferred from empty timetable entries; existing Indian schools receive an explicit persisted `Asia/Kolkata` timezone default; published schedule content stays immutable while an append-only publication/supersession record controls effective dates; one-off day exceptions are a separate later phase.
 - These recommendations avoid inventing school working days, relying on the server timezone, mutating published schedules or overloading the weekly pattern with exceptional dates.
 - **Approval still required.** No application code, schema, migration or endpoint was changed.
+
+
+### Timetable versioning — external platform review and decision locked (2026-12-08)
+
+- Compared official Untis documentation for term/time-range and multi-week timetable handling, PowerSchool SIS documentation for date-specific bell schedules, and WebUntis API documentation for date-range reads, incremental changes and local-time versus UTC semantics.
+- **Decision locked:** date-effective weekly timetable versions; explicit administrator review of unknown legacy weekdays; persisted school-level IANA timezone (`Asia/Kolkata` for existing Indian schools); immutable published version content with an append-only publication/supersession ledger; one-off date exceptions deferred to a separate phase.
+- The publication ledger, not mutable `effective_to` edits on a version, is authoritative for effective-date history. A replacement publication records its effective-from date and predecessor; the resolver preserves the old publication for earlier dates. Retroactive corrections require a separately audited privileged operation and are excluded from the initial rollout.
+- Updated the versioning proposal with the platform comparison, final schema consequences, resolver invariants and staged implementation gates. Earlier “approval pending/open decision” language is superseded by the final decision section.
+- **Next:** detailed ERD, SQL constraints, lock ordering, publication-chain rules and expand/backfill/reconciliation design review. No application code or database migration has been implemented in this decision batch.
