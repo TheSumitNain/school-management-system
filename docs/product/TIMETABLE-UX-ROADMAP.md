@@ -371,3 +371,10 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - No endpoint, database query or new background request was added.
 - **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright spec.
 
+
+
+### Initial academic-year retry — first validation exposed test navigation race (2026-12-08)
+
+- The first validation run passed frontend typecheck, design-token checks, and production build, but the new Playwright regression test failed because it asserted the initial error state immediately after a history-based route change, before explicitly waiting for the Timetable page to mount.
+- The test now waits for the Timetable page heading before asserting the initial academic-year error and retry behavior. This is a test synchronization correction; the retry implementation remains subject to a clean rerun of the focused suite.
+- Validation status: pending rerun; do not mark this regression as passed until all four focused Playwright tests pass.
