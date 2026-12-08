@@ -17,6 +17,7 @@ var ErrInvalidSchoolTimezoneReason = errors.New("school timezone change requires
 var ErrSchoolTimezoneConfirmationRequired = repository.ErrPlatformSchoolTimezoneConfirmationRequired
 var ErrSchoolTimezoneUpdateDenied = repository.ErrPlatformSchoolTimezoneUpdateDenied
 var ErrPlatformSchoolNotFound = repository.ErrPlatformSchoolNotFound
+var ErrSchoolTimezoneStateChanged = repository.ErrPlatformSchoolTimezoneStateChanged
 
 var (
 	schoolCodePattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{1,49}$`)
@@ -45,7 +46,7 @@ type schoolOnboardingRepository interface {
 	ValidateSchoolTimezone(ctx context.Context, timezone string) error
 	CreateSchoolWithAdmin(ctx context.Context, actorPrincipalID int64, name, code, timezone, adminUsername, passwordHash string) (*repository.SchoolOnboardingResult, error)
 	ListPlatformSchools(ctx context.Context, actorPrincipalID int64) ([]repository.PlatformSchoolRecord, error)
-	UpdateSchoolTimezone(ctx context.Context, actorPrincipalID, schoolID int64, timezone, reason string, confirmed bool) (*repository.SchoolTimezoneUpdateResult, error)
+	UpdateSchoolTimezone(ctx context.Context, actorPrincipalID, schoolID int64, timezone, reason string, expectedPreviousTimezone *string, confirmed bool) (*repository.SchoolTimezoneUpdateResult, error)
 }
 
 type SchoolOnboardingService struct {
@@ -119,7 +120,7 @@ func (s *SchoolOnboardingService) ListPlatformSchools(ctx context.Context, actor
 // databases before the repository opens its transaction. A reason is required
 // for every actual change; confirmation is enforced against the locked old
 // value inside the transaction to avoid stale-read races.
-func (s *SchoolOnboardingService) UpdateSchoolTimezone(ctx context.Context, actorPrincipalID, schoolID int64, timezone, reason string, confirmed bool) (*repository.SchoolTimezoneUpdateResult, error) {
+func (s *SchoolOnboardingService) UpdateSchoolTimezone(ctx context.Context, actorPrincipalID, schoolID int64, timezone, reason string, expectedPreviousTimezone *string, confirmed bool) (*repository.SchoolTimezoneUpdateResult, error) {
 	if s == nil || s.repository == nil || actorPrincipalID <= 0 || schoolID <= 0 {
 		return nil, ErrSchoolTimezoneUpdateDenied
 	}
@@ -134,5 +135,5 @@ func (s *SchoolOnboardingService) UpdateSchoolTimezone(ctx context.Context, acto
 		if errors.Is(err, repository.ErrInvalidSchoolTimezone) { return nil, ErrInvalidSchoolTimezone }
 		return nil, fmt.Errorf("validate school timezone: %w", err)
 	}
-	return s.repository.UpdateSchoolTimezone(ctx, actorPrincipalID, schoolID, timezone, reason, confirmed)
+	return s.repository.UpdateSchoolTimezone(ctx, actorPrincipalID, schoolID, timezone, reason, expectedPreviousTimezone, confirmed)
 }
