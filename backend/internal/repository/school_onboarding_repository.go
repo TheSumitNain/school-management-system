@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-    "school-management-system/internal/schooltime"
+	"school-management-system/internal/schooltime"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
