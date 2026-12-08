@@ -84,6 +84,26 @@ export type PlatformSchoolPermissionDelegationsResponse = { delegations: Platfor
 export function getPlatformSchools(signal?: AbortSignal) {
   return api<PlatformSchoolsResponse>("/platform/schools", { signal });
 }
+export type UpdatePlatformSchoolTimezoneInput = {
+  timezone: string;
+  reason: string;
+  confirmed: boolean;
+};
+export type UpdatePlatformSchoolTimezoneResponse = {
+  timezone_update: {
+    school_id: number;
+    previous_timezone: string | null;
+    timezone: string;
+    changed: boolean;
+  };
+};
+export function updatePlatformSchoolTimezone(schoolID: number, input: UpdatePlatformSchoolTimezoneInput) {
+  return api<UpdatePlatformSchoolTimezoneResponse>(`/platform/schools/${schoolID}/metadata/timezone`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
 export function getDelegableSchoolPermissions(signal?: AbortSignal) {
   return api<DelegableSchoolPermissionsResponse>("/platform/permissions/delegable", { signal });
 }
