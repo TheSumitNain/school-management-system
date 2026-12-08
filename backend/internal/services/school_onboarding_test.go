@@ -201,10 +201,11 @@ func TestSchoolOnboardingRequiresTimezoneBeforeRepositoryValidation(t *testing.T
 func TestSchoolTimezoneUpdateValidatesAndForwardsAuditedChange(t *testing.T) {
 	repo := &fakeSchoolOnboardingRepository{updateResult: &repository.SchoolTimezoneUpdateResult{SchoolID: 41, Timezone: "Asia/Kolkata", Changed: true}}
 	service := NewSchoolOnboardingService(repo, alwaysClearPasswordChecker{})
-	result, err := service.UpdateSchoolTimezone(context.Background(), 9, 41, "Asia/Kolkata", "School relocation approved by management", nil, true)
+	expectedPreviousTimezone := "Asia/Dubai"
+	result, err := service.UpdateSchoolTimezone(context.Background(), 9, 41, "Asia/Kolkata", "School relocation approved by management", &expectedPreviousTimezone, true)
 	if err != nil { t.Fatalf("UpdateSchoolTimezone returned error: %v", err) }
 	if result == nil || !result.Changed || !repo.updateCalled || repo.actorID != 9 || repo.updateSchoolID != 41 ||
-		repo.updateTimezone != "Asia/Kolkata" || repo.updateReason != "School relocation approved by management" || repo.updateExpectedPreviousTimezone != nil || !repo.updateConfirmed {
+		repo.updateTimezone != "Asia/Kolkata" || repo.updateReason != "School relocation approved by management" || repo.updateExpectedPreviousTimezone == nil || *repo.updateExpectedPreviousTimezone != expectedPreviousTimezone || !repo.updateConfirmed {
 		t.Fatalf("unexpected timezone update forwarding: result=%+v repo=%+v", result, repo)
 	}
 }
