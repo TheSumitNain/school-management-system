@@ -115,7 +115,7 @@ func TestStaffAttendanceBulkHandlerRequiresAuthenticatedSchoolContext(t *testing
 
 func TestStaffAttendanceBulkHandlerAcceptsMixedStatuses(t *testing.T){
  gin.SetMode(gin.TestMode);svc:=&captureStaffAttendanceBulkService{};r:=gin.New()
- r.POST("/bulk",func(c *gin.Context){c.Set(middleware.ContextPrincipalIDKey,int64(101));c.Set(middleware.ContextSchoolIDKey,int64(10));NewStaffAttendanceHandler(svc).MarkBulk(c)})
+ r.POST("/bulk",func(c *gin.Context){c.Set(middleware.ContextPrincipalIDKey,int64(101));c.Set(middleware.ContextSchoolIDKey,int64(10));c.Set(middleware.ContextSchoolTimezoneConfiguredKey,true);c.Set(middleware.ContextSchoolTimezoneKey,"Asia/Kolkata");NewStaffAttendanceHandler(svc).MarkBulk(c)})
  body:=`{"attendance_date":"2026-11-25","entries":[{"staff_principal_id":201,"status":"present"},{"staff_principal_id":202,"status":"absent","remarks":"Sick leave"},{"staff_principal_id":203,"status":"late"}]}`
  rec:=httptest.NewRecorder();r.ServeHTTP(rec,httptest.NewRequest(http.MethodPost,"/bulk",strings.NewReader(body)))
  if rec.Code!=http.StatusCreated||svc.mixedCalls!=1||len(svc.mixedEntries)!=3||svc.timezone!="Asia/Kolkata"{t.Fatalf("status=%d mixedCalls=%d entries=%d body=%s",rec.Code,svc.mixedCalls,len(svc.mixedEntries),rec.Body.String())}
