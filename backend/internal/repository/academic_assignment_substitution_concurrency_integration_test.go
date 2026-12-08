@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -895,7 +896,7 @@ func TestSubstitutionCreationSerializesWithTimetableEntryDeletionPostgresIntegra
 	}
 	select {
 	case got := <-deleteResults:
-		if got != ErrTimetableHistoryProtected {
+		if !errors.Is(got, ErrTimetableHistoryProtected) {
 			t.Fatalf("queued timetable-entry delete error=%v; want %v", got, ErrTimetableHistoryProtected)
 		}
 	case <-ctx.Done():
