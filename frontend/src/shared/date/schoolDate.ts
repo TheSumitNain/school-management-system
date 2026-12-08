@@ -1,8 +1,21 @@
-const SCHOOL_TIME_ZONE = "Asia/Kolkata";
+const LEGACY_SCHOOL_TIME_ZONE = "Asia/Kolkata";
 
-function schoolDateParts(instant: Date) {
+type CalendarDateParts = {
+  year: number;
+  month: number;
+  day: number;
+};
+
+function datePartsInTimezone(timeZone: string, instant: Date): CalendarDateParts {
+  if (!timeZone || timeZone.trim() !== timeZone) {
+    throw new RangeError("A configured IANA school timezone is required.");
+  }
+  if (!(instant instanceof Date) || !Number.isFinite(instant.getTime())) {
+    throw new RangeError("A valid instant is required to calculate a school calendar date.");
+  }
+
   const parts = new Intl.DateTimeFormat("en", {
-    timeZone: SCHOOL_TIME_ZONE,
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -11,24 +24,59 @@ function schoolDateParts(instant: Date) {
   return { year: Number(get("year")), month: Number(get("month")), day: Number(get("day")) };
 }
 
-/** Returns the current calendar date in the system-wide school timezone. */
+function formatCalendarDate({ year, month, day }: CalendarDateParts) {
+  return [String(year).padStart(4, "0"), String(month).padStart(2, "0"), String(day).padStart(2, "0")].join("-");
+}
+
+function shiftCalendarYear(parts: CalendarDateParts, offset: number) {
+  const targetYear = parts.year + offset;
+  // UTC is used only for Gregorian month-length arithmetic; no instant is
+  // converted to or from UTC for the tenant's calendar-date calculation.
+  const targetDay = Math.min(parts.day, new Date(Date.UTC(targetYear, parts.month, 0)).getUTCDate());
+  return formatCalendarDate({ year: targetYear, month: parts.month, day: targetDay });
+}
+
+/** Returns the calendar date for an instant in the explicitly supplied school timezone. */
+export function schoolDateValueForTimezone(timeZone: string, instant: Date = new Date()) {
+  return formatCalendarDate(datePartsInTimezone(timeZone, instant));
+}
+
+/** Returns a calendar date a whole number of years before the supplied instant in the school timezone. */
+export function schoolDateValueYearsAgoForTimezone(years: number, timeZone: string, instant: Date = new Date()) {
+  if (!Number.isSafeInteger(years) || years < 0) {
+    throw new RangeError("The year offset must be a non-negative safe integer.");
+  }
+  return shiftCalendarYear(datePartsInTimezone(timeZone, instant), -years);
+}
+
+/** Returns a calendar date a whole number of years after the supplied instant in the school timezone. */
+export function schoolDateValueYearsAheadForTimezone(years: number, timeZone: string, instant: Date = new Date()) {
+  if (!Number.isSafeInteger(years) || years < 0) {
+    throw new RangeError("The year offset must be a non-negative safe integer.");
+  }
+  return shiftCalendarYear(datePartsInTimezone(timeZone, instant), years);
+}
+
+/**
+ * @deprecated Legacy system-wide IST wrapper. New school-scoped callers must
+ * use schoolDateValueForTimezone with the authenticated school's timezone.
+ */
 export function schoolDateValue(instant: Date = new Date()) {
-  const { year, month, day } = schoolDateParts(instant);
-  return [year, String(month).padStart(2, "0"), String(day).padStart(2, "0")].join("-");
+  return schoolDateValueForTimezone(LEGACY_SCHOOL_TIME_ZONE, instant);
 }
 
-/** Returns a school-local calendar date a whole number of years before today. */
+/**
+ * @deprecated Legacy system-wide IST wrapper. New school-scoped callers must
+ * use schoolDateValueYearsAgoForTimezone with the authenticated school's timezone.
+ */
 export function schoolDateValueYearsAgo(years: number, instant: Date = new Date()) {
-  const { year, month, day } = schoolDateParts(instant);
-  const targetYear = year - years;
-  const targetDay = Math.min(day, new Date(targetYear, month, 0).getDate());
-  return [targetYear, String(month).padStart(2, "0"), String(targetDay).padStart(2, "0")].join("-");
+  return schoolDateValueYearsAgoForTimezone(years, LEGACY_SCHOOL_TIME_ZONE, instant);
 }
 
-/** Returns a school-local calendar date a whole number of years after today. */
+/**
+ * @deprecated Legacy system-wide IST wrapper. New school-scoped callers must
+ * use schoolDateValueYearsAheadForTimezone with the authenticated school's timezone.
+ */
 export function schoolDateValueYearsAhead(years: number, instant: Date = new Date()) {
-  const { year, month, day } = schoolDateParts(instant);
-  const targetYear = year + years;
-  const targetDay = Math.min(day, new Date(targetYear, month, 0).getDate());
-  return [targetYear, String(month).padStart(2, "0"), String(targetDay).padStart(2, "0")].join("-");
+  return schoolDateValueYearsAheadForTimezone(years, LEGACY_SCHOOL_TIME_ZONE, instant);
 }
