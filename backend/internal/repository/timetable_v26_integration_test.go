@@ -357,15 +357,23 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	if _,err=tx.Exec(ctx,`RELEASE SAVEPOINT inactive_teacher_role_rejection`);err!=nil{
 		t.Fatalf("release inactive Teacher role rejection savepoint: %v",err)
 	}
-	// The teacher must also retain the active system Teacher role.
+	// The teacher must also retain the active system Teacher role. Revocation
+	// is intentionally irreversible, so isolate this negative-path fixture in
+	// a savepoint and roll it back rather than trying to reactivate role history.
+	if _,err=tx.Exec(ctx,`SAVEPOINT replacement_teacher_role_revocation`);err!=nil{
+		t.Fatalf("create replacement Teacher role revocation savepoint: %v",err)
+	}
 	if _,err=tx.Exec(ctx,`UPDATE principal_roles SET revoked_at=NOW() WHERE principal_id=$1 AND role_id=$2 AND revoked_at IS NULL`,peerID,teacherRoleID);err!=nil{
 		t.Fatalf("revoke replacement Teacher role fixture: %v",err)
 	}
 	if _,roleErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions);!errors.Is(roleErr,ErrInvalidAcademicInput){
 		t.Fatalf("replacement without active Teacher role error=%v; want ErrInvalidAcademicInput",roleErr)
 	}
-	if _,err=tx.Exec(ctx,`UPDATE principal_roles SET revoked_at=NULL WHERE principal_id=$1 AND role_id=$2 AND revoked_at IS NOT NULL`,peerID,teacherRoleID);err!=nil{
-		t.Fatalf("restore replacement Teacher role fixture: %v",err)
+	if _,err=tx.Exec(ctx,`ROLLBACK TO SAVEPOINT replacement_teacher_role_revocation`);err!=nil{
+		t.Fatalf("rollback replacement Teacher role revocation fixture: %v",err)
+	}
+	if _,err=tx.Exec(ctx,`RELEASE SAVEPOINT replacement_teacher_role_revocation`);err!=nil{
+		t.Fatalf("release replacement Teacher role revocation savepoint: %v",err)
 	}
 	var unchangedEnd *time.Time
 	if err=tx.QueryRow(ctx,`SELECT effective_to FROM teacher_subject_assignments WHERE id=$1`,assignmentID).Scan(&unchangedEnd);err!=nil||unchangedEnd!=nil{
