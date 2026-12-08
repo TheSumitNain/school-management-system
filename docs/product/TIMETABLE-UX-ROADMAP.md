@@ -211,3 +211,11 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Cancelled or completed/past substitution history continues to allow period identity/timing changes; immutable substitution snapshots remain unchanged.
 - The PostgreSQL workflow integration test now asserts that active cover blocks period name and number changes, while cancelled/past history permits period name, number and timing edits.
 - Validation pending: focused PostgreSQL integration test, backend repository/handler/service suite and `go vet ./...`.
+
+
+### Active-substitution period identity guard — validation record (2026-12-08)
+
+- Focused PostgreSQL integration test `TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration` passed.
+- Backend repository, handler and service test suites passed with `-count=1`.
+- `go vet ./...` completed without errors.
+- The focused run printed a Windows temporary `repository.test.exe` cleanup lock after the test itself passed; rerunning the backend package suite separately completed successfully.
