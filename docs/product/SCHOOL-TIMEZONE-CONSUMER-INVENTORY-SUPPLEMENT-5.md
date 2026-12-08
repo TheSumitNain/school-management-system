@@ -358,3 +358,31 @@ The live tenant-date work for assignment lifecycle now includes:
 The following remain DATE-only or historical and must not be converted as instants: V87/V89 backfilled effective dates, explicit effective_from/effective_to, substitution cover_date, Class In-charge replacement's previous-day calculation, and supplied end dates.
 
 **Audit-only update:** no production code, tests, or SQL migrations changed. This section records the exact live V87/V88/V89 behavior and the additional repository call sites; it does not implement timezone support.
+
+## API caller trace for V87/V89 compatibility defaults
+
+The assignment creation path was traced through handler, service, repository and API wiring on the feature branch.
+
+### Teacher-subject assignment
+
+- The public POST handler requires `effective_from` and parses it as a date-only value before invoking `CreateTeacherSubjectAssignmentWithDates`.
+- `AcademicService.CreateTeacherSubjectAssignmentWithDates` exists and delegates to the repository's date-aware method.
+- The repository's legacy `CreateTeacherSubjectAssignment` method deliberately passes a zero `time.Time`, resulting in SQL NULL and allowing the V87 INSERT trigger to select IST today. This path is not used by the current HTTP handler, but it remains a compatibility/internal service method and can still reach the trigger.
+- Therefore, the V87 omitted-date default is not required by the current public create endpoint, but it is still reachable through the legacy repository/service method. Before removing it, migrate or explicitly retire all internal callers and tests.
+
+### Class In-charge assignment — verified service wiring gap
+
+- The public POST handler requires `effective_from`, parses it as a DATE, then dynamically asserts that the handler service implements `CreateClassInchargeAssignmentWithDates`.
+- `AcademicService` has no such method in `academic_service.go`. Its exposed creation method is only `CreateClassInchargeAssignment`, which delegates to the repository's legacy insert omitting effective dates.
+- The repository does have `AcademicRepository.CreateClassInchargeAssignmentWithDates`, but the service does not bridge to it.
+- The production API wiring in `backend/cmd/api/main.go` constructs `academicService := services.NewAcademicService(academicRepo)` and passes that concrete service to `NewAcademicHandler`; the POST route is registered to this handler.
+- Consequently, with the production service wiring currently present, the public Class In-charge create endpoint reaches the failed type assertion and returns HTTP 503 `Date-based class in-charge assignment is unavailable`. The legacy service method is present in the handler interface but the handler does not call it as a fallback.
+- This is a verified existing API/service integration defect, not a timezone behavior. It should be fixed separately by adding the date-aware service bridge (and corresponding handler/service tests) before treating the V89 explicit-date path as fully wired.
+- The legacy `AcademicService.CreateClassInchargeAssignment` → repository `CreateClassInchargeAssignment` path omits `effective_from`; the V89 trigger supplies IST today. Once the date-aware bridge is added, keep this legacy route only if a real internal caller still needs it; otherwise retire it after a caller/test audit.
+
+### Caller migration gate
+
+- Keep public API `effective_from` / `effective_to` as DATE strings; do not reinterpret them as timestamps or convert them through browser/server timezone.
+- For remaining legacy paths that intentionally omit `effective_from`, replace trigger-side IST defaults with a trusted school-local DATE passed explicitly from the authorized tenant context, or retire the legacy path. Do not infer timezone from request payload or DB session.
+- Add tests proving the production `AcademicService` wiring supports date-aware Class In-charge creation and that no active legacy caller silently falls back to IST.
+- The exact V87/V89 trigger behavior and this service-wiring gap were audited only; no production code, tests or migrations were modified in this commit.
