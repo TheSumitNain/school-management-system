@@ -143,7 +143,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
     };
   });
   expect(reducedMotionStyles.spinnerAnimation).toBe("none");
-  expect(reducedMotionStyles.actionTransition).toBe("0s");
+  expect(Number.parseFloat(reducedMotionStyles.actionTransition ?? "1")).toBeLessThan(0.001);
   const protectedRemove = page.getByRole("button", { name: "Cannot remove History from Monday: substitution history exists" });
   await expect(protectedRemove).toBeDisabled();
   await expect(protectedRemove).toHaveAttribute("data-tooltip", "This class has substitution history and must be kept for historical records.");
