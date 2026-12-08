@@ -265,3 +265,11 @@ Added `TestTimetablePeriodReorderSerializesBehindSubstitutionCreationPostgresInt
 After releasing the advisory barrier, substitution must commit first and reorder must return `ErrTimetableSubstitutionConflict`. Final assertions require both period numbers to remain unchanged, no reorder audit event to be written, and exactly one active substitution to exist. This covers the substitution-first interleaving for a two-period adjacent swap; it does not establish global lock-order safety or cover the reverse ordering.
 
 **Validation status: authored; PostgreSQL execution pending.** Run the targeted test against `school_management_test` before marking this interleaving verified.
+
+## 19. Reverse period reorder versus substitution ordering — forced interleaving added (2026-12-08)
+
+Added `TestSubstitutionCreationSerializesBehindTimetablePeriodReorderPostgresIntegration` for the opposite ordering from section 18. The test holds the target period row in a separate transaction, starts the reorder, and waits until PostgreSQL confirms the reorder is blocked on that period row. Because reorder locks linked timetable entries before period rows, it already owns the recurring entry at this point. The test then starts substitution creation and waits until its insert is blocked by the entry lock. Releasing the period-row barrier lets reorder commit first; substitution creation must then complete successfully.
+
+Final assertions require the adjacent period numbers to be swapped, exactly one reorder audit event to exist, and exactly one active substitution to exist. This establishes the reorder-first ordering for this adjacent-period case; it does not prove every period-set mutation or every leave/substitution ordering.
+
+**Validation status: authored; PostgreSQL execution pending.**
