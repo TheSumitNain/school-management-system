@@ -606,7 +606,6 @@ test("staff directory filters independently narrow staff type, employment, login
   await advancedFiltersToggle.click();
   await expect(page.getByRole("button", { name: "Hide advanced filters" })).toHaveAttribute("aria-expanded", "true");
 
-  await page.getByRole("button", { name: /Advanced filters/i }).click();
   await page.getByRole("button", { name: "Filter by staff type" }).click();
   await page.getByRole("option", { name: "Teaching", exact: true }).click();
   await expect(page.getByText("1–2 of 2 staff members")).toBeVisible();
@@ -3385,8 +3384,9 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   await page.locator(".app-select-popup").getByRole("option", { name: "Class 6 · A" }).click();
   await subjectDialog.getByRole("button", { name: "Subject", exact: true }).click();
   await page.locator(".app-select-popup").getByRole("option", { name: "Mathematics" }).click();
-  await subjectDialog.getByRole("button", { name: "Subject assignment teacher" }).click();
-  await page.locator(".app-select-popup").getByRole("option", { name: "teacher.alpha" }).click();
+  const subjectTeacherInput = subjectDialog.getByRole("combobox", { name: "Subject assignment teacher" });
+  await subjectTeacherInput.fill("teacher.alpha");
+  await subjectDialog.getByRole("option", { name: "teacher.alpha" }).click();
   await subjectDialog.getByRole("button", { name: "Assign subject", exact: true }).click();
   const subjectRow = page.getByRole("row").filter({ hasText: "Mathematics" });
   await expect(subjectRow).toContainText("teacher.alpha");
