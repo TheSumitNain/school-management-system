@@ -421,3 +421,16 @@ Important distinctions confirmed in the current code:
 - `CreateTeacherSubjectAssignmentWithDates` currently accepts a zero `effectiveFrom` when `effectiveTo` is nil, allowing SQL NULL to reach the V87 default. The public handler requires an explicit date, but internal callers and tests still need a caller audit before this permissive edge can be tightened.
 
 No further production code or migration was changed in this audit batch. It would be unsafe to replace these SQL expressions with browser-local dates or a hard-coded IST value: the authenticated school timezone is not yet available in the service/repository call context. Implementing a shared tenant-date resolver and passing one immutable school-local DATE through each operation is the prerequisite.
+
+### Implementation batch — V95 nullable timezone + onboarding dual validation
+
+Implemented on this branch after the assignment-consumer audit:
+
+- `backend/migrations/000095_add_nullable_school_timezone.up.sql` adds nullable `schools.timezone`; down migration removes only that column and its local CHECK. No existing school receives an inferred timezone.
+- `backend/internal/schooltime/timezone.go` validates the exact identifier using bundled Go tzdata. It rejects blank/surrounding whitespace, Local, UTC, common abbreviations and fixed numeric offsets; it intentionally preserves aliases as entered.
+- `SchoolOnboardingService` requires timezone and validates it in Go, then asks the repository to validate the exact same value against PostgreSQL `pg_timezone_names`. This happens before password hashing and before the onboarding transaction. A database lookup outage is preserved as an operational error.
+- `SchoolOnboardingRepository` inserts timezone with the school row and includes it in the existing school-creation audit event in the same transaction. The school directory projects nullable timezone and derives `timezone_configured`.
+- Platform Admin onboarding API and form now carry the required timezone and return the persisted value. No automatic India/IST default was added.
+- Tests were added/updated for Go identifier policy and onboarding validation paths.
+
+The change is configuration foundation only. It does not add the existing-school update endpoint, does not resolve any legacy NULL timezone, does not add timezone to authenticated tenant context, and does not change any DATE/timestamp consumer or SQL trigger. V87/V89 and all previously inventoried IST consumers remain active until the complete tenant-context migration is ready.
