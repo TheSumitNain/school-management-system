@@ -66,9 +66,12 @@ func (s *SchoolOnboardingService) CreateSchoolWithAdmin(ctx context.Context, act
 	name := strings.TrimSpace(input.Name)
 	code := strings.ToUpper(strings.TrimSpace(input.Code))
 	username := strings.ToLower(strings.TrimSpace(input.AdminUsername))
+	if schooltime.ValidateIdentifier(input.Timezone) != nil {
+		return nil, ErrInvalidSchoolTimezone
+	}
 	if len([]rune(name)) < 2 || len([]rune(name)) > 150 ||
 		!schoolCodePattern.MatchString(code) ||
-		!staffUsernamePattern.MatchString(username) || schooltime.ValidateIdentifier(input.Timezone) != nil {
+		!staffUsernamePattern.MatchString(username) {
 		return nil, ErrInvalidSchoolOnboarding
 	}
 
