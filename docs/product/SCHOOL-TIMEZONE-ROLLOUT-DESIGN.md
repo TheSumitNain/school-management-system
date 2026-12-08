@@ -184,3 +184,24 @@ This avoids maintaining a manually curated alias map that can become stale, whil
 10. Remove global IST compatibility wrappers only after repository-wide callers are zero and the full test suite passes.
 
 **Policy status:** Identifier validation, alias persistence, update effective-time, unresolved-school, and client-context semantics are now specified. Consumer inventory and external scheduler ownership remain incomplete. This is documentation only; no schema, migration, API, UI or production code changed.
+
+---
+
+## Implementation progress — nullable timezone and onboarding foundation
+
+**Branch:** `feature/academic-assignment-lifecycle`
+
+The first implementation batch now adds:
+
+- Migration V95 adds nullable `schools.timezone TEXT` with a nonblank/no-surrounding-space CHECK. There is no default, no backfill and no NOT NULL conversion; all existing schools remain unresolved.
+- `schooltime.ValidateIdentifier` validates the exact supplied identifier against bundled Go tzdata, rejects whitespace changes, `Local`, `UTC`, common abbreviations and numeric fixed offsets, and does not canonicalize accepted aliases.
+- School onboarding requires an explicit timezone. The service performs Go validation and then a single PostgreSQL `pg_timezone_names` existence check before password hashing and before the onboarding transaction.
+- PostgreSQL mismatch is a client validation error. A PostgreSQL lookup failure remains an operational error and is not mislabeled as an invalid timezone.
+- The onboarding transaction stores the exact identifier with the school row and includes it in the `platform.school.created` audit metadata atomically.
+- The create-school response returns the persisted timezone. The Platform Admin onboarding form requires an explicit IANA timezone; it does not infer one from country, address, browser or current India-focused usage.
+- The platform school directory now returns nullable timezone and a derived `timezone_configured` flag, without adding per-school lookup requests.
+- Unit tests cover canonical region identifiers, a region alias, invalid/blank/whitespace identifiers, Local, UTC/IST/EST, numeric offsets, missing timezone, Go validation failure, PostgreSQL mismatch and database outage handling.
+
+**Not implemented in this batch:** existing-school timezone mutation endpoint, `platform.schools.update` authorization flow, reasoned confirmation/audit for timezone changes, shared authenticated tenant context, and tenant-local date enforcement. Existing NULL timezone rows remain unresolved. No IST consumer or historical date was changed. Do not use the new column to activate tenant-local behavior yet.
+
+Operational follow-up: run migration V95 and backend/frontend validation on the integration environment before relying on the onboarding change. The repository tools did not execute those test commands.
