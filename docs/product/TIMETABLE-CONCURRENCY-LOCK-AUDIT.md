@@ -266,6 +266,14 @@ After releasing the advisory barrier, substitution must commit first and reorder
 
 **Validation status: authored; PostgreSQL execution pending.** Run the targeted test against `school_management_test` before marking this interleaving verified.
 
+## 20. Multi-day leave versus substitution — expanded regression scope (2026-12-08)
+
+The shared-slot forced-interleaving regression now places the Monday substitution inside a five-calendar-day, full-day leave request rather than using a one-day request. This exercises V94's date-series lock expansion across weekdays and confirms that the Monday period key still serializes with V60/V61 substitution creation. The test continues to require exactly one successful write, one domain conflict, and no persisted state in which both the leave and cover are active.
+
+**Partial-day semantics remain intentionally conservative and need an explicit product decision before changing the database predicate.** The current V72/V94 trigger locks slots for every date in the request interval and its overlap predicate checks only the inclusive date range; it does not inspect `duration_type` or `half_day_session`. Therefore a half-day approved leave currently blocks substitution for the whole cover date. That avoids an unsafe assumption about which timetable periods belong to first/second half when period timings and school-local date resolution are not yet modeled in this lock contract. Do not narrow the conflict predicate to half-day sessions until the canonical date-resolved interval model can map session boundaries to actual timetable intervals and apply the same rule to both leave approval and substitution creation.
+
+**Validation:** the multi-day forced-interleaving test is authored; CI execution is pending. No production SQL or half-day behavior changed.
+
 ## 19. Reverse period reorder versus substitution ordering — forced interleaving added (2026-12-08)
 
 Added `TestSubstitutionCreationSerializesBehindTimetablePeriodReorderPostgresIntegration` for the opposite ordering from section 18. The test holds the target period row in a separate transaction, starts the reorder, and waits until PostgreSQL confirms the reorder is blocked on that period row. Because reorder locks linked timetable entries before period rows, it already owns the recurring entry at this point. The test then starts substitution creation and waits until its insert is blocked by the entry lock. Releasing the period-row barrier lets reorder commit first; substitution creation must then complete successfully.
