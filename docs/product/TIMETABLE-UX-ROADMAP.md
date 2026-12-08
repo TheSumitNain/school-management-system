@@ -30,7 +30,7 @@
 
 ## Phase 0 — Immediate usability improvements
 
-**Progress:** Day filtering, empty-slot editor launch, local assignment search, responsive weekday navigation (including tablet portrait) and the selected-section empty state are implemented. Mobile/tablet keyboard and overflow coverage is included in the focused Playwright spec; validation for the latest tablet breakpoint extension is pending. Phase 0 remains in progress pending the remaining responsive/accessibility review and any loading/error/empty-state gaps.
+**Progress:** Day filtering, empty-slot editor launch, local assignment search, responsive weekday navigation (including tablet portrait), selected-section empty state, accessible table headers/caption, and loading/error/empty-state announcements are implemented. Phone/tablet keyboard and overflow checks, accessible table semantics, and the removal-confirmation flow are covered by the focused Playwright spec. Frontend typecheck/design-token check, production build and focused Playwright test have passed for the latest batches. Phase 0 remains in progress for the remaining responsive/accessibility review and any uncovered state gaps.
 
 Do this before adding complex version-management controls:
 - Keep the weekly grid as the default desktop view.
@@ -258,7 +258,7 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Selecting one day uses the existing single-day grid layout, so the period column and selected weekday remain readable without forcing the full seven-day grid width onto a phone.
 - When an administrator filters to a section with no scheduled classes, the page now explains that the section is empty and offers an Add first class action. Empty period cells remain directly actionable.
 - Added focused Playwright assertions for mobile navigation, single-day rendering, no additional API fetch on day/section filtering, and the empty-section call to action.
-- **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright test.
+- **Validation passed (2026-12-08):** frontend typecheck/design-token check and production build passed; after correcting the accessible-name assertion to include the selected section, the focused `timetable-conflict-preview.spec.ts` Playwright test passed (1/1).
 
 
 ### Mobile day navigation and section empty state — validation record (2026-12-08)
@@ -269,12 +269,13 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - No backend files changed in this slice; backend tests were not rerun.
 
 
-### Tablet portrait day navigation — implementation added (validation pending, 2026-12-08)
+### Tablet portrait day navigation — validated (2026-12-08)
 
 - Extend the focused day navigator to viewports up to 820px so common tablet-portrait widths do not compress the seven-day grid.
 - Keep day changes client-side; no timetable API request is introduced.
 - Extend the focused Playwright scenario to verify tablet portrait navigation, keyboard activation with Enter, single-day rendering and no document-level horizontal overflow at 768px.
 - Existing phone-width checks continue to verify the selected-section empty state and first-class action.
+- **Validation passed (2026-12-08):** frontend typecheck/design-token check, production build and focused `timetable-conflict-preview.spec.ts` Playwright test (1/1).
 
 
 ### Destructive timetable entry confirmation — validated (2026-12-08)
@@ -287,7 +288,7 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - **Validation passed (2026-12-08):** `npm run typecheck` (including design-token check), `npm run build`, and `npx playwright test e2e/timetable-conflict-preview.spec.ts --workers=1` (1/1).
 
 
-### Timetable table and state accessibility — implementation added (validation pending, 2026-12-08)
+### Timetable table and state accessibility — validated (2026-12-08)
 
 - Added an accessible, visually hidden table caption that identifies the academic year and selected section when one is active.
 - Added explicit column and row header scopes so screen readers can associate each schedule cell with its weekday and period.
