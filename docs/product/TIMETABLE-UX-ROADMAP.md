@@ -385,3 +385,10 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The first synchronization edit had matched the read-only test instead of the initial academic-year retry test; it did not change the failing test's wait sequence.
 - Corrected the retry test itself to wait for the Timetable heading and explicitly poll until the first `/school/academic-years` request has been observed before checking the alert. This will distinguish route/mount timing from missing error-state rendering.
 - The application fix is not validated. Re-run the focused suite; if it still fails, inspect the new failure location and captured trace rather than relaxing assertions.
+
+
+### Initial academic-year retry — isolate the timetable route in E2E (2026-12-08)
+
+- The repeated year requests were caused by the regression test logging in on `/` (Dashboard) and navigating to `/timetable` only after authentication. Dashboard itself requests academic years, so those unrelated requests polluted the timetable request count and could consume the mocked first-failure response.
+- The test now opens `/timetable` before login, allowing the application to mount the requested page directly after authentication. The request-count assertion can now accurately measure the timetable's initial academic-year load.
+- This is a test setup correction; retry validation remains pending until the focused suite passes.
