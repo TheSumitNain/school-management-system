@@ -496,3 +496,15 @@ The proposal defines:
 - Confirmed `schools` has no reliable timezone/geography column. Asia/Kolkata cannot be assigned to every tenant based only on existing code assumptions; an authoritative per-school timezone mapping must be confirmed by the operator before backfill.
 - Exact V61/V63 migration SQL still has not been located/fetched, so their detailed trigger predicates and lock order remain unverified. No schema or application changes.
 - Updated [TIMETABLE-VERSIONING-SCHEMA-DESIGN.md](TIMETABLE-VERSIONING-SCHEMA-DESIGN.md) with the source facts, transaction semantics, test matrix and remaining gates.
+
+
+### Timetable versioning — exact V61/V63 migration audit (2026-12-08)
+
+- Located and read `000061_serialize_staff_substitution_slot.up.sql` and `000063_allow_timetable_edits_after_completed_substitutions.up.sql` directly from the active branch.
+- V61's `trg_lock_v61_staff_substitution_slot` sorts before V60's validation trigger, locks the referenced timetable-entry row, then acquires the shared substitute-teacher/weekday/period advisory key before V60 eligibility validation. V60 later reacquires the same transaction lock.
+- V63 preserves the hard DELETE guard for any substitution history. Recurring-entry UPDATE and weekly-slot reuse are blocked only by active substitutions whose cover date is today or later in IST; past active/cancelled records and their snapshots remain historical.
+- Identified a versioning gap: V61/V63 key and compare by `period_id`. Different timing sets may contain distinct period IDs with overlapping clock intervals, so the versioned conflict guard must use a canonical interval-aware lock and half-open interval overlap checks across timing sets.
+- Identified a timezone migration gap: V60/V63 lifecycle guards and V67's login guard still hard-code `Asia/Kolkata`; V67 fixes session-date drift but is not school-timezone-aware. All substitution/staff/assignment/principal lifecycle date consumers must migrate consistently after per-school timezone inventory is confirmed.
+- Existing assignment-end flow still locks assignment before linked entries, while substitution creation locks entry before shared slot resources. The six forced-concurrency scenarios remain required; source inspection alone does not prove deadlock freedom.
+- Updated [TIMETABLE-VERSIONING-SCHEMA-DESIGN.md](TIMETABLE-VERSIONING-SCHEMA-DESIGN.md) with exact trigger ordering, predicates, interval-lock implications and timezone consumers.
+- **No runtime, schema or migration changes.** This batch is documentation/source-audit only.
