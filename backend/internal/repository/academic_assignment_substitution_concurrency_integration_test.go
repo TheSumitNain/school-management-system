@@ -369,6 +369,17 @@ func TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresInt
 
 	// Hold the ending teacher's assignment row. Queue substitution first so
 	// it owns the independent entry and waits on the matching assignment.
+	barrierConn, err := pool.Acquire(ctx)
+	if err != nil { t.Fatalf("acquire ending-assignment barrier: %v", err) }
+	defer barrierConn.Release()
+	barrierTx, err := barrierConn.Begin(ctx)
+	if err != nil { t.Fatalf("begin ending-assignment barrier: %v", err) }
+	defer func() { _ = barrierTx.Rollback(context.Background()) }()
+	var lockedAssignmentID int64
+	if err := barrierTx.QueryRow(ctx, `SELECT id FROM teacher_subject_assignments
+		WHERE id=$1 AND school_id=$2 FOR UPDATE`, endingAssignmentID, schoolID).Scan(&lockedAssignmentID); err != nil {
+		t.Fatalf("hold ending assignment row: %v", err)
+	}
 	substitutionResults := make(chan *StaffSubstitution, 1)
 	substitutionErrors := make(chan error, 1)
 	go func() {
