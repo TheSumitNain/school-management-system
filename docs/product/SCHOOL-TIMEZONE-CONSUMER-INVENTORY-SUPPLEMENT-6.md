@@ -98,3 +98,16 @@ This is a narrow shared-component integration, not a full page migration. All da
 The staff leave workspace now formats its audit timestamps (`created_at`, `decided_at`, and `cancelled_at`) through `formatSchoolTimestamp` using the authenticated school timezone. These are actual instants and are displayed in the tenant's configured IANA timezone. If the school timezone is unresolved, the original timestamp string is shown unchanged; the browser timezone is not used as a fallback.
 
 Holiday and leave calendar dates are date-only values. Their display now uses `formatSchoolDateOnly`, which preserves the calendar day and does not interpret the value as an instant. This does not change leave eligibility or cancellation decisions: those still use the legacy IST `today` helper pending coordinated backend service, repository, and SQL trigger migration. Attendance marking remains on the same legacy behavior until those server-side guards are migrated together.
+
+
+## Staff attendance and leave eligibility — backend migration prerequisite
+
+The staff attendance UI still uses the deprecated IST `schoolDateValue()` for its initial date, past/current permission classification, and holiday upcoming/past grouping. The staff leave UI still uses it for request minimum dates, backdating validation, and approved-leave cancellation eligibility. These are not safe to replace with a frontend-only timezone helper: backend repository writes and authorization checks must use the same school-local DATE, and SQL guards/triggers must agree.
+
+Current backend inventory for this workflow:
+- `attendance_repository.go` validates future dates with Go `schooltime.TodayDate()`; attendance permission classification also derives past/current status from that global date. Its teacher/class-in-charge visibility queries still contain explicit `Asia/Kolkata` expressions.
+- `staff_attendance_repository.go` uses `schooltime.TodayDate()` across daily/monthly read scope, same-day vs past permissions, and write validation.
+- `staff_leave_repository.go` uses `schooltime.TodayDate()` for request backdating and approved leave cancellation boundaries.
+- Existing migration guards also need a row-owned school timezone audit before changing SQL. Preserve current transaction boundaries, row/advisory lock order, and atomic leave/attendance behavior.
+
+Do not remove these legacy calls or enable tenant-local eligibility until the authenticated school timezone is passed into the relevant service/repository operations and the SQL guards use the same trusted school-local date. Unresolved school timezone must return an explicit configuration error for date-sensitive writes; it must not silently fall back to IST or DB session timezone.
