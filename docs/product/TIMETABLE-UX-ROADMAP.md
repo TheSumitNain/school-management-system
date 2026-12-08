@@ -288,13 +288,13 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - **Validation passed (2026-12-08):** `npm run typecheck` (including design-token check), `npm run build`, and `npx playwright test e2e/timetable-conflict-preview.spec.ts --workers=1` (1/1).
 
 
-### Timetable keyboard focus visibility — implementation added (validation pending, 2026-12-08)
+### Timetable keyboard focus visibility — validated (2026-12-08)
 
 - Added a consistent 2px semantic focus-ring outline to custom timetable actions: primary/secondary/refresh actions, state retry buttons, entry edit/remove actions, period move/edit actions and empty-slot launch buttons.
 - Kept focus treatment on `:focus-visible` so pointer users do not get a persistent outline.
 - Extended the focused Playwright test to assert the primary Add period action receives the visible focus ring.
-- Styling uses the shared semantic focus-ring token and does not introduce hard-coded theme colours.
-- **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright test.
+- Styling uses the defined shared `--color-focus` semantic token; no undefined token or hard-coded theme colour is introduced.
+- **Validation passed (2026-12-08):** frontend typecheck/design-token check, production build and focused `timetable-conflict-preview.spec.ts` Playwright test (1/1). The initial test failure exposed an undefined token reference (`--color-focus-ring`); replacing it with the project's defined `--color-focus` token resolved the visible-outline assertion.
 
 ### Timetable table and state accessibility — validated (2026-12-08)
 
@@ -302,4 +302,4 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Added explicit column and row header scopes so screen readers can associate each schedule cell with its weekday and period.
 - Loading now announces itself as a polite status; load failures use an alert; no-year, no-period and no-class states expose status semantics. Decorative spinner/calendar icons are hidden from assistive technology.
 - Extended the focused Playwright test to assert the table's accessible name and header scopes. No API or database behavior changed.
-- **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright test.
+- **Validation passed (2026-12-08):** frontend typecheck/design-token check, production build and focused `timetable-conflict-preview.spec.ts` Playwright test (1/1), including the accessible table name and header-scope assertions.
