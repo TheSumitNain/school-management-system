@@ -515,3 +515,53 @@ test("timetable load error can be retried without leaving stale partial data", a
   expect(entryRequests).toBe(2);
 });
 
+test("timetable retry recovers when the initial academic-year request fails", async ({ page }) => {
+  let yearRequests = 0;
+  let periodRequests = 0;
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api/, "");
+    if (path === "/auth/refresh") return route.fulfill({ status: 401, json: { message: "No active session" } });
+    if (path === "/auth/login" && request.method() === "POST") return route.fulfill({ json: {
+      access_token: "e2e-timetable-year-retry-token", token_type: "Bearer",
+      principal: { principal_id: 115, principal_type: "staff", status: "active", school_id: 10 },
+    } });
+    if (path === "/auth/me") return route.fulfill({ json: {
+      principal_id: 115, principal_type: "staff", school_id: 10, username: "e2e-timetable-year-retry",
+      permissions: ["timetable.read", "academic_years.read"],
+    } });
+    if (path === "/school/academic-years") {
+      yearRequests += 1;
+      if (yearRequests === 1) return route.fulfill({ status: 503, json: { message: "Academic years are temporarily unavailable." } });
+      return route.fulfill({ json: { academic_years: [
+        { id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
+      ] } });
+    }
+    if (path === "/school/timetable/periods") {
+      periodRequests += 1;
+      return route.fulfill({ json: { periods: [
+        { id: 1, school_id: 10, academic_year_id: 7, period_number: 1, name: "Period 1", starts_at: "09:00", ends_at: "09:40", is_break: false },
+      ] } });
+    }
+    if (path === "/school/timetable/entries") return route.fulfill({ json: { entries: [
+      { id: 912, school_id: 10, academic_year_id: 7, section_id: 20, section_name: "A", class_name: "Class 6", subject_id: 11, subject_name: "Mathematics", teacher_principal_id: 501, teacher_username: "teacher.one", period_id: 1, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:40", day_of_week: 1, room: "Room 1" },
+    ] } });
+    return route.fulfill({ status: 404, json: { message: `Unexpected academic-year retry request: ${request.method()} ${path}` } });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-timetable-year-retry");
+  await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
+  const loadError = page.getByRole("alert");
+  await expect(loadError).toContainText("Could not load timetable");
+  await expect(loadError).toContainText("Academic years are temporarily unavailable.");
+  await loadError.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(yearRequests).toBe(2);
+  expect(periodRequests).toBe(1);
+});
+
