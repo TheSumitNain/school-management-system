@@ -91,3 +91,10 @@ For an unresolved school timezone:
 The calendar continues to parse, compare, navigate and emit date-only `YYYY-MM-DD` values without converting them through UTC. The shared component's selected date, min/max bounds, keyboard navigation, month/year selection, clear behavior and modal portal behavior remain unchanged.
 
 This is a narrow shared-component integration, not a full page migration. All date consumers still need audit for default values and API semantics; the browser-month navigation behavior for unresolved schools should be revisited once timezone reconciliation policy is finalized.
+
+
+## Staff leave timestamp and date-only display migration — implemented
+
+The staff leave workspace now formats its audit timestamps (`created_at`, `decided_at`, and `cancelled_at`) through `formatSchoolTimestamp` using the authenticated school timezone. These are actual instants and are displayed in the tenant's configured IANA timezone. If the school timezone is unresolved, the original timestamp string is shown unchanged; the browser timezone is not used as a fallback.
+
+Holiday and leave calendar dates are date-only values. Their display now uses `formatSchoolDateOnly`, which preserves the calendar day and does not interpret the value as an instant. This does not change leave eligibility or cancellation decisions: those still use the legacy IST `today` helper pending coordinated backend service, repository, and SQL trigger migration. Attendance marking remains on the same legacy behavior until those server-side guards are migrated together.
