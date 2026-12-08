@@ -3312,6 +3312,15 @@ test("academic assignment workspace creates and revokes subject and class in-cha
       return;
     }
     if (path === "/school/teacher-assignments" && method === "GET") {
+      if (url.searchParams.get("section_id") === "301") {
+        await route.fulfill({ json: { assignments: [...teacherAssignments, {
+          id: 3001, academic_year_id: 2026, section_id: 301, section_name: "A",
+          class_name: "Class 6", subject_id: 9, subject_name: "Mathematics",
+          teacher_principal_id: 502, teacher_username: "teacher.beta",
+          effective_from: "2026-04-01", effective_to: "2027-02-01", revoked_at: null,
+        }] } });
+        return;
+      }
       const limit = Number(url.searchParams.get("limit") ?? 0);
       const offset = Number(url.searchParams.get("offset") ?? 0);
       if (limit === 100 && offset === 0) {
