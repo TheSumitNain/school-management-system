@@ -30,7 +30,7 @@
 
 ## Phase 0 — Immediate usability improvements
 
-**Progress:** Day filtering, empty-slot editor launch, local assignment search, mobile weekday navigation and the selected-section empty state are implemented. The mobile day strip and empty-state slice passed typecheck, production build and focused Playwright validation on 2026-12-08. Phase 0 remains in progress pending a broader responsive/accessibility review and any remaining loading/error/empty-state gaps.
+**Progress:** Day filtering, empty-slot editor launch, local assignment search, responsive weekday navigation (including tablet portrait) and the selected-section empty state are implemented. Mobile/tablet keyboard and overflow coverage is included in the focused Playwright spec; validation for the latest tablet breakpoint extension is pending. Phase 0 remains in progress pending the remaining responsive/accessibility review and any loading/error/empty-state gaps.
 
 Do this before adding complex version-management controls:
 - Keep the weekly grid as the default desktop view.
@@ -267,3 +267,11 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Frontend production `npm run build` passed.
 - Focused `e2e/timetable-conflict-preview.spec.ts --workers=1` passed (1/1), including mobile weekday navigation, single-day rendering, no-extra-fetch filtering and the empty-section call to action.
 - No backend files changed in this slice; backend tests were not rerun.
+
+
+### Tablet portrait day navigation — implementation added (validation pending, 2026-12-08)
+
+- Extend the focused day navigator to viewports up to 820px so common tablet-portrait widths do not compress the seven-day grid.
+- Keep day changes client-side; no timetable API request is introduced.
+- Extend the focused Playwright scenario to verify tablet portrait navigation, keyboard activation with Enter, single-day rendering and no document-level horizontal overflow at 768px.
+- Existing phone-width checks continue to verify the selected-section empty state and first-class action.
