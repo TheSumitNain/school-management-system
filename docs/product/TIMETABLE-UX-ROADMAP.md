@@ -30,7 +30,7 @@
 
 ## Phase 0 — Immediate usability improvements
 
-**Progress:** First usability slice implemented on 2026-12-08: the timetable now has an “All days” / individual-day view filter. This is a local view-only filter and makes no additional API request. A focused Playwright assertion covers switching to one day and back to the full week. Phase 0 remains in progress; clearer empty states and further mobile/editor improvements are still pending.
+**Progress:** Day filter shipped and verified. The next editor slice now lets an administrator with a selected section open an empty weekly slot directly; day, period and section are prefilled. Teacher/subject assignments can be filtered instantly by typing locally (no per-keystroke API calls). The focused Playwright test covers slot prefill and local search. Phase 0 remains in progress; broader mobile and empty-state polish is still pending.
 
 Do this before adding complex version-management controls:
 - Keep the weekly grid as the default desktop view.
@@ -56,8 +56,8 @@ Advanced options such as Saturday half-day and zero period should be available w
 Primary workflow:
 1. Choose class/section.
 2. See the week and periods as an editable grid.
-3. Select an empty cell.
-4. Search/type to find the assigned subject/teacher; show matching assignments only.
+3. Select a class/section and click an empty cell in the weekly grid.
+4. The selected day and period are prefilled; search/type to find the assigned subject/teacher and show matching assignments only.
 5. Confirm the slot and see conflicts immediately.
 6. Copy a day or another section when useful.
 7. Review the completed class timetable.
