@@ -253,3 +253,5 @@ V94 replaces only the lock-expansion query. It joins timetable periods to academ
 This is a bounded contention reduction, **not** the final date-resolved timetable contract: it still locks every period in each overlapping academic year for each weekday in the leave range, including periods not scheduled for that staff member. It does not change half-day leave semantics or claim interval-level precision.
 
 **Validation status:** migration and rollback authored; application against the dedicated PostgreSQL test database and leave-vs-substitution concurrency regression checks are pending. Do not mark V94 verified until both directions have been applied and the targeted integration coverage has passed.
+
+V94 regression coverage: `staff_leave_substitution_v94_lock_scope_integration_test.go` holds the exact legacy-compatible advisory key for a period in a non-overlapping academic year and asserts that approval of a leave request in the target year completes without waiting for that unrelated lock. This is intended to fail against V72's school-wide period expansion and pass with V94. Database execution remains pending.
