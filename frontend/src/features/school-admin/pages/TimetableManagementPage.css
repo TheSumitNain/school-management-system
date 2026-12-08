@@ -57,3 +57,8 @@
 .timetable-filters label,.timetable-form > label{gap:var(--form-label-control-gap);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
 .timetable-form input:not([type="checkbox"]):not([type="radio"]),.timetable-form select,.timetable-form textarea,.timetable-filters input,.timetable-filters select{box-sizing:border-box;min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
 .timetable-form label small{font-size:var(--form-error-font-size);line-height:1.45}
+
+
+/* A focused single-day view avoids the full weekly grid width on smaller screens. */
+.timetable-grid.single-day{min-width:560px}
+@media(max-width:760px){.timetable-grid.single-day{min-width:100%;table-layout:auto}.timetable-grid.single-day th:first-child{width:112px}.timetable-grid.single-day th,.timetable-grid.single-day td{padding:8px 6px}.timetable-grid.single-day td{min-width:0}}
