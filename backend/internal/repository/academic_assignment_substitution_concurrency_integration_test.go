@@ -788,25 +788,25 @@ func TestSubstitutionCreationSerializesWithTimetableEntryDeletionPostgresIntegra
 		schoolID, yearID, sectionID, subjectID, substituteTeacherID, actorPrincipalID).Scan(&substituteAssignmentID); err != nil {
 		t.Fatalf("create substitute teacher-subject assignment: %v", err)
 	}
+	var originalAssignmentID int64
+	if err := pool.QueryRow(ctx, `INSERT INTO teacher_subject_assignments
+		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
+		VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
+		schoolID, yearID, sectionID, subjectID, originalTeacherID, actorPrincipalID).Scan(&originalAssignmentID); err != nil {
+		t.Fatalf("create original teacher-subject assignment: %v", err)
+	}
+	if substituteAssignmentID <= 0 || originalAssignmentID <= 0 {
+		t.Fatalf("teacher assignment IDs must be positive: substitute=%d original=%d", substituteAssignmentID, originalAssignmentID)
+	}
 	var entryID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO timetable_entries
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,
 		 teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,updated_by_principal_id)
 		VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$8) RETURNING id`,
 		schoolID, yearID, sectionID, subjectID, originalTeacherID,
-		func() int64 {
-			var assignmentID int64
-			if err := pool.QueryRow(ctx, `INSERT INTO teacher_subject_assignments
-				(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
-				VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
-				schoolID, yearID, sectionID, subjectID, originalTeacherID, actorPrincipalID).Scan(&assignmentID); err != nil {
-				t.Fatalf("create original teacher-subject assignment: %v", err)
-			}
-			return assignmentID
-		}(), periodID, actorPrincipalID).Scan(&entryID); err != nil {
+		originalAssignmentID, periodID, actorPrincipalID).Scan(&entryID); err != nil {
 		t.Fatalf("create recurring timetable entry: %v", err)
 	}
-	_ = substituteAssignmentID // The V60 validator resolves this assignment by teacher and scope.
 
 	// Hold the exact V61 substitute/day/period advisory key. Substitution
 	// creation must first lock the recurring entry, then wait on this key.
