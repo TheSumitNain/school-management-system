@@ -332,3 +332,88 @@ The current backend/internal/schooltime/date.go is a package-global Asia/Kolkata
 - Fallback is fixed UTC+05:30 and cannot represent arbitrary IANA zones or daylight-saving transitions.
 - Today() calls time.Now() internally, so deterministic boundary tests require a clock-injected variant.
 - Keep temporary compatibility wrappers only during migration; new tenant-aware paths must use an explicit validated timezone/location and must not perform DB lookups inside the helper.
+
+
+---
+
+## Backend repository cross-check — active feature branch
+
+This pass inspected the current production repository implementations (not only migration definitions). Findings below are confirmed in the fetched feature-branch source. This is a targeted high-impact repository pass, not yet a claim that every one of the 128 repository Go files has been line-by-line audited.
+
+### Student attendance and enrollment authorization
+
+Files:
+- backend/internal/repository/attendance_repository.go
+- backend/internal/repository/academic_enrollment_repository.go
+- backend/internal/repository/academic_enrollment_directory_repository.go
+
+Confirmed global IST SQL predicates remain in:
+- Class In-charge effective-date authorization in student attendance reads/writes.
+- Class In-charge and teacher-assignment visibility predicates in enrollment/directory queries.
+- Existing attendance future-date checks also use package-global schooltime.TodayDate().
+
+The same trusted school-local date must be used consistently for both authorization/visibility and attendance eligibility. Do not change the inclusive effective_from/effective_to DATE semantics or widen authorization.
+
+### Teacher assignment and timetable dependency rules
+
+Files:
+- backend/internal/repository/academic_assignment_repository.go
+- backend/internal/repository/timetable_repository.go
+- backend/internal/repository/staff_substitution_repository.go
+
+Confirmed global IST SQL dependencies include:
+- Teacher assignment revocation eligibility: effective_to must not be before current school-local date.
+- Timetable assignment-end resolution: supplied effective_to must equal current school-local date when linked timetable entries exist.
+- Replacement teacher eligibility: effective_from must be on/before current school-local date.
+- Assignment dependency preview: active substitution cover dates are counted from current school-local date.
+- Timetable period edit/reorder guards: active substitutions on/after current school-local date block incompatible changes.
+- Substitution create/update guards: cover_date is compared with current school-local date.
+
+These rules govern business eligibility and historical/current/future classification. Resolve the date once for the owning school and bind it as a DATE parameter, or use a vetted SQL helper that resolves the affected school timezone. Keep all existing locks, authorization checks, transaction boundaries, and assignment replacement exceptions unchanged.
+
+### Staff attendance and leave
+
+Files:
+- backend/internal/repository/staff_attendance_repository.go
+- backend/internal/repository/staff_leave_repository.go
+
+Confirmed:
+- Staff attendance uses schooltime.TodayDate() for future-date rejection, past-versus-same-day permission selection, and correction eligibility.
+- Manual leave attendance uses the same global date boundary.
+- Leave request creation and decision validation use schooltime.TodayDate() for backdated-date rules.
+- Staff attendance month iteration and date serialization are DATE-only UTC calendar arithmetic; do not convert these to timezone instants.
+- Joining/employment-end/leave range comparisons remain DATE comparisons and must preserve inclusive boundaries.
+
+All those current-day rules must receive the same resolved tenant-local DATE. A page-specific or independently sampled timezone calculation could otherwise disagree at midnight.
+
+### Student DOB update validation
+
+File: backend/internal/repository/student_basic_details_repository.go
+
+- DOB update validation uses schooltime.Today() and rejects dates later than today or earlier than 130 calendar years before today.
+- Preserve the 130-year bound, nullable DOB behavior, and date-only comparison.
+- Pass the school-local today DATE (or explicit validated location + injected clock) into validation before the existing transaction. Keep authorization and student row locking unchanged.
+
+### Student archive
+
+File: backend/internal/repository/student_profile_repository.go
+
+- Archive closes active enrollment rows with ended_at = GREATEST(CURRENT_DATE, enrolled_at).
+- CURRENT_DATE uses the database session timezone, not the school's timezone.
+- Preserve the GREATEST guard for future-dated admissions and the existing archive/enrollment/audit transaction.
+- Replace the implicit session date with a trusted school-local DATE supplied to the operation or a safe row-aware SQL helper. Do not rewrite historical enrollment dates.
+
+### Non-consumers distinguished from calendar consumers
+
+- Staff records certification/experience issue, expiry, start, and end fields are DATE values; the inspected writes use explicit DATE parameters. They do not derive a current date in the repository.
+- created_at, updated_at, assigned_at, revoked_at, decided_at, cancelled_at, and verified_at are event timestamps. Keep them as UTC instants in storage; format them in the owning school's timezone only at presentation boundaries.
+- NOW() used solely to populate audit/event/update timestamps is not a reason to replace it with school-local wall time.
+
+### Implementation contract reinforced by this pass
+
+1. Resolve a validated school timezone at an authorized request boundary, then derive one stable school-local DATE for the operation and pass it through services/repositories.
+2. Do not add one timezone lookup per row, per picker, or per SQL predicate. Avoid N+1 reads.
+3. For repository SQL, prefer explicit DATE bind parameters when the operation already has trusted school context. For row-level trigger enforcement, resolve timezone from NEW/OLD.school_id using a controlled helper.
+4. CURRENT_DATE must not remain in tenant-sensitive business-date operations such as student archive. CURRENT_TIMESTAMP/NOW() for actual event timestamps remains appropriate.
+5. Preserve DATE-only data, inclusive boundaries, authorization scope, transaction atomicity, advisory locks, row-lock modes, deterministic lock ordering, and audit rollback behavior.
+6. This repository pass is still not the complete all-layer inventory; deployment/external scheduled work and remaining generic repository/service call sites still require review.
