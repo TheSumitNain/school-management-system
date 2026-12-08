@@ -163,6 +163,15 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await page.getByRole("option", { name: "2025–2026" }).click();
   await expect(page.getByText("Loading timetable…")).toBeVisible();
   await expect(page.getByText("Mathematics", { exact: true })).toHaveCount(0);
+  // Switch back before the previous year's deliberately delayed response arrives.
+  await page.getByRole("button", { name: "Academic year" }).click();
+  await page.getByRole("option", { name: "2026–2027 · Current" }).click();
+  await expect(page.getByText("Mathematics", { exact: true }).first()).toBeVisible();
+  await page.waitForTimeout(550);
+  await expect(page.getByText("Previous-year period")).toHaveCount(0);
+  // Also verify that the other year can be loaded normally after the cancelled request.
+  await page.getByRole("button", { name: "Academic year" }).click();
+  await page.getByRole("option", { name: "2025–2026" }).click();
   await expect(page.getByText("Previous-year period")).toBeVisible();
   await page.getByRole("button", { name: "Academic year" }).click();
   await page.getByRole("option", { name: "2026–2027 · Current" }).click();
