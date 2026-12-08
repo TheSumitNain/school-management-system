@@ -3275,7 +3275,7 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   await signInAndOpenStaff(page, [], undefined, [
     "teacher_assignments.read", "teacher_assignments.manage",
     "class_incharge_assignments.read", "class_incharge_assignments.manage",
-    "academic_years.read", "classes.read", "subjects.read",
+    "academic_years.read", "classes.read", "subjects.read", "timetable.manage",
   ]);
   await page.route("**/api/**", async route => {
     const request = route.request();
