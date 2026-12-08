@@ -88,7 +88,7 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
   return (
     <section className="platform-timezone-panel">
       <div className="platform-form-title">
-        <div><h2>School timezone configuration</h2><p>Set the IANA timezone used by each school. Unconfigured schools remain unresolved; no timezone is inferred from location.</p></div>
+        <div><h2>School timezone configuration</h2><p>Set the IANA timezone used by each school. Existing values are checked against PostgreSQL timezone identifiers. Unresolved or invalid schools must be reviewed individually; no timezone is inferred from location.</p></div>
       </div>
       {isLoading ? <div className="table-message">Loading schools…</div>
         : error ? <div className="table-message error-text">{error instanceof Error ? error.message : "Unable to load schools."}<button type="button" className="platform-inline-button" onClick={onRetry}>Retry</button></div>
@@ -101,7 +101,7 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
                 <td><b>{school.name}</b><small className="platform-subtext">{school.code} · #{school.id}</small></td>
                 <td><span className={`pill ${school.status === "active" ? "active" : "inactive"}`}>{school.status}</span></td>
                 <td>{school.timezone ?? "—"}</td>
-                <td><span className={`pill ${school.timezone_configured ? "active" : "inactive"}`}>{school.timezone_configured ? "Configured" : "Unresolved"}</span></td>
+                <td><span className={`pill ${!school.timezone_configured ? "inactive" : school.timezone_valid ? "active" : "inactive"}`}>{!school.timezone_configured ? "Unresolved" : school.timezone_valid ? "Validated" : "Invalid identifier"}</span></td>
               </tr>)}</tbody>
             </table>
           </div>
