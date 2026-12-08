@@ -50,10 +50,16 @@ type staffAttendanceLeaveWriter interface {
 }
 
 
-func staffAttendanceWriteContext(c *gin.Context) (context.Context, error) {
+func staffAttendanceCalendarContext(c *gin.Context) (context.Context, schooltime.Calendar, error) {
     calendar, err := middleware.SchoolCalendarFromContext(c)
-    if err != nil { return nil, err }
-    return schooltime.WithCalendar(c.Request.Context(), calendar)
+    if err != nil { return nil, schooltime.Calendar{}, err }
+    operationCtx, err := schooltime.WithCalendar(c.Request.Context(), calendar)
+    if err != nil { return nil, schooltime.Calendar{}, err }
+    return operationCtx, calendar, nil
+}
+
+func staffAttendanceDefaultDate(calendar schooltime.Calendar, instant time.Time) (string, error) {
+    return calendar.DateAt(instant.UTC())
 }
 
 type StaffAttendanceHandler struct { service StaffAttendanceManagementService }
@@ -85,8 +91,14 @@ func (h *StaffAttendanceHandler) ListDaily(c *gin.Context) {
     actor, school, ok := staffRecordActor(c)
     if !ok { c.JSON(http.StatusUnauthorized, gin.H{"status":"error","message":"School staff authentication required"}); return }
     if h.unavailable(c) { return }
+    operationCtx, calendar, contextErr := staffAttendanceCalendarContext(c)
+    if contextErr != nil { writeStaffAttendanceError(c, contextErr); return }
     raw := strings.TrimSpace(c.Query("date"))
-    if raw == "" { raw = schooltime.TodayDate() }
+    if raw == "" {
+        var dateErr error
+        raw, dateErr = staffAttendanceDefaultDate(calendar, time.Now().UTC())
+        if dateErr != nil { writeStaffAttendanceError(c, dateErr); return }
+    }
     day, valid := parseStaffAttendanceDate(raw)
     if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"date must use YYYY-MM-DD"}); return }
     limit, offset, ok := parseStaffAttendancePagination(c)
@@ -95,7 +107,7 @@ func (h *StaffAttendanceHandler) ListDaily(c *gin.Context) {
         Search: strings.TrimSpace(c.Query("search")),
         Status: strings.TrimSpace(c.Query("status")),
     }
-    items, total, err := h.service.ListDailyFilteredPage(c.Request.Context(), actor, school, day, filter, limit, offset)
+    items, total, err := h.service.ListDailyFilteredPage(operationCtx, actor, school, day, filter, limit, offset)
     if err != nil { writeStaffAttendanceError(c, err); return }
     if items == nil { items = []repository.StaffAttendanceRecord{} }
     c.JSON(http.StatusOK, gin.H{"status":"success","date":raw,"data":items,"pagination":gin.H{"limit":limit,"offset":offset,"total":total}})
@@ -105,13 +117,19 @@ func (h *StaffAttendanceHandler) ListMonthly(c *gin.Context) {
     actor, school, ok := staffRecordActor(c)
     if !ok { c.JSON(http.StatusUnauthorized, gin.H{"status":"error","message":"School staff authentication required"}); return }
     if h.unavailable(c) { return }
+    operationCtx, calendar, contextErr := staffAttendanceCalendarContext(c)
+    if contextErr != nil { writeStaffAttendanceError(c, contextErr); return }
     raw := strings.TrimSpace(c.Query("month"))
-    if raw == "" { raw = schooltime.Today().Format("2006-01") }
+    if raw == "" {
+        localDate, dateErr := staffAttendanceDefaultDate(calendar, time.Now().UTC())
+        if dateErr != nil { writeStaffAttendanceError(c, dateErr); return }
+        raw = localDate[:7]
+    }
     month, valid := parseStaffAttendanceMonth(raw)
     if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"month must use YYYY-MM"}); return }
     limit, offset, ok := parseStaffAttendancePagination(c)
     if !ok { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"limit must be 1-50 and offset must be a non-negative integer"}); return }
-    items, total, err := h.service.ListMonthlyPage(c.Request.Context(), actor, school, month, limit, offset)
+    items, total, err := h.service.ListMonthlyPage(operationCtx, actor, school, month, limit, offset)
     if err != nil { writeStaffAttendanceError(c, err); return }
     if items == nil { items = []repository.StaffAttendanceMonthlySummary{} }
     c.JSON(http.StatusOK, gin.H{"status":"success","month":raw,"data":items,"pagination":gin.H{"limit":limit,"offset":offset,"total":total}})
@@ -135,7 +153,7 @@ func (h *StaffAttendanceHandler) Mark(c *gin.Context) {
     if err := c.ShouldBindJSON(&req); err != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid staff attendance payload"}); return }
     day, valid := parseStaffAttendanceDate(req.AttendanceDate)
     if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"attendance_date must use YYYY-MM-DD"}); return }
-    operationCtx, contextErr := staffAttendanceWriteContext(c)
+    operationCtx, _, contextErr := staffAttendanceCalendarContext(c)
     if contextErr != nil { writeStaffAttendanceError(c, contextErr); return }
     var item *repository.StaffAttendanceRecord
     var err error
