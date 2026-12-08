@@ -23,6 +23,17 @@ func TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgr
 		Scan(&actorPrincipalID, &schoolID); err != nil {
 		t.Fatalf("load School Admin integration actor: %v", err)
 	}
+	var schoolAdminRoleID int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1
+		AND principal_type='staff' AND scope_type='school'
+		AND role_key='school_admin' AND is_system=TRUE`, schoolID).Scan(&schoolAdminRoleID); err != nil {
+		t.Fatalf("load School Admin role: %v", err)
+	}
+	platformAdminID := ensurePlatformAdminLifecycleActor(t, pool)
+	if _, err := pool.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by)
+		VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, actorPrincipalID, schoolAdminRoleID, platformAdminID); err != nil {
+		t.Fatalf("grant School Admin role to integration actor: %v", err)
+	}
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
 	todayIST := nowIST.Format("2006-01-02")
@@ -91,14 +102,14 @@ func TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgr
 		}
 	}
 
-	var endingAssignmentID, replacementAssignmentID int64
+	var endingAssignmentID, replacementAssignmentID, substituteAssignmentID int64
 	for _, item := range []struct {
 		teacherID int64
 		target *int64
 	}{
 		{originalTeacherID, &endingAssignmentID},
 		{replacementTeacherID, &replacementAssignmentID},
-		{substituteTeacherID, new(int64)},
+		{substituteTeacherID, &substituteAssignmentID},
 	} {
 		if err := pool.QueryRow(ctx, `INSERT INTO teacher_subject_assignments
 			(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
