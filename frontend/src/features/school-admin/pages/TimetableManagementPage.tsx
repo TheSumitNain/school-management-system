@@ -295,7 +295,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
   }
 
-  if (!canRead) return <section className="content timetable-page"><div className="timetable-state"><b>Timetable access unavailable</b><span>Your account does not have timetable.read permission.</span></div></section>;
+  if (!canRead) return <section className="content timetable-page"><div className="timetable-state" role="status"><b>Timetable access unavailable</b><span>Your account does not have timetable.read permission.</span></div></section>;
 
   return (
     <section className="content timetable-page">
