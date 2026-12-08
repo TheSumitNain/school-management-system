@@ -2,7 +2,7 @@
 
 **Status:** Implementation in progress; V95 nullable timezone, onboarding/update APIs, authenticated staff context and explicit Go calendar foundation are implemented. Consumer migration and enforcement remain disabled.  
 **Branch:** `feature/academic-assignment-lifecycle`  
-**Last reviewed head:** `dc6bfab5356e0c0c269611dd2d4e6b2993042810`  
+**Last reviewed head:** `1533d46eca3ba658069562c70d94ded73dc3ed4e`  
 **Date:** 2026-12-08
 
 ## Safety boundary
@@ -17,13 +17,13 @@ The target is an explicitly configured IANA timezone per school. Existing school
 - Repository: `backend/internal/repository/school_onboarding_repository.go`
 - Frontend: `frontend/src/features/platform-admin/api.ts` and `pages/PlatformAdminPage.tsx`
 
-The current request accepts name, code, School Admin username and initial password. The repository transaction inserts the school, creates the first staff principal, assigns the School Admin role, inserts `platform.school.created` audit, then commits. Validate timezone before opening the transaction; persist it in the school insert and include it in creation audit metadata in that same transaction. Return it in the API response and frontend types.
+The current request accepts name, code, School Admin username, initial password and required IANA timezone. The repository transaction inserts the school, creates the first staff principal, assigns the School Admin role, inserts `platform.school.created` audit, then commits. Timezone is validated against Go tzdata and PostgreSQL before opening the transaction, persisted in the school insert and included in creation audit metadata. It is returned in the API response and frontend types.
 
 ### School directory and permissions
 
-`GET /platform/schools` returns ID/name/code/status/created_at. Repository authorization checks active Platform Admin + `platform.schools.read`. The frontend uses this shared directory in the School permissions tab. `platform.schools.update` exists in the permission catalogue, but the inspected router has no school metadata update endpoint.
+`GET /platform/schools` returns ID/name/code/status/created_at and nullable timezone with configured/valid flags. Repository authorization checks active Platform Admin + `platform.schools.read`. `timezone_valid` is true only when the exact stored identifier is accepted by both Go's bundled tzdata and PostgreSQL `pg_timezone_names`. The frontend uses this shared directory in the School permissions and School timezones tabs. `platform.schools.update` gates the dedicated timezone mutation endpoint.
 
-Extend the directory with nullable timezone and derived configured/unresolved state. Keep directory reads under `platform.schools.read`; do not require update permission for the existing delegation consumer. Show mutation controls only to callers with `platform.schools.update`. Avoid per-school detail requests.
+The directory includes nullable timezone, configured state and dual-runtime validity. Keep directory reads under `platform.schools.read`; do not require update permission for the existing delegation consumer. Show mutation controls only to callers with `platform.schools.update`. Avoid per-school detail requests.
 
 ### Audit history
 
@@ -118,7 +118,7 @@ Keep V61/V72/V92/V94 lock ordering and resource identity intact unless a separat
 8. Run shadow comparisons and tenant reconciliation; only then enable tenant-local date semantics.
 9. Remove global IST compatibility path after all consumers are migrated.
 
-**Current status:** inventory and identifier-policy decisions are not complete. This handoff records confirmed source findings and implementation gates. No schema, migration, API, UI or production code has changed.
+**Current status:** V95, V96, onboarding timezone persistence, per-school timezone update, directory reconciliation visibility, authenticated calendar context, and initial Staff Attendance read/write context migration are implemented. Tenant-local date eligibility and SQL trigger enforcement remain disabled. This document is a rollout gate, not permission to bulk infer existing schools' timezones.
 
 
 ---
@@ -259,3 +259,13 @@ Add PostgreSQL integration tests with real concurrent transactions:
 ### Migration consequence
 
 Do not ship a trigger-only timezone patch. The SQL trigger, authenticated handler boundary, service/repository transaction protocol, and tests are one coordinated rollout unit. Until that unit is complete, keep existing IST guards and legacy date consumers unchanged. The reusable school-row lock/compare helper has now been added in `backend/internal/repository/school_timezone_lock.go`, with PostgreSQL integration coverage for matching, stale, unresolved and missing-school states in `school_timezone_lock_integration_test.go`. It is not wired into attendance or leave transactions yet. The next implementation slice is to wire it into one complete Staff Attendance operation end-to-end, then migrate the remaining attendance write paths and SQL guard as one coordinated unit before expanding to leave, student attendance, or substitution paths.
+
+
+## Existing-school reconciliation readiness — dual-runtime validation
+
+- The Platform school directory reports a timezone as validated only when the exact stored identifier passes both Go `time.LoadLocation` (with bundled `time/tzdata`) and PostgreSQL `pg_timezone_names`.
+- A configured-but-invalid value remains visible as **Invalid identifier**; a NULL value remains **Unresolved**. Neither state is silently repaired or defaulted.
+- The Platform Admin timezone page supports individual school selection, a human-entered reason, optimistic old-value checking, explicit confirmation for changing an existing value, and atomic update + audit.
+- This is an operator-assisted reconciliation surface, not an automated bulk migration. No timezone may be inferred from a school name, code, browser locale, server location, or presumed Indian market.
+- Before trigger enforcement, operators must review every school, obtain the authoritative school timezone from the school, save it through the audited endpoint, and verify that every active school is dual-runtime validated. Inactive schools should also be reviewed before enabling global fail-closed constraints unless a documented lifecycle exception is designed.
+- Reconciliation evidence and rollout approval are operational prerequisites; the code does not currently record an independently verified evidence artifact. A valid identifier alone proves runtime support, not that the selected timezone is factually correct for that school.
