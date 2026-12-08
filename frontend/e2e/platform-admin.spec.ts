@@ -97,7 +97,7 @@ test("Platform Admin accounts can be created and safely deactivated with recover
 
 test("school onboarding refreshes the school list and delegated permissions can be granted and revoked", async ({ page }) => {
   let schools: Array<Record<string, unknown>> = [
-    { id: 1, name: "Sunrise Public School", code: "SUNRISE", status: "active", created_at: "2026-01-01T00:00:00Z" },
+    { id: 1, name: "Sunrise Public School", code: "SUNRISE", status: "active", created_at: "2026-01-01T00:00:00Z", timezone: "Asia/Kolkata", timezone_configured: true, timezone_valid: true },
   ];
   let schoolListCalls = 0;
   let schoolListResponses = 0;
@@ -137,7 +137,7 @@ test("school onboarding refreshes the school list and delegated permissions can 
         await route.fulfill({ status: 409, json: { status: "error", message: "School code already exists.", field_errors: { code: "Choose a unique school code." } } });
         return;
       }
-      const created = { id: 2, name: "Sunrise Academy", code: "SUNRISE02", status: "active", created_at: "2026-11-21T10:00:00Z" };
+      const created = { id: 2, name: "Sunrise Academy", code: "SUNRISE02", status: "active", created_at: "2026-11-21T10:00:00Z", timezone: "Asia/Dubai", timezone_configured: true, timezone_valid: true };
       schools = [...schools, created];
       await route.fulfill({ status: 201, json: { school: created, school_admin: { principal_id: 220, username: "sunriseadmin" } } });
       return;
@@ -174,6 +174,7 @@ test("school onboarding refreshes the school list and delegated permissions can 
   await schoolDialog.getByLabel("School code").fill("SUNRISE02");
   await schoolDialog.getByLabel("School Admin username").fill("sunriseadmin");
   await schoolDialog.locator('input[name="school_admin_initial_password"]').fill("Secure-School-Admin-2026");
+  await schoolDialog.getByLabel("School timezone (IANA)").fill("Asia/Dubai");
   await schoolDialog.getByRole("button", { name: "Create school and School Admin" }).click();
   await expect(schoolDialog.getByText("Choose a unique school code.")).toBeVisible();
   await expect(schoolDialog.getByLabel("School name")).toHaveValue("Sunrise Academy");
