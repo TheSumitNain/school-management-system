@@ -440,6 +440,8 @@ func setupRouterWithHandlers(
 		principalID, _ := c.Get(middleware.ContextPrincipalIDKey)
 		principalType, _ := c.Get(middleware.ContextPrincipalTypeKey)
 		schoolID, _ := c.Get(middleware.ContextSchoolIDKey)
+		schoolTimezone, _ := c.Get(middleware.ContextSchoolTimezoneKey)
+		schoolTimezoneConfigured, _ := c.Get(middleware.ContextSchoolTimezoneConfiguredKey)
 		username, _ := c.Get(middleware.ContextUsernameKey)
 		mustChangePassword, _ := c.Get(middleware.ContextMustChangePasswordKey)
 
@@ -467,6 +469,8 @@ func setupRouterWithHandlers(
 		// accounts. Do not serialize empty/zero staff-only fields for them.
 		if principalType == "staff" {
 			response["school_id"] = schoolID
+			response["school_timezone"] = schoolTimezone
+			response["school_timezone_configured"] = schoolTimezoneConfigured
 			response["username"] = username
 			response["must_change_password"] = mustChangePassword
 		}
