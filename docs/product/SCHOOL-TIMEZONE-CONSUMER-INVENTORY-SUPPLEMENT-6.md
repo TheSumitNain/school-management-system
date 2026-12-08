@@ -222,3 +222,10 @@ The PostgreSQL integration test covers Kolkata, Dubai, London, and Los Angeles a
 The Staff Attendance repository now translates the tenant-local SQL resolver's reserved SQLSTATE family into stable domain errors: `PZ001` (school row missing), `PZ002` (timezone unresolved), `PZ003` (timezone identifier invalid), and `PZ004` (invalid/null instant). The HTTP handler returns explicit 404/409 responses for missing, unresolved, and invalid school timezone configuration; an invalid instant is treated as invalid attendance input. Unit tests cover all four SQLSTATE mappings and the invalid-timezone HTTP response.
 
 This is forward-compatible error handling only. V96 is still not invoked by Staff Attendance queries or writes, and the V86 IST-based trigger remains active. No date eligibility behavior has changed in this batch.
+
+
+## School-row timezone lock validation — implemented
+
+`lockAndVerifySchoolTimezone` now validates the timezone read under the school-row `FOR SHARE` lock against PostgreSQL's `pg_timezone_names` catalog before accepting the authenticated snapshot. A stored but invalid IANA identifier returns the distinct `ErrSchoolTimezoneInvalid`; unresolved and stale values retain their existing errors. This prevents a future write-path integration from treating a catalog-invalid value as a valid tenant calendar. The PostgreSQL integration test covers the invalid-identifier case and restores the original school timezone after execution.
+
+The helper remains a foundation: Staff Attendance transaction call sites have not yet been switched to require it. No attendance behavior is changed by this commit.
