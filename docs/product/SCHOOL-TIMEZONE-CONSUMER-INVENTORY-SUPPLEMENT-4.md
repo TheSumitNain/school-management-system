@@ -50,3 +50,45 @@ V17's `enrolled_at DEFAULT CURRENT_DATE` is an original schema default. Producti
 6. Preserve enrollment row locking, source/destination ordering, attendance checks, and atomic audit behavior.
 
 **No production code or migration changed in this supplement.**
+
+
+---
+
+## Additional Go timezone/date call-site audit
+
+### Global helper limitation confirmed
+
+`backend/internal/schooltime/date.go` currently defines one global `Asia/Kolkata` location. `DateAt`, `Today`, and `TodayDate` all use that process-wide zone. The fixed UTC+05:30 fallback is India-specific. This cannot support simultaneous tenants in different IANA timezones.
+
+### Staff joining-date validation
+
+`backend/internal/services/staff_account.go` defines `validStaffJoiningDate`, used by both profile creation and profile update. It directly loads `Asia/Kolkata`, falls back to fixed UTC+05:30, converts `time.Now()` into that location, and computes a date-only upper bound one calendar year ahead (including month-end clamping).
+
+This is a school-local business date rule, not an absolute timestamp rule. The service already receives `schoolID`; pass an explicitly resolved school timezone into this validation. Preserve the one-year calendar-date rule and month-end behavior. Add tests for local midnight, leap day, and month-end in at least two different IANA zones.
+
+### Handler date parsing
+
+- `backend/internal/handlers/attendance_handler.go` parses `YYYY-MM-DD` with `time.Parse`. This creates a UTC-midnight Go representation of a date-only value. Do not reinterpret it as an instant or shift it when storing/returning the date.
+- `backend/internal/handlers/academic_handler.go` parses academic-year start/end dates and assignment effective dates the same way. These remain date-only values; timezone affects current-day/eligibility comparisons, not the stored date.
+- Attendance repository future-date and past-vs-current checks use global `schooltime.TodayDate()`; teacher assignment/class-in-charge SQL predicates still use explicit IST. These must share one school-local date resolved once for the authorized request/transaction.
+
+### Do not blanket-replace time.Now()
+
+The code-search results include `time.Now()` in JWT validation, TOTP verification, OTP and refresh/MFA challenge expiry, and password-breach cache TTL. These are absolute-instant or elapsed-time operations. Keep them based on UTC instants (prefer an injected clock for deterministic tests); do not convert them to school-local wall time.
+
+By contrast, staff joining-date validation uses `time.Now()` only as the source for a school-local date-only business rule and must receive the school's timezone. Test helpers using `time.Now().UnixNano()` solely for unique fixture IDs are not timezone consumers.
+
+### Branch-specific search limitation
+
+GitHub code search returns results from the repository default branch, not necessarily this active feature branch. Its snippets/counts are not exhaustive evidence for the PR branch. For branch-specific verification, inspect files through the exact feature-branch ref or its Git tree/blob contents.
+
+## Updated implementation guardrails
+
+1. Resolve the school timezone once at an authorized boundary and pass it explicitly through service/repository calls and the transaction; helpers must not perform database lookups.
+2. Keep date-only values as SQL `DATE` / validated `YYYY-MM-DD`; do not convert them as instants.
+3. Keep actual event timestamps as UTC instants / `TIMESTAMPTZ`; format for display in the school's timezone.
+4. Do not change authentication/security expiry, TOTP, token claims, or cache TTL to school-local time.
+5. Trigger/function calendar decisions must derive timezone from the affected row's `school_id`, never the DB session timezone.
+6. Preserve authorization, lock ordering, transaction boundaries, and existing eligibility rules.
+7. Do not enable tenant-local date behavior until Go, SQL, frontend, scheduled jobs, and multi-timezone boundary tests are migrated.
+8. The 240-file Go / 188-file migration tree count is a scope measurement, not proof every file has been exhaustively audited. Full branch-specific Go/SQL/frontend/job inventory remains open.
