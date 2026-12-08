@@ -20,6 +20,8 @@ const (
 	ContextPrincipalTypeKey = "auth_principal_type"
 	ContextTokenVersionKey = "auth_token_version"
 	ContextSchoolIDKey      = "auth_school_id"
+	ContextSchoolTimezoneKey = "auth_school_timezone"
+	ContextSchoolTimezoneConfiguredKey = "auth_school_timezone_configured"
 	ContextUsernameKey      = "auth_username"
 	ContextPermissionsKey   = "auth_permissions"
 	ContextMustChangePasswordKey = "auth_must_change_password"
@@ -147,6 +149,15 @@ func AuthMiddleware(tokenService AccessTokenValidator, principals PrincipalLoade
 
 		if principal.SchoolID > 0 {
 			c.Set(ContextSchoolIDKey, principal.SchoolID)
+			// Only school-scoped staff receive a tenant timezone. A NULL value
+			// remains explicitly unresolved; authentication continues to work.
+			if principal.Type == "staff" {
+				timezone := ""
+				configured := principal.SchoolTimezone != nil && strings.TrimSpace(*principal.SchoolTimezone) != ""
+				if configured { timezone = *principal.SchoolTimezone }
+				c.Set(ContextSchoolTimezoneKey, timezone)
+				c.Set(ContextSchoolTimezoneConfiguredKey, configured)
+			}
 		}
 		if principal.Username != "" {
 			c.Set(ContextUsernameKey, principal.Username)
