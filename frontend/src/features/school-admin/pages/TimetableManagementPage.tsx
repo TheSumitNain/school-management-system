@@ -5,7 +5,7 @@ import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments,
-  getTimetablePeriods, getTimetableEntries, saveTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
+  getTimetablePeriods, getTimetableEntries, saveTimetablePeriod, updateTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry,
 } from "../api";
@@ -37,6 +37,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [editingEntry, setEditingEntry] = useState<TimetableEntry | null>(null);
+  const [editingPeriod, setEditingPeriod] = useState<TimetablePeriod | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [periodDraft, setPeriodDraft] = useState({ period_number: "", name: "", starts_at: "", ends_at: "", is_break: false });
   const [entryDraft, setEntryDraft] = useState({ section_id: "", assignment_id: "", period_id: "", day_of_week: "1", room: "" });
@@ -49,6 +50,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     [entries, sectionID],
   );
   const orderedPeriods = useMemo(() => [...periods].sort((a, b) => a.period_number - b.period_number), [periods]);
+  const periodImpactEntries = useMemo(() => editingPeriod ? entries.filter(entry => entry.period_id === editingPeriod.id).sort((a,b) => a.day_of_week-b.day_of_week || a.class_name.localeCompare(b.class_name) || a.section_name.localeCompare(b.section_name)) : [], [entries, editingPeriod]);
   const visibleWeekdays = weekdays.map((day, index) => ({ day, index })).filter(({ index }) => dayFilter === "all" || Number(dayFilter) === index + 1);
   const filteredAssignments = useMemo(
     () => assignments.filter(item => !item.revoked_at && (!entryDraft.section_id || item.section_id === Number(entryDraft.section_id)) && (!assignmentSearch.trim() || `${item.subject_name} ${item.teacher_username}`.toLowerCase().includes(assignmentSearch.trim().toLowerCase()))),
@@ -157,10 +159,12 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (saving) return;
     setDialog(null);
     setEditingEntry(null);
+    setEditingPeriod(null);
     setFieldErrors({});
   }
-  function openPeriodDialog() {
-    setPeriodDraft({ period_number: String(periods.length + 1), name: "", starts_at: "", ends_at: "", is_break: false });
+  function openPeriodDialog(period?: TimetablePeriod) {
+    setEditingPeriod(period ?? null);
+    setPeriodDraft({ period_number: String(period?.period_number ?? periods.length + 1), name: period?.name ?? "", starts_at: period?.starts_at ?? "", ends_at: period?.ends_at ?? "", is_break: period?.is_break ?? false });
     setFieldErrors({});
     setDialog("period");
   }
@@ -183,17 +187,20 @@ export function TimetableManagementPage({ permissions }: Props) {
     const errors: Record<string, string> = {};
     const number = Number(periodDraft.period_number);
     if (!Number.isInteger(number) || number <= 0) errors.period_number = "Enter a positive whole period number.";
-    else if (periods.some(period => period.period_number === number)) errors.period_number = "This period number is already in use for the selected year.";
+    else if (periods.some(period => period.id !== editingPeriod?.id && period.period_number === number)) errors.period_number = "This period number is already in use for the selected year.";
     if (!periodDraft.name.trim()) errors.name = "Enter a period name.";
     if (!periodDraft.starts_at) errors.starts_at = "Choose a start time.";
     if (!periodDraft.ends_at) errors.ends_at = "Choose an end time.";
     else if (periodDraft.starts_at && periodDraft.ends_at <= periodDraft.starts_at) errors.ends_at = "End time must be later than start time.";
-    else if (periodDraft.starts_at && periods.some(period => period.starts_at < periodDraft.ends_at && period.ends_at > periodDraft.starts_at)) { errors.starts_at = "This period overlaps an existing period."; errors.ends_at = "Choose a time range that does not overlap another period."; }
+    else if (periodDraft.starts_at && periods.some(period => period.id !== editingPeriod?.id && period.starts_at < periodDraft.ends_at && period.ends_at > periodDraft.starts_at)) { errors.starts_at = "This period overlaps an existing period."; errors.ends_at = "Choose a time range that does not overlap another period."; }
     if (Object.keys(errors).length) { setFieldErrors(errors); return; }
     setSaving(true); setFeedback(null);    try {
-      await saveTimetablePeriod({ academic_year_id: yearID, period_number: number, name: periodDraft.name.trim(), starts_at: periodDraft.starts_at, ends_at: periodDraft.ends_at, is_break: periodDraft.is_break });
+      const input = { academic_year_id: yearID, period_number: number, name: periodDraft.name.trim(), starts_at: periodDraft.starts_at, ends_at: periodDraft.ends_at, is_break: periodDraft.is_break };
+      if (editingPeriod) await updateTimetablePeriod(editingPeriod.id, input);
+      else await saveTimetablePeriod(input);
       setDialog(null);
-      notifyToast("success", "Timetable period saved.");
+      notifyToast("success", editingPeriod ? "Timetable period updated." : "Timetable period saved.");
+      setEditingPeriod(null);
       setFeedback(null);
       await loadSchedule(yearID);
     } catch (reason) {
@@ -286,7 +293,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         : <div className="timetable-table-wrap"><table className={"timetable-grid" + (dayFilter === "all" ? "" : " single-day")}>
           <thead><tr><th>Period</th>{visibleWeekdays.map(({ day }) => <th key={day}>{day}</th>)}</tr></thead>
           <tbody>{orderedPeriods.map(period => <tr key={period.id} className={period.is_break ? "break-row" : ""}>
-            <th><b>{period.name}</b><span>{period.starts_at}–{period.ends_at}</span></th>
+            <th><b>{period.name}</b><span>{period.starts_at}–{period.ends_at}</span>{canManage && <button type="button" className="timetable-period-edit" aria-label={`Edit ${period.name}`} onClick={() => openPeriodDialog(period)}><Pencil size={12}/> Edit</button>}</th>
             {visibleWeekdays.map(({ day, index }) => {
               const cell = visibleEntries.filter(entry => entry.period_id === period.id && entry.day_of_week === index + 1);
               return <td key={day}>{period.is_break ? <span className="break-label">Break</span> : cell.length ? cell.map(entry => <article className="timetable-entry" key={entry.id}>
@@ -301,7 +308,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </table></div>}
       {canManage && <div className="timetable-note">Choose a class/section to add classes directly from an empty timetable slot. Changes are checked against active teacher-subject assignments. A section or teacher cannot be scheduled twice in the same period.</div>}
 
-      <Modal open={dialog === "period"} title="Add timetable period" description="Define a school-wide teaching period or break for this academic year." onClose={closeDialog} closeDisabled={saving}>
+      <Modal open={dialog === "period"} title={editingPeriod ? "Edit timetable period" : "Add timetable period"} description={editingPeriod ? "Review every class using this period before changing its shared timing." : "Define a school-wide teaching period or break for this academic year."} onClose={closeDialog} closeDisabled={saving}>
         <form className="timetable-form" onSubmit={submitPeriod} noValidate>
           <label>Period number<input id="timetable-period-number" type="number" min="1" step="1" value={periodDraft.period_number} placeholder="e.g. 1" onChange={event => { setPeriodDraft(current => ({ ...current, period_number: event.target.value })); setFieldErrors(current => ({ ...current, period_number: "" })); }} aria-invalid={Boolean(fieldErrors.period_number)} aria-describedby={fieldErrors.period_number ? "timetable-period-number-error" : "timetable-period-number-help"} required/><small id="timetable-period-number-help">Enter 1 for the first period, 2 for the second, and so on.</small>{fieldErrors.period_number && <small className="app-field-error" id="timetable-period-number-error" role="alert">{fieldErrors.period_number}</small>}</label>
           <label>Period name<input id="timetable-period-name" value={periodDraft.name} placeholder="e.g. Period 1 or Lunch Break" maxLength={80} onChange={event => { setPeriodDraft(current => ({ ...current, name: event.target.value })); setFieldErrors(current => ({ ...current, name: "" })); }} aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? "timetable-period-name-error" : undefined} required/>{fieldErrors.name && <small className="app-field-error" id="timetable-period-name-error" role="alert">{fieldErrors.name}</small>}</label>
@@ -310,6 +317,11 @@ export function TimetableManagementPage({ permissions }: Props) {
             <label>Ends at<input id="timetable-period-end" type="time" value={periodDraft.ends_at} placeholder="e.g. 08:45" onChange={event => { setPeriodDraft(current => ({ ...current, ends_at: event.target.value })); setFieldErrors(current => ({ ...current, ends_at: "" })); }} aria-invalid={Boolean(fieldErrors.ends_at)} aria-describedby={fieldErrors.ends_at ? "timetable-period-end-error" : "timetable-period-end-help"} required/><small id="timetable-period-end-help">Use the 24-hour clock, for example 08:45.</small>{fieldErrors.ends_at && <small className="app-field-error" id="timetable-period-end-error" role="alert">{fieldErrors.ends_at}</small>}</label>
           </div>
           <label className="timetable-checkbox"><input type="checkbox" checked={periodDraft.is_break} onChange={event => setPeriodDraft(current => ({ ...current, is_break: event.target.checked }))}/> This is a break period</label>
+          {editingPeriod && <section className="timetable-period-impact" aria-live="polite">
+            <div><b>Schedule impact</b><strong>{periodImpactEntries.length} {periodImpactEntries.length === 1 ? "class" : "classes"} use this period</strong></div>
+            {periodImpactEntries.length ? <ul>{periodImpactEntries.map(entry => <li key={entry.id}><b>{weekdays[entry.day_of_week - 1]}</b><span>{entry.class_name} · Section {entry.section_name}</span><span>{entry.subject_name} · {entry.teacher_username}</span></li>)}</ul> : <p>No recurring classes currently use this period.</p>}
+            <small>Changing this period updates the displayed time for every listed recurring class. Existing substitution records keep their saved historical timing. Current or future active substitutions must be cancelled before changing the period's timing; the server checks this again when saving.</small>
+          </section>}
           <div className="timetable-form-actions"><button type="button" className="timetable-secondary" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="timetable-primary" disabled={saving}>{saving ? "Saving…" : "Save period"}</button></div>
         </form>
       </Modal>
