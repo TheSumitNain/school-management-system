@@ -597,7 +597,7 @@ type TeacherAssignmentTimetableDependency struct {
 	EndsAt string `json:"ends_at"`
 	Room *string `json:"room,omitempty"`
 	HasSubstitutionHistory bool `json:"has_substitution_history"`
-	ActiveSubstitutionCount int `json:"active_substitution_count"`
+	BlockingSubstitutionCount int `json:"blocking_substitution_count"`
 }
 
 // TeacherAssignmentTimetableResolution is an explicit decision for one linked
@@ -648,7 +648,8 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(ctx con
 		EXISTS (SELECT 1 FROM staff_substitutions ss
 			WHERE ss.school_id=te.school_id AND ss.timetable_entry_id=te.id),
 		(SELECT COUNT(*)::int FROM staff_substitutions ss
-			WHERE ss.school_id=te.school_id AND ss.timetable_entry_id=te.id AND ss.status='active')
+			WHERE ss.school_id=te.school_id AND ss.timetable_entry_id=te.id
+			  AND ss.status='active' AND ss.cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)
 		FROM timetable_entries te
 		JOIN sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
 		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
@@ -665,7 +666,7 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(ctx con
 		if err := rows.Scan(&item.ID, &item.SectionID, &item.SectionName, &item.ClassName,
 			&item.SubjectID, &item.SubjectName, &item.DayOfWeek, &item.PeriodID,
 			&item.PeriodNumber, &item.PeriodName, &item.StartsAt, &item.EndsAt, &item.Room,
-			&item.HasSubstitutionHistory, &item.ActiveSubstitutionCount); err != nil {
+			&item.HasSubstitutionHistory, &item.BlockingSubstitutionCount); err != nil {
 			return nil, fmt.Errorf("scan teacher assignment timetable dependency: %w", err)
 		}
 		preview.Dependencies = append(preview.Dependencies, item)
