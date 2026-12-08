@@ -25,6 +25,7 @@ var (
     ErrStaffAttendanceAfterEmploymentEndDate = errors.New("staff attendance date is after the employee employment end date")
     ErrStaffAttendanceRemarkTooLong = errors.New("staff attendance remark exceeds 500 characters")
     ErrStaffAttendanceLinkedLeaveRange = errors.New("attendance row belongs to a multi-day leave request")
+    ErrSchoolTimezoneInvalid = errors.New("school timezone identifier is invalid")
 )
 
 type StaffAttendanceRecord struct {
@@ -131,6 +132,14 @@ func staffAttendanceWriteError(err error) error {
         case "22001":
             return ErrStaffAttendanceRemarkTooLong
         case "22007":
+            return ErrInvalidStaffAttendance
+        case "PZ001":
+            return ErrSchoolTimezoneSchoolNotFound
+        case "PZ002":
+            return ErrSchoolTimezoneNotConfigured
+        case "PZ003":
+            return ErrSchoolTimezoneInvalid
+        case "PZ004":
             return ErrInvalidStaffAttendance
         }
     }
