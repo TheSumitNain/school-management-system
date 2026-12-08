@@ -23,9 +23,25 @@ type fakeSchoolOnboardingService struct {
 	calls int
 	schools []repository.PlatformSchoolRecord
 	listErr error
+	updateResult *repository.SchoolTimezoneUpdateResult
+	updateErr error
+	updateSchoolID int64
+	updateTimezone, updateReason string
+	updateConfirmed bool
+	updateCalls int
 }
 
 func (f *fakeSchoolOnboardingService) ListPlatformSchools(_ context.Context, actorID int64) ([]repository.PlatformSchoolRecord, error) { f.actorID = actorID; return f.schools, f.listErr }
+
+func (f *fakeSchoolOnboardingService) UpdateSchoolTimezone(_ context.Context, actorID, schoolID int64, timezone, reason string, confirmed bool) (*repository.SchoolTimezoneUpdateResult, error) {
+	f.actorID = actorID
+	f.updateSchoolID = schoolID
+	f.updateTimezone = timezone
+	f.updateReason = reason
+	f.updateConfirmed = confirmed
+	f.updateCalls++
+	return f.updateResult, f.updateErr
+}
 
 func (f *fakeSchoolOnboardingService) CreateSchoolWithAdmin(_ context.Context, actorID int64, input services.SchoolOnboardingInput) (*services.SchoolOnboardingResult, error) {
 	f.calls++
@@ -132,4 +148,40 @@ func TestSchoolOnboardingListRequiresAuthenticatedPlatformActor(t *testing.T) {
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/platform/schools", nil))
 	if rec.Code != http.StatusOK || service.actorID != 5 || !strings.Contains(rec.Body.String(), "CENTRAL") { t.Fatalf("unexpected school listing response: %d %s", rec.Code, rec.Body.String()) }
+}
+
+
+func TestSchoolTimezoneUpdateHandlerForwardsActorAndConfirmation(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	service := &fakeSchoolOnboardingService{updateResult:&repository.SchoolTimezoneUpdateResult{SchoolID:12,Timezone:"Asia/Dubai",Changed:true}}
+	router := gin.New()
+	router.PATCH("/platform/schools/:schoolID/metadata/timezone", func(c *gin.Context) { c.Set(middleware.ContextPrincipalIDKey,int64(7)); c.Next() }, NewSchoolOnboardingHandler(service).UpdateTimezone)
+	req := httptest.NewRequest(http.MethodPatch,"/platform/schools/12/metadata/timezone",strings.NewReader(`{"timezone":"Asia/Dubai","reason":"School relocation approved","confirmed":true}`))
+	req.Header.Set("Content-Type","application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec,req)
+	if rec.Code != http.StatusOK || service.updateCalls != 1 || service.actorID != 7 || service.updateSchoolID != 12 ||
+		service.updateTimezone != "Asia/Dubai" || service.updateReason != "School relocation approved" || !service.updateConfirmed {
+		t.Fatalf("unexpected timezone update: status=%d body=%s service=%+v",rec.Code,rec.Body.String(),service)
+	}
+}
+
+func TestSchoolTimezoneUpdateHandlerMapsConfirmationAndValidationErrors(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	tests := []struct{name string; err error; status int}{
+		{name:"confirmation required",err:services.ErrSchoolTimezoneConfirmationRequired,status:http.StatusConflict},
+		{name:"invalid timezone",err:services.ErrInvalidSchoolTimezone,status:http.StatusBadRequest},
+		{name:"invalid reason",err:services.ErrInvalidSchoolTimezoneReason,status:http.StatusBadRequest},
+		{name:"school not found",err:services.ErrPlatformSchoolNotFound,status:http.StatusNotFound},
+		{name:"permission denied",err:services.ErrSchoolTimezoneUpdateDenied,status:http.StatusForbidden},
+	}
+	for _, test := range tests { t.Run(test.name,func(t *testing.T) {
+		service:=&fakeSchoolOnboardingService{updateErr:test.err}
+		router:=gin.New()
+		router.PATCH("/platform/schools/:schoolID/metadata/timezone",func(c *gin.Context){c.Set(middleware.ContextPrincipalIDKey,int64(7));c.Next()},NewSchoolOnboardingHandler(service).UpdateTimezone)
+		req:=httptest.NewRequest(http.MethodPatch,"/platform/schools/12/metadata/timezone",strings.NewReader(`{"timezone":"Asia/Dubai","reason":"School relocation approved","confirmed":true}`))
+		req.Header.Set("Content-Type","application/json")
+		rec:=httptest.NewRecorder();router.ServeHTTP(rec,req)
+		if rec.Code!=test.status {t.Fatalf("expected %d, got %d: %s",test.status,rec.Code,rec.Body.String())}
+	})}
 }
