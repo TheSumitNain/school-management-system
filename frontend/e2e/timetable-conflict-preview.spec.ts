@@ -94,6 +94,14 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
 
+  await page.getByRole("button", { name: "Show days" }).click();
+  await page.getByRole("option", { name: "Monday" }).click();
+  await expect(page.locator(".timetable-grid thead")).toContainText("Monday");
+  await expect(page.locator(".timetable-grid thead")).not.toContainText("Tuesday");
+  await page.getByRole("button", { name: "Show days" }).click();
+  await page.getByRole("option", { name: "All days" }).click();
+  await expect(page.locator(".timetable-grid thead")).toContainText("Tuesday");
+
   await page.getByRole("button", { name: "Class / section" }).click();
   await page.getByRole("option", { name: "Class 6 · Section B" }).click();
   expect(entryQueries.length).toBeGreaterThan(0);
