@@ -117,7 +117,7 @@ Leave approval must resolve every affected date against the applicable timetable
 **Current conclusion:** the code confirms different lock prefixes and the V60/V61/V62/V72 trigger interactions. The simple assignment-row/entry-row cycle is excluded for a substitution on the very entry linked to that same assignment, but multi-entry and cross-dependency interleavings remain unproven. No global lock order is approved, no deadlock-freedom claim is made, and no DDL should be authored until the forced tests establish the safe contract.
 
 
-## 8. First forced-concurrency regression test added (pending execution)
+## 8. First forced-concurrency regression test — passed once (2026-12-08)
 
 Added `backend/internal/repository/academic_assignment_substitution_concurrency_integration_test.go` with a deterministic linked-entry interleaving:
 
@@ -129,4 +129,4 @@ Added `backend/internal/repository/academic_assignment_substitution_concurrency_
 
 The barrier is a real PostgreSQL advisory lock and waiter observations establish the interleaving; short polling intervals are used only to observe database lock state, not to create ordering. The test uses the dedicated PostgreSQL integration fixture and must be run with `RUN_POSTGRES_INTEGRATION_TESTS=1` and `DB_NAME=school_management_test`.
 
-**Validation status: not yet executed.** Do not treat this test as passing or as proof of global deadlock freedom until it is run repeatedly against PostgreSQL. It covers the linked-entry replacement path only; unrelated-entry assignment eligibility and multi-entry replacement races remain separate cases.
+**Validation status: passed once locally against PostgreSQL** using `DB_NAME=school_management_test` and `RUN_POSTGRES_INTEGRATION_TESTS=1` (0.69s). A single successful run confirms this forced interleaving and its persisted-state/audit assertions; repeat runs are still required to check stability. It is not proof of global deadlock freedom. The test covers the linked-entry replacement path only; unrelated-entry assignment eligibility and multi-entry replacement races remain separate cases.
