@@ -48,3 +48,15 @@ test("date-only formatting preserves the calendar day independently of browser t
   expect(formatSchoolDateOnly("0001-01-01")).not.toBe("0001-01-01");
   expect(formatSchoolDateOnly("not-a-date")).toBe("not-a-date");
 });
+
+
+test("school timestamps format in the tenant timezone and fail neutral when unresolved", async () => {
+  const { formatSchoolTimestamp } = await import("../src/shared/date/schoolDate");
+  const instant = "2026-12-31T18:30:00.000Z";
+
+  expect(formatSchoolTimestamp(instant, "Asia/Kolkata")).toContain("Jan");
+  expect(formatSchoolTimestamp(instant, "Asia/Dubai")).toContain("Dec");
+  expect(formatSchoolTimestamp(instant, null)).toBe(instant);
+  expect(formatSchoolTimestamp("not-a-timestamp", "Asia/Kolkata")).toBe("not-a-timestamp");
+  expect(() => formatSchoolTimestamp(instant, " Asia/Kolkata")).toThrow(RangeError);
+});
