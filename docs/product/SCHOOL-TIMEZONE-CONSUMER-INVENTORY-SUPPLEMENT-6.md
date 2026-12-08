@@ -261,3 +261,5 @@ The existing school directory remains a single permission-gated request; the tim
 - The E2E coverage includes unresolved, invalid, and validated examples and exercises the configuration filters and active/non-active readiness counters.
 
 The readiness counts are operational visibility only. They do not constitute proof of the correct timezone, do not record external verification evidence, and do not enable tenant-local SQL enforcement. An operator must still confirm the actual timezone with the school and retain the source in the audited change reason. Before rollout, review both active and non-active schools; no global fail-closed trigger may be enabled merely because active-school counts reach zero.
+
+- The timezone form labels its required audit reason as **Reason and verification evidence** and instructs the operator to record the confirming school contact/role, verification date and reason. This text is persisted in the existing atomic `platform.school.timezone.updated` audit metadata; the UI explicitly warns against pasting passwords or sensitive documents.
