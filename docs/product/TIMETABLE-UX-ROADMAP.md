@@ -354,3 +354,12 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The implementation passes the existing AbortSignal through the existing API helpers; it adds no endpoints, queries or extra data requests.
 - Focused Playwright coverage switches between two academic years with a deliberately delayed response, checks that old timetable entries disappear during loading, rapidly switches back to the current year before the delayed response arrives and verifies that stale data cannot overwrite it; it also confirms the previous year can subsequently load normally.
 - **Validation passed (2026-12-08):** frontend `npm run typecheck` (including the centralized design-token check) and production `npm run build` passed. The focused `npx playwright test e2e/timetable-conflict-preview.spec.ts --workers=1` passed (1/1) after the rapid-switch stale-response regression was added; the test verifies stale previous-year data cannot overwrite the current year and that the previous year can subsequently load normally. No backend/API contract changed; backend tests were not rerun.
+
+### Timetable read-only and recovery states — implementation added (validation pending, 2026-12-08)
+
+- Users with `timetable.read` but without `timetable.manage` now see an explicit read-only explanation while retaining access to the schedule, academic-year/day filters and Refresh.
+- Existing permission gates continue to hide all mutation actions; the read-only page does not request class-section or teacher-assignment reference data.
+- Added focused Playwright coverage for the read-only permission boundary and for a transient timetable-entry load failure followed by a successful retry. The retry test verifies the failed load does not render partial/stale timetable data and that recovery makes only the expected second entries request.
+- The existing alert and Try again interaction remain the recovery path; no new endpoint or background retry was introduced.
+- **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright spec.
+
