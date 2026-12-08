@@ -214,9 +214,10 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if revokeErr==nil{t.Fatal("substitute's matching assignment was revoked while future cover remained active")}
 
 	update,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin recurring schedule guard savepoint: %v",err)}
-	_,updateErr:=update.Exec(ctx,`UPDATE timetable_entries SET room='Changed room' WHERE id=$1`,timetableEntryID)
+	changedActiveRoom:="Changed while cover active"
+	_,updateErr:=NewAcademicRepository(update).SaveTimetableEntry(ctx,actorPrincipalID,schoolID,timetableEntryID,yearID,sectionID,subjectID,originalID,originalAssignmentID,periodID,1,&changedActiveRoom)
 	if rollbackErr:=update.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback schedule guard savepoint: %v",rollbackErr)}
-	if updateErr==nil{t.Fatal("recurring timetable entry changed while an active dated substitution referenced it")}
+	if !errors.Is(updateErr,ErrTimetableSubstitutionConflict){t.Fatalf("repository timetable update with current/future active substitution error=%v; want ErrTimetableSubstitutionConflict",updateErr)}
 
 	var secondSectionID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'B') RETURNING id`,schoolID,yearID,classID).Scan(&secondSectionID);err!=nil{t.Fatalf("create second section: %v",err)}
@@ -276,7 +277,8 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	_,cancelledReasonErr:=cancelledReason.Exec(ctx,`UPDATE staff_substitutions SET reason='Changed after cancellation' WHERE id=$1`,substitutionID)
 	if rollbackErr:=cancelledReason.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback cancelled history guard savepoint: %v",rollbackErr)}
 	if cancelledReasonErr==nil{t.Fatal("cancelled substitution history was mutable")}
-	if _,err=tx.Exec(ctx,`UPDATE timetable_entries SET room='Changed room',period_id=$2 WHERE id=$1`,timetableEntryID,thirdPeriodID);err!=nil{t.Fatalf("recurring timetable entry remained locked after cancellation: %v",err)}
+	cancelledHistoryRoom:="Changed room"
+	if _,err=NewAcademicRepository(tx).SaveTimetableEntry(ctx,actorPrincipalID,schoolID,timetableEntryID,yearID,sectionID,subjectID,originalID,originalAssignmentID,thirdPeriodID,1,&cancelledHistoryRoom);err!=nil{t.Fatalf("recurring timetable entry should be editable after substitution cancellation: %v",err)}
 	var snapshotRoom,snapshotClass,snapshotSection,snapshotSubject,snapshotPeriod,snapshotOriginal,snapshotSubstitute string
 	if err=tx.QueryRow(ctx,`SELECT room_snapshot,class_name_snapshot,section_name_snapshot,subject_name_snapshot,period_name_snapshot,original_teacher_name_snapshot,substitute_teacher_name_snapshot
 		FROM staff_substitutions WHERE id=$1`,substitutionID).Scan(&snapshotRoom,&snapshotClass,&snapshotSection,&snapshotSubject,&snapshotPeriod,&snapshotOriginal,&snapshotSubstitute);err!=nil{t.Fatalf("read immutable substitution snapshots: %v",err)}
@@ -306,7 +308,8 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if err=tx.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,pastSubstitutionID,schoolID).Scan(&pastStatus);err!=nil||pastStatus!="active"{
 		t.Fatalf("completed substitution history status=%q err=%v; want active and retained",pastStatus,err)
 	}
-	if _,err=tx.Exec(ctx,`UPDATE timetable_entries SET room='Updated after completed cover' WHERE id=$1`,pastEntryID);err!=nil{t.Fatalf("completed cover history should not block future recurring timetable edits: %v",err)}
+	pastHistoryRoom:="Updated after completed cover"
+	if _,err=NewAcademicRepository(tx).SaveTimetableEntry(ctx,actorPrincipalID,schoolID,pastEntryID,yearID,secondSectionID,subjectID,secondOriginalID,secondOriginalAssignmentID,thirdPeriodID,1,&pastHistoryRoom);err!=nil{t.Fatalf("completed cover history should not block repository timetable updates: %v",err)}
 	pastDelete,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin past timetable history delete savepoint: %v",err)}
 	_,pastDeleteErr:=pastDelete.Exec(ctx,`DELETE FROM timetable_entries WHERE id=$1`,pastEntryID)
 	if rollbackErr:=pastDelete.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback past timetable history delete savepoint: %v",rollbackErr)}
