@@ -221,3 +221,14 @@ Add bounded PostgreSQL forced-interleaving tests for:
 4. Leave approval vs substitution on each applicable date/period, including multi-day ranges and partial-day leave semantics.
 
 Do not change these legacy locks independently. The versioned implementation must replace the slot key, conflict predicate and leave lock expansion as one coordinated protocol.
+
+
+## 15. Next forced interleaving added — substitution vs entry deletion (2026-12-08)
+
+Added `TestSubstitutionCreationSerializesWithTimetableEntryDeletionPostgresIntegration` to `backend/internal/repository/academic_assignment_substitution_concurrency_integration_test.go`.
+
+The test holds the exact V61 substitute/weekday/period advisory key, starts real substitution creation, and waits until PostgreSQL reports that INSERT waiting on the held key. Because V61 acquires the recurring timetable-entry row first, the test then starts the real repository DELETE and waits until PostgreSQL reports the DELETE blocked on that entry. Releasing the advisory barrier must let substitution commit first; the queued DELETE must then fail with the wrapped `ErrTimetableHistoryProtected` sentinel because V60 preserves all substitution history.
+
+Final-state assertions require the recurring entry to remain, exactly one active dated substitution to exist, no timetable-entry-deleted audit event, and exactly one substitution-assigned audit event referencing the entry. The test uses a bounded 45-second context and 10-second waiter-observation deadlines.
+
+**Validation status: added, not yet executed locally.** Run this test repeatedly against the dedicated PostgreSQL integration database before marking the deletion interleaving verified. The test does not yet cover substitution vs entry teacher/period update or period timing/reorder operations.
