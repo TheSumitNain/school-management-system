@@ -7,6 +7,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   };
   const entryQueries: string[] = [];
   let createRequests = 0;
+  const updateRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
 
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -74,6 +75,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
     }
     if (path === "/school/teacher-assignments" && method === "GET") {
       await route.fulfill({ json: { assignments: [
+        { id: 601, academic_year_id: 7, section_id: 20, section_name: "A", class_name: "Class 6", subject_id: 11, subject_name: "Mathematics", teacher_principal_id: 501, teacher_username: "teacher.one", revoked_at: null },
         { id: 602, academic_year_id: 7, section_id: 10, section_name: "B", class_name: "Class 6", subject_id: 12, subject_name: "Science", teacher_principal_id: 501, teacher_username: "teacher.one", revoked_at: null },
         { id: 603, academic_year_id: 7, section_id: 10, section_name: "B", class_name: "Class 6", subject_id: 13, subject_name: "English", teacher_principal_id: 502, teacher_username: "teacher.two", revoked_at: null },
         { id: 605, academic_year_id: 7, section_id: 20, section_name: "A", class_name: "Class 6", subject_id: 15, subject_name: "Physics", teacher_principal_id: 502, teacher_username: "teacher.two", revoked_at: null },
@@ -84,6 +86,11 @@ test("timetable conflict preview checks the teacher across all sections despite 
     if (path === "/school/timetable/entries" && method === "POST") {
       createRequests += 1;
       await route.fulfill({ status: 201, json: { entry: {} } });
+      return;
+    }
+    if (path === "/school/timetable/entries/900" && method === "PATCH") {
+      updateRequests.push({ url: request.url(), body: request.postDataJSON() as Record<string, unknown> });
+      await route.fulfill({ json: { entry: {} } });
       return;
     }
     await route.fulfill({ status: 404, json: { message: `No timetable conflict fixture for ${method} ${path}.` } });
@@ -148,4 +155,23 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await slotForm.getByRole("button", { name: "Teacher and subject assignment" }).click();
   await expect(page.getByRole("option", { name: "Physics · teacher.two" })).toBeVisible();
   await expect(page.getByRole("option", { name: "Chemistry · teacher.three" })).toHaveCount(0);
+  await slotForm.getByRole("button", { name: "Cancel" }).click();
+
+  await page.getByRole("button", { name: "Edit Mathematics for Monday" }).click();
+  const editDialog = page.getByRole("dialog", { name: "Edit timetable class" });
+  const editForm = editDialog.locator("form.timetable-form");
+  await expect(editForm.getByRole("button", { name: "Class / section" })).toContainText("Class 6 · Section A");
+  await expect(editForm.getByRole("button", { name: "Teacher and subject assignment" })).toContainText("Mathematics · teacher.one");
+  await expect(editForm.getByRole("button", { name: "Teaching period" })).toContainText("Period 1");
+  await expect(editForm.getByRole("button", { name: "Day of week" })).toContainText("Monday");
+  await expect(editDialog.locator(".timetable-slot-review")).toContainText("No existing recurring class for this teacher in the selected slot.");
+  await editForm.getByPlaceholder("e.g. Room 12").fill("Room 12A");
+  await editForm.getByRole("button", { name: "Save changes" }).click();
+  await expect.poll(() => updateRequests.length).toBe(1);
+  expect(updateRequests[0].url).toContain("/school/timetable/entries/900");
+  expect(updateRequests[0].body).toMatchObject({
+    academic_year_id: 7, section_id: 20, subject_id: 11, teacher_principal_id: 501,
+    teacher_subject_assignment_id: 601, period_id: 1, day_of_week: 1, room: "Room 12A",
+  });
+  expect(createRequests).toBe(0);
 });
