@@ -449,3 +449,29 @@ A source read of `lockTimetablePeriodSet`, `SaveTimetablePeriod`, and `ReorderTi
 This is the intentional entry-before-period-row ordering documented by the existing forced-interleaving tests. The period-set advisory lock serializes period-set writers with each other, but it is not a date-resolved substitution/publication lock. A future publication lock must not be assumed compatible merely because it uses an advisory lock; its exact acquisition point relative to entry rows, assignment rows, leave approval, and substitution slot locks still requires a shared lock-order design and forced tests.
 
 **Validation:** read-only source verification only. No test or production code was changed by this section. The existing CI run on `ebce3603b4cbdfbfca27ab085ccee933196443ce` remains the validation run for the current branch state; frontend Playwright status must be reported separately when complete.
+
+
+## 26. Cross-writer lock-order matrix and publication protocol boundary (2026-12-08)
+
+This matrix consolidates the verified acquisition order from the current repository. It is a source-audit artifact, **not** an approved global lock order. “Not acquired” means the reviewed path does not take that resource in the inspected transaction/trigger path; it must not be generalized to unrelated code paths.
+
+| Writer/path | Verified acquisition order | Concurrency implication |
+|---|---|---|
+| Substitution create (repository + V61/V60/V62) | Insert transaction → recurring-entry row FOR UPDATE (V61) → legacy teacher/day/period advisory key → eligibility/assignment/profile checks (V60/V92) → canonical principal lock (V62) → substitution snapshots/history | Entry-first is an existing invariant. A new lock taken before the entry row can invert against another writer that owns the entry and then waits on that new lock. |
+| Assignment end/replacement | Source assignment row FOR UPDATE → linked recurring-entry rows in ascending ID → replacement assignment row/eligibility checks → entry changes and assignment end → audit | Assignment-first is an existing invariant. Multi-assignment operations need a stable assignment ordering before entry ordering; publication must not introduce an opposing entry-first/assignment-second edge. |
+| Period edit | School/year period-set advisory key → linked recurring-entry rows in ascending ID → period row → overlap/entry updates | Period-set key serializes period-set writers, but is not shared by substitution and does not identify a date-resolved clock interval. |
+| Period reorder | School/year period-set advisory key → linked entries for both periods in ascending entry ID → period rows in ascending period ID → reorder writes | Preserve sorted row acquisition. Do not replace with caller/input order. |
+| Leave approval (V72/V94) | Legacy teacher/day/period advisory keys acquired in deterministic (day_of_week, period_id) order → active-substitution conflict checks and approval work | The key is period-ID based and expanded over relevant academic years; it does not serialize different period IDs with overlapping wall-clock intervals. Its order must be reconciled with any new interval resource. |
+| Timetable publication | Not implemented | No current runtime lock order exists to extend. The proposed scope lock must not be selected until all writer paths are covered by a common resource model and both-order PostgreSQL tests. |
+
+### Protocol boundary — decisions deliberately not made
+
+1. Do not declare “scope advisory lock first” or “entry row first” as the global protocol. The current writers have distinct leading resources (assignment row, period-set advisory key, entry row, leave slot keys); choosing one ordering without migrating every writer can create a cycle.
+2. Do not use only period_id as the shared interval identity. Different periods/timing sets may overlap in wall-clock time, while existing leave/substitution keys compare period IDs.
+3. Do not acquire a new date-resolved lock only in publication/substitution. Leave approval, assignment end/replacement, recurring-entry mutations and period edits must participate whenever they can change or consume the same date-resolved schedule/eligibility decision.
+4. Before implementation, specify: canonical resource tuple; timezone/date expansion; half-open interval overlap predicate; resource-key sort order; which transaction owns each resource; lock mode; and retry/domain-conflict behavior. Then build a single reusable lock helper and migrate writers in a staged, compatibility-safe sequence.
+5. Tests must prove both directions for every pair that shares a resource, including period edit/reorder vs substitution, leave approval vs substitution, assignment replacement/end vs substitution, and publication vs each of those writers. Observe the exact backend PID and PostgreSQL wait edge before releasing test barriers.
+
+**Current decision:** keep the timetable versioning work at design/source-audit stage. This matrix does not authorize schema, migration, API or UI changes. The architecture decision in TIMETABLE-VERSIONING-MIGRATION-PROPOSAL.md remains approved at product/design level; the detailed shared-lock implementation contract remains open.
+
+**Validation:** documentation-only change; no local tests claimed. CI for preceding commit 06d2d85d64cff18b2085769878d963cd6a8a079c is still running at the time of this update (backend PostgreSQL integration suite and frontend Playwright suite).
