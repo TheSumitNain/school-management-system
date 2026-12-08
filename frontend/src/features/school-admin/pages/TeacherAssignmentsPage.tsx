@@ -588,6 +588,10 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     if (assignmentYearEnd && endDate > assignmentYearEnd) { setEndError("End date must be within the assignment's academic year."); return; }
     if (endTarget.kind === "subject" && endPreview?.dependencies.length) {
       if (!canManageTimetable) { setEndError("You need timetable management permission to resolve linked weekly entries."); return; }
+      if (endPreview.dependencies.some(entry=>entry.active_substitution_count>0)) {
+        setEndError("Cancel active dated substitutions for every linked timetable entry, then close and reopen this preview before ending the assignment.");
+        return;
+      }
       if (endDate !== todayIST) { setEndError("Because weekly timetable entries have no occurrence dates, a linked assignment can only end effective today. Choose today's date to resolve these entries."); return; }
       const unresolved=endPreview.dependencies.filter(entry=>!endResolutions[String(entry.id)]);
       if (unresolved.length) { setEndError("Choose a replacement teacher assignment or explicitly remove every linked timetable entry."); return; }
@@ -768,18 +772,21 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
             {endTarget.kind === "subject" && endPreview?.dependencies.length ? <div className="assignment-dependency-resolution">
               <p>This assignment is used by {endPreview.dependencies.length} weekly timetable {endPreview.dependencies.length===1?"entry":"entries"}. Choose a replacement assignment or explicitly remove each entry.</p>
               <p>These are recurring weekly entries without calendar dates, so the assignment end date must be today ({todayIST}) when resolving them.</p>
+              <p>Entries with substitution history cannot be removed. Active dated substitutions must be cancelled before a linked entry can be replaced.</p>
               {!canManageTimetable && <p className="academic-feedback error" role="alert">Timetable management permission is required to resolve these entries.</p>}
               {endPreview.dependencies.map(entry=>{
                 const candidates=assignmentCandidates.filter(candidate=>candidate.id!==endTarget.item.id && candidate.teacher_principal_id!==endTarget.item.teacher_principal_id && candidate.academic_year_id===endTarget.item.academic_year_id && candidate.section_id===entry.section_id && candidate.subject_id===entry.subject_id && !candidate.revoked_at && candidate.effective_from.slice(0,10)<=todayIST && (!candidate.effective_to || candidate.effective_to.slice(0,10)>=todayIST) && teachers.some(teacher=>teacher.principal_id===candidate.teacher_principal_id));
                 return <label key={entry.id}>
                   <FieldLabel label={"Day "+entry.day_of_week+" · "+entry.period_name+" · "+entry.section_name} status="none"/>
-                  <Select ariaLabel={"Resolve timetable entry "+entry.id} value={endResolutions[String(entry.id)]??""} onChange={value=>{setEndResolutions(current=>({...current,[String(entry.id)]:value}));setEndError("");}} options={[{value:"",label:"Choose resolution"},...candidates.map(candidate=>({value:String(candidate.id),label:"Replace with "+candidate.teacher_username})),{value:"remove",label:"Remove this weekly timetable entry"}]} />
+                  {entry.active_substitution_count>0 && <p className="academic-feedback error" role="alert">This entry has {entry.active_substitution_count} active dated {entry.active_substitution_count===1?"substitution":"substitutions"}. Cancel them first, then reopen this preview.</p>}
+                  {entry.has_substitution_history && entry.active_substitution_count===0 && <p className="assignment-record-context">Substitution history is retained, so this timetable entry cannot be removed. Choose a replacement teacher assignment.</p>}
+                  <Select ariaLabel={"Resolve timetable entry "+entry.id} value={endResolutions[String(entry.id)]??""} disabled={entry.active_substitution_count>0} onChange={value=>{setEndResolutions(current=>({...current,[String(entry.id)]:value}));setEndError("");}} options={[{value:"",label:entry.active_substitution_count>0?"Cancel active substitutions first":"Choose resolution"},...candidates.map(candidate=>({value:String(candidate.id),label:"Replace with "+candidate.teacher_username})),...(!entry.has_substitution_history?[{value:"remove",label:"Remove this weekly timetable entry"}]:[])]} />
                 </label>;
               })}
             </div> : null}
             {endTarget.kind === "subject" && endPreview && endPreview.dependencies.length === 0 && <p className="assignment-dependency-empty">No linked weekly timetable entries. Assignment history will be retained.</p>}
             {endError && <p className="academic-feedback error" role="alert">{endError}</p>}
-            <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>{setEndTarget(null);setEndPreview(null);setEndError("");setAssignmentCandidates([]);}} disabled={saving}>Cancel</button><button className="primary assignment-end-confirm" type="button" onClick={()=>void confirmEndAssignment()} disabled={saving || (endTarget.kind==="subject" && Boolean(endPreview?.dependencies.length) && (!canManageTimetable || endDate!==todayIST || Boolean(endPreview?.dependencies.some(entry=>!endResolutions[String(entry.id)]))))}>{saving?"Saving…":"End assignment"}</button></div>
+            <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>{setEndTarget(null);setEndPreview(null);setEndError("");setAssignmentCandidates([]);}} disabled={saving}>Cancel</button><button className="primary assignment-end-confirm" type="button" onClick={()=>void confirmEndAssignment()} disabled={saving || (endTarget.kind==="subject" && Boolean(endPreview?.dependencies.length) && (!canManageTimetable || endDate!==todayIST || Boolean(endPreview?.dependencies.some(entry=>entry.active_substitution_count>0 || !endResolutions[String(entry.id)]))))}>{saving?"Saving…":"End assignment"}</button></div>
           </div>
         </>}
       </Modal>
