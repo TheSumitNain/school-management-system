@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -72,7 +73,8 @@ func (s *SchoolOnboardingService) CreateSchoolWithAdmin(ctx context.Context, act
 	}
 
 	if err := s.repository.ValidateSchoolTimezone(ctx, input.Timezone); err != nil {
-		return nil, ErrInvalidSchoolTimezone
+		if errors.Is(err, repository.ErrInvalidSchoolTimezone) { return nil, ErrInvalidSchoolTimezone }
+		return nil, fmt.Errorf("validate school timezone: %w", err)
 	}
 
 	passwordHash, err := hashPasswordWithChecker(ctx, input.AdminInitialPassword, s.breachChecker)
