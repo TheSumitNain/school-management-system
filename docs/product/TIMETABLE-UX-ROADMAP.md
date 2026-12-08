@@ -327,3 +327,13 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Frontend production `npm run build` passed.
 - Focused `npx playwright test e2e/timetable-conflict-preview.spec.ts --workers=1` passed (1/1), including unchanged period and class submissions issuing no update request.
 - No backend behavior changed in this slice; backend tests were not rerun.
+
+
+### Timetable form validation accessibility — implementation added (validation pending, 2026-12-08)
+
+- Both period and timetable-class forms now move keyboard focus to the first invalid control after submission, following a stable field priority.
+- Required fields show an inline `*`; the room field uses the prescribed `(Optional)` marker on the same label line.
+- The period break checkbox exposes `aria-invalid` and an associated `aria-describedby` error message when the schedule-impact guard blocks conversion.
+- Changing the weekday clears its field error, matching the other timetable controls.
+- E2E coverage asserts required/optional labels, first-invalid focus, Select error association, error clearing after correction, and checkbox error semantics/focus.
+- Apply the shared UX standards for field-level validation and dialog keyboard accessibility. No API or database behavior changed.
