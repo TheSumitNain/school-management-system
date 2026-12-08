@@ -90,3 +90,28 @@ export function schoolDateValueYearsAgo(years: number, instant: Date = new Date(
 export function schoolDateValueYearsAhead(years: number, instant: Date = new Date()) {
   return schoolDateValueYearsAheadForTimezone(years, LEGACY_SCHOOL_TIME_ZONE, instant);
 }
+
+/**
+ * Formats a calendar DATE without interpreting it as an instant.
+ * Supports PostgreSQL DATE values serialized either as YYYY-MM-DD or as
+ * midnight-UTC timestamps by Go's time.Time JSON encoder.
+ */
+export function formatSchoolDateOnly(value: string, locale = "en-IN") {
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})(?:T00:00:00(?:\\.0+)?(?:Z|\\+00:00))?$/.exec(value);
+  if (!match) return value;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > daysInGregorianMonth(year, month)) {
+    return value;
+  }
+
+  const calendarDate = new Date(Date.UTC(year, month - 1, day));
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeZone: "UTC",
+    calendar: "gregory",
+    numberingSystem: "latn",
+  }).format(calendarDate);
+}
