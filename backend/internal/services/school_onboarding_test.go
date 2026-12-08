@@ -100,7 +100,7 @@ func TestSchoolOnboardingRejectsCompromisedAdminPassword(t *testing.T) {
 	service := NewSchoolOnboardingService(repo, fixedPasswordChecker{compromised: true})
 	_, err := service.CreateSchoolWithAdmin(context.Background(), 9, SchoolOnboardingInput{
 		Name: "School", Code: "SCH-2", AdminUsername: "admin.user",
-		AdminInitialPassword: "StrongUnique!Pass123",
+		AdminInitialPassword: "StrongUnique!Pass123", Timezone: "Asia/Kolkata",
 	})
 	if !errors.Is(err, ErrCompromisedPassword) || repo.called {
 		t.Fatalf("compromised School Admin password must be rejected before repository call, err=%v called=%v", err, repo.called)
@@ -112,7 +112,7 @@ func TestSchoolOnboardingFailsClosedWhenBreachCheckUnavailable(t *testing.T) {
 	service := NewSchoolOnboardingService(repo, fixedPasswordChecker{err: errors.New("offline")})
 	_, err := service.CreateSchoolWithAdmin(context.Background(), 9, SchoolOnboardingInput{
 		Name: "School", Code: "SCH-3", AdminUsername: "admin.user",
-		AdminInitialPassword: "StrongUnique!Pass123",
+		AdminInitialPassword: "StrongUnique!Pass123", Timezone: "Asia/Kolkata",
 	})
 	if !errors.Is(err, ErrPasswordBreachCheckUnavailable) || repo.called {
 		t.Fatalf("School Admin onboarding must fail closed before repository call, err=%v called=%v", err, repo.called)
