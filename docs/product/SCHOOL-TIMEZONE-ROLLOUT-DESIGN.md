@@ -118,3 +118,69 @@ Keep V61/V72/V92/V94 lock ordering and resource identity intact unless a separat
 9. Remove global IST compatibility path after all consumers are migrated.
 
 **Current status:** inventory and identifier-policy decisions are not complete. This handoff records confirmed source findings and implementation gates. No schema, migration, API, UI or production code has changed.
+
+
+---
+
+## Decisions finalized — timezone identifier and change semantics
+
+These decisions close the identifier-policy question without enabling tenant-local date behavior prematurely.
+
+### Accepted timezone identifier policy
+
+Use the supplied IANA timezone identifier exactly as entered; do not silently canonicalize or rewrite aliases.
+
+Validation is deliberately fail-closed and must pass both runtime databases before persistence:
+
+1. Reject blank values, leading/trailing whitespace (do not silently trim and persist a different value), the special Go Local location, abbreviations such as EST/IST, and fixed numeric offsets.
+2. Validate the exact identifier with Go time.LoadLocation using the application's bundled timezone database (time/tzdata).
+3. Validate the same exact identifier against PostgreSQL's pg_timezone_names in the target deployment. Do not use pg_timezone_abbrevs as the allowlist.
+4. Persist the exact accepted identifier. Aliases are accepted only when both Go and PostgreSQL recognize them; retain the alias as supplied. Do not claim that either runtime canonicalizes it.
+5. If the two runtime timezone databases disagree, reject the value with a safe validation error and require deployment tzdata alignment; never fall back to UTC, IST, server-local time, or a fixed offset.
+6. The validation must happen before opening the school onboarding/update transaction. It is one validation lookup per onboarding or explicit timezone change, never per request row or per date-picker.
+
+This avoids maintaining a manually curated alias map that can become stale, while ensuring every persisted value is usable by both Go and PostgreSQL. Tests must cover canonical region identifiers, a recognized alias, an unknown identifier, whitespace, Local, abbreviations, and a Go/PostgreSQL disagreement case. Keep the test's expected alias behavior explicit so tzdata upgrades cannot silently change the contract.
+
+### Timezone change effective-time semantics
+
+- A timezone update takes effect atomically when the school metadata transaction commits.
+- Each in-flight request uses the timezone/context snapshot resolved at its authorized request boundary; it does not switch timezone halfway through an operation.
+- Requests beginning after commit resolve the new timezone. Do not cache timezone indefinitely in JWT claims, principal identity keys, process globals, or long-lived browser state.
+- The timezone change does not rewrite DATE columns, historical attendance, leave, academic dates, substitution snapshots, audit timestamps, or any other stored history.
+- Existing UTC event instants remain unchanged. Their school-facing rendered calendar/time may naturally differ under the new timezone.
+- Any scheduled tenant-local action must re-resolve the school's timezone when calculating its next run. If external schedulers materialize future UTC run times, the update flow must invalidate/recompute those schedules or use a scheduler that evaluates the tenant-local schedule dynamically.
+- Record old timezone, new timezone, actor and bounded reason in the same atomic audit event. Unresolved→configured and configured→configured changes remain distinct audited transitions.
+- Do not support a silent fallback for unresolved schools. Tenant-local lifecycle operations must remain gated until the school has an explicitly verified timezone.
+
+### Nullable migration and database contract
+
+- Add schools.timezone TEXT NULL (or the repository's chosen bounded text type) with no default and no backfill.
+- Null means unresolved, not UTC, not server timezone, and not Asia/Kolkata.
+- A derived configured/unresolved field is sufficient; avoid storing a second boolean that can drift from the nullable value.
+- New-school onboarding requires a valid timezone before any transactional writes.
+- Existing-school updates are explicit, permission-gated, reasoned and audited. Do not infer timezone from country, address, IP, browser locale, school name, or the current India-focused user base.
+- Database triggers that enforce tenant-local dates must fail closed for NULL timezone, with a stable actionable error. Do not allow NULL to fall through to the database session timezone.
+- The additive nullable column is backward-compatible for existing readers. Do not add NOT NULL or activate tenant-local trigger behavior until every existing school is reconciled and every relevant writer is migrated.
+
+### Request and frontend contract
+
+- The trusted tenant context contains school_id, exact timezone, and a configured/unresolved state. The server derives it from the authenticated principal/selected authorized parent-school relationship; never trust a client-supplied timezone or arbitrary school ID.
+- Staff principal identity and JWT claims remain unchanged; timezone is mutable school metadata, not identity.
+- Parent users with multiple linked schools must explicitly select an authorized school context before tenant-local operations. Platform Admin has no school timezone and follows a separately defined platform timestamp display policy.
+- The frontend receives timezone in the shared authenticated school context once, not through individual page or DatePicker requests. A timezone metadata update refreshes that context without changing principal identity.
+- API DATE fields stay YYYY-MM-DD strings. Timestamp fields stay instants (RFC 3339/UTC). Client formatting must use the correct field type and the resolved school timezone only for instants and current-day calculations.
+
+### Rollout gates refined
+
+1. Finish remaining exact branch inventory and deployment-owner confirmation.
+2. Add nullable timezone schema and dual Go/PostgreSQL validator; keep all legacy behavior active.
+3. Wire timezone into onboarding and atomic existing-school metadata update; add audit and directory projection.
+4. Add authenticated tenant context and timezone-aware Go date helpers; retain legacy wrappers temporarily.
+5. Migrate application DATE boundaries and frontend date defaults/instant formatting.
+6. Replace active SQL trigger/function definitions, including V49/V58/V60/V63/V67/V70/V71/V72/V93/V94 dependencies and DOB/physical CHECK redesign. Keep lock ordering and error contracts.
+7. Shadow-compare old IST and tenant-local decisions without enforcing tenant-local behavior; reconcile each existing school.
+8. Enable enforcement only for configured/reconciled schools after all writers and tests are ready. Unresolved schools must remain explicitly blocked from tenant-local date-sensitive operations, not silently treated as IST.
+9. Migrate/verify external scheduled jobs and their timezone-change invalidation semantics.
+10. Remove global IST compatibility wrappers only after repository-wide callers are zero and the full test suite passes.
+
+**Policy status:** Identifier validation, alias persistence, update effective-time, unresolved-school, and client-context semantics are now specified. Consumer inventory and external scheduler ownership remain incomplete. This is documentation only; no schema, migration, API, UI or production code changed.
