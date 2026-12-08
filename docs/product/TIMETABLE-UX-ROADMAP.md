@@ -344,4 +344,4 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Extended the focused timetable Playwright flow to exercise the period create form's ordered validation path: period name, start time, then end time after the default period number is valid.
 - Each step verifies focus moves to the first invalid control, `aria-invalid` and `aria-describedby` point to the field-specific message, and correcting a field clears its invalid state.
 - Required markers for all four period fields are asserted. This adds no application API behavior or extra data fetching.
-- **Validation pending:** rerun frontend typecheck/design-token check, production build and the focused timetable Playwright spec.
+- **Validation passed (2026-12-08):** frontend typecheck (including design-token check) and production build passed; after correcting the test flow to wait for the successfully saved edit dialog to close, focused `e2e/timetable-conflict-preview.spec.ts --workers=1` passed (1/1). No application behavior changed in the test-flow correction; backend tests were not rerun.
