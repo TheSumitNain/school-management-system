@@ -283,3 +283,25 @@ Add a focused PostgreSQL integration test with two eligible assignments for the 
 Only after that semantic decision should a forward migration consolidate or replace the guards. Do not drop V60 or weaken its sole-assignment protection as part of a timezone-only change. When tenant timezone support is implemented, both guards must use the same trusted school-local DATE while preserving the alternate-assignment rule selected by the test.
 
 **Audit-only finding: no production SQL, application code, or tests changed.**
+
+
+## Precision correction: overlapping guards apply to revocation, not effective_to
+
+A follow-up comparison of the exact trigger event columns and repository methods narrows the previous finding:
+
+- V60 trigger is declared `BEFORE UPDATE OF revoked_at` only. Its function checks the NULL-to-non-NULL `revoked_at` transition. It does **not** fire for an `effective_to`-only update.
+- V93 trigger is declared `BEFORE UPDATE OF effective_to, revoked_at`.
+- Therefore, the V60/V93 alternate-assignment semantic conflict described above is specifically a **revocation** conflict. Do not describe it as a generic assignment-end conflict.
+- `AcademicRepository.RevokeTeacherSubjectAssignment` updates only `revoked_at`; this is the repository path exposed to both guards.
+- `AcademicRepository.EndTeacherSubjectAssignment` and `EndTeacherSubjectAssignmentWithResolutions` update `effective_to`; the V93 guard applies, but V60's assignment trigger does not.
+
+### Required test matrix
+
+1. **Revoke sole eligible assignment:** future active cover remains; revocation must be rejected (existing coverage should remain).
+2. **Revoke one of two overlapping eligible assignments:** future cover date remains covered by the other unrevoked assignment; assert the intended product result. This is the missing test that directly decides whether V60 should be consolidated/replaced or V93's alternate exception changed.
+3. **End one assignment with effective_to while another remains eligible:** assert V93 allows the end only when the alternate assignment covers the cover date; also assert it rejects when no alternate assignment covers the date.
+4. For allowed cases, assert the surviving assignment remains eligible, the active substitution is unchanged, and audit events accurately represent only the assignment mutation. For rejected cases, assert no partial assignment/timetable/audit changes.
+
+Timezone rollout must preserve this distinction: use the same trusted school-local DATE in both guards, but do not change the trigger event coverage or assignment eligibility semantics merely to remove the IST expression.
+
+**No production code, tests, or migrations changed; this is a scope correction to the audit.**
