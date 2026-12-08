@@ -18,9 +18,11 @@ type fakeSchoolOnboardingRepository struct {
 	listErr error
 }
 
+func (f *fakeSchoolOnboardingRepository) ValidateSchoolTimezone(_ context.Context, timezone string) error { if timezone != "Asia/Kolkata" { return repository.ErrInvalidSchoolTimezone }; return nil }
+
 func (f *fakeSchoolOnboardingRepository) ListPlatformSchools(_ context.Context, actorID int64) ([]repository.PlatformSchoolRecord, error) { f.actorID = actorID; return f.schools, f.listErr }
 
-func (f *fakeSchoolOnboardingRepository) CreateSchoolWithAdmin(_ context.Context, actorID int64, name, code, username, passwordHash string) (*repository.SchoolOnboardingResult, error) {
+func (f *fakeSchoolOnboardingRepository) CreateSchoolWithAdmin(_ context.Context, actorID int64, name, code, timezone, username, passwordHash string) (*repository.SchoolOnboardingResult, error) {
 	f.called = true
 	f.actorID = actorID
 	f.name, f.code, f.username, f.passwordHash = name, code, username, passwordHash
@@ -30,12 +32,12 @@ func (f *fakeSchoolOnboardingRepository) CreateSchoolWithAdmin(_ context.Context
 func TestSchoolOnboardingServiceNormalizesAndHashesCredentials(t *testing.T) {
 	repo := &fakeSchoolOnboardingRepository{result: &repository.SchoolOnboardingResult{
 		SchoolID: 3, SchoolName: "Example School", SchoolCode: "EX-3",
-		SchoolStatus: "active", AdminPrincipalID: 8, AdminUsername: "admin.user",
+		SchoolStatus: "active", Timezone: "Asia/Kolkata", AdminPrincipalID: 8, AdminUsername: "admin.user",
 	}}
 	service := NewSchoolOnboardingService(repo, alwaysClearPasswordChecker{})
 	result, err := service.CreateSchoolWithAdmin(context.Background(), 9, SchoolOnboardingInput{
 		Name: " Example School ", Code: " ex-3 ", AdminUsername: " Admin.User ",
-		AdminInitialPassword: "StrongUnique!Pass123",
+		AdminInitialPassword: "StrongUnique!Pass123", Timezone: "Asia/Kolkata", Timezone: "Asia/Kolkata",
 	})
 	if err != nil {
 		t.Fatalf("CreateSchoolWithAdmin returned error: %v", err)
@@ -85,7 +87,7 @@ func TestSchoolOnboardingServiceRejectsWeakPasswordBeforeRepository(t *testing.T
 	service := NewSchoolOnboardingService(repo)
 	_, err := service.CreateSchoolWithAdmin(context.Background(), 9, SchoolOnboardingInput{
 		Name: "School", Code: "SCH-1", AdminUsername: "admin.user",
-		AdminInitialPassword: "password123",
+		AdminInitialPassword: "password123", Timezone: "Asia/Kolkata",
 	})
 	if !errors.Is(err, ErrInvalidPassword) || repo.called {
 		t.Fatalf("expected password-policy failure without repository call, err=%v called=%v", err, repo.called)
