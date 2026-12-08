@@ -363,3 +363,11 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The existing alert and Try again interaction remain the recovery path; no new endpoint or background retry was introduced.
 - **Validation passed (2026-12-08):** frontend `npm run typecheck` (including centralized design-token check) and production `npm run build` passed. Focused `e2e/timetable-conflict-preview.spec.ts --workers=1` passed (3/3), covering the existing conflict/year-switch flows plus read-only permissions and transient load failure/retry. No backend/API contract changed; backend tests were not rerun.
 
+### Initial academic-year load retry — implementation added (validation pending, 2026-12-08)
+
+- Fixed the initial-load recovery path: if fetching the academic-year list/current year fails before a year is selected, the existing Try again action now retries year discovery rather than calling the timetable schedule loader with year ID zero.
+- The retry re-enters the existing year-loading effect, clears the prior error and announces loading; after a year is resolved, the normal year-scoped timetable effect loads periods and entries.
+- Added a focused Playwright regression where the first academic-year request returns a transient 503 and the retry succeeds. It asserts exactly two year-list requests and one schedule-period request, with no duplicate timetable fetch.
+- No endpoint, database query or new background request was added.
+- **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright spec.
+
