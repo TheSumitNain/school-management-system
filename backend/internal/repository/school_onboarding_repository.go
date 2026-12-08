@@ -189,7 +189,7 @@ func (r *SchoolOnboardingRepository) UpdateSchoolTimezone(ctx context.Context, a
 	}
 	_, err = tx.Exec(ctx, `
 		INSERT INTO audit_events(actor_principal_id, school_id, action, resource_type, resource_id, outcome, metadata)
-		VALUES($1,$2,'platform.school.timezone.updated','school',$2::text,'success',
+		VALUES($1,$2::bigint,'platform.school.timezone.updated','school',$2::text,'success',
 		       jsonb_build_object('previous_timezone',$3::text,'new_timezone',$4::text,'reason',$5::text))
 	`, actorPrincipalID, schoolID, previous, timezone, reason)
 	if err != nil { return nil, fmt.Errorf("audit school timezone update: %w", err) }
