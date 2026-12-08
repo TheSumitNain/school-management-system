@@ -323,7 +323,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             {periodImpactEntries.length ? <ul>{periodImpactEntries.map(entry => <li key={entry.id}><b>{weekdays[entry.day_of_week - 1]}</b><span>{entry.class_name} · Section {entry.section_name}</span><span>{entry.subject_name} · {entry.teacher_username}</span></li>)}</ul> : <p>No recurring classes currently use this period.</p>}
             <small>Changing this period updates the displayed time for every listed recurring class. Existing substitution records keep their saved historical timing. Current or future active substitutions must be cancelled before changing the period's timing; the server checks this again when saving.</small>
           </section>}
-          <div className="timetable-form-actions"><button type="button" className="timetable-secondary" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="timetable-primary" disabled={saving}>{saving ? "Saving…" : "Save period"}</button></div>
+          <div className="timetable-form-actions"><button type="button" className="timetable-secondary" onClick={closeDialog} disabled={saving}>Cancel</button><button type="submit" className="timetable-primary" disabled={saving}>{saving ? "Saving…" : editingPeriod ? "Save changes" : "Save period"}</button></div>
         </form>
       </Modal>
 
