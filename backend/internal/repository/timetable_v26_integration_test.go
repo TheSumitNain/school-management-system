@@ -403,12 +403,12 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	// A replacement audit failure must roll back the reassignment as well as
 	// the eventual assignment end, not just the removal path tested above.
 	if _,err=tx.Exec(ctx,`CREATE OR REPLACE FUNCTION public.test_fail_timetable_replacement_audit() RETURNS trigger
-		LANGUAGE plpgsql AS $ BEGIN
+		LANGUAGE plpgsql AS $$ BEGIN
 			IF NEW.action='school.timetable.entry.reassigned_for_assignment_end' THEN
 				RAISE EXCEPTION 'forced timetable replacement audit failure';
 			END IF;
 			RETURN NEW;
-		END $`);err!=nil{t.Fatalf("create timetable replacement audit failure function: %v",err)}
+		END $$`);err!=nil{t.Fatalf("create timetable replacement audit failure function: %v",err)}
 	if _,err=tx.Exec(ctx,`CREATE TRIGGER trg_test_fail_timetable_replacement_audit
 		BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION public.test_fail_timetable_replacement_audit()`);err!=nil{t.Fatalf("create timetable replacement audit failure trigger: %v",err)}
 	if _,replacementAuditErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,resolutions);replacementAuditErr==nil{
