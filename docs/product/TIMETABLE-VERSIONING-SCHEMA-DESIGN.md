@@ -284,10 +284,10 @@ V63, V60 staff/assignment/principal lifecycle guards, V71/V72 leave checks and V
 **No runtime/schema/migration change was made in this audit.**
 
 
-### Assignment-end/substitution concurrency test added — execution pending (2026-12-08)
+### Assignment-end/substitution concurrency test — passed once (2026-12-08)
 
 - Added a PostgreSQL integration test that forces assignment-end to hold the assignment and linked timetable-entry rows while it waits on the replacement teacher's real V60/V63 slot advisory lock.
 - The test then starts substitution creation for the same recurring entry and waits until V61 is blocked on that entry row. After the advisory barrier is released, assignment-end commits the replacement; substitution must reject the stale original-teacher identity.
 - The test asserts the final timetable teacher/assignment, no substitution history row, and atomic assignment-end plus entry-replacement audit events.
 - The fixture explicitly grants the School Admin role using the existing Platform Admin lifecycle test helper; it uses the dedicated integration database guard.
-- **Validation pending:** this test has not yet been run locally against PostgreSQL. It does not prove global deadlock freedom or cover unrelated-entry and multi-entry interleavings.
+- **Validation:** passed once locally against PostgreSQL using the dedicated `school_management_test` database (0.69s). Repeat runs are still required for stability. This does not prove global deadlock freedom or cover unrelated-entry and multi-entry interleavings.
