@@ -372,3 +372,27 @@ Read-only inspection of the current onboarding and Platform Admin surfaces confi
 5. Do not enable school-local lifecycle behavior until every affected Go and SQL consumer has been migrated consistently. In particular, the existing V60/V63/V67/V72 hard-coded IST guards remain an implementation blocker; a timezone column alone is not sufficient.
 
 **Status:** API/data ownership contract clarified by source audit only. No application code, migration, route, or UI was changed in this section. Next implementation gate: review platform school metadata mutation/audit conventions and design the additive migration plus service/handler tests before coding.
+
+## 19. Platform school metadata and audit visibility follow-up (2026-12-08)
+
+A second read-only pass inspected the existing Platform Admin permission-delegation and audit implementations, plus the Platform Admin page.
+
+### Reusable implementation conventions
+
+- Platform metadata mutation should follow the transaction pattern used by `RoleRepository.GrantSchoolPermissionDelegation`: validate inputs, begin transaction, verify an active Platform Admin and the exact platform permission inside the repository, mutate the target row, insert the audit event, then commit. The route middleware should also require `platform.schools.update`; retain repository-level authorization as defense in depth.
+- `audit_events` is append-only (mutation/truncate guards are installed in V4). Store the timezone resolution reason and before/after values in `metadata`; do not add mutable audit columns or update prior events.
+- The existing Platform Audit repository deliberately returns a compact event shape and filters to `platform.%` actions by Platform Admin actors. It currently omits `audit_events.metadata` from both its SQL projection and JSON response. Therefore, simply writing a reason into metadata will make it auditable in storage but invisible in the current Platform Admin Audit History UI.
+- The Platform Admin UI already has permission-driven tabs, shared modal/confirmation components, toast feedback, and a school directory query used by the permission-delegation tab. School onboarding is a dedicated tab/modal flow. Extend these existing surfaces rather than creating a parallel settings page.
+
+### API and UI implications
+
+1. Add a dedicated endpoint such as `PATCH /platform/schools/:schoolID/metadata/timezone`, guarded by `platform.schools.update`. Keep this endpoint narrowly scoped to timezone resolution/change rather than a generic unrestricted school patch.
+2. Require `timezone` and `reason`. For an already configured school, require an explicit confirmation token/boolean in the request and show old → new timezone in the confirmation dialog. Reject no-op updates or define them as a no-op without creating misleading audit entries.
+3. Validate the timezone against the server's IANA timezone database (Go `time.LoadLocation` and/or PostgreSQL `pg_timezone_names`); do not infer from IP, browser locale, server timezone, or school code. The accepted identifier and canonicalization/alias policy must be documented and tested consistently in Go and PostgreSQL.
+4. Extend the school directory response with nullable timezone and a derived configured/unresolved state. The directory is currently loaded for permission delegations; do not make that existing consumer require the new permission. If a user can read schools but cannot update them, the UI must remain read-only.
+5. Expose a safe, structured audit metadata projection for timezone events (at minimum old timezone, new timezone, reason) in Platform Audit History. Avoid exposing arbitrary metadata for every platform event without a deliberate data-classification review. Keep pagination at the existing 50-row UI default.
+6. Add tests for unauthorized actor, missing/inactive school, invalid timezone, blank/oversized reason, unresolved → resolved, confirmed resolved → changed, missing confirmation, same-timezone no-op, transaction rollback when audit insert fails, and audit metadata visibility. Add onboarding tests that prove timezone + school + first admin + role + audit are atomic.
+
+**Newly identified gap:** the current Platform Audit UI cannot display the reason for a timezone change unless the audit response is extended with a narrowly allowlisted metadata projection. This is a required part of the feature, not optional polish.
+
+**Status:** still source/design audit only. No migration, endpoint, frontend code, or tests were changed in this section.
