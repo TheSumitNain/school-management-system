@@ -85,6 +85,19 @@ func TestLockAndVerifySchoolTimezonePostgresIntegration(t *testing.T) {
 		t.Fatalf("unresolved timezone error=%v, want ErrSchoolTimezoneNotConfigured", err)
 	}
 
+	if _, err := pool.Exec(ctx, `UPDATE schools SET timezone='Mars/Olympus' WHERE id=$1`, schoolID); err != nil {
+		t.Fatalf("set invalid timezone fixture: %v", err)
+	}
+	tx, err = pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin invalid timezone transaction: %v", err)
+	}
+	err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, "Mars/Olympus")
+	_ = tx.Rollback(ctx)
+	if !errors.Is(err, ErrSchoolTimezoneInvalid) {
+		t.Fatalf("invalid timezone error=%v, want ErrSchoolTimezoneInvalid", err)
+	}
+
 	tx, err = pool.Begin(ctx)
 	if err != nil {
 		t.Fatalf("begin missing school transaction: %v", err)
