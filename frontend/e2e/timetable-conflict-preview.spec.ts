@@ -9,6 +9,11 @@ test("timetable conflict preview checks the teacher across all sections despite 
   let createRequests = 0;
   const updateRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
   const periodUpdateRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
+  const periodReorderRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
+  let periodFixtures = [
+    { id: 1, school_id: 10, academic_year_id: 7, period_number: 1, name: "Period 1", starts_at: "09:00", ends_at: "09:40", is_break: false },
+    { id: 2, school_id: 10, academic_year_id: 7, period_number: 2, name: "Period 2", starts_at: "09:40", ends_at: "10:20", is_break: false },
+  ];
 
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -41,10 +46,16 @@ test("timetable conflict preview checks the teacher across all sections despite 
       return;
     }
     if (path === "/school/timetable/periods") {
-      await route.fulfill({ json: { periods: [
-        { id: 1, school_id: 10, academic_year_id: 7, period_number: 1, name: "Period 1", starts_at: "09:00", ends_at: "09:40", is_break: false },
-        { id: 2, school_id: 10, academic_year_id: 7, period_number: 2, name: "Period 2", starts_at: "09:40", ends_at: "10:20", is_break: false },
-      ] } });
+      await route.fulfill({ json: { periods: periodFixtures } });
+      return;
+    }
+    if (path === "/school/timetable/periods/2/reorder" && method === "POST") {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      periodReorderRequests.push({ url: request.url(), body });
+      periodFixtures = periodFixtures.map(period => period.id === 2
+        ? { ...period, period_number: 1 }
+        : period.id === 1 ? { ...period, period_number: 2 } : period);
+      await route.fulfill({ json: { periods: periodFixtures } });
       return;
     }
     if (path === "/school/timetable/entries" && method === "GET") {
@@ -212,4 +223,16 @@ test("timetable conflict preview checks the teacher across all sections despite 
     teacher_subject_assignment_id: 601, period_id: 1, day_of_week: 1, room: "Room 12A",
   });
   expect(createRequests).toBe(0);
+
+  const firstPeriodUp = page.getByRole("button", { name: "Move Period 1 up" });
+  const secondPeriodDown = page.getByRole("button", { name: "Move Period 2 down" });
+  await expect(firstPeriodUp).toBeDisabled();
+  await expect(secondPeriodDown).toBeDisabled();
+  await page.getByRole("button", { name: "Move Period 2 up" }).click();
+  await expect.poll(() => periodReorderRequests.length).toBe(1);
+  expect(periodReorderRequests[0].url).toContain("/school/timetable/periods/2/reorder");
+  expect(periodReorderRequests[0].body).toEqual({ academic_year_id: 7, direction: "up" });
+  await expect(page.locator(".timetable-grid tbody tr").first()).toContainText("Period 2");
+  await expect(page.getByRole("button", { name: "Move Period 2 up" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Move Period 1 down" })).toBeDisabled();
 });
