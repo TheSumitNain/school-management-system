@@ -417,3 +417,63 @@ File: backend/internal/repository/student_profile_repository.go
 4. CURRENT_DATE must not remain in tenant-sensitive business-date operations such as student archive. CURRENT_TIMESTAMP/NOW() for actual event timestamps remains appropriate.
 5. Preserve DATE-only data, inclusive boundaries, authorization scope, transaction atomicity, advisory locks, row-lock modes, deterministic lock ordering, and audit rollback behavior.
 6. This repository pass is still not the complete all-layer inventory; deployment/external scheduled work and remaining generic repository/service call sites still require review.
+
+
+---
+
+## Handler/service and deployment scheduling cross-check — active feature branch
+
+### Handler-level current-date defaults
+
+File: backend/internal/handlers/staff_attendance_handler.go
+
+- When attendance date is omitted, the handler defaults to schooltime.TodayDate().
+- When monthly attendance month is omitted, it defaults from schooltime.Today().
+- These are user-facing defaults, so the request must receive the authenticated tenant's timezone context before deriving the default. Do not silently default to the process-wide India timezone.
+- Explicit YYYY-MM-DD request values remain DATE-only and must not be converted through UTC or browser-local instants.
+
+Other inspected handlers:
+- staff leave, staff substitution, timetable, student attendance, and academic handlers do not contain direct current-time or timezone calculations in their handler bodies in this pass. They parse/forward explicit date values or delegate to services/repositories.
+- This is a targeted consumer pass, not proof that no date behavior exists in other handlers.
+
+### Service-layer boundary
+
+Inspected:
+- attendance_service.go
+- staff_attendance.go
+- staff_leave.go
+- staff_substitution.go
+- academic_assignment_pagination_service.go
+- staff_leave_pagination.go
+- staff_substitution_pagination.go
+- academic_service.go
+- academic_service_assignment_dates.go
+- timetable_service.go
+- school_onboarding.go
+
+No direct global timezone, current-date, or clock calculations were found in these service bodies during this pass. Attendance/leave/substitution services primarily delegate to repositories. This supports carrying an explicit validated tenant timezone and/or operation-local DATE through the service boundary into repositories rather than letting repositories independently sample global time.
+
+Exception already separately documented:
+- staff_account.go directly loads Asia/Kolkata and uses time.Now() for joining-date validation. This remains a confirmed service-layer migration item; preserve the one-calendar-year limit and month-end clamping.
+
+### Scheduler and deployment inventory
+
+Feature-branch recursive tree inspection found:
+- No deployment, infrastructure, Kubernetes/Helm, Docker Compose, Terraform, Procfile, or dedicated worker/scheduler directory or manifest.
+- The only checked-in GitHub Actions workflows are backend-ci.yml and frontend-ci.yml. They define CI jobs; no scheduled workflow trigger was found in the inspected workflow content.
+- backend/cmd/api/main.go starts the HTTP server; the goroutine found there is server lifecycle/listener work, not evidence of an in-process business scheduler.
+- No dedicated backend worker/scheduler executable or obvious worker/cron source file is present in the current tree.
+
+Important scope limitation:
+- Repository inspection cannot rule out hosting-provider cron, deployment-platform scheduled tasks, database extensions/jobs, external queue consumers, or infrastructure configured outside this repository.
+- Before changing scheduled notifications/reminders or any scheduled business action, obtain the deployment/runtime inventory and identify the actual execution owner, schedule timezone, tenant fan-out, retry/idempotency behavior, and timestamp storage policy.
+- Do not infer that scheduled work does not exist merely because no scheduler is checked into this repository.
+
+### Time handling classification
+
+Keep separate:
+- Tenant calendar DATE: school attendance day, leave dates, academic dates, DOB/admission and other date-only eligibility.
+- UTC instant: created_at/updated_at/audit timestamps, authentication/session expiry, token/MFA/TOTP validity, cache TTL and elapsed-time measurements.
+- API display: tenant-owned event timestamps should be formatted in the owning school's timezone; platform-level events require a separately defined platform display policy.
+
+Do not replace all time.Now()/NOW() calls indiscriminately. Only business-calendar boundaries become tenant-local; elapsed-time and instant semantics remain absolute.
