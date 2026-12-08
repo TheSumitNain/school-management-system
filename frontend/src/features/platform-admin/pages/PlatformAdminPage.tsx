@@ -14,6 +14,7 @@ import {
   usePlatformAuditEventsQuery,
 } from "../queries";
 import { Modal } from "../../../shared/components/Modal";
+import { SchoolTimezoneManagement } from "./SchoolTimezoneManagement";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { ApiError } from "../../../lib/api";
@@ -26,9 +27,10 @@ export function PlatformAdminPage({ permissions }: Props) {
   const canOnboardSchool = permissions.includes("platform.schools.create") &&
     permissions.includes("platform.school_admins.create");
   const canDelegate = permissions.includes("platform.permissions.delegate") && permissions.includes("platform.schools.read");
+  const canManageSchoolTimezones = permissions.includes("platform.schools.update") && permissions.includes("platform.schools.read");
   const canReadAudit = permissions.includes("platform.audit.read");
-  const firstTab = canManageAdmins ? "admins" : canOnboardSchool ? "school" : canDelegate ? "delegations" : "audit";
-  const [activeTab, setActiveTab] = useState<"admins" | "school" | "delegations" | "audit">(firstTab);
+  const firstTab = canManageAdmins ? "admins" : canOnboardSchool ? "school" : canManageSchoolTimezones ? "timezones" : canDelegate ? "delegations" : "audit";
+  const [activeTab, setActiveTab] = useState<"admins" | "school" | "timezones" | "delegations" | "audit">(firstTab);
   const [auditOffset, setAuditOffset] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [showAdminPassword, setShowAdminPassword] = useState(false);
@@ -45,7 +47,7 @@ export function PlatformAdminPage({ permissions }: Props) {
   const [canAssignToRoles, setCanAssignToRoles] = useState(true);
   const [canOverrideUsers, setCanOverrideUsers] = useState(false);
 
-  const schoolsQuery = usePlatformSchoolsQuery(canDelegate);
+  const schoolsQuery = usePlatformSchoolsQuery(canDelegate || canManageSchoolTimezones);
   const permissionQuery = useDelegableSchoolPermissionsQuery(canDelegate);
   const delegationsQuery = usePlatformSchoolDelegationsQuery(selectedSchoolID, canDelegate);
   const auditQuery = usePlatformAuditEventsQuery(canReadAudit && activeTab === "audit", auditOffset);
@@ -234,6 +236,7 @@ export function PlatformAdminPage({ permissions }: Props) {
       <div className="platform-tabs" role="tablist" aria-label="Platform administration sections">
         {canManageAdmins && <button type="button" role="tab" aria-selected={activeTab === "admins"} className={activeTab === "admins" ? "selected" : ""} onClick={() => { setActiveTab("admins"); setFeedback(null); }}><Users size={16}/> Platform Admins</button>}
         {canOnboardSchool && <button type="button" role="tab" aria-selected={activeTab === "school"} className={activeTab === "school" ? "selected" : ""} onClick={() => { setActiveTab("school"); setFeedback(null); }}><Building2 size={16}/> Onboard school</button>}
+        {canManageSchoolTimezones && <button type="button" role="tab" aria-selected={activeTab === "timezones"} className={activeTab === "timezones" ? "selected" : ""} onClick={() => { setActiveTab("timezones"); setFeedback(null); void schoolsQuery.refetch(); }}><Building2 size={16}/> School timezones</button>}
         {canDelegate && <button type="button" role="tab" aria-selected={activeTab === "delegations"} className={activeTab === "delegations" ? "selected" : ""} onClick={() => { setActiveTab("delegations"); setFeedback(null); void schoolsQuery.refetch(); void permissionQuery.refetch(); }}><KeyRound size={16}/> School permissions</button>}
         {canReadAudit && <button type="button" role="tab" aria-selected={activeTab === "audit"} className={activeTab === "audit" ? "selected" : ""} onClick={() => { setActiveTab("audit"); setAuditOffset(0); setFeedback(null); }}><ShieldCheck size={16}/> Audit history</button>}
 
@@ -332,6 +335,7 @@ export function PlatformAdminPage({ permissions }: Props) {
       )}
 
       {activeTab === "school" && canOnboardSchool && <section className="platform-create-action"><p>Create a school and its first School Admin account together.</p><button type="button" className="primary" onClick={() => {setFeedback(null);setFieldErrors({});setShowSchoolAdminPassword(false);setSchoolDialogOpen(true);}}><Building2 size={16}/> Onboard a new school</button></section>}
+      {activeTab === "timezones" && canManageSchoolTimezones && <SchoolTimezoneManagement schools={schoolsQuery.data?.schools ?? []} isLoading={schoolsQuery.isPending} error={schoolsQuery.error} onRetry={() => void schoolsQuery.refetch()} />}
       <Modal open={adminDialogOpen} title="Create Platform Admin" description="The new administrator must enroll multi-factor authentication on first sign-in." onClose={() => setAdminDialogOpen(false)} closeDisabled={createAdmin.isPending}>
         {feedback?.kind === "error" && <p className="platform-feedback error" role="alert">{feedback.message}</p>}
         <form onSubmit={submitAdmin} noValidate>
