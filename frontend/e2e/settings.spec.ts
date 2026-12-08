@@ -53,6 +53,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
     trigger.type = "button";
     trigger.textContent = "Native title tooltip test";
     trigger.setAttribute("title", "Project-styled native tooltip");
+    Object.assign(trigger.style, { position: "fixed", right: "24px", bottom: "24px", zIndex: "10000" });
     document.body.appendChild(trigger);
   });
   const nativeTitleTrigger = page.getByRole("button", { name: "Native title tooltip test" });
