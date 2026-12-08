@@ -124,6 +124,23 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	var thirdPeriodID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO timetable_periods(school_id,academic_year_id,period_number,name,starts_at,ends_at)
 		VALUES($1,$2,3,'Period 3',TIME '11:00',TIME '11:40') RETURNING id`,schoolID,yearID).Scan(&thirdPeriodID);err!=nil{t.Fatalf("create third timetable period: %v",err)}
+
+	var fourthPeriodID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO timetable_periods(school_id,academic_year_id,period_number,name,starts_at,ends_at)
+		VALUES($1,$2,4,'Period 4',TIME '12:00',TIME '12:40') RETURNING id`,schoolID,yearID).Scan(&fourthPeriodID);err!=nil{t.Fatalf("create fourth timetable period: %v",err)}
+
+	// A future active substitution on either adjacent period protects its
+	// identity/order; an unreferenced pair can be atomically swapped.
+	if _, reorderErr := timetableRepo.ReorderTimetablePeriod(ctx,actorPrincipalID,schoolID,yearID,secondPeriodID,"up"); !errors.Is(reorderErr,ErrTimetableSubstitutionConflict) {
+		t.Fatalf("expected active substitution to block period reorder, got %v",reorderErr)
+	}
+	reordered, reorderErr := timetableRepo.ReorderTimetablePeriod(ctx,actorPrincipalID,schoolID,yearID,thirdPeriodID,"down")
+	if reorderErr != nil { t.Fatalf("atomically reorder unreferenced adjacent periods: %v",reorderErr) }
+	periodNumbers := map[int64]int{}
+	for _, period := range reordered { periodNumbers[period.ID] = period.PeriodNumber }
+	if periodNumbers[thirdPeriodID] != 4 || periodNumbers[fourthPeriodID] != 3 {
+		t.Fatalf("expected adjacent period numbers to swap atomically, got period3=%d period4=%d",periodNumbers[thirdPeriodID],periodNumbers[fourthPeriodID])
+	}
 	var secondSubstitutionID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
 		VALUES($1,$2,$3,$4::date,$5,$6,'Second period cover',$5) RETURNING id`,schoolID,secondTimetableEntryID,secondPeriodID,coverDate,originalID,substituteID).Scan(&secondSubstitutionID);err!=nil{t.Fatalf("create second-period substitution: %v",err)}
