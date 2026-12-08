@@ -27,6 +27,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [yearID, setYearID] = useState(0);
   const [sections, setSections] = useState<StudentSection[]>([]);
   const [sectionID, setSectionID] = useState(0);
+  const [dayFilter, setDayFilter] = useState("all");
   const [periods, setPeriods] = useState<TimetablePeriod[]>([]);
   const [entries, setEntries] = useState<TimetableEntry[]>([]);
   const [assignments, setAssignments] = useState<TeacherSubjectAssignment[]>([]);
@@ -46,6 +47,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     [entries, sectionID],
   );
   const orderedPeriods = useMemo(() => [...periods].sort((a, b) => a.period_number - b.period_number), [periods]);
+  const visibleWeekdays = weekdays.map((day, index) => ({ day, index })).filter(({ index }) => dayFilter === "all" || Number(dayFilter) === index + 1);
   const filteredAssignments = useMemo(
     () => assignments.filter(item => !item.revoked_at && (!entryDraft.section_id || item.section_id === Number(entryDraft.section_id))),
     [assignments, entryDraft.section_id],
@@ -177,8 +179,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     else if (periodDraft.starts_at && periodDraft.ends_at <= periodDraft.starts_at) errors.ends_at = "End time must be later than start time.";
     else if (periodDraft.starts_at && periods.some(period => period.starts_at < periodDraft.ends_at && period.ends_at > periodDraft.starts_at)) { errors.starts_at = "This period overlaps an existing period."; errors.ends_at = "Choose a time range that does not overlap another period."; }
     if (Object.keys(errors).length) { setFieldErrors(errors); return; }
-    setSaving(true); setFeedback(null);
-    try {
+    setSaving(true); setFeedback(null);    try {
       await saveTimetablePeriod({ academic_year_id: yearID, period_number: number, name: periodDraft.name.trim(), starts_at: periodDraft.starts_at, ends_at: periodDraft.ends_at, is_break: periodDraft.is_break });
       setDialog(null);
       notifyToast("success", "Timetable period saved.");
@@ -253,6 +254,9 @@ export function TimetableManagementPage({ permissions }: Props) {
         <label>Academic year
           <Select ariaLabel="Academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => { setYearID(Number(value)); setSectionID(0); }} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
         </label>
+        <label>Show days
+          <Select ariaLabel="Show days" value={dayFilter} onChange={setDayFilter} options={[{ value: "all", label: "All days" }, ...weekdays.map((day, index) => ({ value: String(index + 1), label: day }))]} />
+        </label>
         {canManage && canReadSections && <label>Class / section
           <Select ariaLabel="Class / section" value={String(sectionID || "")} placeholder="All sections" onChange={value => setSectionID(Number(value))} options={[{ value: "0", label: "All sections" }, ...sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))]} />
         </label>}
@@ -265,11 +269,11 @@ export function TimetableManagementPage({ permissions }: Props) {
         : !selectedYear ? <div className="timetable-state"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
         : periods.length === 0 ? <div className="timetable-state"><CalendarClock size={24}/><b>No periods configured</b><span>{canManage ? "Add the school's teaching periods and breaks to begin." : "The school has not configured timetable periods for this academic year yet."}</span></div>
         : visibleEntries.length === 0 ? <div className="timetable-state"><CalendarClock size={24}/><b>No classes scheduled yet</b><span>{canManage ? "Add a class to a teaching period to start building the weekly timetable." : "No timetable entries are assigned to your account for this academic year."}</span></div>
-        : <div className="timetable-table-wrap"><table className="timetable-grid">
-          <thead><tr><th>Period</th>{weekdays.map(day => <th key={day}>{day}</th>)}</tr></thead>
+        : <div className="timetable-table-wrap"><table className={"timetable-grid" + (dayFilter === "all" ? "" : " single-day")}>
+          <thead><tr><th>Period</th>{visibleWeekdays.map(({ day }) => <th key={day}>{day}</th>)}</tr></thead>
           <tbody>{orderedPeriods.map(period => <tr key={period.id} className={period.is_break ? "break-row" : ""}>
             <th><b>{period.name}</b><span>{period.starts_at}–{period.ends_at}</span></th>
-            {weekdays.map((day,index) => {
+            {visibleWeekdays.map(({ day, index }) => {
               const cell = visibleEntries.filter(entry => entry.period_id === period.id && entry.day_of_week === index + 1);
               return <td key={day}>{period.is_break ? <span className="break-label">Break</span> : cell.map(entry => <article className="timetable-entry" key={entry.id}>
                 <b>{entry.subject_name}</b><span>{entry.class_name} · {entry.section_name}</span><small>{entry.teacher_username}{entry.room ? ` · ${entry.room}` : ""}</small>
@@ -278,7 +282,6 @@ export function TimetableManagementPage({ permissions }: Props) {
             })}
           </tr>)}</tbody>
         </table></div>}
-
       {canManage && <div className="timetable-note">Changes are checked against active teacher-subject assignments. A section or teacher cannot be scheduled twice in the same period.</div>}
 
       <Modal open={dialog === "period"} title="Add timetable period" description="Define a school-wide teaching period or break for this academic year." onClose={closeDialog} closeDisabled={saving}>
