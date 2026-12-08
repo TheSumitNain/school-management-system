@@ -61,6 +61,7 @@ export type PlatformSchool = {
   created_at: string;
   timezone: string | null;
   timezone_configured: boolean;
+  timezone_valid: boolean;
 };
 export type PlatformSchoolsResponse = { schools: PlatformSchool[] };
 export type DelegableSchoolPermission = {
