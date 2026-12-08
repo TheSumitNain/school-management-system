@@ -20,10 +20,11 @@ export type CreateSchoolInput = {
   code: string;
   school_admin_username: string;
   school_admin_initial_password: string;
+  timezone: string;
 };
 
 export type CreateSchoolResponse = {
-  school: { id: number; name: string; code: string; status: string };
+  school: { id: number; name: string; code: string; status: string; timezone: string };
   school_admin: { principal_id: number; username: string };
 };
 
@@ -58,6 +59,8 @@ export type PlatformSchool = {
   code: string;
   status: "pending_setup" | "active" | "suspended" | string;
   created_at: string;
+  timezone: string | null;
+  timezone_configured: boolean;
 };
 export type PlatformSchoolsResponse = { schools: PlatformSchool[] };
 export type DelegableSchoolPermission = {
