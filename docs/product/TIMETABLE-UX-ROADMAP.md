@@ -30,6 +30,8 @@
 
 ## Phase 0 — Immediate usability improvements
 
+**Progress:** First usability slice implemented on 2026-12-08: the timetable now has an “All days” / individual-day view filter. This is a local view-only filter and makes no additional API request. A focused Playwright assertion covers switching to one day and back to the full week. Phase 0 remains in progress; clearer empty states and further mobile/editor improvements are still pending.
+
 Do this before adding complex version-management controls:
 - Keep the weekly grid as the default desktop view.
 - Add a simple day selector so a user can focus on one day without scrolling a wide table.
