@@ -243,3 +243,13 @@ The test creates a second valid teacher assignment and a second period, then hol
 The final assertions require the original recurring teacher and period to remain unchanged, the active substitution and its audit event to exist, and no timetable-entry-updated audit event to be written. This covers the substitution-first ordering for a combined teacher/period/weekday update; the reverse ordering (update commits first, then substitution must validate against the new entry state and reject stale entry details) remains a separate useful assertion.
 
 **Validation status: added, not yet executed locally.** Run this test repeatedly against the dedicated PostgreSQL integration database before marking it verified.
+
+## 17. Leave-approval lock-scope reduction (V94, 2026-12-08)
+
+V72 acquired the staff/day/period advisory key for every period in the school for every weekday represented in the leave interval. The key format and deterministic order correctly serialize approval with V61 substitution creation, but the scope included period IDs from academic years that could not contain any date in the leave interval. This increased lock contention between otherwise unrelated leave approvals and substitution writes.
+
+V94 replaces only the lock-expansion query. It joins timetable periods to academic years for the same school whose date ranges overlap `NEW.start_date..NEW.end_date`, then retains the existing distinct `(weekday, period_id)` ordering and exact V72/V60/V61 advisory-key format. A leave interval crossing academic-year boundaries includes every overlapping year; non-overlapping historical/future years are excluded. The active-substitution conflict predicate, trigger event, error code/constraint and substitution-side lock path are unchanged. The down migration restores the V72 school-wide expansion.
+
+This is a bounded contention reduction, **not** the final date-resolved timetable contract: it still locks every period in each overlapping academic year for each weekday in the leave range, including periods not scheduled for that staff member. It does not change half-day leave semantics or claim interval-level precision.
+
+**Validation status:** migration and rollback authored; application against the dedicated PostgreSQL test database and leave-vs-substitution concurrency regression checks are pending. Do not mark V94 verified until both directions have been applied and the targeted integration coverage has passed.
