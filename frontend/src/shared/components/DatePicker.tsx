@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { schoolDateValue } from "../date/schoolDate";
+import { useSchoolTimezone } from "../date/SchoolTimezoneContext";
+import { schoolDateValueForTimezone } from "../date/schoolDate";
 import "./DatePicker.css";
 
 type Props = {
@@ -36,7 +37,7 @@ const fromISO = (value: string) => {
   const date = makeDate(year, Number(match[2]) - 1, Number(match[3]));
   return toISO(date) === value ? date : null;
 };
-const todayAsDate = () => fromISO(schoolDateValue()) ?? new Date();
+const todayAsDate = (todayValue: string | null) => fromISO(todayValue ?? "") ?? new Date();
 const startOfMonth = (date: Date) => makeDate(date.getFullYear(), date.getMonth(), 1);
 const addMonths = (date: Date, amount: number) => makeDate(date.getFullYear(), date.getMonth() + amount, 1);
 const daysInMonth = (year: number, monthIndex: number) => makeDate(year, monthIndex + 1, 0).getDate();
@@ -62,6 +63,8 @@ const yearHasAvailableDate = (year: number, min?: string, max?: string) =>
 
 export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = false, invalid = false, describedBy, placeholder = "Choose date", displayMode = "date", withinModal = false }: Props) {
   const selected = fromISO(value);
+  const { timeZone, configured } = useSchoolTimezone();
+  const today = configured && timeZone ? schoolDateValueForTimezone(timeZone) : null;
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -77,8 +80,8 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
   const gridId = useId();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<CalendarView>("days");
-  const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(selected ?? todayAsDate()));
-  const [activeDate, setActiveDate] = useState(() => toISO(clampToBounds(selected ?? todayAsDate(), min, max)));
+  const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(selected ?? todayAsDate(today)));
+  const [activeDate, setActiveDate] = useState(() => toISO(clampToBounds(selected ?? todayAsDate(today), min, max)));
   const year = visibleMonth.getFullYear();
   const monthLabel = visibleMonth.toLocaleDateString(undefined, { month: "long" });
   const yearRangeStart = Math.floor(year / 10) * 10;
@@ -86,7 +89,6 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
   const maxYear = max ? Number(max.slice(0, 4)) : 2100;
   const firstWeekday = (visibleMonth.getDay() + 6) % 7;
   const visibleDaysInMonth = daysInMonth(year, visibleMonth.getMonth());
-  const today = schoolDateValue();
   const weeks = useMemo(() => {
     const days = [
       ...Array.from({ length: firstWeekday }, () => null as number | null),
@@ -185,7 +187,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
   }, [open]);
 
   function openCalendar() {
-    const initial = clampToBounds(selected ?? todayAsDate(), min, max);
+    const initial = clampToBounds(selected ?? todayAsDate(today), min, max);
     setVisibleMonth(startOfMonth(initial));
     setActiveDate(toISO(initial));
     setView("days");
@@ -353,7 +355,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
 
           {displayMode === "date" && <div className="app-date-footer">
             <button type="button" onClick={() => { onChange(""); closeAndRestoreFocus(); }} disabled={!value}>Clear date</button>
-            <button type="button" onClick={() => { const current = todayAsDate(); if (isWithinBounds(current, min, max)) onChange(today); setVisibleMonth(startOfMonth(current)); setView("days"); closeAndRestoreFocus(); }} disabled={!isWithinBounds(todayAsDate(), min, max)}>Today</button>
+            {today && <button type="button" onClick={() => { const current = todayAsDate(today); if (isWithinBounds(current, min, max)) onChange(today); setVisibleMonth(startOfMonth(current)); setView("days"); closeAndRestoreFocus(); }} disabled={!isWithinBounds(todayAsDate(today), min, max)}>Today</button>}
           </div>}
         </div>
   ) : null;
