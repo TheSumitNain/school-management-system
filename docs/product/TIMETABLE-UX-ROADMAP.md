@@ -337,3 +337,11 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Changing the weekday clears its field error, matching the other timetable controls.
 - E2E coverage asserts required/optional labels, first-invalid focus, Select error association, error clearing after correction, and checkbox error semantics/focus.
 - Apply the shared UX standards for field-level validation and dialog keyboard accessibility. No API or database behavior changed.
+
+
+### Period form validation focus coverage — 2026-12-08
+
+- Extended the focused timetable Playwright flow to exercise the period create form's ordered validation path: period name, start time, then end time after the default period number is valid.
+- Each step verifies focus moves to the first invalid control, `aria-invalid` and `aria-describedby` point to the field-specific message, and correcting a field clears its invalid state.
+- Required markers for all four period fields are asserted. This adds no application API behavior or extra data fetching.
+- **Validation pending:** rerun frontend typecheck/design-token check, production build and the focused timetable Playwright spec.
