@@ -229,3 +229,10 @@ This is forward-compatible error handling only. V96 is still not invoked by Staf
 `lockAndVerifySchoolTimezone` now validates the timezone read under the school-row `FOR SHARE` lock against PostgreSQL's `pg_timezone_names` catalog before accepting the authenticated snapshot. A stored but invalid IANA identifier returns the distinct `ErrSchoolTimezoneInvalid`; unresolved and stale values retain their existing errors. This prevents a future write-path integration from treating a catalog-invalid value as a valid tenant calendar. The PostgreSQL integration test covers the invalid-identifier case and restores the original school timezone after execution.
 
 The helper remains a foundation: Staff Attendance transaction call sites have not yet been switched to require it. No attendance behavior is changed by this commit.
+
+### Explicit operation-context calendar carrier — implemented, not yet consumed
+
+- `backend/internal/schooltime/context.go` adds `WithCalendar` and `CalendarFromContext` for carrying an immutable, already authenticated school calendar through Go request/service/repository contexts.
+- The carrier rejects nil contexts, missing calendars, and zero-value calendars. It performs no database lookup and has no browser, process-local, IST, or request-parameter fallback.
+- Unit tests cover round-trip preservation, tenant-local date derivation, missing context, nil context, and zero-value calendar rejection.
+- This is a transport foundation only: Staff Attendance handlers do not yet attach the calendar, and repository write transactions do not yet consume it or acquire the school-row lock. No attendance date eligibility behavior has changed.
