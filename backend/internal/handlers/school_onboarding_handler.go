@@ -31,6 +31,7 @@ type createSchoolRequest struct {
 	Code                 string `json:"code"`
 	AdminUsername        string `json:"school_admin_username"`
 	AdminInitialPassword string `json:"school_admin_initial_password"`
+	Timezone string `json:"timezone"`
 }
 
 func (h *SchoolOnboardingHandler) Create(c *gin.Context) {
@@ -56,11 +57,12 @@ func (h *SchoolOnboardingHandler) Create(c *gin.Context) {
 		Code: request.Code,
 		AdminUsername: request.AdminUsername,
 		AdminInitialPassword: request.AdminInitialPassword,
+		Timezone: request.Timezone,
 	})
 	if err != nil {
 		switch {
-		case errors.Is(err, services.ErrInvalidSchoolOnboarding):
-			c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "School name, code or School Admin username is invalid"})
+		case errors.Is(err, services.ErrInvalidSchoolOnboarding), errors.Is(err, services.ErrInvalidSchoolTimezone):
+			c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "School name, code, timezone or School Admin username is invalid"})
 		case errors.Is(err, services.ErrInvalidPassword):
 			c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "School Admin initial password must meet the password policy", "field_errors": gin.H{"school_admin_initial_password": "Enter a password that meets the password policy."}})
 		case errors.Is(err, services.ErrCompromisedPassword):
@@ -86,6 +88,7 @@ func (h *SchoolOnboardingHandler) Create(c *gin.Context) {
 			"id": result.SchoolID,
 			"name": result.SchoolName,
 			"code": result.SchoolCode,
+			"timezone": result.Timezone,
 			"status": result.SchoolStatus,
 		},
 		"school_admin": gin.H{
