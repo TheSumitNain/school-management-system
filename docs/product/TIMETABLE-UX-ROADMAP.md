@@ -120,7 +120,7 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The current timetable page only calls the create-entry client path and exposes Remove; it does not expose Edit. The workload report endpoint exists and is permission-scoped, but is not yet surfaced in the page.
 
 
-- **Additional assignment-lifecycle caveat:** the teacher-assignment end flow offers explicit remove-or-replace decisions for each linked timetable entry. Removal is still rejected when any substitution history references the entry (including cancelled/past history), because the FK/history guard preserves the referenced row. Replacement updates retain the same timetable entry and are allowed only when current/future active substitution guards permit it. The dependency preview currently does not expose a substitution-history flag; do not imply every entry can be removed.
+- **Additional assignment-lifecycle caveat:** the teacher-assignment end flow offers explicit remove-or-replace decisions for each linked timetable entry. Removal is still rejected when any substitution history references the entry (including cancelled/past history), because the FK/history guard preserves the referenced row. Replacement updates retain the same timetable entry and are allowed only when current/future active substitution guards permit it. The dependency preview now exposes retained substitution history and current/future active substitution blockers. The UI hides removal for entries with any history and requires current/future active substitutions to be cancelled before replacement; backend constraints remain authoritative.
 
 ### Implementation implications
 
@@ -146,6 +146,6 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 
 - The assignment-end dependency response now reports whether each recurring timetable entry has any substitution history and how many dated substitutions are currently active.
 - The resolution UI no longer offers removal when substitution history exists; it explains that the recurring entry must be retained and replaced instead.
-- Entries with active dated substitutions cannot be resolved until those substitutions are cancelled. The preview must be reopened after cancellation so the server-provided dependency state is refreshed.
+- Entries with current/future active dated substitutions cannot be resolved until those substitutions are cancelled. The preview must be reopened after cancellation so the server-provided dependency state is refreshed.
 - Backend database constraints remain authoritative; the preview is guidance, not a replacement for transactional checks.
 - Focused E2E coverage now distinguishes an entry with retained substitution history from one with no history. Local validation is pending.
