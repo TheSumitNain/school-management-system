@@ -598,6 +598,9 @@ export function saveTimetablePeriod(input: {
   return api<{ period: TimetablePeriod }>("/school/timetable/periods", { method: "POST", body: JSON.stringify(input) });
 }
 export function updateTimetablePeriod(periodID: number, input: {
+export function reorderTimetablePeriod(periodID:number,input:{academic_year_id:number;direction:"up"|"down"}) {
+  return api<{periods:TimetablePeriod[]}>(`/school/timetable/periods/${periodID}/reorder`,{method:"POST",body:JSON.stringify(input)});
+}
   academic_year_id: number; period_number: number; name: string; starts_at: string; ends_at: string; is_break: boolean;
 }) {
   return api<{ period: TimetablePeriod }>(`/school/timetable/periods/${periodID}`, { method: "PATCH", body: JSON.stringify(input) });
