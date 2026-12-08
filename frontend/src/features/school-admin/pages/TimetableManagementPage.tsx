@@ -44,6 +44,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const referenceRequestRef = useRef<AbortController | null>(null);
   const [periodDraft, setPeriodDraft] = useState({ period_number: "", name: "", starts_at: "", ends_at: "", is_break: false });
   const [entryDraft, setEntryDraft] = useState({ section_id: "", assignment_id: "", period_id: "", day_of_week: "1", room: "" });
   const [assignmentSearch, setAssignmentSearch] = useState("");
@@ -115,19 +116,26 @@ export function TimetableManagementPage({ permissions }: Props) {
 
   async function loadSchedule(nextYearID: number) {
     if (!nextYearID) return;
+    referenceRequestRef.current?.abort();
+    const controller = new AbortController();
+    referenceRequestRef.current = controller;
     setLoading(true);
     setError("");
     try {
       const [periodResult, entryResult] = await Promise.all([
-        getTimetablePeriods(nextYearID),
-        getTimetableEntries(nextYearID),
+        getTimetablePeriods(nextYearID, controller.signal),
+        getTimetableEntries(nextYearID, 0, controller.signal),
       ]);
+      if (controller.signal.aborted) return;
       setPeriods(periodResult.periods ?? []);
       setEntries(entryResult.entries ?? []);
     } catch (reason) {
-      setError(errorText(reason));
+      if (!controller.signal.aborted) setError(errorText(reason));
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        if (referenceRequestRef.current === controller) referenceRequestRef.current = null;
+      }
     }
   }
 
@@ -152,17 +160,33 @@ export function TimetableManagementPage({ permissions }: Props) {
   }, [canRead, canReadYears]);
 
   useEffect(() => {
-    let alive = true;
+    const controller = new AbortController();
+    referenceRequestRef.current?.abort();
+    referenceRequestRef.current = controller;
     async function loadReferenceData() {
-      if (!yearID) { setLoading(false); return; }
+      if (!yearID) {
+        setPeriods([]);
+        setEntries([]);
+        setSections([]);
+        setAssignments([]);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError("");
+      setPeriods([]);
+      setEntries([]);
+      setSections([]);
+      setAssignments([]);
       try {
-        const jobs: Promise<unknown>[] = [getTimetablePeriods(yearID), getTimetableEntries(yearID)];
-        if (canReadSections && canManage) jobs.push(getSchoolSections(yearID));
-        if (canReadAssignments && canManage) jobs.push(getTeacherSubjectAssignments({ academicYearID: yearID }));
+        const jobs: Promise<unknown>[] = [
+          getTimetablePeriods(yearID, controller.signal),
+          getTimetableEntries(yearID, 0, controller.signal),
+        ];
+        if (canReadSections && canManage) jobs.push(getSchoolSections(yearID, controller.signal));
+        if (canReadAssignments && canManage) jobs.push(getTeacherSubjectAssignments({ academicYearID: yearID }, controller.signal));
         const results = await Promise.all(jobs);
-        if (!alive) return;
+        if (controller.signal.aborted) return;
         const periodResult = results[0] as { periods: TimetablePeriod[] };
         const entryResult = results[1] as { entries: TimetableEntry[] };
         setPeriods(periodResult.periods ?? []);
@@ -176,13 +200,19 @@ export function TimetableManagementPage({ permissions }: Props) {
           setAssignments(assignmentResult.assignments ?? []);
         }
       } catch (reason) {
-        if (alive) setError(errorText(reason));
+        if (!controller.signal.aborted) setError(errorText(reason));
       } finally {
-        if (alive) setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          if (referenceRequestRef.current === controller) referenceRequestRef.current = null;
+        }
       }
     }
     void loadReferenceData();
-    return () => { alive = false; };
+    return () => {
+      controller.abort();
+      if (referenceRequestRef.current === controller) referenceRequestRef.current = null;
+    };
   }, [yearID, canReadSections, canReadAssignments, canManage]);
 
   function closeDialog() {
