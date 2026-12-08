@@ -124,7 +124,7 @@ A reusable Go `schooltime.Calendar` now represents one explicitly configured ten
 
 The middleware helper `SchoolCalendarFromContext` reads only the timezone and configured flag already populated by the authenticated principal lookup. It performs no DB call and accepts no client-supplied timezone. Missing, unresolved, malformed or invalid context returns an explicit error.
 
-Tests cover timezone boundary divergence, local-midnight calculation, unresolved/invalid/zero calendar behavior, and trusted auth-context extraction. These helpers are a foundation only: Staff Attendance and Staff Leave handlers/services/repositories have not yet been switched to pass the calendar through their complete write/read paths. Their legacy eligibility checks remain unchanged until that coordinated migration is complete.
+Tests cover timezone boundary divergence, local-midnight calculation, unresolved/invalid/zero calendar behavior, and trusted auth-context extraction. These helpers are a foundation only: Staff Attendance read defaults and write-context propagation are now wired, while Staff Leave and other date-sensitive consumers remain pending. Staff Attendance write eligibility remains legacy IST until coordinated backend service, repository, and SQL trigger migration is complete.
 
 
 ## Database date-guard inventory — expanded audit
@@ -160,7 +160,7 @@ The current repository implementation has six distinct date-sensitive write path
 | Bulk mark | `MarkBulk` | Permission check, sorted per-staff timeline advisory locks, approved-leave checks, profile locks, atomic insert/audit CTE |
 | Mixed bulk mark | `MarkBulkMixed` | Permission check, sorted per-staff timeline advisory locks, approved-leave checks, profile locks, atomic insert/audit CTE |
 
-The daily and monthly read paths also use the global date to classify current-day versus historical permissions/scope. The handler defaults omitted daily date and month through legacy IST helpers. These read paths must be migrated alongside writes so the UI does not disagree with server authorization.
+Staff Attendance daily and monthly read handlers now resolve the validated calendar from authenticated middleware and attach it to the operation context. Omitted daily date and monthly month defaults derive from one captured UTC instant converted through the school IANA timezone; an unconfigured timezone fails closed rather than falling back to IST or browser time. Explicit date/month reads also require configured timezone. Date-only query values remain DATE semantics. Repository read queries authorize `staff.attendance.read` and apply employment-date roster eligibility; they do not classify current-day versus historical scope. The six write paths still use legacy IST for date eligibility and permission classification, and V86 remains IST-based, so this read-default change is intentionally narrower than a full attendance date migration.
 
 ### Required order for the eventual tenant-calendar integration
 
@@ -237,4 +237,13 @@ The helper remains a foundation: Staff Attendance transaction call sites have no
 - Unit tests cover round-trip preservation, tenant-local date derivation, missing context, nil context, and zero-value calendar rejection.
 - Staff Attendance write handlers now attach this calendar for Mark, Mark Leave, Update, Update Leave, and both bulk write modes. All six repository write transactions consume it through the shared timezone-lock guard. Missing context fails closed; stale authenticated snapshots and invalid stored identifiers are rejected before business row locks or writes.
 - The bulk integration fixture now configures `Asia/Kolkata` explicitly and attaches its calendar. PostgreSQL integration coverage verifies missing-context rejection and stale-timezone rejection without creating attendance rows.
-- Read operations and omitted daily/monthly date defaults are not yet migrated. The V86 trigger and attendance date eligibility still use legacy IST, so this batch does not claim complete tenant-local attendance semantics.
+- Daily/monthly read handlers now require authenticated timezone context and use tenant-local defaults; their repository date-only filters remain unchanged. The V86 trigger and attendance write date eligibility still use legacy IST, so this batch does not claim complete tenant-local attendance semantics.
+
+
+### Staff Attendance read-default timezone bridge — implemented
+
+- `ListDaily` and `ListMonthly` require the authenticated school calendar, derive omitted defaults using the school-local calendar date, and pass the calendar context through the service layer to the repository.
+- One captured UTC instant is used for each omitted default; the monthly default is the `YYYY-MM` prefix of that local date.
+- Unit coverage exercises a UTC instant that crosses the Kolkata day boundary while remaining on the prior date in Dubai, London, and Los Angeles, plus a zero-calendar fail-closed case.
+- Handler list fixtures supply authenticated timezone metadata. PostgreSQL attendance/leave/profile/report integration fixtures that directly invoke attendance write repositories explicitly configure `Asia/Kolkata` and attach a matching test calendar.
+- This does not change repository write eligibility, read authorization, SQL trigger behavior, or existing DATE values. The legacy IST write-date checks and V86 trigger remain pending coordinated migration.
