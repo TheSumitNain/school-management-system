@@ -30,6 +30,21 @@ BEGIN
        AND te.academic_year_id = OLD.academic_year_id
        AND te.section_id = OLD.section_id
        AND te.subject_id = OLD.subject_id
+       -- A different, still-effective assignment for the same teacher/scope
+       -- can legitimately continue to authorize this cover after this row ends.
+       AND NOT EXISTS (
+         SELECT 1
+           FROM public.teacher_subject_assignments eligible
+          WHERE eligible.school_id = OLD.school_id
+            AND eligible.academic_year_id = OLD.academic_year_id
+            AND eligible.section_id = OLD.section_id
+            AND eligible.subject_id = OLD.subject_id
+            AND eligible.teacher_principal_id = OLD.teacher_principal_id
+            AND eligible.id <> OLD.id
+            AND eligible.revoked_at IS NULL
+            AND eligible.effective_from <= ss.cover_date
+            AND (eligible.effective_to IS NULL OR eligible.effective_to >= ss.cover_date)
+       )
        AND (
          (NEW.effective_to IS NOT NULL AND ss.cover_date > NEW.effective_to)
          OR (NEW.revoked_at IS NOT NULL AND ss.cover_date >= v_today)
