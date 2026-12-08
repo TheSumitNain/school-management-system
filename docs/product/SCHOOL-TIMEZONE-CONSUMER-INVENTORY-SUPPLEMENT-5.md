@@ -305,3 +305,56 @@ A follow-up comparison of the exact trigger event columns and repository methods
 Timezone rollout must preserve this distinction: use the same trusted school-local DATE in both guards, but do not change the trigger event coverage or assignment eligibility semantics merely to remove the IST expression.
 
 **No production code, tests, or migrations changed; this is a scope correction to the audit.**
+
+## V87–V89 live assignment defaults and Class In-charge repository boundaries
+
+Exact migration files re-opened on `feature/academic-assignment-lifecycle`:
+
+- `backend/migrations/000087_add_teacher_subject_assignment_effective_dates.up.sql`
+- `backend/migrations/000088_enforce_teacher_assignment_effective_dates.up.sql`
+- `backend/migrations/000089_add_class_incharge_effective_dates.up.sql`
+
+### V87 — teacher-subject assignment effective dates
+
+- The one-time backfill sets `effective_from` from `(assigned_at AT TIME ZONE 'Asia/Kolkata')::date`, clamped to the owning academic year's start/end dates. This is persisted historical DATE data. Do not re-run or reinterpret it when a school timezone is configured or changed.
+- The live `validate_v87_teacher_subject_assignment_dates()` BEFORE INSERT trigger fills a missing `effective_from` with IST today, clamped to the academic year. This compatibility default is an active tenant-date consumer.
+- Explicit `effective_from` and `effective_to` validation is DATE-only and academic-year bounded. The overlap predicate and advisory-lock key are date/scope concurrency rules, not timezone conversions; preserve them.
+- The trigger is installed for INSERT only. Do not widen its event columns as part of timezone migration.
+
+### V88 — recurring timetable and dated substitution assignment guards
+
+- `guard_v88_timetable_assignment_effective_range()` computes IST today and requires the linked assignment's `effective_from <= today`, `effective_to IS NULL`, and matching school/year/section/subject/teacher identity. This is a live timezone consumer because a weekly timetable entry has no specific date.
+- Replace only the current-day source with the trusted school-local DATE derived from the timetable row's `NEW.school_id`. Preserve the ongoing-assignment requirement, identity predicates, trigger event columns, error text, SQLSTATE 23514 and constraint name `timetable_entries_teacher_assignment_effective_range`.
+- `guard_v88_substitution_assignment_effective_range()` compares assignment effective dates directly with `NEW.cover_date`. Both are DATE values; this check must remain timezone-independent. Preserve its school/year/section/subject/substitute identity checks and constraint name `staff_substitutions_assignment_effective_range`.
+
+### V89 — Class In-charge effective dates
+
+- The one-time `effective_from` backfill derives a DATE from `assigned_at AT TIME ZONE 'Asia/Kolkata'`, clamped to the academic year. Preserve stored historical DATE values; do not rewrite them after timezone onboarding or updates.
+- The live `validate_v89_class_incharge_effective_dates()` BEFORE INSERT OR UPDATE trigger fills a missing `effective_from` with IST today, clamped to the academic year. This is a live tenant-date consumer.
+- Explicit effective-date bounds and overlap checks are DATE-only. Preserve the per-school/year/section advisory-lock key and overlap semantics.
+- Keep the trigger's existing event columns and the immutable-history behavior of the V18 guard.
+
+### Additional repository consumers verified in `academic_assignment_repository.go`
+
+- `RevokeClassInchargeAssignment` uses `effective_to IS NULL OR effective_to >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date`. Replace with the same trusted school-local DATE used for teacher-assignment revocation; keep the school-scoped UPDATE, one-way revocation, audit and transaction atomic.
+- `PreviewTeacherSubjectAssignmentDependencies` counts active linked substitutions whose `cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date`. Resolve one school-local DATE for the school-scoped preview and use it in the single query. Do not introduce per-row lookups or split the preview into extra calls.
+- `ReplaceClassInchargeAssignment` closes the previous row at `effectiveFrom - 1 day`. This is explicit DATE arithmetic and remains timezone-independent.
+- `EndClassInchargeAssignment` stores a supplied inclusive DATE; its repository body does not need a current-date conversion.
+- Earlier verified teacher-assignment consumers remain: revoke eligibility, timetable-resolution same-day requirement, replacement teacher `effective_from` eligibility, and assignment dependency preview.
+
+### Updated assignment migration batch
+
+The live tenant-date work for assignment lifecycle now includes:
+
+1. V87 omitted `effective_from` default for teacher-subject assignments.
+2. V88 recurring timetable assignment current-effectiveness guard.
+3. V89 omitted `effective_from` default for Class In-charge assignments.
+4. Teacher-subject assignment revocation repository predicate.
+5. Class In-charge assignment revocation repository predicate.
+6. Teacher-assignment dependency preview's current/future cover count.
+7. Timetable-resolution same-day requirement and replacement-teacher eligibility.
+8. V60/V93 revocation-guard interaction and V93 dependency guard, preserving the separately documented semantic test requirement.
+
+The following remain DATE-only or historical and must not be converted as instants: V87/V89 backfilled effective dates, explicit effective_from/effective_to, substitution cover_date, Class In-charge replacement's previous-day calculation, and supplied end dates.
+
+**Audit-only update:** no production code, tests, or SQL migrations changed. This section records the exact live V87/V88/V89 behavior and the additional repository call sites; it does not implement timezone support.
