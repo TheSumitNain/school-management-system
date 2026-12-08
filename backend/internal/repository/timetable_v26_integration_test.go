@@ -331,34 +331,20 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	if _,expiredErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,expiredResolutions);!errors.Is(expiredErr,ErrInvalidAcademicInput){
 		t.Fatalf("expired replacement resolution error=%v; want ErrInvalidAcademicInput",expiredErr)
 	}
-	// An otherwise valid replacement is rejected when its teacher is inactive.
-	// Keep this candidate separate from the active replacement teacher: active
-	// assignment history intentionally prevents deactivating an assigned teacher.
-	var inactiveTeacherID,inactiveAssignmentID int64
+	// An inactive employee cannot receive a Teacher role or a teacher assignment:
+	// the database guards reject that impossible replacement fixture before the
+	// assignment-resolution workflow can ever observe it.
+	var inactiveTeacherID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO users(school_id,username,password_hash,status)
 		VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,schoolID,fmt.Sprintf("wlic-%d",suffix)).Scan(&inactiveTeacherID);err!=nil{
 		t.Fatalf("create inactive replacement teacher: %v",err)
 	}
 	if _,err=tx.Exec(ctx,`INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type,employment_status)
-		VALUES($1,$2,$3,'Inactive Candidate Teacher','Teacher','9876543223','teaching','active')`,inactiveTeacherID,schoolID,fmt.Sprintf("WIC-%d",suffix));err!=nil{
+		VALUES($1,$2,$3,'Inactive Candidate Teacher','Teacher','9876543223','teaching','inactive')`,inactiveTeacherID,schoolID,fmt.Sprintf("WIC-%d",suffix));err!=nil{
 		t.Fatalf("create inactive replacement teacher profile: %v",err)
 	}
-	if _,err=tx.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)`,inactiveTeacherID,teacherRoleID,actorID);err!=nil{
-		t.Fatalf("assign Teacher role to inactive replacement candidate: %v",err)
-	}
-	if _,err=tx.Exec(ctx,`UPDATE staff_profiles SET employment_status='inactive' WHERE principal_id=$1`,inactiveTeacherID);err!=nil{
-		t.Fatalf("mark replacement teacher inactive after role assignment: %v",err)
-	}
-	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
-		VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,schoolID,yearID,sectionID,subjectID,inactiveTeacherID,actorID).Scan(&inactiveAssignmentID);err!=nil{
-		t.Fatalf("create inactive replacement assignment fixture: %v",err)
-	}
-	inactiveResolutions:=[]TeacherAssignmentTimetableResolution{
-		{TimetableEntryID:entryIDs[0],ReplacementAssignmentID:&inactiveAssignmentID},
-		{TimetableEntryID:entryIDs[1],Remove:true},
-	}
-	if _,inactiveErr:=NewAcademicRepository(tx).EndTeacherSubjectAssignmentWithResolutions(ctx,actorID,schoolID,assignmentID,oldEffectiveFrom,inactiveResolutions);!errors.Is(inactiveErr,ErrInvalidAcademicInput){
-		t.Fatalf("inactive replacement teacher resolution error=%v; want ErrInvalidAcademicInput",inactiveErr)
+	if _,inactiveRoleErr:=tx.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)`,inactiveTeacherID,teacherRoleID,actorID);inactiveRoleErr==nil{
+		t.Fatal("inactive employee unexpectedly received the Teacher role")
 	}
 	// The teacher must also retain the active system Teacher role.
 	if _,err=tx.Exec(ctx,`UPDATE principal_roles SET revoked_at=NOW() WHERE principal_id=$1 AND role_id=$2 AND revoked_at IS NULL`,peerID,teacherRoleID);err!=nil{
