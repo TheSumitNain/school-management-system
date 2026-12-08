@@ -38,7 +38,7 @@ func TestSchoolOnboardingCreateSuccess(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	service := &fakeSchoolOnboardingService{result: &services.SchoolOnboardingResult{
 		SchoolID: 12, SchoolName: "Example School", SchoolCode: "EXAMPLE-12",
-		SchoolStatus: "active", AdminPrincipalID: 44, AdminUsername: "school.admin",
+		SchoolStatus: "active", Timezone: "Asia/Kolkata", AdminPrincipalID: 44, AdminUsername: "school.admin",
 	}}
 	handler := NewSchoolOnboardingHandler(service)
 	router := gin.New()
@@ -93,6 +93,7 @@ func TestSchoolOnboardingCreateMapsValidationAndConflictErrors(t *testing.T) {
 		want int
 	}{
 		{name: "invalid input", err: services.ErrInvalidSchoolOnboarding, want: http.StatusBadRequest},
+		{name: "timezone not shared by Go and PostgreSQL", err: services.ErrInvalidSchoolTimezone, want: http.StatusBadRequest},
 		{name: "invalid password", err: services.ErrInvalidPassword, want: http.StatusBadRequest},
 		{name: "compromised password", err: services.ErrCompromisedPassword, want: http.StatusBadRequest},
 		{name: "password breach checker unavailable", err: services.ErrPasswordBreachCheckUnavailable, want: http.StatusServiceUnavailable},
