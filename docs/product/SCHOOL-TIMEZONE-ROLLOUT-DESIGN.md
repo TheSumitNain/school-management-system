@@ -1,7 +1,8 @@
 # School Timezone Rollout — Implementation Design Handoff
 
-**Status:** Source audit only; no production implementation authorized.  
-**Baseline:** 6952edb46827124176600e13a5e61066c1f9219f  
+**Status:** Implementation in progress; V95 nullable timezone, onboarding/update APIs, authenticated staff context and explicit Go calendar foundation are implemented. Consumer migration and enforcement remain disabled.  
+**Branch:** `feature/academic-assignment-lifecycle`  
+**Last reviewed head:** `dc6bfab5356e0c0c269611dd2d4e6b2993042810`  
 **Date:** 2026-12-08
 
 ## Safety boundary
@@ -219,3 +220,42 @@ The authenticated context step is implemented in backend and API contract. Front
 **Still not implemented:** frontend shared date/time provider consumption, tenant-local date helpers, DATE/timestamp consumer migration, SQL trigger/function migration, scheduler migration, and enforcement for unresolved schools. Existing NULL timezone rows remain unresolved. No IST consumer or historical date was changed.
 
 Operational follow-up: run migration V95 and backend/frontend validation on the integration environment before relying on the onboarding change. The repository tools did not execute those test commands.
+
+
+---
+
+## Concurrency contract for timezone changes and tenant-local writes — finalized
+
+The existing-school timezone update already locks the target `schools` row with `SELECT ... FOR UPDATE`, then performs the metadata update and audit insert in the same transaction. That serializes competing timezone changes. It does **not**, by itself, serialize an attendance/leave write against a timezone change: the current attendance and leave repositories do not yet acquire a shared lock on the school row.
+
+The tenant-calendar migration must close that race explicitly.
+
+### Required date-sensitive write protocol
+
+1. The authenticated boundary resolves the exact school timezone once from the live principal query and builds the immutable `schooltime.Calendar`. Capture one UTC instant for the operation and derive one school-local DATE from it where a current-day comparison is needed.
+2. At the beginning of the write transaction, before staff-profile row locks, attendance row locks, or leave/substitution advisory locks, acquire `SELECT timezone FROM schools WHERE id=$1 FOR SHARE`.
+3. Compare the locked database timezone with the timezone identifier carried by the authenticated calendar. If it differs (including NULL/unresolved), abort with a stable retry/configuration error; do not continue using a stale request snapshot.
+4. Hold the shared school-row lock until commit. A concurrent Platform Admin timezone change (`FOR UPDATE`) waits for the write to finish. If the metadata update commits first, the date-sensitive write sees the new timezone and must retry/re-authenticate rather than using the stale context.
+5. Only after the shared school-row lock is acquired may the operation acquire its existing staff, attendance, leave, or advisory locks. Preserve the relative order of all existing non-school locks exactly as currently implemented.
+
+### Required SQL guard contract
+
+- SQL triggers must independently derive the authoritative timezone from `NEW.school_id` and the `schools` row, and fail closed when timezone is NULL or invalid.
+- Trigger evaluation must occur in the same transaction as the write. The application-level shared school-row lock keeps the timezone stable for the complete transaction.
+- Never use the DB session timezone, `CURRENT_DATE`, an untrusted session setting, a client-supplied timezone, or an implicit IST fallback.
+- For multi-row writes, the transaction must hold one school shared lock before processing any row. Do not acquire the school lock inside a per-row trigger after the writer has already locked staff rows; that reverses the required lock order.
+- For triggers that are also invoked by non-application SQL writers, the trigger still validates the row's timezone and current-day boundary. Those writers must follow the same school-first lock protocol if they can overlap a timezone metadata update.
+
+### Lock-order acceptance tests
+
+Add PostgreSQL integration tests with real concurrent transactions:
+
+- Attendance transaction obtains the school `FOR SHARE` lock first; a concurrent timezone update blocks until attendance commits. The attendance operation uses the old timezone consistently.
+- Timezone update obtains `FOR UPDATE` first and commits; a request carrying the old authenticated timezone subsequently fails the locked-timezone comparison and does not write.
+- Concurrent leave approval and substitution slot creation still acquire their existing advisory/row locks in the same order after the school lock; both serialization directions remain deadlock-free.
+- Bulk attendance acquires the school lock once before staff locks and preserves current-page-only staff scope and duplicate suppression.
+- NULL timezone produces a stable configuration error for date-sensitive writes, without breaking authentication, non-date-sensitive profile reads, or date-only historical reads that do not need a "today" boundary.
+
+### Migration consequence
+
+Do not ship a trigger-only timezone patch. The SQL trigger, authenticated handler boundary, service/repository transaction protocol, and tests are one coordinated rollout unit. Until that unit is complete, keep existing IST guards and legacy date consumers unchanged. The next implementation slice should first add and test a reusable school-row lock/compare helper at repository transaction boundaries, then migrate one complete Staff Attendance operation end-to-end before expanding to bulk, leave, student attendance, or substitution paths.
