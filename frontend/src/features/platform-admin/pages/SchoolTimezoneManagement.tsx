@@ -61,10 +61,10 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedSchool) return;
-    const normalizedTimezone = timezone.trim();
+    const normalizedTimezone = timezone;
     const normalizedReason = reason.trim();
-    if (!normalizedTimezone) {
-      setFieldError("Enter an IANA timezone identifier, such as Asia/Kolkata.");
+    if (!normalizedTimezone || normalizedTimezone !== normalizedTimezone.trim()) {
+      setFieldError("Enter an IANA timezone identifier without leading or trailing spaces.");
       return;
     }
     if (Array.from(normalizedReason).length < 10 || Array.from(normalizedReason).length > 500) {
