@@ -223,6 +223,9 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Monday");
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Class 6 · Section A");
   await expect(periodDialog.locator(".timetable-period-impact")).toContainText("Mathematics · teacher.one");
+  await periodDialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("No changes to save.")).toBeVisible();
+  expect(periodUpdateRequests).toHaveLength(0);
   await periodDialog.getByLabel("This is a break period").check();
   await periodDialog.getByRole("button", { name: "Save changes" }).click();
   await expect(periodDialog.getByRole("alert")).toContainText("Move the scheduled classes to another teaching period");
@@ -251,6 +254,9 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(editForm.getByRole("button", { name: "Teaching period" })).toContainText("Period 1");
   await expect(editForm.getByRole("button", { name: "Day of week" })).toContainText("Monday");
   await expect(editDialog.locator(".timetable-slot-review")).toContainText("No existing recurring class for this teacher in the selected slot.");
+  await editForm.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("No changes to save.")).toBeVisible();
+  expect(updateRequests).toHaveLength(0);
   await editForm.getByPlaceholder("e.g. Room 12").fill("Room 12A");
   await editForm.getByRole("button", { name: "Save changes" }).click();
   await expect.poll(() => updateRequests.length).toBe(1);
