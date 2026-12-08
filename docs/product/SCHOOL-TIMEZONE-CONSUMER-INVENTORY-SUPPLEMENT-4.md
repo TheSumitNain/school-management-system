@@ -210,3 +210,26 @@ The following feature-branch consumers were inspected directly:
 2. Remove duplicate hard-coded IST calculations such as `todayIST`; route all current-school-date decisions through the shared school context/date helper.
 3. Keep UTC arithmetic for DATE-only month/day iteration where it is deliberately used to avoid browser DST shifts. Do not switch those values to local-midnight instants.
 4. Server-side validation remains authoritative; frontend date-picker min/max are usability constraints and must match the same tenant-local DATE.
+
+
+### Further frontend date/timestamp consumers
+
+Additional feature-branch files inspected:
+
+- `StaffLeaveWorkspace.tsx`: current date comes from `schoolDateValue()`. Request/holiday/leave values are date-only strings. Its date label helper constructs a local `Date(year, month, day)` and formats in the browser locale; keep the DATE component stable independently of browser timezone. In contrast, `created_at`, `decided_at`, and `cancelled_at` are timestamps currently rendered with browser-default `toLocaleString`; change these to the school's timezone when formatting instants.
+- `StaffSubstitutionWorkspace.tsx`: `todayIST()` hard-codes Asia/Kolkata for the current date and month range. Its `formatDate()` explicitly parses DATE strings as UTC midnight and formats with `timeZone: "UTC"`, which correctly avoids shifting a date-only cover/leave value; preserve that behavior while removing the hard-coded current-date source.
+- `StudentBasicDetailsSection.tsx` and `StudentPromotionDialog.tsx`: both use `schoolDateValue()` for DOB/admission/promotion picker bounds. These are DATE-only eligibility rules and need the tenant-local current DATE.
+- `StaffHistoryActivityPanel.tsx`: audit activity timestamps are explicitly formatted with `timeZone: "Asia/Kolkata"`. Keep the stored audit instant unchanged and display it in the owning school's timezone.
+- `StaffIDCardsWorkspace.tsx`: ID-card validity is a DATE field and uses `schoolDateValue()` for its minimum. Its formatter currently parses a date-only value at noon UTC and formats in Asia/Kolkata; replace this with a timezone-independent DATE formatter rather than shifting the date as an instant.
+- `StudentManagementPage.tsx`: admission-date picker bounds use `schoolDateValue()`. Its date display helper explicitly recognizes date-only strings and constructs a local date for display; preserve the calendar day while avoiding browser-dependent behavior.
+- `StaffManagementPage.tsx`: joining-date validation uses `schoolDateValueYearsAhead(1)`; the date-only display for joining/final-working dates currently parses DATE strings and formats them with Asia/Kolkata. CSV filename generation also uses Asia/Kolkata. Credential `verified_at` timestamps use browser-default formatting. Separate DATE formatting from timestamp formatting and route both through the appropriate date-only/school-instant utilities.
+- `StaffOperationalReportsWorkspace.tsx` and `StaffAcademicAssignmentsPanel.tsx` findings above remain applicable.
+
+### Frontend formatting rule clarified
+
+Use two distinct formatter contracts:
+
+- **DATE formatter:** accepts validated `YYYY-MM-DD`, preserves the exact calendar day, and does not apply a timezone conversion. It can localize the month/day text, but must not shift the underlying date.
+- **Instant formatter:** accepts a real timestamp/instant and formats it with the owning school's IANA timezone.
+
+Do not use one ambiguous `formatDate(value)` helper for both DATE and TIMESTAMPTZ fields. Do not use browser timezone as the fallback tenant timezone.
