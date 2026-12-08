@@ -137,6 +137,7 @@ export type PlatformAuditEvent = {
   resource_id?: string;
   outcome: "success" | "failure";
   created_at: string;
+  timezone_change?: { previous_timezone: string | null; new_timezone: string; reason: string };
 };
 export type PlatformAuditResponse = {
   events: PlatformAuditEvent[];
