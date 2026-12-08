@@ -16,6 +16,7 @@ import (
 type SchoolOnboardingService interface {
 	CreateSchoolWithAdmin(ctx context.Context, actorPrincipalID int64, input services.SchoolOnboardingInput) (*services.SchoolOnboardingResult, error)
 	ListPlatformSchools(ctx context.Context, actorPrincipalID int64) ([]repository.PlatformSchoolRecord, error)
+	UpdateSchoolTimezone(ctx context.Context, actorPrincipalID, schoolID int64, timezone, reason string, confirmed bool) (*repository.SchoolTimezoneUpdateResult, error)
 }
 
 type SchoolOnboardingHandler struct {
@@ -122,4 +123,56 @@ func (h *SchoolOnboardingHandler) List(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status":"success","schools":schools})
+}
+
+
+// updateSchoolTimezoneRequest requires a human-entered reason and an explicit
+// confirmation when the school already has a configured timezone.
+type updateSchoolTimezoneRequest struct {
+	Timezone string `json:"timezone"`
+	Reason string `json:"reason"`
+	Confirmed bool `json:"confirmed"`
+}
+
+func (h *SchoolOnboardingHandler) UpdateTimezone(c *gin.Context) {
+	if h == nil || h.service == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"School timezone update is unavailable"})
+		return
+	}
+	actorValue, exists := c.Get(middleware.ContextPrincipalIDKey)
+	actorID, ok := actorValue.(int64)
+	if !exists || !ok || actorID <= 0 {
+		c.JSON(http.StatusUnauthorized, gin.H{"status":"error","message":"Authentication required"})
+		return
+	}
+	schoolID, err := strconv.ParseInt(strings.TrimSpace(c.Param("schoolID")), 10, 64)
+	if err != nil || schoolID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid school ID"})
+		return
+	}
+	var request updateSchoolTimezoneRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid request body"})
+		return
+	}
+	result, err := h.service.UpdateSchoolTimezone(c.Request.Context(), actorID, schoolID, request.Timezone, request.Reason, request.Confirmed)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrInvalidSchoolTimezone):
+			c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Enter a timezone recognized by both the application and database","field_errors":gin.H{"timezone":"Enter a valid IANA timezone identifier."}})
+		case errors.Is(err, services.ErrInvalidSchoolTimezoneReason):
+			c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A reason between 10 and 500 characters is required","field_errors":gin.H{"reason":"Enter a reason between 10 and 500 characters."}})
+		case errors.Is(err, services.ErrSchoolTimezoneConfirmationRequired):
+			c.JSON(http.StatusConflict, gin.H{"status":"error","message":"Confirm the impact before changing this school's existing timezone","confirmation_required":true})
+		case errors.Is(err, services.ErrPlatformSchoolNotFound):
+			c.JSON(http.StatusNotFound, gin.H{"status":"error","message":"School not found"})
+		case errors.Is(err, services.ErrSchoolTimezoneUpdateDenied):
+			c.JSON(http.StatusForbidden, gin.H{"status":"error","message":"School timezone update is not authorized"})
+		default:
+			log.Printf("School timezone update failed (actor_principal_id=%d school_id=%d): %v", actorID, schoolID, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"status":"error","message":"Unable to update school timezone"})
+		}
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status":"success","timezone_update":result})
 }
