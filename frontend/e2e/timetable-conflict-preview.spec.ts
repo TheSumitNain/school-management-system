@@ -5,6 +5,10 @@ test("timetable conflict preview checks the teacher across all sections despite 
     id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31",
     status: "active", is_current: true,
   };
+  const previousYear = {
+    id: 8, name: "2025–2026", starts_on: "2025-04-01", ends_on: "2026-03-31",
+    status: "active", is_current: false,
+  };
   const entryQueries: string[] = [];
   let createRequests = 0;
   const deleteRequests: string[] = [];
@@ -39,8 +43,12 @@ test("timetable conflict preview checks the teacher across all sections despite 
       await route.fulfill({ json: {
         principal_id: 112, principal_type: "staff", school_id: 10,
         username: "e2e-timetable-admin",
-        permissions: ["timetable.read", "timetable.manage", "classes.read", "teacher_assignments.read"],
+        permissions: ["timetable.read", "timetable.manage", "academic_years.read", "classes.read", "teacher_assignments.read"],
       } });
+      return;
+    }
+    if (path === "/school/academic-years" && method === "GET") {
+      await route.fulfill({ json: { academic_years: [year, previousYear] } });
       return;
     }
     if (path === "/school/timetable/current-year") {
@@ -48,6 +56,14 @@ test("timetable conflict preview checks the teacher across all sections despite 
       return;
     }
     if (path === "/school/timetable/periods") {
+      const requestedYearID = Number(url.searchParams.get("academic_year_id"));
+      if (requestedYearID === previousYear.id) {
+        await new Promise(resolve => setTimeout(resolve, 450));
+        await route.fulfill({ json: { periods: [
+          { id: 8, school_id: 10, academic_year_id: 8, period_number: 1, name: "Previous-year period", starts_at: "08:00", ends_at: "08:40", is_break: false },
+        ] } });
+        return;
+      }
       await route.fulfill({ json: { periods: periodFixtures } });
       return;
     }
@@ -62,6 +78,10 @@ test("timetable conflict preview checks the teacher across all sections despite 
     }
     if (path === "/school/timetable/entries" && method === "GET") {
       entryQueries.push(url.search);
+      if (Number(url.searchParams.get("academic_year_id")) === previousYear.id) {
+        await route.fulfill({ json: { entries: [] } });
+        return;
+      }
       const entries = [
         {
           id: 900, school_id: 10, academic_year_id: 7, section_id: 20,
@@ -82,6 +102,10 @@ test("timetable conflict preview checks the teacher across all sections despite 
       return;
     }
     if (path === "/school/sections" && method === "GET") {
+      if (Number(url.searchParams.get("academic_year_id")) === previousYear.id) {
+        await route.fulfill({ json: { sections: [] } });
+        return;
+      }
       await route.fulfill({ json: { sections: [
         { id: 10, school_id: 10, academic_year_id: 7, class_id: 6, class_name: "Class 6", name: "B", is_active: true },
         { id: 20, school_id: 10, academic_year_id: 7, class_id: 6, class_name: "Class 6", name: "A", is_active: true },
@@ -90,6 +114,10 @@ test("timetable conflict preview checks the teacher across all sections despite 
       return;
     }
     if (path === "/school/teacher-assignments" && method === "GET") {
+      if (Number(url.searchParams.get("academic_year_id")) === previousYear.id) {
+        await route.fulfill({ json: { assignments: [] } });
+        return;
+      }
       await route.fulfill({ json: { assignments: [
         { id: 601, academic_year_id: 7, section_id: 20, section_name: "A", class_name: "Class 6", subject_id: 11, subject_name: "Mathematics", teacher_principal_id: 501, teacher_username: "teacher.one", revoked_at: null },
         { id: 602, academic_year_id: 7, section_id: 10, section_name: "B", class_name: "Class 6", subject_id: 12, subject_name: "Science", teacher_principal_id: 501, teacher_username: "teacher.one", revoked_at: null },
@@ -130,6 +158,15 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
+  await expect(page.getByText("Mathematics", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Academic year" }).click();
+  await page.getByRole("option", { name: "2025–2026" }).click();
+  await expect(page.getByText("Loading timetable…")).toBeVisible();
+  await expect(page.getByText("Mathematics", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Previous-year period")).toBeVisible();
+  await page.getByRole("button", { name: "Academic year" }).click();
+  await page.getByRole("option", { name: "2026–2027 · Current" }).click();
+  await expect(page.getByText("Mathematics", { exact: true }).first()).toBeVisible();
   const reducedMotionStyles = await page.evaluate(() => {
     const spinner = document.createElement("span");
     spinner.className = "timetable-spinner";
