@@ -174,3 +174,25 @@ The daily and monthly read paths also use the global date to classify current-da
 ### Current implementation boundary
 
 The repository helper `lockAndVerifySchoolTimezone` and its PostgreSQL integration test exist, but the six Staff Attendance write paths above do **not** call it yet. The handler/service/repository interfaces do not yet carry a `schooltime.Calendar`, and the V58/V80/V86 trigger definition remains IST-based. Therefore the helper is not evidence that Staff Attendance has been migrated. No tenant-local attendance eligibility behavior is enabled by this audit update.
+
+
+## Staff Attendance trigger migration — V58/V80/V86 source-level design
+
+Source review confirms that V86 is the effective definition of `public.validate_staff_attendance_date()`; editing V58 alone would have no effect on an upgraded database. V80 introduced the approved-future-leave projection exception, and V86 changed that exception to use `effective_end_date`. The next migration must therefore replace the V86 function body, not replay an earlier definition.
+
+The safe tenant-aware function contract is:
+
+- Resolve `schools.timezone` using `NEW.school_id` inside the trigger. Never use the connection's `TimeZone` setting, an application-supplied school ID, or a session variable.
+- If the timezone is NULL/blank/invalid, raise a distinct configuration SQLSTATE (not `23514`, which is already mapped to an ordinary future-date validation error). The application must map that configuration SQLSTATE to a stable domain error.
+- Compute the local date from one transaction-stable instant: `(statement_timestamp() AT TIME ZONE v_school_timezone)::date`. This keeps all rows in a bulk statement on the same school-local date; do not call `clock_timestamp()` separately per row.
+- Preserve the V86 approved-leave exception exactly: only a leave projection linked to the same school/staff, approved canonical request, and date within `start_date..effective_end_date` may be future-dated.
+- Preserve the separate V86 canonical-leave trigger unchanged. Its school/staff identity, effective range, duration, and leave-type checks remain authoritative.
+- Do not alter trigger names/order or the repository's sorted advisory-lock acquisition. The timezone row lock remains the first row lock in the application transaction; the trigger is a second, row-owned database guard.
+
+### Why the trigger is not switched in this batch
+
+`schools.timezone` is nullable by design and existing schools have not yet been reconciled. A tenant-aware trigger that fails closed would immediately reject attendance writes for every unresolved school. A temporary IST fallback would silently preserve incorrect behavior and defeat the rollout requirement. Therefore the V86 trigger remains unchanged until a separately approved, observable reconciliation gate proves every active school has a valid IANA timezone and all writers are prepared to handle the configuration SQLSTATE.
+
+### Handler error mapping boundary
+
+The Staff Attendance handler now maps repository timezone configuration/stale-snapshot/missing-school domain errors to explicit HTTP responses. The PostgreSQL configuration SQLSTATE still needs to be introduced and mapped when the trigger migration is implemented; it is intentionally not guessed or overloaded onto SQLSTATE `23514`.
