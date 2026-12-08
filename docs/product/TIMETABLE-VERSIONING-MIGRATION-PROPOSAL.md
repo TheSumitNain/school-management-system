@@ -1,0 +1,260 @@
+# Timetable Versioning and Migration Proposal
+
+**Status:** Design proposal — not approved for schema/API implementation  
+**Prepared:** 2026-12-08  
+**Compatibility baseline:** Existing year-wide periods, recurring entries and dated substitution history
+
+## 1. Decision requested
+
+Approve the direction and sequencing in this proposal before any migration or endpoint is implemented. This is a design artifact only; it does not authorize schema changes, backfills, endpoint changes or a setup wizard.
+
+The target remains the locked product model:
+- A date-resolved school-wide default version.
+- A complete section override that takes precedence for that section.
+- Inclusive, academic-year-bounded effective dates and automatic seasonal resolution.
+- Version-scoped working days, timing sets, periods/breaks and allocations.
+- Immutable published history; future corrections are new revisions/replacements.
+
+## 2. Current compatibility baseline
+
+The existing model has one period catalogue per school and academic year. Each recurring timetable entry references one period and one weekday. Period overlap is checked across the entire academic year, not within a weekday/timing set. The timetable workspace, staff workload panel, school-wide workload report, assignment-end workflow and substitution workspace all consume these records.
+
+Dated substitutions reference the recurring timetable entry and period with restrictive foreign keys. They also retain immutable snapshots for class, section, subject, staff, period timing and room. Assignment-end/replacement flows lock and resolve linked recurring entries transactionally. Current/future active substitutions constrain changes; past/cancelled history must remain readable and unchanged.
+
+Weekday-specific period rows cannot be introduced as a workaround. Existing IDs and constraints are part of the compatibility contract.
+
+## 3. Proposed logical model
+
+Names below are conceptual. Final SQL names, key types and index conventions must follow repository standards after review.
+
+### 3.1 timetable_versions
+
+One row represents a complete weekly schedule definition for one scope and effective date range.
+
+Fields:
+- id, school_id, academic_year_id
+- name
+- scope: school_default or section_override
+- section_id: null for school default; required for section override
+- effective_from, effective_to (inclusive school-local date)
+- status: draft, published, archived
+- revision_number and optional replaces_version_id
+- created/updated/published actor IDs and timestamps
+- change_reason for publish/replacement audit
+
+Constraints:
+- School, academic year and section ownership enforced with composite foreign keys or equivalent tenant-safe constraints.
+- Effective dates ordered and within the academic year.
+- section_id is null exactly when scope is school_default.
+- Only published versions participate in effective resolution.
+- Published versions are immutable. Corrections create a new draft/revision.
+- Published school-default ranges cannot overlap for the same school/year.
+- Published override ranges cannot overlap for the same school/year/section.
+- Default and override ranges may overlap; overrides for different sections may overlap.
+- Drafts may overlap; publish rechecks under a scope-specific lock to prevent concurrent conflicting publishes.
+
+### 3.2 timetable_timing_sets
+
+A timing set belongs to exactly one timetable version. It stores a reusable day-clock pattern such as Regular or Saturday Half-Day.
+
+Fields: id, school_id, timetable_version_id, name, optional description, ordering and audit fields.
+
+A version can contain multiple timing sets. Timing sets are not shared across published versions; cloning a version copies the timing-set definitions into the new draft. This prevents edits to shared timing data from silently changing another published schedule.
+
+### 3.3 timetable_version_weekdays
+
+One row per weekday configured for a version:
+- timetable_version_id, day_of_week
+- is_working_day
+- timing_set_id when working; null when non-working
+
+A working day must reference a timing set owned by the same version. A non-working day must not reference a timing set and must not have allocations. Monday–Sunday are configurable; no dummy empty periods are needed.
+
+### 3.4 Existing timetable_periods
+
+Prefer evolving the existing period table: preserve period row IDs and FK identity, add a required timing_set_id after backfill, scope period order/number uniqueness to the timing set, and validate clock overlap within one timing set rather than across the whole academic year.
+
+A period retains display name, number/order, start/end, teaching/break classification and optional note. Period intervals within a timing set must be valid and non-overlapping. Breaks remain first-class blocks and cannot receive teaching allocations.
+
+If repository review proves the current table cannot safely be evolved in place, use a new versioned period table plus an explicit old-ID mapping. Never drop or repurpose IDs while substitution FKs exist.
+
+### 3.5 Existing timetable_entries
+
+Add a required timetable_version_id and preserve every existing entry primary key. Keep period_id referencing a period belonging to the version's timing set for that entry weekday. Existing section, subject, teacher, assignment and room references remain intact.
+
+An entry's weekday must be working in its version. Its period must belong to the timing set mapped to that weekday. Assignment eligibility and teaching-period rules remain enforced. Section/teacher/room conflict checks must compare actual clock intervals, not only equal period IDs, because different timing sets can have different boundaries.
+
+A copied/replacement version creates new entry IDs. It never repoints an old entry to a new period/version.
+
+### 3.6 Historical substitution records
+
+Keep existing staff_substitutions references to the original recurring entry and period. Preserve all snapshot columns as the source of historical display/export. Do not rebuild old substitution views from the current timetable or newly resolved version.
+
+New substitutions reference the recurring entry belonging to the version effective on the substitution date. A direct version FK on substitution rows is optional redundancy and should only be considered if it can be validated without weakening existing FK/history protection.
+
+## 4. Effective schedule resolver
+
+For school, academic year, section and school-local date:
+
+1. Validate section ownership and that the date belongs to the academic year.
+2. Find the single published section override whose inclusive range contains the date.
+3. If found, return that complete version.
+4. Otherwise find the single published school-default version for the date.
+5. If neither exists, return an explicit unconfigured result.
+6. Never combine allocations/periods from default and override.
+7. Never fall back to another academic year, section or unpublished draft.
+
+Use one shared backend resolver for class, teacher, room, workload and date-specific views. Date-only values must not shift through UTC conversion.
+
+## 5. API proposal
+
+Exact route names follow existing handler conventions. Keep version-aware operations separate from legacy endpoints during rollout.
+
+### Read
+- GET /school/timetable/versions?academic_year_id=...&scope=...&section_id=... — filtered version metadata.
+- GET /school/timetable/versions/:versionID — one version and its working-day/timing-set metadata.
+- GET /school/timetable/resolved?academic_year_id=...&section_id=...&date=YYYY-MM-DD — resolved published version and schedule.
+- GET /school/timetable/versions/:versionID/allocations — allocations for the selected version/view, with server-side filters/pagination where needed.
+- Workload reads accept date/version context and aggregate only applicable published allocations, never drafts or multiple seasons together.
+
+### Draft writes
+- Create draft; clone a source version into a new draft; update draft metadata.
+- Replace working-day/timing-set configuration within a draft.
+- Create/update/delete draft periods and allocations.
+- Validate draft and return structured conflicts/warnings.
+- Publish with complete impact/overlap validation and a reason when replacing future published dates.
+- Archive/replace only through an audited operation; published history remains queryable.
+
+Every write verifies school scope, academic-year scope, section ownership, permissions and draft status on the server. Published versions reject direct mutation. Any server-backed search is debounced by the client and scoped to the selected version/section/assignment context.
+
+## 6. Migration and rollout plan
+
+Use expand–backfill–verify–switch–contract. Do not combine destructive cleanup with the first migration.
+
+### Stage A — Expand schema
+- Add version, timing-set and weekday tables.
+- Add nullable version/timing-set columns and indexes to existing period/entry tables.
+- Keep existing columns, primary keys, foreign keys, triggers and API behavior operational.
+- Validate new constraints after backfill.
+
+### Stage B — Deterministic legacy backfill
+For each school/year with existing timetable data:
+1. Create one published legacy version with the owning academic-year date range and a clear system-generated name.
+2. Create one legacy timing set containing the existing period catalogue.
+3. Mark weekdays working when existing entries exist. For weekdays with no entries, do not infer non-working status. Preserve uncertainty in migration metadata or require admin confirmation before setup is considered complete.
+4. Attach every existing period to the legacy timing set without changing its ID, number, name or time.
+5. Attach every existing entry to the legacy version without changing its ID, weekday, period, assignment, room or audit identity.
+6. Leave substitution rows and their period/entry references untouched.
+
+If no timetable data exists, do not fabricate a published version. If academic-year dates are missing/invalid, stop for that school/year and report it rather than guessing. Backfill must be idempotent or safely resumable.
+
+### Stage C — Verify before switching
+Run read-only reconciliation per school/year:
+- Old period count equals legacy timing-set period count; entry counts and IDs match.
+- Every old period/entry has exactly one intended legacy mapping.
+- No substitution FK or snapshot changes.
+- Every entry references a period in the timing set mapped to its weekday.
+- Assignment eligibility, section/teacher uniqueness and break guards still hold.
+- Legacy workload totals match pre-migration results.
+- Historical substitution list/detail/export fields remain equivalent.
+- No cross-school references or effective-date overlaps exist.
+
+Any mismatch aborts the switch. Keep the old read/write path available for rollback.
+
+### Stage D — Dual-read comparison, then switch
+- Run the new resolver in shadow/read-only mode against the legacy response; log mismatches without changing visible results.
+- Compare timetable grid, staff workload panel, school-wide workload report, substitution candidate selection and assignment dependency preview.
+- Switch reads only after all supported consumers agree.
+- Enable draft/version writes behind a controlled feature flag after reads are stable.
+- Keep old endpoints as compatibility adapters over the legacy version for at least one release window.
+
+### Stage E — Contract only with evidence
+Only after all callers are migrated, rollback window passes and history checks are green may obsolete constraints/columns be considered for removal. This requires a separate reviewed migration. Retaining compatibility columns longer is safer than premature cleanup.
+
+## 7. Consumer-by-consumer compatibility
+
+| Consumer | Required change |
+|---|---|
+| Timetable management | Select version/date context; display its weekdays/timing sets; edits target drafts only. |
+| Staff substitution workspace | Resolve the published version for the substitution date; create coverage against its recurring entry; preserve historical references/snapshots. |
+| Staff workload profile panel | Resolve a selected date/version and render only its timing sets and allocations; a blank/non-working day is not staff availability. |
+| School-wide/teacher workload report | Aggregate only applicable published allocations; preserve School Admin school-wide and Teacher self-only permission scope. |
+| Teacher-subject assignment end/replacement | Preview future allocations across affected published versions; preserve transactionality, explicit remove/replace resolution and entry-first lock ordering. Published versions are revised through replacement, never mutated. |
+| Period/timing edits | Draft-only. Published timing changes create a new version/revision; active dated substitution guards remain effective. |
+| Attendance (future consumer) | Resolve the version effective on the attendance date for context only; attendance remains its own source of truth and is never rewritten. |
+
+## 8. Conflict and concurrency rules
+
+- Compare actual time intervals for teacher, section and room conflicts across timing sets.
+- Validate allocation containment inside its teaching period.
+- Reject allocations on non-working days and into break blocks.
+- Re-run all checks server-side on save and publish.
+- Use transaction-scoped locks for publish overlap checks and timing-set/period mutations. Lock keys are tenant- and scope-specific.
+- Preserve assignment/substitution lock ordering; document one global lock order before implementation to avoid deadlocks.
+- Publish validates the complete version, not only changed rows.
+- Concurrent overlapping publishes produce one success and one clear conflict, never two published overlaps.
+
+## 9. Required tests before the setup wizard
+
+### Repository/PostgreSQL integration
+- Legacy backfill preserves period IDs, entry IDs, assignment links and substitution FKs/snapshots.
+- Backfill is idempotent/resumable and retry-safe.
+- Same timing set can be reused across weekdays.
+- Saturday half-day uses a distinct timing set with fewer/shorter periods.
+- Different weekday timing sets can have different times without false global overlap rejection.
+- Teacher/section/room overlaps are detected by actual time intersection across different period definitions.
+- Non-working day and break allocation are rejected at database/service boundary.
+- Default/same-section override overlap is rejected; different-section overrides and default/override overlap are allowed.
+- Draft overlap is allowed but concurrent publish overlap is blocked.
+- Effective date boundaries are inclusive; gaps return unconfigured.
+- Invalid/missing academic-year dates stop migration safely.
+- Substitution history remains readable after a new version is published; active future substitution guards remain effective.
+- Assignment-end preview/resolution sees future allocations across version boundaries.
+- Tenant isolation covers versions, timing sets, periods, weekdays and allocations.
+
+### Handler/service
+- Invalid scope/section combinations, cross-school IDs, invalid dates, missing timing sets, duplicate weekdays and published-mutation boundaries.
+- Read/manage/publish permission checks.
+- Structured conflict payload identifies resource, weekday, period and time.
+- Resolver never falls back across section or academic year.
+
+### Playwright
+- Guided setup for working days and same/different weekday patterns.
+- Saturday half-day preview and non-working-day presentation.
+- Version/date context remains visible.
+- Draft validation and publish impact confirmation.
+- Section override precedence and default fallback.
+- Seasonal boundaries and unconfigured gaps.
+- Responsive keyboard-accessible editor, no horizontal overflow, shared design tokens and consistent forms/modals.
+- Search is debounced; local filtering does not refetch.
+
+## 10. Performance and query policy
+
+- Fetch version metadata first; timing sets/periods only for the selected version.
+- Fetch allocations only for the selected section/day/view; teacher/room views use server-side filters.
+- Never load every version's allocations to render one timetable.
+- Avoid N+1 lookups; batch resolver/allocations with tenant/version indexes.
+- Cache only immutable published data with explicit version identity; drafts must not leak into published reads.
+- Debounce and paginate server-backed search.
+- Impact previews reuse complete loaded data or request only the affected version/resource slice.
+
+## 11. Rollback and operational safeguards
+
+- Keep old tables/columns/FKs and endpoints during expand/backfill/switch.
+- Backfill in bounded school/year batches with per-tenant reconciliation.
+- Record progress/failures without exposing partial versions.
+- Do not expose a generated legacy version until its backfill/reconciliation transaction completes.
+- Feature-flag resolver and version writes independently.
+- Rollback switches reads/writes to the legacy path while retaining additive data for diagnosis; never delete substitution history.
+- Destructive constraint/table cleanup requires a separate release and explicit review.
+
+## 12. Open decisions before implementation
+
+1. For legacy weekdays with no entries, should admins confirm working-day status during first version review, or should an authoritative existing school calendar setting be used? Never infer from missing timetable entries.
+2. Should replacement preserve the original published version for its historical range and create a second future-range version, or use a superseding revision relation with an explicit split-range audit? Historical date resolution must remain deterministic either way.
+3. Which existing school timezone setting is authoritative for date-only resolution? If none exists, define a product default before implementation.
+4. Should one-off exam/event days be date-bounded versions or a separately modeled special-day override? Normal weekly resolution must not gain implicit exceptions.
+
+## 13. Approval boundary
+
+This proposal is ready for product/technical review only. No schema, migration, API, resolver, setup wizard or user-visible versioning controls should be implemented until the model, legacy weekday handling, replacement semantics and timezone source are approved. Existing timetable behavior remains the compatibility baseline.
