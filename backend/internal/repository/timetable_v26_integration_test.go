@@ -343,8 +343,19 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 		VALUES($1,$2,$3,'Inactive Candidate Teacher','Teacher','9876543223','teaching','inactive')`,inactiveTeacherID,schoolID,fmt.Sprintf("WIC-%d",suffix));err!=nil{
 		t.Fatalf("create inactive replacement teacher profile: %v",err)
 	}
+	if _,err=tx.Exec(ctx,`SAVEPOINT inactive_teacher_role_rejection`);err!=nil{
+		t.Fatalf("create inactive Teacher role rejection savepoint: %v",err)
+	}
 	if _,inactiveRoleErr:=tx.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)`,inactiveTeacherID,teacherRoleID,actorID);inactiveRoleErr==nil{
 		t.Fatal("inactive employee unexpectedly received the Teacher role")
+	}
+	// PostgreSQL marks the transaction aborted after the expected constraint
+	// violation. Roll back only that statement before continuing the fixture.
+	if _,err=tx.Exec(ctx,`ROLLBACK TO SAVEPOINT inactive_teacher_role_rejection`);err!=nil{
+		t.Fatalf("rollback inactive Teacher role rejection: %v",err)
+	}
+	if _,err=tx.Exec(ctx,`RELEASE SAVEPOINT inactive_teacher_role_rejection`);err!=nil{
+		t.Fatalf("release inactive Teacher role rejection savepoint: %v",err)
 	}
 	// The teacher must also retain the active system Teacher role.
 	if _,err=tx.Exec(ctx,`UPDATE principal_roles SET revoked_at=NOW() WHERE principal_id=$1 AND role_id=$2 AND revoked_at IS NULL`,peerID,teacherRoleID);err!=nil{
