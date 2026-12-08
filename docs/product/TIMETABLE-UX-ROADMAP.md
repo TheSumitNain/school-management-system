@@ -319,3 +319,11 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Playwright coverage verifies unchanged period and class submissions issue no update request, while a subsequent real edit still submits normally.
 - Follows UX Standards: save only actual changes; no-op outcomes use information feedback rather than success.
 - Validation pending: frontend typecheck/design-token check, production build and focused timetable Playwright spec.
+
+
+### Timetable no-op edit protection — validation passed (2026-12-08)
+
+- Frontend `npm run typecheck` passed, including the centralized design-token check.
+- Frontend production `npm run build` passed.
+- Focused `npx playwright test e2e/timetable-conflict-preview.spec.ts --workers=1` passed (1/1), including unchanged period and class submissions issuing no update request.
+- No backend behavior changed in this slice; backend tests were not rerun.
