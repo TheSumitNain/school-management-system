@@ -508,3 +508,13 @@ The proposal defines:
 - Existing assignment-end flow still locks assignment before linked entries, while substitution creation locks entry before shared slot resources. The six forced-concurrency scenarios remain required; source inspection alone does not prove deadlock freedom.
 - Updated [TIMETABLE-VERSIONING-SCHEMA-DESIGN.md](TIMETABLE-VERSIONING-SCHEMA-DESIGN.md) with exact trigger ordering, predicates, interval-lock implications and timezone consumers.
 - **No runtime, schema or migration changes.** This batch is documentation/source-audit only.
+
+
+### Timetable versioning — leave/substitution concurrency dependency audit (2026-12-08)
+
+- Extended the source review beyond V61/V63 to V71/V72. V71 serializes approved leave against dated substitution; V72 changes leave approval to acquire all affected weekday/period advisory slot locks in deterministic order across the requested leave range.
+- Verified existing PostgreSQL tests: V61 concurrent substitution slot assignment (exactly one cover wins), V61 trigger row-before-advisory-lock ordering, and V72 leave approval versus substitution assignment (exactly one commits).
+- Corrected the schema design's exact V61 filename to `000061_serialize_staff_substitution_slot_writes.up.sql`.
+- New versioned timing sets make V61/V63/V72 period-ID slot locks insufficient: the same teacher may have distinct period IDs whose clock intervals overlap. Timetable writes, dated substitution, leave approval and publication must share a date-resolved interval-aware conflict key/predicate.
+- Current branch does not yet have a forced assignment-end/replacement versus substitution-creation concurrency test. That is the critical missing deadlock test because assignment-end locks assignment then entries, while substitution creation locks entry then shared slot and eligibility rows.
+- **No application, API, schema or migration change.** Updated the detailed schema design and retained all concurrency scenarios as pre-DDL exit gates.
