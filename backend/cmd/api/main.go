@@ -380,6 +380,7 @@ func setupRouterWithHandlers(
 		router.GET("/school/timetable/periods", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListPeriods)
 		router.POST("/school/timetable/periods", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SavePeriod)
 		router.PATCH("/school/timetable/periods/:periodID", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SavePeriod)
+		router.POST("/school/timetable/periods/:periodID/reorder", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.ReorderPeriod)
 		router.GET("/school/timetable/entries", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListEntries)
 		router.POST("/school/timetable/entries", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SaveEntry)
 		router.PATCH("/school/timetable/entries/:entryID", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SaveEntry)
