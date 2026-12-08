@@ -269,3 +269,15 @@ Do not ship a trigger-only timezone patch. The SQL trigger, authenticated handle
 - This is an operator-assisted reconciliation surface, not an automated bulk migration. No timezone may be inferred from a school name, code, browser locale, server location, or presumed Indian market.
 - Before trigger enforcement, operators must review every school, obtain the authoritative school timezone from the school, save it through the audited endpoint, and verify that every active school is dual-runtime validated. Inactive schools should also be reviewed before enabling global fail-closed constraints unless a documented lifecycle exception is designed.
 - Reconciliation evidence and rollout approval are operational prerequisites; the code does not currently record an independently verified evidence artifact. A valid identifier alone proves runtime support, not that the selected timezone is factually correct for that school.
+
+
+## Platform audit history — timezone metadata visibility
+
+The Platform Audit History API exposes a deliberately narrow `timezone_change` projection only for `platform.school.timezone.updated` events:
+- `previous_timezone` (nullable for first-time reconciliation)
+- `new_timezone`
+- `reason`
+
+The raw JSONB metadata object is never serialized to the Platform Admin client. Other event types continue to return no metadata projection. The audit page displays the old → new timezone and recorded reason alongside actor, action, school and timestamp. Integration coverage includes an extra unapproved `secret` metadata key to guard against exposing arbitrary JSON fields.
+
+This makes the saved reason reviewable, but it does not independently prove that the school supplied the evidence. The reason remains an operator-entered audit record; any future attachment or verification workflow must have its own access controls and retention policy.
