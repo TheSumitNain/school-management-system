@@ -335,9 +335,14 @@ func(r *StaffLeaveRepository) Cancel(ctx context.Context,actor,school,id int64,r
  reason:="";if len(reasons)==1{reason=strings.TrimSpace(reasons[0])}
  if len([]rune(reason))>1000{return ErrInvalidStaffLeave}
 
- // Serialize against every other mutation of this employee's leave timeline.
+ // Capture the transition state before waiting on the staff timeline lock.
+ // If a concurrent decision changes a pending request to approved while this
+ // cancellation waits, do not reinterpret the original pending-cancel intent
+ // as a new approved-leave cancellation (which requires a reason).
+ // All mutations take the per-staff advisory lock before locking a request row.
  var applicant int64
- e=tx.QueryRow(ctx,`SELECT staff_principal_id FROM staff_leave_requests WHERE id=$1 AND school_id=$2`,id,school).Scan(&applicant)
+ var observedStatus string
+ e=tx.QueryRow(ctx,`SELECT staff_principal_id,status FROM staff_leave_requests WHERE id=$1 AND school_id=$2`,id,school).Scan(&applicant,&observedStatus)
  if errors.Is(e,pgx.ErrNoRows){return ErrStaffLeaveNotFound};if e!=nil{return e}
  if e=lockStaffLeaveTimeline(ctx,tx,school,applicant);e!=nil{return e}
 
@@ -347,6 +352,7 @@ func(r *StaffLeaveRepository) Cancel(ctx context.Context,actor,school,id int64,r
  e=tx.QueryRow(ctx,`SELECT status,start_date,end_date,cancelled_start_date
    FROM staff_leave_requests WHERE id=$1 AND school_id=$2 FOR UPDATE`,id,school).Scan(&status,&startDate,&endDate,&alreadyCancelled)
  if errors.Is(e,pgx.ErrNoRows){return ErrStaffLeaveNotFound};if e!=nil{return e}
+ if status!=observedStatus{return ErrStaffLeaveNotFound}
 
  if status=="pending" {
   tag,e:=tx.Exec(ctx,`UPDATE staff_leave_requests SET status='cancelled',updated_at=NOW()
