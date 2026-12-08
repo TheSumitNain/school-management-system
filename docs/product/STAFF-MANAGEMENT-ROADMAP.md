@@ -430,7 +430,7 @@ Open from Overview → Add Staff or Staff Directory → Add Staff. Use the share
 |---|---|---|
 | Designation | Required | Select from school designation master; controlled setup if catalogue is absent |
 | Department | Optional initially | Select from school department master; avoid duplicate free text |
-| Joining Date | Optional | Shared IST-aware DatePicker; store date-only value |
+| Joining Date | Optional | Shared school-timezone-aware DatePicker; store date-only value |
 | Employment Type | Optional initially | Permanent, Contract, Part-time, Temporary, Internship, Visiting Faculty; keep machine values separate from labels |
 | Employment Status | Required | Active / Inactive; default Active for new employee |
 | Reporting Manager | Optional | Active staff in same school; prevent self-reference/cycles |
@@ -854,7 +854,7 @@ Non-negotiable acceptance:
 - Visible labels and Required/Optional indicators; helper text for non-obvious formats.
 - Validate all applicable fields on submit; show each error directly below its field and associate it with the input. Map structured server errors to fields.
 - Preserve non-secret values after recoverable failures; do not overwrite unsaved drafts during background refetch.
-- Use shared DatePicker for editable dates and shared Select for app-owned select menus. Use IST-aware date-only values in Asia/Kolkata.
+- Use shared DatePicker for editable dates and shared Select for app-owned select menus. Use school-local date-only values from the authenticated school timezone; do not fall back to IST when the school timezone is unresolved.
 - Use shared modal/dialog patterns for focused forms and destructive/security-sensitive confirmations; no page-specific modal implementations.
 - Global success toast plus actionable inline validation/error feedback. Prevent duplicate submissions.
 - Explicit impact preview and confirmation before deactivation, assignment removal, employment termination or other consequential operations.
