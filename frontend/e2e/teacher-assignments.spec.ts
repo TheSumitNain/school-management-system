@@ -404,6 +404,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await chooseDate(subjectDialog, "Assignment Effective To", endTodayIST);
   await subjectDialog.getByLabel("Resolve timetable entry 701").click();
   await expect(page.getByRole("option",{name:"Remove this weekly timetable entry"})).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await subjectDialog.getByLabel("Resolve timetable entry 702").click();
   await expect(page.getByRole("option",{name:"Remove this weekly timetable entry"})).toBeVisible();
   await page.keyboard.press("Escape");
