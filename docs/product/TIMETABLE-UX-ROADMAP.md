@@ -361,5 +361,5 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Existing permission gates continue to hide all mutation actions; the read-only page does not request class-section or teacher-assignment reference data.
 - Added focused Playwright coverage for the read-only permission boundary and for a transient timetable-entry load failure followed by a successful retry. The retry test verifies the failed load does not render partial/stale timetable data and that recovery makes only the expected second entries request.
 - The existing alert and Try again interaction remain the recovery path; no new endpoint or background retry was introduced.
-- **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright spec.
+- **Validation passed (2026-12-08):** frontend `npm run typecheck` (including centralized design-token check) and production `npm run build` passed. Focused `e2e/timetable-conflict-preview.spec.ts --workers=1` passed (3/3), covering the existing conflict/year-switch flows plus read-only permissions and transient load failure/retry. No backend/API contract changed; backend tests were not rerun.
 
