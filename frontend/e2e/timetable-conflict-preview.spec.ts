@@ -135,7 +135,9 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(page.getByText("This section already has a class in that period and day.")).toBeVisible();
   expect(createRequests).toBe(0);
 
-  await page.getByRole("button", { name: "Class / section" }).click();
+  await page.getByRole("dialog", { name: "Add class to timetable" }).getByRole("button", { name: "Cancel" }).click();
+  const sectionFilter = page.locator(".timetable-filters").getByRole("button", { name: "Class / section" });
+  await sectionFilter.click();
   await page.getByRole("option", { name: "Class 6 · Section A" }).click();
   await page.getByRole("button", { name: "Add class to Monday, Period 2" }).click();
   const slotForm = page.locator("form.timetable-form");
