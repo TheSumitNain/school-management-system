@@ -30,7 +30,7 @@
 
 ## Phase 0 — Immediate usability improvements
 
-**Progress:** Day filtering, empty-slot editor launch, local assignment search, responsive weekday navigation (including tablet portrait), selected-section empty state, accessible table headers/caption, and loading/error/empty-state announcements are implemented. Phone/tablet keyboard and overflow checks, accessible table semantics, and the removal-confirmation flow are covered by the focused Playwright spec. Frontend typecheck/design-token check, production build and focused Playwright test have passed for the latest batches. Phase 0 remains in progress for the remaining responsive/accessibility review and any uncovered state gaps.
+**Progress:** Day filtering, empty-slot editor launch, local assignment search, responsive weekday navigation (including tablet portrait), selected-section empty state, accessible table headers/caption, and loading/error/empty-state announcements are implemented. Phone/tablet keyboard and overflow checks, accessible table semantics, and the removal-confirmation flow are covered by the focused Playwright spec. Frontend typecheck/design-token check, production build and focused Playwright test have passed for the latest batches. Phase 0 remains in progress for the remaining responsive/accessibility review and any uncovered state gaps. The timetable workspace now also respects the operating-system reduced-motion preference for its loading spinner and interactive transitions; focused coverage is included in the timetable Playwright spec.
 
 Do this before adding complex version-management controls:
 - Keep the weekly grid as the default desktop view.
