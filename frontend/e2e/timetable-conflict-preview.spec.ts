@@ -179,7 +179,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await slotForm.getByRole("button", { name: "Cancel" }).click();
 
   const timetable = page.getByRole("table");
-  await expect(timetable).toHaveAccessibleName("2026–2027 weekly timetable");
+  await expect(timetable).toHaveAccessibleName("2026–2027 weekly timetable for Class 6 · Section A");
   await expect(timetable.locator("thead th").first()).toHaveAttribute("scope", "col");
   await expect(timetable.locator("tbody th").first()).toHaveAttribute("scope", "row");
 
