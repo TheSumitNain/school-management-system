@@ -353,4 +353,4 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Refresh and post-mutation timetable reloads use the same request coordination, preventing an older reload from winning a race against a newer selection.
 - The implementation passes the existing AbortSignal through the existing API helpers; it adds no endpoints, queries or extra data requests.
 - Focused Playwright coverage now switches between two academic years with a deliberately delayed response and checks that old timetable entries disappear during loading and the selected year's data returns after the switch.
-- **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright spec.
+- **Validation passed (2026-12-08):** frontend typecheck (including design-token check), production build and focused `e2e/timetable-conflict-preview.spec.ts --workers=1` passed (1/1). The test covered switching academic years with a delayed previous-year response.
