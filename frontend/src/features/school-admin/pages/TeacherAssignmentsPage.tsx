@@ -589,7 +589,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     if (endTarget.kind === "subject" && endPreview?.dependencies.length) {
       if (!canManageTimetable) { setEndError("You need timetable management permission to resolve linked weekly entries."); return; }
       if (endPreview.dependencies.some(entry=>entry.blocking_substitution_count>0)) {
-        setEndError("Cancel active dated substitutions for every linked timetable entry, then close and reopen this preview before ending the assignment.");
+        setEndError("Cancel current or future dated substitutions for every linked timetable entry, then close and reopen this preview before ending the assignment.");
         return;
       }
       if (endDate !== todayIST) { setEndError("Because weekly timetable entries have no occurrence dates, a linked assignment can only end effective today. Choose today's date to resolve these entries."); return; }
