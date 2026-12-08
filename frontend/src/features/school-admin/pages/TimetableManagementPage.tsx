@@ -211,7 +211,8 @@ export function TimetableManagementPage({ permissions }: Props) {
     void loadReferenceData();
     return () => {
       controller.abort();
-      if (referenceRequestRef.current === controller) referenceRequestRef.current = null;
+      referenceRequestRef.current?.abort();
+      referenceRequestRef.current = null;
     };
   }, [yearID, canReadSections, canReadAssignments, canManage]);
 
