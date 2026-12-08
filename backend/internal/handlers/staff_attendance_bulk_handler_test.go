@@ -44,6 +44,8 @@ func TestStaffAttendanceBulkHandlerMapsAuthenticatedContextAndPayload(t *testing
 	router.POST("/staff/attendance/bulk", func(c *gin.Context) {
 		c.Set(middleware.ContextPrincipalIDKey, int64(101))
 		c.Set(middleware.ContextSchoolIDKey, int64(10))
+		c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+		c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 		NewStaffAttendanceHandler(service).MarkBulk(c)
 	})
 
@@ -78,6 +80,8 @@ func TestStaffAttendanceBulkHandlerRejectsInvalidDateBeforeServiceCall(t *testin
 	router.POST("/staff/attendance/bulk", func(c *gin.Context) {
 		c.Set(middleware.ContextPrincipalIDKey, int64(101))
 		c.Set(middleware.ContextSchoolIDKey, int64(10))
+		c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+		c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 		NewStaffAttendanceHandler(service).MarkBulk(c)
 	})
 
