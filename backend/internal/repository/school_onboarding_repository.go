@@ -145,9 +145,10 @@ var (
 	ErrPlatformSchoolTimezoneUpdateDenied = errors.New("platform school timezone update is not authorized")
 	ErrPlatformSchoolNotFound = errors.New("platform school not found")
 	ErrPlatformSchoolTimezoneConfirmationRequired = errors.New("changing an existing school timezone requires explicit confirmation")
+	ErrPlatformSchoolTimezoneStateChanged = errors.New("school timezone changed after the update was reviewed")
 )
 
-func (r *SchoolOnboardingRepository) UpdateSchoolTimezone(ctx context.Context, actorPrincipalID, schoolID int64, timezone, reason string, confirmed bool) (*SchoolTimezoneUpdateResult, error) {
+func (r *SchoolOnboardingRepository) UpdateSchoolTimezone(ctx context.Context, actorPrincipalID, schoolID int64, timezone, reason string, expectedPreviousTimezone *string, confirmed bool) (*SchoolTimezoneUpdateResult, error) {
 	if r == nil || r.db == nil || actorPrincipalID <= 0 || schoolID <= 0 || timezone == "" {
 		return nil, ErrPlatformSchoolTimezoneUpdateDenied
 	}
@@ -177,6 +178,10 @@ func (r *SchoolOnboardingRepository) UpdateSchoolTimezone(ctx context.Context, a
 	if errors.Is(err, pgx.ErrNoRows) { return nil, ErrPlatformSchoolNotFound }
 	if err != nil { return nil, fmt.Errorf("lock school timezone metadata: %w", err) }
 
+	if !sameSchoolTimezone(previous, expectedPreviousTimezone) {
+		return nil, ErrPlatformSchoolTimezoneStateChanged
+	}
+
 	result := &SchoolTimezoneUpdateResult{SchoolID:schoolID, PreviousTimezone:previous, Timezone:timezone}
 	if previous != nil && *previous == timezone {
 		if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit unchanged school timezone: %w", err) }
@@ -196,6 +201,11 @@ func (r *SchoolOnboardingRepository) UpdateSchoolTimezone(ctx context.Context, a
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit school timezone update: %w", err) }
 	result.Changed = true
 	return result, nil
+}
+
+func sameSchoolTimezone(left, right *string) bool {
+	if left == nil || right == nil { return left == nil && right == nil }
+	return *left == *right
 }
 
 func mapSchoolOnboardingError(err error) error {
