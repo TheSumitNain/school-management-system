@@ -82,6 +82,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
       await route.fulfill({ json: { sections: [
         { id: 10, school_id: 10, academic_year_id: 7, class_id: 6, class_name: "Class 6", name: "B", is_active: true },
         { id: 20, school_id: 10, academic_year_id: 7, class_id: 6, class_name: "Class 6", name: "A", is_active: true },
+        { id: 30, school_id: 10, academic_year_id: 7, class_id: 7, class_name: "Class 7", name: "C", is_active: true },
       ] } });
       return;
     }
@@ -235,4 +236,21 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(page.locator(".timetable-grid tbody tr").first()).toContainText("Period 2");
   await expect(page.getByRole("button", { name: "Move Period 2 up" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Move Period 1 down" })).toBeDisabled();
+
+  const queryCountBeforeMobileNavigation = entryQueries.length;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileDayNav = page.getByRole("navigation", { name: "Choose timetable day" });
+  await expect(mobileDayNav).toBeVisible();
+  await mobileDayNav.getByRole("button", { name: "Tue" }).click();
+  await expect(page.locator(".timetable-grid")).toHaveClass(/single-day/);
+  await expect(page.locator(".timetable-grid thead")).toContainText("Tuesday");
+  await expect(page.locator(".timetable-grid thead")).not.toContainText("Monday");
+  expect(entryQueries).toHaveLength(queryCountBeforeMobileNavigation);
+
+  await page.locator(".timetable-filters").getByRole("button", { name: "Class / section" }).click();
+  await page.getByRole("option", { name: "Class 7 · Section C" }).click();
+  await expect(page.locator(".timetable-section-empty")).toContainText("No classes scheduled for Class 7 · Section C");
+  await expect(page.locator(".timetable-section-empty").getByRole("button", { name: "Add first class" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add class to Tuesday, Period 1" })).toBeVisible();
+  expect(entryQueries).toHaveLength(queryCountBeforeMobileNavigation);
 });
