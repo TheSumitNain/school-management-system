@@ -218,6 +218,9 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	_,updateErr:=NewAcademicRepository(update).SaveTimetableEntry(ctx,actorPrincipalID,schoolID,timetableEntryID,yearID,sectionID,subjectID,originalID,originalAssignmentID,periodID,1,&changedActiveRoom)
 	if rollbackErr:=update.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback schedule guard savepoint: %v",rollbackErr)}
 	if !errors.Is(updateErr,ErrTimetableSubstitutionConflict){t.Fatalf("repository timetable update with current/future active substitution error=%v; want ErrTimetableSubstitutionConflict",updateErr)}
+	activePeriodEdit,activePeriodErr:=NewAcademicRepository(tx).SaveTimetablePeriod(ctx,actorPrincipalID,schoolID,periodID,yearID,1,"Period 1","09:05","09:45",false)
+	if activePeriodErr==nil { t.Fatalf("period timing update with current/future active substitution unexpectedly succeeded: %+v",activePeriodEdit) }
+	if !errors.Is(activePeriodErr,ErrTimetableSubstitutionConflict) { t.Fatalf("period timing update with current/future active substitution error=%v; want ErrTimetableSubstitutionConflict",activePeriodErr) }
 
 	var secondSectionID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'B') RETURNING id`,schoolID,yearID,classID).Scan(&secondSectionID);err!=nil{t.Fatalf("create second section: %v",err)}
@@ -279,11 +282,13 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if cancelledReasonErr==nil{t.Fatal("cancelled substitution history was mutable")}
 	cancelledHistoryRoom:="Changed room"
 	if _,err=NewAcademicRepository(tx).SaveTimetableEntry(ctx,actorPrincipalID,schoolID,timetableEntryID,yearID,sectionID,subjectID,originalID,originalAssignmentID,thirdPeriodID,1,&cancelledHistoryRoom);err!=nil{t.Fatalf("recurring timetable entry should be editable after substitution cancellation: %v",err)}
-	var snapshotRoom,snapshotClass,snapshotSection,snapshotSubject,snapshotPeriod,snapshotOriginal,snapshotSubstitute string
-	if err=tx.QueryRow(ctx,`SELECT room_snapshot,class_name_snapshot,section_name_snapshot,subject_name_snapshot,period_name_snapshot,original_teacher_name_snapshot,substitute_teacher_name_snapshot
-		FROM staff_substitutions WHERE id=$1`,substitutionID).Scan(&snapshotRoom,&snapshotClass,&snapshotSection,&snapshotSubject,&snapshotPeriod,&snapshotOriginal,&snapshotSubstitute);err!=nil{t.Fatalf("read immutable substitution snapshots: %v",err)}
-	if snapshotRoom!="Original room"||snapshotClass==""||snapshotSection!="A"||snapshotSubject==""||snapshotPeriod!="Period 1"||snapshotOriginal!="Original Teacher"||snapshotSubstitute!="Substitute Teacher"{
-		t.Fatalf("substitution snapshots did not preserve the original timetable context: room=%q class=%q section=%q subject=%q period=%q original=%q substitute=%q",snapshotRoom,snapshotClass,snapshotSection,snapshotSubject,snapshotPeriod,snapshotOriginal,snapshotSubstitute)
+	if _,periodEditErr:=NewAcademicRepository(tx).SaveTimetablePeriod(ctx,actorPrincipalID,schoolID,periodID,yearID,1,"Period 1 Updated","09:05","09:45",false);periodEditErr!=nil { t.Fatalf("period timing update should be allowed after dated substitutions are cancelled: %v",periodEditErr) }
+	if _,breakErr:=NewAcademicRepository(tx).SaveTimetablePeriod(ctx,actorPrincipalID,schoolID,periodID,yearID,1,"Period 1 Updated","09:05","09:45",true);!errors.Is(breakErr,ErrTimetablePeriodInUse) { t.Fatalf("period with recurring entries converted to break error=%v; want ErrTimetablePeriodInUse",breakErr) }
+	var snapshotRoom,snapshotClass,snapshotSection,snapshotSubject,snapshotPeriod,snapshotOriginal,snapshotSubstitute,snapshotStartsAt,snapshotEndsAt string
+	if err=tx.QueryRow(ctx,`SELECT room_snapshot,class_name_snapshot,section_name_snapshot,subject_name_snapshot,period_name_snapshot,original_teacher_name_snapshot,substitute_teacher_name_snapshot,to_char(period_starts_at_snapshot,'HH24:MI'),to_char(period_ends_at_snapshot,'HH24:MI')
+		FROM staff_substitutions WHERE id=$1`,substitutionID).Scan(&snapshotRoom,&snapshotClass,&snapshotSection,&snapshotSubject,&snapshotPeriod,&snapshotOriginal,&snapshotSubstitute,&snapshotStartsAt,&snapshotEndsAt);err!=nil{t.Fatalf("read immutable substitution snapshots: %v",err)}
+	if snapshotRoom!="Original room"||snapshotClass==""||snapshotSection!="A"||snapshotSubject==""||snapshotPeriod!="Period 1"||snapshotOriginal!="Original Teacher"||snapshotSubstitute!="Substitute Teacher"||snapshotStartsAt!="09:00"||snapshotEndsAt!="09:40"{
+		t.Fatalf("period edit changed historical substitution snapshots: room=%q class=%q section=%q subject=%q period=%q times=%s-%s original=%q substitute=%q",snapshotRoom,snapshotClass,snapshotSection,snapshotSubject,snapshotPeriod,snapshotStartsAt,snapshotEndsAt,snapshotOriginal,snapshotSubstitute)
 	}
 	var retained int
 	if err=tx.QueryRow(ctx,`SELECT count(*) FROM staff_substitutions WHERE id=$1 AND status='cancelled'`,substitutionID).Scan(&retained);err!=nil||retained!=1{t.Fatalf("cancelled substitution history was not retained: count=%d err=%v",retained,err)}
@@ -310,6 +315,10 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	}
 	pastHistoryRoom:="Updated after completed cover"
 	if _,err=NewAcademicRepository(tx).SaveTimetableEntry(ctx,actorPrincipalID,schoolID,pastEntryID,yearID,secondSectionID,subjectID,secondOriginalID,secondOriginalAssignmentID,thirdPeriodID,1,&pastHistoryRoom);err!=nil{t.Fatalf("completed cover history should not block repository timetable updates: %v",err)}
+	if _,periodEditErr:=NewAcademicRepository(tx).SaveTimetablePeriod(ctx,actorPrincipalID,schoolID,thirdPeriodID,yearID,3,"Period 3 Updated","11:05","11:45",false);periodEditErr!=nil { t.Fatalf("period timing update should be allowed when only past completed substitution history exists: %v",periodEditErr) }
+	var pastSnapshotPeriod,pastSnapshotStartsAt,pastSnapshotEndsAt string
+	if err=tx.QueryRow(ctx,`SELECT period_name_snapshot,to_char(period_starts_at_snapshot,'HH24:MI'),to_char(period_ends_at_snapshot,'HH24:MI') FROM staff_substitutions WHERE id=$1`,pastSubstitutionID).Scan(&pastSnapshotPeriod,&pastSnapshotStartsAt,&pastSnapshotEndsAt);err!=nil { t.Fatalf("read completed substitution period snapshots after period edit: %v",err) }
+	if pastSnapshotPeriod!="Period 3"||pastSnapshotStartsAt!="11:00"||pastSnapshotEndsAt!="11:40" { t.Fatalf("past substitution period snapshots changed after recurring period edit: name=%q times=%s-%s",pastSnapshotPeriod,pastSnapshotStartsAt,pastSnapshotEndsAt) }
 	pastDelete,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin past timetable history delete savepoint: %v",err)}
 	_,pastDeleteErr:=pastDelete.Exec(ctx,`DELETE FROM timetable_entries WHERE id=$1`,pastEntryID)
 	if rollbackErr:=pastDelete.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback past timetable history delete savepoint: %v",rollbackErr)}
