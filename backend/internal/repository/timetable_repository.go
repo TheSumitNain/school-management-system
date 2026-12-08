@@ -148,6 +148,18 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
 	name = strings.TrimSpace(name)
 	if yearID <= 0 || number <= 0 || name == "" || len([]rune(name)) > 80 { return nil, ErrInvalidTimetableInput }
+	if id != 0 {
+		var oldStartsAt, oldEndsAt string
+		var oldIsBreak bool
+		err = tx.QueryRow(ctx, `SELECT to_char(starts_at,'HH24:MI'),to_char(ends_at,'HH24:MI'),is_break FROM timetable_periods WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 FOR UPDATE`, id, schoolID, yearID).Scan(&oldStartsAt, &oldEndsAt, &oldIsBreak)
+		if err != nil { return nil, timetableWriteError(err) }
+		if oldStartsAt != startsAt || oldEndsAt != endsAt || oldIsBreak != isBreak {
+			var hasActiveSubstitution bool
+			err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM staff_substitutions ss JOIN timetable_entries te ON te.id=ss.timetable_entry_id AND te.school_id=ss.school_id WHERE ss.school_id=$1 AND te.academic_year_id=$2 AND te.period_id=$3 AND ss.status='active' AND ss.cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)`, schoolID, yearID, id).Scan(&hasActiveSubstitution)
+			if err != nil { return nil, fmt.Errorf("check active substitutions before period timing change: %w", err) }
+			if hasActiveSubstitution { return nil, ErrTimetableSubstitutionConflict }
+		}
+	}
 	var v TimetablePeriod
 	if id == 0 {
 		err = tx.QueryRow(ctx, `INSERT INTO timetable_periods
