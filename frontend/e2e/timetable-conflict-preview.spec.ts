@@ -8,6 +8,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   const entryQueries: string[] = [];
   let createRequests = 0;
   const deleteRequests: string[] = [];
+  let timetableEntryRemoved = false;
   const updateRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
   const periodUpdateRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
   const periodReorderRequests: Array<{ url: string; body: Record<string, unknown> }> = [];
@@ -61,7 +62,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
     }
     if (path === "/school/timetable/entries" && method === "GET") {
       entryQueries.push(url.search);
-      await route.fulfill({ json: { entries: [
+      const entries = [
         {
           id: 900, school_id: 10, academic_year_id: 7, section_id: 20,
           section_name: "A", class_name: "Class 6", subject_id: 11, subject_name: "Mathematics",
@@ -76,7 +77,8 @@ test("timetable conflict preview checks the teacher across all sections despite 
           period_id: 2, period_number: 2, period_name: "Period 2", starts_at: "09:40", ends_at: "10:20",
           day_of_week: 1, room: "Room 2", has_substitution_history: true,
         },
-      ] } });
+      ];
+      await route.fulfill({ json: { entries: timetableEntryRemoved ? entries.filter(entry => entry.id !== 900) : entries } });
       return;
     }
     if (path === "/school/sections" && method === "GET") {
@@ -109,7 +111,8 @@ test("timetable conflict preview checks the teacher across all sections despite 
     }
     if (path === "/school/timetable/entries/900" && method === "DELETE") {
       deleteRequests.push(request.url());
-      await route.fulfill({ status: 204, body: "" });
+      timetableEntryRemoved = true;
+      await route.fulfill({ status: 200, json: {} });
       return;
     }
     if (path === "/school/timetable/periods/1" && method === "PATCH") {
@@ -292,4 +295,5 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await removeDialog.getByRole("button", { name: "Remove class" }).click();
   await expect.poll(() => deleteRequests.length).toBe(1);
   await expect(removeDialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Edit Mathematics for Monday" })).toHaveCount(0);
 });
