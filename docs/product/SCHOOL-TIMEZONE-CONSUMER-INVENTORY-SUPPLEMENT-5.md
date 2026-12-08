@@ -397,3 +397,27 @@ The previously documented service-wiring gap has now been fixed on this branch:
 - Added `academic_class_incharge_assignment_test.go` to verify the handler-facing compile-time contract, delegation of all identifiers and both dates, and nil-service denial.
 - The existing legacy `CreateClassInchargeAssignment` service/repository method remains for compatibility; its trigger-default dependency is still a separate V89 migration task and has not been silently reinterpreted.
 - This is a focused code/test fix only. It does not implement school timezone resolution, change the V89 trigger, or alter any stored DATE semantics.
+
+### Follow-up batch audit — assignment repository's remaining active IST consumers
+
+Re-read the live `academic_assignment_repository.go` implementation after the Class In-charge service bridge fix. The following are distinct live paths and must be migrated together once trusted school timezone context exists:
+
+| Repository path | Current tenant-date dependency | Required migration shape |
+|---|---|---|
+| `RevokeTeacherSubjectAssignment` | SQL predicate compares `effective_to` with `(NOW() AT TIME ZONE 'Asia/Kolkata')::date` | Resolve one trusted school-local DATE before transaction; bind it as a DATE parameter in the scoped UPDATE. Preserve `revoked_at=NOW()`, audit atomicity and V60/V93 trigger behavior. |
+| `EndTeacherSubjectAssignmentWithResolutions` | Loads IST today only when linked timetable entries exist; requires inclusive `effective_to` to equal today for timetable resolution | Pass the same trusted school-local DATE into the transaction; preserve conditional timetable authorization and all row locks/resolution checks. |
+| Replacement teacher eligibility during assignment end | SQL requires replacement `effective_from <=` IST today | Bind the same school-local DATE used by the operation; do not introduce a second date lookup. |
+| `RevokeClassInchargeAssignment` | SQL predicate compares `effective_to` with IST today | Bind trusted school-local DATE; preserve scoped update and same-transaction audit. |
+| `PreviewTeacherSubjectAssignmentDependencies` | Correlated substitution count compares `cover_date` with IST today | Resolve one school-local DATE and bind it in the single query; do not add per-row lookups. |
+| `ResolveTimetable` | Opens transaction and queries IST today, then uses that date for assignment eligibility | Supply one tenant-local DATE from authorized context; keep it consistent across all assignment resolution predicates. |
+
+Important distinctions confirmed in the current code:
+
+- `CreateTeacherSubjectAssignmentWithDates` and `CreateClassInchargeAssignmentWithDates` already accept explicit DATE values and pass them to INSERT. Their legacy siblings omit the start date and rely on V87/V89 trigger defaults.
+- The public teacher-assignment handler uses the date-aware service method. The public Class In-charge handler now reaches its date-aware service bridge (added in this batch).
+- The date-aware INSERT methods should remain the canonical application write path. Legacy methods must not silently acquire a guessed timezone; audit their callers and either migrate them to explicit dates or retire them before removing trigger defaults.
+- `EndTeacherSubjectAssignment` / `EndClassInchargeAssignment` persist caller-supplied inclusive DATE values; their date arithmetic is not itself a timezone conversion.
+- `ReplaceClassInchargeAssignment` closes the prior row using `effectiveFrom - 1 day`, a pure DATE operation.
+- `CreateTeacherSubjectAssignmentWithDates` currently accepts a zero `effectiveFrom` when `effectiveTo` is nil, allowing SQL NULL to reach the V87 default. The public handler requires an explicit date, but internal callers and tests still need a caller audit before this permissive edge can be tightened.
+
+No further production code or migration was changed in this audit batch. It would be unsafe to replace these SQL expressions with browser-local dates or a hard-coded IST value: the authenticated school timezone is not yet available in the service/repository call context. Implementing a shared tenant-date resolver and passing one immutable school-local DATE through each operation is the prerequisite.
