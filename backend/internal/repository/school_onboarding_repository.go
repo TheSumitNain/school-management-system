@@ -15,10 +15,13 @@ import (
 var (
 	ErrSchoolCodeTaken = errors.New("school code already exists")
 	ErrPlatformSchoolListDenied = errors.New("platform school listing is not authorized")
+	ErrInvalidSchoolTimezone = errors.New("school timezone is not recognized by PostgreSQL")
 )
 
 type PlatformSchoolRecord struct {
 	ID int64 `json:"id"`
+	Timezone *string `json:"timezone"`
+	TimezoneConfigured bool `json:"timezone_configured"`
 	Name string `json:"name"`
 	Code string `json:"code"`
 	Status string `json:"status"`
@@ -26,6 +29,7 @@ type PlatformSchoolRecord struct {
 }
 
 type SchoolOnboardingResult struct {
+	Timezone string
 	SchoolID         int64
 	SchoolName       string
 	SchoolCode       string
@@ -42,15 +46,24 @@ func NewSchoolOnboardingRepository(db *pgxpool.Pool) *SchoolOnboardingRepository
 	return &SchoolOnboardingRepository{db: db}
 }
 
+// ValidateSchoolTimezone requires the exact identifier to exist in PostgreSQL.
+func (r *SchoolOnboardingRepository) ValidateSchoolTimezone(ctx context.Context, timezone string) error {
+	if r == nil || r.db == nil { return ErrInvalidUser }
+	var exists bool
+	if err := r.db.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name=$1)", timezone).Scan(&exists); err != nil { return fmt.Errorf("validate school timezone in PostgreSQL: %w", err) }
+	if !exists { return ErrInvalidSchoolTimezone }
+	return nil
+}
+
 // CreateSchoolWithAdmin commits the school, V13 role provisioning, first
 // School Admin identity, role assignment and audit event as one transaction.
 func (r *SchoolOnboardingRepository) CreateSchoolWithAdmin(
 	ctx context.Context,
 	actorPrincipalID int64,
-	name, code, adminUsername, passwordHash string,
+	name, code, timezone, adminUsername, passwordHash string,
 ) (*SchoolOnboardingResult, error) {
 	if r == nil || r.db == nil || actorPrincipalID <= 0 ||
-		name == "" || code == "" || adminUsername == "" || passwordHash == "" {
+		name == "" || code == "" || timezone == "" || adminUsername == "" || passwordHash == "" {
 		return nil, ErrInvalidUser
 	}
 
@@ -62,10 +75,10 @@ func (r *SchoolOnboardingRepository) CreateSchoolWithAdmin(
 
 	result := &SchoolOnboardingResult{}
 	err = tx.QueryRow(ctx, `
-		INSERT INTO schools (name, code, status)
-		VALUES ($1, $2, 'active')
-		RETURNING id, name, code, status
-	`, name, code).Scan(&result.SchoolID, &result.SchoolName, &result.SchoolCode, &result.SchoolStatus)
+		INSERT INTO schools (name, code, status, timezone)
+		VALUES ($1, $2, 'active', $3)
+		RETURNING id, name, code, status, timezone
+	`, name, code, timezone).Scan(&result.SchoolID, &result.SchoolName, &result.SchoolCode, &result.SchoolStatus, &result.Timezone)
 	if err != nil {
 		return nil, mapSchoolOnboardingError(err)
 	}
@@ -105,8 +118,8 @@ func (r *SchoolOnboardingRepository) CreateSchoolWithAdmin(
 		INSERT INTO audit_events
 			(actor_principal_id, school_id, action, resource_type, resource_id, outcome, metadata)
 		VALUES ($1, $2, 'platform.school.created', 'school', $3, 'success',
-		        jsonb_build_object('school_code', $4::text, 'school_admin_principal_id', $5::bigint))
-	`, actorPrincipalID, result.SchoolID, strconv.FormatInt(result.SchoolID, 10), result.SchoolCode, result.AdminPrincipalID)
+		        jsonb_build_object('school_code', $4::text, 'school_admin_principal_id', $5::bigint, 'timezone', $6::text))
+	`, actorPrincipalID, result.SchoolID, strconv.FormatInt(result.SchoolID, 10), result.SchoolCode, result.AdminPrincipalID, result.Timezone)
 	if err != nil {
 		return nil, fmt.Errorf("write school onboarding audit event: %w", err)
 	}
@@ -165,7 +178,7 @@ func (r *SchoolOnboardingRepository) ListPlatformSchools(ctx context.Context, ac
 		return nil, ErrPlatformSchoolListDenied
 	}
 	rows, err := r.db.Query(ctx, `
-		SELECT id, name, code, status, created_at
+		SELECT id, name, code, status, created_at, timezone
 		FROM schools
 		ORDER BY LOWER(name), id
 	`)
@@ -176,9 +189,10 @@ func (r *SchoolOnboardingRepository) ListPlatformSchools(ctx context.Context, ac
 	schools := make([]PlatformSchoolRecord, 0)
 	for rows.Next() {
 		var school PlatformSchoolRecord
-		if err := rows.Scan(&school.ID, &school.Name, &school.Code, &school.Status, &school.CreatedAt); err != nil {
+		if err := rows.Scan(&school.ID, &school.Name, &school.Code, &school.Status, &school.CreatedAt, &school.Timezone); err != nil {
 			return nil, fmt.Errorf("scan platform school: %w", err)
 		}
+		school.TimezoneConfigured = school.Timezone != nil && *school.Timezone != ""
 		schools = append(schools, school)
 	}
 	if err := rows.Err(); err != nil {
