@@ -16,6 +16,8 @@ var (
 	ErrTimetableAccessDenied = errors.New("timetable operation is not authorized")
 	ErrTimetableNotFound = errors.New("timetable record not found")
 	ErrTimetableConflict = errors.New("timetable slot conflicts with an existing entry")
+	ErrTimetableSubstitutionConflict = errors.New("cancel current or future dated substitutions before changing this recurring class")
+	ErrTimetableHistoryProtected = errors.New("this timetable class has substitution history and cannot be removed")
 	ErrTimetableTeacherConflict = errors.New("teacher is already scheduled in this period")
 	ErrTimetableSectionConflict = errors.New("section already has a class in this period")
 	ErrInvalidTimetableInput = errors.New("invalid timetable input")
@@ -62,6 +64,15 @@ type TimetableEntry struct {
 func timetableWriteError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
+		if pgErr.Code == "23514" {
+			message := strings.ToLower(pgErr.Message)
+			if strings.Contains(message, "cancel current or future dated substitutions") {
+				return ErrTimetableSubstitutionConflict
+			}
+			if strings.Contains(message, "timetable entry has substitution history") {
+				return ErrTimetableHistoryProtected
+			}
+		}
 		switch pgErr.Code {
 		case "23505":
 			switch pgErr.ConstraintName {
