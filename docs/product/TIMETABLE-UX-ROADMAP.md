@@ -500,7 +500,7 @@ The proposal defines:
 
 ### Timetable versioning — exact V61/V63 migration audit (2026-12-08)
 
-- Located and read `000061_serialize_staff_substitution_slot.up.sql` and `000063_allow_timetable_edits_after_completed_substitutions.up.sql` directly from the active branch.
+- Located and read `000061_serialize_staff_substitution_slot_writes.up.sql` and `000063_allow_timetable_edits_after_completed_substitutions.up.sql` directly from the active branch.
 - V61's `trg_lock_v61_staff_substitution_slot` sorts before V60's validation trigger, locks the referenced timetable-entry row, then acquires the shared substitute-teacher/weekday/period advisory key before V60 eligibility validation. V60 later reacquires the same transaction lock.
 - V63 preserves the hard DELETE guard for any substitution history. Recurring-entry UPDATE and weekly-slot reuse are blocked only by active substitutions whose cover date is today or later in IST; past active/cancelled records and their snapshots remain historical.
 - Identified a versioning gap: V61/V63 key and compare by `period_id`. Different timing sets may contain distinct period IDs with overlapping clock intervals, so the versioned conflict guard must use a canonical interval-aware lock and half-open interval overlap checks across timing sets.
