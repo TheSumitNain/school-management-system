@@ -241,3 +241,12 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - PostgreSQL `TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration` is included in the repository package run and passed with the repository suite.
 - Backend repository, handler and service package suites passed.
 - `go vet ./...` completed without errors.
+
+
+### Period-set mutation serialization — implementation added (validation pending, 2026-12-08)
+
+- Follow-up concurrency review found that two simultaneous reorder operations could independently choose the same temporary `MAX(period_number)+1` value. A concurrent manual period create/update could also claim that temporary number.
+- Added a transaction-scoped PostgreSQL advisory lock keyed by tenant and academic year. Both `SaveTimetablePeriod` and `ReorderTimetablePeriod` acquire the same lock before reading or changing the period set.
+- This serializes period creation, manual number edits and adjacent swaps for one academic year without blocking period changes in other schools or academic years.
+- The existing entry-first row-lock order and active-substitution protection remain in place after the advisory lock is acquired.
+- **Validation pending:** rerun the focused PostgreSQL integration test, backend package suite and `go vet ./...`; frontend code is unchanged by this hardening.
