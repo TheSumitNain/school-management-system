@@ -439,9 +439,17 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 4. Supporting the specification's same-pattern and different-weekday-pattern options requires a deliberate model for version-scoped working days and timing sets, plus coordinated updates to timetable reads/writes, conflict validation, staff workload, dated substitutions and historical snapshots.
 5. The already-locked school-default/section-override and date-effective version architecture remains the target. Do not add a temporary weekday-only schema that would need to be replaced by that model.
 
-### Recommended next implementation boundary
+### Phase 1 — versioning/migration proposal (2026-12-08)
 
-- First produce a migration/API compatibility proposal for a version-scoped schedule model that includes working days, timing sets, weekday-to-timing-set mapping and allocations.
-- Include a data-preserving migration plan for existing year-wide periods/entries, substitution history and teacher workload reads; specify how current timetable consumers resolve the legacy schedule during rollout.
-- Add repository integration coverage for working-day enforcement, cross-day timing differences, teacher/section time overlap and substitution history before exposing the setup wizard.
-- Keep the existing timetable behavior unchanged until that proposal is reviewed and explicitly approved. No database migration or endpoint was added in this audit.
+**Proposal documented; implementation approval pending.** See [TIMETABLE-VERSIONING-MIGRATION-PROPOSAL.md](TIMETABLE-VERSIONING-MIGRATION-PROPOSAL.md).
+
+The proposal defines:
+- Version-scoped school defaults and complete section overrides with inclusive academic-year-bounded effective dates.
+- Version-owned timing sets, configurable working weekdays and weekday-to-timing-set mapping; Saturday half-day does not require duplicate weekday period rows.
+- Safe evolution of the existing period/entry identities where possible, preserving recurring-entry IDs, period IDs and restrictive substitution references.
+- Immutable published versions and replacement drafts, with a shared effective-date resolver and explicit unconfigured gaps.
+- Expand/backfill/verify/shadow-read/switch/contract migration stages, including reconciliation of workload output and immutable substitution snapshots.
+- Compatibility requirements for timetable management, substitutions, workload reports, academic-assignment end/replacement and future attendance context.
+- Server-side time-interval conflict checks, tenant/scope-specific publish locking, API boundaries, performance rules and repository/handler/Playwright acceptance coverage.
+
+**No schema, API, resolver or UI implementation was added.** Existing timetable behavior remains unchanged. Four product/architecture decisions remain open before implementation: how to confirm legacy weekdays with no entries, exact replacement/split-range semantics, authoritative school timezone, and modeling of one-off exam/event days.
