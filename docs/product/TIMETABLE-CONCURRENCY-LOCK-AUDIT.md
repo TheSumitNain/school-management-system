@@ -1,0 +1,117 @@
+# Timetable Versioning — Assignment/Substitution Concurrency Audit
+
+**Date:** 2026-12-08  
+**Status:** Read-only source audit; forced-concurrency proof still required  
+**Scope:** Assignment-end resolution, dated substitution creation, V60/V61/V62 trigger ordering, and the versioned timetable lock contract.
+
+## 1. Source paths inspected
+
+- `backend/internal/repository/academic_assignment_repository.go`
+- `backend/migrations/000060_create_staff_substitutions.up.sql`
+- `backend/migrations/000061_serialize_staff_substitution_slot_writes.up.sql`
+- `backend/migrations/000072_serialize_leave_and_substitution_slot_locks.up.sql`
+
+The source review does not modify runtime behavior or schema.
+
+## 2. Assignment-end transaction
+
+`EndTeacherSubjectAssignmentWithResolutions` performs this sequence inside one transaction:
+
+1. Authorize the actor.
+2. Lock the target `teacher_subject_assignments` row with `FOR UPDATE`.
+3. Select all `timetable_entries` linked to that assignment, ordered by entry ID, and lock them `FOR UPDATE`.
+4. Compare the locked live dependency IDs with the complete submitted resolution set.
+5. For each entry, either delete it or lock the selected replacement teacher-assignment row `FOR UPDATE` and update the timetable entry.
+6. Write entry and assignment audit events, update the ending assignment's effective date, and commit.
+
+The replacement assignment is therefore a second assignment-row lock acquired after the old assignment and linked entry locks. Entry triggers run inside this transaction. A failure rolls back timetable changes and audit events together.
+
+## 3. Substitution trigger transaction
+
+For an INSERT into `staff_substitutions`, the relevant same-kind BEFORE triggers execute alphabetically:
+
+1. `trg_lock_v61_staff_substitution_slot` runs before the V60 validator. It locks the referenced recurring timetable-entry row `FOR UPDATE`, reads its weekday/period, then takes the substitute-teacher/weekday/period transaction advisory lock.
+2. `trg_validate_v60_staff_substitution` locks the entry row again, validates school/year/date/weekday and original-teacher identity, locks original staff, then locks substitute staff and its user row, then locks the substitute's matching teacher-subject assignment `FOR UPDATE`.
+3. V60 snapshots the current class/section/subject/staff/period/room data and reacquires the same transaction advisory key.
+4. The later V62 principal validation trigger locks the canonical `auth_principals` row to verify active staff-principal status.
+5. V71/V72 leave checks participate in the same write path. V72 leave approval takes affected teacher/day/period advisory locks in deterministic weekday/period order before checking active coverage.
+
+The trigger chain and assignment workflow are each transactionally atomic.
+
+## 4. Important deadlock qualification
+
+The two workflows have different lock prefixes:
+
+- Assignment end: assignment row → linked timetable-entry rows → optional replacement assignment row → entry-trigger resources.
+- Substitution creation: timetable-entry row → substitute slot advisory key → staff/user/assignment eligibility rows → canonical principal validation.
+
+This ordering difference is a real coordination requirement, but **it does not alone prove a deadlock**.
+
+For the most obvious proposed cycle, assignment-end transaction A holds assignment row X and waits for entry E, while substitution transaction S holds E and waits for X. If E is linked to X, its original teacher is the teacher on X. V60 requires the substitute to differ from the original teacher, and it locks the substitute's matching assignment. Therefore that specific matching-assignment lock cannot be X for the same school/year/section/subject/teacher identity. The simple two-row X↔E cycle is structurally excluded by the existing distinct-teacher rule.
+
+That observation is not a global deadlock proof. Assignment-end may lock a replacement assignment after entry locks; multi-entry transactions and other lifecycle/trigger resources may create additional wait dependencies. The full trigger chain, including V62 and leave checks, must be exercised under forced interleavings before declaring the system deadlock-free.
+
+Do not solve this by taking a new advisory resource lock and then waiting for an entry row. That would invert the established V61 entry-row-first prefix.
+
+## 5. Required forced-concurrency tests
+
+Implement deterministic PostgreSQL integration tests with explicit synchronization barriers and bounded `lock_timeout` / statement timeout. Do not rely on sleeps as the only ordering mechanism.
+
+### A. Assignment end vs substitution creation on a linked entry
+
+- Prepare an assignment with at least one linked timetable entry and a distinct eligible substitute teacher with the required matching subject assignment.
+- Pause assignment-end after it has acquired the assignment row; pause substitution after it has acquired the entry row.
+- Release both transactions in a controlled sequence.
+- Assert bounded completion (no deadlock timeout), one valid terminal outcome, and no partial mutation.
+- Verify assignment effective date, timetable entry, substitution row and all corresponding audit rows as a consistent committed set.
+
+This test must document why the substitute assignment row is distinct from the assignment being ended; it validates the structural exclusion above and checks the remaining trigger resources.
+
+### B. Assignment end with replacement vs substitution on another linked dependency
+
+- Use multiple entries and a replacement assignment that is also used by another concurrent substitution eligibility check where valid.
+- Force the assignment-end transaction to hold its original assignment and first entry before it requests the replacement assignment.
+- Force the substitution transaction to hold its own entry before it requests the shared eligibility assignment.
+- Assert no deadlock, no partial replacement/removal, no duplicate active cover, and consistent audit rows.
+
+### C. Assignment end vs substitution creation on an unrelated entry using the ending teacher as substitute
+
+- Create an unrelated recurring entry with a different original teacher and a valid matching assignment for the teacher whose assignment is being ended.
+- Force substitution to acquire its entry lock before it requests the ending teacher's assignment row.
+- Verify the assignment-end guard either rejects the end due to active future cover or the substitution fails eligibility after the end commits; exactly one serializable outcome must remain.
+- Assert no active cover survives without a valid matching assignment.
+
+### D. Adjacent recurring-entry mutations
+
+Retain separate forced-interleaving tests for substitution creation versus:
+- linked timetable-entry removal;
+- linked timetable-entry teacher/period update;
+- two concurrent assignment-end/replacement operations affecting overlapping dependency sets.
+
+Each test must assert row-level final state and audit atomicity, not merely that one SQL statement returned an error.
+
+## 6. Shared versioned conflict contract
+
+The versioned timetable must replace period-ID-only slot identity with one canonical date-resolved interval model used by:
+
+- recurring timetable-entry create/update/delete;
+- dated substitution create/cancel;
+- approved leave create/update/approval;
+- teacher assignment end/replacement;
+- timetable version publication.
+
+For each school-local date, resolve the applicable published version and timing set, then compare actual half-open intervals `[starts_at, ends_at)`. Two intervals conflict iff each starts before the other ends. Adjacent intervals where one ends exactly as the other starts do not overlap.
+
+The lock identity must cover the actual conflicting resource and date, not just a version-local period ID. A candidate resource family is school + date + resource type + teacher/section/normalized room, with a deterministic interval-conflict serialization strategy. The exact key encoding and whether it uses coarse resource locks or ordered interval-bucket locks must be proven against false negatives, excessive contention and lock-order cycles before implementation.
+
+Leave approval must resolve every affected date against the applicable timetable versions and lock all affected resource keys in a globally stable order. It must not cross-product the leave range with a timeless legacy period catalogue after versioned timing sets are active.
+
+## 7. Exit criteria before DDL
+
+- Forced-concurrency tests A–D pass repeatedly against PostgreSQL with bounded timeouts.
+- Tests assert no deadlocks, partial commits, orphaned active substitutions, duplicate active coverage or inconsistent audit rows.
+- V61/V63/V72 period-ID guards are replaced only in a coordinated switch after the new date-resolved interval validator is active for every writer.
+- Publication, assignment, entry, substitution and leave paths share one documented resource-lock ordering.
+- Migration rollback and legacy trigger compatibility are demonstrated before contract-stage cleanup.
+
+**Current conclusion:** the code confirms different lock prefixes and the V60/V61/V62/V72 trigger interactions. The simple assignment-row/entry-row cycle is excluded for a substitution on the very entry linked to that same assignment, but multi-entry and cross-dependency interleavings remain unproven. No global lock order is approved, no deadlock-freedom claim is made, and no DDL should be authored until the forced tests establish the safe contract.
