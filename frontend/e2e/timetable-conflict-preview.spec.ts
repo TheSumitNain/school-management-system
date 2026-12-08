@@ -265,6 +265,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(addPeriodDialog.locator("label").filter({ hasText: "Period name *" })).toBeVisible();
   await expect(addPeriodDialog.locator("label").filter({ hasText: "Starts at *" })).toBeVisible();
   await expect(addPeriodDialog.locator("label").filter({ hasText: "Ends at *" })).toBeVisible();
+  await expect(periodNumber).toHaveValue("3");
   await addPeriodDialog.getByRole("button", { name: "Save period" }).click();
   await expect(periodName).toBeFocused();
   await expect(periodName).toHaveAttribute("aria-invalid", "true");
