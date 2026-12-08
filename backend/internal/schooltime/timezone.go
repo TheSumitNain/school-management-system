@@ -11,24 +11,11 @@ import (
 
 var (
 	ErrInvalidTimeZone = errors.New("invalid IANA timezone identifier")
-	fixedOffsetPattern = regexp.MustCompile(`^[+-][0-9]{2}(:?[0-9]{2})?package schooltime
-
-import (
-	"errors"
-	"regexp"
-	"strings"
-	"time"
-
-	_ "time/tzdata"
+	fixedOffsetPattern = regexp.MustCompile(`^[+-][0-9]{2}(:?[0-9]{2})?$`)
 )
 
-var (
-	ErrInvalidTimeZone = errors.New("invalid IANA timezone identifier")
-	fixedOffsetPattern = regexp.MustCompile()
-)
-
-// ValidateIdentifier validates an exact timezone identifier using the bundled
-// Go timezone database. It deliberately does not trim or canonicalize aliases.
+// ValidateIdentifier validates an exact identifier using the bundled Go
+// timezone database. It deliberately does not trim or canonicalize aliases.
 func ValidateIdentifier(identifier string) error {
 	if identifier == "" || identifier != strings.TrimSpace(identifier) ||
 		identifier == "Local" || identifier == "UTC" ||
