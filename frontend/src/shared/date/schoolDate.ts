@@ -28,11 +28,20 @@ function formatCalendarDate({ year, month, day }: CalendarDateParts) {
   return [String(year).padStart(4, "0"), String(month).padStart(2, "0"), String(day).padStart(2, "0")].join("-");
 }
 
+function daysInGregorianMonth(year: number, month: number) {
+  if (month === 2) {
+    const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    return leapYear ? 29 : 28;
+  }
+  return [4, 6, 9, 11].includes(month) ? 30 : 31;
+}
+
 function shiftCalendarYear(parts: CalendarDateParts, offset: number) {
   const targetYear = parts.year + offset;
-  // UTC is used only for Gregorian month-length arithmetic; no instant is
-  // converted to or from UTC for the tenant's calendar-date calculation.
-  const targetDay = Math.min(parts.day, new Date(Date.UTC(targetYear, parts.month, 0)).getUTCDate());
+  if (!Number.isSafeInteger(targetYear) || targetYear < 1 || targetYear > 9999) {
+    throw new RangeError("The resulting school calendar year must be between 0001 and 9999.");
+  }
+  const targetDay = Math.min(parts.day, daysInGregorianMonth(targetYear, parts.month));
   return formatCalendarDate({ year: targetYear, month: parts.month, day: targetDay });
 }
 
