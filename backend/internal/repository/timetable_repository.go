@@ -149,6 +149,13 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 	name = strings.TrimSpace(name)
 	if yearID <= 0 || number <= 0 || name == "" || len([]rune(name)) > 80 { return nil, ErrInvalidTimetableInput }
 	if id != 0 {
+		// Match substitution creation's entry-first lock order. This prevents
+		// a period edit and a concurrent substitution insert from deadlocking.
+		if _, err = tx.Exec(ctx, `SELECT id FROM timetable_entries
+			WHERE school_id=$1 AND academic_year_id=$2 AND period_id=$3
+			ORDER BY id FOR UPDATE`, schoolID, yearID, id); err != nil {
+			return nil, fmt.Errorf("lock timetable entries before period timing change: %w", err)
+		}
 		var oldStartsAt, oldEndsAt string
 		var oldIsBreak bool
 		err = tx.QueryRow(ctx, `SELECT to_char(starts_at,'HH24:MI'),to_char(ends_at,'HH24:MI'),is_break
@@ -159,13 +166,6 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 			return nil, timetableWriteError(err)
 		}
 		if oldStartsAt != startsAt || oldEndsAt != endsAt || oldIsBreak != isBreak {
-			// Lock recurring entries so concurrent substitution inserts cannot
-			// snapshot the old period timing while this update is in progress.
-			if _, err = tx.Exec(ctx, `SELECT id FROM timetable_entries
-				WHERE school_id=$1 AND academic_year_id=$2 AND period_id=$3
-				ORDER BY id FOR UPDATE`, schoolID, yearID, id); err != nil {
-				return nil, fmt.Errorf("lock timetable entries before period timing change: %w", err)
-			}
 			var hasActiveSubstitution bool
 			err = tx.QueryRow(ctx, `SELECT EXISTS(
 				SELECT 1
