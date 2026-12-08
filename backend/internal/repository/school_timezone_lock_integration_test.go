@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"\n\t"github.com/jackc/pgx/v5/pgconn"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestLockAndVerifySchoolTimezonePostgresIntegration(t *testing.T) {
