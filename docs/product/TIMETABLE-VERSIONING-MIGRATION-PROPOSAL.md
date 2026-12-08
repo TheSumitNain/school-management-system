@@ -1,6 +1,6 @@
 # Timetable Versioning and Migration Proposal
 
-**Status:** Design proposal — not approved for schema/API implementation  
+**Status:** Product/architecture direction approved — implementation may proceed in reviewed batches  
 **Prepared:** 2026-12-08  
 **Compatibility baseline:** Existing year-wide periods, recurring entries and dated substitution history
 
@@ -288,3 +288,46 @@ If these defaults are approved, refine the draft schema before implementation:
 - Keep date overrides out of the first migration and track them as a later product phase.
 
 These are recommendations, not approved requirements. No migration or application code has been changed.
+
+
+## 15. Platform comparison and final architecture decision (2026-12-08)
+
+**Decision:** The product/architecture direction is approved for implementation planning. This section is authoritative where earlier proposal sections describe the four questions as open or describe publication ranges as fields on the version itself. No schema or application code is authorized by this document alone beyond the staged implementation work described below; each migration batch must still be reviewed, tested and documented.
+
+### External platform patterns reviewed
+
+- **Untis** supports timetable time ranges/terms so a new timetable can take effect during a school year while the earlier timetable remains applicable to its earlier range. Its multi-week module also supports irregular weekly patterns and term-based timetable changes. This validates date-effective schedule versions rather than editing one year-wide timetable in place. References: https://help.untis.at/hc/en-150/articles/360009294459-Time-range-of-timetable and https://www.untis.at/en/products/untis-basic-software/multi-week-timetable-1
+- **PowerSchool SIS** separates periods/bell schedules from the school calendar and lets calendar dates select a bell schedule, including special shortened schedules. This supports keeping one-off date exceptions separate from the recurring weekly pattern. References: https://ps.powerschool-docs.com/pssis-admin/latest/calendar and https://ps-compliance.powerschool-docs.com/pssis-ca/latest/create-bell-schedules
+- **WebUntis API** supports date-range timetable reads and incremental change detection; its documentation distinguishes local-time timetable values from UTC modification timestamps. This reinforces school-local interpretation for schedule dates/times and UTC for audit instants. Reference: https://developer.untis.com/api-reference/webuntis-apis/timetable-data/
+
+These references establish useful product patterns, not a claim that our schema should copy any vendor's internal implementation.
+
+### Final decisions
+
+1. **Legacy weekdays — explicit administrator review.** Existing timetable rows do not prove whether an empty weekday is a working day. Migration records weekday state as `needs_review` where it cannot be safely determined. Existing legacy reads/writes remain on the compatibility path. Before the first newly configured version can be published, an authorized school administrator must confirm all seven weekdays as working/non-working and select a timing set for each working day. After publication, working-day and period eligibility is enforced by the server. No automatic inference from missing entries.
+2. **Timezone — persisted school-level IANA timezone.** Add a school-level timezone identifier. Backfill existing India-based schools to the explicit value `Asia/Kolkata`; do not leave the value implicit or derive it from the host/server. Validate IANA identifiers. Academic-year `DATE` boundaries remain authoritative; effective dates and wall-clock timetable times are interpreted in the school's timezone. Audit/event timestamps remain UTC instants. An authorized school settings workflow may change the timezone, with an audited change and no silent rewriting of historical dates.
+3. **Publication and replacement — immutable content plus append-only publication ledger.** A timetable version stores schedule content and scope, not mutable effective-date boundaries. Draft content can be edited; once published, the version content is immutable. A separate append-only publication record assigns a version to a scope from an inclusive school-local effective date and records the publication actor/time, reason and the publication it supersedes. The record is never edited or deleted. The resolver follows the explicit supersession lineage and selects the publication effective on the requested date; the prior publication remains resolvable for dates before the replacement's effective date. New publications cannot silently rewrite dates before their effective-from date. Any exceptional retroactive correction requires a separate privileged, explicitly audited correction operation and is not part of the initial rollout. Publish is serialized per school/year/scope (section for overrides), and the transaction rejects invalid, overlapping or branched lineage.
+4. **One-off dates — separate later feature.** Closures, exceptional working days and special-day schedules are not encoded as weekly versions or fake weekday patterns. A later date-override feature will define school/section scope, date, override type, optional schedule, reason, audit trail and explicit precedence. It is excluded from the first weekly versioning rollout.
+
+### Logical schema consequence
+
+- `timetable_versions`: immutable-after-publication schedule definition, academic year, school/section scope, name, revision metadata and draft/published lifecycle. Remove `effective_from`/`effective_to` as authoritative version fields; effective assignment belongs to publication records.
+- `timetable_publications`: append-only ledger with publication ID, school/year/scope, section where applicable, timetable version ID, inclusive `effective_from` school-local DATE, optional `supersedes_publication_id`, published actor/time, reason and integrity metadata. Scope and tenant ownership are enforced. A publication's effective interval is resolved from the ordered supersession lineage; old publication rows are never updated to close their range.
+- `timetable_version_weekdays`: distinguish `needs_review`, `working` and `non_working` states for migrated legacy data. A fully configured new version must have an explicit state for all seven days. Working days map to a timing set; non-working days do not.
+- `schools.timezone`: persisted IANA timezone, explicit `Asia/Kolkata` backfill for existing Indian tenants.
+- One-off date overrides remain out of the first migration.
+
+### Resolver and publication invariants
+
+- Resolve scope first: a published section override wins for that section/date; otherwise use the school-default publication. Never merge allocations between versions.
+- Within each scope, resolve one unambiguous publication lineage for the requested academic-year date. A date before the first publication or a gap with no valid publication returns an explicit unconfigured result.
+- Publication dates are inclusive school-local DATEs and must be within the owning academic year. Validate that the replacement date does not cause an unapproved retroactive rewrite.
+- Published version content and publication ledger rows are immutable. Corrections/replacements append new draft/version and publication records; no destructive update of prior history.
+- Serialize publish operations using a tenant/year/scope lock; enforce one valid successor chain and deterministic resolution under concurrent attempts.
+- Preserve existing period/entry primary keys and substitution references during legacy backfill; preserve substitution snapshots unchanged.
+
+### Implementation gate and sequence
+
+Proceed in small reviewed batches: (1) finalize ERD/constraints and migration invariants; (2) implement additive schema and timezone/weekday review metadata; (3) implement deterministic legacy backfill and reconciliation; (4) implement publication ledger and resolver behind shadow-read comparison; (5) migrate consumers one by one; (6) add draft editor/publish UI only after backend invariants are proven. Do not combine destructive contract cleanup with expand/backfill. One-off date overrides are a later phase.
+
+**Product/architecture decision is closed.** The next engineering task is the detailed schema/constraint and migration design review, not an immediate broad migration.
