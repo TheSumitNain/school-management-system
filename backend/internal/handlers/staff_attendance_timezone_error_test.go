@@ -34,6 +34,12 @@ func TestWriteStaffAttendanceErrorMapsSchoolTimezoneFailures(t *testing.T) {
 			message: "School timezone must be configured",
 		},
 		{
+			name:    "stored timezone identifier invalid",
+			err:     repository.ErrSchoolTimezoneInvalid,
+			status:  http.StatusConflict,
+			message: "School timezone is invalid",
+		},
+		{
 			name:    "authenticated timezone became stale",
 			err:     repository.ErrSchoolTimezoneChanged,
 			status:  http.StatusConflict,
