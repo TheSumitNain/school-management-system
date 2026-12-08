@@ -162,6 +162,14 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Focused Playwright coverage checks the impact list, no-extra-fetch behavior, break-period guard and PATCH payload. Local validation passed on 2026-12-08: typecheck/design-token check, production build, focused Playwright (1/1), backend repository/handler/service tests and go vet ./....
 
 
+### Timetable substitution-history deletion guard — implementation added
+
+- Timetable entry reads now include a boolean `has_substitution_history`, computed with a correlated SQL `EXISTS`; substitution rows and snapshot payloads are not loaded into the timetable list.
+- The timetable management page disables the Remove action for entries with substitution history and explains that the historical record must be retained.
+- The repository maps the database history-protection trigger to `ErrTimetableHistoryProtected` during deletion, allowing the handler to return the existing clear HTTP 409 conflict instead of an internal-server error. The database trigger remains authoritative for races after the list was loaded.
+- Handler serialization and PostgreSQL integration coverage were added for the flag and protected delete path; Playwright coverage verifies the disabled action and explanatory title.
+- Validation is pending: run the focused PostgreSQL integration test, backend repository/handler/service tests and `go vet ./...`, plus frontend typecheck/build and `e2e/timetable-conflict-preview.spec.ts`.
+
 ### Timetable consumer compatibility audit — 2026-12-08
 
 **Audit status:** Application-level consumers and database dependencies have been traced for the current schema. This is a compatibility inventory, not approval for a versioning migration.
