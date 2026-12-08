@@ -27,7 +27,7 @@ func (s *timetableListEntriesTestService) SavePeriod(context.Context, int64, int
 }
 func (s *timetableListEntriesTestService) ListEntries(_ context.Context, actor, school, year, section, teacher int64) ([]repository.TimetableEntry, error) {
 	s.gotActor, s.gotSchool, s.gotYear, s.gotSection, s.gotTeacher = actor, school, year, section, teacher
-	return []repository.TimetableEntry{}, nil
+	return []repository.TimetableEntry{{ID: 99, HasSubstitutionHistory: true}}, nil
 }
 func (s *timetableListEntriesTestService) WorkloadReport(_ context.Context, actor, school, year int64) ([]repository.TeacherWorkloadReportRow, error) {
 	s.gotActor, s.gotSchool, s.gotYear = actor, school, year
@@ -75,6 +75,7 @@ func TestTimetableListEntriesPassesTeacherScope(t *testing.T) {
 	if recorder.Code != 200 {
 		t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String())
 	}
+	if !strings.Contains(recorder.Body.String(), `"has_substitution_history":true`) { t.Fatalf("history flag missing from timetable response: %s", recorder.Body.String()) }
 	if service.gotActor != 41 || service.gotSchool != 7 || service.gotYear != 12 || service.gotSection != 8 || service.gotTeacher != 55 {
 		t.Fatalf("unexpected scoped arguments: actor=%d school=%d year=%d section=%d teacher=%d",
 			service.gotActor, service.gotSchool, service.gotYear, service.gotSection, service.gotTeacher)
