@@ -505,6 +505,7 @@ test("timetable load error can be retried without leaving stale partial data", a
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
+  await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
   const loadError = page.getByRole("alert");
   await expect(loadError).toContainText("Could not load timetable");
   await expect(loadError).toContainText("Timetable service temporarily unavailable.");
