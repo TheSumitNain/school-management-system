@@ -6,6 +6,7 @@ const platformPermissions = [
   "platform.school_admins.create",
   "platform.permissions.delegate",
   "platform.schools.read",
+  "platform.schools.update",
   "platform.audit.read",
 ];
 
@@ -206,6 +207,11 @@ test("school onboarding refreshes the school list and delegated permissions can 
   await confirmDialog.getByRole("button", { name: "Revoke permission" }).click();
   await expect(page.getByText("No active permission delegations for this school.")).toBeVisible();
   expect(revokeCalls).toBe(1);
+
+  await page.getByRole("tab", { name: "School timezones" }).click();
+  await expect(page.getByRole("heading", { name: "School timezone configuration" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Validated" }).first()).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "School" })).toBeVisible();
 });
 
 test("Platform Admin audit history is read-only, scoped, and paginated", async ({ page }) => {
