@@ -119,6 +119,9 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Existing backend routes already support `PATCH /school/timetable/entries/:entryID` and `PATCH /school/timetable/periods/:periodID`. Repository save methods support update-by-ID and audit create/update actions.
 - The current timetable page only calls the create-entry client path and exposes Remove; it does not expose Edit. The workload report endpoint exists and is permission-scoped, but is not yet surfaced in the page.
 
+
+- **Additional assignment-lifecycle caveat:** the teacher-assignment end flow offers explicit remove-or-replace decisions for each linked timetable entry. Removal is still rejected when any substitution history references the entry (including cancelled/past history), because the FK/history guard preserves the referenced row. Replacement updates retain the same timetable entry and are allowed only when current/future active substitution guards permit it. The dependency preview currently does not expose a substitution-history flag; do not imply every entry can be removed.
+
 ### Implementation implications
 
 1. A safe **Edit class** action can use the existing entry PATCH contract; no new table or migration is needed for that slice. The UI must seed the existing values, exclude the edited row from client-side section/teacher conflict checks, preserve the linked assignment identity unless the user deliberately selects another valid active assignment, and display server-side substitution/history errors clearly.
