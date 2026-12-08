@@ -1,7 +1,7 @@
 # Timetable Versioning — Assignment/Substitution Concurrency Audit
 
 **Date:** 2026-12-08  
-**Status:** Read-only source audit; forced-concurrency proof still required  
+**Status:** Targeted forced-concurrency scenarios A–C verified 5/5 each; broader mutation/versioning matrix remains open  
 **Scope:** Assignment-end resolution, dated substitution creation, V60/V61/V62 trigger ordering, and the versioned timetable lock contract.
 
 ## 1. Source paths inspected
@@ -159,3 +159,29 @@ Migration 000093_guard_assignment_future_substitutions adds a BEFORE UPDATE guar
 The serialization relies on the same matching assignment row: V60 substitution validation takes FOR UPDATE on it, and assignment-end already holds it FOR UPDATE. If substitution commits first, V93 sees the active future cover and rejects the end. If assignment-end commits first, V88 rejects the later cover because the assignment is no longer effective on the cover date. This is a focused invariant, not a proof for all timetable mutation paths.
 
 **Regression test added:** `TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration` holds the ending assignment row, queues a future substitution first on an unrelated entry, then queues assignment-end behind it. After release, substitution must commit and assignment-end must fail under V93; the test checks the assignment and linked entries remain unchanged and only substitution history/audit commits. **Validation pending:** execute this test against PostgreSQL repeatedly alongside Scenarios A and B. The opposite lock order is covered by the V88 effective-date guard and should be added as a separate forced interleaving if needed.
+
+## 13. Verification update — V92/V93 concurrency scenarios (2026-12-08)
+
+The restored integration-test file on `feature/academic-assignment-lifecycle` contains all three named regression tests. After V92 and V93 were applied to the dedicated PostgreSQL test database, the user ran the exact three-test selection with `go test -count=5`.
+
+**Observed result: 15/15 executions passed** (each scenario passed five times):
+
+- **A — linked-entry assignment end vs substitution creation:** `TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgresIntegration` — 5/5.
+- **B — replacement assignment vs substitution eligibility:** `TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgresIntegration` — 5/5. This validates the V92 `FOR SHARE` eligibility-lock correction for the previously observed SQLSTATE 40P01 cycle.
+- **C — future active substitution vs assignment end:** `TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration` — 5/5. This validates the substitution-first ordering and V93 reverse-dependency guard.
+
+The command ended with package `PASS`. Windows printed a temporary test-executable `unlinkat` cleanup warning because the executable was still in use; this occurred after the successful Go test result and is not a test assertion failure.
+
+**Scope qualification:** A–C are now verified for their explicit interleavings and persisted-state/audit assertions. They do not establish global deadlock freedom and do not close the remaining mutation matrix below:
+
+1. Substitution creation vs linked timetable-entry removal.
+2. Substitution creation vs linked timetable-entry teacher/period update.
+3. Concurrent assignment-end/replacement operations with overlapping dependency sets.
+4. Version publication vs substitution creation for an entry in the published scope.
+5. Concurrent publication attempts for the same scope.
+6. Cross-timing-set interval overlap races, including period edits and teacher/section/room conflicts.
+7. Multi-day approved leave vs substitution creation using date-resolved timing sets.
+
+The V92/V93 migrations and tests remain legacy period-ID/IST consumers. They must be carried forward into the eventual versioned, school-local date and interval contract; they are not that contract.
+
+**Next audit gate:** inspect the existing recurring-entry, substitution, leave-approval and publication write paths together, then define and test one date-resolved half-open interval conflict/lock contract before authoring versioning DDL.
