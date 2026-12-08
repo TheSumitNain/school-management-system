@@ -34,7 +34,7 @@ func TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgr
 		VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, actorPrincipalID, schoolAdminRoleID, platformAdminID); err != nil {
 		t.Fatalf("grant School Admin role to integration actor: %v", err)
 	}
-	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	suffix := fmt.Sprintf("%x", time.Now().UnixNano())
 	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
 	todayIST := nowIST.Format("2006-01-02")
 	daysUntilMonday := (int(time.Monday) - int(nowIST.Weekday()) + 7) % 7
