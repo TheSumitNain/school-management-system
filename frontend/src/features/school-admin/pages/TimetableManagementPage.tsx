@@ -32,6 +32,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [entries, setEntries] = useState<TimetableEntry[]>([]);
   const [assignments, setAssignments] = useState<TeacherSubjectAssignment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [yearLoadAttempt, setYearLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [reorderingPeriodID, setReorderingPeriodID] = useState<number | null>(null);
   const [entryToRemove, setEntryToRemove] = useState<TimetableEntry | null>(null);
@@ -143,6 +144,8 @@ export function TimetableManagementPage({ permissions }: Props) {
     let alive = true;
     async function loadYears() {
       if (!canRead) { setLoading(false); return; }
+      setLoading(true);
+      setError("");
       try {
         const result = canReadYears ? await getSchoolAcademicYears() : null;
         const current = canReadYears ? null : await getCurrentTimetableYear();
@@ -157,7 +160,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
     void loadYears();
     return () => { alive = false; };
-  }, [canRead, canReadYears]);
+  }, [canRead, canReadYears, yearLoadAttempt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -399,7 +402,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       </div>}
 
       {feedback && <div className={"timetable-feedback " + feedback.kind} role={feedback.kind === "error" ? "alert" : "status"}>{feedback.message}</div>}
-      {error ? <div className="timetable-state error" role="alert"><b>Could not load timetable</b><span>{error}</span><button type="button" onClick={() => void loadSchedule(yearID)}>Try again</button></div>
+      {error ? <div className="timetable-state error" role="alert"><b>Could not load timetable</b><span>{error}</span><button type="button" onClick={() => yearID ? void loadSchedule(yearID) : setYearLoadAttempt(attempt => attempt + 1)}>Try again</button></div>
         : loading ? <div className="timetable-state" role="status" aria-live="polite"><span className="timetable-spinner" aria-hidden="true"/>Loading timetable…</div>
         : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
         : periods.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No periods configured</b><span>{canManage ? "Add the school's teaching periods and breaks to begin." : "The school has not configured timetable periods for this academic year yet."}</span></div>
