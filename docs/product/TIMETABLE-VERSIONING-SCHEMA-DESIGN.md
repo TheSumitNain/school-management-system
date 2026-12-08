@@ -143,3 +143,36 @@ Read selected version metadata, its seven weekdays and timing sets, then only re
 5. Prove in-place period/entry evolution can enforce composite ownership constraints without weakening existing FKs; otherwise design explicit ID mapping.
 
 Then finalize exact SQL, migration up/down behavior, retry-safe backfill and PostgreSQL integration tests. No migration should be authored before these checks are documented.
+
+## 9. Preliminary source-audit findings (2026-12-08)
+
+The first read-only source pass confirms several important constraints:
+
+### Substitution identity and snapshots
+
+V60 `staff_substitutions` stores both `timetable_entry_id` and `period_id`, plus `academic_year_id`, cover date, teacher identities and snapshots for class, section, subject, both staff names, period number/name/start/end and room. It uses restrictive FKs to the recurring timetable entry, period, academic year and staff records. Its history guard rejects deletion and freezes identity/reason/snapshot fields; only active → cancelled is allowed. The repository list query reads the snapshot columns directly rather than rebuilding historical labels/times from current timetable joins.
+
+**Consequence:** retain both existing FKs and all snapshot fields unchanged. New-version entries may have new IDs, but old substitution rows must never be repointed. Do not add a direct version FK to historical substitutions unless a separate compatibility design proves it is needed.
+
+### Existing lock order — important correction
+
+The V60 substitution validator locks the recurring timetable-entry row first (`SELECT ... FOR UPDATE`), then locks staff and assignment rows during eligibility checks, and acquires the substitute teacher/day/period advisory key before returning. The timetable-entry guard also uses the shared teacher/day/period advisory key to serialize recurring schedule writes against active dated coverage. The Staff Management roadmap records the V61 hardening explicitly: lock the timetable-entry row, then acquire the shared teacher/weekday/period advisory key before validation. V63 later narrows recurring schedule-change blocking to current/future active coverage while retaining completed history.
+
+**Consequence:** the earlier proposed lock order in Section 5 must not put resource advisory locks before existing timetable-entry row locks. For any operation touching legacy recurring entries, use the compatible prefix: publication/scope lock (if needed) → affected existing timetable-entry rows in ascending ID order → shared teacher/day/period advisory keys in deterministic sorted order → remaining version/timing/period/entry mutations. This is a candidate global order, not yet approved for code: inspect the exact V61/V63 migration SQL and every assignment-end/replacement transaction before freezing it. Avoid holding a resource advisory key while waiting for an entry row.
+
+### Timezone migration implications
+
+The current V60 migration and substitution repository contain hard-coded `Asia/Kolkata` date calculations. The new `schools.timezone` setting must become the authoritative source for future local-date comparisons, but replacing those expressions must be a separate reviewed consumer migration. First prove every existing tenant's timezone; do not change historical substitution eligibility/cancellation semantics as a side effect of adding the column.
+
+### Migration runner
+
+`backend/cmd/migrate/main.go` uses `golang-migrate` and invokes `m.Up()` with the Postgres driver. The wrapper does not itself open an explicit transaction around the full migration chain. The exact transaction behavior of the selected golang-migrate Postgres driver/version must be verified before relying on multi-statement atomicity; each migration must be designed to fail safely and document whether it is transactional.
+
+### Still open
+
+- Exact V61/V63 migration filenames and SQL must be fetched from the branch before lock-order sign-off; the roadmap summary alone is not sufficient evidence.
+- Inspect all assignment-end/replacement transactions for lock acquisition order.
+- Tenant geography inventory remains unverified; `Asia/Kolkata` cannot be backfilled to every tenant until confirmed.
+- Confirm composite FKs can preserve existing entry/period identities while retaining both substitution references.
+
+**No schema or application code changed during this audit.** The global lock order remains a design gate until the exact migrations and assignment transactions are reviewed.
