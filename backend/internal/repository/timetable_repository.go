@@ -18,6 +18,7 @@ var (
 	ErrTimetableConflict = errors.New("timetable slot conflicts with an existing entry")
 	ErrTimetableSubstitutionConflict = errors.New("cancel current or future dated substitutions before changing this recurring class")
 	ErrTimetableHistoryProtected = errors.New("this timetable class has substitution history and cannot be removed")
+	ErrTimetablePeriodInUse = errors.New("a period with scheduled classes cannot be changed into a break")
 	ErrTimetableTeacherConflict = errors.New("teacher is already scheduled in this period")
 	ErrTimetableSectionConflict = errors.New("section already has a class in this period")
 	ErrInvalidTimetableInput = errors.New("invalid timetable input")
@@ -164,6 +165,13 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 			FOR UPDATE`, id, schoolID, yearID).Scan(&oldStartsAt, &oldEndsAt, &oldIsBreak)
 		if err != nil {
 			return nil, timetableWriteError(err)
+		}
+		if !oldIsBreak && isBreak {
+			var hasEntries bool
+			if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM timetable_entries WHERE school_id=$1 AND academic_year_id=$2 AND period_id=$3)`, schoolID, yearID, id).Scan(&hasEntries); err != nil {
+				return nil, fmt.Errorf("check scheduled classes before converting period to break: %w", err)
+			}
+			if hasEntries { return nil, ErrTimetablePeriodInUse }
 		}
 		if oldStartsAt != startsAt || oldEndsAt != endsAt || oldIsBreak != isBreak {
 			var hasActiveSubstitution bool
