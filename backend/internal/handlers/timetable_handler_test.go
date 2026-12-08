@@ -152,6 +152,12 @@ func TestTimetableErrorExplainsSpecificSlotConflict(t *testing.T) {
 			message: "A current or future substitute assignment uses this timetable slot.",
 		},
 		{
+			name: "period is already at ordering boundary",
+			err: repository.ErrTimetablePeriodBoundary,
+			code: "timetable_period_boundary",
+			message: "This period is already at the edge of the period order.",
+		},
+		{
 			name: "occupied period cannot become break",
 			err: repository.ErrTimetablePeriodInUse,
 			code: "timetable_period_in_use",
