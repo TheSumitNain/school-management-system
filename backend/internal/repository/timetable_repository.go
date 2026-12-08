@@ -152,11 +152,24 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 	if id != 0 {
 		// Match substitution creation's entry-first lock order. This prevents
 		// a period edit and a concurrent substitution insert from deadlocking.
-		if _, err = tx.Exec(ctx, `SELECT id FROM timetable_entries
+		lockedEntries, lockErr := tx.Query(ctx, `SELECT id FROM timetable_entries
 			WHERE school_id=$1 AND academic_year_id=$2 AND period_id=$3
-			ORDER BY id FOR UPDATE`, schoolID, yearID, id); err != nil {
-			return nil, fmt.Errorf("lock timetable entries before period timing change: %w", err)
+			ORDER BY id FOR UPDATE`, schoolID, yearID, id)
+		if lockErr != nil {
+			return nil, fmt.Errorf("lock timetable entries before period timing change: %w", lockErr)
 		}
+		for lockedEntries.Next() {
+			var lockedEntryID int64
+			if scanErr := lockedEntries.Scan(&lockedEntryID); scanErr != nil {
+				lockedEntries.Close()
+				return nil, fmt.Errorf("scan timetable entry lock: %w", scanErr)
+			}
+		}
+		if lockErr = lockedEntries.Err(); lockErr != nil {
+			lockedEntries.Close()
+			return nil, fmt.Errorf("iterate timetable entry locks: %w", lockErr)
+		}
+		lockedEntries.Close()
 		var oldStartsAt, oldEndsAt string
 		var oldIsBreak bool
 		err = tx.QueryRow(ctx, `SELECT to_char(starts_at,'HH24:MI'),to_char(ends_at,'HH24:MI'),is_break
