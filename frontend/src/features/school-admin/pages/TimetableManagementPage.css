@@ -122,3 +122,15 @@
 
 /* Keep the table caption available to assistive technology without changing the visual grid. */
 .timetable-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+
+
+/* Respect the operating-system reduced-motion preference in the timetable workspace. */
+@media (prefers-reduced-motion: reduce) {
+  .timetable-spinner { animation: none; }
+  .timetable-primary,
+  .timetable-secondary,
+  .timetable-refresh,
+  .timetable-empty-slot,
+  .timetable-entry-actions button,
+  .timetable-period-move { transition: none; }
+}
