@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+    "school-management-system/internal/schooltime"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -93,12 +95,14 @@ func TestListPlatformSchoolsPostgresIntegration(t *testing.T) {
 			if school.TimezoneConfigured != (school.Timezone != nil && *school.Timezone != "") {
 				t.Fatalf("timezone_configured=%v does not match timezone=%v", school.TimezoneConfigured, school.Timezone)
 			}
-			var expectedTimezoneValid bool
-			if err := pool.QueryRow(ctx, `SELECT $1::text IS NOT NULL AND EXISTS (SELECT 1 FROM pg_timezone_names WHERE name=$1)`, school.Timezone).Scan(&expectedTimezoneValid); err != nil {
+            expectedTimezoneValid := school.Timezone != nil && schooltime.ValidateIdentifier(*school.Timezone) == nil
+            var postgresTimezoneValid bool
+			if err := pool.QueryRow(ctx, `SELECT $1::text IS NOT NULL AND EXISTS (SELECT 1 FROM pg_timezone_names WHERE name=$1)`, school.Timezone).Scan(&postgresTimezoneValid); err != nil {
 				t.Fatalf("verify fixture timezone against PostgreSQL catalog: %v", err)
 			}
+			expectedTimezoneValid = expectedTimezoneValid && postgresTimezoneValid
 			if school.TimezoneValid != expectedTimezoneValid {
-				t.Fatalf("timezone_valid=%v, PostgreSQL catalog says %v (timezone=%v)", school.TimezoneValid, expectedTimezoneValid, school.Timezone)
+				t.Fatalf("timezone_valid=%v, Go and PostgreSQL validators say %v (timezone=%v)", school.TimezoneValid, expectedTimezoneValid, school.Timezone)
 			}
 			break
 		}
