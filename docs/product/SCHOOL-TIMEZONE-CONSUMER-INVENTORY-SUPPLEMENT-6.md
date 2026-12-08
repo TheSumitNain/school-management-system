@@ -247,3 +247,17 @@ The helper remains a foundation: Staff Attendance transaction call sites have no
 - Unit coverage exercises a UTC instant that crosses the Kolkata day boundary while remaining on the prior date in Dubai, London, and Los Angeles, plus a zero-calendar fail-closed case.
 - Handler list fixtures supply authenticated timezone metadata. PostgreSQL attendance/leave/profile/report integration fixtures that directly invoke attendance write repositories explicitly configure `Asia/Kolkata` and attach a matching test calendar.
 - This does not change repository write eligibility, read authorization, SQL trigger behavior, or existing DATE values. The legacy IST write-date checks and V86 trigger remain pending coordinated migration.
+
+
+## Platform Admin timezone reconciliation workbench — implemented
+
+The existing school directory remains a single permission-gated request; the timezone tab does not make per-school detail/API calls. It now derives an operator workbench from that directory response:
+
+- Summary counts show unresolved, invalid, validated, active schools needing review, non-active (suspended/pending) schools needing review, and total schools.
+- Configuration filter narrows the table to all, unresolved, invalid, or validated schools without changing the underlying directory data.
+- The school selector continues to include every school, so an operator can deliberately configure a school even when the table filter is narrowed.
+- Initial selection prioritizes the first unresolved or invalid school, reducing the chance that a review session starts on an already validated tenant.
+- Empty filter results have an explicit message. Summary counts always represent the full directory, not just the filtered rows.
+- The E2E coverage includes unresolved, invalid, and validated examples and exercises the configuration filters and active/non-active readiness counters.
+
+The readiness counts are operational visibility only. They do not constitute proof of the correct timezone, do not record external verification evidence, and do not enable tenant-local SQL enforcement. An operator must still confirm the actual timezone with the school and retain the source in the audited change reason. Before rollout, review both active and non-active schools; no global fail-closed trigger may be enabled merely because active-school counts reach zero.
