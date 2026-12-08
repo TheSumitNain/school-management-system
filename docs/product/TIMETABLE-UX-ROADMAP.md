@@ -378,3 +378,10 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - The first validation run passed frontend typecheck, design-token checks, and production build, but the new Playwright regression test failed because it asserted the initial error state immediately after a history-based route change, before explicitly waiting for the Timetable page to mount.
 - The test now waits for the Timetable page heading before asserting the initial academic-year error and retry behavior. This is a test synchronization correction; the retry implementation remains subject to a clean rerun of the focused suite.
 - Validation status: pending rerun; do not mark this regression as passed until all four focused Playwright tests pass.
+
+
+### Initial academic-year retry — second validation still failing (2026-12-08)
+
+- The first synchronization edit had matched the read-only test instead of the initial academic-year retry test; it did not change the failing test's wait sequence.
+- Corrected the retry test itself to wait for the Timetable heading and explicitly poll until the first `/school/academic-years` request has been observed before checking the alert. This will distinguish route/mount timing from missing error-state rendering.
+- The application fix is not validated. Re-run the focused suite; if it still fails, inspect the new failure location and captured trace rather than relaxing assertions.
