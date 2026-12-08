@@ -587,7 +587,7 @@ export type TimetableEntry = {
   section_name: string; class_name: string; subject_id: number; subject_name: string;
   teacher_principal_id: number; teacher_username: string; teacher_subject_assignment_id: number;
   period_id: number; period_number: number; period_name: string; starts_at: string; ends_at: string;
-  day_of_week: number; room?: string | null;
+  day_of_week: number; room?: string | null; has_substitution_history: boolean;
 };
 export function getTimetablePeriods(academicYearID: number, signal?: AbortSignal) {
   return api<{ periods: TimetablePeriod[] }>(`/school/timetable/periods?academic_year_id=${academicYearID}`, { signal });
