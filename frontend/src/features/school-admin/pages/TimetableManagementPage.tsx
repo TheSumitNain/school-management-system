@@ -46,6 +46,7 @@ export function TimetableManagementPage({ permissions }: Props) {
 
   const activeYears = useMemo(() => years.filter(year => year.status !== "closed"), [years]);
   const selectedYear = activeYears.find(year => year.id === yearID);
+  const selectedSection = sections.find(section => section.id === sectionID);
   const visibleEntries = useMemo(
     () => sectionID ? entries.filter(entry => entry.section_id === sectionID) : entries,
     [entries, sectionID],
@@ -303,6 +304,20 @@ export function TimetableManagementPage({ permissions }: Props) {
         </label>}
         <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={loading}><RefreshCw size={15}/> Refresh</button>
       </div>
+
+      <nav className="timetable-mobile-day-nav" aria-label="Choose timetable day">
+        <button type="button" aria-pressed={dayFilter === "all"} className={dayFilter === "all" ? "active" : ""} onClick={() => setDayFilter("all")}>All</button>
+        {weekdays.map((day, index) => {
+          const value = String(index + 1);
+          const active = dayFilter === value;
+          return <button key={day} type="button" aria-label={day} aria-pressed={active} className={active ? "active" : ""} onClick={() => setDayFilter(value)}>{day.slice(0, 3)}</button>;
+        })}
+      </nav>
+
+      {canManage && selectedSection && periods.length > 0 && visibleEntries.length === 0 && !loading && !error && <div className="timetable-section-empty" role="status">
+        <div><b>No classes scheduled for {selectedSection.class_name} · Section {selectedSection.name}</b><span>Choose an empty period below or add the first class to start this section's weekly timetable.</span></div>
+        <button type="button" className="timetable-secondary" onClick={() => openEntryDialog()}><Plus size={14}/> Add first class</button>
+      </div>}
 
       {feedback && <div className={"timetable-feedback " + feedback.kind} role={feedback.kind === "error" ? "alert" : "status"}>{feedback.message}</div>}
       {error ? <div className="timetable-state error"><b>Could not load timetable</b><span>{error}</span><button type="button" onClick={() => void loadSchedule(yearID)}>Try again</button></div>
