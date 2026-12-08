@@ -386,3 +386,14 @@ The assignment creation path was traced through handler, service, repository and
 - For remaining legacy paths that intentionally omit `effective_from`, replace trigger-side IST defaults with a trusted school-local DATE passed explicitly from the authorized tenant context, or retire the legacy path. Do not infer timezone from request payload or DB session.
 - Add tests proving the production `AcademicService` wiring supports date-aware Class In-charge creation and that no active legacy caller silently falls back to IST.
 - The exact V87/V89 trigger behavior and this service-wiring gap were audited only; no production code, tests or migrations were modified in this commit.
+
+### Follow-up implementation — date-aware Class In-charge service bridge
+
+The previously documented service-wiring gap has now been fixed on this branch:
+
+- `AcademicService.CreateClassInchargeAssignmentWithDates` now exposes the exact method contract expected by `AcademicHandler`.
+- The method delegates to repositories that implement the date-aware operation, forwarding actor, school, academic year, section, teacher, and explicit DATE range unchanged.
+- A missing service/repository capability fails closed with `ErrAcademicAccessDenied`; there is no fallback to the legacy INSERT that omits `effective_from` and invokes the V89 IST default.
+- Added `academic_class_incharge_assignment_test.go` to verify the handler-facing compile-time contract, delegation of all identifiers and both dates, and nil-service denial.
+- The existing legacy `CreateClassInchargeAssignment` service/repository method remains for compatibility; its trigger-default dependency is still a separate V89 migration task and has not been silently reinterpreted.
+- This is a focused code/test fix only. It does not implement school timezone resolution, change the V89 trigger, or alter any stored DATE semantics.
