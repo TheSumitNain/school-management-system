@@ -212,5 +212,8 @@ The first implementation batch now adds:
 - Platform Admin school directory exposes configured/unresolved state and timezone management UI; changing an existing timezone requires a confirmation dialog.
 - Tests cover service/handler validation and a PostgreSQL integration path for confirmation, audit metadata and staff denial.
 
-**Still not implemented:** shared authenticated tenant context, tenant-local date helpers, DATE/timestamp consumer migration, SQL trigger/function migration, scheduler migration, and enforcement for unresolved schools. Existing NULL timezone rows remain unresolved. No IST consumer or historical date was changed.
+**Implemented in the authenticated-context batch:** the existing principal-authentication query now selects `schools.timezone` alongside the live staff principal. Authentication middleware attaches the exact value and a separate configured flag to the trusted request context. `/auth/me` returns `school_timezone` and `school_timezone_configured` for staff, and the frontend `AuthUser` type carries those fields. No extra per-request timezone query is introduced. An unresolved NULL timezone remains an empty/unconfigured context value and does not block sign-in or authentication. Platform Admin and Parent identities do not receive an implicit school timezone; Parent multi-school context still requires an explicit authorized school-selection design.
+
+**Still not implemented:** frontend shared date/time provider consumption, tenant-local date helpers, DATE/timestamp consumer migration, SQL trigger/function migration, scheduler migration, and enforcement for unresolved schools. Existing NULL timezone rows remain unresolved. No IST consumer or historical date was changed.
+
 Operational follow-up: run migration V95 and backend/frontend validation on the integration environment before relying on the onboarding change. The repository tools did not execute those test commands.
