@@ -324,7 +324,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   if(cancelTarget===null)return;
   if(!canManageRequests){setCancelTarget(null);return;}
   const target=requests.data?.data.find(item=>item.id===cancelTarget);
-  if(!target||!(target.status==="pending"||target.status==="approved")){
+  if(!target||!(target.status==="pending"||target.status==="approved")||(target.status==="approved"&&target.end_date.slice(0,10)<todayDate)){
    setCancelTarget(null);setCancelReason("");setCancelError("");return;
   }
   const isApproved=target.status==="approved";
@@ -384,7 +384,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
          <button type="button" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDetailRequestID(item.id);}}><FileText size={14}/> See more details</button>
          {item.status==="pending"&&canDecide&&<><button type="button" className="is-approve" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><Check size={14}/> Approve</button><button type="button" className="is-reject" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><X size={14}/> Reject</button></>}
          {item.status==="pending"&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelReason("");setCancelError("");setCancelTarget(item.id);}}><X size={14}/>Cancel request</button>}
-         {item.status==="approved"&&item.end_date>=todayDate&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelReason("");setCancelError("");setCancelTarget(item.id);}}><X size={14}/>Cancel approved leave</button>}
+         {item.status==="approved"&&item.end_date.slice(0,10)>=todayDate&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelReason("");setCancelError("");setCancelTarget(item.id);}}><X size={14}/>Cancel approved leave</button>}
         </div>
        </details></td>
       </tr>)}</tbody>
