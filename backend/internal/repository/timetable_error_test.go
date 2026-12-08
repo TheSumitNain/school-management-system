@@ -32,3 +32,23 @@ func TestTimetableWriteErrorMapsExclusionConflict(t *testing.T) {
 		t.Fatalf("timetableWriteError() = %v, want %v", got, ErrTimetableConflict)
 	}
 }
+
+
+func TestTimetableWriteErrorMapsSubstitutionHistoryGuards(t *testing.T) {
+	tests := []struct {
+		name string
+		message string
+		want error
+	}{
+		{name: "active or future substitute", message: "cancel current or future dated substitutions before changing the recurring schedule", want: ErrTimetableSubstitutionConflict},
+		{name: "retained substitution history", message: "timetable entry has substitution history and cannot be deleted", want: ErrTimetableHistoryProtected},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := timetableWriteError(&pgconn.PgError{Code: "23514", Message: tt.message})
+			if got != tt.want {
+				t.Fatalf("timetableWriteError() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
