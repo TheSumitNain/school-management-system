@@ -43,8 +43,6 @@ BEGIN
     RAISE EXCEPTION 'substitution must match the original teacher and timetable weekday' USING ERRCODE='23514';
   END IF;
 
-  -- SHARE is sufficient to prevent concurrent employment-status changes,
-  -- and is compatible with KEY SHARE taken by timetable-entry teacher FKs.
   PERFORM 1 FROM public.staff_profiles original_sp
    WHERE original_sp.principal_id=NEW.original_teacher_principal_id
      AND original_sp.school_id=NEW.school_id
@@ -54,10 +52,6 @@ BEGIN
     RAISE EXCEPTION 'original teacher must have active employment' USING ERRCODE='23514';
   END IF;
 
-  -- Do not take FOR UPDATE on users here: assignment-end may already own the
-  -- replacement assignment row and need KEY SHARE on users while changing the
-  -- recurring timetable teacher. SHARE preserves status serialization without
-  -- forming the assignment-row -> users-row deadlock cycle.
   PERFORM 1
     FROM public.staff_profiles sp
     JOIN public.users u ON u.principal_id=sp.principal_id AND u.school_id=sp.school_id
