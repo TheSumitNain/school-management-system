@@ -56,6 +56,7 @@ type TimetableEntry struct {
 	EndsAt string `json:"ends_at"`
 	DayOfWeek int `json:"day_of_week"`
 	Room *string `json:"room,omitempty"`
+	HasSubstitutionHistory bool `json:"has_substitution_history"`
 	CreatedByPrincipalID int64 `json:"created_by_principal_id"`
 	UpdatedByPrincipalID int64 `json:"updated_by_principal_id"`
 	CreatedAt time.Time `json:"created_at"`
@@ -230,7 +231,9 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 const timetableEntryColumns = `te.id,te.school_id,te.academic_year_id,te.section_id,s.name,c.name,
 	te.subject_id,sub.name,te.teacher_principal_id,u.username,te.teacher_subject_assignment_id,
 	te.period_id,p.period_number,p.name,to_char(p.starts_at,'HH24:MI'),to_char(p.ends_at,'HH24:MI'),
-	te.day_of_week,te.room,te.created_by_principal_id,te.updated_by_principal_id,te.created_at,te.updated_at`
+	te.day_of_week,te.room,
+	EXISTS(SELECT 1 FROM staff_substitutions ss WHERE ss.timetable_entry_id=te.id AND ss.school_id=te.school_id),
+	te.created_by_principal_id,te.updated_by_principal_id,te.created_at,te.updated_at`
 
 func (r *AcademicRepository) ListTimetableEntries(ctx context.Context, actorID, schoolID, yearID, sectionID, teacherID int64) ([]TimetableEntry, error) {
 	if r == nil || r.db == nil || yearID <= 0 || sectionID < 0 || teacherID < 0 { return nil, ErrInvalidTimetableInput }
@@ -264,7 +267,7 @@ func (r *AcademicRepository) ListTimetableEntries(ctx context.Context, actorID, 
 		var v TimetableEntry
 		if err := rows.Scan(&v.ID,&v.SchoolID,&v.AcademicYearID,&v.SectionID,&v.SectionName,&v.ClassName,
 			&v.SubjectID,&v.SubjectName,&v.TeacherPrincipalID,&v.TeacherUsername,&v.TeacherSubjectAssignmentID,
-			&v.PeriodID,&v.PeriodNumber,&v.PeriodName,&v.StartsAt,&v.EndsAt,&v.DayOfWeek,&v.Room,
+			&v.PeriodID,&v.PeriodNumber,&v.PeriodName,&v.StartsAt,&v.EndsAt,&v.DayOfWeek,&v.Room,&v.HasSubstitutionHistory,
 			&v.CreatedByPrincipalID,&v.UpdatedByPrincipalID,&v.CreatedAt,&v.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("scan timetable entry: %w", err)
 		}
@@ -383,7 +386,7 @@ func (r *AcademicRepository) getTimetableEntry(ctx context.Context,schoolID,year
 		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.id=$3`,schoolID,yearID,id).Scan(
 		&v.ID,&v.SchoolID,&v.AcademicYearID,&v.SectionID,&v.SectionName,&v.ClassName,&v.SubjectID,&v.SubjectName,
 		&v.TeacherPrincipalID,&v.TeacherUsername,&v.TeacherSubjectAssignmentID,&v.PeriodID,&v.PeriodNumber,&v.PeriodName,
-		&v.StartsAt,&v.EndsAt,&v.DayOfWeek,&v.Room,&v.CreatedByPrincipalID,&v.UpdatedByPrincipalID,&v.CreatedAt,&v.UpdatedAt)
+		&v.StartsAt,&v.EndsAt,&v.DayOfWeek,&v.Room,&v.HasSubstitutionHistory,&v.CreatedByPrincipalID,&v.UpdatedByPrincipalID,&v.CreatedAt,&v.UpdatedAt)
 	if err!=nil{return nil,timetableWriteError(err)}
 	return &v,nil
 }
