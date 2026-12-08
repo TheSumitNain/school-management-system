@@ -219,3 +219,15 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Backend repository, handler and service test suites passed with `-count=1`.
 - `go vet ./...` completed without errors.
 - The focused run printed a Windows temporary `repository.test.exe` cleanup lock after the test itself passed; rerunning the backend package suite separately completed successfully.
+
+
+### Adjacent period reordering — implementation added (validation pending, 2026-12-08)
+
+- Timetable managers now have adjacent Up/Down controls on each period row. The first period cannot move up and the last period cannot move down; controls are disabled while a reorder request is in progress.
+- Reordering swaps the selected period number with its adjacent neighbour. Period names, start/end times, break state, timetable-entry period IDs and class allocations are not rewritten.
+- Added a tenant- and academic-year-scoped `POST /school/timetable/periods/:periodID/reorder` operation. The repository performs the two-number exchange in one transaction using a temporary unused positive period number to satisfy the existing unique constraint; it writes one audit event and returns the refreshed period list.
+- The transaction locks affected recurring entries before period rows, follows the existing period-edit lock order, and rejects a swap if either period has a current/future active dated substitution. Existing cancelled/completed substitution snapshots remain unchanged.
+- A stale request at the first/last boundary returns a clear HTTP 409 conflict. The UI refreshes the schedule if a reorder request fails.
+- Existing manual Period Number editing remains available for explicit number changes; Up/Down is the convenient adjacent-reorder workflow.
+- Added handler validation, PostgreSQL integration assertions for successful atomic swap and active-substitution protection, and Playwright coverage for edge-disabled controls and the reorder request.
+- **Validation pending:** frontend typecheck/design-token check, production build, focused timetable Playwright test, focused PostgreSQL integration test, backend package suite and `go vet ./...`.
