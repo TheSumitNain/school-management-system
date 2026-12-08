@@ -336,7 +336,7 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	// assignment history intentionally prevents deactivating an assigned teacher.
 	var inactiveTeacherID,inactiveAssignmentID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO users(school_id,username,password_hash,status)
-		VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,schoolID,fmt.Sprintf("wli-%d",suffix)).Scan(&inactiveTeacherID);err!=nil{
+		VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,schoolID,fmt.Sprintf("wlic-%d",suffix)).Scan(&inactiveTeacherID);err!=nil{
 		t.Fatalf("create inactive replacement teacher: %v",err)
 	}
 	if _,err=tx.Exec(ctx,`INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type,employment_status)
