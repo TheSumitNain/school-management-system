@@ -1,0 +1,148 @@
+-- V92: avoid a row-lock/FK-lock inversion between substitution eligibility
+-- and assignment-end timetable replacement.
+--
+-- Assignment-end may hold a teacher_subject_assignments row and then update a
+-- timetable_entries.teacher_principal_id FK to users. Substitution validation
+-- must not hold FOR UPDATE on that users row while waiting for the assignment.
+-- FOR SHARE still serializes status/profile updates (which require a conflicting
+-- row lock), while remaining compatible with the FK's KEY SHARE lock.
+
+CREATE OR REPLACE FUNCTION public.validate_v60_staff_substitution()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path=pg_catalog,public
+AS $v92$
+DECLARE
+  v_entry public.timetable_entries%ROWTYPE;
+  v_period_id BIGINT;
+  v_academic_year_id BIGINT;
+  v_class_name VARCHAR(100);
+  v_section_name VARCHAR(40);
+  v_subject_name VARCHAR(120);
+  v_original_teacher_name VARCHAR(160);
+  v_substitute_teacher_name VARCHAR(160);
+  v_period_number INTEGER;
+  v_period_name VARCHAR(80);
+  v_period_starts_at TIME;
+  v_period_ends_at TIME;
+  v_room VARCHAR(80);
+BEGIN
+  SELECT te.* INTO v_entry
+    FROM public.timetable_entries te
+   WHERE te.id=NEW.timetable_entry_id AND te.school_id=NEW.school_id
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'substitution timetable entry not found' USING ERRCODE='23503';
+  END IF;
+
+  v_period_id:=v_entry.period_id;
+  v_academic_year_id:=v_entry.academic_year_id;
+  NEW.academic_year_id:=v_academic_year_id;
+  IF NOT EXISTS (SELECT 1 FROM public.academic_years ay WHERE ay.id=v_academic_year_id AND ay.school_id=NEW.school_id AND ay.status<>'closed' AND NEW.cover_date BETWEEN ay.starts_on AND ay.ends_on) THEN
+    RAISE EXCEPTION 'cover date must fall inside the timetable academic year' USING ERRCODE='23514';
+  END IF;
+  IF NEW.period_id<>v_period_id THEN
+    RAISE EXCEPTION 'substitution period must match the recurring timetable entry' USING ERRCODE='23514';
+  END IF;
+
+  IF NEW.original_teacher_principal_id<>v_entry.teacher_principal_id
+     OR EXTRACT(ISODOW FROM NEW.cover_date)::integer<>v_entry.day_of_week THEN
+    RAISE EXCEPTION 'substitution must match the original teacher and timetable weekday' USING ERRCODE='23514';
+  END IF;
+
+  -- SHARE is sufficient to prevent concurrent employment-status changes,
+  -- and is compatible with KEY SHARE taken by timetable-entry teacher FKs.
+  PERFORM 1 FROM public.staff_profiles original_sp
+   WHERE original_sp.principal_id=NEW.original_teacher_principal_id
+     AND original_sp.school_id=NEW.school_id
+     AND original_sp.employment_status='active'
+   FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'original teacher must have active employment' USING ERRCODE='23514';
+  END IF;
+
+  -- Do not take FOR UPDATE on users here: assignment-end may already own the
+  -- replacement assignment row and need KEY SHARE on users while changing the
+  -- recurring timetable teacher. SHARE preserves status serialization without
+  -- forming the assignment-row -> users-row deadlock cycle.
+  PERFORM 1
+    FROM public.staff_profiles sp
+    JOIN public.users u ON u.principal_id=sp.principal_id AND u.school_id=sp.school_id
+   WHERE sp.principal_id=NEW.substitute_teacher_principal_id
+     AND sp.school_id=NEW.school_id
+     AND sp.employment_status='active'
+     AND u.status='active'
+   FOR SHARE OF sp,u;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'substitute must be active staff with an enabled login' USING ERRCODE='23514';
+  END IF;
+
+  PERFORM 1 FROM public.teacher_subject_assignments a
+   WHERE a.school_id=NEW.school_id
+     AND a.academic_year_id=v_academic_year_id
+     AND a.section_id=v_entry.section_id
+     AND a.subject_id=v_entry.subject_id
+     AND a.teacher_principal_id=NEW.substitute_teacher_principal_id
+     AND a.revoked_at IS NULL
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'substitute requires an active matching class and subject assignment' USING ERRCODE='23514';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.timetable_entries te
+     WHERE te.school_id=NEW.school_id
+       AND te.academic_year_id=v_academic_year_id
+       AND te.teacher_principal_id=NEW.substitute_teacher_principal_id
+       AND te.day_of_week=v_entry.day_of_week
+       AND te.period_id=v_period_id
+  ) THEN
+    RAISE EXCEPTION 'substitute already has a recurring timetable class in this period' USING ERRCODE='23505',
+      CONSTRAINT='ux_timetable_entries_teacher_slot';
+  END IF;
+
+  IF NEW.approved_leave_request_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.staff_leave_requests lr
+     WHERE lr.id=NEW.approved_leave_request_id
+       AND lr.school_id=NEW.school_id
+       AND lr.staff_principal_id=NEW.original_teacher_principal_id
+       AND lr.status='approved'
+       AND lr.duration_type='full_day'
+       AND lr.start_date<=NEW.cover_date
+       AND lr.end_date>=NEW.cover_date
+  ) THEN
+    RAISE EXCEPTION 'leave reference must be approved for the original teacher and cover date' USING ERRCODE='23514';
+  END IF;
+
+  SELECT cl.name,sec.name,subj.name,orig.full_name,subsp.full_name,
+         p.period_number,p.name,p.starts_at,p.ends_at,te.room
+    INTO v_class_name,v_section_name,v_subject_name,v_original_teacher_name,v_substitute_teacher_name,
+         v_period_number,v_period_name,v_period_starts_at,v_period_ends_at,v_room
+    FROM public.timetable_entries te
+    JOIN public.sections sec ON sec.id=te.section_id AND sec.school_id=te.school_id
+    JOIN public.classes cl ON cl.id=sec.class_id AND cl.school_id=sec.school_id
+    JOIN public.subjects subj ON subj.id=te.subject_id AND subj.school_id=te.school_id
+    JOIN public.staff_profiles orig ON orig.principal_id=NEW.original_teacher_principal_id AND orig.school_id=NEW.school_id
+    JOIN public.staff_profiles subsp ON subsp.principal_id=NEW.substitute_teacher_principal_id AND subsp.school_id=NEW.school_id
+    JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id
+   WHERE te.id=NEW.timetable_entry_id AND te.school_id=NEW.school_id;
+  NEW.class_name_snapshot:=v_class_name;
+  NEW.section_name_snapshot:=v_section_name;
+  NEW.subject_name_snapshot:=v_subject_name;
+  NEW.original_teacher_name_snapshot:=v_original_teacher_name;
+  NEW.substitute_teacher_name_snapshot:=v_substitute_teacher_name;
+  NEW.period_number_snapshot:=v_period_number;
+  NEW.period_name_snapshot:=v_period_name;
+  NEW.period_starts_at_snapshot:=v_period_starts_at;
+  NEW.period_ends_at_snapshot:=v_period_ends_at;
+  NEW.room_snapshot:=v_room;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    NEW.school_id::text||':'||NEW.substitute_teacher_principal_id::text||':'||
+    EXTRACT(ISODOW FROM NEW.cover_date)::integer::text||':'||v_period_id::text,0));
+  RETURN NEW;
+END;
+$v92$;
+
+COMMENT ON FUNCTION public.validate_v60_staff_substitution() IS
+'Validates dated substitution eligibility. Staff profile/user rows use SHARE locks, compatible with timetable teacher foreign-key KEY SHARE locks, to avoid assignment-end lock-order deadlocks.';
