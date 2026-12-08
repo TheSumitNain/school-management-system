@@ -340,3 +340,11 @@ These references establish useful product patterns, not a claim that our schema 
 Proceed in small reviewed batches: (1) finalize ERD/constraints and migration invariants; (2) implement additive schema and timezone/weekday review metadata; (3) implement deterministic legacy backfill and reconciliation; (4) implement publication ledger and resolver behind shadow-read comparison; (5) migrate consumers one by one; (6) add draft editor/publish UI only after backend invariants are proven. Do not combine destructive contract cleanup with expand/backfill. One-off date overrides are a later phase.
 
 **Product/architecture decision is closed.** The next engineering task is the detailed schema/constraint and migration design review, not an immediate broad migration.
+
+## 16. Detailed schema design handoff (2026-12-08)
+
+The approved architecture is translated into table contracts, an ERD, composite tenant/scope FK strategy, immutable published content, append-only publication lineage, strict forward-only effective dates, resolver/publish transactions, conflict/lock rules and expand/backfill/reconciliation gates in [TIMETABLE-VERSIONING-SCHEMA-DESIGN.md](TIMETABLE-VERSIONING-SCHEMA-DESIGN.md).
+
+The first rollout requires each successor publication date to be strictly later than the current chain tail. Same-day and retroactive corrections are excluded. The design also records five repository checks required before exact SQL: substitution FKs/snapshots, existing lock order, migration runner behavior, tenant timezone evidence and in-place period/entry FK feasibility.
+
+**Status:** design artifact only; no application code, schema, migration, API or UI changed. Next: complete those read-only repository checks, then finalize exact DDL and migration tests.
