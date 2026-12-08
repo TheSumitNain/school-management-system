@@ -185,3 +185,39 @@ The command ended with package `PASS`. Windows printed a temporary test-executab
 The V92/V93 migrations and tests remain legacy period-ID/IST consumers. They must be carried forward into the eventual versioned, school-local date and interval contract; they are not that contract.
 
 **Next audit gate:** inspect the existing recurring-entry, substitution, leave-approval and publication write paths together, then define and test one date-resolved half-open interval conflict/lock contract before authoring versioning DDL.
+
+
+## 14. Recurring-entry, period-edit and leave lock-path follow-up (2026-12-08)
+
+Read-only inspection of the current repository paths:
+
+### Recurring timetable-entry writes
+
+- `SaveTimetableEntry` performs INSERT/UPDATE in a transaction. PostgreSQL obtains the target row lock for UPDATE before row-level triggers run; the V63 timetable guard then takes the teacher/weekday/period advisory key and checks active current/future substitute coverage.
+- `DeleteTimetableEntry` deletes in a transaction. The V60 guard rejects deletion whenever any substitution history references the entry, including cancelled/past history. The row-level delete lock serializes with V61's explicit `FOR UPDATE` of the referenced entry during substitution creation.
+- This is source-path evidence for entry-row-before-slot-key ordering on the write paths. It is not yet a forced-concurrency test for entry removal or teacher/period update versus substitution creation; those remain open test cases.
+
+### Period timing and reorder writes
+
+- `SaveTimetablePeriod` and `ReorderTimetablePeriod` first take a year-scoped `timetable-periods:{school}:{year}` transaction advisory lock.
+- For an existing period edit, the repository then locks all linked timetable entries in ascending ID order, locks the period row, and checks for active current/future substitutions before changing period timing.
+- Reorder locks entries for both affected periods in ascending entry ID order, then locks both period rows in ascending period ID order. The year-scoped period-set advisory key serializes period-set edits/reorders and protects the temporary period number used during swaps.
+- Substitution creation takes the referenced entry row before its teacher/day/period slot advisory key. It does not request the period-set advisory key or lock the period row in the inspected V60/V61/V92 validator path. The observed lock families therefore do not form an obvious period-set ↔ entry-row cycle; forced period-edit/reorder vs substitution tests are still required before treating this as proven.
+
+### Approved leave path
+
+- Leave approval takes the per-school/staff leave-timeline advisory lock before locking the pending leave request row.
+- The approval UPDATE invokes V72, which acquires all school period/day slot advisory keys for the request date range in deterministic `(weekday, period_id)` order, then checks for active current/future substitutions.
+- After the UPDATE/trigger path, the repository locks the active staff profile, projects daily attendance rows and writes audit events in the same transaction.
+- Substitution creation takes its entry row and shared substitute slot key before checking approved leave. It does not take the leave-timeline advisory key or lock the leave request row in the inspected trigger path. The shared slot key provides the intended serialization point for the leave-vs-substitution outcome.
+- V72 currently cross-joins every period in the school with every date in the leave range, rather than resolving the timetable applicable to each school-local date. This is intentionally conservative legacy locking, but it over-locks unrelated academic-year periods and cannot represent distinct timing sets or overlapping intervals with different period IDs.
+
+### Remaining verification
+
+Add bounded PostgreSQL forced-interleaving tests for:
+1. Substitution creation vs entry deletion (assert history protection and no orphaned substitution).
+2. Substitution creation vs entry teacher/period update (assert one serial outcome and snapshot consistency).
+3. Substitution creation vs period timing edit/reorder (assert active-cover guard or new timing snapshot, with atomic audit state).
+4. Leave approval vs substitution on each applicable date/period, including multi-day ranges and partial-day leave semantics.
+
+Do not change these legacy locks independently. The versioned implementation must replace the slot key, conflict predicate and leave lock expansion as one coordinated protocol.
