@@ -106,7 +106,7 @@ Resolver input is school, academic year, section and DATE. Validate ownership/da
 - Allocation conflicts: actual interval intersection for the date-resolved timetable.
 - Reject teacher, section or normalized-room overlapping allocations; reject break/non-working-day allocations.
 - Revalidate on write and publish; UI preview is not authority.
-- Proposed lock order: publication scope → version → timing sets ordered by ID → resource lock keys ordered by type/ID → periods/entries ordered by ID. This is provisional until existing assignment/substitution locks are inspected. Reconcile globally before implementation to prevent deadlocks.
+- Proposed publication path: publication scope → version → timing sets ordered by ID → affected legacy timetable-entry rows ordered by ID → compatible substitution resource locks → remaining period/entry mutations. This remains provisional because assignment-end begins with an assignment-row lock, while substitution creation begins with an entry-row lock. Do not acquire a resource lock and then wait for an entry row. For cross-timing-set conflicts, the resource key and validation predicate must represent actual overlapping time intervals, not just `period_id`.
 
 ## 6. Expand/backfill/reconcile
 
@@ -156,13 +156,15 @@ V60 `staff_substitutions` stores both `timetable_entry_id` and `period_id`, plus
 
 ### Existing lock order — important correction
 
-The V60 substitution validator locks the recurring timetable-entry row first (`SELECT ... FOR UPDATE`), then locks staff and assignment rows during eligibility checks, and acquires the substitute teacher/day/period advisory key before returning. The timetable-entry guard also uses the shared teacher/day/period advisory key to serialize recurring schedule writes against active dated coverage. The Staff Management roadmap records the V61 hardening explicitly: lock the timetable-entry row, then acquire the shared teacher/weekday/period advisory key before validation. V63 later narrows recurring schedule-change blocking to current/future active coverage while retaining completed history.
+V60's substitution validator locks the recurring timetable-entry row first (`SELECT ... FOR UPDATE`), then validates the date/weekday and eligibility, locks staff/user/assignment rows, snapshots the current timetable values, and acquires the teacher/day/period advisory key. V61 adds a separate `BEFORE INSERT OR UPDATE` trigger named `trg_lock_v61_staff_substitution_slot`. PostgreSQL fires same-kind triggers alphabetically by name, so this V61 trigger runs before V60's `trg_validate_v60_staff_substitution`: it locks the referenced entry row, then acquires the same substitute-teacher/weekday/period advisory key before V60 performs its eligibility checks. V60 later reacquires that transaction-level advisory lock in the same transaction. V62 additionally locks the canonical `auth_principals` row to validate active staff-principal status.
 
-**Consequence:** the earlier proposed lock order in Section 5 must not put resource advisory locks before existing timetable-entry row locks. For any operation touching legacy recurring entries, use the compatible prefix: publication/scope lock (if needed) → affected existing timetable-entry rows in ascending ID order → shared teacher/day/period advisory keys in deterministic sorted order → remaining version/timing/period/entry mutations. This is a candidate global order, not yet approved for code: inspect the exact V61/V63 migration SQL and every assignment-end/replacement transaction before freezing it. Avoid holding a resource advisory key while waiting for an entry row.
+V63 replaces the recurring-entry history guard. `DELETE` remains blocked whenever any substitution history references the entry. `UPDATE` is blocked only when a linked substitution is `active` and its cover date is on/after the current IST date. The same current/future-active predicate is used when checking whether a teacher can be reused in a weekly slot; past active coverage no longer blocks future recurring edits/reuse. The immutable substitution snapshots and restrictive entry/period FKs are not changed.
+
+**Consequence:** for operations touching a legacy recurring entry, retain the entry-row-before-substitution-advisory-lock prefix. The global order is still not approved: assignment-end starts by locking the assignment row and then locks linked entries in ascending ID order, while substitution creation starts with the entry row. Forced-concurrency tests must establish whether these paths can deadlock and define bounded retry/conflict behavior. Never acquire a resource advisory lock and then wait for an entry row. The existing V61 resource key includes `period_id`; V63's conflict predicate also compares `period_id`. That is insufficient once separate timing sets can have distinct period IDs whose clock intervals overlap. Before versioned schedules can publish, replace/extend the legacy guard with a canonical interval-based resource key and overlap predicate across timing sets.
 
 ### Timezone migration implications
 
-The current V60 migration and substitution repository contain hard-coded `Asia/Kolkata` date calculations. The new `schools.timezone` setting must become the authoritative source for future local-date comparisons, but replacing those expressions must be a separate reviewed consumer migration. First prove every existing tenant's timezone; do not change historical substitution eligibility/cancellation semantics as a side effect of adding the column.
+The current V60/V63 substitution guards and other V60 lifecycle guards contain hard-coded `Asia/Kolkata` date calculations; V67 changes one login-disable guard from session `CURRENT_DATE` to a hard-coded IST date, not to a tenant-specific timezone. The new `schools.timezone` setting must become authoritative for every school-local date comparison. Inventory and migrate all substitution, assignment, staff-profile and principal/login lifecycle guards together in a separately reviewed consumer migration. First prove every existing tenant's timezone; do not change historical substitution eligibility/cancellation semantics as a side effect of adding the column.
 
 ### Migration runner
 
@@ -170,12 +172,12 @@ The current V60 migration and substitution repository contain hard-coded `Asia/K
 
 ### Still open
 
-- Exact V61/V63 migration filenames and SQL must be fetched from the branch before lock-order sign-off; the roadmap summary alone is not sufficient evidence.
-- Inspect all assignment-end/replacement transactions for lock acquisition order.
+- Prove assignment-end/replacement and substitution creation cannot deadlock under forced concurrency; exact code paths have been inspected, but no concurrency test has yet established the global order.
 - Tenant geography inventory remains unverified; `Asia/Kolkata` cannot be backfilled to every tenant until confirmed.
 - Confirm composite FKs can preserve existing entry/period identities while retaining both substitution references.
+- Design the versioned replacement for V61/V63's `period_id`-based advisory key and predicate so overlapping clock intervals across timing sets cannot double-book a teacher.
 
-**No schema or application code changed during this audit.** The global lock order remains a design gate until the exact migrations and assignment transactions are reviewed.
+**No schema or application code changed during this audit.** Lock-order and cross-timing-set conflict semantics remain implementation gates.
 
 ## 10. Deeper source audit — assignment transactions and migration semantics (2026-12-08)
 
@@ -195,7 +197,7 @@ The current V60 migration and substitution repository contain hard-coded `Asia/K
 
 ### Lock-order implication — do not freeze a single global order yet
 
-The current source shows multiple lock families: assignment row, recurring entry rows (ascending ID), staff/user/assignment eligibility rows in substitution validation, school/year period-overlap advisory key, and teacher/day/period advisory key. The V60 substitution trigger's entry-first path and assignment-end's assignment-first path must be tested together under forced concurrency. V61 is documented as hardening entry/advisory lock order, but its exact migration SQL could not yet be located from the available repository file search; do not infer its precise ordering from the roadmap summary. V63 likewise needs its exact SQL before documenting its predicate/trigger changes as source-confirmed.
+The current source shows multiple lock families: assignment row, recurring entry rows (ascending ID), staff/user/assignment eligibility rows, canonical principal row, school/year period-overlap advisory key, and teacher/day/period advisory key. V61's trigger order is now source-confirmed: its `trg_lock_v61_staff_substitution_slot` runs before V60 validation by alphabetical trigger name, locks the recurring entry row and then the shared substitute-slot advisory key; V60 validation subsequently performs eligibility row locks and reacquires the same transaction advisory key. V63's exact predicate is also confirmed: deletion remains blocked for any history; recurring-entry update and substitute weekly-slot reuse are blocked only by active covers dated today or later in hard-coded IST. Assignment-end still locks the assignment row before linked entries, so the assignment-first versus entry-first concurrency interaction must be proven with forced tests.
 
 Required concurrency tests before final lock-order approval:
 1. Substitute creation vs teacher assignment end with timetable replacement.
@@ -222,4 +224,34 @@ References: golang-migrate v4.20.1 PostgreSQL driver documentation and migration
 
 The current `schools` schema has no timezone column and no reliable country/region attribute. Existing code contains hard-coded Asia/Kolkata date calculations, but that is evidence of current product assumptions, not proof that every tenant is physically in India. Do not infer tenant geography from usernames, school names or locale. Before timezone backfill, prepare an explicit per-school timezone inventory from an authoritative operator-provided mapping. Existing schools can be proposed as `Asia/Kolkata` only after the operator confirms that mapping; unresolved tenants must remain unresolved and block the NOT NULL contract.
 
-**Current status:** source audit materially narrows the lock and migration design. Exact V61/V63 SQL and a live tenant timezone inventory are still not confirmed. No migration or runtime change has been made.
+**Current status:** V61/V63 SQL and trigger predicates are source-confirmed. The main remaining gates are forced concurrency tests for assignment-first versus entry-first transactions, interval-based locking/conflict checks across timing sets, per-tenant timezone inventory, and composite-FK feasibility. No migration or runtime change has been made.
+
+
+## 11. V61/V63 source-confirmed compatibility details (2026-12-08)
+
+### V61 — substitution slot serialization
+
+- Exact migration: `000061_serialize_staff_substitution_slot.up.sql`.
+- Adds `trg_lock_v61_staff_substitution_slot` on substitution INSERT and selected identity updates.
+- The trigger reads the referenced recurring entry `FOR UPDATE`, obtains its weekday and period ID, then takes the advisory key `school:substitute_teacher:weekday:period`.
+- Trigger names determine execution order for same-kind PostgreSQL triggers. `trg_lock_v61...` sorts before `trg_validate_v60...`; therefore the entry row and advisory key are acquired before V60's staff/user/assignment eligibility locks. V60 validation later takes the same transaction-level advisory key again.
+- The migration does not change substitution snapshots or FKs. V61's down migration removes only its trigger and function.
+
+### V63 — completed substitution history
+
+- Exact migration: `000063_allow_timetable_edits_after_completed_substitutions.up.sql`.
+- Timetable-entry DELETE remains prohibited if any substitution history references the entry.
+- Timetable-entry UPDATE is prohibited only if a linked substitution is active and `cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date`.
+- The teacher weekly-slot reuse check likewise considers only active substitutions on/after the current IST date and still matches by period ID.
+- Past active and cancelled substitutions remain immutable history; stored snapshots continue to supply historical display/export values.
+- V63 down restores the stricter V60 rule where any active substitution blocks timetable-entry UPDATE.
+
+### Consequences for versioned timing sets
+
+The existing V61/V63 resource identity is period-ID-based. With version-owned timing sets, two periods in different timing sets may have different IDs but overlapping clock intervals. Reusing the legacy lock key and equality predicate would miss that conflict. The versioned write path must lock a canonical resource key derived from school, teacher, weekday and the normalized time interval (or a rigorously equivalent slot identity), then check half-open interval overlap across all applicable timing sets. Preserve the legacy path until the new resolver and conflict guard are active; do not weaken the current trigger during expand/backfill.
+
+### Tenant-local date consumers
+
+V63, V60 staff/assignment/principal lifecycle guards and V67's login guard use hard-coded IST dates. V67 only replaces session `CURRENT_DATE` with `Asia/Kolkata`; it does not provide per-school timezone behavior. The timezone migration must inventory and update all these consumers consistently after the authoritative school timezone mapping is confirmed.
+
+**No application code, schema or migration was changed in this source-audit batch.**
