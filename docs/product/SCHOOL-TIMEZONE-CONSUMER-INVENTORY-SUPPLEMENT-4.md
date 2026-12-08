@@ -153,3 +153,42 @@ The migration history contains several replacement definitions. Relevant current
 4. Keep DATE comparisons as DATE comparisons. Do not convert attendance, cover, leave, DOB, or measurement dates to timestamps.
 5. Preserve all existing error SQLSTATE/constraint names, trigger timing, lock keys, lock ordering, row-lock modes, and transaction behavior.
 6. This is an inventory only. No production code or migration was changed.
+
+
+---
+
+## Frontend date and notification utility audit — branch-ref verification
+
+### Shared school date helper
+
+File: `frontend/src/shared/date/schoolDate.ts`
+
+- Defines a module-level `SCHOOL_TIME_ZONE = "Asia/Kolkata"`.
+- `schoolDateValue()`, `schoolDateValueYearsAgo()`, and `schoolDateValueYearsAhead()` all derive the calendar day using that fixed zone.
+- The helper has no school/timezone parameter, so every tenant currently receives the same India date.
+- The year-offset helpers clamp the day to the target month's last day. Preserve this month-end behavior when making the timezone explicit.
+- Replace the global constant with an explicit, validated IANA timezone input sourced from the authorized school context. Do not infer timezone from the browser/device.
+
+### Shared DatePicker
+
+File: `frontend/src/shared/components/DatePicker.tsx`
+
+- Imports `schoolDateValue()` for today's highlight and initial calendar date; therefore its current-day behavior inherits the global IST limitation.
+- The component accepts DATE strings (`value`, `min`, `max`) and does not currently accept a school timezone.
+- Calendar grid arithmetic uses JavaScript local `Date` operations (`getFullYear`, `getMonth`, `getDate`, `setFullYear`) after parsing date-only strings. Keep DATE values as strings at the API boundary; avoid converting them to UTC instants or formatting them through the browser's timezone.
+- When adding tenant timezone support, pass the authorized school timezone (or a precomputed school-local today DATE) to the date utility/DatePicker. Keep min/max comparisons lexicographic ISO DATE comparisons and preserve keyboard navigation, focus restoration, modal positioning, and date eligibility behavior.
+- Audit every DatePicker call site to ensure it receives the same school-local context as server validation; do not independently fetch timezone per picker.
+
+### Notification helper and scheduled work
+
+File: `frontend/src/shared/notifications.ts` only dispatches in-app toast events and generates sequence IDs; it does not calculate calendar dates or schedule delivery.
+
+The active branch tree contains no backend Go source files whose filenames match common scheduler/worker/cron/notification/reminder/background/queue terms. This filename-based result is not proof that scheduled work is absent: scheduling may be implemented under generic service/command names or external infrastructure. A full backend call-site and deployment workflow audit remains required before claiming scheduled jobs are timezone-safe.
+
+### Frontend implementation guardrails
+
+1. The browser/device timezone must never become the tenant's authoritative calendar timezone.
+2. DatePicker value/min/max remain date-only ISO strings; no timezone conversion is applied to them.
+3. Resolve the school's timezone once in the authenticated school context and pass it down; do not add per-picker API calls.
+4. Keep frontend date eligibility aligned with backend/SQL rules, including academic-year, admission, joining, employment-end, and no-future-date restrictions.
+5. This pass is an inventory only. No frontend or production code changed.
