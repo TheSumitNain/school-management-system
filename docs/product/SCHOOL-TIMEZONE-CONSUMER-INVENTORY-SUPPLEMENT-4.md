@@ -233,3 +233,31 @@ Use two distinct formatter contracts:
 - **Instant formatter:** accepts a real timestamp/instant and formats it with the owning school's IANA timezone.
 
 Do not use one ambiguous `formatDate(value)` helper for both DATE and TIMESTAMPTZ fields. Do not use browser timezone as the fallback tenant timezone.
+
+
+### Tenant timezone delivery into the frontend — API/auth contract findings
+
+Files inspected on the exact feature branch:
+
+- `frontend/src/lib/api.ts`: `Principal` and `AuthUser` include `school_id` for staff principals but have no timezone or school-context field. The current browser session identity is pinned to principal ID/type/school ID; timezone must not be inserted into the identity key or treated as authentication identity.
+- `frontend/src/features/platform-admin/api.ts`: `CreateSchoolInput` accepts name, code, initial school-admin username/password only. `CreateSchoolResponse.school` returns id/name/code/status only. `PlatformSchool` and `GET /platform/schools` client contract return id/name/code/status/created_at only. No timezone or configured/unresolved indicator exists in these frontend contracts.
+- `frontend/src/features/school-admin/api.ts`: inspected current exported API types; no school timezone/context type is present.
+- `frontend/src/app/providers.tsx`: global providers currently initialize React Query and theme/toast controllers only; there is no school-context/timezone provider. Do not add a second per-feature timezone fetch. Introduce one authenticated school-context source and distribute its resolved timezone through the app.
+- `frontend/src/features/platform-admin/pages/PlatformAdminPage.tsx`: platform audit/admin timestamps currently use browser-default `Intl.DateTimeFormat`. Platform-level timestamps need an explicitly defined platform display timezone policy; they must not accidentally inherit an arbitrary school's timezone. For school-specific audit events, use the event's owning school timezone where that is the intended display contract.
+
+### Teacher assignment date consumers
+
+File: `frontend/src/features/school-admin/pages/TeacherAssignmentsPage.tsx`
+
+- `getISTDateISO()` calculates a global IST current date and is used to display the revocation date derived from `revoked_at`.
+- `effective_from` and `effective_to` are date-only strings and are rendered by a dedicated DATE formatter that extracts YYYY-MM-DD components. Preserve this date-only behavior.
+- `revoked_at` is a timestamp. Its displayed calendar day must be computed by formatting the instant in the owning school's timezone, not by converting it to a DATE in fixed IST.
+- The DatePicker values/min/max for teacher and class-in-charge assignment effective dates are DATE strings; no timezone conversion should be applied to those values.
+
+### Frontend timezone contract implications
+
+1. Extend the authenticated school context/API contract to deliver a validated school timezone and a configured/unresolved state. Avoid a separate request from every page or DatePicker.
+2. Keep principal identity and authorization claims distinct from mutable school metadata. A timezone change should refresh the school-context cache without changing the principal identity key.
+3. Platform Admin views need a separately defined platform timestamp display policy; school-specific records may require an owning-school timezone field or server-provided display context.
+4. Onboarding must accept and validate the timezone before creating the school, persist it atomically with school/principal/audit records, and return it in the creation response. Existing schools without verified timezone remain unresolved rather than silently defaulting to IST.
+5. Do not derive a tenant timezone from browser locale, browser offset, IP geolocation, or a presumed India default.
