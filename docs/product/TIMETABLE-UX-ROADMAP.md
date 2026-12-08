@@ -453,3 +453,11 @@ The proposal defines:
 - Server-side time-interval conflict checks, tenant/scope-specific publish locking, API boundaries, performance rules and repository/handler/Playwright acceptance coverage.
 
 **No schema, API, resolver or UI implementation was added.** Existing timetable behavior remains unchanged. Four product/architecture decisions remain open before implementation: how to confirm legacy weekdays with no entries, exact replacement/split-range semantics, authoritative school timezone, and modeling of one-off exam/event days.
+
+
+### Versioning proposal — source review and recommended decisions (2026-12-08)
+
+- Inspected the existing school, academic-year and timetable foundation migrations. The current school table has no timezone field; academic years already provide school-scoped DATE boundaries; V26 has year-wide period numbering/overlap and no persisted working-day configuration.
+- Added recommended defaults to [TIMETABLE-VERSIONING-MIGRATION-PROPOSAL.md](TIMETABLE-VERSIONING-MIGRATION-PROPOSAL.md): legacy weekdays remain explicitly `needs_review` rather than being inferred from empty timetable entries; existing Indian schools receive an explicit persisted `Asia/Kolkata` timezone default; published schedule content stays immutable while an append-only publication/supersession record controls effective dates; one-off day exceptions are a separate later phase.
+- These recommendations avoid inventing school working days, relying on the server timezone, mutating published schedules or overloading the weekly pattern with exceptional dates.
+- **Approval still required.** No application code, schema, migration or endpoint was changed.
