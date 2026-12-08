@@ -477,3 +477,12 @@ The proposal defines:
 - Specified composite tenant/year/scope FK strategy, root/successor uniqueness, strict forward-only publication dates, published-content immutability, publish/resolver transactions and actual-interval conflict checks.
 - Documented expand/backfill/reconciliation/shadow-read/switch/contract gates, preservation of existing period/entry IDs and substitution snapshots, index/query expectations, and five read-only repository checks required before exact SQL.
 - **No application code, schema, migration, API or UI changed.** Next: inspect substitution FKs/joins, assignment/substitution lock order, migration runner behavior, tenant timezone evidence and composite-FK feasibility. Only then finalize exact DDL and migration tests.
+
+### Timetable versioning — substitution and migration-runner audit (2026-12-08)
+
+- Read V60 substitution schema/validator and repository reads: dated cover rows retain both recurring entry and period FKs, full class/section/subject/staff/period/room snapshots, restrictive history references and append-only identity semantics. Historical list reads use snapshots, not current timetable joins.
+- Confirmed the compatibility lock prefix: recurring timetable-entry row is locked before the shared teacher/weekday/period advisory key; staff/assignment eligibility locks are also involved. V61 hardening and V63 future-active guard are described in the Staff Management roadmap, but their exact SQL still needs to be fetched before final lock-order approval.
+- Found hard-coded `Asia/Kolkata` date calculations in the current V60 substitution logic. Future local-date consumers must migrate to persisted school timezone in a separately reviewed step; timezone backfill cannot assume every tenant is India-based without an inventory.
+- Migration command uses golang-migrate `m.Up()`; driver/version transaction semantics still need verification before assuming whole-migration atomicity.
+- Updated the schema design with these findings and corrected the candidate lock order so resource advisory locks are not acquired before existing entry-row locks.
+- **No application/schema/migration changes.** Remaining read-only checks: fetch exact V61/V63 SQL, inspect assignment-end/replacement lock order, verify tenant timezone geography and prove composite FK compatibility.
