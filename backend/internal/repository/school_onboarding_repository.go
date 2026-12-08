@@ -130,6 +130,74 @@ func (r *SchoolOnboardingRepository) CreateSchoolWithAdmin(
 	return result, nil
 }
 
+
+// UpdateSchoolTimezone serializes changes per school and writes the metadata
+// update and its audit event atomically. Existing calendar DATEs and UTC
+// timestamps are intentionally left untouched.
+type SchoolTimezoneUpdateResult struct {
+	SchoolID int64 `json:"school_id"`
+	PreviousTimezone *string `json:"previous_timezone"`
+	Timezone string `json:"timezone"`
+	Changed bool `json:"changed"`
+}
+
+var (
+	ErrPlatformSchoolTimezoneUpdateDenied = errors.New("platform school timezone update is not authorized")
+	ErrPlatformSchoolNotFound = errors.New("platform school not found")
+	ErrPlatformSchoolTimezoneConfirmationRequired = errors.New("changing an existing school timezone requires explicit confirmation")
+)
+
+func (r *SchoolOnboardingRepository) UpdateSchoolTimezone(ctx context.Context, actorPrincipalID, schoolID int64, timezone, reason string, confirmed bool) (*SchoolTimezoneUpdateResult, error) {
+	if r == nil || r.db == nil || actorPrincipalID <= 0 || schoolID <= 0 || timezone == "" {
+		return nil, ErrPlatformSchoolTimezoneUpdateDenied
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil { return nil, fmt.Errorf("begin school timezone update: %w", err) }
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var authorized bool
+	err = tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM auth_principals ap
+			JOIN principal_roles pr ON pr.principal_id=ap.id AND pr.revoked_at IS NULL
+			JOIN roles r ON r.id=pr.role_id
+			JOIN role_permissions rp ON rp.role_id=r.id
+			JOIN permissions p ON p.id=rp.permission_id
+			WHERE ap.id=$1 AND ap.principal_type='platform_admin' AND ap.status='active'
+			  AND r.principal_type='platform_admin' AND r.scope_type='platform'
+			  AND r.role_key='platform_admin' AND r.is_system=TRUE
+			  AND p.permission_key='platform.schools.update' AND p.scope_type='platform' AND p.is_active=TRUE
+		)
+	`, actorPrincipalID).Scan(&authorized)
+	if err != nil { return nil, fmt.Errorf("authorize school timezone update: %w", err) }
+	if !authorized { return nil, ErrPlatformSchoolTimezoneUpdateDenied }
+
+	var previous *string
+	err = tx.QueryRow(ctx, `SELECT timezone FROM schools WHERE id=$1 FOR UPDATE`, schoolID).Scan(&previous)
+	if errors.Is(err, pgx.ErrNoRows) { return nil, ErrPlatformSchoolNotFound }
+	if err != nil { return nil, fmt.Errorf("lock school timezone metadata: %w", err) }
+
+	result := &SchoolTimezoneUpdateResult{SchoolID:schoolID, PreviousTimezone:previous, Timezone:timezone}
+	if previous != nil && *previous == timezone {
+		if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit unchanged school timezone: %w", err) }
+		return result, nil
+	}
+	if previous != nil && !confirmed { return nil, ErrPlatformSchoolTimezoneConfirmationRequired }
+
+	if _, err := tx.Exec(ctx, `UPDATE schools SET timezone=$2 WHERE id=$1`, schoolID, timezone); err != nil {
+		return nil, fmt.Errorf("update school timezone metadata: %w", err)
+	}
+	_, err = tx.Exec(ctx, `
+		INSERT INTO audit_events(actor_principal_id, school_id, action, resource_type, resource_id, outcome, metadata)
+		VALUES($1,$2,'platform.school.timezone.updated','school',$2::text,'success',
+		       jsonb_build_object('previous_timezone',$3::text,'new_timezone',$4::text,'reason',$5::text))
+	`, actorPrincipalID, schoolID, previous, timezone, reason)
+	if err != nil { return nil, fmt.Errorf("audit school timezone update: %w", err) }
+	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit school timezone update: %w", err) }
+	result.Changed = true
+	return result, nil
+}
+
 func mapSchoolOnboardingError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
