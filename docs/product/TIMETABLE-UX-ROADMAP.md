@@ -231,3 +231,13 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Existing manual Period Number editing remains available for explicit number changes; Up/Down is the convenient adjacent-reorder workflow.
 - Added handler validation, PostgreSQL integration assertions for successful atomic swap and active-substitution protection, and Playwright coverage for edge-disabled controls and the reorder request.
 - **Validation pending:** frontend typecheck/design-token check, production build, focused timetable Playwright test, focused PostgreSQL integration test, backend package suite and `go vet ./...`.
+
+
+#### Adjacent period reordering — validation passed (2026-12-08)
+
+- Frontend `npm run typecheck` passed, including the centralized design-token check.
+- Frontend production `npm run build` passed.
+- Focused `e2e/timetable-conflict-preview.spec.ts` passed (1/1), including disabled boundary controls and successful reorder request/UI order refresh.
+- PostgreSQL `TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration` is included in the repository package run and passed with the repository suite.
+- Backend repository, handler and service package suites passed.
+- `go vet ./...` completed without errors.
