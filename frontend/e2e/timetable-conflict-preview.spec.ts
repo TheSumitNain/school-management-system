@@ -281,6 +281,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(page.getByRole("button", { name: "Add class to Tuesday, Period 1" })).toBeVisible();
   expect(entryQueries).toHaveLength(queryCountBeforeMobileNavigation);
 
+  await mobileDayNav.getByRole("button", { name: "All" }).click();
   await page.locator(".timetable-filters").getByRole("button", { name: "Class / section" }).click();
   await page.getByRole("option", { name: "Class 6 · Section A" }).click();
   const removeClass = page.getByRole("button", { name: "Remove Mathematics from Monday" });
