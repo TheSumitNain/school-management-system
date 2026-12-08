@@ -1214,7 +1214,7 @@ func TestTimetableEntryUpdateBeforeSubstitutionCreationRejectsStaleEntryPostgres
 		t.Fatalf("grant School Admin role to integration actor: %v", err)
 	}
 
-	suffix := fmt.Sprintf("%x", time.Now().UnixNano())
+	suffix := fmt.Sprintf("%08x", uint32(time.Now().UnixNano()))
 	todayIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60)).Format("2006-01-02")
 	var yearID, classID, sectionID, subjectID, oldPeriodID, newPeriodID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years
