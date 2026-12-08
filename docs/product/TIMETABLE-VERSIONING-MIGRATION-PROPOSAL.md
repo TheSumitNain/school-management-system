@@ -342,3 +342,12 @@ The approved architecture is translated into table contracts, an ERD, composite 
 The first rollout requires each successor publication date to be strictly later than the current chain tail. Same-day and retroactive corrections are excluded. The design also records five repository checks required before exact SQL: substitution FKs/snapshots, existing lock order, migration runner behavior, tenant timezone evidence and in-place period/entry FK feasibility.
 
 **Status:** design artifact only; no application code, schema, migration, API or UI changed. Next: complete those read-only repository checks, then finalize exact DDL and migration tests.
+
+
+## 17. Timezone inventory evidence update (2026-12-08)
+
+The detailed schema audit in `TIMETABLE-VERSIONING-SCHEMA-DESIGN.md`, section 15, confirms that the current `schools` table and onboarding flow do not store country, address, region or timezone. The platform school list likewise exposes no authoritative geographic field. Therefore the previously stated conditional India backfill rule is not executable from current repository data: there is presently no verified source to identify which tenant rows qualify.
+
+**Implementation sequencing update:** first introduce explicit IANA timezone capture for new schools and an authorized, audited resolution workflow for existing schools. Keep existing tenant timezone nullable/unresolved during the expand phase; do not bulk-fill `Asia/Kolkata` or enforce `NOT NULL` until a tenant-by-tenant reconciliation proves all rows configured. The Go `schooltime` constant and all SQL guards with hard-coded `Asia/Kolkata` must move together to school-aware date calculation before enabling tenant-local lifecycle behavior. A timezone change must preserve historical DATE values, substitution snapshots, publication dates and UTC audit instants.
+
+This evidence does not change the approved version/publication architecture. It adds a concrete rollout blocker and prevents an unsafe default. No code or migration is authorized by this documentation update.
