@@ -142,11 +142,22 @@ func TestUpdateSchoolTimezonePostgresIntegration(t *testing.T) {
 	defer func(){ _,_ = pool.Exec(context.Background(),`UPDATE schools SET timezone=$2 WHERE id=$1`,schoolID,originalTimezone) }()
 
 	repo := NewSchoolOnboardingRepository(pool)
-	first, err := repo.UpdateSchoolTimezone(ctx,platformAdminID,schoolID,"Asia/Kolkata","Initial timezone configuration for integration test",false)
+	first, err := repo.UpdateSchoolTimezone(ctx,platformAdminID,schoolID,"Asia/Kolkata","Initial timezone configuration for integration test",nil,false)
 	if err != nil { t.Fatalf("configure unresolved school timezone: %v",err) }
 	if !first.Changed || first.Timezone!="Asia/Kolkata" { t.Fatalf("unexpected initial timezone update: %+v",first) }
 
-	if _,err:=repo.UpdateSchoolTimezone(ctx,platformAdminID,schoolID,"Asia/Dubai","Approved timezone change for integration test",false); !errors.Is(err,ErrPlatformSchoolTimezoneConfirmationRequired) {
+	expectedTimezone := "Asia/Kolkata"
+	if _, err := pool.Exec(ctx, `UPDATE schools SET timezone='Europe/London' WHERE id=$1`, schoolID); err != nil {
+		t.Fatalf("simulate concurrent timezone change: %v", err)
+	}
+	if _, err := repo.UpdateSchoolTimezone(ctx, platformAdminID, schoolID, "Asia/Dubai", "Stale timezone approval must be rejected", &expectedTimezone, true); !errors.Is(err, ErrPlatformSchoolTimezoneStateChanged) {
+		t.Fatalf("stale timezone approval error=%v, want ErrPlatformSchoolTimezoneStateChanged", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE schools SET timezone='Asia/Kolkata' WHERE id=$1`, schoolID); err != nil {
+		t.Fatalf("restore expected timezone for confirmation test: %v", err)
+	}
+
+	if _,err:=repo.UpdateSchoolTimezone(ctx,platformAdminID,schoolID,"Asia/Dubai","Approved timezone change for integration test",&expectedTimezone,false); !errors.Is(err,ErrPlatformSchoolTimezoneConfirmationRequired) {
 		t.Fatalf("existing timezone change without confirmation error=%v",err)
 	}
 	var stillConfigured string
@@ -154,7 +165,7 @@ func TestUpdateSchoolTimezonePostgresIntegration(t *testing.T) {
 		t.Fatalf("unconfirmed update changed timezone: value=%q err=%v",stillConfigured,err)
 	}
 
-	second,err:=repo.UpdateSchoolTimezone(ctx,platformAdminID,schoolID,"Asia/Dubai","Approved timezone change for integration test",true)
+	second,err:=repo.UpdateSchoolTimezone(ctx,platformAdminID,schoolID,"Asia/Dubai","Approved timezone change for integration test",&expectedTimezone,true)
 	if err!=nil { t.Fatalf("confirmed timezone change: %v",err) }
 	if !second.Changed || second.PreviousTimezone==nil || *second.PreviousTimezone!="Asia/Kolkata" || second.Timezone!="Asia/Dubai" {
 		t.Fatalf("unexpected confirmed timezone update: %+v",second)
@@ -172,7 +183,7 @@ func TestUpdateSchoolTimezonePostgresIntegration(t *testing.T) {
 		t.Fatalf("expected one atomic timezone audit event, count=%d err=%v",auditCount,err)
 	}
 
-	if _,err:=repo.UpdateSchoolTimezone(ctx,actorID,schoolID,"Asia/Kolkata","Unauthorized attempt by staff actor",true); !errors.Is(err,ErrPlatformSchoolTimezoneUpdateDenied) {
+	if _,err:=repo.UpdateSchoolTimezone(ctx,actorID,schoolID,"Asia/Kolkata","Unauthorized attempt by staff actor",&expectedTimezone,true); !errors.Is(err,ErrPlatformSchoolTimezoneUpdateDenied) {
 		t.Fatalf("staff timezone update error=%v, want denied",err)
 	}
 }
