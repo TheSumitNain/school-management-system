@@ -345,3 +345,12 @@ Offer class/section, teacher, room/lab and date-specific views using the same ef
 - Each step verifies focus moves to the first invalid control, `aria-invalid` and `aria-describedby` point to the field-specific message, and correcting a field clears its invalid state.
 - Required markers for all four period fields are asserted. This adds no application API behavior or extra data fetching.
 - **Validation passed (2026-12-08):** frontend typecheck (including design-token check) and production build passed; after correcting the test flow to wait for the successfully saved edit dialog to close, focused `e2e/timetable-conflict-preview.spec.ts --workers=1` passed (1/1). No application behavior changed in the test-flow correction; backend tests were not rerun.
+
+### Academic-year switch loading isolation — implementation added (validation pending, 2026-12-08)
+
+- Changing the selected academic year now clears the previous year's periods, recurring entries, sections and teacher-subject assignments immediately, while the selected year remains visible in the filter.
+- Year-scoped reference-data requests share an AbortController. A subsequent year selection, refresh or effect cleanup cancels the older request so a late response cannot replace the currently selected year's data.
+- Refresh and post-mutation timetable reloads use the same request coordination, preventing an older reload from winning a race against a newer selection.
+- The implementation passes the existing AbortSignal through the existing API helpers; it adds no endpoints, queries or extra data requests.
+- Focused Playwright coverage now switches between two academic years with a deliberately delayed response and checks that old timetable entries disappear during loading and the selected year's data returns after the switch.
+- **Validation pending:** frontend typecheck/design-token check, production build and focused timetable Playwright spec.
