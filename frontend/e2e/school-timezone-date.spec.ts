@@ -36,3 +36,15 @@ test("timezone helpers fail closed for missing, whitespace-padded and invalid zo
 test("timezone helpers reject invalid instants", () => {
   expect(() => schoolDateValueForTimezone("Asia/Kolkata", new Date(Number.NaN))).toThrow(RangeError);
 });
+
+
+test("date-only formatting preserves the calendar day independently of browser timezone", async () => {
+  const { formatSchoolDateOnly } = await import("../src/shared/date/schoolDate");
+
+  expect(formatSchoolDateOnly("2026-12-31")).toBe(
+    new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC", calendar: "gregory", numberingSystem: "latn" }).format(new Date("2026-12-31T00:00:00.000Z")),
+  );
+  expect(formatSchoolDateOnly("2026-12-31T00:00:00Z")).toBe(formatSchoolDateOnly("2026-12-31"));
+  expect(formatSchoolDateOnly("2026-02-30")).toBe("2026-02-30");
+  expect(formatSchoolDateOnly("not-a-date")).toBe("not-a-date");
+});
