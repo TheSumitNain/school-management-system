@@ -15,6 +15,7 @@ type Props = {
 
 export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }: Props) {
   const [selectedSchoolID, setSelectedSchoolID] = useState<number | null>(null);
+  const [configurationFilter, setConfigurationFilter] = useState<"all" | "unresolved" | "invalid" | "validated">("all");
   const [timezone, setTimezone] = useState("");
   const [reason, setReason] = useState("");
   const [fieldError, setFieldError] = useState("");
@@ -26,10 +27,22 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
     () => schools.find(school => school.id === selectedSchoolID) ?? null,
     [schools, selectedSchoolID],
   );
+  const timezoneCounts = useMemo(() => ({
+    unresolved: schools.filter(school => !school.timezone_configured).length,
+    invalid: schools.filter(school => school.timezone_configured && !school.timezone_valid).length,
+    validated: schools.filter(school => school.timezone_configured && school.timezone_valid).length,
+  }), [schools]);
+  const visibleSchools = useMemo(() => schools.filter(school => {
+    if (configurationFilter === "unresolved") return !school.timezone_configured;
+    if (configurationFilter === "invalid") return school.timezone_configured && !school.timezone_valid;
+    if (configurationFilter === "validated") return school.timezone_configured && school.timezone_valid;
+    return true;
+  }), [schools, configurationFilter]);
 
   useEffect(() => {
     if (!schools.some(school => school.id === selectedSchoolID)) {
-      setSelectedSchoolID(schools[0]?.id ?? null);
+      const firstNeedsReview = schools.find(school => !school.timezone_configured || !school.timezone_valid);
+      setSelectedSchoolID(firstNeedsReview?.id ?? schools[0]?.id ?? null);
     }
   }, [schools, selectedSchoolID]);
 
@@ -94,10 +107,24 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
         : error ? <div className="table-message error-text">{error instanceof Error ? error.message : "Unable to load schools."}<button type="button" className="platform-inline-button" onClick={onRetry}>Retry</button></div>
         : !schools.length ? <div className="table-message">No schools are available.</div>
         : <>
+          <div className="platform-timezone-summary" aria-label="Timezone reconciliation summary">
+            <div><b>{timezoneCounts.unresolved}</b><span>Unresolved</span></div>
+            <div><b>{timezoneCounts.invalid}</b><span>Invalid identifier</span></div>
+            <div><b>{timezoneCounts.validated}</b><span>Validated</span></div>
+            <div><b>{schools.length}</b><span>Total schools</span></div>
+          </div>
+          <label className="platform-timezone-filter"><FieldLabel label="Filter schools" />
+            <select value={configurationFilter} onChange={event => setConfigurationFilter(event.target.value as typeof configurationFilter)}>
+              <option value="all">All schools</option>
+              <option value="unresolved">Unresolved</option>
+              <option value="invalid">Invalid identifier</option>
+              <option value="validated">Validated</option>
+            </select>
+          </label>
           <div className="table-scroll">
             <table>
               <thead><tr><th>School</th><th>Status</th><th>Timezone</th><th>Configuration</th></tr></thead>
-              <tbody>{schools.map(school => <tr key={school.id}>
+              <tbody>{visibleSchools.map(school => <tr key={school.id}>
                 <td><b>{school.name}</b><small className="platform-subtext">{school.code} · #{school.id}</small></td>
                 <td><span className={`pill ${school.status === "active" ? "active" : "inactive"}`}>{school.status}</span></td>
                 <td>{school.timezone ?? "—"}</td>
