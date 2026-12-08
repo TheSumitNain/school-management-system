@@ -712,20 +712,24 @@ func TestStaffLeaveDecisionAndCancellationRaceHasOneAuditedWinnerPostgresIntegra
 	}()
 	close(start)
 
-	successes, notFound := 0, 0
+	successes, losers := 0, 0
 	for i := 0; i < 2; i++ {
 		err := <-results
 		switch {
 		case err == nil:
 			successes++
-		case errors.Is(err, ErrStaffLeaveNotFound):
-			notFound++
+		case errors.Is(err, ErrStaffLeaveNotFound), errors.Is(err, ErrInvalidStaffLeave):
+			// The losing cancellation may observe the approved state either
+			// before it starts waiting (missing reason is invalid for approved
+			// leave) or after it observed pending and waited behind approval
+			// (stale pending intent is not found). Neither may add a transition.
+			losers++
 		default:
 			t.Fatalf("unexpected decision/cancellation race error: %v", err)
 		}
 	}
-	if successes != 1 || notFound != 1 {
-		t.Fatalf("race outcomes successes=%d notFound=%d; want one winner and one loser", successes, notFound)
+	if successes != 1 || losers != 1 {
+		t.Fatalf("race outcomes successes=%d losers=%d; want one winner and one loser", successes, losers)
 	}
 
 	var status string
