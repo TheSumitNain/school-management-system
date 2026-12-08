@@ -62,7 +62,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
           section_name: "B", class_name: "Class 6", subject_id: 14, subject_name: "History",
           teacher_principal_id: 503, teacher_username: "teacher.three", teacher_subject_assignment_id: 604,
           period_id: 2, period_number: 2, period_name: "Period 2", starts_at: "09:40", ends_at: "10:20",
-          day_of_week: 1, room: "Room 2",
+          day_of_week: 1, room: "Room 2", has_substitution_history: true,
         },
       ] } });
       return;
@@ -108,6 +108,9 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
+  const protectedRemove = page.getByRole("button", { name: "Cannot remove History from Monday: substitution history exists" });
+  await expect(protectedRemove).toBeDisabled();
+  await expect(protectedRemove).toHaveAttribute("title", "This class has substitution history and must be kept for historical records.");
 
   await page.getByRole("button", { name: "Show days" }).click();
   await page.getByRole("option", { name: "Monday" }).click();
