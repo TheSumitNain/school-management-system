@@ -329,3 +329,37 @@ This result is deliberately narrow. It does not prove a global lock order, does 
 5. **Schema compatibility:** composite FK feasibility, legacy ID preservation, substitution snapshot/history compatibility and expand/backfill/switch/contract rollback behavior remain to be verified before migration authoring.
 
 **Current decision:** continue read-only source/design verification. Do not author versioning DDL or weaken V61/V63/V72 legacy guards until the interval-aware replacement is implemented and tested across every writer. The three legacy concurrency scenarios are verified; the overall versioned timetable remains a design-stage effort.
+
+
+## 9. Publication concurrency and historical-substitution test gates
+
+The publication ledger and resolver are design-only. Do not implement publication writes until these forced PostgreSQL interleavings have deterministic lock identities, explicit expected outcomes, and persisted-state assertions.
+
+### Shared serialization contract required
+
+- A publication and every date-resolved substitution write that could observe or be affected by that publication must serialize on a compatible school/year/scope/date identity. Section overrides must be resolved before falling back to the school default; the lock protocol must cover both the selected scope and any default scope whose fallback decision can change.
+- Lock keys must be acquired in a stable global order when more than one scope/resource is involved. A writer must not hold a resource lock and then wait for an entry row if another writer can hold that entry row while waiting for the same resource.
+- Publication must validate the current chain tail after acquiring its scope lock, then append exactly one successor. A unique constraint is a final integrity guard, not the concurrency protocol.
+- The effective date must not silently reinterpret already-created substitution history. Before publishing, validate whether any existing current/future substitution in the affected scope/date range would resolve to a different recurring entry/version. Either reject the publication with a domain conflict or require an explicit, separately audited migration/resolution workflow. Do not rewrite historical substitution snapshots or silently repoint their entry/period foreign keys.
+- A publication's date must be strictly later than its predecessor's date and within the academic year. This alone is not sufficient to protect existing substitutions; the explicit dependency check above is also required.
+- If a school-default publication can change the fallback selected for a section, publication must account for every affected section override gap. Do not lock only the default scope and assume section resolution is unaffected.
+
+### Forced interleaving matrix
+
+1. **Substitution first, publication second:** pause substitution after it has acquired the date/scope serialization resource and resolved the currently published version. Start publication whose effective date includes that substitution date. The publication must wait, then detect the newly committed substitution dependency and reject or require explicit resolution. Assert no publication row, no version freeze, and no partial audit event.
+2. **Publication first, substitution second:** pause publication while it owns the same serialization resource. Start substitution for a date covered by the new publication. After publication commits, substitution must resolve the new complete version and persist snapshots/foreign keys from that version only. Assert no mixed allocations from default and override.
+3. **Concurrent publication attempts:** start two publish transactions for the same school/year/scope and effective-date chain tail. Exactly one successor may commit; the other must return a stable domain conflict after re-reading the chain. Assert one ledger row, one published version transition, and one audit event.
+4. **Default publication versus section override resolution:** force a default publication to race with substitution for a section that has an active override on one date and falls back to default on another. Each date must resolve exactly one complete version; no cross-scope allocation merge or unprotected fallback race is allowed.
+5. **Existing future cover dependency:** create a future substitution under the current publication, then attempt to publish a successor effective on or before that cover date. Publication must reject unless an explicit resolution workflow preserves the cover's original schedule identity and snapshots.
+
+### Required assertions for every case
+
+- Exact winning/losing transaction and documented domain error; no sleep-only race assumptions.
+- Bounded lock observation and timeout; verify the intended PostgreSQL wait edge before releasing barriers.
+- Ledger predecessor/successor chain remains linear and append-only.
+- Published version content is immutable; failed publication leaves draft content editable.
+- Substitution entry/period references and immutable snapshots remain consistent.
+- Audit rows are atomic with their owning transaction.
+- Tenant, academic-year and section scope cannot leak across lock keys or resolver results.
+
+**Gate:** these tests and the shared lock/resolution contract must be reviewed before publication DDL or API implementation. The current legacy V60–V94 period-ID locks are not a substitute for this date-resolved protocol.
