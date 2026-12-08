@@ -248,16 +248,25 @@ Only after all callers are migrated, rollback window passes and history checks a
 - Rollback switches reads/writes to the legacy path while retaining additive data for diagnosis; never delete substitution history.
 - Destructive constraint/table cleanup requires a separate release and explicit review.
 
-## 12. Open decisions before implementation
+## 12. Product decisions — resolved
 
-1. For legacy weekdays with no entries, should admins confirm working-day status during first version review, or should an authoritative existing school calendar setting be used? Never infer from missing timetable entries.
-2. Should replacement preserve the original published version for its historical range and create a second future-range version, or use a superseding revision relation with an explicit split-range audit? Historical date resolution must remain deterministic either way.
-3. Which existing school timezone setting is authoritative for date-only resolution? If none exists, define a product default before implementation.
-4. Should one-off exam/event days be date-bounded versions or a separately modeled special-day override? Normal weekly resolution must not gain implicit exceptions.
+The four product/architecture decisions are closed in Section 15 after comparison with official Untis, PowerSchool SIS and WebUntis documentation:
 
-## 13. Approval boundary
+1. Unknown legacy weekdays use explicit `needs_review` state and require authorized administrator confirmation before first new-version publication.
+2. School-local dates/times use a persisted school-level IANA timezone; existing Indian schools are explicitly backfilled to `Asia/Kolkata`.
+3. Published schedule content is immutable. Effective-date assignment and replacement history live in an append-only publication ledger, not mutable effective-date fields on the version.
+4. One-off closures and exceptional/special schedules are a separate later date-override feature, excluded from the initial weekly versioning rollout.
 
-This proposal is ready for product/technical review only. No schema, migration, API, resolver, setup wizard or user-visible versioning controls should be implemented until the model, legacy weekday handling, replacement semantics and timezone source are approved. Existing timetable behavior remains the compatibility baseline.
+See Section 15 for the binding invariants and implementation sequence.
+
+## 13. Implementation authorization and safety boundary
+
+The product/architecture direction is approved. Engineering may proceed with the detailed schema/constraint design and then small, reviewed additive implementation batches. This is not permission to perform a broad or destructive migration in one step.
+
+Every batch must preserve existing period/entry identities and substitution history, include repository/service/handler/frontend tests appropriate to its scope, update this proposal and roadmap, and pass the relevant validation before the next migration stage. Expand/backfill/verify/shadow-read/switch/contract remains mandatory. Destructive contract cleanup requires a separate review and release decision.
+
+No application code or database migration was changed by the platform-comparison decision batch.
+
 
 
 ## 14. Technical review follow-up — recommended defaults (2026-12-08)
