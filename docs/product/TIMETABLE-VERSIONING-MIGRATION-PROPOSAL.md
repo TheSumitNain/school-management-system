@@ -351,3 +351,24 @@ The detailed schema audit in `TIMETABLE-VERSIONING-SCHEMA-DESIGN.md`, section 15
 **Implementation sequencing update:** first introduce explicit IANA timezone capture for new schools and an authorized, audited resolution workflow for existing schools. Keep existing tenant timezone nullable/unresolved during the expand phase; do not bulk-fill `Asia/Kolkata` or enforce `NOT NULL` until a tenant-by-tenant reconciliation proves all rows configured. The Go `schooltime` constant and all SQL guards with hard-coded `Asia/Kolkata` must move together to school-aware date calculation before enabling tenant-local lifecycle behavior. A timezone change must preserve historical DATE values, substitution snapshots, publication dates and UTC audit instants.
 
 This evidence does not change the approved version/publication architecture. It adds a concrete rollout blocker and prevents an unsafe default. No code or migration is authorized by this documentation update.
+
+## 18. School timezone ownership and onboarding/API source audit (2026-12-08)
+
+Read-only inspection of the current onboarding and Platform Admin surfaces confirms the following:
+
+- `schools` is created by migration V1 with only `name`, `code`, `status`, and timestamps. It has no country, address, region, locale, or timezone evidence.
+- New schools are created through `POST /platform/schools`. The route requires both `platform.schools.create` and `platform.school_admins.create`; the handler/service input currently accepts name, code, School Admin username, and initial password only.
+- `SchoolOnboardingRepository.CreateSchoolWithAdmin` inserts the school, creates the first School Admin, assigns the system role, and writes `platform.school.created` in one transaction. A timezone supplied during onboarding should be validated and persisted in this same transaction, and the creation audit metadata should record the IANA timezone.
+- The Platform Admin directory is `GET /platform/schools`, gated by `platform.schools.read`. Its query and frontend type currently expose only ID, name, code, status, and creation time; it does not expose timezone or resolution state.
+- Permission `platform.schools.update` already exists in the RBAC catalogue (description: update platform-level school metadata), but the inspected API router has no school metadata update route. This is the natural permission boundary to use for an explicit existing-school timezone resolution/change workflow; do not repurpose `school.settings.update` or allow ordinary School Admin edits to silently change the system's date semantics.
+- Platform audit infrastructure already exists under `GET /platform/audit-events`, and onboarding writes an atomic creation event. The existing-school timezone workflow must write an atomic, append-only audit event containing old timezone (including unresolved/null), new timezone, actor, school, and an explicit resolution/change reason. Require a confirmation step when changing an already-resolved timezone; never rewrite historical DATE values, snapshots, or UTC audit instants.
+
+### Contract to carry into implementation
+
+1. Require a valid IANA timezone for every newly onboarded school; reject blank, invalid, or non-canonical identifiers. Do not infer a timezone from server location, browser locale, or a guessed country.
+2. Add a platform-scoped, permission-gated metadata update endpoint using `platform.schools.update` for existing-school resolution. Require a reason and audit the before/after values in the same transaction as the update. Keep unresolved legacy rows nullable until explicitly reconciled.
+3. Extend the Platform Admin school directory with timezone and a clear configured/unresolved state so reconciliation is actionable. Keep this list page-bounded and avoid a per-school detail/API call pattern.
+4. Preserve onboarding atomicity: school row, timezone, first admin, role assignment, and audit event either all commit or all roll back.
+5. Do not enable school-local lifecycle behavior until every affected Go and SQL consumer has been migrated consistently. In particular, the existing V60/V63/V67/V72 hard-coded IST guards remain an implementation blocker; a timezone column alone is not sufficient.
+
+**Status:** API/data ownership contract clarified by source audit only. No application code, migration, route, or UI was changed in this section. Next implementation gate: review platform school metadata mutation/audit conventions and design the additive migration plus service/handler tests before coding.
