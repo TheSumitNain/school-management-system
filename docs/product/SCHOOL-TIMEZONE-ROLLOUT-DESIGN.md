@@ -202,6 +202,15 @@ The first implementation batch now adds:
 - The platform school directory now returns nullable timezone and a derived `timezone_configured` flag, without adding per-school lookup requests.
 - Unit tests cover canonical region identifiers, a region alias, invalid/blank/whitespace identifiers, Local, UTC/IST/EST, numeric offsets, missing timezone, Go validation failure, PostgreSQL mismatch and database outage handling.
 
-**Not implemented in this batch:** existing-school timezone mutation endpoint, `platform.schools.update` authorization flow, reasoned confirmation/audit for timezone changes, shared authenticated tenant context, and tenant-local date enforcement. Existing NULL timezone rows remain unresolved. No IST consumer or historical date was changed. Do not use the new column to activate tenant-local behavior yet.
+**Implemented in the existing-school timezone update batch:**
 
+- `PATCH /platform/schools/:schoolID/metadata/timezone` is protected by `platform.schools.update` middleware and repeats active Platform Admin permission validation inside the repository transaction.
+- The service validates the exact identifier with bundled Go tzdata and PostgreSQL `pg_timezone_names` before opening the update transaction.
+- The repository locks the target school row with `SELECT ... FOR UPDATE`, compares the old value after acquiring the lock, and treats an identical value as an idempotent no-op.
+- Changing an already configured timezone requires explicit `confirmed: true`; all actual changes require a trimmed 10–500 character reason.
+- The timezone metadata update and `platform.school.timezone.updated` audit event (previous timezone, new timezone, actor, reason) commit atomically.
+- Platform Admin school directory exposes configured/unresolved state and timezone management UI; changing an existing timezone requires a confirmation dialog.
+- Tests cover service/handler validation and a PostgreSQL integration path for confirmation, audit metadata and staff denial.
+
+**Still not implemented:** shared authenticated tenant context, tenant-local date helpers, DATE/timestamp consumer migration, SQL trigger/function migration, scheduler migration, and enforcement for unresolved schools. Existing NULL timezone rows remain unresolved. No IST consumer or historical date was changed.
 Operational follow-up: run migration V95 and backend/frontend validation on the integration environment before relying on the onboarding change. The repository tools did not execute those test commands.
