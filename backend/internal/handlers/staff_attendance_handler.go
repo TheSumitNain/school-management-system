@@ -208,6 +208,8 @@ func writeStaffAttendanceError(c *gin.Context, err error) {
     switch {
     case errors.Is(err, repository.ErrSchoolTimezoneNotConfigured), errors.Is(err, schooltime.ErrTimezoneNotConfigured):
         c.JSON(http.StatusConflict, gin.H{"status":"error","message":"School timezone must be configured before date-sensitive attendance operations"})
+    case errors.Is(err, repository.ErrSchoolTimezoneInvalid):
+        c.JSON(http.StatusConflict, gin.H{"status":"error","message":"School timezone is invalid. Contact the Platform Admin to correct the school configuration"})
     case errors.Is(err, repository.ErrSchoolTimezoneChanged):
         c.JSON(http.StatusConflict, gin.H{"status":"error","message":"School timezone changed. Refresh the school session and retry the operation"})
     case errors.Is(err, repository.ErrSchoolTimezoneSchoolNotFound):
