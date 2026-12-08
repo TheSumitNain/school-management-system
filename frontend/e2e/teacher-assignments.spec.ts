@@ -394,7 +394,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   });
   await page.goto("/");
   await page.getByLabel("Username").fill("e2e-end"); await page.getByLabel("Password").fill("E2E-only-password");
-  await page.getByRole("button",{name:/Continue/}).click(); await page.getByRole("button",{name:"Academics"}).click();
+  await page.getByRole("button",{name:/Continue/}).click(); await page.locator(".nav-item[data-tooltip='Academics']").click();
   await page.getByRole("tab",{name:"Teacher assignments"}).click();
   const subjectRows = page.locator(".assignment-panel").first().getByRole("row");
   await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.one" }));
