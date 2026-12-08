@@ -145,3 +145,32 @@ Important rollout constraints:
 3. Avoid cross-table lookups inside CHECK constraints. PostgreSQL does not guarantee CHECK constraints remain valid when referenced rows change; use an appropriately scoped trigger or a stable row-local representation instead.
 4. A school timezone change affects the interpretation of "today" immediately but must not rewrite historical DATE values or UTC event timestamps. Confirm concurrent timezone-change locking is compatible with the business row locks used by attendance and leave operations.
 5. The future migration must replace the latest definitions, not just V49/V58 originals. In particular, preserve V86 canonical leave validation and V94's overlapping-academic-year lock scope.
+
+
+## Staff Attendance write-path lock and date contract — source audit
+
+The current repository implementation has six distinct date-sensitive write paths. They all still use the legacy global `schooltime.TodayDate()`; none is yet tenant-calendar-aware:
+
+| Operation | Repository method | Existing transactional protections |
+|---|---|---|
+| Mark present/absent/half-day | `Mark` | Permission check, leave-timeline advisory lock, approved-leave conflict check, active-profile row lock, attendance insert and audit in one transaction |
+| Manually record leave | `MarkLeave` | Permission and leave-type checks, leave-timeline advisory lock, active-profile row lock, overlap check, canonical leave request + attendance row + both audit events in one transaction |
+| Correct leave attendance | `UpdateLeave` | Same-day/past permission checks, observe row, timeline advisory lock, attendance row lock and identity recheck, canonical leave request validation/update |
+| Correct ordinary attendance | `Update` | Same-day/past permission checks, observe row, timeline advisory lock, attendance row lock and identity recheck |
+| Bulk mark | `MarkBulk` | Permission check, sorted per-staff timeline advisory locks, approved-leave checks, profile locks, atomic insert/audit CTE |
+| Mixed bulk mark | `MarkBulkMixed` | Permission check, sorted per-staff timeline advisory locks, approved-leave checks, profile locks, atomic insert/audit CTE |
+
+The daily and monthly read paths also use the global date to classify current-day versus historical permissions/scope. The handler defaults omitted daily date and month through legacy IST helpers. These read paths must be migrated alongside writes so the UI does not disagree with server authorization.
+
+### Required order for the eventual tenant-calendar integration
+
+1. At the authenticated handler boundary, obtain the validated `schooltime.Calendar` only from `SchoolCalendarFromContext`; never accept a timezone from request JSON/query parameters.
+2. Capture one UTC instant for the operation and derive one school-local DATE from that calendar. Pass the calendar (or the immutable derived date plus the expected exact timezone identifier) explicitly through service and repository interfaces. Do not recalculate `today` independently at multiple layers.
+3. In every date-sensitive write transaction, acquire `schools FOR SHARE` and verify the database timezone still equals the authenticated snapshot before acquiring any staff timeline advisory lock, staff profile lock, attendance row lock, or leave request row lock. This is the serialization point against Platform Admin timezone changes.
+4. Keep each operation's existing business lock order after that school-row lock. In particular, do not move the leave timeline lock behind the profile or attendance row lock, and preserve sorted staff-ID acquisition for bulk operations.
+5. Update the database trigger using `NEW.school_id` to resolve the tenant timezone, and retain all later migration behavior (including V86 canonical leave projection checks). The trigger must fail closed for an unresolved timezone only after the approved existing-school reconciliation gate is complete.
+6. Add integration coverage for all six write paths across at least Kolkata/Dubai/London midnight boundaries, stale authenticated timezone snapshots, unresolved schools, and concurrent Platform Admin timezone updates. Verify audit rows and canonical leave rows roll back with the attendance operation on every rejected path.
+
+### Current implementation boundary
+
+The repository helper `lockAndVerifySchoolTimezone` and its PostgreSQL integration test exist, but the six Staff Attendance write paths above do **not** call it yet. The handler/service/repository interfaces do not yet carry a `schooltime.Calendar`, and the V58/V80/V86 trigger definition remains IST-based. Therefore the helper is not evidence that Staff Attendance has been migrated. No tenant-local attendance eligibility behavior is enabled by this audit update.
