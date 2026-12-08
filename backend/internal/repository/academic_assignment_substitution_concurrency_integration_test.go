@@ -273,11 +273,10 @@ func TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgr
 }
 
 
-// TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgresIntegration
-// queues assignment-end ahead of substitution on the same replacement-assignment
-// row. The substitution owns a different entry and slot, so both operations must
-// complete in lock-queue order with consistent timetable, coverage and audit state.
-func TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgresIntegration(t *testing.T) {
+// TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration
+// forces a future substitution to acquire the ending teacher's assignment first.
+// Assignment-end must then reject the end rather than orphaning that active cover.
+func TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration(t *testing.T) {
 	_, pool, actorUserID := newPostgresIntegrationRepository(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
@@ -368,101 +367,117 @@ func TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgr
 		t.Fatalf("create independent substitution entry: %v", err)
 	}
 
-	// Hold the replacement assignment row, then queue assignment-end first.
-	barrierConn, err := pool.Acquire(ctx)
-	if err != nil { t.Fatalf("acquire replacement-assignment barrier: %v", err) }
-	defer barrierConn.Release()
-	barrierTx, err := barrierConn.Begin(ctx)
-	if err != nil { t.Fatalf("begin replacement-assignment barrier: %v", err) }
-	defer func() { _ = barrierTx.Rollback(context.Background()) }()
-	var lockedAssignmentID int64
-	if err := barrierTx.QueryRow(ctx, `SELECT id FROM teacher_subject_assignments WHERE id=$1 AND school_id=$2 FOR UPDATE`, replacementAssignmentID, schoolID).Scan(&lockedAssignmentID); err != nil {
-		t.Fatalf("hold replacement assignment row: %v", err)
-	}
-
-	type endOutcome struct { result *EndTeacherSubjectAssignmentResult; err error }
-	endResults := make(chan endOutcome, 1)
-	go func() {
-		result, endErr := NewAcademicRepository(pool).EndTeacherSubjectAssignmentWithResolutions(ctx, actorPrincipalID, schoolID, endingAssignmentID, nowIST,
-			[]TeacherAssignmentTimetableResolution{
-				{TimetableEntryID: entryIDs[0], ReplacementAssignmentID: &replacementAssignmentID},
-				{TimetableEntryID: entryIDs[1], ReplacementAssignmentID: &replacementAssignmentID},
-			})
-		endResults <- endOutcome{result: result, err: endErr}
-	}()
-
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		var waiting int
-		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query ILIKE '%FROM teacher_subject_assignments a%'`).Scan(&waiting); err != nil {
-			t.Fatalf("inspect assignment-end replacement-row waiter: %v", err)
-		}
-		if waiting == 1 { break }
-		if time.Now().After(deadline) { t.Fatalf("assignment-end did not queue on replacement assignment row; waiters=%d", waiting) }
-		time.Sleep(10 * time.Millisecond)
-	}
-
+	// Hold the ending teacher's assignment row. Queue substitution first so
+	// it owns the independent entry and waits on the matching assignment.
 	substitutionResults := make(chan *StaffSubstitution, 1)
 	substitutionErrors := make(chan error, 1)
 	go func() {
-		result, createErr := NewAcademicRepository(pool).CreateStaffSubstitution(ctx, actorPrincipalID, schoolID, substitutionEntryID, originalTeacherID,
-			replacementTeacherID, coverDate, nil, "Race with replacement assignment lock")
+		result, createErr := NewAcademicRepository(pool).CreateStaffSubstitution(
+			ctx, actorPrincipalID, schoolID, substitutionEntryID, originalTeacherID,
+			endingTeacherID, coverDate, nil, "Race with assignment end",
+		)
 		substitutionResults <- result
 		substitutionErrors <- createErr
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var waiting int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+			WHERE wait_event_type='Lock' AND query ILIKE '%INSERT INTO staff_substitutions%'`).Scan(&waiting); err != nil {
+			t.Fatalf("inspect substitution assignment-row waiter: %v", err)
+		}
+		if waiting == 1 { break }
+		if time.Now().After(deadline) { t.Fatalf("substitution did not queue on ending assignment row; waiters=%d", waiting) }
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	// Assignment-end queues behind substitution on the same assignment row.
+	type endOutcome struct { result *EndTeacherSubjectAssignmentResult; err error }
+	endResults := make(chan endOutcome, 1)
+	go func() {
+		result, endErr := NewAcademicRepository(pool).EndTeacherSubjectAssignmentWithResolutions(
+			ctx, actorPrincipalID, schoolID, endingAssignmentID, nowIST,
+			[]TeacherAssignmentTimetableResolution{
+				{TimetableEntryID: entryIDs[0], ReplacementAssignmentID: &replacementAssignmentID},
+				{TimetableEntryID: entryIDs[1], ReplacementAssignmentID: &replacementAssignmentID},
+			},
+		)
+		endResults <- endOutcome{result: result, err: endErr}
 	}()
 	deadline = time.Now().Add(10 * time.Second)
 	for {
 		var waiting int
-		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query ILIKE '%INSERT INTO staff_substitutions%'`).Scan(&waiting); err != nil {
-			t.Fatalf("inspect substitution replacement-row waiter: %v", err)
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+			WHERE wait_event_type='Lock'
+			AND query ILIKE '%SELECT academic_year_id,section_id,subject_id,teacher_principal_id%'`).Scan(&waiting); err != nil {
+			t.Fatalf("inspect assignment-end waiter: %v", err)
 		}
 		if waiting == 1 { break }
-		if time.Now().After(deadline) { t.Fatalf("substitution did not queue behind assignment-end; waiting inserts=%d", waiting) }
+		if time.Now().After(deadline) { t.Fatalf("assignment-end did not queue behind substitution; waiters=%d", waiting) }
 		time.Sleep(10 * time.Millisecond)
 	}
 
-	if err := barrierTx.Commit(ctx); err != nil { t.Fatalf("release replacement assignment row: %v", err) }
-	select {
-	case got := <-endResults:
-		if got.err != nil { t.Fatalf("assignment-end failed unexpectedly: %v", got.err) }
-		if got.result == nil || got.result.ReplacedEntries != 2 || got.result.RemovedEntries != 0 {
-			t.Fatalf("assignment-end result=%+v; want two replacements and no removals", got.result)
-		}
-	case <-ctx.Done(): t.Fatalf("assignment-end did not finish: %v", ctx.Err())
-	}
+	if err := barrierTx.Commit(ctx); err != nil { t.Fatalf("release ending assignment row: %v", err) }
 	var substitution *StaffSubstitution
 	select {
 	case substitution = <-substitutionResults:
-		if err := <-substitutionErrors; err != nil { t.Fatalf("substitution failed after assignment-end committed: %v", err) }
-		if substitution == nil || substitution.Status != "active" { t.Fatalf("substitution result=%+v; want active coverage", substitution) }
-	case <-ctx.Done(): t.Fatalf("substitution did not finish: %v", ctx.Err())
+		if err := <-substitutionErrors; err != nil { t.Fatalf("substitution failed before assignment-end: %v", err) }
+		if substitution == nil || substitution.Status != "active" {
+			t.Fatalf("substitution result=%+v; want active future cover", substitution)
+		}
+	case <-ctx.Done(): t.Fatalf("substitution did not finish after assignment barrier release: %v", ctx.Err())
+	}
+	select {
+	case got := <-endResults:
+		if got.err == nil { t.Fatalf("assignment-end unexpectedly succeeded despite future active substitution: result=%+v", got.result) }
+		if got.result != nil { t.Fatalf("failed assignment-end returned result=%+v", got.result) }
+	case <-ctx.Done(): t.Fatalf("assignment-end did not finish after substitution committed: %v", ctx.Err())
 	}
 
-	var replacedCount int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM timetable_entries WHERE school_id=$1 AND id=ANY($2::bigint[]) AND teacher_principal_id=$3 AND teacher_subject_assignment_id=$4`, schoolID, entryIDs, replacementTeacherID, replacementAssignmentID).Scan(&replacedCount); err != nil {
-		t.Fatalf("verify linked entries were replaced: %v", err)
+	var linkedEntriesUnchanged int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM timetable_entries
+		WHERE school_id=$1 AND id=ANY($2::bigint[])
+		  AND teacher_principal_id=$3 AND teacher_subject_assignment_id=$4`,
+		schoolID, entryIDs, endingTeacherID, endingAssignmentID).Scan(&linkedEntriesUnchanged); err != nil {
+		t.Fatalf("verify linked entries rolled back unchanged: %v", err)
 	}
-	if replacedCount != 2 { t.Fatalf("replacement timetable entries=%d; want 2", replacedCount) }
-	var unchangedOriginal int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM timetable_entries WHERE school_id=$1 AND id=$2 AND teacher_principal_id=$3 AND teacher_subject_assignment_id=$4`, schoolID, substitutionEntryID, originalTeacherID, originalAssignmentID).Scan(&unchangedOriginal); err != nil {
-		t.Fatalf("verify substitution entry remains unchanged: %v", err)
-	}
-	if unchangedOriginal != 1 { t.Fatalf("independent substitution entry state count=%d; want 1", unchangedOriginal) }
+	if linkedEntriesUnchanged != 2 { t.Fatalf("linked entries unchanged=%d; want 2", linkedEntriesUnchanged) }
 
+	var assignmentStillOpen int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM teacher_subject_assignments
+		WHERE id=$1 AND school_id=$2 AND effective_to IS NULL AND revoked_at IS NULL`,
+		endingAssignmentID, schoolID).Scan(&assignmentStillOpen); err != nil {
+		t.Fatalf("verify ending assignment remains effective: %v", err)
+	}
 	var substitutionRows, substitutionAudits, assignmentAudits, entryAudits int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM staff_substitutions WHERE school_id=$1 AND id=$2 AND timetable_entry_id=$3 AND status='active' AND substitute_teacher_principal_id=$4`, schoolID, substitution.ID, substitutionEntryID, replacementTeacherID).Scan(&substitutionRows); err != nil {
-		t.Fatalf("verify active substitution row: %v", err)
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM staff_substitutions
+		WHERE school_id=$1 AND id=$2 AND timetable_entry_id=$3
+		  AND status='active' AND substitute_teacher_principal_id=$4`,
+		schoolID, substitution.ID, substitutionEntryID, endingTeacherID).Scan(&substitutionRows); err != nil {
+		t.Fatalf("verify active future substitution: %v", err)
 	}
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events WHERE school_id=$1 AND resource_type='staff_substitution' AND resource_id=$2 AND action='staff.substitution.assigned'`, schoolID, fmt.Sprint(substitution.ID)).Scan(&substitutionAudits); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='staff_substitution'
+		  AND resource_id=$2 AND action='staff.substitution.assigned'`,
+		schoolID, fmt.Sprint(substitution.ID)).Scan(&substitutionAudits); err != nil {
 		t.Fatalf("verify substitution audit: %v", err)
 	}
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events WHERE school_id=$1 AND resource_type='teacher_subject_assignment' AND resource_id=$2 AND action='school.teacher_subject_assignment.ended'`, schoolID, fmt.Sprint(endingAssignmentID)).Scan(&assignmentAudits); err != nil {
-		t.Fatalf("verify assignment-end audit: %v", err)
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='teacher_subject_assignment'
+		  AND resource_id=$2 AND action='school.teacher_subject_assignment.ended'`,
+		schoolID, fmt.Sprint(endingAssignmentID)).Scan(&assignmentAudits); err != nil {
+		t.Fatalf("verify no assignment-end audit: %v", err)
 	}
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events WHERE school_id=$1 AND resource_type='timetable_entry' AND resource_id=ANY($2::text[]) AND action='school.timetable.entry.reassigned_for_assignment_end'`, schoolID, []string{fmt.Sprint(entryIDs[0]), fmt.Sprint(entryIDs[1])}).Scan(&entryAudits); err != nil {
-		t.Fatalf("verify entry replacement audits: %v", err)
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='timetable_entry'
+		  AND resource_id=ANY($2::text[])
+		  AND action='school.timetable.entry.reassigned_for_assignment_end'`,
+		schoolID, []string{fmt.Sprint(entryIDs[0]), fmt.Sprint(entryIDs[1])}).Scan(&entryAudits); err != nil {
+		t.Fatalf("verify no timetable replacement audits: %v", err)
 	}
-	if substitutionRows != 1 || substitutionAudits != 1 || assignmentAudits != 1 || entryAudits != 2 {
-		t.Fatalf("persisted state substitutions=%d substitution audits=%d assignment audits=%d entry audits=%d; want 1,1,1,2", substitutionRows, substitutionAudits, assignmentAudits, entryAudits)
+	if assignmentStillOpen != 1 || substitutionRows != 1 || substitutionAudits != 1 ||
+		assignmentAudits != 0 || entryAudits != 0 {
+		t.Fatalf("persisted state open assignment=%d substitutions=%d substitution audits=%d assignment audits=%d entry audits=%d; want 1,1,1,0,0",
+			assignmentStillOpen, substitutionRows, substitutionAudits, assignmentAudits, entryAudits)
 	}
 }
