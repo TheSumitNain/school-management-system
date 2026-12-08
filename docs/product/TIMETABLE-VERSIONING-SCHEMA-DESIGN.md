@@ -176,3 +176,50 @@ The current V60 migration and substitution repository contain hard-coded `Asia/K
 - Confirm composite FKs can preserve existing entry/period identities while retaining both substitution references.
 
 **No schema or application code changed during this audit.** The global lock order remains a design gate until the exact migrations and assignment transactions are reviewed.
+
+## 10. Deeper source audit — assignment transactions and migration semantics (2026-12-08)
+
+### V26/V60 database lock facts confirmed from SQL
+
+- V26 period-overlap trigger acquires a transaction advisory lock keyed by `school_id:academic_year_id`, then checks all periods in that school/year. This is a year-wide lock and validation, not a timing-set lock.
+- V60 substitution INSERT/identity UPDATE trigger locks the recurring `timetable_entries` row with `FOR UPDATE` first. It then validates year/date/weekday, locks original staff, substitute staff + user, and the substitute's matching teacher-subject assignment; it snapshots the referenced entry/period data; finally it takes the advisory lock keyed by `school:substitute_teacher:weekday:period`.
+- V60 recurring-entry trigger runs on INSERT/UPDATE/DELETE. For UPDATE/DELETE it rejects any row with substitution history; for INSERT/UPDATE it takes the teacher/weekday/period advisory lock and checks active substitution coverage. The trigger executes as part of the entry mutation transaction.
+- V60 substitution history trigger is append-only: identity, reason, snapshots, actor and creation timestamp cannot change; only active → cancelled is allowed. Both `timetable_entry_id` and `period_id` are restrictive FKs. Historical list reads use snapshot columns.
+
+### Assignment transaction facts confirmed in current branch
+
+- `EndTeacherSubjectAssignmentWithResolutions` starts a transaction, locks the assignment row `FOR UPDATE`, then locks every linked timetable entry in ascending ID order `FOR UPDATE`. It compares the complete live dependency set against the submitted preview, then removes or updates each entry; entry triggers execute within that same transaction. It finally sets the assignment end date and writes audit events.
+- The replacement teacher assignment row is selected `FOR UPDATE` before the timetable entry is updated. The assignment-end workflow is atomic with its audit events.
+- `ReplaceClassInchargeAssignment` locks the previous class-in-charge row `FOR UPDATE`, then closes it and inserts the successor in one transaction. This workflow does not directly rewrite timetable entries.
+- Legacy direct revoke/end methods update assignment rows and rely on database guards; the resolution-aware method is the path that explicitly locks linked timetable entries and applies timetable changes.
+
+### Lock-order implication — do not freeze a single global order yet
+
+The current source shows multiple lock families: assignment row, recurring entry rows (ascending ID), staff/user/assignment eligibility rows in substitution validation, school/year period-overlap advisory key, and teacher/day/period advisory key. The V60 substitution trigger's entry-first path and assignment-end's assignment-first path must be tested together under forced concurrency. V61 is documented as hardening entry/advisory lock order, but its exact migration SQL could not yet be located from the available repository file search; do not infer its precise ordering from the roadmap summary. V63 likewise needs its exact SQL before documenting its predicate/trigger changes as source-confirmed.
+
+Required concurrency tests before final lock-order approval:
+1. Substitute creation vs teacher assignment end with timetable replacement.
+2. Substitute creation vs timetable entry removal.
+3. Substitute creation vs timetable entry teacher/period update.
+4. Two simultaneous publications/replacements for the same scope.
+5. Publication vs substitution creation on an entry in the affected version.
+6. Period edits in two timing sets in the same academic year (prove new locks do not serialize incorrectly or allow overlapping intervals).
+
+Use bounded statement/lock timeouts in tests and assert one transaction succeeds or returns a documented conflict; neither may hang or partially commit.
+
+### Migration runner transaction semantics confirmed
+
+- The backend pins `github.com/golang-migrate/migrate/v4 v4.20.1`; the migration URL sets only `sslmode`, not `x-multi-statement` or a transaction toggle. The wrapper calls `m.Up()`.
+- The v4.20.1 PostgreSQL driver sends the migration file as one query by default. PostgreSQL executes a multi-statement simple-query string in an implicit transaction unless the migration itself explicitly commits/rolls back or uses statements that cannot run in a transaction. Therefore a normal multi-statement migration file is atomic as one migration under this configured path; the entire migration chain is not one transaction.
+- Do not add explicit `BEGIN/COMMIT` casually. Review any `CREATE INDEX CONCURRENTLY` or other non-transactional operation as a separate migration file/operational step. Verify exact behavior against the pinned driver in a disposable PostgreSQL integration test before depending on it for a critical migration.
+
+References: golang-migrate v4.20.1 PostgreSQL driver documentation and migration transaction discussion:
+- https://pkg.go.dev/github.com/golang-migrate/migrate/v4/database/postgres
+- https://github.com/golang-migrate/migrate/issues/581
+- https://github.com/golang-migrate/migrate/issues/641
+
+### Tenant timezone inventory — hard blocker remains
+
+The current `schools` schema has no timezone column and no reliable country/region attribute. Existing code contains hard-coded Asia/Kolkata date calculations, but that is evidence of current product assumptions, not proof that every tenant is physically in India. Do not infer tenant geography from usernames, school names or locale. Before timezone backfill, prepare an explicit per-school timezone inventory from an authoritative operator-provided mapping. Existing schools can be proposed as `Asia/Kolkata` only after the operator confirms that mapping; unresolved tenants must remain unresolved and block the NOT NULL contract.
+
+**Current status:** source audit materially narrows the lock and migration design. Exact V61/V63 SQL and a live tenant timezone inventory are still not confirmed. No migration or runtime change has been made.
