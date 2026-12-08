@@ -70,3 +70,7 @@
 .timetable-form input[type="search"]:focus{outline:2px solid var(--color-focus-ring);outline-offset:1px;border-color:var(--color-brand)}
 
 .timetable-search-empty{color:var(--color-text-muted);font-size:11px;font-weight:500}
+
+.timetable-entry-actions{display:flex;align-items:center;gap:4px;margin-top:4px}
+.timetable-entry-actions button{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:26px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text-muted);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.timetable-entry-actions button:hover{background:var(--color-brand-subtle);border-color:var(--color-brand);color:var(--color-brand)}
