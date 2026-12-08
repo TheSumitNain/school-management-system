@@ -458,4 +458,6 @@ No existing school is backfilled or inferred. This batch does not add trusted te
 - `GET /auth/me` returns `school_timezone` and `school_timezone_configured` for staff. The frontend `AuthUser` contract now includes both fields.
 - Middleware tests cover configured/unresolved staff timezone context and prove Platform Admin requests do not receive it. A PostgreSQL integration test verifies the principal query loads a configured value and continues authenticating when the school timezone is NULL.
 
+The authenticated frontend workspace wraps its content in `SchoolTimezoneProvider` and exposes `useSchoolTimezone()` with school ID, exact timezone and configured state. `AuthUser` carries the two timezone response fields. The provider deliberately returns `timeZone: null` when unresolved and never falls back to the browser or fixed IST. No date component consumes this provider yet.
+
 This is a context transport step only. It does not yet activate school-local date calculations, frontend formatting, SQL trigger behavior, scheduler behavior, or Parent multi-school selection. Existing IST consumers remain unchanged.
