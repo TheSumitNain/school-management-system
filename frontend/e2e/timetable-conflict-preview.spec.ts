@@ -76,6 +76,8 @@ test("timetable conflict preview checks the teacher across all sections despite 
       await route.fulfill({ json: { assignments: [
         { id: 602, academic_year_id: 7, section_id: 10, section_name: "B", class_name: "Class 6", subject_id: 12, subject_name: "Science", teacher_principal_id: 501, teacher_username: "teacher.one", revoked_at: null },
         { id: 603, academic_year_id: 7, section_id: 10, section_name: "B", class_name: "Class 6", subject_id: 13, subject_name: "English", teacher_principal_id: 502, teacher_username: "teacher.two", revoked_at: null },
+        { id: 605, academic_year_id: 7, section_id: 20, section_name: "A", class_name: "Class 6", subject_id: 15, subject_name: "Physics", teacher_principal_id: 502, teacher_username: "teacher.two", revoked_at: null },
+        { id: 606, academic_year_id: 7, section_id: 20, section_name: "A", class_name: "Class 6", subject_id: 16, subject_name: "Chemistry", teacher_principal_id: 503, teacher_username: "teacher.three", revoked_at: null },
       ] } });
       return;
     }
@@ -132,4 +134,16 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await form.getByRole("button", { name: "Add to timetable" }).click();
   await expect(page.getByText("This section already has a class in that period and day.")).toBeVisible();
   expect(createRequests).toBe(0);
+
+  await page.getByRole("button", { name: "Class / section" }).click();
+  await page.getByRole("option", { name: "Class 6 · Section A" }).click();
+  await page.getByRole("button", { name: "Add class to Monday, Period 2" }).click();
+  const slotForm = page.locator("form.timetable-form");
+  await expect(slotForm.getByRole("button", { name: "Class / section" })).toContainText("Class 6 · Section A");
+  await expect(slotForm.getByRole("button", { name: "Teaching period" })).toContainText("Period 2");
+  await expect(slotForm.getByRole("button", { name: "Day of week" })).toContainText("Monday");
+  await slotForm.getByRole("searchbox", { name: "Search teacher or subject assignment" }).fill("physics");
+  await slotForm.getByRole("button", { name: "Teacher and subject assignment" }).click();
+  await expect(page.getByRole("option", { name: "Physics · teacher.two" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Chemistry · teacher.three" })).toHaveCount(0);
 });
