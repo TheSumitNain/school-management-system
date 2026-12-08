@@ -101,7 +101,7 @@ export function SchoolTimezoneManagement({ schools, isLoading, error, onRetry }:
                 <td><b>{school.name}</b><small className="platform-subtext">{school.code} · #{school.id}</small></td>
                 <td><span className={`pill ${school.status === "active" ? "active" : "inactive"}`}>{school.status}</span></td>
                 <td>{school.timezone ?? "—"}</td>
-                <td><span className={`pill ${!school.timezone_configured ? "inactive" : school.timezone_valid ? "active" : "inactive"}`}>{!school.timezone_configured ? "Unresolved" : school.timezone_valid ? "Validated by both runtimes" : "Invalid identifier"}</span></td>
+                <td><span className={`pill ${!school.timezone_configured ? "inactive" : school.timezone_valid ? "active" : "inactive"}`}>{!school.timezone_configured ? "Unresolved" : school.timezone_valid ? "Validated" : "Invalid identifier"}</span></td>
               </tr>)}</tbody>
             </table>
           </div>
