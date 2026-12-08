@@ -11,7 +11,20 @@ import (
 
 var (
 	ErrInvalidTimeZone = errors.New("invalid IANA timezone identifier")
-	fixedOffsetPattern = regexp.MustCompile(`^[+-][0-9]{2}(:?[0-9]{2})?$ `)
+	fixedOffsetPattern = regexp.MustCompile(`^[+-][0-9]{2}(:?[0-9]{2})?package schooltime
+
+import (
+	"errors"
+	"regexp"
+	"strings"
+	"time"
+
+	_ "time/tzdata"
+)
+
+var (
+	ErrInvalidTimeZone = errors.New("invalid IANA timezone identifier")
+	fixedOffsetPattern = regexp.MustCompile()
 )
 
 // ValidateIdentifier validates an exact timezone identifier using the bundled
