@@ -319,6 +319,7 @@ export function TimetableManagementPage({ permissions }: Props) {
           <label className="timetable-checkbox"><input type="checkbox" checked={periodDraft.is_break} onChange={event => setPeriodDraft(current => ({ ...current, is_break: event.target.checked }))}/> This is a break period</label>
           {editingPeriod && <section className="timetable-period-impact" aria-live="polite">
             <div><b>Schedule impact</b><strong>{periodImpactEntries.length} {periodImpactEntries.length === 1 ? "class" : "classes"} use this period</strong></div>
+            <p>Current time: {editingPeriod.starts_at}–{editingPeriod.ends_at}</p>
             {periodImpactEntries.length ? <ul>{periodImpactEntries.map(entry => <li key={entry.id}><b>{weekdays[entry.day_of_week - 1]}</b><span>{entry.class_name} · Section {entry.section_name}</span><span>{entry.subject_name} · {entry.teacher_username}</span></li>)}</ul> : <p>No recurring classes currently use this period.</p>}
             <small>Changing this period updates the displayed time for every listed recurring class. Existing substitution records keep their saved historical timing. Current or future active substitutions must be cancelled before changing the period's timing; the server checks this again when saving.</small>
           </section>}
