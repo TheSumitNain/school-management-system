@@ -126,6 +126,11 @@ func AuthMiddleware(tokenService AccessTokenValidator, principals PrincipalLoade
 				c.Set(ContextPermissionsKey, map[string]struct{}{})
 				if principal.SchoolID > 0 {
 					c.Set(ContextSchoolIDKey, principal.SchoolID)
+					timezone := ""
+					configured := principal.SchoolTimezone != nil && strings.TrimSpace(*principal.SchoolTimezone) != ""
+					if configured { timezone = *principal.SchoolTimezone }
+					c.Set(ContextSchoolTimezoneKey, timezone)
+					c.Set(ContextSchoolTimezoneConfiguredKey, configured)
 				}
 				if principal.Username != "" {
 					c.Set(ContextUsernameKey, principal.Username)
