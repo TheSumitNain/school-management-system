@@ -433,7 +433,7 @@ Implemented on this branch after the assignment-consumer audit:
 - Platform Admin onboarding API and form now carry the required timezone and return the persisted value. No automatic India/IST default was added.
 - Tests were added/updated for Go identifier policy and onboarding validation paths.
 
-The change is configuration foundation only. It does not add the existing-school update endpoint, does not resolve any legacy NULL timezone, does not add timezone to authenticated tenant context, and does not change any DATE/timestamp consumer or SQL trigger. V87/V89 and all previously inventoried IST consumers remain active until the complete tenant-context migration is ready.
+The onboarding change is configuration foundation only. Existing-school update and authenticated staff timezone context are documented in the implementation sections below. No legacy NULL timezone is resolved and no DATE/timestamp consumer or SQL trigger is changed. V87/V89 and all previously inventoried IST consumers remain active until the complete tenant-context migration is ready.
 
 ### Existing-school timezone metadata update — implemented
 
@@ -448,3 +448,14 @@ The next configuration batch adds the explicit update path without enabling tena
 - A PostgreSQL integration test covers initial configuration, missing confirmation, successful change, audit metadata and denial for a staff principal.
 
 No existing school is backfilled or inferred. This batch does not add trusted tenant context, migrate Go/SQL/frontend date consumers, change historical DATE values or UTC instants, or enable enforcement for unresolved schools.
+
+### Trusted authenticated staff timezone context — implemented
+
+- `AuthPrincipal` carries the nullable school timezone loaded by `PrincipalAuthorizationRepository.LoadPrincipalForAuthentication`. The existing query joins the school row and returns `schools.timezone` in the same database round trip used for live principal validation.
+- `AuthMiddleware` attaches `auth_school_timezone` and `auth_school_timezone_configured` only for school-scoped staff principals. It never accepts a client-provided timezone or school ID as the source of this context.
+- A NULL/empty timezone is represented as an empty value plus `configured=false`. It does not block login or authenticated requests; tenant-local date operations must remain fail-closed until the school is configured and the consumer migration is complete.
+- The restricted temporary-password staff path also receives the same trusted school timezone context for identity inspection. Platform Admin and Parent principals do not inherit a school timezone.
+- `GET /auth/me` returns `school_timezone` and `school_timezone_configured` for staff. The frontend `AuthUser` contract now includes both fields.
+- Middleware tests cover configured/unresolved staff timezone context and prove Platform Admin requests do not receive it. A PostgreSQL integration test verifies the principal query loads a configured value and continues authenticating when the school timezone is NULL.
+
+This is a context transport step only. It does not yet activate school-local date calculations, frontend formatting, SQL trigger behavior, scheduler behavior, or Parent multi-school selection. Existing IST consumers remain unchanged.
