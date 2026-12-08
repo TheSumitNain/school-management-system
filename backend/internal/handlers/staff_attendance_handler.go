@@ -9,6 +9,7 @@ import (
     "time"
 
     "school-management-system/internal/repository"
+    "school-management-system/internal/middleware"
     "school-management-system/internal/schooltime"
     "school-management-system/internal/services"
 
@@ -46,6 +47,13 @@ func parseStaffAttendanceMonth(value string) (time.Time, bool) {
 type staffAttendanceLeaveWriter interface {
     MarkLeave(context.Context, int64, int64, int64, time.Time, string, string, *string, *string) (*repository.StaffAttendanceRecord, error)
     UpdateLeave(context.Context, int64, int64, int64, string, string, *string, *string) (*repository.StaffAttendanceRecord, error)
+}
+
+
+func staffAttendanceWriteContext(c *gin.Context) (context.Context, error) {
+    calendar, err := middleware.SchoolCalendarFromContext(c)
+    if err != nil { return nil, err }
+    return schooltime.WithCalendar(c.Request.Context(), calendar)
 }
 
 type StaffAttendanceHandler struct { service StaffAttendanceManagementService }
@@ -127,15 +135,17 @@ func (h *StaffAttendanceHandler) Mark(c *gin.Context) {
     if err := c.ShouldBindJSON(&req); err != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid staff attendance payload"}); return }
     day, valid := parseStaffAttendanceDate(req.AttendanceDate)
     if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"attendance_date must use YYYY-MM-DD"}); return }
+    operationCtx, contextErr := staffAttendanceWriteContext(c)
+    if contextErr != nil { writeStaffAttendanceError(c, contextErr); return }
     var item *repository.StaffAttendanceRecord
     var err error
     if req.Status == "leave" {
         writer, ok := h.service.(staffAttendanceLeaveWriter)
         if !ok { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Staff leave attendance is unavailable"}); return }
-        item, err = writer.MarkLeave(c.Request.Context(), actor, school, req.StaffPrincipalID, day, req.LeaveTypeCode, req.LeaveDurationType, req.HalfDaySession, req.Remarks)
+        item, err = writer.MarkLeave(operationCtx, actor, school, req.StaffPrincipalID, day, req.LeaveTypeCode, req.LeaveDurationType, req.HalfDaySession, req.Remarks)
     } else {
         if req.LeaveTypeCode != "" || req.LeaveDurationType != "" || req.HalfDaySession != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Leave details are only valid for Leave attendance"}); return }
-        item, err = h.service.Mark(c.Request.Context(), actor, school, req.StaffPrincipalID, day, req.Status, req.Remarks)
+        item, err = h.service.Mark(operationCtx, actor, school, req.StaffPrincipalID, day, req.Status, req.Remarks)
     }
     if err != nil { writeStaffAttendanceError(c, err); return }
     if item == nil { c.JSON(http.StatusInternalServerError, gin.H{"status":"error","message":"Unable to mark staff attendance"}); return }
@@ -164,12 +174,14 @@ func (h *StaffAttendanceHandler) MarkBulk(c *gin.Context) {
         c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"attendance_date must use YYYY-MM-DD"})
         return
     }
+    operationCtx, contextErr := staffAttendanceWriteContext(c)
+    if contextErr != nil { writeStaffAttendanceError(c, contextErr); return }
     if len(req.Entries)>0 {
-        created,err:=h.service.MarkBulkMixed(c.Request.Context(),actor,school,req.Entries,day)
+        created,err:=h.service.MarkBulkMixed(operationCtx,actor,school,req.Entries,day)
         if err!=nil{writeStaffAttendanceError(c,err);return}
         c.JSON(http.StatusCreated,gin.H{"status":"success","created":created});return
     }
-    created, err := h.service.MarkBulk(c.Request.Context(), actor, school, req.StaffPrincipalIDs, day, req.Status, req.Remarks)
+    created, err := h.service.MarkBulk(operationCtx, actor, school, req.StaffPrincipalIDs, day, req.Status, req.Remarks)
     if err != nil { writeStaffAttendanceError(c, err); return }
     c.JSON(http.StatusCreated, gin.H{"status":"success","created":created})
 }
@@ -190,14 +202,16 @@ func (h *StaffAttendanceHandler) Update(c *gin.Context) {
     if err != nil || recordID <= 0 { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid staff attendance record ID"}); return }
     var req staffAttendanceUpdateRequest
     if err := c.ShouldBindJSON(&req); err != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid staff attendance payload"}); return }
+    operationCtx, contextErr := staffAttendanceWriteContext(c)
+    if contextErr != nil { writeStaffAttendanceError(c, contextErr); return }
     var item *repository.StaffAttendanceRecord
     if req.Status == "leave" {
         writer, ok := h.service.(staffAttendanceLeaveWriter)
         if !ok { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Staff leave attendance is unavailable"}); return }
-        item, err = writer.UpdateLeave(c.Request.Context(), actor, school, recordID, req.LeaveTypeCode, req.LeaveDurationType, req.HalfDaySession, req.Remarks)
+        item, err = writer.UpdateLeave(operationCtx, actor, school, recordID, req.LeaveTypeCode, req.LeaveDurationType, req.HalfDaySession, req.Remarks)
     } else {
         if req.LeaveTypeCode != "" || req.LeaveDurationType != "" || req.HalfDaySession != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Leave details are only valid for Leave attendance"}); return }
-        item, err = h.service.Update(c.Request.Context(), actor, school, recordID, req.Status, req.Remarks)
+        item, err = h.service.Update(operationCtx, actor, school, recordID, req.Status, req.Remarks)
     }
     if err != nil { writeStaffAttendanceError(c, err); return }
     if item == nil { c.JSON(http.StatusInternalServerError, gin.H{"status":"error","message":"Unable to update staff attendance"}); return }
@@ -208,7 +222,7 @@ func writeStaffAttendanceError(c *gin.Context, err error) {
     switch {
     case errors.Is(err, repository.ErrSchoolTimezoneNotConfigured), errors.Is(err, schooltime.ErrTimezoneNotConfigured):
         c.JSON(http.StatusConflict, gin.H{"status":"error","message":"School timezone must be configured before date-sensitive attendance operations"})
-    case errors.Is(err, repository.ErrSchoolTimezoneInvalid):
+    case errors.Is(err, repository.ErrSchoolTimezoneInvalid), errors.Is(err, schooltime.ErrInvalidTimeZone):
         c.JSON(http.StatusConflict, gin.H{"status":"error","message":"School timezone is invalid. Contact the Platform Admin to correct the school configuration"})
     case errors.Is(err, repository.ErrSchoolTimezoneChanged):
         c.JSON(http.StatusConflict, gin.H{"status":"error","message":"School timezone changed. Refresh the school session and retry the operation"})
