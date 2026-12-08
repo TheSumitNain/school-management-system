@@ -14,6 +14,8 @@ import (
 
 type timetableListEntriesTestService struct {
 	gotActor, gotSchool, gotYear, gotSection, gotTeacher int64
+	gotPeriodID int64
+	gotDirection string
 }
 
 func (s *timetableListEntriesTestService) CurrentYear(context.Context, int64, int64) (*repository.AcademicYear, error) {
@@ -24,6 +26,10 @@ func (s *timetableListEntriesTestService) ListPeriods(context.Context, int64, in
 }
 func (s *timetableListEntriesTestService) SavePeriod(context.Context, int64, int64, int64, int64, int, string, string, string, bool) (*repository.TimetablePeriod, error) {
 	return nil, nil
+}
+func (s *timetableListEntriesTestService) ReorderPeriod(_ context.Context, actor, school, year, periodID int64, direction string) ([]repository.TimetablePeriod, error) {
+	s.gotActor, s.gotSchool, s.gotYear, s.gotPeriodID, s.gotDirection = actor, school, year, periodID, direction
+	return []repository.TimetablePeriod{{ID: periodID, PeriodNumber: 2}}, nil
 }
 func (s *timetableListEntriesTestService) ListEntries(_ context.Context, actor, school, year, section, teacher int64) ([]repository.TimetableEntry, error) {
 	s.gotActor, s.gotSchool, s.gotYear, s.gotSection, s.gotTeacher = actor, school, year, section, teacher
@@ -80,6 +86,29 @@ func TestTimetableListEntriesPassesTeacherScope(t *testing.T) {
 		t.Fatalf("unexpected scoped arguments: actor=%d school=%d year=%d section=%d teacher=%d",
 			service.gotActor, service.gotSchool, service.gotYear, service.gotSection, service.gotTeacher)
 	}
+}
+
+func TestTimetableReorderPeriodPassesScopedSwapRequest(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/periods/73/reorder", strings.NewReader(`{"academic_year_id":12,"direction":"up"}`))
+	ctx.Params = gin.Params{{Key:"periodID",Value:"73"}}
+	handler.ReorderPeriod(ctx)
+	if recorder.Code != 200 { t.Fatalf("expected status 200, got %d: %s",recorder.Code,recorder.Body.String()) }
+	if service.gotActor!=41 || service.gotSchool!=7 || service.gotYear!=12 || service.gotPeriodID!=73 || service.gotDirection!="up" {
+		t.Fatalf("unexpected reorder scope: %+v",service)
+	}
+}
+func TestTimetableReorderPeriodRejectsInvalidDirection(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/periods/73/reorder", strings.NewReader(`{"academic_year_id":12,"direction":"sideways"}`))
+	ctx.Params = gin.Params{{Key:"periodID",Value:"73"}}
+	handler.ReorderPeriod(ctx)
+	if recorder.Code != 400 { t.Fatalf("expected status 400, got %d: %s",recorder.Code,recorder.Body.String()) }
+	if service.gotPeriodID!=0 { t.Fatal("service must not be called for invalid reorder direction") }
 }
 
 func TestTimetableListEntriesRejectsInvalidTeacherScope(t *testing.T) {
