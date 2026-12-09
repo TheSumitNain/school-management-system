@@ -24,7 +24,7 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	if err := pool.QueryRow(ctx, "SELECT school_id,principal_id FROM users WHERE id=$1", actorUserID).Scan(&schoolID, &actorPrincipalID); err != nil {
 		t.Fatalf("load integration actor: %v", err)
 	}
-	ctx = integrationSchoolCalendarContext(t, ctx, pool, schoolID)
+	ctx = integrationSchoolCalendarContext(ctx, pool, schoolID)
 
 	var schoolAdminRoleID int64
 	if err:=pool.QueryRow(ctx,`SELECT id FROM roles WHERE school_id=$1 AND principal_type='staff'
