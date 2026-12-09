@@ -780,3 +780,15 @@ These paths are code-reviewed at the current feature branch head; CI status must
 - These are frontend display and interaction protections; backend transaction-level timezone validation remains authoritative.
 
 **Validation:** code committed; latest Frontend CI and Backend CI are queued for the current branch head. Do not treat this batch as test-passed until both workflows finish.
+
+### Frontend student/staff profile date-consumer migration
+
+**Implementation commits:** `d0dd312`, `2e052bd`, `15ae04f`, `dc8ae60`.
+
+- Staff Academic Assignments profile cards classify Scheduled/Active/Expired records using the authenticated school's IANA timezone. If the timezone is unresolved, the status is explicitly unavailable rather than inferred from IST. Effective dates use DATE-only formatting; assigned/revoked timestamps use school-timezone timestamp formatting.
+- Student Basic Details derives DOB picker bounds from the tenant-local current date and the 130-year lower bound. The DOB picker is unavailable until the school timezone is configured; other non-date profile fields remain editable.
+- Student Health physical-measurement dates use the tenant-local current date for future-date validation. Date entry and saving physical measurements are unavailable while timezone configuration is unresolved; medical notes remain independent of this calendar requirement.
+- Student Promotion initializes its date from the tenant-local current date and blocks the date-sensitive promotion until the school timezone is configured. Academic-year and source-enrollment DATE boundaries remain unchanged.
+- These changes preserve DATE-only calendar values and do not convert them through browser timezone or UTC instants.
+
+**Validation:** source-level review completed. GitHub Actions for the latest feature head must complete before marking this migration batch test-passed.
