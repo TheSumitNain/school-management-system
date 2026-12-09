@@ -59,7 +59,7 @@ func attendancePermission(ctx context.Context, db repositoryDB, actorID, schoolI
 	return nil
 }
 
-func attendanceSectionAllowed(ctx context.Context, db repositoryDB, actorID, schoolID, sectionID int64) (bool,error) {
+func attendanceSectionAllowed(ctx context.Context, db repositoryDB, actorID, schoolID, sectionID int64, today string) (bool,error) {
 	var allowed bool
 	err:=db.QueryRow(ctx,`SELECT EXISTS (
 		SELECT 1 FROM class_incharge_assignments a
@@ -69,8 +69,8 @@ func attendanceSectionAllowed(ctx context.Context, db repositoryDB, actorID, sch
 		 AND sp.staff_type='teaching' AND sp.employment_status='active'
 		WHERE a.school_id=$1 AND a.section_id=$2 AND a.teacher_principal_id=$3
 		  AND a.revoked_at IS NULL AND ap.status='active' AND u.status='active'
-		  AND a.effective_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-		  AND (a.effective_to IS NULL OR a.effective_to >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)
+		  AND a.effective_from <= $4::date
+		  AND (a.effective_to IS NULL OR a.effective_to >= $4::date)
 		  AND EXISTS (
 			SELECT 1 FROM principal_roles tpr
 			JOIN roles tr ON tr.id=tpr.role_id
@@ -79,7 +79,7 @@ func attendanceSectionAllowed(ctx context.Context, db repositoryDB, actorID, sch
 			  AND tr.principal_type='staff' AND tr.role_key='teacher'
 			  AND tr.is_system=TRUE
 		  )
-	)`,schoolID,sectionID,actorID).Scan(&allowed)
+	)`,schoolID,sectionID,actorID,today).Scan(&allowed)
 	if err!=nil{return false,fmt.Errorf("check attendance section assignment: %w",err)}
 	if allowed{return true,nil}
 	err=db.QueryRow(ctx,`SELECT EXISTS (
@@ -104,7 +104,24 @@ func attendanceWriteError(err error) error {
 	return err
 }
 
-func validateAttendanceAcademicYearDate(ctx context.Context, db repositoryDB, schoolID, yearID int64, day time.Time, lock bool) error {
+
+// attendanceCalendarSnapshot resolves the authenticated tenant calendar once per
+// operation. Write transactions verify this exact timezone before domain locks.
+func attendanceCalendarSnapshot(ctx context.Context, instant time.Time) (string, string, error) {
+	calendar, err := schooltime.CalendarFromContext(ctx)
+	if err != nil { return "", "", ErrSchoolTimezoneNotConfigured }
+	timezone, err := calendar.Timezone()
+	if err != nil { return "", "", ErrSchoolTimezoneNotConfigured }
+	today, err := calendar.TodayDateAt(instant.UTC())
+	if err != nil { return "", "", ErrSchoolTimezoneNotConfigured }
+	return timezone, today, nil
+}
+
+func lockAttendanceSchoolTimezone(ctx context.Context, tx pgx.Tx, schoolID int64, timezone string) error {
+	return lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone)
+}
+
+func validateAttendanceAcademicYearDate(ctx context.Context, db repositoryDB, schoolID, yearID int64, day time.Time, today string, lock bool) error {
 	if schoolID <= 0 || yearID <= 0 || day.IsZero() { return ErrInvalidAttendanceInput }
 	var startsOn, endsOn time.Time
 	query := `SELECT starts_on, ends_on FROM academic_years WHERE id=$1 AND school_id=$2`
@@ -114,7 +131,7 @@ func validateAttendanceAcademicYearDate(ctx context.Context, db repositoryDB, sc
 	if err != nil { return fmt.Errorf("load attendance academic-year boundaries: %w", err) }
 	date := day.Format("2006-01-02")
 	if date < startsOn.Format("2006-01-02") || date > endsOn.Format("2006-01-02") { return ErrAttendanceDateOutsideAcademicYear }
-	if date > schooltime.TodayDate() { return ErrAttendanceFutureDate }
+	if date > today { return ErrAttendanceFutureDate }
 	return nil
 }
 
@@ -127,7 +144,9 @@ func (r *AcademicRepository) ListAttendance(ctx context.Context,actorID,schoolID
 		if err := validateAttendanceAcademicYearDate(ctx, r.db, schoolID, yearID, day, false); err != nil { return nil, err }
 	}
 	if sectionID>0 {
-		allowed,err:=attendanceSectionAllowed(ctx,r.db,actorID,schoolID,sectionID);if err!=nil{return nil,err};if !allowed{return nil,ErrAttendanceAccessDenied}
+		_, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+		if calendarErr != nil { return nil, calendarErr }
+		allowed,err:=attendanceSectionAllowed(ctx,r.db,actorID,schoolID,sectionID,today);if err!=nil{return nil,err};if !allowed{return nil,ErrAttendanceAccessDenied}
 	}
 	rows,err:=r.db.Query(ctx,`SELECT `+attendanceColumns+`
 		FROM attendance_records a
@@ -144,8 +163,8 @@ func (r *AcademicRepository) ListAttendance(ctx context.Context,actorID,schoolID
 		       JOIN users cu ON cu.principal_id=cap.id AND cu.school_id=ci.school_id
 		       WHERE ci.school_id=$1 AND ci.section_id=e.section_id
 		         AND ci.teacher_principal_id=$5 AND ci.revoked_at IS NULL
-		         AND ci.effective_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-		         AND (ci.effective_to IS NULL OR ci.effective_to >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)
+		         AND ci.effective_from <= $6::date
+		         AND (ci.effective_to IS NULL OR ci.effective_to >= $6::date)
 		         AND cap.status='active' AND cu.status='active'
 		         AND EXISTS (
 				SELECT 1 FROM staff_profiles csp
@@ -161,7 +180,7 @@ func (r *AcademicRepository) ListAttendance(ctx context.Context,actorID,schoolID
 				  AND tr.is_system=TRUE
 			 )))
 		ORDER BY a.attendance_date DESC,sec.display_order,e.section_id,e.roll_number,st.full_name,a.id
-		LIMIT 1000`,schoolID,yearID,sectionID,nullAttendanceDate(day),actorID)
+		LIMIT 1000`,schoolID,yearID,sectionID,nullAttendanceDate(day),actorID,func() string { _, today, _ := attendanceCalendarSnapshot(ctx, time.Now().UTC()); return today }())
 	if err!=nil{return nil,fmt.Errorf("list attendance: %w",err)}
 	defer rows.Close();items:=make([]AttendanceRecord,0)
 	for rows.Next(){v,scanErr:=scanAttendance(rows);if scanErr!=nil{return nil,fmt.Errorf("scan attendance: %w",scanErr)};items=append(items,*v)}
