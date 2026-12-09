@@ -1,3 +1,15 @@
+## 2026-12-09 — School timezone DB identity / privilege separation audit
+
+- Confirmed repository currently has one `DB_USER` / `DB_PASSWORD` pair shared by API, migration runner and operational commands (`bootstrap-platform-admin`, `dbstatus`, `devseed`, `guardianaudit`, `lgdvalidate`, `recover-platform-admin-password`).
+- Backend CI provisions PostgreSQL as `postgres` and runs both migrations and Go/PostgreSQL integration tests using that superuser. This verifies schema/application behavior under CI's privileged identity, not runtime least privilege.
+- No checked-in production deployment manifest or production grant definition was found in the inspected tree. Production role configuration remains unknown; do not infer it from CI or local .env examples.
+- Added [Timezone Database Role Separation Supplement 22](../product/SCHOOL-TIMEZONE-DATABASE-ROLE-SEPARATION-SUPPLEMENT-22.md) and updated [timezone rollout design](../product/SCHOOL-TIMEZONE-ROLLOUT-DESIGN.md).
+- Proposed boundaries: non-login object owner, controlled migrator, least-privilege API runtime, read-only operational identity, and explicit development-only credentials. CI should provision with setup-only credentials, migrate as migrator, then run integration tests as a runtime-equivalent non-superuser with negative DDL/ownership assertions.
+- **No code, migration, grant, credential, or CI behavior changed.** Deployment-owner confirmation of hosting, migration execution, operational access, connection pooling and backup/restore is required before implementation.
+- No local tests run. Documentation-only changes are excluded by both CI workflows' path filters; previous code-checkpoint CI must not be treated as verification of these documents or future privilege separation.
+- Latest commits: `c265b564` (Supplement 22), `5339daa6` (rollout design), status update pending.
+- Continue: map exact table/sequence/function grants required by repository SQL and trigger call paths, then prepare an ephemeral PostgreSQL restricted-role proof without touching persistent databases.
+
 ## 2026-11-30 — Staff Attendance specific leave marking and immutable catalogue
 
 - Continued the one-page focus on Staff Attendance. The existing Daily Register already contains the agreed per-staff Leave picker: CL/SL/EL first, See More for the remaining system list, Full Day default, optional Half Day; backend records the leave type code and duration; Monthly Summary renders the status as L.
