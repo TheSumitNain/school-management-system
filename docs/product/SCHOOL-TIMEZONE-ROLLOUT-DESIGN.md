@@ -659,7 +659,9 @@ The Student Attendance repository and HTTP handler now use the authenticated ten
 
 Unit coverage checks Kolkata, Dubai, London and Los Angeles calendar boundaries and missing-context fail-closed behavior. PostgreSQL integration coverage checks the installed trigger definition and academic-year/future-date boundaries.
 
-**Remaining Student Attendance work:** frontend date defaults, date eligibility and messages still need the tenant Calendar; the student attendance trigger migration must be applied and verified in PostgreSQL CI; broader student identity, health-measurement and archive consumers remain separate. This is not whole-project timezone completion.
+The Student Attendance page now derives its default/current date and past/future decisions from `SchoolTimezoneContext` and `schoolDateValueForTimezone`. If the timezone is unresolved, it does not default to IST or browser date, does not request attendance records, blocks writes, and explains that Platform Admin configuration is required. Academic-year DATE bounds remain date-only.
+
+**Remaining Student Attendance work:** the V98 trigger migration must be applied and verified in PostgreSQL CI; broader student identity, health-measurement and archive consumers remain separate. This is not whole-project timezone completion.
 
 ## V97 staff-attendance SQL trigger cutover
 
