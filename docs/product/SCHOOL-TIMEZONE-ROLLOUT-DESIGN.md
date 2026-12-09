@@ -1,9 +1,9 @@
 # School Timezone Rollout — Implementation Design Handoff
 
-**Status (2026-12-09):** Tenant timezone foundation and multiple date-sensitive consumers are implemented through V102. Backend CI on branch head `33e68498584b91e87b90de678bac32946b61648f` passed migrations, full Go/PostgreSQL integration tests and `go vet`; frontend TypeScript/Vite build passed while Playwright acceptance was still running at the time of this update. This remains a staged rollout, not whole-project completion.  
+**Status (2026-12-09):** Tenant timezone foundation and selected date-sensitive consumers are implemented through V102. At PR head `b48596533383e1dd8205e4b01b7edb03550dd3e9`, Backend CI passed; frontend TypeScript/Vite production build passed; Playwright browser acceptance is still running. Local Windows validation and authenticated manual role/date acceptance remain pending. This is a staged rollout, not whole-project completion.  
 **Branch:** `feature/academic-assignment-lifecycle`  
-**Last reviewed head:** `1533d46eca3ba658069562c70d94ded73dc3ed4e`  
-**Date:** 2026-12-08
+**Last reviewed head:** `b48596533383e1dd8205e4b01b7edb03550dd3e9`  
+**Date:** 2026-12-09
 
 ## Safety boundary
 
@@ -847,10 +847,10 @@ These paths are covered by the successful backend CI run on 2026-12-09, includin
 - Authentication, OTP/MFA, login lockout, refresh-session and token expiry timestamps remain absolute instants and continue using UTC/database timestamps; they are intentionally outside school-local calendar conversion.
 
 
-## Validation snapshot — 2026-12-09 (branch head `33e68498584b91e87b90de678bac32946b61648f`)
+## Validation snapshot — 2026-12-09 (PR head `b48596533383e1dd8205e4b01b7edb03550dd3e9`)
 
 - Backend CI: **PASS** — all migrations applied to ephemeral PostgreSQL, full Go/PostgreSQL integration suite passed, and `go vet` passed.
-- Frontend CI: TypeScript/Vite production build **PASS**; Playwright browser acceptance was still **in progress** when this snapshot was recorded.
+- Frontend CI: TypeScript/Vite production build **PASS**; Playwright browser acceptance is **in progress** at this snapshot.
 - Local Windows validation and authenticated manual role/date acceptance remain pending. Do not apply migrations to the persistent `school_management` database during validation.
 - Existing schools must have their timezones explicitly reconciled and dual-runtime validated before applying V97/V98/V99/V101/V102 in a real deployment. No timezone may be inferred or bulk-defaulted to IST.
 - Timezone work remains incomplete for unimplemented/future modules such as exams/results, fees/payments, persistent notifications and external scheduled jobs. Confirm external scheduler ownership and DST/change semantics before adding infrastructure.
