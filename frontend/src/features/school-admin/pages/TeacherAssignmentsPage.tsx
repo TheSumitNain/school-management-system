@@ -14,7 +14,7 @@ import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
-import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
+import { formatSchoolTimestamp, schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
 import "./TeacherAssignmentsPage.css";
 
 type Year = { id: number; name: string; status: string; is_current: boolean; starts_on: string; ends_on: string };
@@ -146,7 +146,7 @@ function assignmentPeriod(item: { effective_from: string; effective_to?: string 
   const start = formatAssignmentDate(item.effective_from);
   const end = formatAssignmentDate(item.effective_to);
   const revokedOn = item.revoked_at
-    ? formatAssignmentDate(timeZone ? schoolDateValueForTimezone(timeZone, new Date(item.revoked_at)) : "")
+    ? formatSchoolTimestamp(item.revoked_at, timeZone, "en-IN")
     : "";
   const ending = end || (revokedOn ? `Revoked on ${revokedOn}` : "Ongoing");
   return `${start} – ${ending}`;
@@ -318,8 +318,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const selectedInchargeYear = activeYears.find(item => String(item.id) === inchargeYearID);
   const inchargeYearStart = selectedInchargeYear?.starts_on.slice(0, 10) ?? "";
   const inchargeYearEnd = selectedInchargeYear?.ends_on.slice(0, 10) ?? "";
-  const assignmentStatus = (item: TeacherSubjectAssignment) => item.revoked_at ? "Revoked" : item.effective_from.slice(0, 10) > today ? "Scheduled" : item.effective_to && item.effective_to.slice(0, 10) < today ? "Expired" : "Active";
-  const inchargeStatus = (item: ClassInchargeAssignment) => item.revoked_at ? "Revoked" : item.effective_from.slice(0, 10) > today ? "Scheduled" : item.effective_to && item.effective_to.slice(0, 10) < today ? "Expired" : "Active";
+  const assignmentStatus = (item: TeacherSubjectAssignment) => !today ? "Unavailable" : item.revoked_at ? "Revoked" : item.effective_from.slice(0, 10) > today ? "Scheduled" : item.effective_to && item.effective_to.slice(0, 10) < today ? "Expired" : "Active";
+  const inchargeStatus = (item: ClassInchargeAssignment) => !today ? "Unavailable" : item.revoked_at ? "Revoked" : item.effective_from.slice(0, 10) > today ? "Scheduled" : item.effective_to && item.effective_to.slice(0, 10) < today ? "Expired" : "Active";
   const listYearSelection = assignmentYearID === "current" && !currentYearID ? "all" : assignmentYearID;
   const selectedListYearID = listYearSelection === "current" ? currentYearID : listYearSelection === "all" ? "" : listYearSelection;
   const visibleAssignments = assignments;
@@ -678,7 +678,8 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     {Object.keys(loadErrors).length > 0 && <div className="academic-feedback error" role="alert">{Object.values(loadErrors).join(" · ")} <button type="button" onClick={() => void load()} disabled={loading}>Try again</button></div>}
     {loading ? <div className="table-message">Loading teacher assignments…</div> : <>
       {canReadTeacherAssignments && <section className="table-panel assignment-panel">
-        <div className="toolbar"><div><h3>Subject teachers</h3><small>{visibleAssignments.filter(item => assignmentStatus(item) === "Active").length} active on this page</small></div>{canManageTeacherAssignments && <button type="button" className="primary assignment-open-dialog" disabled={loading||!configured||subjectLoadError||subjectPrerequisitesMissing} onClick={()=>{const year=activeYears.find(item=>String(item.id)===currentYearID);const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setYearID(currentYearID);setSectionID("");setSubjectID("");setTeacherID("");setQualificationReview(null);setEffectiveFrom(year?today<start?start:today>end?end:today:"");setEffectiveTo("");setFieldErrors({});setFeedback(null);setSubjectDialogOpen(true);}}><Plus size={15}/> Assign subject teacher</button>}</div>
+        {!configured && <p className="app-inline-warning" role="alert">Configure the school timezone before viewing date-sensitive assignment status or making assignment changes.</p>}
+    <div className="toolbar"><div><h3>Subject teachers</h3><small>{visibleAssignments.filter(item => assignmentStatus(item) === "Active").length} active on this page</small></div>{canManageTeacherAssignments && <button type="button" className="primary assignment-open-dialog" disabled={loading||!configured||subjectLoadError||subjectPrerequisitesMissing} onClick={()=>{const year=activeYears.find(item=>String(item.id)===currentYearID);const start=year?.starts_on.slice(0,10)??"";const end=year?.ends_on.slice(0,10)??"";setYearID(currentYearID);setSectionID("");setSubjectID("");setTeacherID("");setQualificationReview(null);setEffectiveFrom(year?today<start?start:today>end?end:today:"");setEffectiveTo("");setFieldErrors({});setFeedback(null);setSubjectDialogOpen(true);}}><Plus size={15}/> Assign subject teacher</button>}</div>
         {visibleAssignments.length === 0 ? <div className="table-message">No subject teacher assignments for this academic year.</div> : <div className="table-scroll"><table><thead><tr><th>Class / section</th><th>Subject</th><th>Teacher</th><th>Effective period</th><th>Status</th>{canManageTeacherAssignments && <th>Action</th>}</tr></thead><tbody>{visibleAssignments.map(item => <tr key={item.id}><td>{item.class_name} · {item.section_name}</td><td>{item.subject_name}</td><td>{item.teacher_username}</td><td>{assignmentPeriod(item, timeZone)}</td><td><span className={`assignment-status is-${assignmentStatus(item).toLowerCase()}`}>{assignmentStatus(item)}</span></td>{canManageTeacherAssignments && <td>{(() => {
           const status = assignmentStatus(item);
           const canChange = status === "Active" || status === "Scheduled";
