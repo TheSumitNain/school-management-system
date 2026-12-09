@@ -88,6 +88,9 @@ func newPostgresIntegrationRepository(
 	if err != nil {
 		t.Fatalf("create test school: %v", err)
 	}
+	if _, err := pool.Exec(ctx, `UPDATE schools SET timezone='Asia/Kolkata' WHERE id=$1`, schoolID); err != nil {
+		t.Fatalf("configure integration school timezone: %v", err)
+	}
 
 	var hasV4Schema bool
 	if err := pool.QueryRow(ctx,
