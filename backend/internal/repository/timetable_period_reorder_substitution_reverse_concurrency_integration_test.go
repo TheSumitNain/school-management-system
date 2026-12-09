@@ -20,7 +20,7 @@ func TestSubstitutionCreationSerializesBehindTimetablePeriodReorderPostgresInteg
 	if err := pool.QueryRow(ctx, `SELECT principal_id,school_id FROM users WHERE id=$1`, actorUserID).Scan(&actorID, &schoolID); err != nil {
 		t.Fatalf("load integration actor: %v", err)
 	}
-	ctx = integrationSchoolCalendarContext(ctx, pool, schoolID)
+	ctx = integrationSchoolCalendarContext(t, ctx, pool, schoolID)
 	platformAdminID := ensurePlatformAdminLifecycleActor(t, pool)
 	var adminRoleID, teacherRoleID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND principal_type='staff'
