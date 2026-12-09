@@ -3943,6 +3943,9 @@ test("enrollment directory pagination requests only the selected page", async ({
   await page.locator("button.nav-item").filter({ hasText: /^Students$/ }).click();
   await page.getByRole("button", { name: "Enrollments" }).click();
   await expect(page.getByText("Enrollment Student 1", { exact: true })).toBeVisible();
+  const firstEnrollmentRow = page.getByRole("row").filter({ hasText: "Enrollment Student 1" });
+  await expect(firstEnrollmentRow.getByText("1 Apr 2026", { exact: true })).toBeVisible();
+  await expect(firstEnrollmentRow).not.toContainText("31 Mar 2026");
   await expect(page.getByText("Showing 1–20 of 45")).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByText("Enrollment Student 21", { exact: true })).toBeVisible();
