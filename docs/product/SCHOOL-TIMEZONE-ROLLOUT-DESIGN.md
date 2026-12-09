@@ -1687,3 +1687,13 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - It corrects the stale Supplement 10 note: `UserRepository.DisableStaffAccount` now acquires the school timezone lock before the principal advisory lock and row locks.
 - It identifies a remaining limitation of the proposed global BEFORE STATEMENT gate: arbitrary direct-SQL transactions may already hold unrelated row locks before reaching a guarded statement. The gate is therefore not certified safe for arbitrary direct SQL and remains unimplemented.
 - Supplement 14 commit: `6eb3f80ed703d0b5cd1abafc0142a2439f775286`; Supplement 10 correction: `981e0a5d7628b2e8a535489a5eceef2cca1b39f5`.
+
+
+### Direct-SQL lock boundary — Supplement 15
+
+- Supplement 15 evaluates a BEFORE STATEMENT all-school `FOR SHARE` lock gate as an alternative to a global advisory key.
+- It is also not certified safe for arbitrary multi-statement direct SQL: a transaction may already hold a domain row before the statement trigger requests the gate, while an application transaction holds the gate and waits for that row.
+- The repository has not established a dedicated restricted runtime DB role, stored-procedure-only write boundary, or deployment grants that prevent arbitrary direct DML. Backend configuration uses a shared `DB_USER` connection; infrastructure-level write restrictions remain unverified.
+- Neither the global advisory gate nor all-school row-lock gate is approved. Do not add a row-trigger school lock as a shortcut.
+- Before migrating the six residual fixed-IST guards, obtain production role grants / deployment evidence and enforce a controlled write boundary, or get explicit deployment-owner acceptance of a narrowly bounded direct-SQL writer contract.
+- Supplement 15 commit: `110575c9ef5e70344e2b046a60ddde7b2c706cbf`.
