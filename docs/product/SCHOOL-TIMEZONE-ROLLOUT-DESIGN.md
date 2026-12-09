@@ -813,3 +813,14 @@ These paths are code-reviewed at the current feature branch head; CI status must
 - Staff substitution date labels and monthly attendance date arithmetic inspected in this batch use explicit UTC only to format or calculate DATE-only calendar values; they are not instant-to-local conversions.
 
 **Validation:** source review completed; CI for the current head is running. No local test execution is claimed.
+
+### Shared DatePicker calendar arithmetic migration
+
+**Implementation commits:** `f2c37c1`, `8b4f669`.
+
+- Date-only parsing, validation, month/day arithmetic, keyboard navigation, bounds comparisons, and calendar labels now use UTC calendar fields. These are neutral calendar primitives, not UTC instants; emitted values remain `YYYY-MM-DD`.
+- Selected date and month labels explicitly format with `timeZone: UTC`, so browser timezone offsets cannot shift the selected calendar day in the trigger or accessibility labels.
+- If the tenant timezone is unresolved, the browser's current date is used only to choose the initial visual month; it is not returned, marked as today, or used as a default date.
+- The remaining browser-local date getters in DatePicker are isolated to that unresolved-timezone visual-month initialization.
+
+**Validation:** source inspection confirms no browser-local date arithmetic remains in selected-date parsing, navigation, comparison, or display. Automated CI is running; no local test execution is claimed.
