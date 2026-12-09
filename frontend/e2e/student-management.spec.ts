@@ -146,6 +146,8 @@ test("student admission, profile navigation and parent details render without br
           principal_id: 101,
           principal_type: "staff",
           school_id: 10,
+          timezone: "Asia/Kolkata",
+          timezone_configured: true,
           username: "e2e-school-admin",
           permissions: [
             "students.read_sensitive", "students.read_basic", "students.create", "students.update",
@@ -1888,7 +1890,7 @@ test("standalone enrollment validates admission and roll number before saving", 
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 101, principal_type: "staff", school_id: 10, username: "e2e-enrollment-admin",
+        principal_id: 101, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-enrollment-admin",
         permissions: ["students.read_sensitive", "students.read_basic", "students.create", "academic_years.read", "classes.read"],
       }});
       return;
