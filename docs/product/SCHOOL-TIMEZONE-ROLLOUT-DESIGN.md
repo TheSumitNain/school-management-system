@@ -1796,3 +1796,11 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - The inspected V13/V60 SECURITY DEFINER functions and explicit PUBLIC EXECUTE revocations make function owner/ACL/search_path preservation a hard requirement. The inspected V96+ timezone guards use invoker context and require runtime SQL privileges.
 - This was a scoped migration sample, not a full scan of all up/down files. No project runtime configuration, migration runner, CI, shared database, role, or grant changed.
 - See [Supplement 26](SCHOOL-TIMEZONE-POSTGRES-MIGRATION-IDENTITY-SUPPLEMENT-26.md). Keep superuser CI unchanged until full migration and restricted-runtime integration validation passes.
+
+### Migration-only startup role wiring — Supplement 26 follow-up
+
+- `backend/cmd/migrate` now accepts optional `DB_MIGRATION_ROLE` and adds the validated PostgreSQL startup option only to the migration DSN. The authenticated login remains `DB_USER`; API/runtime database configuration is unchanged.
+- Added URL construction/validation tests and a gated end-to-end golang-migrate test that verifies `current_user`, `session_user`, and ownership of both the migration probe object and migration-version table.
+- Added the optional setting to `backend/.env.example`. Leave it unset in existing development environments until the role membership is provisioned.
+- The end-to-end test requires `RUN_MIGRATION_ROLE_INTEGRATION_TESTS=1` and must run only against the disposable PostgreSQL lab. CI remains on the existing superuser path pending a successful lab run and the complete migration/privilege audit.
+- See [Supplement 26](SCHOOL-TIMEZONE-POSTGRES-MIGRATION-IDENTITY-SUPPLEMENT-26.md).
