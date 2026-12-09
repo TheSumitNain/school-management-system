@@ -54,6 +54,13 @@ BEGIN
         RAISE EXCEPTION 'attendance date is outside the student enrollment period';
     END IF;
 
+    -- Serialize direct SQL writes with Platform Admin timezone updates too.
+    PERFORM 1 FROM public.schools WHERE id = NEW.school_id FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'school timezone school not found'
+            USING ERRCODE = 'PZ001';
+    END IF;
+
     v_school_today := public.school_local_date(NEW.school_id, statement_timestamp());
     IF NEW.attendance_date > v_school_today THEN
         RAISE EXCEPTION 'future attendance cannot be recorded';
