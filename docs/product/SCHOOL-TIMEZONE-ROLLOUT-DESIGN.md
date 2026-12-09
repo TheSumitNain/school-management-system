@@ -644,6 +644,23 @@ Added deterministic unit coverage for Kolkata, Dubai, London and Los Angeles dat
 **Validation status:** GitHub Actions is the authoritative CI signal for this branch; no local Go test execution is claimed by this change. CI status must be checked on the latest PR head before calling this slice validated.
 
 
+
+## Student identity, enrollment, health and archive cutover — V99
+
+The following student date consumers now use the authenticated school Calendar:
+
+- Student admission/enrollment UI derives its initial date from the configured IANA timezone. If timezone is unresolved, it does not silently default to IST, browser date or academic-year start; admission/enrollment submissions are blocked with an explicit configuration message.
+- Student DOB validation uses one school-local date snapshot and retains the 130-year lower boundary. It runs after authorization and after the school timezone `FOR SHARE` verification lock, before the student row lock.
+- Physical measurement date validation uses the same tenant-local date and lock order. Medical details without date semantics do not acquire a timezone dependency.
+- Enrollment directory/history class-in-charge visibility checks use the authenticated tenant-local date instead of fixed IST.
+- Student archive computes the enrollment `ended_at` from one tenant-local date snapshot. It preserves the existing student-before-enrollment lock order, enrollment history, and the future-admission clamp; the school timezone lock is acquired before the student row lock.
+- The academic handler bridges the middleware-authenticated Calendar into repository contexts. Missing timezone is never replaced with a browser or IST fallback.
+- V99 replaces V49's fixed-IST DOB and physical-measurement CHECK constraints with row-level triggers. Each trigger resolves timezone using the affected row's `school_id` and takes a school `FOR SHARE` lock so direct SQL writers serialize against concurrent Platform Admin timezone changes. V99 has a preflight requiring all existing schools to be explicitly reconciled first.
+
+PostgreSQL integration tests now assert tenant-local trigger definitions and attach the school Calendar for repository operations. Student DATE values remain DATE values and are never converted to instants.
+
+**Remaining student lifecycle work:** inspect other student-facing date consumers and verify V98/V99 on PostgreSQL CI. Admission, DOB, physical measurement and archive paths are not a declaration that every student or project timezone consumer is migrated.
+
 ## Student Attendance tenant-calendar cutover — V98
 
 **Implementation commits:** `490db66`, `df4fddf`, `e84ad43`, `6a0972b`, `63f0b9c`, `9e3e933`, `38c75a2`.
