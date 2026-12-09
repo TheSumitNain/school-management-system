@@ -741,7 +741,8 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
         return 0, ErrInvalidStaffAttendance
     }
     date := day.Format("2006-01-02")
-    today := today
+    today, todayErr := staffAttendanceToday(ctx)
+    if todayErr != nil { return 0, todayErr }
 
     tx, err := r.db.Begin(ctx)
     if err != nil { return 0, fmt.Errorf("begin bulk staff attendance mark: %w", err) }
