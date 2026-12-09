@@ -739,9 +739,6 @@ func (r *StaffAttendanceRepository) get(ctx context.Context, schoolID, recordID 
 }
 
 func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, schoolID int64, entries []StaffAttendanceBulkEntry, day time.Time) (int, error) {
- today, err := staffAttendanceToday(ctx, time.Now().UTC())
- if err != nil { return 0, err }
-
  if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || len(entries)==0 || len(entries)>50 || day.Year()<1 { return 0, ErrInvalidStaffAttendance }
 
  date:=day.Format("2006-01-02")
@@ -749,6 +746,8 @@ func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, 
  defer func(){_=tx.Rollback(ctx)}()
  markPermissionErr:=authorizeGuardian(ctx,tx,actorID,schoolID,"staff.attendance.mark")
  pastPermissionErr:=authorizeGuardian(ctx,tx,actorID,schoolID,"staff.attendance.correct_past")
+ if err:=staffAttendancePermissionPreflight(markPermissionErr,pastPermissionErr);err!=nil{return 0,err}
+ today,err:=staffAttendanceToday(ctx,time.Now().UTC());if err!=nil{return 0,err}
  if err:=lockStaffAttendanceSchoolTimezone(ctx,tx,schoolID);err!=nil{return 0,err}
  if err:=authorizeStaffAttendanceDatePermission(markPermissionErr,pastPermissionErr,date,today);err!=nil{return 0,err}
  ids:=make([]int64,0,len(entries)); seen:=make(map[int64]struct{},len(entries))
@@ -782,9 +781,6 @@ func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, 
 }
 
 func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoolID int64, staffIDs []int64, day time.Time, status string, remarks *string) (int, error) {
-    today, err := staffAttendanceToday(ctx, time.Now().UTC())
-    if err != nil { return 0, err }
-
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
         return 0, ErrInvalidStaffAttendance
     }
@@ -797,6 +793,9 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
 
     markPermissionErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.mark")
     pastPermissionErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.correct_past")
+    if err := staffAttendancePermissionPreflight(markPermissionErr, pastPermissionErr); err != nil { return 0, err }
+    today, err := staffAttendanceToday(ctx, time.Now().UTC())
+    if err != nil { return 0, err }
     if err := lockStaffAttendanceSchoolTimezone(ctx, tx, schoolID); err != nil { return 0, err }
     if err := authorizeStaffAttendanceDatePermission(markPermissionErr, pastPermissionErr, date, today); err != nil { return 0, err }
     if date > today { return 0, ErrStaffAttendanceFutureDate }
