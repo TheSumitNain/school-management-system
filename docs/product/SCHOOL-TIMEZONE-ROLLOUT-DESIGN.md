@@ -1672,3 +1672,10 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - This strengthens the earlier lock-helper NOWAIT test by exercising the actual authorized Platform Admin repository path. It does not yet prove every trigger/direct-SQL writer protocol.
 - See [Consumer Inventory Supplement 13](./SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-13.md).
 - Test commit: `52b8d01ec4b14ee0660cf272fdf3e190f68f8c9b`; documentation commit: `921b49755d9d42545ea0f628c2119d9771ccf0df`.
+
+
+### Deterministic PostgreSQL lock-wait assertion — 2026-12-09
+
+- Strengthened the Platform Admin timezone update concurrency test to observe the actual repository query in `pg_stat_activity` with `wait_event_type='Lock'`, rather than relying on a fixed sleep before releasing the tenant's shared school lock.
+- The test now fails if the repository query does not reach a PostgreSQL lock wait within a bounded timeout.
+- Code commit: `af7965afc2a17f246ee72ac2ccac3cc8400286d5`; Supplement 13 update: `d71f7736f14def7fe4a5c6c284f1eb1228ebef93`.
