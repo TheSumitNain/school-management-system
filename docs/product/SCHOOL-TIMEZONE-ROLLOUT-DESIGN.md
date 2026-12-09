@@ -854,3 +854,10 @@ These paths are covered by the successful backend CI run on 2026-12-09, includin
 - Local Windows validation and authenticated manual role/date acceptance remain pending. Do not apply migrations to the persistent `school_management` database during validation.
 - Existing schools must have their timezones explicitly reconciled and dual-runtime validated before applying V97/V98/V99/V101/V102 in a real deployment. No timezone may be inferred or bulk-defaulted to IST.
 - Timezone work remains incomplete for unimplemented/future modules such as exams/results, fees/payments, persistent notifications and external scheduled jobs. Confirm external scheduler ownership and DST/change semantics before adding infrastructure.
+
+
+### Staff credential verification timestamp display — 2026-12-09
+
+- Staff Qualifications and Certifications previously rendered `verified_at` with a browser-default `Intl.DateTimeFormat`, which could show a different wall-clock time from the school's configured timezone.
+- Both verification metadata displays now use the shared `formatSchoolTimestamp(verified_at, schoolTimezone)` helper. The stored UTC instant is unchanged; only presentation uses the authenticated tenant timezone. If the school's timezone is unresolved, the shared formatter preserves the raw timestamp rather than silently using browser time.
+- Commit: `f02d71a326be52709ad105c0cef8871aaf893856`. Frontend build and Playwright validation for this commit are pending CI.
