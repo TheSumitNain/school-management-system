@@ -62,7 +62,7 @@ func TestStudentAttendanceAcademicYearDateBoundariesPostgresIntegration(t *testi
 	var yearID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO academic_years(school_id,name,starts_on,ends_on,status,is_current)
-		VALUES($1,$2,CURRENT_DATE-10,CURRENT_DATE+10,'active',FALSE)
+		VALUES($1,$2,public.school_local_date($1,statement_timestamp())-10,public.school_local_date($1,statement_timestamp())+10,'active',FALSE)
 		RETURNING id
 	`, schoolID, t.Name()).Scan(&yearID); err != nil {
 		t.Fatalf("create attendance academic year: %v", err)
