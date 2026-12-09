@@ -802,3 +802,14 @@ These paths are code-reviewed at the current feature branch head; CI status must
 - If timezone configuration is unresolved, setting an expiry date is disabled with an explanation. Printing cards without an expiry date remains available because it does not require a calendar calculation.
 
 **Validation:** source review completed; automated workflow results remain pending for the latest branch head.
+
+### Dashboard and student-family timestamp consumers
+
+**Implementation commits:** `4714a49`, `eee9efd`, `7e569f4`, `e6bdf27`.
+
+- School dashboard greeting hour and displayed date now use the authenticated school's IANA timezone. When timezone is unresolved, the dashboard uses a neutral welcome and explicitly indicates that the school timezone is not configured; it does not display a browser-local date.
+- Guardian relationship revocation timestamps are formatted as instants in the school timezone, preserving the original timestamp and avoiding browser-local display drift.
+- Staff ID-card joining dates remain DATE-only; optional validity-date minimum uses tenant-local today. Printing without an expiry remains available if timezone is unresolved.
+- Staff substitution date labels and monthly attendance date arithmetic inspected in this batch use explicit UTC only to format or calculate DATE-only calendar values; they are not instant-to-local conversions.
+
+**Validation:** source review completed; CI for the current head is running. No local test execution is claimed.
