@@ -30,7 +30,8 @@ import { ApiError } from "../../../lib/api";
 import { Modal } from "../../../shared/components/Modal";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { DatePicker } from "../../../shared/components/DatePicker";
-import { formatSchoolDateOnly, schoolDateValueYearsAhead } from "../../../shared/date/schoolDate";
+import { formatSchoolDateOnly, schoolDateValueForTimezone, schoolDateValueYearsAheadForTimezone } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import { Select } from "../../../shared/components/Select";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import "./StaffManagementPage.css";
@@ -80,7 +81,7 @@ function staffCSVCell(value:unknown){
   const safe=/^\s*[=+\-@]/.test(text)?"'"+text:text;
   return '"'+safe.replace(/"/g,'""')+'"';
 }
-async function exportStaffDirectoryCSV(rows:StaffRecord[], filters?:StaffDirectoryFilters){
+async function exportStaffDirectoryCSV(rows:StaffRecord[], filters?:StaffDirectoryFilters, timeZone: string | null = null){
   let exportRows = rows;
   if (filters) {
     try {
@@ -127,7 +128,7 @@ async function exportStaffDirectoryCSV(rows:StaffRecord[], filters?:StaffDirecto
   const url=URL.createObjectURL(blob);
   const link=document.createElement("a");
   link.href=url;
-  link.download="staff-directory-"+new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())+".csv";
+  link.download="staff-directory-"+(timeZone ? schoolDateValueForTimezone(timeZone) : "date-unresolved")+".csv";
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -136,6 +137,7 @@ async function exportStaffDirectoryCSV(rows:StaffRecord[], filters?:StaffDirecto
 
 export function StaffManagementPage({ permissions }: Props) {
   const queryClient = useQueryClient();
+  const { timeZone } = useSchoolTimezone();
   const canCreate = permissions.includes("users.create");
   const canUpdate = permissions.includes("users.update");
   const canDisable = permissions.includes("users.disable");
@@ -317,7 +319,7 @@ export function StaffManagementPage({ permissions }: Props) {
     if(directoryExporting)return;
     setDirectoryExporting(true);
     try{
-      await exportStaffDirectoryCSV(rows,filters);
+      await exportStaffDirectoryCSV(rows,filters,timeZone);
       notifyToast("success",filters?"Filtered staff directory exported.":"Staff report exported.");
     }catch(error){
       notifyToast("error",error instanceof Error?error.message:"Unable to export staff directory.");
@@ -438,7 +440,7 @@ export function StaffManagementPage({ permissions }: Props) {
     }
     if (createStep === 2) {
       if (!designation || Array.from(designation).length > 100) stepErrors.designation = "Enter a designation (up to 100 characters).";
-      if (joiningDate && joiningDate > schoolDateValueYearsAhead(1)) stepErrors.joining_date = "Joining date cannot be more than one year ahead.";
+      if (joiningDate && Boolean(timeZone) && joiningDate > schoolDateValueYearsAheadForTimezone(1, timeZone!)) stepErrors.joining_date = "Joining date cannot be more than one year ahead.";
     }
     if (createStep === 3) {
       if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) stepErrors.username = "Use 3–32 lowercase letters, numbers, dots, underscores or hyphens; start with a letter or number.";
@@ -803,7 +805,7 @@ export function StaffManagementPage({ permissions }: Props) {
             <label hidden={action === "create" && createStep !== 2}><FieldLabel label="Designation" required /><input name="designation" placeholder="e.g. Mathematics Teacher" defaultValue={actionStaff?.designation ?? ""} required aria-invalid={Boolean(fieldErrors.designation)} aria-describedby={fieldErrors.designation ? "staff-designation-error" : undefined} onChange={event => { limitStaffRecordInput(event, 100); setFieldErrors(current=>({...current,designation:""})); }}/>{fieldErrors.designation && <small className="app-field-error" id="staff-designation-error" role="alert">{fieldErrors.designation}</small>}</label>
             <label hidden={action === "create" && createStep !== 1}><FieldLabel label="Mobile number" required /><input name="mobile_number" type="tel" placeholder="e.g. 9876543210" defaultValue={actionStaff?.mobile_number ?? ""} maxLength={16} required aria-invalid={Boolean(fieldErrors.mobile_number)} aria-describedby={fieldErrors.mobile_number ? "staff-mobile-error" : undefined} onChange={()=>setFieldErrors(current=>({...current,mobile_number:""}))}/><small>Enter one contact number (10–15 digits).</small>{fieldErrors.mobile_number && <small className="app-field-error" id="staff-mobile-error" role="alert">{fieldErrors.mobile_number}</small>}</label>
             <label hidden={action === "create" && createStep !== 1}><FieldLabel label="Email address" /><input name="email" type="text" inputMode="email" autoComplete="email" placeholder="e.g. rahul@example.com" defaultValue={actionStaff?.email ?? ""} aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? "staff-email-error" : undefined} onChange={event => { limitStaffRecordInput(event, 254); setFieldErrors(current=>({...current,email:""})); }}/>{fieldErrors.email && <small className="app-field-error" id="staff-email-error" role="alert">{fieldErrors.email}</small>}</label>
-            <div className="staff-employment-end-field" hidden={action === "create" && createStep !== 2}><FieldLabel label="Joining date" /><input type="hidden" name="joining_date" value={joiningDate}/><DatePicker value={joiningDate} max={schoolDateValueYearsAhead(1)} onChange={value => { setJoiningDate(value); setFieldErrors(current => ({ ...current, joining_date: "" })); }} ariaLabel="Joining date" placeholder="Select joining date" invalid={Boolean(fieldErrors.joining_date)} describedBy={fieldErrors.joining_date ? "staff-joining-date-error" : undefined}/>{fieldErrors.joining_date && <small className="app-field-error" id="staff-joining-date-error" role="alert">{fieldErrors.joining_date}</small>}</div>
+            <div className="staff-employment-end-field" hidden={action === "create" && createStep !== 2}><FieldLabel label="Joining date" /><input type="hidden" name="joining_date" value={joiningDate}/><DatePicker value={joiningDate} max={timeZone ? schoolDateValueYearsAheadForTimezone(1, timeZone) : undefined} onChange={value => { setJoiningDate(value); setFieldErrors(current => ({ ...current, joining_date: "" })); }} ariaLabel="Joining date" placeholder="Select joining date" invalid={Boolean(fieldErrors.joining_date)} describedBy={fieldErrors.joining_date ? "staff-joining-date-error" : undefined}/>{fieldErrors.joining_date && <small className="app-field-error" id="staff-joining-date-error" role="alert">{fieldErrors.joining_date}</small>}</div>
             {action === "edit" && <div className="staff-employment-end-fields">
               <div className="staff-employment-end-field"><span className="staff-employment-end-label">Relieving / Termination date <small>(optional)</small></span><input type="hidden" name="employment_end_date" value={employmentEndDate}/><DatePicker value={employmentEndDate} min={joiningDate || undefined} onChange={value => { setEmploymentEndDate(value); if (!value) setEmploymentEndReason(""); setFieldErrors(current => ({ ...current, employment_end_date: "" })); }} ariaLabel="Employment end date" placeholder="Select final working date" invalid={Boolean(fieldErrors.employment_end_date)} describedBy={fieldErrors.employment_end_date ? "staff-employment-end-date-error" : undefined}/>{fieldErrors.employment_end_date && <small className="app-field-error" id="staff-employment-end-date-error" role="alert">{fieldErrors.employment_end_date}</small>}</div>
               <div className="staff-employment-end-field"><span className="staff-employment-end-label">Exit reason <small>(required when end date is set)</small></span><input type="hidden" name="employment_end_reason" value={employmentEndReason}/><Select value={employmentEndReason} onChange={value => { setEmploymentEndReason(value as "relieved" | "terminated" | ""); setFieldErrors(current => ({ ...current, employment_end_reason: "" })); }} ariaLabel="Employment end reason" options={[{value:"",label:"Select reason"},{value:"relieved",label:"Relieved"},{value:"terminated",label:"Terminated"}]} invalid={Boolean(fieldErrors.employment_end_reason)} describedBy={fieldErrors.employment_end_reason ? "staff-employment-end-reason-error" : undefined}/>{fieldErrors.employment_end_reason && <small className="app-field-error" id="staff-employment-end-reason-error" role="alert">{fieldErrors.employment_end_reason}</small>}<small className="staff-employment-end-help">Final working date is inclusive. Attendance and leave are blocked from the following day.</small></div>
