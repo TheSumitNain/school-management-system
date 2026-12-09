@@ -1644,3 +1644,14 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - `StudentManagementPage` enrollment directory now renders `enrolled_at` with `formatSchoolDateOnly`; the removed page-local formatter had constructed a browser-local `Date` and formatted it with the browser timezone. The value is a PostgreSQL calendar DATE and must not shift by browser offset.
 - Extended the enrollment-directory Playwright test (browser timezone `America/Los_Angeles`) to assert that `2026-04-01T00:00:00Z` remains 1 Apr 2026, not 31 Mar 2026.
 - Code commit: `7233a03e9aa43e2ad5fa25a96fe27549d55c9130`; test commit: `83abb64208d83100764564e706809906dd51aa61`.
+
+
+## Timetable and staff account timezone context corrections — 2026-12-09
+
+- Timetable API handlers now bridge the authenticated school Calendar for Save Period, Reorder Period, and Save Entry. Previously these handlers passed only the raw request context while the repository date-sensitive operations require a Calendar; repository integration tests did not expose the missing HTTP boundary bridge.
+- `SaveTimetableEntry` now resolves the authenticated Calendar and locks/verifies the school's timezone before INSERT/UPDATE, matching the current/future substitution validation performed by V63.
+- `DisableStaffAccount` now resolves and locks/verifies the school's timezone before the refresh-principal advisory lock and account row locks. The Staff Handler bridges the authenticated Calendar and rejects unresolved timezone with HTTP 409.
+- Added unit coverage for timetable Calendar propagation/unresolved behavior and staff account disable's fail-closed HTTP behavior.
+- See [Consumer Inventory Supplement 11](./SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-11.md).
+- Runtime commits: `c4c7c27`, `c9d5ef9`, `de53424`, `f04a630`, `f8bc65f`, `c41ae42`.
+- The six residual fixed-IST SQL lifecycle trigger functions are still unchanged; the global lock protocol remains under investigation.
