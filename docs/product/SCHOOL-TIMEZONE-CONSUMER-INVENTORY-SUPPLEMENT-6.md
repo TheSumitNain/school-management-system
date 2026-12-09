@@ -338,3 +338,44 @@ This audit covers the student profile, first admission, later enrollment, promot
 8. Keep all existing DATE records unchanged. Do not activate tenant-local validation until every school—including suspended/non-active schools—is explicitly reconciled and both Go and PostgreSQL timezone databases validate the selected IANA identifier.
 
 Until that coordinated migration and the school-reconciliation rollout gate are complete, these student lifecycle consumers remain on legacy IST/session-date behavior. The tenant calendar foundation alone does not make Student Admission, DOB, enrollment, promotion or archive tenant-timezone complete.
+
+
+
+## Academic Year, teacher assignments, timetable and substitutions timezone audit — migration pending
+
+This batch traces the date-sensitive academic scheduling consumers. No runtime behavior is changed; existing assignment, timetable and substitution history remains intact.
+
+### Academic Year
+
+- `academic_years.starts_on` and `ends_on` are calendar DATE values. Creation/editing in `AcademicStructurePage.tsx` requires explicit user-selected dates and validates ordering; it does not need an automatic "today" default.
+- Preserve academic-year boundaries exactly as entered. Do not reinterpret these DATE values as UTC instants or shift them when a school's timezone changes.
+- Timetable periods' `starts_at` and `ends_at` are local wall-clock TIME values, not UTC timestamps. A period such as 09:00 must remain 09:00 in the school's timetable. Actual attendance/lesson event instants, where introduced, must be stored separately as UTC instants with the tenant timezone used for display and scheduling.
+
+### Teacher subject and class-in-charge assignments
+
+- `TeacherAssignmentsPage.tsx` derives today using `getISTDateISO()` and uses it for Active/Scheduled/Expired status, default Effective From dates, candidate eligibility, and assignment-ending decisions. Its revoked timestamp display also converts the timestamp into IST before extracting a date.
+- `academic_assignment_repository.go` uses fixed `Asia/Kolkata` in subject and class-in-charge revoke eligibility, timetable replacement teacher eligibility, and current/future substitution dependency counts.
+- V87 (`000087_add_teacher_subject_assignment_effective_dates.up.sql`) derives legacy `effective_from` backfill from `assigned_at AT TIME ZONE 'Asia/Kolkata'`; its compatibility trigger also supplies missing Effective From using IST. The one-time backfill has already established stored DATE values; do not silently rewrite historical assignment dates during timezone rollout. Any historical correction requires a separately reviewed reconciliation plan.
+- V88 (`000088_enforce_teacher_assignment_effective_dates.up.sql`) checks whether a recurring timetable assignment is effective "today" using an IST date. Its dated substitution guard correctly compares the assignment range to the supplied `cover_date DATE`; that range comparison itself is timezone-independent.
+- V93 (`000093_guard_assignment_future_substitutions.up.sql`) uses IST today to decide whether a revoked assignment still has current/future active substitution dependencies. Keep the future-cover comparison semantics and assignment-row locking contract intact when changing the reference day.
+
+### Timetable and substitution operations
+
+- `timetable_repository.go` uses IST today when protecting current/future substitutions during period timing edits and period reordering. These checks are school-local calendar decisions.
+- `staff_substitution_repository.go` uses IST today to decide whether an active substitution can be cancelled. The requested `cover_date` is a date-only value and must remain unchanged.
+- Substitution creation's assignment-effective-range check compares `cover_date` against the substitute teacher's effective DATE range. Keep that exact date-range rule; only "today/current/future" decisions should derive their boundary from the tenant calendar.
+- Timetable recurring entries have no calendar date; V88 currently requires their linked subject assignment to be effective today and ongoing. Do not replace this with an arbitrary timezone conversion of the TIME columns. The eligibility date must be the tenant-local date.
+- Existing V60 substitution creation / assignment-row lock ordering, V87/V88/V93 trigger ordering, timetable entry-first lock order for period edits, and assignment history protection must remain intact. The school timezone `FOR SHARE` lock must be introduced before existing business locks, not inserted between existing locks.
+
+### Required coordinated migration
+
+1. Resolve one authenticated `schooltime.Calendar` per operation and capture one UTC instant. Derive a single tenant-local date for all Active/Scheduled/Expired, revoke, cancellation, current/future substitution and timetable-protection decisions in that operation.
+2. Frontend `TeacherAssignmentsPage.tsx` must use `useSchoolTimezone()` and `schoolDateValueForTimezone()` for date defaults/status/candidate filtering. If timezone is unresolved, do not silently use browser time or IST; disable date-sensitive mutations and explain that Platform Admin configuration is required. Continue to format stored DATE values with date-only formatting.
+3. Repositories must receive the authenticated calendar explicitly. Every date-sensitive write transaction must acquire the school row `FOR SHARE` and verify the expected timezone before existing assignment, timetable-entry, period or substitution locks.
+4. Replace V87's future-insert compatibility date, V88's recurring-assignment "today", and V93's current/future revocation boundary in new migrations using `public.school_local_date(NEW.school_id, ...)` (or the affected existing row's school ID in UPDATE triggers). Do not use session `TimeZone`, fixed IST, or a request-provided timezone.
+5. Migrate all application SQL predicates together: assignment revoke, class-in-charge revoke, assignment replacement candidates, dependency preview counts, period edit/reorder substitution checks, and substitution cancellation. Do not leave one path on IST while another uses tenant-local date.
+6. Preserve cover-date range comparisons, academic-year range checks, overlap constraints, assignment immutability/history, substitution history and lock ordering. The new trigger must keep existing V88/V93 protections and return distinct timezone configuration SQLSTATEs.
+7. Add integration tests at UTC boundary instants for Kolkata, Dubai, London and Los Angeles. Cover assignment status and default dates, subject/class-in-charge revocation, recurring timetable eligibility, substitute effective-range, current/future cover dependency guards, cancellation eligibility, period edits/reorders, stale timezone snapshots, concurrent Platform Admin updates, and transaction rollback.
+8. Do not enable tenant-local scheduling semantics until every school has been explicitly reconciled and validated in both Go and PostgreSQL timezone databases. Keep historical effective DATE values and existing cover DATE values unchanged; timezone configuration updates must not rewrite these records.
+
+Until the coordinated migration and reconciliation gate is complete, Academic Year and timetable DATE/TIME storage remains structurally valid, but teacher assignment and substitution "today/current/future" semantics still depend on legacy IST. This audit does not mark scheduling timezone support complete.
