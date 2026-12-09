@@ -368,7 +368,12 @@ func (h *StaffHandler) Disable(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid target principal ID"})
 		return
 	}
-	err = h.service.Disable(c.Request.Context(), actorID, schoolID, targetID)
+	operationCtx, calendarErr := staffProfileCalendarContext(c)
+	if calendarErr != nil {
+		c.JSON(http.StatusConflict, gin.H{"status": "error", "code": "school_timezone_unavailable", "message": "Configure and validate this school's timezone before disabling a staff account"})
+		return
+	}
+	err = h.service.Disable(operationCtx, actorID, schoolID, targetID)
 	switch {
 	case err == nil:
 		c.JSON(http.StatusOK, gin.H{"status": "success", "message": "Staff account disabled and active sessions revoked"})
@@ -376,6 +381,8 @@ func (h *StaffHandler) Disable(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid staff account disable request"})
 	case errors.Is(err, repository.ErrRolePermissionDenied):
 		c.JSON(http.StatusForbidden, gin.H{"status": "error", "message": "Staff account disable is not authorized"})
+	case errors.Is(err, repository.ErrSchoolTimezoneChanged), errors.Is(err, repository.ErrSchoolTimezoneNotConfigured), errors.Is(err, repository.ErrSchoolTimezoneInvalid), errors.Is(err, schooltime.ErrTimezoneNotConfigured), errors.Is(err, schooltime.ErrInvalidTimeZone):
+		c.JSON(http.StatusConflict, gin.H{"status": "error", "code": "school_timezone_changed_or_unavailable", "message": "The school's timezone is unavailable or changed. Refresh the school context and try again."})
 	case errors.Is(err, repository.ErrStaffProfileHasActiveSubstitutions):
 		c.JSON(http.StatusConflict, gin.H{"status": "error", "code": "staff_has_active_substitutions", "message": "Cancel or reassign this employee’s active substitutions before disabling the staff account."})
 	case errors.Is(err, repository.ErrUserNotFound):
