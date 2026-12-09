@@ -489,3 +489,29 @@ The current employment end-date path was reviewed after migrating the joining-da
 - Product policy does not define the employment end date as necessarily past-only: it may represent a planned final working date. Do not add a blanket `max=today` restriction without a separate product decision. The final working date remains inclusive; attendance and leave are ineligible from the following day.
 
 Remaining coordinated work is still the staff attendance and leave date-eligibility migration, including the V58/V86 SQL trigger behavior and all read/write paths. This audit does not claim those paths are tenant-timezone complete.
+
+
+## Staff Attendance date enforcement — coordinated migration gate (re-audited)
+
+A code-level re-audit confirmed that the Staff Attendance repository still uses the legacy global IST date for authorization and future-date decisions. The date-sensitive paths include:
+
+- `Mark`: selects current-day versus past-correction permission and rejects future dates.
+- `MarkLeave`: rejects future manual leave attendance and selects permission scope.
+- `UpdateLeave`: classifies the stored attendance date as same-day or historical both before and after taking the staff timeline / attendance row locks.
+- `Update`: performs the same-day versus historical permission check after reading and re-locking the attendance row.
+- `MarkBulkMixed` and `MarkBulk`: select permission scope and reject future dates.
+- Daily/monthly read defaults already use the authenticated Calendar in handlers, but the SQL authorization/roster predicates still need their own coordinated review.
+
+The repository does already require an authenticated Calendar in the transaction via `lockStaffAttendanceSchoolTimezone`, and obtains a school-row `FOR SHARE` verification before the existing staff timeline/profile/attendance locks. That protects against stale timezone snapshots, but it does **not** make the current date comparisons tenant-local: they still call `schooltime.TodayDate()` (legacy IST).
+
+The database is also still IST-based. V58 creates `public.validate_staff_attendance_date()` with `NOW() AT TIME ZONE 'Asia/Kolkata'`; the effective later definitions in V80 and V86 retain that same fixed zone. Therefore, changing only Go comparisons would create an application/trigger disagreement around midnight for schools outside India.
+
+**No partial runtime migration was retained in this batch.** A temporary Go-only change was reverted before finalizing because it would have disagreed with the active SQL trigger. The safe implementation must be one coordinated migration that:
+1. Uses the authenticated Calendar and captures one UTC instant per operation, deriving one school-local date and passing it through service/repository checks.
+2. Preserves permission evaluation semantics, sorted bulk staff locks, timeline/profile/attendance/leave lock order, transaction boundaries, and historical correction rules.
+3. Updates the effective SQL trigger to resolve timezone from `NEW.school_id` (using the tenant-owned timezone / `school_local_date` resolver), with distinct fail-closed SQLSTATEs and no session-timezone fallback.
+4. Keeps the V86 canonical approved-leave projection behavior and trigger ordering intact.
+5. Is activated only after all existing schools have explicit, verified timezone reconciliation; do not infer zones or silently default to IST.
+6. Adds transaction integration tests across Kolkata, Dubai, London and Los Angeles midnight boundaries, including stale timezone snapshots, unresolved/invalid timezone, concurrent Platform Admin updates, rollback of attendance/audit/leave projections, and bulk paths.
+
+The temporary Go-only edit was reverted in commit `bc3d496c70652882e69684a1a813d38e8e5a8a13`; current runtime behavior is unchanged. Staff Attendance remains an open, coordinated migration item.
