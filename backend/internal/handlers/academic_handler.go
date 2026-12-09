@@ -10,9 +10,18 @@ import (
 
 	"school-management-system/internal/middleware"
 	"school-management-system/internal/repository"
+	"school-management-system/internal/schooltime"
 
 	"github.com/gin-gonic/gin"
 )
+
+func academicOperationContext(c *gin.Context) context.Context {
+	ctx := c.Request.Context()
+	if calendar, err := middleware.SchoolCalendarFromContext(c); err == nil {
+		if operationCtx, contextErr := schooltime.WithCalendar(ctx, calendar); contextErr == nil { return operationCtx }
+	}
+	return ctx
+}
 
 type AcademicManagementService interface {
 	ListAcademicYears(context.Context,int64,int64)([]repository.AcademicYear,error)
@@ -88,6 +97,7 @@ func academicError(c *gin.Context,err error,resource string){
 	case errors.Is(err,repository.ErrAcademicRollNumberConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","message":"Roll number is already used in this section","field_errors":gin.H{"roll_number":"This roll number is already assigned to an active student in the selected section."}})
 	case errors.Is(err,repository.ErrStudentRegistrationNumberConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","message":"School registration number is already used by another student","field_errors":gin.H{"school_registration_number":"This registration number is already in use for another student in this school."}})
 	case errors.Is(err,repository.ErrPromotionBeforeAttendance):c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Promotion date cannot be earlier than attendance already recorded for this enrollment","field_errors":gin.H{"admission_date":"Choose a promotion date on or after the latest attendance recorded for this enrollment."}})
+	case errors.Is(err,repository.ErrSchoolTimezoneNotConfigured), errors.Is(err,repository.ErrSchoolTimezoneChanged), errors.Is(err,repository.ErrSchoolTimezoneInvalid):c.JSON(http.StatusConflict,gin.H{"status":"error","message":"School timezone is not configured or has changed. Resolve the school's timezone before retrying"})
 	case errors.Is(err,repository.ErrAdmissionAfterEnrollmentDate):c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Admission date cannot be after the enrollment start date","field_errors":gin.H{"admission_date":"Admission date must be on or before the enrollment start date."}})
 	case errors.Is(err,repository.ErrInvalidStudentContactEmail):c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Enter a valid student email address","field_errors":gin.H{"email_address":"Enter a valid email address using one address only."}})
 	case errors.Is(err,repository.ErrInvalidStudentDateOfBirth):c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Enter a valid date of birth","field_errors":gin.H{"date_of_birth":"Date of birth must be within the past 130 years and cannot be in the future."}})
@@ -118,7 +128,7 @@ func(h *AcademicHandler) ready(c *gin.Context)(int64,int64,bool){
 }
 
 func(h *AcademicHandler) ListAcademicYears(c *gin.Context){
-	a,s,ok:=h.ready(c);if !ok{return};items,err:=h.service.ListAcademicYears(c.Request.Context(),a,s);if err!=nil{academicError(c,err,"Academic year");return};c.JSON(http.StatusOK,gin.H{"status":"success","academic_years":items})
+	a,s,ok:=h.ready(c);if !ok{return};items,err:=h.service.ListAcademicYears(academicOperationContext(c),a,s);if err!=nil{academicError(c,err,"Academic year");return};c.JSON(http.StatusOK,gin.H{"status":"success","academic_years":items})
 }
 func(h *AcademicHandler) SaveAcademicYear(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return};var id int64
@@ -127,18 +137,18 @@ func(h *AcademicHandler) SaveAcademicYear(c *gin.Context){
 	if c.ShouldBindJSON(&req)!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid request body"});return};if len([]rune(strings.TrimSpace(req.Name)))<4||len([]rune(strings.TrimSpace(req.Name)))>80{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Academic year name must contain 4–80 characters","field_errors":gin.H{"name":"Enter an academic year name containing 4–80 characters."}});return}
 	start,e1:=time.Parse("2006-01-02",req.StartsOn);end,e2:=time.Parse("2006-01-02",req.EndsOn)
 	if e1!=nil||e2!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Dates must use YYYY-MM-DD"});return}
-	v,err:=h.service.SaveAcademicYear(c.Request.Context(),a,s,id,req.Name,start,end,req.Status,req.IsCurrent);if err!=nil{academicError(c,err,"Academic year");return}
+	v,err:=h.service.SaveAcademicYear(academicOperationContext(c),a,s,id,req.Name,start,end,req.Status,req.IsCurrent);if err!=nil{academicError(c,err,"Academic year");return}
 	code:=http.StatusOK;if id==0{code=http.StatusCreated};c.JSON(code,gin.H{"status":"success","academic_year":v})
 }
 func(h *AcademicHandler) ListClasses(c *gin.Context){
-	a,s,ok:=h.ready(c);if !ok{return};items,err:=h.service.ListClasses(c.Request.Context(),a,s);if err!=nil{academicError(c,err,"Class");return};c.JSON(http.StatusOK,gin.H{"status":"success","classes":items})
+	a,s,ok:=h.ready(c);if !ok{return};items,err:=h.service.ListClasses(academicOperationContext(c),a,s);if err!=nil{academicError(c,err,"Class");return};c.JSON(http.StatusOK,gin.H{"status":"success","classes":items})
 }
 func(h *AcademicHandler) PreviewClassDeactivation(c *gin.Context) {
 	actor,school,ok:=h.ready(c);if !ok{return}
 	classID,valid:=academicID(c,"classID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid class ID"});return}
 	previewer,ok:=h.service.(interface{PreviewClassDeactivation(context.Context,int64,int64,int64)(*repository.ClassDeactivationImpact,error)})
 	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Class dependency preview is unavailable"});return}
-	impact,err:=previewer.PreviewClassDeactivation(c.Request.Context(),actor,school,classID)
+	impact,err:=previewer.PreviewClassDeactivation(academicOperationContext(c),actor,school,classID)
 	if err!=nil{academicError(c,err,"Class");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","impact":impact})
 }
@@ -149,13 +159,13 @@ func(h *AcademicHandler) SaveClass(c *gin.Context){
 	var v *repository.AcademicClass
 	var err error
 	if !active && id>0 && strings.TrimSpace(req.ImpactFingerprint)!="" {
-		if saver,ok:=h.service.(interface{SaveClassWithDeactivationConfirmation(context.Context,int64,int64,int64,string,int,string)(*repository.AcademicClass,error)});ok { v,err=saver.SaveClassWithDeactivationConfirmation(c.Request.Context(),a,s,id,req.Name,req.DisplayOrder,req.ImpactFingerprint) } else { err=repository.ErrAcademicAccessDenied }
-	}else{ v,err=h.service.SaveClass(c.Request.Context(),a,s,id,req.Name,req.DisplayOrder,active) }
+		if saver,ok:=h.service.(interface{SaveClassWithDeactivationConfirmation(context.Context,int64,int64,int64,string,int,string)(*repository.AcademicClass,error)});ok { v,err=saver.SaveClassWithDeactivationConfirmation(academicOperationContext(c),a,s,id,req.Name,req.DisplayOrder,req.ImpactFingerprint) } else { err=repository.ErrAcademicAccessDenied }
+	}else{ v,err=h.service.SaveClass(academicOperationContext(c),a,s,id,req.Name,req.DisplayOrder,active) }
 	if err!=nil{academicError(c,err,"Class");return};code:=http.StatusOK;if id==0{code=http.StatusCreated};c.JSON(code,gin.H{"status":"success","class":v})
 }
 func(h *AcademicHandler) ListSections(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return};yearID:=int64(0);if c.Query("academic_year_id")!=""{v,e:=strconv.ParseInt(c.Query("academic_year_id"),10,64);if e!=nil||v<=0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid academic_year_id"});return};yearID=v}
-	items,err:=h.service.ListSections(c.Request.Context(),a,s,yearID);if err!=nil{academicError(c,err,"Section");return};c.JSON(http.StatusOK,gin.H{"status":"success","sections":items})
+	items,err:=h.service.ListSections(academicOperationContext(c),a,s,yearID);if err!=nil{academicError(c,err,"Section");return};c.JSON(http.StatusOK,gin.H{"status":"success","sections":items})
 }
 func(h *AcademicHandler) PreviewSectionDeactivation(c *gin.Context) {
 	actor, school, ok := h.ready(c)
@@ -166,7 +176,7 @@ func(h *AcademicHandler) PreviewSectionDeactivation(c *gin.Context) {
 		PreviewSectionDeactivation(context.Context, int64, int64, int64) (*repository.SectionDeactivationImpact, error)
 	})
 	if !ok { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Section dependency preview is unavailable"}); return }
-	impact, err := previewer.PreviewSectionDeactivation(c.Request.Context(), actor, school, sectionID)
+	impact, err := previewer.PreviewSectionDeactivation(academicOperationContext(c), actor, school, sectionID)
 	if err != nil { academicError(c, err, "Section"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","impact":impact})
 }
@@ -179,24 +189,24 @@ func(h *AcademicHandler) SaveSection(c *gin.Context){
 	var err error
 	if !active && id>0 && strings.TrimSpace(req.ImpactFingerprint)!="" {
 		if saver,ok:=h.service.(interface{SaveSectionWithDeactivationConfirmation(context.Context,int64,int64,int64,int64,int64,string,*string,int,string)(*repository.AcademicSection,error)});ok {
-			v,err=saver.SaveSectionWithDeactivationConfirmation(c.Request.Context(),a,s,id,req.AcademicYearID,req.ClassID,req.Name,req.Medium,req.DisplayOrder,req.ImpactFingerprint)
+			v,err=saver.SaveSectionWithDeactivationConfirmation(academicOperationContext(c),a,s,id,req.AcademicYearID,req.ClassID,req.Name,req.Medium,req.DisplayOrder,req.ImpactFingerprint)
 		}else{err=repository.ErrAcademicAccessDenied}
 	}else if saver,ok:=h.service.(interface{SaveSectionWithMedium(context.Context,int64,int64,int64,int64,int64,string,*string,int,bool)(*repository.AcademicSection,error)});ok{
-		v,err=saver.SaveSectionWithMedium(c.Request.Context(),a,s,id,req.AcademicYearID,req.ClassID,req.Name,req.Medium,req.DisplayOrder,active)
+		v,err=saver.SaveSectionWithMedium(academicOperationContext(c),a,s,id,req.AcademicYearID,req.ClassID,req.Name,req.Medium,req.DisplayOrder,active)
 	}else if req.Medium==nil||strings.TrimSpace(*req.Medium)==""{
-		v,err=h.service.SaveSection(c.Request.Context(),a,s,id,req.AcademicYearID,req.ClassID,req.Name,req.DisplayOrder,active)
+		v,err=h.service.SaveSection(academicOperationContext(c),a,s,id,req.AcademicYearID,req.ClassID,req.Name,req.DisplayOrder,active)
 	}else{err=repository.ErrInvalidAcademicInput}
 	if err!=nil{academicError(c,err,"Section");return};code:=http.StatusOK;if id==0{code=http.StatusCreated};c.JSON(code,gin.H{"status":"success","section":v})
 }
 func(h *AcademicHandler) ListSubjects(c *gin.Context){
-	a,s,ok:=h.ready(c);if !ok{return};items,err:=h.service.ListSubjects(c.Request.Context(),a,s);if err!=nil{academicError(c,err,"Subject");return};c.JSON(http.StatusOK,gin.H{"status":"success","subjects":items})
+	a,s,ok:=h.ready(c);if !ok{return};items,err:=h.service.ListSubjects(academicOperationContext(c),a,s);if err!=nil{academicError(c,err,"Subject");return};c.JSON(http.StatusOK,gin.H{"status":"success","subjects":items})
 }
 func(h *AcademicHandler) PreviewSubjectDeactivation(c *gin.Context) {
 	actor,school,ok:=h.ready(c);if !ok{return}
 	subjectID,valid:=academicID(c,"subjectID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid subject ID"});return}
 	previewer,ok:=h.service.(interface{PreviewSubjectDeactivation(context.Context,int64,int64,int64)(*repository.SubjectDeactivationImpact,error)})
 	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Subject dependency preview is unavailable"});return}
-	impact,err:=previewer.PreviewSubjectDeactivation(c.Request.Context(),actor,school,subjectID)
+	impact,err:=previewer.PreviewSubjectDeactivation(academicOperationContext(c),actor,school,subjectID)
 	if err!=nil{academicError(c,err,"Subject");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","impact":impact})
 }
@@ -210,9 +220,9 @@ func(h *AcademicHandler) SaveSubject(c *gin.Context){
 	var v *repository.AcademicSubject;var err error
 	if !active&&id>0&&strings.TrimSpace(req.ImpactFingerprint)!="" {
 		if saver,ok:=h.service.(interface{SaveSubjectWithDeactivationConfirmation(context.Context,int64,int64,int64,string,*string,string)(*repository.AcademicSubject,error)});ok {
-			v,err=saver.SaveSubjectWithDeactivationConfirmation(c.Request.Context(),a,s,id,req.Name,req.Code,req.ImpactFingerprint)
+			v,err=saver.SaveSubjectWithDeactivationConfirmation(academicOperationContext(c),a,s,id,req.Name,req.Code,req.ImpactFingerprint)
 		}else{err=repository.ErrAcademicAccessDenied}
-	}else{v,err=h.service.SaveSubject(c.Request.Context(),a,s,id,req.Name,req.Code,active)}
+	}else{v,err=h.service.SaveSubject(academicOperationContext(c),a,s,id,req.Name,req.Code,active)}
 	if err!=nil{academicError(c,err,"Subject");return}
 	code:=http.StatusOK;if id==0{code=http.StatusCreated};c.JSON(code,gin.H{"status":"success","subject":v})
 }
@@ -224,7 +234,7 @@ func queryPositiveID(c *gin.Context,key string)(int64,bool){
 func(h *AcademicHandler) ListEligibleTeachers(c *gin.Context) {
 	a, s, ok := h.ready(c)
 	if !ok { return }
-	items, err := h.service.ListEligibleTeachers(c.Request.Context(), a, s)
+	items, err := h.service.ListEligibleTeachers(academicOperationContext(c), a, s)
 	if err != nil { academicError(c, err, "Teacher"); return }
 	c.JSON(http.StatusOK, gin.H{"status": "success", "teachers": items})
 }
@@ -245,7 +255,7 @@ func (h *AcademicHandler) ReviewTeacherSubjectQualification(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Qualification review is unavailable"})
 		return
 	}
-	review, err := reviewer.ReviewTeacherSubjectQualification(c.Request.Context(), actor, school, teacherID, subjectID)
+	review, err := reviewer.ReviewTeacherSubjectQualification(academicOperationContext(c), actor, school, teacherID, subjectID)
 	if err != nil { academicError(c, err, "Teacher qualification"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","review":review})
 }
@@ -258,7 +268,7 @@ func(h *AcademicHandler) ListTeacherSubjectAssignments(c *gin.Context){
 	teacherID,valid:=queryPositiveID(c,"teacher_principal_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid teacher_principal_id"});return}
 	// Preserve the legacy teacher-scoped profile lookup contract.
 	if teacherID>0 {
-		items,err:=h.service.ListTeacherSubjectAssignments(c.Request.Context(),a,s,yearID,sectionID);if err!=nil{academicError(c,err,"Teacher assignment");return}
+		items,err:=h.service.ListTeacherSubjectAssignments(academicOperationContext(c),a,s,yearID,sectionID);if err!=nil{academicError(c,err,"Teacher assignment");return}
 		filtered:=make([]repository.TeacherSubjectAssignment,0);for _,item:=range items{if item.TeacherPrincipalID==teacherID&&(subjectID==0||item.SubjectID==subjectID){filtered=append(filtered,item)}}
 		c.JSON(http.StatusOK,gin.H{"status":"success","assignments":filtered});return
 	}
@@ -266,13 +276,13 @@ func(h *AcademicHandler) ListTeacherSubjectAssignments(c *gin.Context){
 	if raw:=c.Query("limit");raw!=""{v,e:=strconv.Atoi(raw);if e!=nil||v<1||v>100{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid limit"});return};limit=v}
 	if raw:=c.Query("offset");raw!=""{v,e:=strconv.Atoi(raw);if e!=nil||v<0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid offset"});return};offset=v}
 	if limit==0 {
-		items,err:=h.service.ListTeacherSubjectAssignments(c.Request.Context(),a,s,yearID,sectionID);if err!=nil{academicError(c,err,"Teacher assignment");return}
+		items,err:=h.service.ListTeacherSubjectAssignments(academicOperationContext(c),a,s,yearID,sectionID);if err!=nil{academicError(c,err,"Teacher assignment");return}
 		if subjectID>0{filtered:=make([]repository.TeacherSubjectAssignment,0);for _,item:=range items{if item.SubjectID==subjectID{filtered=append(filtered,item)}};items=filtered}
 		c.JSON(http.StatusOK,gin.H{"status":"success","assignments":items});return
 	}
 	pager,ok:=h.service.(interface{ListTeacherSubjectAssignmentsPage(context.Context,int64,int64,int64,int64,int64,int,int)([]repository.TeacherSubjectAssignment,int64,error)})
 	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Assignment pagination is unavailable"});return}
-	items,total,err:=pager.ListTeacherSubjectAssignmentsPage(c.Request.Context(),a,s,yearID,sectionID,subjectID,limit,offset)
+	items,total,err:=pager.ListTeacherSubjectAssignmentsPage(academicOperationContext(c),a,s,yearID,sectionID,subjectID,limit,offset)
 	if err!=nil{academicError(c,err,"Teacher assignment");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","assignments":items,"pagination":gin.H{"limit":limit,"offset":offset,"total":total}})
 }
@@ -286,7 +296,7 @@ func(h *AcademicHandler) CreateTeacherSubjectAssignment(c *gin.Context){
 	if req.EffectiveTo!=nil&&strings.TrimSpace(*req.EffectiveTo)!=""{parsed,err:=parseEnrollmentDate(*req.EffectiveTo);if err!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Effective To must be a valid date","field_errors":gin.H{"effective_to":"Select a valid effective end date."}});return};to=&parsed;if to.Before(from){c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Effective To cannot be before Effective From","field_errors":gin.H{"effective_to":"End date must be on or after the start date."}});return}}
 	creator,ok:=h.service.(interface{CreateTeacherSubjectAssignmentWithDates(context.Context,int64,int64,int64,int64,int64,int64,time.Time,*time.Time)(*repository.TeacherSubjectAssignment,error)})
 	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Date-based teacher assignment is unavailable"});return}
-	item,err:=creator.CreateTeacherSubjectAssignmentWithDates(c.Request.Context(),a,s,req.AcademicYearID,req.SectionID,req.SubjectID,req.TeacherPrincipalID,from,to)
+	item,err:=creator.CreateTeacherSubjectAssignmentWithDates(academicOperationContext(c),a,s,req.AcademicYearID,req.SectionID,req.SubjectID,req.TeacherPrincipalID,from,to)
 	if err!=nil{academicError(c,err,"Teacher assignment");return}
 	c.JSON(http.StatusCreated,gin.H{"status":"success","assignment":item})
 }
@@ -304,14 +314,14 @@ func(h *AcademicHandler) EndTeacherSubjectAssignment(c *gin.Context) {
   EndTeacherSubjectAssignmentWithResolutions(context.Context,int64,int64,int64,time.Time,[]repository.TeacherAssignmentTimetableResolution)(*repository.EndTeacherSubjectAssignmentResult,error)
  })
  if !ok { c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Assignment end operation is unavailable"}); return }
- result,err:=svc.EndTeacherSubjectAssignmentWithResolutions(c.Request.Context(),a,s,id,end,req.Resolutions)
+ result,err:=svc.EndTeacherSubjectAssignmentWithResolutions(academicOperationContext(c),a,s,id,end,req.Resolutions)
  if err!=nil { academicError(c,err,"Teacher assignment");return }
  c.JSON(http.StatusOK,gin.H{"status":"success","message":"Teacher assignment ended","result":result})
 }
 
 func(h *AcademicHandler) RevokeTeacherSubjectAssignment(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return};id,valid:=academicID(c,"assignmentID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid assignment ID"});return}
-	if err:=h.service.RevokeTeacherSubjectAssignment(c.Request.Context(),a,s,id);err!=nil{academicError(c,err,"Teacher assignment");return}
+	if err:=h.service.RevokeTeacherSubjectAssignment(academicOperationContext(c),a,s,id);err!=nil{academicError(c,err,"Teacher assignment");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","message":"Teacher assignment revoked"})
 }
 func(h *AcademicHandler) ListClassInchargeAssignments(c *gin.Context){
@@ -319,7 +329,7 @@ func(h *AcademicHandler) ListClassInchargeAssignments(c *gin.Context){
 	yearID,valid:=queryPositiveID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid academic_year_id"});return}
 	teacherID,valid:=queryPositiveID(c,"teacher_principal_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid teacher_principal_id"});return}
 	if teacherID>0 {
-		items,err:=h.service.ListClassInchargeAssignments(c.Request.Context(),a,s,yearID);if err!=nil{academicError(c,err,"Class in-charge assignment");return}
+		items,err:=h.service.ListClassInchargeAssignments(academicOperationContext(c),a,s,yearID);if err!=nil{academicError(c,err,"Class in-charge assignment");return}
 		filtered:=make([]repository.ClassInchargeAssignment,0);for _,item:=range items{if item.TeacherPrincipalID==teacherID{filtered=append(filtered,item)}}
 		c.JSON(http.StatusOK,gin.H{"status":"success","assignments":filtered});return
 	}
@@ -327,12 +337,12 @@ func(h *AcademicHandler) ListClassInchargeAssignments(c *gin.Context){
 	if raw:=c.Query("limit");raw!=""{v,e:=strconv.Atoi(raw);if e!=nil||v<1||v>100{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid limit"});return};limit=v}
 	if raw:=c.Query("offset");raw!=""{v,e:=strconv.Atoi(raw);if e!=nil||v<0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid offset"});return};offset=v}
 	if limit==0 {
-		items,err:=h.service.ListClassInchargeAssignments(c.Request.Context(),a,s,yearID);if err!=nil{academicError(c,err,"Class in-charge assignment");return}
+		items,err:=h.service.ListClassInchargeAssignments(academicOperationContext(c),a,s,yearID);if err!=nil{academicError(c,err,"Class in-charge assignment");return}
 		c.JSON(http.StatusOK,gin.H{"status":"success","assignments":items});return
 	}
 	pager,ok:=h.service.(interface{ListClassInchargeAssignmentsPage(context.Context,int64,int64,int64,int,int)([]repository.ClassInchargeAssignment,int64,error)})
 	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Assignment pagination is unavailable"});return}
-	items,total,err:=pager.ListClassInchargeAssignmentsPage(c.Request.Context(),a,s,yearID,limit,offset)
+	items,total,err:=pager.ListClassInchargeAssignmentsPage(academicOperationContext(c),a,s,yearID,limit,offset)
 	if err!=nil{academicError(c,err,"Class in-charge assignment");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","assignments":items,"pagination":gin.H{"limit":limit,"offset":offset,"total":total}})
 }
@@ -359,7 +369,7 @@ func(h *AcademicHandler) CreateClassInchargeAssignment(c *gin.Context){
 		CreateClassInchargeAssignmentWithDates(context.Context,int64,int64,int64,int64,int64,time.Time,*time.Time)(*repository.ClassInchargeAssignment,error)
 	})
 	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Date-based class in-charge assignment is unavailable"});return}
-	item,err:=creator.CreateClassInchargeAssignmentWithDates(c.Request.Context(),a,s,req.AcademicYearID,req.SectionID,req.TeacherPrincipalID,from,to)
+	item,err:=creator.CreateClassInchargeAssignmentWithDates(academicOperationContext(c),a,s,req.AcademicYearID,req.SectionID,req.TeacherPrincipalID,from,to)
 	if err!=nil{academicError(c,err,"Class in-charge assignment");return}
 	c.JSON(http.StatusCreated,gin.H{"status":"success","assignment":item})
 }
@@ -372,7 +382,7 @@ func(h *AcademicHandler) ReplaceClassInchargeAssignment(c *gin.Context) {
 	if err!=nil { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Effective From is required and must be a valid date","field_errors":gin.H{"effective_from":"Select a valid start date."}}); return }
 	svc,ok:=h.service.(interface{ReplaceClassInchargeAssignment(context.Context,int64,int64,int64,int64,time.Time)(*repository.ClassInchargeAssignment,error)})
 	if !ok { c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Class in-charge replacement is unavailable"}); return }
-	item,err:=svc.ReplaceClassInchargeAssignment(c.Request.Context(),a,s,id,req.TeacherPrincipalID,start)
+	item,err:=svc.ReplaceClassInchargeAssignment(academicOperationContext(c),a,s,id,req.TeacherPrincipalID,start)
 	if err!=nil { academicError(c,err,"Class in-charge replacement"); return }
 	c.JSON(http.StatusCreated,gin.H{"status":"success","assignment":item,"message":"Class in-charge replacement saved"})
 }
@@ -386,13 +396,13 @@ func(h *AcademicHandler) EndClassInchargeAssignment(c *gin.Context) {
  if err!=nil { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Effective To is required and must be a valid date","field_errors":gin.H{"effective_to":"Select a valid end date."}}); return }
  svc,ok:=h.service.(interface{EndClassInchargeAssignment(context.Context,int64,int64,int64,time.Time)error})
  if !ok { c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Assignment end operation is unavailable"}); return }
- if err=svc.EndClassInchargeAssignment(c.Request.Context(),a,s,id,end);err!=nil { academicError(c,err,"Class in-charge assignment");return }
+ if err=svc.EndClassInchargeAssignment(academicOperationContext(c),a,s,id,end);err!=nil { academicError(c,err,"Class in-charge assignment");return }
  c.JSON(http.StatusOK,gin.H{"status":"success","message":"Class in-charge assignment ended","effective_to":end.Format("2006-01-02")})
 }
 
 func(h *AcademicHandler) RevokeClassInchargeAssignment(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return};id,valid:=academicID(c,"assignmentID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid assignment ID"});return}
-	if err:=h.service.RevokeClassInchargeAssignment(c.Request.Context(),a,s,id);err!=nil{academicError(c,err,"Class in-charge assignment");return}
+	if err:=h.service.RevokeClassInchargeAssignment(academicOperationContext(c),a,s,id);err!=nil{academicError(c,err,"Class in-charge assignment");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","message":"Class in-charge assignment revoked"})
 }
 
@@ -405,7 +415,7 @@ func parseEnrollmentDate(raw string) (time.Time, error) {
 func (h *AcademicHandler) ListStudentEnrollments(c *gin.Context) {
 	actor, school, ok := h.ready(c); if !ok { return }
 	yearID, valid := queryPositiveID(c, "academic_year_id"); if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid academic_year_id"}); return }
-	items, err := h.service.ListStudentEnrollments(c.Request.Context(), actor, school, yearID, 0)
+	items, err := h.service.ListStudentEnrollments(academicOperationContext(c), actor, school, yearID, 0)
 	if err != nil { academicError(c, err, "Student enrollment"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","enrollments":items})
 }
@@ -425,7 +435,7 @@ func (h *AcademicHandler) ListStudentEnrollmentDirectory(c *gin.Context) {
 		if err != nil || parsed < 0 { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid offset"}); return }
 		offset = parsed
 	}
-	items, total, err := h.service.ListStudentEnrollmentDirectory(c.Request.Context(), actor, school, yearID, limit, offset)
+	items, total, err := h.service.ListStudentEnrollmentDirectory(academicOperationContext(c), actor, school, yearID, limit, offset)
 	if err != nil { academicError(c, err, "Student enrollment"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","enrollments":items,"pagination":gin.H{"limit":limit,"offset":offset,"total":total}})
 }
@@ -433,7 +443,7 @@ func (h *AcademicHandler) ListStudentEnrollmentDirectory(c *gin.Context) {
 func (h *AcademicHandler) ListStudentEnrollmentHistory(c *gin.Context) {
 	actor, school, ok := h.ready(c); if !ok { return }
 	studentID, valid := academicID(c, "studentID"); if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid student ID"}); return }
-	items, err := h.service.ListStudentEnrollments(c.Request.Context(), actor, school, 0, studentID)
+	items, err := h.service.ListStudentEnrollments(academicOperationContext(c), actor, school, 0, studentID)
 	if err != nil { academicError(c, err, "Student enrollment"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","enrollments":items})
 }
@@ -452,7 +462,7 @@ func (h *AcademicHandler) CreateStudentAdmission(c *gin.Context) {
 	if !validateStudentFullNameRequest(c, req.FullName) { return }
 	admissionDate, err := parseEnrollmentDate(req.AdmissionDate)
 	if err != nil { academicError(c, err, "Student admission"); return }
-	result, err := h.service.CreateStudentAdmission(c.Request.Context(), actor, school,
+	result, err := h.service.CreateStudentAdmission(academicOperationContext(c), actor, school,
 		req.FullName, req.AdmissionNumber, req.AcademicYearID, req.SectionID, req.RollNumber, admissionDate)
 	if err != nil { academicError(c, err, "Student admission"); return }
 	c.JSON(http.StatusCreated, gin.H{"status":"success","student":result.Student,"enrollment":result.Enrollment})
@@ -472,7 +482,7 @@ func (h *AcademicHandler) CreateStudentEnrollment(c *gin.Context) {
 	if c.ShouldBindJSON(&req) != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid request body"}); return }
 	admissionDate, err := parseEnrollmentDate(req.AdmissionDate); if err != nil { academicError(c, err, "Student enrollment"); return }
 	enrolledAt, err := parseEnrollmentDate(req.EnrolledAt); if err != nil { academicError(c, err, "Student enrollment"); return }
-	item, err := h.service.CreateStudentEnrollment(c.Request.Context(), actor, school, req.StudentID, req.AcademicYearID, req.SectionID, req.RollNumber, req.AdmissionNumber, admissionDate, enrolledAt)
+	item, err := h.service.CreateStudentEnrollment(academicOperationContext(c), actor, school, req.StudentID, req.AcademicYearID, req.SectionID, req.RollNumber, req.AdmissionNumber, admissionDate, enrolledAt)
 	if err != nil { academicError(c, err, "Student enrollment"); return }
 	c.JSON(http.StatusCreated, gin.H{"status":"success","enrollment":item})
 }
@@ -491,7 +501,7 @@ func (h *AcademicHandler) PromoteStudentEnrollment(c *gin.Context) {
 	if c.ShouldBindJSON(&req) != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid request body"}); return }
 	admissionDate, err := parseEnrollmentDate(req.AdmissionDate); if err != nil { academicError(c, err, "Student promotion"); return }
 	enrolledAt, err := parseEnrollmentDate(req.EnrolledAt); if err != nil { academicError(c, err, "Student promotion"); return }
-	item, err := h.service.PromoteStudentEnrollment(c.Request.Context(), actor, school, sourceID, req.AcademicYearID, req.SectionID, req.RollNumber, req.AdmissionNumber, admissionDate, enrolledAt)
+	item, err := h.service.PromoteStudentEnrollment(academicOperationContext(c), actor, school, sourceID, req.AcademicYearID, req.SectionID, req.RollNumber, req.AdmissionNumber, admissionDate, enrolledAt)
 	if err != nil { academicError(c, err, "Student promotion"); return }
 	c.JSON(http.StatusCreated, gin.H{"status":"success","enrollment":item})
 }
@@ -508,7 +518,7 @@ func (h *AcademicHandler) ListStudentLocations(c *gin.Context) {
 		}
 		parentID = &value
 	}
-	items, err := h.service.ListStudentLocations(c.Request.Context(), actor, school, parentID, c.Query("level"), c.Query("q"))
+	items, err := h.service.ListStudentLocations(academicOperationContext(c), actor, school, parentID, c.Query("level"), c.Query("q"))
 	if err != nil { academicError(c, err, "Student location"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","locations":items})
 }
@@ -527,7 +537,7 @@ func (h *AcademicHandler) CreateStudentLocation(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid request body"})
 		return
 	}
-	item, err := h.service.CreateStudentLocation(c.Request.Context(), actor, school,
+	item, err := h.service.CreateStudentLocation(academicOperationContext(c), actor, school,
 		req.ParentID, req.CountryCode, req.Level, req.Name, req.LocalityType)
 	if err != nil { academicError(c, err, "Student location"); return }
 	c.JSON(http.StatusCreated, gin.H{"status":"success","location":item})
@@ -541,7 +551,7 @@ func (h *AcademicHandler) DeactivateStudentLocation(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid location ID"})
 		return
 	}
-	item, err := h.service.DeactivateStudentLocation(c.Request.Context(), actor, school, locationID)
+	item, err := h.service.DeactivateStudentLocation(academicOperationContext(c), actor, school, locationID)
 	if err != nil { academicError(c, err, "Student location"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","location":item})
 }
@@ -554,7 +564,7 @@ func (h *AcademicHandler) ListStudentAddresses(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid student ID"})
 		return
 	}
-	items, err := h.service.ListStudentAddresses(c.Request.Context(), actor, school, studentID)
+	items, err := h.service.ListStudentAddresses(academicOperationContext(c), actor, school, studentID)
 	if err != nil { academicError(c, err, "Student address"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","addresses":items})
 }
@@ -580,7 +590,7 @@ func (h *AcademicHandler) SaveStudentAddress(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid request body"})
 		return
 	}
-	item, err := h.service.SaveStudentAddress(c.Request.Context(), actor, school, studentID,
+	item, err := h.service.SaveStudentAddress(academicOperationContext(c), actor, school, studentID,
 		c.Param("addressType"), req.AddressLine1, req.AddressLine2, req.AreaMohalla,
 		req.Landmark, req.PostalCode, req.LocationID, req.SameAsCurrent)
 	if err != nil { academicError(c, err, "Student address"); return }
@@ -592,7 +602,7 @@ func (h *AcademicHandler) GetStudentBasicDetails(c *gin.Context) {
 	if !ok { return }
 	studentID, valid := academicID(c, "studentID")
 	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid student ID"}); return }
-	item, err := h.service.GetStudentBasicDetails(c.Request.Context(), actor, school, studentID)
+	item, err := h.service.GetStudentBasicDetails(academicOperationContext(c), actor, school, studentID)
 	if err != nil { academicError(c, err, "Student basic details"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","basic_details":item})
 }
@@ -619,7 +629,7 @@ func (h *AcademicHandler) SaveStudentBasicDetails(c *gin.Context) {
 		if parseErr != nil { academicError(c, parseErr, "Student basic details"); return }
 		dateOfBirth = &parsed
 	}
-	item, err := h.service.SaveStudentBasicDetails(c.Request.Context(), actor, school, studentID,
+	item, err := h.service.SaveStudentBasicDetails(academicOperationContext(c), actor, school, studentID,
 		dateOfBirth, req.PlaceOfBirth, req.Gender, req.Nationality, req.Religion,
 		req.SocialCategory, req.EWSStatus, req.SchoolRegistrationNumber)
 	if err != nil { academicError(c, err, "Student basic details"); return }
@@ -634,7 +644,7 @@ func (h *AcademicHandler) GetStudentContactDetails(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid student ID"})
 		return
 	}
-	item, err := h.service.GetStudentContactDetails(c.Request.Context(), actor, school, studentID)
+	item, err := h.service.GetStudentContactDetails(academicOperationContext(c), actor, school, studentID)
 	if err != nil { academicError(c, err, "Student contact details"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","contact_details":item})
 }
@@ -656,7 +666,7 @@ func (h *AcademicHandler) SaveStudentContactDetails(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid request body"})
 		return
 	}
-	item, err := h.service.SaveStudentContactDetails(c.Request.Context(), actor, school, studentID,
+	item, err := h.service.SaveStudentContactDetails(academicOperationContext(c), actor, school, studentID,
 		req.PrimaryPhone, req.AlternatePhone, req.EmailAddress)
 	if err != nil { academicError(c, err, "Student contact details"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","contact_details":item})
@@ -667,7 +677,7 @@ func (h *AcademicHandler) GetStudentMedicalDetails(c *gin.Context) {
 	if !ok { return }
 	studentID, valid := academicID(c, "studentID")
 	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid student ID"}); return }
-	item, err := h.service.GetStudentMedicalDetails(c.Request.Context(), actor, school, studentID)
+	item, err := h.service.GetStudentMedicalDetails(academicOperationContext(c), actor, school, studentID)
 	if err != nil { academicError(c, err, "Student medical details"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","medical_details":item})
 }
@@ -685,7 +695,7 @@ func (h *AcademicHandler) SaveStudentMedicalDetails(c *gin.Context) {
 		EmergencyMedicalNotes *string `json:"emergency_medical_notes"`
 	}
 	if c.ShouldBindJSON(&req) != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid request body"}); return }
-	item, err := h.service.SaveStudentMedicalDetails(c.Request.Context(), actor, school, studentID,
+	item, err := h.service.SaveStudentMedicalDetails(academicOperationContext(c), actor, school, studentID,
 		req.BloodGroup, req.Allergies, req.KnownConditions, req.OngoingMedications, req.EmergencyMedicalNotes)
 	if err != nil { academicError(c, err, "Student medical details"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","medical_details":item})
@@ -696,7 +706,7 @@ func (h *AcademicHandler) GetStudentPhysicalDetails(c *gin.Context) {
 	if !ok { return }
 	studentID, valid := academicID(c, "studentID")
 	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid student ID"}); return }
-	item, err := h.service.GetStudentPhysicalDetails(c.Request.Context(), actor, school, studentID)
+	item, err := h.service.GetStudentPhysicalDetails(academicOperationContext(c), actor, school, studentID)
 	if err != nil { academicError(c, err, "Student physical details"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","physical_details":item})
 }
@@ -720,7 +730,7 @@ func (h *AcademicHandler) SaveStudentPhysicalDetails(c *gin.Context) {
 		if parseErr != nil { academicError(c, parseErr, "Student physical details"); return }
 		measuredOn = &parsed
 	}
-	item, err := h.service.SaveStudentPhysicalDetails(c.Request.Context(), actor, school, studentID,
+	item, err := h.service.SaveStudentPhysicalDetails(academicOperationContext(c), actor, school, studentID,
 		req.HeightCM, req.WeightKG, measuredOn, req.VisionNotes, req.PhysicalNotes)
 	if err != nil { academicError(c, err, "Student physical details"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","physical_details":item})
@@ -743,7 +753,7 @@ func (h *AcademicHandler) ListStudents(c *gin.Context) {
 	}
 	yearID, valid := queryPositiveID(c, "academic_year_id")
 	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid academic_year_id"}); return }
-	items, total, err := h.service.ListStudents(c.Request.Context(), actor, school, yearID,
+	items, total, err := h.service.ListStudents(academicOperationContext(c), actor, school, yearID,
 		c.Query("q"), c.Query("status"), limit, offset)
 	if err != nil { academicError(c, err, "Student"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","students":items,"pagination":gin.H{
@@ -756,7 +766,7 @@ func (h *AcademicHandler) GetStudent(c *gin.Context) {
 	if !ok { return }
 	studentID, valid := academicID(c, "studentID")
 	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid student ID"}); return }
-	item, err := h.service.GetStudent(c.Request.Context(), actor, school, studentID)
+	item, err := h.service.GetStudent(academicOperationContext(c), actor, school, studentID)
 	if err != nil { academicError(c, err, "Student"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","student":item})
 }
@@ -773,7 +783,7 @@ func (h *AcademicHandler) CreateStudent(c *gin.Context) {
 		return
 	}
 	if !validateStudentFullNameRequest(c, req.FullName) { return }
-	item, err := h.service.CreateStudent(c.Request.Context(), actor, school, req.AdmissionNumber, req.FullName)
+	item, err := h.service.CreateStudent(academicOperationContext(c), actor, school, req.AdmissionNumber, req.FullName)
 	if err != nil { academicError(c, err, "Student"); return }
 	c.JSON(http.StatusCreated, gin.H{"status":"success","student":item})
 }
@@ -789,7 +799,7 @@ func (h *AcademicHandler) UpdateStudent(c *gin.Context) {
 		return
 	}
 	if !validateStudentFullNameRequest(c, req.FullName) { return }
-	item, err := h.service.UpdateStudent(c.Request.Context(), actor, school, studentID, req.FullName)
+	item, err := h.service.UpdateStudent(academicOperationContext(c), actor, school, studentID, req.FullName)
 	if err != nil { academicError(c, err, "Student"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","student":item})
 }
@@ -799,7 +809,7 @@ func (h *AcademicHandler) ArchiveStudent(c *gin.Context) {
 	if !ok { return }
 	studentID, valid := academicID(c, "studentID")
 	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid student ID"}); return }
-	item, err := h.service.ArchiveStudent(c.Request.Context(), actor, school, studentID)
+	item, err := h.service.ArchiveStudent(academicOperationContext(c), actor, school, studentID)
 	if err != nil { academicError(c, err, "Student"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","student":item})
 }
@@ -812,7 +822,7 @@ func (h *AcademicHandler) ListClassCurricula(c *gin.Context) {
 	if !valid || classID == 0 { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Valid class_id is required"}); return }
 	sectionID, valid := queryPositiveID(c, "section_id")
 	if !valid || sectionID == 0 { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Valid section_id is required"}); return }
-	items, err := h.service.ListSectionClassCurricula(c.Request.Context(), actor, school, yearID, classID, sectionID)
+	items, err := h.service.ListSectionClassCurricula(academicOperationContext(c), actor, school, yearID, classID, sectionID)
 	if err != nil { academicError(c, err, "Class curriculum"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","curricula":items})
 }
@@ -825,7 +835,7 @@ func (h *AcademicHandler) PreviewClassCurriculumRemoval(c *gin.Context) {
 		SubjectIDs []int64 `json:"subject_ids"`
 	}
 	if c.ShouldBindJSON(&req) != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid request body"}); return }
-	items, err := h.service.PreviewSectionCurriculumRemoval(c.Request.Context(), actor, school, req.AcademicYearID, req.ClassID, req.SectionID, req.SubjectIDs)
+	items, err := h.service.PreviewSectionCurriculumRemoval(academicOperationContext(c), actor, school, req.AcademicYearID, req.ClassID, req.SectionID, req.SubjectIDs)
 	if err != nil { academicError(c, err, "Class curriculum"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","impacts":items})
 }
@@ -840,7 +850,7 @@ func (h *AcademicHandler) SaveClassCurriculum(c *gin.Context) {
 		RemovalConfirmations []repository.CurriculumRemovalConfirmation `json:"removal_confirmations"`
 	}
 	if c.ShouldBindJSON(&req) != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid request body"}); return }
-	item, err := h.service.SaveSectionClassCurriculumWithConfirmations(c.Request.Context(), actor, school, req.AcademicYearID, req.ClassID, req.SectionID, req.Groups, req.Subjects, req.RemovalConfirmations)
+	item, err := h.service.SaveSectionClassCurriculumWithConfirmations(academicOperationContext(c), actor, school, req.AcademicYearID, req.ClassID, req.SectionID, req.Groups, req.Subjects, req.RemovalConfirmations)
 	if err != nil { academicError(c, err, "Class curriculum"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","curriculum":item})
 }
@@ -848,7 +858,7 @@ func (h *AcademicHandler) GetStudentEnrollmentCurriculum(c *gin.Context) {
 	actor, school, ok := h.ready(c); if !ok { return }
 	enrollmentID, valid := academicID(c, "enrollmentID")
 	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid enrollment ID"}); return }
-	item, err := h.service.GetStudentEnrollmentCurriculum(c.Request.Context(), actor, school, enrollmentID)
+	item, err := h.service.GetStudentEnrollmentCurriculum(academicOperationContext(c), actor, school, enrollmentID)
 	if err != nil { academicError(c, err, "Student enrollment curriculum"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","enrollment_curriculum":item})
 }
@@ -861,7 +871,7 @@ func (h *AcademicHandler) SaveStudentEnrollmentSubjects(c *gin.Context) {
 		SelectedOptionalSubjectIDs []int64 `json:"selected_optional_subject_ids"`
 	}
 	if c.ShouldBindJSON(&req) != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid request body"}); return }
-	item, err := h.service.SaveStudentEnrollmentSubjects(c.Request.Context(), actor, school, enrollmentID, req.CurriculumID, req.SelectedOptionalSubjectIDs)
+	item, err := h.service.SaveStudentEnrollmentSubjects(academicOperationContext(c), actor, school, enrollmentID, req.CurriculumID, req.SelectedOptionalSubjectIDs)
 	if err != nil { academicError(c, err, "Student subject selection"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","enrollment_curriculum":item})
 }
@@ -883,7 +893,7 @@ func (h *AcademicHandler) PreviewTeacherSubjectAssignmentDependencies(c *gin.Con
 		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error", "message":"Assignment dependency preview is unavailable"})
 		return
 	}
-	preview, err := previewer.PreviewTeacherSubjectAssignmentDependencies(c.Request.Context(), actor, school, id)
+	preview, err := previewer.PreviewTeacherSubjectAssignmentDependencies(academicOperationContext(c), actor, school, id)
 	if err != nil {
 		academicError(c, err, "Teacher assignment")
 		return
