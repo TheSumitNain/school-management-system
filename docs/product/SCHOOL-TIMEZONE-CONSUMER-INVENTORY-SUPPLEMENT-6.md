@@ -427,3 +427,33 @@ A recursive repository tree audit on this branch found no Fees/Payments/Receipts
 Before introducing financial tables or APIs, reuse schooltime.Calendar, authenticated calendar context, public.school_local_date, timezone validation/reconciliation, and the school-row FOR SHARE lock contract. Model calendar dates as DATE, wall-clock cutoffs as TIME only when a local-time rule is genuinely required, and actual payment/event timestamps as TIMESTAMPTZ. Do not create a parallel IST date helper or use a timestamp as a substitute for a business calendar date.
 
 This inventory records that Fees/Payments/Receipts/Billing are not yet implemented on this branch; tenant-aware date and timestamp semantics must be designed into the first financial migration and gateway integration.
+
+
+## Notifications, background execution, security clocks and audit timestamp display — current inventory
+
+### Notifications and background workers
+
+- The current frontend shared notification module (`frontend/src/shared/notifications.ts`) is an in-app toast event dispatcher only. It has no scheduled delivery, persistence, tenant date logic or timestamp formatting.
+- Recursive source-tree and code-search review found no application scheduler/cron package, worker executable, scheduled notification dispatcher, email sender or SMS sender. The existing `backend/cmd/guardianaudit` is a manually invoked, read-only maintenance command, not a scheduler.
+- Consequently, tenant-local scheduled notification behavior is not implemented yet. When reminders, email/SMS delivery, scheduled reports or recurring jobs are added, each job must resolve the school timezone from the authoritative school record and compute school-local calendar dates explicitly. Do not use process timezone or a fixed IST default.
+- If a job represents a real event instant (send time, delivery time, provider callback, retry schedule), persist UTC instants and use absolute time for retry/backoff/idempotency. If it represents a school-local schedule (e.g. "send at 08:00 school time"), store the local date/time rule and IANA timezone, then resolve each occurrence under an explicit DST ambiguity/nonexistent-time policy.
+- No worker should be introduced by silently reusing frontend toast notifications; delivery, persistence, retries, tenant scoping, auditability and opt-out/consent need their own backend design.
+
+### Security and authentication clocks — intentionally absolute
+
+Code review found `time.Now()` usage in JWT issuance/verification, MFA/TOTP verification and challenge expiry, parent OTP challenge expiry, and other security/session flows. These are absolute instants or elapsed-time windows, not school calendar dates. They must remain based on UTC/absolute time and must not be changed to tenant-local wall-clock time. This includes JWT expiry/issued-at/not-before, TOTP time steps, OTP/MFA expiry, refresh/session expiry, lockout windows, cache TTL and rate-limit windows. Tenant timezone affects display only where an actual timestamp is shown; it must never extend or shorten a security validity window.
+
+### Audit timestamp display
+
+- Platform Admin audit events are stored as `created_at` timestamps and the Platform Admin audit table explicitly formats them in UTC. This is an intentional, documented display choice because the platform audit stream is global and has no single school timezone.
+- Staff History & Activity previously formatted every event in hardcoded `Asia/Kolkata`. That was a remaining tenant-timezone display defect. It has now been corrected to use the authenticated `SchoolTimezoneProvider` and shared `formatSchoolTimestamp` helper. When a school's timezone is unresolved, the formatter preserves the original timestamp string rather than falling back to browser time or IST.
+- Audit ordering and pagination remain timestamp-based; this display-only change does not rewrite or reinterpret stored audit instants.
+- Other school-scoped audit/event timestamp surfaces still require a full UI consumer sweep before timezone rollout can be considered complete.
+
+### Remaining date-only backend consumer found
+
+The staff-account service helper `validStaffJoiningDate` still derives its "today + one year" validation boundary using hardcoded `Asia/Kolkata` (with a fixed +05:30 fallback) and is called during staff account/profile validation. This is a real remaining tenant-date dependency, not a security clock. It must be migrated to the authenticated school Calendar and the one-instant-per-operation contract before the staff lifecycle is considered timezone-complete. Do not change it by simply replacing the location string: pass the validated Calendar explicitly through the service boundary and test tenant-local year/leap-day boundaries.
+
+### Rollout gate
+
+No scheduled notification/worker capability is currently present to migrate. Before adding one, design tenant timezone resolution, per-school scheduling, UTC event persistence, DST behavior, retries/idempotency, delivery audit events and unresolved-timezone handling together. Preserve absolute security clocks. Audit timestamp display must be explicitly classified as tenant-local (school-scoped) or platform UTC (global), never left to the browser's implicit timezone.
