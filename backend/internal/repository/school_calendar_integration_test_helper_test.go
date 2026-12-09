@@ -8,7 +8,7 @@ import (
 	"school-management-system/internal/schooltime"
 )
 
-func integrationSchoolCalendarContext(t *testing.T, ctx context.Context, pool *pgxpool.Pool, schoolID int64) context.Context {
+func integrationSchoolCalendarContextForSchool(t *testing.T, ctx context.Context, pool *pgxpool.Pool, schoolID int64) context.Context {
 	t.Helper()
 	var timezone string
 	if err := pool.QueryRow(ctx, `SELECT timezone FROM schools WHERE id=$1`, schoolID).Scan(&timezone); err != nil {
