@@ -1751,3 +1751,14 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - Username/password/token-version-only updates and disabled→active enable paths do not enter the guarded disable/inactivation predicates.
 - Substitution, timetable, assignment and leave-approval application lock sequences are summarized in Supplement 21. These known app paths do not certify arbitrary direct SQL writers or production DB grants.
 - No runtime behavior changed. Deployment-owner role/grant evidence and restricted-role CI remain prerequisites.
+
+
+### Database identity and privilege boundary — Supplement 22
+
+- Current code has one `DB_USER` / `DB_PASSWORD` identity shared by API, migrations and operational commands.
+- Backend CI runs migrations and integration tests as PostgreSQL `postgres` superuser.
+- This is not proof of production DB role configuration. No production grants/deployment manifests were found in the inspected tree.
+- Proposed separation: non-login object owner, controlled migrator, least-privilege runtime, read-only operations identity, and explicitly development-only convenience credentials.
+- CI should provision with setup-only credentials, migrate as migrator, then run integration tests as a runtime-equivalent non-superuser; assert both positive application privileges and negative DDL/ownership privileges.
+- Do not implement grants or split config until deployment owner confirms hosting, proxy, backup/restore, operational access and migration execution model. Exact trigger/table/sequence/function grants must be derived from the repository SQL call graph.
+- See [Supplement 22](SCHOOL-TIMEZONE-DATABASE-ROLE-SEPARATION-SUPPLEMENT-22.md). No runtime, migration or CI behavior changed.
