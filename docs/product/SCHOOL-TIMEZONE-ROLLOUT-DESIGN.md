@@ -792,3 +792,13 @@ These paths are code-reviewed at the current feature branch head; CI status must
 - These changes preserve DATE-only calendar values and do not convert them through browser timezone or UTC instants.
 
 **Validation:** source-level review completed. GitHub Actions for the latest feature head must complete before marking this migration batch test-passed.
+
+### Staff ID card date-consumer migration
+
+**Implementation commit:** `79fb0bc`.
+
+- Staff joining dates in printed ID cards are rendered as DATE-only values through the shared school date formatter; no fixed IST timestamp conversion is applied.
+- Optional ID-card validity date uses the authenticated tenant-local current date as its minimum.
+- If timezone configuration is unresolved, setting an expiry date is disabled with an explanation. Printing cards without an expiry date remains available because it does not require a calendar calculation.
+
+**Validation:** source review completed; automated workflow results remain pending for the latest branch head.
