@@ -154,6 +154,9 @@ func TestUpdateSchoolTimezonePostgresIntegration(t *testing.T) {
 		t.Fatalf("read original school timezone: %v",err)
 	}
 	defer func(){ _,_ = pool.Exec(context.Background(),`UPDATE schools SET timezone=$2 WHERE id=$1`,schoolID,originalTimezone) }()
+	if _, err := pool.Exec(ctx, `UPDATE schools SET timezone=NULL WHERE id=$1`, schoolID); err != nil {
+		t.Fatalf("restore unresolved school state for initial configuration: %v", err)
+	}
 
 	repo := NewSchoolOnboardingRepository(pool)
 	first, err := repo.UpdateSchoolTimezone(ctx,platformAdminID,schoolID,"Asia/Kolkata","Initial timezone configuration for integration test",nil,false)
