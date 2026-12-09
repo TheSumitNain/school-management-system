@@ -263,6 +263,11 @@ test("Platform Admin audit history is read-only, scoped, and paginated", async (
           resource_type: offset ? "permission_delegation" : "school",
           resource_id: String(offset ? 301 : 7), outcome: "success",
           created_at: "2026-11-21T10:00:00Z",
+          timezone_change: offset ? undefined : {
+            previous_timezone: "Asia/Kolkata",
+            new_timezone: "Asia/Dubai",
+            reason: "Confirmed with School Admin during timezone review.",
+          },
         }],
       } });
       return;
@@ -283,6 +288,8 @@ test("Platform Admin audit history is read-only, scoped, and paginated", async (
   await expect(page.getByRole("cell", { name: "platform.school.created" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "root@example.com" })).toBeVisible();
   await expect(page.getByRole("cell", { name: /Sunrise Public School/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /Asia\/Kolkata → Asia\/Dubai/ })).toBeVisible();
+  await expect(page.getByText("Confirmed with School Admin during timezone review.")).toBeVisible();
   await expect(page.getByText("sensitive", { exact: false })).toHaveCount(0);
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("cell", { name: "platform.permission_delegation.revoked" })).toBeVisible();
