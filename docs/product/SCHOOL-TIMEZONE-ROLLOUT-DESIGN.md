@@ -1734,3 +1734,11 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - Leave approval locks its request row before V94 obtains slot locks; the inspected substitution INSERT validation does not lock that leave-request row, so no reverse request-row dependency was established in these paths.
 - V94 still contains a fixed-IST current-date predicate. Do not replace it in isolation: the direct-SQL writer boundary and trigger-level lock-order safety remain uncertified.
 - No SQL trigger behavior changed. See Supplement 19 for the reviewed sequences and remaining deployment gate.
+
+
+### Lifecycle trigger row-lock audit — Supplement 20
+
+- V63 takes substitution-slot advisory locks inside a timetable-entry UPDATE trigger, after the target row has entered the UPDATE path; timetable app paths take period-set locks before timetable rows. A trigger-only school lock/gate cannot be added safely without coordinated writer ordering.
+- V67 checks substitution coverage from the users status UPDATE path; V70 checks from auth-principal and staff-profile lifecycle UPDATE paths. These row triggers do not establish a common pre-row school timezone lock for arbitrary direct SQL writers.
+- V92's `FOR SHARE` eligibility lock change and V94's deterministic overlapping-academic-year slot-lock ordering must be preserved.
+- No trigger behavior changed. Remaining fixed-IST predicates stay gated on complete caller/role inventory and concurrency proof. See Supplement 20.
