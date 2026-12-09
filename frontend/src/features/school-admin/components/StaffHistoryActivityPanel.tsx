@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { StaffRefreshButton } from "./StaffRefreshButton";
 import { getStaffAuditEvents, type StaffRecord } from "../api";
+import { formatSchoolTimestamp } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 
 type Props = { staff: StaffRecord; permissions: string[] };
 
@@ -41,13 +43,9 @@ const labels: Record<string, string> = {
   "school.class_incharge_assignment.revoked": "Class in-charge removed",
 };
 
-function dateTime(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Date not available" : new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(date);
-}
-
 export function StaffHistoryActivityPanel({ staff, permissions }: Props) {
   const allowed = permissions.includes("school.audit.read");
+  const { timeZone } = useSchoolTimezone();
   const pageSize = 50;
   const [offset, setOffset] = useState(0);
   useEffect(() => setOffset(0), [staff.principal_id]);
@@ -71,7 +69,7 @@ export function StaffHistoryActivityPanel({ staff, permissions }: Props) {
     {query.isSuccess && query.data.events.length > 0 && <>
       <div className="staff-history-list">{query.data.events.map(event => <article className="staff-history-item" data-outcome={event.outcome === "success" ? "success" : "danger"} key={event.id}>
         <div className="staff-history-event-main"><strong>{labels[event.action] || event.action.replaceAll(".", " ").replaceAll("_", " ")}</strong><p><span>Performed by</span> {event.actor_username}</p></div>
-        <div className="staff-history-event-meta"><span className={`staff-record-status ${event.outcome === "success" ? "is-success" : "is-danger"}`}>{event.outcome === "success" ? "Successful" : "Failed"}</span><time dateTime={event.created_at}>{dateTime(event.created_at)}</time></div>
+        <div className="staff-history-event-meta"><span className={`staff-record-status ${event.outcome === "success" ? "is-success" : "is-danger"}`}>{event.outcome === "success" ? "Successful" : "Failed"}</span><time dateTime={event.created_at}>{formatSchoolTimestamp(event.created_at, timeZone)}</time></div>
       </article>)}</div>
       <div className="staff-records-heading staff-history-pagination" aria-label="Audit history pagination">
         <button type="button" className="staff-secondary-button" onClick={() => setOffset(current => current + pageSize)} disabled={!query.data.has_more || query.isFetching}>Older events</button>
