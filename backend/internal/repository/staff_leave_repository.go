@@ -13,6 +13,26 @@ import (
  "github.com/jackc/pgx/v5/pgconn"
 )
 
+
+// staffLeaveCalendarSnapshot captures one instant and the authenticated
+// tenant calendar before the transaction begins. The caller must verify this
+// exact timezone under the school-row FOR SHARE lock before domain locks.
+func staffLeaveCalendarSnapshot(ctx context.Context, instant time.Time) (string, string, error) {
+    calendar, err := schooltime.CalendarFromContext(ctx)
+    if err != nil {
+        return "", "", ErrSchoolTimezoneNotConfigured
+    }
+    timezone, err := calendar.Timezone()
+    if err != nil {
+        return "", "", ErrSchoolTimezoneNotConfigured
+    }
+    today, err := calendar.TodayDateAt(instant.UTC())
+    if err != nil {
+        return "", "", ErrSchoolTimezoneNotConfigured
+    }
+    return today, timezone, nil
+}
+
 var (
  ErrStaffLeaveAccessDenied = errors.New("staff leave access denied")
  ErrStaffLeaveNotFound = errors.New("staff leave record not found")
@@ -209,7 +229,9 @@ func(r *StaffLeaveRepository) CreateRequest(ctx context.Context,actor,school int
  if authorizeGuardian(ctx,tx,actor,school,"staff.leave.manage_requests")!=nil{return nil,ErrStaffLeaveAccessDenied}
  if x.StaffPrincipalID<=0||x.LeaveTypeID<=0{return nil,ErrInvalidStaffLeave}
  start,e:=parseStaffLeaveDate(x.StartDate);if e!=nil{return nil,ErrInvalidStaffLeave};end,e:=parseStaffLeaveDate(x.EndDate);if e!=nil||end.Before(start){return nil,ErrInvalidStaffLeave}
- today,e:=parseStaffLeaveDate(schooltime.TodayDate());if e!=nil{return nil,ErrInvalidStaffLeave};if e=validateStaffLeaveNotBackdated(start,today);e!=nil{return nil,e}
+ today,timezone,e:=staffLeaveCalendarSnapshot(ctx,time.Now().UTC());if e!=nil{return nil,e}
+ if e=lockAndVerifySchoolTimezone(ctx,tx,school,timezone);e!=nil{return nil,e}
+ todayDate,e:=parseStaffLeaveDate(today);if e!=nil{return nil,ErrInvalidStaffLeave};if e=validateStaffLeaveNotBackdated(start,todayDate);e!=nil{return nil,e}
  x.DurationType=strings.TrimSpace(x.DurationType);x.Reason=strings.TrimSpace(x.Reason)
  if len([]rune(x.Reason))==0||len([]rune(x.Reason))>1000{return nil,ErrInvalidStaffLeave}
  if x.DurationType=="half_day"{if !start.Equal(end)||x.HalfDaySession==nil||(*x.HalfDaySession!="first_half"&&*x.HalfDaySession!="second_half"){return nil,ErrInvalidStaffLeave}}else if x.DurationType=="full_day"{x.HalfDaySession=nil}else{return nil,ErrInvalidStaffLeave}
@@ -242,6 +264,8 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
  if r==nil||r.db==nil||actor<=0||school<=0{return ErrInvalidStaffLeave}
  tx,e:=r.db.Begin(ctx);if e!=nil{return e};defer func(){_=tx.Rollback(ctx)}()
  if authorizeGuardian(ctx,tx,actor,school,"staff.leave.decide")!=nil{return ErrStaffLeaveAccessDenied}
+ _,timezone,calendarErr:=staffLeaveCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return calendarErr}
+ if e=lockAndVerifySchoolTimezone(ctx,tx,school,timezone);e!=nil{return e}
  if id<=0{return ErrInvalidStaffLeave}
  comment,e=cleanOptional(comment,1000);if e!=nil{return e};if !approve&&comment==nil{return ErrInvalidStaffLeave}
 
@@ -331,6 +355,8 @@ func(r *StaffLeaveRepository) Cancel(ctx context.Context,actor,school,id int64,r
  if r==nil||r.db==nil||actor<=0||school<=0{return ErrInvalidStaffLeave}
  tx,e:=r.db.Begin(ctx);if e!=nil{return e};defer func(){_=tx.Rollback(ctx)}()
  if authorizeGuardian(ctx,tx,actor,school,"staff.leave.manage_requests")!=nil{return ErrStaffLeaveAccessDenied}
+ today,timezone,calendarErr:=staffLeaveCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return calendarErr}
+ if e=lockAndVerifySchoolTimezone(ctx,tx,school,timezone);e!=nil{return e}
  if id<=0||len(reasons)>1{return ErrInvalidStaffLeave}
  reason:="";if len(reasons)==1{reason=strings.TrimSpace(reasons[0])}
  if len([]rune(reason))>1000{return ErrInvalidStaffLeave}
@@ -365,11 +391,11 @@ func(r *StaffLeaveRepository) Cancel(ctx context.Context,actor,school,id int64,r
  }
  if status!="approved"||alreadyCancelled!=nil{return ErrStaffLeaveNotFound}
 
- today,e:=parseStaffLeaveDate(schooltime.TodayDate());if e!=nil{return ErrInvalidStaffLeave}
- if endDate.Before(today){return ErrStaffLeaveCancellationNotAllowed}
+ todayDate,e:=parseStaffLeaveDate(today);if e!=nil{return ErrInvalidStaffLeave}
+ if endDate.Before(todayDate){return ErrStaffLeaveCancellationNotAllowed}
  if reason==""{return ErrInvalidStaffLeave}
 
- cancelledStart:=today
+ cancelledStart:=todayDate
  if startDate.After(today){cancelledStart=startDate}
  partial:=startDate.Before(today)
  action:="staff.leave.cancelled"
