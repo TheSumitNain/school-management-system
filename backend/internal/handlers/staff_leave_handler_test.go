@@ -38,6 +38,8 @@ func TestStaffLeaveHandlersReturnUnavailableWithoutService(t *testing.T) {
 			router.Any("/staff/:requestID/:typeID/:holidayID", func(c *gin.Context) {
                 c.Set(middleware.ContextPrincipalIDKey, int64(100))
                 c.Set(middleware.ContextSchoolIDKey, int64(10))
+        c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+        c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 				method.handler(nil, c)
 			})
 			recorder := httptest.NewRecorder()
@@ -60,6 +62,8 @@ func TestStaffLeaveHandlersReturnUnavailableWithoutService(t *testing.T) {
 			router.Any("/staff/:requestID/:typeID/:holidayID", func(c *gin.Context) {
                 c.Set(middleware.ContextPrincipalIDKey, int64(100))
                 c.Set(middleware.ContextSchoolIDKey, int64(10))
+        c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+        c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 				method.handler(handler, c)
 			})
 			recorder := httptest.NewRecorder()
@@ -122,6 +126,8 @@ func TestStaffLeaveHandlerBlocksSchoolLeaveTypeMutations(t *testing.T) {
     router.POST("/staff/types", func(c *gin.Context) {
         c.Set(middleware.ContextPrincipalIDKey, int64(100))
         c.Set(middleware.ContextSchoolIDKey, int64(10))
+        c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+        c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
         c.Next()
     }, handler.SaveType)
     recorder := httptest.NewRecorder()
@@ -192,6 +198,8 @@ func TestStaffLeaveListRequestsPassesSearchAndLeaveTypeFiltersToPageService(t *t
 	router.GET("/staff/requests", func(c *gin.Context) {
 		c.Set(middleware.ContextPrincipalIDKey, int64(100))
 		c.Set(middleware.ContextSchoolIDKey, int64(10))
+        c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+        c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 		c.Next()
 	}, handler.ListRequests)
 
@@ -213,6 +221,8 @@ func TestStaffLeaveListRequestsRejectsInvalidSearchAndLeaveTypeFilters(t *testin
 	router.GET("/staff/requests", func(c *gin.Context) {
 		c.Set(middleware.ContextPrincipalIDKey, int64(100))
 		c.Set(middleware.ContextSchoolIDKey, int64(10))
+        c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+        c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 		c.Next()
 	}, handler.ListRequests)
 
@@ -232,6 +242,8 @@ func TestStaffLeaveListRequestsPassesTrimmedFiltersToService(t *testing.T) {
 	router.GET("/staff/requests", func(c *gin.Context) {
 		c.Set(middleware.ContextPrincipalIDKey, int64(100))
 		c.Set(middleware.ContextSchoolIDKey, int64(10))
+        c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+        c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 		c.Next()
 	}, handler.ListRequests)
 
@@ -261,6 +273,8 @@ func TestStaffLeaveListRequestsRejectsInvalidStaffPrincipalIDBeforeService(t *te
 	router.GET("/staff/requests", func(c *gin.Context) {
 		c.Set(middleware.ContextPrincipalIDKey, int64(100))
 		c.Set(middleware.ContextSchoolIDKey, int64(10))
+        c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+        c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 		c.Next()
 	}, handler.ListRequests)
 
@@ -286,6 +300,8 @@ func TestStaffLeaveListRequestsTreatsBlankStaffPrincipalFilterAsUnfiltered(t *te
 	router.GET("/staff/requests", func(c *gin.Context) {
 		c.Set(middleware.ContextPrincipalIDKey, int64(100))
 		c.Set(middleware.ContextSchoolIDKey, int64(10))
+        c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+        c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 		c.Next()
 	}, handler.ListRequests)
 
@@ -332,6 +348,8 @@ func TestStaffLeaveHandlerMapsServiceErrorsToStableHTTPStatuses(t *testing.T) {
 			router.GET("/staff/leave-types", func(c *gin.Context) {
 				c.Set(middleware.ContextPrincipalIDKey, int64(100))
 				c.Set(middleware.ContextSchoolIDKey, int64(10))
+        c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+        c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 				c.Next()
 			}, handler.ListTypes)
 			recorder := httptest.NewRecorder()
@@ -376,6 +394,8 @@ func TestStaffLeaveDecisionParsesChunkedJSONComment(t *testing.T) {
 	router.POST("/staff/requests/:requestID/approve", func(c *gin.Context) {
 		c.Set(middleware.ContextPrincipalIDKey, int64(100))
 		c.Set(middleware.ContextSchoolIDKey, int64(10))
+        c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+        c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 		c.Next()
 	}, handler.Approve)
 
