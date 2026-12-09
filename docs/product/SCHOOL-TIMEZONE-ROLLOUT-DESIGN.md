@@ -861,3 +861,10 @@ These paths are covered by the successful backend CI run on 2026-12-09, includin
 - Staff Qualifications and Certifications previously rendered `verified_at` with a browser-default `Intl.DateTimeFormat`, which could show a different wall-clock time from the school's configured timezone.
 - Both verification metadata displays now use the shared `formatSchoolTimestamp(verified_at, schoolTimezone)` helper. The stored UTC instant is unchanged; only presentation uses the authenticated tenant timezone. If the school's timezone is unresolved, the shared formatter preserves the raw timestamp rather than silently using browser time.
 - Commit: `f02d71a326be52709ad105c0cef8871aaf893856`. Frontend build and Playwright validation for this commit are pending CI.
+
+
+### Student profile and Platform Admin date display audit — 2026-12-09
+
+- `StudentProfileDetail` now formats `student.created_at` through `formatSchoolTimestamp(..., schoolTimezone)`. Academic admission, enrolled-on and ended-on fields remain date-only and use `formatSchoolDateOnly`, preserving their stored calendar day without browser timezone conversion. Enrollment ordering remains chronological and does not depend on viewer timezone.
+- Platform Admin account creation is a platform-global timestamp, not a school-local event. Its date-only display now explicitly uses UTC, matching the platform audit table's explicit UTC convention rather than inheriting the browser timezone.
+- Commits: `e5d72e1c2b516dd8742d878b901af729c47df3fc` and `ac50afa5653c1262cda399d17b77d092c025da6c`.
