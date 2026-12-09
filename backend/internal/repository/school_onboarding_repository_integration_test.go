@@ -204,3 +204,109 @@ func TestUpdateSchoolTimezonePostgresIntegration(t *testing.T) {
 		t.Fatalf("staff timezone update error=%v, want denied",err)
 	}
 }
+
+
+// TestPlatformTimezoneUpdateWaitsForDateSensitiveSchoolOperationPostgresIntegration
+// exercises the real Platform Admin repository update while another transaction
+// holds the same school FOR SHARE lock acquired by timezone-aware operations
+// such as DisableStaffAccount. The update must wait rather than changing the
+// calendar underneath an in-flight tenant operation.
+func TestPlatformTimezoneUpdateWaitsForDateSensitiveSchoolOperationPostgresIntegration(t *testing.T) {
+	_, pool, actorUserID := newPostgresIntegrationRepository(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	var schoolID int64
+	if err := pool.QueryRow(ctx, `SELECT school_id FROM users WHERE id=$1`, actorUserID).Scan(&schoolID); err != nil {
+		t.Fatalf("load integration school: %v", err)
+	}
+
+	var platformAdminID int64
+	err := pool.QueryRow(ctx, `
+		SELECT ap.id
+		  FROM platform_admin_accounts pa
+		  JOIN auth_principals ap ON ap.id=pa.principal_id
+		  JOIN principal_roles pr ON pr.principal_id=ap.id AND pr.revoked_at IS NULL
+		  JOIN roles r ON r.id=pr.role_id
+		  JOIN role_permissions rp ON rp.role_id=r.id
+		  JOIN permissions p ON p.id=rp.permission_id
+		 WHERE ap.status='active'
+		   AND r.role_key='platform_admin' AND r.scope_type='platform' AND r.is_system=TRUE
+		   AND p.permission_key='platform.schools.update' AND p.scope_type='platform' AND p.is_active=TRUE
+		 LIMIT 1
+	`).Scan(&platformAdminID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		t.Skip("no active Platform Admin fixture with platform.schools.update")
+	}
+	if err != nil {
+		t.Fatalf("find authorized Platform Admin fixture: %v", err)
+	}
+
+	var originalTimezone *string
+	if err := pool.QueryRow(ctx, `SELECT timezone FROM schools WHERE id=$1`, schoolID).Scan(&originalTimezone); err != nil {
+		t.Fatalf("read original school timezone: %v", err)
+	}
+	defer func() {
+		if _, restoreErr := pool.Exec(context.Background(), `UPDATE schools SET timezone=$2 WHERE id=$1`, schoolID, originalTimezone); restoreErr != nil {
+			t.Errorf("restore integration school timezone: %v", restoreErr)
+		}
+	}()
+
+	if _, err := pool.Exec(ctx, `UPDATE schools SET timezone='Asia/Kolkata' WHERE id=$1`, schoolID); err != nil {
+		t.Fatalf("configure integration school timezone: %v", err)
+	}
+
+	operationTx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin date-sensitive school operation: %v", err)
+	}
+	if err := lockAndVerifySchoolTimezone(ctx, operationTx, schoolID, "Asia/Kolkata"); err != nil {
+		_ = operationTx.Rollback(ctx)
+		t.Fatalf("date-sensitive operation failed to hold school timezone: %v", err)
+	}
+
+	expectedTimezone := "Asia/Kolkata"
+	resultCh := make(chan error, 1)
+	go func() {
+		_, updateErr := NewSchoolOnboardingRepository(pool).UpdateSchoolTimezone(
+			ctx,
+			platformAdminID,
+			schoolID,
+			"Asia/Dubai",
+			"Concurrency integration test",
+			&expectedTimezone,
+			true,
+		)
+		resultCh <- updateErr
+	}()
+
+	// Give the repository request time to reach SELECT ... FOR UPDATE. If it
+	// returns while the shared lock is held, timezone mutation is not serialized.
+	select {
+	case updateErr := <-resultCh:
+		_ = operationTx.Rollback(ctx)
+		t.Fatalf("Platform Admin timezone update returned before shared lock released: %v", updateErr)
+	case <-time.After(150 * time.Millisecond):
+	}
+
+	if err := operationTx.Commit(ctx); err != nil {
+		t.Fatalf("commit date-sensitive operation and release timezone lock: %v", err)
+	}
+
+	select {
+	case updateErr := <-resultCh:
+		if updateErr != nil {
+			t.Fatalf("Platform Admin timezone update failed after shared lock release: %v", updateErr)
+		}
+	case <-ctx.Done():
+		t.Fatalf("Platform Admin timezone update did not resume after shared lock release: %v", ctx.Err())
+	}
+
+	var finalTimezone string
+	if err := pool.QueryRow(ctx, `SELECT timezone FROM schools WHERE id=$1`, schoolID).Scan(&finalTimezone); err != nil {
+		t.Fatalf("read timezone after serialized update: %v", err)
+	}
+	if finalTimezone != "Asia/Dubai" {
+		t.Fatalf("timezone after serialized update=%q, want Asia/Dubai", finalTimezone)
+	}
+}
