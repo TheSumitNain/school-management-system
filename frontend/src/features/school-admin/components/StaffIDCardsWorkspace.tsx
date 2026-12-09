@@ -19,7 +19,9 @@ function employmentLabel(value?: string | null) {
   return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 }
 
-export function StaffIDCardsWorkspace({ staff }: Props) {\n  const { timeZone, configured } = useSchoolTimezone();\n  const todayDate = configured && timeZone ? schoolDateValueForTimezone(timeZone) : "";
+export function StaffIDCardsWorkspace({ staff }: Props) {
+  const { timeZone, configured } = useSchoolTimezone();
+  const todayDate = configured && timeZone ? schoolDateValueForTimezone(timeZone) : "";
   const eligible = useMemo(() => staff.filter(item => item.employment_status === "active" && item.profile_complete === true && item.employee_code && item.full_name && item.designation), [staff]);
   const [selectedIDs, setSelectedIDs] = useState<number[]>([]);
   const [template, setTemplate] = useState<"classic" | "compact" | "modern">("classic");
