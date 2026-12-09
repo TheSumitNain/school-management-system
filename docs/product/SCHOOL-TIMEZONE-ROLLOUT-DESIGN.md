@@ -736,3 +736,24 @@ The Staff Leave request mutation paths now use the authenticated school Calendar
 The Staff Leave workspace now derives its current date from the authenticated school timezone via `schoolDateValueForTimezone`, not the deprecated fixed-IST wrapper. Request date-picker minimums and client-side backdating checks use that same tenant-local date. Approved-leave cancellation visibility, cancellation eligibility and confirmation preview also use it.
 
 When timezone is unresolved, the workspace shows an explicit status message, does not infer IST/browser-local today, blocks new leave requests and date-sensitive approved-leave cancellation, but continues to permit pending-request cancellation because that path does not depend on calendar date. The backend remains authoritative and fail-closed. The holiday calendar's academic-year date policy is not changed by this slice.
+
+
+---
+
+## Implementation progress — academic assignments, substitutions and timetable
+
+**Reviewed branch head:** `d7d2637f84b9ef6534132001de886c5912d1ef55`  
+**Date:** 2026-12-09
+
+The academic assignment lifecycle now has explicit school-calendar handling in its application write paths:
+
+- Subject Teacher assignment creation, revoke/end and timetable-resolution operations resolve the authenticated school's calendar once, then verify/hold the school timezone row lock before assignment, timetable or dependency locks.
+- Permanent Class In-charge assignment lifecycle operations use the same explicit school calendar snapshot.
+- Staff substitution create/cancel operations use the school-local date snapshot and verify the timezone lock before slot/dependency locks.
+- The substitution workspace derives its current date, default month window, status and cancellation eligibility from the authenticated school timezone. An unresolved timezone blocks date-sensitive actions; it does not fall back to IST or browser time.
+- V101 replaces the V88 weekly timetable assignment guard and V93 future-substitution guard with school-local date logic. V102 makes omitted assignment effective-from dates tenant-local for both Subject Teacher and permanent Class In-charge records. Both migrations fail closed unless every existing school has an explicitly reconciled, PostgreSQL-valid timezone. Historical V87/V89 backfills are not rewritten.
+- Timetable period edits and reorders now resolve the school calendar and lock/verify the timezone before acquiring the period-set advisory lock and timetable entry/period locks. Active substitution protection compares cover dates against the tenant-local today value rather than a fixed IST expression.
+
+The date-only fields remain SQL DATE values; historical assignment and substitution dates are not shifted. The recurring weekly timetable has no occurrence date, so its existing dependency-resolution restrictions remain unchanged.
+
+**Validation status:** the latest backend and frontend GitHub Actions runs for the branch are still in progress. The preceding CI attempt exposed test-helper call-site compile errors; the affected integration-test call sites were aligned with the current helper signature and the new run must confirm the result. Do not mark this batch validated until both latest workflows complete successfully.
