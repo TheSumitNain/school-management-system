@@ -651,21 +651,31 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(ctx con
 	if r == nil || r.db == nil || assignmentID <= 0 {
 		return nil, ErrAcademicAccessDenied
 	}
-	if err := authorizeAcademic(ctx, r.db, actorID, schoolID, "teacher_assignments.manage"); err != nil {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin teacher assignment dependency preview: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := authorizeAcademic(ctx, tx, actorID, schoolID, "teacher_assignments.manage"); err != nil {
 		return nil, err
 	}
-	_, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
+	// The blocking-substitution count is date-sensitive. Keep the school
+	// timezone stable until both preview queries have completed.
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil {
+		return nil, err
+	}
 	var preview TeacherSubjectAssignmentDependencyPreview
 	preview.Dependencies = make([]TeacherAssignmentTimetableDependency, 0)
-	err := r.db.QueryRow(ctx, `SELECT id, academic_year_id, section_id, subject_id, teacher_principal_id
+	err = tx.QueryRow(ctx, `SELECT id, academic_year_id, section_id, subject_id, teacher_principal_id
 		FROM teacher_subject_assignments
 		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL`, assignmentID, schoolID).Scan(
 		&preview.AssignmentID, &preview.AcademicYearID, &preview.SectionID, &preview.SubjectID, &preview.TeacherPrincipalID)
 	if err != nil {
 		return nil, academicWriteError(err)
 	}
-	rows, err := r.db.Query(ctx, `SELECT te.id, te.section_id, s.name, c.name,
+	rows, err := tx.Query(ctx, `SELECT te.id, te.section_id, s.name, c.name,
 		te.subject_id, sub.name, te.day_of_week, te.period_id, p.period_number,
 		p.name, to_char(p.starts_at,'HH24:MI'), to_char(p.ends_at,'HH24:MI'), te.room,
 		EXISTS (SELECT 1 FROM staff_substitutions ss
@@ -696,6 +706,10 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(ctx con
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate teacher assignment timetable dependencies: %w", err)
+	}
+	rows.Close()
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit teacher assignment dependency preview: %w", err)
 	}
 	return &preview, nil
 }
