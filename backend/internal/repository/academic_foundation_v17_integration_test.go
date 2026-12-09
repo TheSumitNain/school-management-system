@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"school-management-system/internal/models"
+	"school-management-system/internal/schooltime"
 )
 
 // TestAcademicFoundationAndStudentLifecyclePostgresIntegration exercises
@@ -48,6 +49,12 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	`, userID).Scan(&schoolID, &actorPrincipalID); err != nil {
 		t.Fatalf("load active staff actor fixture: %v", err)
 	}
+	var timezone string
+	if err := tx.QueryRow(ctx, `SELECT timezone FROM schools WHERE id=$1`, schoolID).Scan(&timezone); err != nil { t.Fatalf("load school timezone: %v", err) }
+	calendar, err := schooltime.NewCalendar(timezone)
+	if err != nil { t.Fatalf("create school calendar: %v", err) }
+	ctx, err = schooltime.WithCalendar(ctx, calendar)
+	if err != nil { t.Fatalf("attach school calendar: %v", err) }
 
 	var hasV17 bool
 	if err := tx.QueryRow(ctx, `
