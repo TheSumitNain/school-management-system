@@ -763,3 +763,43 @@ Backend: `backend/internal/repository/student_profile_repository.go`
 8. Add cross-zone boundary tests for Kolkata, Dubai, London and Los Angeles; DOB future/130-year boundary, physical measurement future rejection, archive before future enrollment start, promotion/archive concurrency, unresolved/invalid timezone, stale authenticated snapshot, concurrent Platform Admin timezone update, trigger rollback, and before-admission attendance within the same academic year.
 
 **Current status:** student lifecycle date rules are still fixed IST or session-date based in backend, with the Student Management default also using legacy IST. No partial runtime change was applied. Existing-school timezone reconciliation remains a mandatory rollout gate before tenant-local fail-closed database enforcement.
+
+
+## Background jobs, notifications and scheduler ownership — implementation audit
+
+Current branch source review covered the API process entrypoint, backend configuration/dependencies, frontend notification helper, notification-related docs and product requirements.
+
+### Verified current implementation
+
+- `backend/cmd/api/main.go` starts the HTTP API server and handles OS interrupt/SIGTERM for graceful shutdown. Its goroutine runs `server.Serve(listener)`; this is not a scheduler or background worker.
+- Backend configuration has no scheduler/worker/notification-provider settings.
+- Backend dependencies do not show a cron, durable queue, task scheduler or workflow engine dependency.
+- Repository code search found no `robfig/cron`, `time.AfterFunc`, durable queue API, scheduled-at/next-run persistence, email delivery or SMS delivery implementation. The only `time.NewTicker` match was a refresh-session concurrency test.
+- `frontend/src/shared/notifications.ts` is a small in-browser toast dispatcher using a window CustomEvent. It is not a persistent notification store, server delivery channel, job queue or scheduled notification system.
+- `frontend/src/lib/api.ts` contains cross-tab authentication/session notifications only; those are browser coordination events, not user notifications.
+- Product requirements explicitly defer Parent OTP login and OTP/SMS delivery. Staff document expiry reminders and notification/balance features are also deferred in the staff roadmap.
+- No external scheduler/provider configuration or deployment ownership contract was found in the repository. This does not prove that no external infrastructure exists; its existence and owner must be confirmed outside this codebase.
+
+### Timezone implications
+
+There is currently no in-repository scheduled notification execution path to migrate. Do not add a cron dependency, notification table, worker, email/SMS provider or paid OTP integration as part of the timezone foundation.
+
+If/when scheduled school events are approved, their contract must distinguish:
+- **School-local schedule intent:** e.g. a notice/reminder intended for 08:00 in a school's IANA timezone. Persist the intended local date/time, IANA timezone identifier and explicit DST ambiguity/nonexistent-time policy (or persist a resolved UTC execution instant plus enough source intent to recalculate safely).
+- **Execution instant:** worker claims and executes jobs using UTC instants, lease/lock/attempt timestamps and elapsed-time semantics. Never compare execution deadlines using a server's local timezone.
+- **Timezone change:** a Platform Admin timezone update must not silently reinterpret already-published/queued events. Define whether each event is pinned to its originally resolved UTC instant or follows the school's new wall-clock timezone. Recalculate only future, eligible jobs according to that explicit product policy; retain completed/cancelled history and audit old/new schedule resolution.
+- **Idempotency and concurrency:** durable unique event keys, transactional outbox/queue insertion with the business mutation, lease-based claiming, retry/backoff, dead-letter visibility and idempotent provider delivery. Multiple workers and timezone edits must not duplicate or skip a notification.
+- **DST:** tests must cover nonexistent spring-forward local times and repeated fall-back local times; the product must define reject/shift/earlier/later behavior rather than relying on Go/PostgreSQL defaults.
+- **Tenant isolation:** every job carries an authorized school_id; resolve timezone from the school's persisted IANA identifier, never from client input or worker host/session timezone. Revalidate timezone/version at claim/reschedule boundaries.
+- **Provider policy:** no SMS/OTP provider is assumed or added. Any email/push/SMS provider, costs, consent, retention and delivery guarantees require separate approval.
+
+### Required future acceptance tests
+
+- Two schools in different IANA zones schedule the same wall-clock time and execute at their respective UTC instants.
+- Updating a school's timezone concurrently with a worker claim follows the chosen pin-vs-follow policy deterministically.
+- Duplicate enqueue, worker crash after claim, provider timeout and retry do not cause duplicate user-visible delivery.
+- DST gap/fold cases have deterministic outcomes.
+- A missing/invalid timezone blocks scheduling/rescheduling with an actionable configuration error; no IST/browser/server fallback.
+- Completed jobs and historical audit timestamps remain immutable UTC instants.
+
+**Current status:** no backend scheduler, notification worker, durable queue or external delivery integration is present in the inspected branch. External infrastructure ownership remains unknown. This is an audit/specification only; no worker, schema, provider or runtime behavior was introduced.
