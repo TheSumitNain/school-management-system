@@ -1788,3 +1788,11 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - These results validate the script's local catalog execution only. They are not a runtime least-privilege assessment and must not be used as a grant matrix.
 - Next gate is an isolated PostgreSQL cluster or ephemeral CI service, followed by migration under a dedicated migrator/object-owner design and integration tests under a restricted runtime identity. Keep the existing superuser CI path until that complete path passes.
 - See [Supplement 25](SCHOOL-TIMEZONE-RUNTIME-PRIVILEGE-AUDIT-SUPPLEMENT-25.md).
+
+### PostgreSQL migration identity lab — Supplement 26
+
+- An isolated PostgreSQL 18.6 cluster verified the role prototype: `school_migrator` has no inherited owner privileges, can explicitly SET ROLE to NOLOGIN `school_owner`, and creates objects owned by `school_owner`; a separate `school_runtime` probe is denied table access and schema CREATE by default.
+- PostgreSQL startup `options=-c role=school_owner` also worked for the migrator login. Source inspection of the pinned golang-migrate v4.20.1 PostgreSQL driver and lib/pq v1.10.9 indicates the URL startup `options` parameter is forwarded to PostgreSQL. This still needs an end-to-end regression test through the actual migration library.
+- The inspected V13/V60 SECURITY DEFINER functions and explicit PUBLIC EXECUTE revocations make function owner/ACL/search_path preservation a hard requirement. The inspected V96+ timezone guards use invoker context and require runtime SQL privileges.
+- This was a scoped migration sample, not a full scan of all up/down files. No project runtime configuration, migration runner, CI, shared database, role, or grant changed.
+- See [Supplement 26](SCHOOL-TIMEZONE-POSTGRES-MIGRATION-IDENTITY-SUPPLEMENT-26.md). Keep superuser CI unchanged until full migration and restricted-runtime integration validation passes.
