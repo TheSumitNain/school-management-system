@@ -31,7 +31,7 @@ test("timezone helpers fail closed for missing, whitespace-padded and invalid zo
   expect(() => schoolDateValueForTimezone("Asia/Not_A_Real_Zone", instant)).toThrow(RangeError);
   expect(() => schoolDateValueYearsAgoForTimezone(-1, "Asia/Kolkata", instant)).toThrow(RangeError);
   expect(() => schoolDateValueYearsAheadForTimezone(1.5, "Asia/Kolkata", instant)).toThrow(RangeError);
-  expect(() => schoolDateValueYearsAgoForTimezone(2026, "Asia/Kolkata", instant)).toThrow(RangeError);
+  expect(() => schoolDateValueYearsAgoForTimezone(2027, "Asia/Kolkata", instant)).toThrow(RangeError);
 });
 
 test("timezone helpers reject invalid instants", () => {
