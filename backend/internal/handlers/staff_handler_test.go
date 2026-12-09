@@ -24,6 +24,7 @@ type fakeStaffAccountService struct {
 	username string
 	password string
 	calls int
+	disableCalls int
 	profile models.StaffProfile
 	profileTargetID int64
 	profileCalls int
@@ -70,6 +71,7 @@ func (f *fakeStaffAccountService) GetDirectorySummary(_ context.Context, actorID
 }
 
 func (f *fakeStaffAccountService) Disable(context.Context, int64, int64, int64) error {
+	f.disableCalls++
 	return f.err
 }
 
@@ -341,6 +343,26 @@ func TestStaffHandlerDisableRequiresAuthenticatedPrincipal(t *testing.T) {
 	}
 }
 
+
+func TestStaffHandlerDisableRequiresConfiguredSchoolTimezone(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	service := &fakeStaffAccountService{}
+	router := gin.New()
+	router.DELETE("/school/staff/:principalID", func(c *gin.Context) {
+		c.Set(middleware.ContextPrincipalIDKey, int64(31))
+		c.Set(middleware.ContextSchoolIDKey, int64(8))
+		c.Set(middleware.ContextSchoolTimezoneConfiguredKey, false)
+		c.Next()
+	}, NewStaffHandler(service).Disable)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/school/staff/42", nil))
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("disable status = %d, body=%s; want conflict for unresolved timezone", rec.Code, rec.Body.String())
+	}
+	if service.disableCalls != 0 {
+		t.Fatalf("disable service calls = %d; want 0 when timezone is unresolved", service.disableCalls)
+	}
+}
 
 func TestStaffHandlerUpdateAndEnableUseAuthenticatedScope(t *testing.T) {
 	gin.SetMode(gin.TestMode)
