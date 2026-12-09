@@ -9,6 +9,7 @@ import (
 
 	"school-management-system/internal/middleware"
 	"school-management-system/internal/repository"
+	"school-management-system/internal/schooltime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -25,6 +26,15 @@ type TimetableManagementService interface {
 }
 
 type TimetableHandler struct{service TimetableManagementService}
+func timetableOperationContext(c *gin.Context) context.Context {
+	ctx := c.Request.Context()
+	calendar, err := middleware.SchoolCalendarFromContext(c)
+	if err != nil { return ctx }
+	operationCtx, err := schooltime.WithCalendar(ctx, calendar)
+	if err != nil { return ctx }
+	return operationCtx
+}
+
 func NewTimetableHandler(service TimetableManagementService)*TimetableHandler{return &TimetableHandler{service:service}}
 
 func(h *TimetableHandler) ready(c *gin.Context)(int64,int64,bool){
@@ -47,6 +57,7 @@ func timetableError(c *gin.Context,err error,resource string){
 	case errors.Is(err,repository.ErrTimetableHistoryProtected):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_history_protected","message":"This class has substitution history and cannot be removed. Keep the historical record and edit only if no current or future substitution is active."})
 	case errors.Is(err,repository.ErrTimetablePeriodBoundary):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_period_boundary","message":"This period is already at the edge of the period order."})
 		case errors.Is(err,repository.ErrTimetablePeriodInUse):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_period_in_use","message":"Move the scheduled classes to another teaching period before converting this period into a break."})
+	case errors.Is(err,repository.ErrSchoolTimezoneNotConfigured), errors.Is(err,repository.ErrSchoolTimezoneChanged), errors.Is(err,repository.ErrSchoolTimezoneInvalid), errors.Is(err,schooltime.ErrTimezoneNotConfigured), errors.Is(err,schooltime.ErrInvalidTimeZone):c.JSON(http.StatusConflict,gin.H{"status":"error","message":"School timezone is not configured or has changed. Resolve the school's timezone before retrying"})
 	case errors.Is(err,repository.ErrInvalidTimetableInput):c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable data; check the academic year, active assignment, period and time values"})
 	default:c.JSON(http.StatusInternalServerError,gin.H{"status":"error","message":"Unable to process timetable request"})
 	}
@@ -77,7 +88,7 @@ func(h *TimetableHandler) SavePeriod(c *gin.Context){
 	if c.Param("periodID")!=""{var valid bool;id,valid=timetablePathID(c,"periodID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid period ID"});return}}
 	var req struct{AcademicYearID int64 `json:"academic_year_id"`;PeriodNumber int `json:"period_number"`;Name string `json:"name"`;StartsAt string `json:"starts_at"`;EndsAt string `json:"ends_at"`;IsBreak bool `json:"is_break"`}
 	if c.ShouldBindJSON(&req)!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid period payload"});return}
-	item,err:=h.service.SavePeriod(c.Request.Context(),a,s,id,req.AcademicYearID,req.PeriodNumber,req.Name,req.StartsAt,req.EndsAt,req.IsBreak)
+	item,err:=h.service.SavePeriod(timetableOperationContext(c),a,s,id,req.AcademicYearID,req.PeriodNumber,req.Name,req.StartsAt,req.EndsAt,req.IsBreak)
 	if err!=nil{timetableError(c,err,"Timetable period");return};status:=http.StatusOK;if id==0{status=http.StatusCreated};c.JSON(status,gin.H{"status":"success","period":item})
 }
 func(h *TimetableHandler) ReorderPeriod(c *gin.Context){
@@ -85,7 +96,7 @@ func(h *TimetableHandler) ReorderPeriod(c *gin.Context){
 	periodID,valid:=timetablePathID(c,"periodID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid period ID"});return}
 	var req struct{AcademicYearID int64 `json:"academic_year_id"`;Direction string `json:"direction"`}
 	if c.ShouldBindJSON(&req)!=nil||req.AcademicYearID<=0||(req.Direction!="up"&&req.Direction!="down"){c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"A valid academic year and reorder direction are required"});return}
-	items,err:=h.service.ReorderPeriod(c.Request.Context(),a,s,req.AcademicYearID,periodID,req.Direction)
+	items,err:=h.service.ReorderPeriod(timetableOperationContext(c),a,s,req.AcademicYearID,periodID,req.Direction)
 	if err!=nil{timetableError(c,err,"Timetable period");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","periods":items})
 }
@@ -101,7 +112,7 @@ func(h *TimetableHandler) SaveEntry(c *gin.Context){
 	if c.Param("entryID")!=""{var valid bool;id,valid=timetablePathID(c,"entryID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable entry ID"});return}}
 	var req struct{AcademicYearID int64 `json:"academic_year_id"`;SectionID int64 `json:"section_id"`;SubjectID int64 `json:"subject_id"`;TeacherPrincipalID int64 `json:"teacher_principal_id"`;TeacherSubjectAssignmentID int64 `json:"teacher_subject_assignment_id"`;PeriodID int64 `json:"period_id"`;DayOfWeek int `json:"day_of_week"`;Room *string `json:"room"`}
 	if c.ShouldBindJSON(&req)!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable entry payload"});return}
-	item,err:=h.service.SaveEntry(c.Request.Context(),a,s,id,req.AcademicYearID,req.SectionID,req.SubjectID,req.TeacherPrincipalID,req.TeacherSubjectAssignmentID,req.PeriodID,req.DayOfWeek,req.Room)
+	item,err:=h.service.SaveEntry(timetableOperationContext(c),a,s,id,req.AcademicYearID,req.SectionID,req.SubjectID,req.TeacherPrincipalID,req.TeacherSubjectAssignmentID,req.PeriodID,req.DayOfWeek,req.Room)
 	if err!=nil{timetableError(c,err,"Timetable entry");return};status:=http.StatusOK;if id==0{status=http.StatusCreated};c.JSON(status,gin.H{"status":"success","entry":item})
 }
 func(h *TimetableHandler) DeleteEntry(c *gin.Context){
