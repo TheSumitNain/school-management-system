@@ -984,7 +984,6 @@ func (r *UserRepository) ResetStaffPassword(
 		return fmt.Errorf("lock target staff principal password reset: %w", err)
 	}
 
-	var targetUserID int64
 	err = tx.QueryRow(ctx, `
 		SELECT target.id
 		FROM users target
@@ -1122,6 +1121,7 @@ func (r *UserRepository) DisableStaffAccount(ctx context.Context, actorPrincipal
 	defer func() { _ = tx.Rollback(ctx) }()
 	// Non-locking preflight preserves the same not-found response for
 	// unauthorized and cross-school targets before revealing timezone state.
+	var targetUserID int64
 	const targetAuthorizationQuery = `
 		SELECT target.id
 		FROM users target
@@ -1238,16 +1238,6 @@ func (r *UserRepository) DisableStaffAccount(ctx context.Context, actorPrincipal
 	}
 	if err != nil {
 		return fmt.Errorf("authorize same-school staff account disable: %w", err)
-	}
-	// Revalidate authorization and acquire canonical account row locks after
-	// the timezone and principal advisory locks.
-	err = tx.QueryRow(ctx, targetAuthorizationQuery+` FOR UPDATE OF target, target_principal`,
-		targetPrincipalID, schoolID, actorPrincipalID).Scan(&targetUserID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrUserNotFound
-	}
-	if err != nil {
-		return fmt.Errorf("lock authorized staff account for disable: %w", err)
 	}
 	// auth_principals is canonical in V4. Its status trigger synchronizes
 	// users.status in the same transaction; updating both rows independently
