@@ -20,7 +20,7 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 
 	var schoolID,actorPrincipalID int64
 	if err=tx.QueryRow(ctx,`SELECT school_id,principal_id FROM users WHERE id=$1`,userID).Scan(&schoolID,&actorPrincipalID);err!=nil{t.Fatalf("load actor fixture: %v",err)}
-	ctx = integrationSchoolCalendarContext(t, ctx, pool, schoolID)
+	ctx = integrationSchoolCalendarContext(ctx, pool, schoolID)
 
 	// Teacher assignments require an active School Admin actor. Resolve or
 	// create a rollback-scoped Platform Admin exactly as the academic V17 tests do.
