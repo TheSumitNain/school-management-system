@@ -372,3 +372,14 @@ This audit reviewed the migration definitions that establish the current tenant 
 - External scheduler ownership/implementation is still unverified.
 
 **Conclusion:** tenant-wise dynamic timezone is not complete and tenant-local enforcement must not be activated yet. Keep existing behavior unchanged until the coordinated gates above are satisfied.
+
+
+---
+
+## Scheduler and notification implementation boundary
+
+The current repository has no in-process scheduler, durable background queue, notification worker or external delivery-provider configuration. API startup only launches the HTTP server and graceful shutdown; the frontend toast helper is an in-browser action-feedback mechanism. Parent OTP/SMS and staff expiry reminders remain explicitly deferred. External scheduler infrastructure, if any, is not discoverable from this repository and requires deployment-owner confirmation.
+
+Timezone rollout therefore must not invent or introduce a scheduler/provider as a prerequisite. Before any future scheduled school event feature is approved, define persisted local schedule intent, UTC execution semantics, DST gap/fold policy, idempotent delivery, durable retries, tenant isolation and timezone-change behavior. A timezone metadata change must not silently move already scheduled jobs: each job needs an explicit pinned-instant or follow-new-school-wall-clock policy, with audited recalculation of eligible future jobs only.
+
+The detailed inventory and future acceptance contract are in `SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-6.md` under “Background jobs, notifications and scheduler ownership — implementation audit.”
