@@ -24,6 +24,7 @@ func TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgr
 		Scan(&actorPrincipalID, &schoolID); err != nil {
 		t.Fatalf("load School Admin integration actor: %v", err)
 	}
+	ctx = integrationSchoolCalendarContext(t, ctx, pool, schoolID)
 	var schoolAdminRoleID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1
 		AND principal_type='staff' AND scope_type='school'
@@ -286,6 +287,7 @@ func TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresInt
 	if err := pool.QueryRow(ctx, `SELECT principal_id,school_id FROM users WHERE id=$1`, actorUserID).Scan(&actorPrincipalID, &schoolID); err != nil {
 		t.Fatalf("load School Admin integration actor: %v", err)
 	}
+	ctx = integrationSchoolCalendarContext(t, ctx, pool, schoolID)
 	var schoolAdminRoleID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND principal_type='staff' AND scope_type='school' AND role_key='school_admin' AND is_system=TRUE`, schoolID).Scan(&schoolAdminRoleID); err != nil {
 		t.Fatalf("load School Admin role: %v", err)
@@ -507,6 +509,7 @@ func TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgr
 	if err := pool.QueryRow(ctx, `SELECT principal_id,school_id FROM users WHERE id=$1`, actorUserID).Scan(&actorPrincipalID, &schoolID); err != nil {
 		t.Fatalf("load School Admin integration actor: %v", err)
 	}
+	ctx = integrationSchoolCalendarContext(t, ctx, pool, schoolID)
 	var schoolAdminRoleID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND principal_type='staff' AND scope_type='school' AND role_key='school_admin' AND is_system=TRUE`, schoolID).Scan(&schoolAdminRoleID); err != nil {
 		t.Fatalf("load School Admin role: %v", err)
@@ -703,6 +706,7 @@ func TestSubstitutionCreationSerializesWithTimetableEntryDeletionPostgresIntegra
 		Scan(&actorPrincipalID, &schoolID); err != nil {
 		t.Fatalf("load School Admin integration actor: %v", err)
 	}
+	ctx = integrationSchoolCalendarContext(t, ctx, pool, schoolID)
 	var schoolAdminRoleID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1
 		AND principal_type='staff' AND scope_type='school'
@@ -941,6 +945,7 @@ func TestSubstitutionCreationSerializesWithTimetableEntryUpdatePostgresIntegrati
 		Scan(&actorPrincipalID, &schoolID); err != nil {
 		t.Fatalf("load School Admin integration actor: %v", err)
 	}
+	ctx = integrationSchoolCalendarContext(t, ctx, pool, schoolID)
 	var schoolAdminRoleID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1
 		AND principal_type='staff' AND scope_type='school'
@@ -1202,6 +1207,7 @@ func TestTimetableEntryUpdateBeforeSubstitutionCreationRejectsStaleEntryPostgres
 		Scan(&actorPrincipalID, &schoolID); err != nil {
 		t.Fatalf("load School Admin integration actor: %v", err)
 	}
+	ctx = integrationSchoolCalendarContext(t, ctx, pool, schoolID)
 	var schoolAdminRoleID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1
 		AND principal_type='staff' AND scope_type='school'
@@ -1381,6 +1387,7 @@ func TestConcurrentTeacherAssignmentEndsSerializeOnSharedReplacementAssignmentPo
 		Scan(&actorPrincipalID, &schoolID); err != nil {
 		t.Fatalf("load School Admin integration actor: %v", err)
 	}
+	ctx = integrationSchoolCalendarContext(t, ctx, pool, schoolID)
 	var schoolAdminRoleID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1
 		AND principal_type='staff' AND scope_type='school'
