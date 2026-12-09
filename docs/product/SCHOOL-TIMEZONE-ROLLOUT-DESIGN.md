@@ -768,3 +768,15 @@ The date-only fields remain SQL DATE values; historical assignment and substitut
 - Integration coverage checks the tenant-local trigger definition, academic-year/future-date boundaries, and archive closure using `public.school_local_date(...)`.
 
 These paths are code-reviewed at the current feature branch head; CI status must be checked separately before treating the batch as validated.
+
+
+### Frontend staff date-consumer migration
+
+**Reviewed:** 2026-12-09
+
+- Staff Attendance Workspace now derives its initial day/month from the authenticated school's IANA timezone. Daily/monthly attendance, leave and holiday queries remain disabled until the timezone is configured; date controls are disabled and the page explains the prerequisite rather than silently using IST/browser time.
+- Staff Operational Reports initializes the month from the tenant-local date. Attendance and leave report queries, and active assignment status queries, are gated on a configured timezone. The assignment report classifies active Subject Teacher/Class In-charge records against the same school-local current date.
+- Teacher Assignments uses the tenant-local current date for status, create defaults, end-date restrictions, and replacement start-date calculations. Revocation timestamps are displayed in the school timezone. Date-sensitive create/end controls are unavailable while timezone configuration is unresolved.
+- These are frontend display and interaction protections; backend transaction-level timezone validation remains authoritative.
+
+**Validation:** code committed; latest Frontend CI and Backend CI are queued for the current branch head. Do not treat this batch as test-passed until both workflows finish.
