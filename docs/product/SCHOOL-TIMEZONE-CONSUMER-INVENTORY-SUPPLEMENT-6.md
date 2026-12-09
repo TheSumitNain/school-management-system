@@ -515,3 +515,54 @@ The database is also still IST-based. V58 creates `public.validate_staff_attenda
 6. Adds transaction integration tests across Kolkata, Dubai, London and Los Angeles midnight boundaries, including stale timezone snapshots, unresolved/invalid timezone, concurrent Platform Admin updates, rollback of attendance/audit/leave projections, and bulk paths.
 
 The temporary Go-only edit was reverted in commit `bc3d496c70652882e69684a1a813d38e8e5a8a13`; current runtime behavior is unchanged. Staff Attendance remains an open, coordinated migration item.
+
+
+## Staff Leave request / approval / cancellation — tenant-date and trigger audit
+
+The Staff Leave code has a separate set of tenant-local date dependencies. This review is a source audit only; no Staff Leave runtime behavior was changed in this batch.
+
+### Go repository paths
+
+- `StaffLeaveRepository.CreateRequest` (current source around lines 206–239) derives `today` with `schooltime.TodayDate()` and rejects a leave request whose start date is before that date. The request dates themselves are strict DATE-only strings and must remain unchanged.
+- `StaffLeaveRepository.Cancel` (around lines 327–408) uses `schooltime.TodayDate()` to decide whether an approved request can be cancelled, which suffix of the leave is cancelled, and whether the request becomes fully or partially cancelled. It also removes only attendance projections from the derived cancellation start date onward, preserving historical L records.
+- `StaffLeaveRepository.Decide` does not independently compare against today in Go, but approval creates daily attendance projections for the full requested DATE range and invokes database triggers that serialize against substitutions and enforce attendance date rules.
+- `ListRequests`, holiday range filters, and holiday save use caller-supplied DATE values / academic-year DATE bounds. They are not instants and must not be timezone-shifted.
+- Leave decision, cancellation, creation, and attendance projection timestamps (`created_at`, `decided_at`, `cancelled_at`, `updated_at`) are TIMESTAMPTZ event instants. They remain UTC instants in storage and should be rendered in the configured school timezone where shown.
+
+### Authenticated context and transaction locking gap
+
+Unlike Staff Attendance handlers, the current Staff Leave handlers pass the raw Gin request context to the service; they do not call `middleware.SchoolCalendarFromContext` or attach a `schooltime.Calendar` using `schooltime.WithCalendar`. The repository therefore cannot safely derive a tenant-local current date today.
+
+The leave write transactions also do not currently acquire the shared school-timezone row lock. Required future order for each date-sensitive leave mutation:
+
+1. Resolve the authenticated Calendar at the handler boundary; never accept a timezone from the request body, query, or client.
+2. Capture one UTC instant and derive the tenant-local DATE once for the operation.
+3. Begin the transaction, authorize the operation, then acquire `schools FOR SHARE` through `lockAndVerifySchoolTimezone` and compare the authenticated timezone snapshot.
+4. Acquire the existing per-school/staff advisory timeline lock.
+5. Preserve the existing request-row `FOR UPDATE`, staff-profile locks, attendance-row/projection mutations, substitution slot locks and audit writes in their current established order.
+6. Commit all leave state, canonical attendance projections, projection-removal audit events, and request audit events atomically.
+
+The school row lock must precede the staff timeline advisory lock, not be inserted later in the transaction. The existing code intentionally takes the staff timeline lock before locking a leave request row; that ordering must remain intact. Approval's V72 substitution slot locks and the later staff-profile lock ordering must also remain intact.
+
+### SQL migration dependencies that must move together
+
+- V60 initially contains multiple lifecycle guards using fixed IST for active/future substitution dates, and one older login guard using session `CURRENT_DATE`.
+- V67 replaces the login-disable guard with fixed `Asia/Kolkata`.
+- V72 serializes leave approval against substitution slot writes and checks active substitution dates using fixed IST.
+- V80 and V86 define the effective `public.validate_staff_attendance_date()`; V86 is the latest effective definition and still derives `v_school_today` from `NOW() AT TIME ZONE 'Asia/Kolkata'`. It permits future attendance only for valid approved canonical leave projections.
+- V86's canonical leave validation also checks the effective approved range and must be preserved, including partial-cancellation semantics.
+- V86's substitution-against-approved-leave guard compares DATE-only cover dates with the approved leave range. The comparison itself is DATE-to-DATE and does not need timezone conversion.
+- V93 protects assignment end/revocation while future active substitution coverage remains. Its `v_today` is also fixed IST.
+- V92 changed substitution eligibility lock behavior to `FOR SHARE` to avoid an assignment-row / users-row deadlock; this is independent of timezone and must not be regressed.
+
+### Safe coordinated implementation requirements
+
+1. Add authenticated Calendar context to the Staff Leave write handlers (CreateRequest, Approve/Reject, Cancel) and pass it through the service without changing public API payloads.
+2. Add the school timezone `FOR SHARE` verification as the first row lock in each leave write transaction, before the existing staff timeline advisory lock. Keep permissions and error mapping consistent; stale or unresolved timezone must fail closed with HTTP 409.
+3. Replace only the date-sensitive `schooltime.TodayDate()` comparisons in CreateRequest and Cancel with a date derived from one explicitly captured UTC instant and the authenticated Calendar. Do not change absolute timestamp operations such as `NOW()` or token/session expiries.
+4. Coordinate the effective V86 attendance trigger and the V60/V67/V72/V93 substitution/lifecycle guards so every current/future decision uses the same tenant-local DATE derived from the affected row's `school_id`. Do not use session timezone or app-supplied timezone.
+5. Preserve DATE columns, approved-leave projections, partial cancellation, past L history, all trigger names/order, V72 slot locking, V92 row-lock compatibility, and V93 assignment dependency checks.
+6. Add integration coverage for Kolkata, Dubai, London and Los Angeles around local midnight; request backdating; same-day and future cancellation; partial cancellation; approval projection; substitution overlap; stale timezone snapshot; unresolved/invalid school timezone; concurrent Platform Admin timezone update; and rollback of canonical attendance and audit rows.
+7. Do not enable fail-closed trigger behavior until all existing schools have been explicitly reconciled to verified IANA timezones. Runtime validation alone is not evidence that the chosen zone is correct for a school.
+
+**Current status:** Staff Leave CreateRequest and Cancel still use legacy IST in Go; effective V86 attendance validation and multiple substitution/lifecycle guards still use fixed IST or session `CURRENT_DATE`. No partial Go-only migration was applied. Holiday/leave DATE values and UTC event timestamps remain correctly distinct.
