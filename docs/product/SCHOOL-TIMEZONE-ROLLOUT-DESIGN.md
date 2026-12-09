@@ -882,3 +882,10 @@ These paths are covered by the successful backend CI run on 2026-12-09, includin
 - Extended `frontend/e2e/student-management.spec.ts` with an end-to-end assertion for medical history `changed_at`: the browser runs in `America/Los_Angeles`, while the authenticated school timezone is `Asia/Kolkata`; the rendered previous-version timestamp must show 14 Nov 2026, not the browser-local 13 Nov 2026.
 - This complements the shared timestamp-helper tests by exercising the Student Health history UI. Physical measurement `measured_on` remains a DATE-only display.
 - Test commit: `4a8a4e1cfedeacc7d371b33eda206810cfca5205`.
+
+
+### Student enrollment directory DATE-only rendering — 2026-12-09
+
+- `StudentManagementPage` enrollment directory now renders `enrolled_at` with `formatSchoolDateOnly`; the removed page-local formatter had constructed a browser-local `Date` and formatted it with the browser timezone. The value is a PostgreSQL calendar DATE and must not shift by browser offset.
+- Extended the enrollment-directory Playwright test (browser timezone `America/Los_Angeles`) to assert that `2026-04-01T00:00:00Z` remains 1 Apr 2026, not 31 Mar 2026.
+- Code commit: `7233a03e9aa43e2ad5fa25a96fe27549d55c9130`; test commit: `83abb64208d83100764564e706809906dd51aa61`.
