@@ -89,11 +89,11 @@ export function StudentProfileDetail({
                   </div>
                   <dl className="student-profile-facts">
                     <div><dt>Admission number</dt><dd>{enrollment.admission_number || "Not recorded"}</dd></div>
-                    <div><dt>Admission date</dt><dd>{formatSchoolDateOnly(enrollment.admission_date ?? null)}</dd></div>
+                    <div><dt>Admission date</dt><dd>{enrollment.admission_date ? formatSchoolDateOnly(enrollment.admission_date) : "—"}</dd></div>
                     <div><dt>Class / section</dt><dd>{enrollment.class_name_snapshot} · {enrollment.section_name_snapshot}</dd></div>
                     <div><dt>Roll number</dt><dd>{enrollment.roll_number || "—"}</dd></div>
-                    <div><dt>Enrolled on</dt><dd>{formatSchoolDateOnly(enrollment.enrolled_at ?? null)}</dd></div>
-                    <div><dt>Ended on</dt><dd>{formatSchoolDateOnly(enrollment.ended_at ?? null)}</dd></div>
+                    <div><dt>Enrolled on</dt><dd>{formatSchoolDateOnly(enrollment.enrolled_at)}</dd></div>
+                    <div><dt>Ended on</dt><dd>{enrollment.ended_at ? formatSchoolDateOnly(enrollment.ended_at) : "—"}</dd></div>
                   </dl>
                   {canReadSubjects && <StudentEnrollmentSubjectsPanel
                     enrollmentID={enrollment.id}
