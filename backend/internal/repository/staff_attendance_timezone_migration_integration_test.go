@@ -156,7 +156,8 @@ func TestStaffAttendanceTriggerRejectsDateFutureInTenantTimezonePostgresIntegrat
     }
     _, err = f.pool.Exec(ctx, `
         UPDATE public.staff_attendance_records
-           SET remarks='trigger timezone boundary probe'
+           SET attendance_date=attendance_date,
+               remarks='trigger timezone boundary probe'
          WHERE id=$1 AND school_id=$2
     `, *record.ID, f.schoolID)
     var pgErr *pgconn.PgError
