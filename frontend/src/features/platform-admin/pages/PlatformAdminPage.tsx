@@ -22,6 +22,30 @@ import "./PlatformAdminPage.css";
 
 type Props = { permissions: string[] };
 
+type IntlWithTimeZoneList = typeof Intl & {
+  supportedValuesOf?: (key: "timeZone") => string[];
+};
+
+// Use the browser's IANA timezone database instead of maintaining a stale
+// hand-written list. The saved value remains the exact IANA identifier.
+const IANA_TIME_ZONE_IDS = (() => {
+  const supportedValuesOf = (Intl as IntlWithTimeZoneList).supportedValuesOf;
+  if (typeof supportedValuesOf !== "function") return [];
+  return supportedValuesOf.call(Intl, "timeZone").filter(zone => zone !== "UTC").sort();
+})();
+
+function timeZoneOffsetLabel(timeZone: string): string {
+  try {
+    const offset = new Intl.DateTimeFormat("en", {
+      timeZone,
+      timeZoneName: "shortOffset",
+    }).formatToParts(new Date()).find(part => part.type === "timeZoneName")?.value;
+    return offset ? `${timeZone} (${offset})` : timeZone;
+  } catch {
+    return timeZone;
+  }
+}
+
 export function PlatformAdminPage({ permissions }: Props) {
   const canManageAdmins = permissions.includes("platform.admins.manage");
   const canOnboardSchool = permissions.includes("platform.schools.create") &&
@@ -115,7 +139,7 @@ export function PlatformAdminPage({ permissions }: Props) {
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{1,49}$/.test(code)) errors.code = "Use 2–50 letters, numbers, underscores or hyphens; start with a letter or number.";
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/.test(username)) errors.school_admin_username = "Use 3–32 letters, numbers, dots, underscores or hyphens.";
     if (password.length < 12) errors.school_admin_initial_password = "Password must contain at least 12 characters.";
-    if (!timezone || timezone !== timezone.trim()) errors.timezone = "Enter an IANA timezone identifier without surrounding spaces (for example, Asia/Kolkata).";
+    if (!timezone || timezone !== timezone.trim() || !IANA_TIME_ZONE_IDS.includes(timezone)) errors.timezone = "Choose a supported IANA timezone from the searchable list.";
     setFieldErrors(errors);
     if (Object.keys(errors).length) return;
     setFeedback(null);
@@ -350,7 +374,7 @@ export function PlatformAdminPage({ permissions }: Props) {
         <form onSubmit={submitSchool} noValidate>
           <label><FieldLabel label="School name" required/><input name="name" autoComplete="organization" placeholder="e.g. Sunrise Public School" minLength={2} maxLength={150} required aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name?"school-name-error":undefined} onChange={()=>setFieldErrors(current=>({...current,name:""}))}/>{fieldErrors.name && <small className="app-field-error" id="school-name-error" role="alert">{fieldErrors.name}</small>}</label>
           <label><FieldLabel label="School code" required/><input name="code" autoCapitalize="characters" placeholder="e.g. SUNRISE01" minLength={2} maxLength={50} pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,49}" required aria-invalid={Boolean(fieldErrors.code)} aria-describedby={fieldErrors.code?"school-code-error":undefined} onChange={()=>setFieldErrors(current=>({...current,code:""}))}/><small>Use 2–50 letters, numbers, underscores or hyphens; start with a letter or number.</small>{fieldErrors.code && <small className="app-field-error" id="school-code-error" role="alert">{fieldErrors.code}</small>}</label>
-          <label><FieldLabel label="School timezone (IANA)" required/><input name="timezone" autoCapitalize="none" spellCheck={false} placeholder="e.g. Asia/Kolkata" required aria-invalid={Boolean(fieldErrors.timezone)} aria-describedby={fieldErrors.timezone?"school-timezone-error":"school-timezone-help"} onChange={()=>setFieldErrors(current=>({...current,timezone:""}))}/><small id="school-timezone-help">Enter the school’s actual timezone, such as Asia/Kolkata, Asia/Dubai or Europe/London. It is not inferred from location.</small>{fieldErrors.timezone && <small className="app-field-error" id="school-timezone-error" role="alert">{fieldErrors.timezone}</small>}</label>
+          <label><FieldLabel label="School timezone" required/><input name="timezone" list="school-iana-timezones" autoCapitalize="none" autoComplete="off" spellCheck={false} placeholder="Search city or IANA zone (e.g. Kolkata)" required aria-invalid={Boolean(fieldErrors.timezone)} aria-describedby={fieldErrors.timezone?"school-timezone-error":"school-timezone-help"} onChange={()=>setFieldErrors(current=>({...current,timezone:""}))}/><datalist id="school-iana-timezones">{IANA_TIME_ZONE_IDS.map(zone => <option key={zone} value={zone} label={timeZoneOffsetLabel(zone)}/>)}</datalist><small id="school-timezone-help">{IANA_TIME_ZONE_IDS.length ? `Search ${IANA_TIME_ZONE_IDS.length} supported IANA timezone identifiers. The current UTC offset is shown; it can change with daylight saving time.` : "Your browser cannot provide the IANA timezone list. Update the browser before creating a school."} The school timezone is never inferred from the user’s device or location.</small>{fieldErrors.timezone && <small className="app-field-error" id="school-timezone-error" role="alert">{fieldErrors.timezone}</small>}</label>
           <label><FieldLabel label="School Admin username" required/><input name="school_admin_username" autoComplete="username" placeholder="e.g. schooladmin" autoCapitalize="none" minLength={3} maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}" required aria-invalid={Boolean(fieldErrors.school_admin_username)} aria-describedby={fieldErrors.school_admin_username?"school-admin-username-error":undefined} onChange={()=>setFieldErrors(current=>({...current,school_admin_username:""}))}/><small>Use 3–32 letters, numbers, dots, underscores or hyphens.</small>{fieldErrors.school_admin_username && <small className="app-field-error" id="school-admin-username-error" role="alert">{fieldErrors.school_admin_username}</small>}</label>
           <label><FieldLabel label="Initial password" required/><div className="password-input-wrap"><input name="school_admin_initial_password" type={showSchoolAdminPassword ? "text" : "password"} placeholder="Set an initial password (12+ characters)" autoComplete="new-password" minLength={12} required aria-invalid={Boolean(fieldErrors.school_admin_initial_password)} aria-describedby={fieldErrors.school_admin_initial_password?"school-admin-password-error":"school-admin-password-help"} onChange={()=>setFieldErrors(current=>({...current,school_admin_initial_password:""}))}/><button className="password-visibility" type="button" aria-label={showSchoolAdminPassword ? "Hide initial password" : "Show initial password"} aria-pressed={showSchoolAdminPassword} onClick={() => setShowSchoolAdminPassword(value => !value)}>{showSchoolAdminPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div><small id="school-admin-password-help">At least 12 characters. The School Admin must change it after signing in.</small>{fieldErrors.school_admin_initial_password && <small className="app-field-error" id="school-admin-password-error" role="alert">{fieldErrors.school_admin_initial_password}</small>}</label>
           <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={() => setSchoolDialogOpen(false)} disabled={onboardSchool.isPending}>Cancel</button><button className="primary" type="submit" disabled={onboardSchool.isPending}>{onboardSchool.isPending ? "Creating school…" : "Create school and School Admin"}</button></div>
