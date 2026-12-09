@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"school-management-system/internal/schooltime"
-
 	"github.com/jackc/pgx/v5"
 )
 
@@ -41,17 +39,6 @@ func (r *AcademicRepository) GetStudentBasicDetails(
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := authorizeAcademic(ctx, tx, actorID, schoolID, "students.read_sensitive"); err != nil {
 		return nil, err
-	}
-	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
-	if calendarErr != nil { return nil, calendarErr }
-	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
-	if dateOfBirth != nil {
-		birthDate := dateOfBirth.Format("2006-01-02")
-		todayDate, parseErr := time.Parse("2006-01-02", today)
-		if parseErr != nil { return nil, ErrSchoolTimezoneInvalid }
-		if birthDate > today || birthDate < todayDate.AddDate(-130, 0, 0).Format("2006-01-02") {
-			return nil, ErrInvalidStudentDateOfBirth
-		}
 	}
 	var exists bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM students WHERE id=$1 AND school_id=$2)`,
@@ -124,6 +111,17 @@ func (r *AcademicRepository) SaveStudentBasicDetails(
 	}
 	if err := authorizeAcademic(ctx, tx, actorID, schoolID, "students.read_sensitive"); err != nil {
 		return nil, err
+	}
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if dateOfBirth != nil {
+		birthDate := dateOfBirth.Format("2006-01-02")
+		todayDate, parseErr := time.Parse("2006-01-02", today)
+		if parseErr != nil { return nil, ErrSchoolTimezoneInvalid }
+		if birthDate > today || birthDate < todayDate.AddDate(-130, 0, 0).Format("2006-01-02") {
+			return nil, ErrInvalidStudentDateOfBirth
+		}
 	}
 	var active bool
 	if err := tx.QueryRow(ctx, `SELECT status='active' FROM students WHERE id=$1 AND school_id=$2 FOR UPDATE`,
