@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../../../lib/api";
 import { DatePicker } from "../../../shared/components/DatePicker";
-import { schoolDateValue } from "../../../shared/date/schoolDate";
+import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
@@ -29,9 +30,6 @@ function textValue(value?: string | null) {
 function characterCount(value: string) {
   return Array.from(value).length;
 }
-function localDateValue() {
-  return schoolDateValue();
-}
 
 function numberValue(value?: number | null) {
   return value == null ? "" : String(value);
@@ -52,6 +50,8 @@ function dateLabel(value?: string | null, calendarDate = false) {
 }
 
 export function StudentHealthSection({ student, canUpdate, onClose }: Props) {
+  const { timeZone, configured } = useSchoolTimezone();
+  const todayDate = configured && timeZone ? schoolDateValueForTimezone(timeZone) : "";
   const [section, setSection] = useState<Section>("medical");
   const [bloodGroup, setBloodGroup] = useState("");
   const [allergies, setAllergies] = useState("");
@@ -209,7 +209,8 @@ export function StudentHealthSection({ student, canUpdate, onClose }: Props) {
     const hasPhysicalDetails = height !== null || weight !== null || Boolean(visionNotes.trim() || physicalNotes.trim());
     if (!hasPhysicalDetails) errors.measuredOn = "Enter at least one physical detail to add a measurement record.";
     else if (!measuredOn) errors.measuredOn = "Measurement date is required.";
-    else if (measuredOn > localDateValue()) errors.measuredOn = "Measurement date cannot be in the future.";
+    else if (!todayDate) errors.measuredOn = "Configure the school timezone before recording a measurement date.";
+    else if (measuredOn > todayDate) errors.measuredOn = "Measurement date cannot be in the future.";
     setPhysicalErrors(errors);
     if (Object.keys(errors).length > 0) return;
     const current = physicalQuery.data?.physical_details;
@@ -303,7 +304,7 @@ export function StudentHealthSection({ student, canUpdate, onClose }: Props) {
               <div className="student-health-grid">
                 <label><FieldLabel label="Height (cm)" hint="Optional. Enter a measurement from 20 to 250 cm, using up to 2 decimal places." /><input type="number" min={20} max={250} step="0.01" disabled={!canUpdate || busy} value={heightCM} aria-invalid={Boolean(physicalErrors.heightCM)} aria-describedby={physicalErrors.heightCM ? "student-height-error" : undefined} onChange={event => { setHeightCM(event.target.value); setPhysicalErrors(current => ({...current,heightCM:undefined})); }} placeholder="e.g. 132.5"/>{physicalErrors.heightCM && <small id="student-height-error" className="app-field-error" role="alert">{physicalErrors.heightCM}</small>}</label>
                 <label><FieldLabel label="Weight (kg)" hint="Optional. Enter a measurement from 1 to 300 kg, using up to 2 decimal places." /><input type="number" min={1} max={300} step="0.01" disabled={!canUpdate || busy} value={weightKG} aria-invalid={Boolean(physicalErrors.weightKG)} aria-describedby={physicalErrors.weightKG ? "student-weight-error" : undefined} onChange={event => { setWeightKG(event.target.value); setPhysicalErrors(current => ({...current,weightKG:undefined})); }} placeholder="e.g. 31.25"/>{physicalErrors.weightKG && <small id="student-weight-error" className="app-field-error" role="alert">{physicalErrors.weightKG}</small>}</label>
-                <label><FieldLabel label="Measurement date" conditional hint="Required when recording any height, weight, vision note or physical note. Choose the date the measurement/details were recorded." /><DatePicker value={measuredOn} max={localDateValue()} onChange={value => { setMeasuredOn(value); setPhysicalErrors(current => ({...current,measuredOn:undefined})); }} ariaLabel="Measurement date" disabled={!canUpdate || busy} invalid={Boolean(physicalErrors.measuredOn)} describedBy={physicalErrors.measuredOn ? "student-measured-on-error" : undefined} placeholder="Choose measurement date"/>{physicalErrors.measuredOn && <small id="student-measured-on-error" className="app-field-error" role="alert">{physicalErrors.measuredOn}</small>}</label>
+                <label><FieldLabel label="Measurement date" conditional hint="Required when recording any height, weight, vision note or physical note. Choose the date the measurement/details were recorded." /><DatePicker value={measuredOn} max={todayDate || undefined} onChange={value => { setMeasuredOn(value); setPhysicalErrors(current => ({...current,measuredOn:undefined})); }} ariaLabel="Measurement date" disabled={!canUpdate || !todayDate || busy} invalid={Boolean(physicalErrors.measuredOn)} describedBy={physicalErrors.measuredOn ? "student-measured-on-error" : undefined} placeholder="Choose measurement date"/>{!todayDate && <small className="student-address-note">Configure the school timezone before recording physical measurements.</small>}{physicalErrors.measuredOn && <small id="student-measured-on-error" className="app-field-error" role="alert">{physicalErrors.measuredOn}</small>}</label>
                 <label><FieldLabel label="Vision notes" hint="Optional school-entered note; maximum 1,000 characters. Do not enter a diagnosis." /><textarea disabled={!canUpdate || busy} rows={3} value={visionNotes} aria-invalid={Boolean(physicalErrors.visionNotes)} aria-describedby={physicalErrors.visionNotes ? "student-vision-notes-error" : undefined} onChange={event => { setVisionNotes(event.target.value); setPhysicalErrors(current => ({...current,visionNotes:undefined})); }} placeholder="Optional vision-related notes"/>{physicalErrors.visionNotes && <small id="student-vision-notes-error" className="app-field-error" role="alert">{physicalErrors.visionNotes}</small> }</label>
                 <label className="wide"><FieldLabel label="Physical notes" hint="Optional school-entered information provided by the family; maximum 2,000 characters." /><textarea disabled={!canUpdate || busy} rows={3} value={physicalNotes} aria-invalid={Boolean(physicalErrors.physicalNotes)} aria-describedby={physicalErrors.physicalNotes ? "student-physical-notes-error" : undefined} onChange={event => { setPhysicalNotes(event.target.value); setPhysicalErrors(current => ({...current,physicalNotes:undefined})); }} placeholder="Optional physical details provided by the family"/>{physicalErrors.physicalNotes && <small id="student-physical-notes-error" className="app-field-error" role="alert">{physicalErrors.physicalNotes}</small> }</label>
               </div>
@@ -326,7 +327,7 @@ export function StudentHealthSection({ student, canUpdate, onClose }: Props) {
               {!canUpdate && <p className="student-address-note">View-only access. An active student record and student update permission are required to edit these details.</p>}
               <div className="app-modal-actions">
                 <button type="button" className="app-modal-cancel" onClick={onClose} disabled={busy}>Close</button>
-                {canUpdate && <button className="primary" disabled={busy || physicalQuery.isLoading || physicalQuery.isError || physicalUnchanged}>{savePhysical.isPending ? "Saving…" : "Save physical details"}</button>}
+                {canUpdate && <button className="primary" disabled={busy || !todayDate || physicalQuery.isLoading || physicalQuery.isError || physicalUnchanged}>{savePhysical.isPending ? "Saving…" : "Save physical details"}</button>}
               </div>
             </>
           }
