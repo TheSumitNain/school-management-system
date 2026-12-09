@@ -29,5 +29,7 @@ This verifies the application repository's real `SELECT ... FOR UPDATE` update p
 
 ## Validation
 
-- Added test commit: `52b8d01ec4b14ee0660cf272fdf3e190f68f8c9b`.
+- The initial timing-only wait was strengthened: the test now polls `pg_stat_activity` until the repository's actual `SELECT timezone FROM schools ... FOR UPDATE` session is observed waiting on a PostgreSQL lock, or fails on a bounded timeout. This prevents a scheduler delay from masquerading as lock serialization.
+- Initial test commit: `52b8d01ec4b14ee0660cf272fdf3e190f68f8c9b`.
+- Deterministic lock-wait assertion commit: `af7965afc2a17f246ee72ac2ccac3cc8400286d5`.
 - GitHub Actions must rerun against the resulting PR head. No local Windows execution is claimed.
