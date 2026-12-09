@@ -875,3 +875,10 @@ These paths are covered by the successful backend CI run on 2026-12-09, includin
 - Student health history version `changed_at` is an actual timestamp and now uses `formatSchoolTimestamp(..., schoolTimezone)`, avoiding browser-local rendering. Physical measurement `measured_on` remains a calendar DATE and uses `formatSchoolDateOnly`; no timezone conversion is applied to the stored day.
 - If the school timezone is unresolved, the timestamp helper preserves the original source value rather than silently using the browser timezone.
 - Code commit: `43b2242b876754a5f715f279d111f0ad3f9d3734`.
+
+
+### Student health history timezone UI acceptance — 2026-12-09
+
+- Extended `frontend/e2e/student-management.spec.ts` with an end-to-end assertion for medical history `changed_at`: the browser runs in `America/Los_Angeles`, while the authenticated school timezone is `Asia/Kolkata`; the rendered previous-version timestamp must show 14 Nov 2026, not the browser-local 13 Nov 2026.
+- This complements the shared timestamp-helper tests by exercising the Student Health history UI. Physical measurement `measured_on` remains a DATE-only display.
+- Test commit: `4a8a4e1cfedeacc7d371b33eda206810cfca5205`.
