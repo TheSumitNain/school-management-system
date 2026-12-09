@@ -2,12 +2,23 @@ package services
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"school-management-system/internal/models"
+	"school-management-system/internal/schooltime"
 )
+
+func staffTestCalendarContext(t *testing.T, timezone string) context.Context {
+	t.Helper()
+	calendar, err := schooltime.NewCalendar(timezone)
+	if err != nil { t.Fatal(err) }
+	ctx, err := schooltime.WithCalendar(context.Background(), calendar)
+	if err != nil { t.Fatal(err) }
+	return ctx
+}
 
 type fakeStaffAccountRepository struct {
 	user *models.User
@@ -220,25 +231,51 @@ func TestStaffAccountServiceHashesTemporaryPasswordBeforeReEnable(t *testing.T) 
 	}
 }
 
-func TestValidStaffJoiningDateUsesAsiaKolkataCalendarBoundary(t *testing.T) {
+func TestValidStaffJoiningDateUsesTenantCalendarBoundary(t *testing.T) {
 	now := time.Date(2026, time.November, 24, 20, 0, 0, 0, time.UTC) // 2026-11-25 in Asia/Kolkata
 	within := time.Date(2027, time.November, 25, 0, 0, 0, 0, time.UTC)
 	beyond := time.Date(2027, time.November, 26, 0, 0, 0, 0, time.UTC)
-	if !validStaffJoiningDate(nil, now) {
+	kolkata, _ := schooltime.NewCalendar("Asia/Kolkata")
+	if !validStaffJoiningDate(nil, now, kolkata) {
 		t.Fatal("nil joining date should be valid")
 	}
-	if !validStaffJoiningDate(&within, now) {
+	if !validStaffJoiningDate(&within, now, kolkata) {
 		t.Fatal("joining date on the school-local one-year boundary should be valid")
 	}
-	if validStaffJoiningDate(&beyond, now) {
+	if validStaffJoiningDate(&beyond, now, kolkata) {
 		t.Fatal("joining date after the school-local one-year boundary should be invalid")
 	}
 	leapNow := time.Date(2024, time.February, 29, 12, 0, 0, 0, time.FixedZone("IST", 5*60*60+30*60))
 	leapBoundary := time.Date(2025, time.February, 28, 0, 0, 0, 0, time.UTC)
 	leapBeyond := time.Date(2025, time.March, 1, 0, 0, 0, 0, time.UTC)
-	if !validStaffJoiningDate(&leapBoundary, leapNow) || validStaffJoiningDate(&leapBeyond, leapNow) {
+	if !validStaffJoiningDate(&leapBoundary, leapNow, kolkata) || validStaffJoiningDate(&leapBeyond, leapNow, kolkata) {
 		t.Fatal("leap-day anniversary should clamp to the final valid day of February")
 	}
+}
+
+func TestValidStaffJoiningDateDiffersByTenantTimezoneAtUtcBoundary(t *testing.T) {
+	now := time.Date(2026, time.November, 24, 23, 30, 0, 0, time.UTC)
+	joining := time.Date(2027, time.November, 25, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct { zone string; want bool }{
+		{"Asia/Kolkata", true}, {"Asia/Dubai", true},
+		{"Europe/London", false}, {"America/Los_Angeles", false},
+	} {
+		calendar, err := schooltime.NewCalendar(tc.zone)
+		if err != nil { t.Fatal(err) }
+		if got := validStaffJoiningDate(&joining, now, calendar); got != tc.want {
+			t.Errorf("timezone %s: got %v, want %v", tc.zone, got, tc.want)
+		}
+	}
+}
+
+func TestStaffProfileServiceFailsClosedWithoutCalendarContext(t *testing.T) {
+	repo := &fakeStaffAccountRepository{user: &models.User{ID: 15, PrincipalID: 27, SchoolID: 8}}
+	service := NewStaffAccountService(repo, alwaysClearPasswordChecker{})
+	profile := models.StaffProfile{EmployeeCode:"EMP-27", FullName:"Teacher One", Designation:"Teacher", MobileNumber:"9876543210", StaffType:"teaching", EmploymentStatus:"active"}
+	if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, profile); !errors.Is(err, schooltime.ErrCalendarContextMissing) {
+		t.Fatalf("missing calendar error=%v, want ErrCalendarContextMissing", err)
+	}
+	if repo.profileCalls != 0 { t.Fatalf("missing calendar reached repository %d times", repo.profileCalls) }
 }
 
 func TestStaffAccountServiceRejectsJoiningDateBeyondOneYearOnProfileUpdate(t *testing.T) {
@@ -250,7 +287,7 @@ func TestStaffAccountServiceRejectsJoiningDateBeyondOneYearOnProfileUpdate(t *te
 	}
 	yearZero := time.Date(0, time.January, 1, 0, 0, 0, 0, time.UTC)
 	base.JoiningDate = &yearZero
-	if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, base); err != ErrInvalidStaffAccount {
+	if _, err := service.UpdateProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, 27, base); err != ErrInvalidStaffAccount {
 		t.Fatalf("year-zero joining date update error = %v, want ErrInvalidStaffAccount", err)
 	}
 	if repo.profileCalls != 0 {
@@ -326,7 +363,7 @@ func TestStaffProfileTextLimitsCountUnicodeCharactersOnCreate(t *testing.T) {
 		EmployeeCode: "EMP-27", FullName: strings.Repeat("🔤", 160), Designation: strings.Repeat("📚", 100),
 		MobileNumber: "9876543210", StaffType: "teaching", EmploymentStatus: "active",
 	}
-	user, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", profile)
+	user, err := service.CreateWithProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", profile)
 	if err != nil {
 		t.Fatalf("valid Unicode profile creation returned error: %v", err)
 	}
