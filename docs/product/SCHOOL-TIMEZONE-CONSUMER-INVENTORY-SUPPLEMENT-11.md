@@ -64,3 +64,15 @@ This is a material contention consideration for a global gate. A transition-only
 - Global statement-gate feasibility still requires exhaustive mutation caller audit and PostgreSQL concurrency tests. A trigger-only patch remains unsafe.
 
 **Status:** Timetable runtime context/lock gap fixed; remaining lifecycle trigger migration is still design-blocked.
+
+
+## Account-disable timezone lock gap fixed
+
+A further caller review found `UserRepository.DisableStaffAccount` was reaching the V67/V70 disable lifecycle triggers after acquiring the refresh-principal advisory lock and target account row locks, but without the tenant timezone snapshot/row lock. The repository now calls `lockStaffProfileSchoolTimezone` immediately after beginning the transaction and before the refresh-principal advisory lock. The Staff Handler now bridges the authenticated school Calendar and returns HTTP 409 when it is unresolved; a handler test verifies the repository service is not called without a configured timezone.
+
+Commits:
+- `f04a630` — repository timezone lock before account-disable lifecycle locks.
+- `f8bc65f` — authenticated Calendar bridge and timezone conflict response.
+- `c41ae42` — unresolved-timezone handler test.
+
+This preserves the existing refresh-principal advisory lock and row-lock order. The V67/V70 trigger date expressions remain fixed IST until the separate safe trigger migration is designed.
