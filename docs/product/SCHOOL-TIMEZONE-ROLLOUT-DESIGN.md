@@ -831,3 +831,17 @@ These paths are code-reviewed at the current feature branch head; CI status must
 
 - Corrected the remaining timetable-period/substitution concurrency integration test to call `integrationSchoolCalendarContextForSchool`, matching the current helper signature and return type.
 - This was identified from the Backend CI compiler output on the previous PR merge ref; the failure was a stale test-helper call, not a runtime timezone logic failure.
+
+### Staff attendance SQL trigger concurrency hardening
+
+**Implementation commits:** `a35ec34`, `8ae2751`, `33e4194`.
+
+- The V97 staff-attendance trigger now locks the affected `schools` row `FOR SHARE` before resolving `school_local_date(NEW.school_id, ...)`. Direct SQL attendance writers therefore serialize against Platform Admin timezone updates, matching the row-lock protection already used by the V98/V99/V101/V102 tenant-date triggers.
+- The staff-attendance timezone migration integration test now asserts that the trigger function definition contains `FOR SHARE`, in addition to the tenant-local date resolver and approved-leave projection guard.
+- Corrected a stale repository helper comment that incorrectly described the staff-attendance trigger as legacy IST after V97 had replaced it.
+
+### Legacy migration history review
+
+- V49/V82 fixed-IST student-attendance guards are superseded by V98; V88/V93 fixed-IST assignment/substitution guards are superseded by V101; V17's session-dependent enrollment default is removed by V100. Historical migration files remain immutable history and are not rewritten.
+- V81 employment end-date constraints are date-range checks only; they do not compare against the current date. Employment/attendance eligibility remains enforced in application transactions under the authenticated school Calendar.
+- Authentication, OTP/MFA, login lockout, refresh-session and token expiry timestamps remain absolute instants and continue using UTC/database timestamps; they are intentionally outside school-local calendar conversion.
