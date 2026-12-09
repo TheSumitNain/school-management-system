@@ -642,3 +642,17 @@ Added deterministic unit coverage for Kolkata, Dubai, London and Los Angeles dat
 **Important incomplete gate:** V86's effective `validate_staff_attendance_date()` trigger still uses fixed IST. The frontend Staff Attendance Workspace still initializes `today` with legacy `schoolDateValue()`. Staff Leave repository paths remain fixed IST and do not yet carry the authenticated Calendar lock. Therefore this repository slice is not a complete tenant-local Staff Attendance activation and must not be treated as one. Keep the V86 trigger and frontend behavior unchanged until the coordinated SQL + frontend + leave cutover is complete.
 
 **Validation status:** GitHub Actions is the authoritative CI signal for this branch; no local Go test execution is claimed by this change. CI status must be checked on the latest PR head before calling this slice validated.
+
+## V97 staff-attendance SQL trigger cutover
+
+Migration `000097_use_school_timezone_for_staff_attendance_date` now replaces the effective V86 `validate_staff_attendance_date()` trigger function with a call to `public.school_local_date(NEW.school_id, statement_timestamp())`.
+
+- The trigger resolves timezone from the affected attendance row's tenant, not the PostgreSQL session timezone.
+- V86's approved future-leave projection exception is retained exactly: only a canonical approved leave row within `start_date..effective_end_date` can be projected into the future.
+- The trigger remains attached under its existing trigger name; no trigger recreation or lock-order changes are introduced.
+- The migration has a preflight that aborts with SQLSTATE `PZ002` if any existing school has a missing, blank, whitespace-padded, or PostgreSQL-invalid timezone. This deliberately makes explicit Platform Admin reconciliation a deployment prerequisite rather than silently enabling fail-closed behavior for unresolved tenants.
+- The down migration restores the V86 fixed-IST function body, including the effective-date projection exception.
+
+Integration coverage checks the installed trigger function, exercises school-local date resolution for Kolkata, Dubai, London and Los Angeles at the same UTC instant, and verifies the unresolved-timezone preflight rejects an unresolved school.
+
+**Cutover boundary:** V97 changes only the database enforcement function. It does not by itself complete Staff Attendance frontend defaults, Staff Leave service/repository date checks, or the rest of the project-wide timezone migration. Do not claim whole-project or even full Staff Attendance completion until those consumers are migrated and the coordinated tests pass.
