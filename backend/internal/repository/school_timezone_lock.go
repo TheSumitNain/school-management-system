@@ -26,8 +26,8 @@ var (
 //
 // Callers must invoke it before staff-profile, attendance, leave, or advisory
 // locks. Tenant-aware SQL triggers must independently derive timezone from
-// NEW.school_id when their coordinated migration is enabled; the current V86
-// staff-attendance trigger is still legacy IST and has not been switched.
+// NEW.school_id when their coordinated migration is enabled; V97
+// staff-attendance trigger also acquires the school row lock for direct SQL writes.
 func lockAndVerifySchoolTimezone(ctx context.Context, tx pgx.Tx, schoolID int64, expectedTimezone string) error {
 	if tx == nil || schoolID <= 0 || expectedTimezone == "" {
 		return ErrSchoolTimezoneNotConfigured
