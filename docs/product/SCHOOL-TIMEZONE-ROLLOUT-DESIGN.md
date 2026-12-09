@@ -383,3 +383,48 @@ The current repository has no in-process scheduler, durable background queue, no
 Timezone rollout therefore must not invent or introduce a scheduler/provider as a prerequisite. Before any future scheduled school event feature is approved, define persisted local schedule intent, UTC execution semantics, DST gap/fold policy, idempotent delivery, durable retries, tenant isolation and timezone-change behavior. A timezone metadata change must not silently move already scheduled jobs: each job needs an explicit pinned-instant or follow-new-school-wall-clock policy, with audited recalculation of eligible future jobs only.
 
 The detailed inventory and future acceptance contract are in `SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-6.md` under “Background jobs, notifications and scheduler ownership — implementation audit.”
+
+---
+
+## Student Attendance — coordinated tenant-calendar cutover slice
+
+**Review point:** PR #8 head `d36d502be4320498e832b8c45cb166d8146cd1ac` (2026-12-09).  
+**Runtime status:** legacy IST behavior intentionally remains active. This section records the exact first coordinated cutover; it does not enable tenant-local enforcement.
+
+### Current implementation facts
+
+- `backend/internal/repository/attendance_repository.go` still calls `schooltime.TodayDate()` in `validateAttendanceAcademicYearDate` and in Mark/Update past-vs-current permission classification.
+- `attendanceSectionAllowed` uses fixed `Asia/Kolkata` bounds for class-in-charge effective dates.
+- `ListAttendance` repeats those fixed-IST bounds in its class-in-charge visibility predicate.
+- `backend/internal/handlers/attendance_handler.go` currently forwards the raw request context. It does not attach `middleware.SchoolCalendarFromContext` to List/Mark/Update.
+- `backend/internal/services/attendance_service.go` is a transparent context-forwarding layer; it does not resolve timezone or capture an operation instant.
+- The effective student attendance trigger is `public.validate_v20_attendance_record()` as last replaced by V82. Its future-date guard is fixed IST. V82 also deliberately allows attendance before admission when the attendance date remains within the enrollment's academic year; that exception is a product invariant and must survive.
+- `schooltime.Calendar`, `WithCalendar`, `CalendarFromContext`, `middleware.SchoolCalendarFromContext`, and the repository school-row `FOR SHARE` timezone verifier already exist as reusable foundations. The repository verifier is currently scoped to Staff Attendance call sites; student attendance has not wired it.
+
+### Required implementation, in one atomic rollout unit
+
+1. **Handler boundary:** For date-sensitive List/Mark/Update, obtain the authenticated calendar from middleware context. Attach it to the operation context; never accept timezone from query/body/header. For unresolved schools, return the established configuration conflict instead of silently using IST. Historical DATE-only display can remain available where it does not need a current-day decision.
+2. **Single operation instant:** Capture one UTC instant at the service boundary for each operation that classifies a requested date as past/current/future. Derive the local `YYYY-MM-DD` once with the attached Calendar and pass that same value through service/repository calls; do not call `time.Now()` separately in multiple layers.
+3. **Write transaction lock:** In Mark and Update, acquire the school row `FOR SHARE` and compare the database timezone with the authenticated Calendar before taking the existing student/attendance row lock. Keep the lock until commit. Preserve the current Mark student-row serialization and Update attendance-row serialization after this first lock.
+4. **Read authorization date:** In List, use the attached Calendar for explicit date validation and class-in-charge effective-date visibility. Do not introduce a per-row or per-query timezone lookup. If the list operation needs a live timezone consistency guarantee, resolve and validate it once at the repository boundary without creating an N+1 query.
+5. **Repository contract:** Remove every fixed-IST reference from the student attendance repository's current-day decisions only after the handler/service context and school-lock protocol are wired. Do not change the meaning of academic-year DATE bounds, enrollment end dates, or before-admission-within-AY attendance.
+6. **SQL migration:** Add a new migration after V96 replacing the effective V82 function. Resolve the timezone exclusively from `NEW.school_id` and `schools.timezone`; never use session timezone, client settings or a fallback. Preserve immutable identity checks, academic-year bounds, enrollment end-date protection and the before-admission-within-AY rule. Use stable PZ SQLSTATEs for missing school, unresolved/invalid timezone and invalid instant.
+7. **Cross-writer safety:** Confirm all direct SQL writers and bulk paths before enabling the new trigger. The application transaction must take the school shared lock before domain locks; trigger code must not acquire a late school lock after the writer has taken student/attendance locks.
+8. **Frontend:** Switch Student Attendance initial/current-day/past-future calculations to the authenticated school timezone provider. Keep selected `YYYY-MM-DD` values as DATE strings; do not convert them through UTC midnight. If timezone is unresolved, do not invent a Today value or browser/IST fallback.
+9. **Tests:** Add Go tests with injected instants for Kolkata, Dubai, London and Los Angeles around each local midnight; test unresolved/stale timezone context; add PostgreSQL integration tests for the effective trigger and SQLSTATEs; add a real concurrent test for attendance Mark vs Platform Admin timezone update; retain archive/promotion lock-order and V82 before-admission regression tests; add frontend tests for boundary-day defaults and no fallback.
+
+### Activation blocker
+
+Do **not** ship only steps 1–6 as a partial runtime conversion. The existing-school reconciliation gate remains open, and other student/staff date consumers plus effective SQL triggers still use IST. The safe order is: complete the coordinated consumer migration and test suite; reconcile every in-scope school with authoritative evidence; shadow-compare legacy and tenant-local decisions; then activate fail-closed tenant-local enforcement. Until those gates are approved, leave the active V82 trigger and current application behavior unchanged.
+
+### Completion checklist for this slice
+
+- [ ] Handler attaches only authenticated school Calendar.
+- [ ] One captured instant/local DATE is used per operation.
+- [ ] Mark/Update take school `FOR SHARE` before existing domain locks.
+- [ ] Repository has no fixed-IST current-day predicate.
+- [ ] Effective SQL trigger uses `school_local_date` / authoritative school timezone and preserves V82 invariants.
+- [ ] List class-in-charge visibility uses the same tenant-local date semantics.
+- [ ] Student Attendance frontend has no IST/browser fallback.
+- [ ] Cross-zone, stale-context, trigger, concurrency and regression tests pass.
+- [ ] Global reconciliation/shadow gates are independently approved before activation.
