@@ -281,3 +281,94 @@ The Platform Audit History API exposes a deliberately narrow `timezone_change` p
 The raw JSONB metadata object is never serialized to the Platform Admin client. Other event types continue to return no metadata projection. The audit page displays the old → new timezone and recorded reason alongside actor, action, school and timestamp. Integration coverage includes an extra unapproved `secret` metadata key to guard against exposing arbitrary JSON fields.
 
 This makes the saved reason reviewable, but it does not independently prove that the school supplied the evidence. The reason remains an operator-entered audit record; any future attachment or verification workflow must have its own access controls and retention policy.
+
+
+---
+
+## Consolidated SQL migration and enforcement blocker audit — V1–V96
+
+This audit reviewed the migration definitions that establish the current tenant date semantics. It is a source-level inventory, not a claim that the migrations were executed against a production database. No runtime migration or trigger behavior was changed in this batch.
+
+### Existing foundations and active definitions
+
+| Migration | Current date-sensitive behavior | Required tenant-timezone action |
+|---|---|---|
+| V17 | `student_enrollments.enrolled_at DATE DEFAULT CURRENT_DATE` | Remove session-dependent default in a new migration; require an explicit validated school-local DATE for new enrollment writes. Preserve existing DATE rows. |
+| V20 | Original student attendance trigger uses session `CURRENT_DATE` | Superseded by V49/V82; retain as historical migration only. |
+| V36 | Student physical details schema and validation triggers | Schema/history invariants remain; V49 later adds fixed-IST future-date CHECK. |
+| V46 | Admission DATE must not be after enrollment DATE | Pure DATE-to-DATE invariant; no timezone conversion needed. |
+| V49 | Student attendance trigger changed to fixed IST; DOB and physical measurement future-date CHECKs use fixed IST | Replace active trigger and redesign the two CHECK constraints safely; do not edit historical migration. |
+| V58 | Staff attendance trigger uses fixed IST | Replaced by later function definitions, but remains the origin of the active trigger/function contract. |
+| V60 | Substitution validation and staff/assignment lifecycle guards; several fixed-IST current/future checks and one session `CURRENT_DATE` login guard | Replace every effective guard in a coordinated migration, preserving lock ordering and DATE comparisons. |
+| V67 | Replaces V60 login guard's session `CURRENT_DATE` with fixed IST | New active definition must use school-local date. |
+| V72 | Leave approval vs substitution current/future guard uses fixed IST | Tenant-local current date; preserve stable slot advisory locks. |
+| V80 | Replaces staff attendance date function with fixed-IST version while allowing future approved-leave projections | Keep canonical approved-leave exception. |
+| V82 | Effective student attendance trigger retains fixed-IST future-date check and allows attendance before admission inside the same academic year | Replace active function while preserving academic-year/enrollment semantics. |
+| V86 | Effective staff attendance trigger retains fixed-IST future-date check; canonical leave and partial-cancellation projection logic | Replace date boundary only; preserve canonical projection and partial cancellation behavior. |
+| V87 | Assignment DATE backfill from historical `assigned_at AT TIME ZONE 'Asia/Kolkata'`; compatibility default and validation use IST | Do not rewrite historical DATE backfill; replace runtime default/current-date validation. |
+| V88 | Active assignment and timetable/substitution dependency checks use fixed IST | Tenant-local current date; keep assignment/cover DATE comparisons. |
+| V89 | Class-in-charge effective dates backfilled from historical timestamp in IST; validation uses fixed IST | Preserve historical DATE backfill; replace runtime current-date validation. |
+| V90–V91 | Assignment end dependency and history guards | Recheck against V93 effective future-substitution guard; preserve history and end-date behavior. |
+| V93 | Assignment revoke/end dependency uses fixed-IST `v_today` | Tenant-local date; preserve future-substitution protection. |
+| V95 | Adds nullable timezone, deliberately no default/backfill/NOT NULL | Existing schools remain unresolved until explicit reconciliation. |
+| V96 | Adds `school_local_date(school_id, instant)`, validates school and PostgreSQL timezone catalog, raises PZ001–PZ004 | Foundation only; no current trigger or application consumer uses it yet. |
+
+### Constraint-specific blockers
+
+1. **Student DOB and physical measurement (V49):** both are fixed-IST CHECK constraints. A PostgreSQL CHECK must not query `schools` for a cross-row timezone. A later migration must remove/replace the fixed-IST constraints and establish tenant-aware enforcement through a row trigger and/or a transactionally enforced application guard. The strategy must cover every writer, including direct SQL writers, and preserve the DOB 130-year lower bound and physical measurement future-date rejection.
+2. **Enrollment default (V17):** `enrolled_at DEFAULT CURRENT_DATE` depends on the DB session timezone. New application writes should supply an explicit validated school-local DATE. A migration should remove the implicit default after all create paths are confirmed to supply the date; do not rewrite existing enrollments.
+3. **Attendance triggers:** V82 is the effective student attendance function and V86 is the effective staff attendance function. V20 and V58 are historical origins, not separate runtime triggers to patch in place. New migrations must replace the currently effective functions without losing the later amendments.
+4. **Assignment/substitution triggers:** effective definitions are distributed across V60, V67, V72, V87, V88, V89, V90, V91 and V93. The replacement migration must preserve trigger names/order, advisory lock order, row lock modes, leave overlap rules, assignment history, and V92's `FOR SHARE` deadlock correction.
+5. **Archive:** application repository currently uses `GREATEST(CURRENT_DATE, enrolled_at)`; this is not a schema constraint but remains a session-timezone consumer. Replace with an explicit captured tenant-local DATE while preserving the future-enrollment clamp.
+
+### Required activation sequence
+
+**Gate 0 — ownership and inventory**
+- Confirm every deployed writer, migration runner, scheduler and direct SQL integration.
+- Verify all current application paths and effective triggers are inventoried; historical migrations are not edited.
+- Confirm the external job/scheduler owner and how timezone changes invalidate/recalculate future schedules.
+
+**Gate 1 — school reconciliation**
+- Explicitly reconcile every existing school, including inactive schools unless a documented exception is approved.
+- Obtain the authoritative timezone from the school; an IANA-valid value alone is not evidence of factual correctness.
+- Verify exact stored identifier in both Go tzdata and PostgreSQL `pg_timezone_names`.
+- Record operator, reason and independently reviewable evidence through an approved process. Do not auto-assign `Asia/Kolkata`.
+
+**Gate 2 — coordinated application consumers**
+- Migrate handlers/services/repositories and frontend current-date consumers to authenticated Calendar.
+- Pass one captured UTC instant and derived local DATE per operation.
+- Add the school `FOR SHARE` timezone snapshot guard before domain row/advisory locks; preserve existing lock order.
+- Remove session-dependent defaults and update all read predicates that decide active/current/future authorization.
+- Keep DATE and local recurring TIME fields as calendar values; keep event timestamps as UTC instants.
+
+**Gate 3 — SQL enforcement**
+- Add a new migration after V96 that replaces the effective V82/V86 functions and every current-date-dependent assignment/substitution/leave lifecycle function.
+- Resolve timezone only from the affected row's `school_id`; use the same explicit statement/operation instant where a multi-row operation requires one shared boundary.
+- Fail closed with distinct SQLSTATEs for missing school, unresolved timezone, invalid timezone and invalid instant.
+- Replace V49's fixed-IST DOB/measurement CHECKs only after safe row-level enforcement exists.
+- Preserve V82's before-admission-within-academic-year behavior and V86's canonical approved-leave/partial-cancellation semantics.
+
+**Gate 4 — shadow validation and enablement**
+- Shadow-compare legacy IST and tenant-local decisions for a representative period without changing write behavior.
+- Review disagreements by school and correct the stored timezone only through audited reconciliation.
+- Run cross-zone boundary tests and real concurrency tests for school timezone update vs attendance/leave/assignment/substitution writes.
+- Enable fail-closed tenant-local enforcement only after every in-scope school is reconciled and all writers use the school-first lock protocol.
+- If phased activation is necessary, use an explicit per-school rollout state with a safe transition contract; do not infer readiness from non-NULL timezone alone.
+
+**Gate 5 — cleanup**
+- Migrate external scheduled jobs and verify timezone-change rescheduling semantics.
+- Search repository-wide for remaining fixed IST and session-date consumers; remove legacy compatibility wrappers only when caller count is zero.
+- Run full backend integration, vet, frontend typecheck/build and relevant Playwright suites before removing the Draft/rollout gates.
+
+### Current rollout verdict
+
+- V95 timezone storage and explicit onboarding/update flows exist.
+- Authenticated timezone context and Go/SQL calendar foundations exist.
+- V96 SQL resolver is not yet wired into active triggers.
+- Existing school reconciliation is not complete/verified by the code; all legacy NULL rows remain unresolved unless an operator has explicitly updated them.
+- Effective attendance, leave, assignment and substitution SQL still contains fixed-IST boundaries.
+- DOB/physical measurement fixed-IST CHECKs and V17 session-dependent enrollment default remain.
+- Student/staff frontend and backend date consumers are only partially migrated.
+- External scheduler ownership/implementation is still unverified.
+
+**Conclusion:** tenant-wise dynamic timezone is not complete and tenant-local enforcement must not be activated yet. Keep existing behavior unchanged until the coordinated gates above are satisfied.
