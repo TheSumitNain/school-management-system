@@ -140,8 +140,6 @@ func validStaffProfileEmail(email string) bool {
 
 // CreateWithProfile creates a login account and employee profile in one repository transaction.
 func (s *StaffAccountService) CreateWithProfile(ctx context.Context, actorPrincipalID, schoolID int64, username, initialPassword string, profile models.StaffProfile) (*models.User, error) {
-	calendar, calendarErr := schooltime.CalendarFromContext(ctx)
-	if calendarErr != nil { return nil, calendarErr }
 	username = strings.ToLower(strings.TrimSpace(username))
 	profile.StaffType = strings.TrimSpace(profile.StaffType)
 	profile.EmployeeCode = strings.TrimSpace(profile.EmployeeCode)
@@ -153,10 +151,12 @@ func (s *StaffAccountService) CreateWithProfile(ctx context.Context, actorPrinci
 	if s == nil || s.repository == nil || actorPrincipalID <= 0 || schoolID <= 0 || !validStaffUsername(username) ||
 		!validStaffType(profile.StaffType) || !staffEmployeeCodePattern.MatchString(profile.EmployeeCode) || profile.FullName == "" || len([]rune(profile.FullName)) > 160 ||
 		profile.Designation == "" || len([]rune(profile.Designation)) > 100 || !staffMobilePattern.MatchString(profile.MobileNumber) ||
-		!validStaffProfileEmail(profile.Email) ||
-		!validStaffJoiningDate(profile.JoiningDate, time.Now(), calendar) {
+		!validStaffProfileEmail(profile.Email) {
 		return nil, ErrInvalidStaffAccount
 	}
+	calendar, calendarErr := schooltime.CalendarFromContext(ctx)
+	if calendarErr != nil { return nil, calendarErr }
+	if !validStaffJoiningDate(profile.JoiningDate, time.Now(), calendar) { return nil, ErrInvalidStaffAccount }
 	creator, ok := s.repository.(staffProfileCreator)
 	if !ok { return nil, ErrInvalidStaffAccount }
 	passwordHash, err := hashPasswordWithChecker(ctx, initialPassword, s.breachChecker)
@@ -247,8 +247,6 @@ func (s *StaffAccountService) Disable(ctx context.Context, actorPrincipalID, sch
 // UpdateProfile validates and persists an employee profile without re-enabling
 // a disabled login. An inactive profile remains blocked by the database guard.
 func (s *StaffAccountService) UpdateProfile(ctx context.Context, actorPrincipalID, schoolID, targetPrincipalID int64, profile models.StaffProfile) (*models.User, error) {
-    calendar, calendarErr := schooltime.CalendarFromContext(ctx)
-    if calendarErr != nil { return nil, calendarErr }
     profile.StaffType = strings.TrimSpace(profile.StaffType)
     profile.EmployeeCode = strings.TrimSpace(profile.EmployeeCode)
     profile.FullName = strings.TrimSpace(profile.FullName)
@@ -259,10 +257,12 @@ func (s *StaffAccountService) UpdateProfile(ctx context.Context, actorPrincipalI
        !validStaffType(profile.StaffType) || !staffEmployeeCodePattern.MatchString(profile.EmployeeCode) || profile.FullName == "" || len([]rune(profile.FullName)) > 160 ||
        profile.Designation == "" || len([]rune(profile.Designation)) > 100 || !staffMobilePattern.MatchString(profile.MobileNumber) ||
        !validStaffProfileEmail(profile.Email) ||
-       !validStaffJoiningDate(profile.JoiningDate, time.Now(), calendar) ||
        (profile.EmploymentStatus != "active" && profile.EmploymentStatus != "inactive") {
         return nil, ErrInvalidStaffAccount
     }
+    calendar, calendarErr := schooltime.CalendarFromContext(ctx)
+    if calendarErr != nil { return nil, calendarErr }
+    if !validStaffJoiningDate(profile.JoiningDate, time.Now(), calendar) { return nil, ErrInvalidStaffAccount }
     updater, ok := s.repository.(staffProfileUpdater)
     if !ok { return nil, ErrInvalidStaffAccount }
     return updater.UpdateStaffProfile(ctx, actorPrincipalID, schoolID, targetPrincipalID, profile)
