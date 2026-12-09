@@ -158,7 +158,6 @@ export function StudentManagementPage({ permissions }: Props) {
     const fullName = String(form.get("full_name") ?? "").trim();
     const rollNumber = String(form.get("roll_number") ?? "").trim();
     const errors: Record<string, string> = {};
-    if (action === "create" && !configured) errors.admission_date = "School timezone is not configured. Ask a Platform Admin to configure it before admitting students.";
     if (action === "create" && !admissionNumber) errors.admission_number = "Enter the admission number for this academic year.";
     else if (action === "create" && Array.from(admissionNumber).length > 50) errors.admission_number = "Admission number must be 50 characters or fewer.";
     if (action === "create" && Array.from(rollNumber).length > 30) errors.roll_number = "Roll number must be 30 characters or fewer.";
@@ -221,7 +220,6 @@ export function StudentManagementPage({ permissions }: Props) {
     if (yearsQuery.isLoading || yearsQuery.isError || sectionsQuery.isLoading || sectionsQuery.isError || studentOptionsQuery.isLoading || studentOptionsQuery.isError) return;
     const form = new FormData(event.currentTarget);
     const errors: Record<string, string> = {};
-    if (!configured) errors.enrolled_at = "School timezone is not configured. Ask a Platform Admin to configure it before enrolling students.";
     const admissionNumber = String(form.get("admission_number") ?? "").trim();
     const rollNumber = String(form.get("roll_number") ?? "").trim();
     if (!selectedStudentID) errors.student_id = "Search for and select a student.";
