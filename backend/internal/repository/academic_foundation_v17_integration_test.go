@@ -647,8 +647,8 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	}
 	attendanceRepo := NewAcademicRepository(tx)
 	var attendanceDay time.Time
-	if err := tx.QueryRow(ctx, `SELECT CURRENT_DATE`).Scan(&attendanceDay); err != nil {
-		t.Fatalf("load PostgreSQL current date for attendance fixture: %v", err)
+	if err := tx.QueryRow(ctx, `SELECT public.school_local_date($1,statement_timestamp())`, schoolID).Scan(&attendanceDay); err != nil {
+		t.Fatalf("load school-local date for attendance fixture: %v", err)
 	}
 	attendance, err := attendanceRepo.MarkAttendance(
 		ctx, teacherPrincipalID, schoolID, enrollment1, attendanceDay, "present", nil,
