@@ -1655,3 +1655,11 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - See [Consumer Inventory Supplement 11](./SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-11.md).
 - Runtime commits: `c4c7c27`, `c9d5ef9`, `de53424`, `f04a630`, `f8bc65f`, `c41ae42`.
 - The six residual fixed-IST SQL lifecycle trigger functions are still unchanged; the global lock protocol remains under investigation.
+
+
+## Staff credential and manual Leave caller audit — 2026-12-09
+
+- Reviewed Change/Reset Staff Password, Update Staff Account, Enable Staff Account, Disable Staff Account, and Staff Profile Update against the column-scoped V67/V70 triggers. Password and username changes update token-version/credential fields but not status; re-enable transitions disabled to active. Neither path evaluates the active-to-disabled current/future substitution guard, so no unnecessary timezone dependency was added.
+- DisableStaffAccount remains timezone-aware before refresh-principal and account row locks; staff profile inactivation already locks the school timezone before profile lifecycle locks.
+- Manual Staff Attendance Leave creation and correction already resolve the authenticated school Calendar and verify/lock timezone before staff leave timeline advisory locks and attendance/leave row locks. V94's existing principal and deterministic timetable-slot advisory lock sequence is preserved.
+- No trigger migration was introduced. See [Consumer Inventory Supplement 12](./SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-12.md) for the caller matrix and concurrency acceptance list.
