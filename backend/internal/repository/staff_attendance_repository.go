@@ -458,8 +458,6 @@ func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID,
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
         return nil, ErrInvalidStaffAttendance
     }
-    today, err := staffAttendanceToday(ctx, time.Now().UTC())
-    if err != nil { return nil, err }
 
     date := day.Format("2006-01-02")
 
@@ -512,8 +510,6 @@ func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, scho
     if err != nil { return nil, err }
 
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || staffID <= 0 || !validStaffLeaveTypeCode(leaveCode) || (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
-    today, err := staffAttendanceToday(ctx, time.Now().UTC())
-    if err != nil { return nil, err }
 
     if duration == "half_day" { if halfDaySession == nil || (*halfDaySession != "first_half" && *halfDaySession != "second_half") { return nil, ErrInvalidStaffAttendance } } else { halfDaySession = nil }
     date := day.Format("2006-01-02");
@@ -553,8 +549,6 @@ func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, sc
 
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || recordID <= 0 ||
         !validStaffLeaveTypeCode(leaveCode) || (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
-    today, err := staffAttendanceToday(ctx, time.Now().UTC())
-    if err != nil { return nil, err }
 
     if duration == "half_day" { if halfDaySession == nil || (*halfDaySession != "first_half" && *halfDaySession != "second_half") { return nil, ErrInvalidStaffAttendance } } else { halfDaySession = nil }
     if remarks != nil { value:=strings.TrimSpace(*remarks); if len([]rune(value))>500{return nil,ErrStaffAttendanceRemarkTooLong};if value==""{remarks=nil}else{remarks=&value} }
@@ -626,8 +620,6 @@ func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolI
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
         return nil, ErrInvalidStaffAttendance
     }
-    today, err := staffAttendanceToday(ctx, time.Now().UTC())
-    if err != nil { return nil, err }
 
     tx, err := r.db.Begin(ctx)
     if err != nil { return nil, fmt.Errorf("begin staff attendance update: %w", err) }
@@ -744,8 +736,6 @@ func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, 
  if err != nil { return 0, err }
 
  if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || len(entries)==0 || len(entries)>50 || day.Year()<1 { return 0, ErrInvalidStaffAttendance }
-    today, err := staffAttendanceToday(ctx, time.Now().UTC())
-    if err != nil { return 0, err }
 
  date:=day.Format("2006-01-02")
  tx,err:=r.db.Begin(ctx); if err!=nil{return 0,fmt.Errorf("begin mixed bulk staff attendance mark: %w",err)}
@@ -791,8 +781,6 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
         return 0, ErrInvalidStaffAttendance
     }
-    today, err := staffAttendanceToday(ctx, time.Now().UTC())
-    if err != nil { return 0, err }
 
     date := day.Format("2006-01-02")
 
