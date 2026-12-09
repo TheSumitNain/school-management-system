@@ -1185,61 +1185,15 @@ func (r *UserRepository) DisableStaffAccount(ctx context.Context, actorPrincipal
 		return fmt.Errorf("lock target staff principal disable: %w", err)
 	}
 
-	var targetUserID int64
-	err = tx.QueryRow(ctx, `
-		SELECT target.id
-		FROM users target
-		JOIN auth_principals target_principal ON target_principal.id = target.principal_id
-		WHERE target.principal_id = $1
-		  AND target.school_id = $2
-		  AND target.status = 'active'
-		  AND target_principal.principal_type = 'staff'
-		  AND target_principal.status = 'active'
-		  AND NOT EXISTS (
-		      SELECT 1
-		      FROM principal_roles target_roles
-		      JOIN roles target_role ON target_role.id = target_roles.role_id
-		      WHERE target_roles.principal_id = target.principal_id
-		        AND target_roles.revoked_at IS NULL
-		        AND target_role.school_id = $2
-		        AND target_role.scope_type = 'school'
-		        AND target_role.principal_type = 'staff'
-		        AND target_role.role_key = 'school_admin'
-		        AND target_role.is_system = TRUE
-		  )
-		  AND EXISTS (
-		      SELECT 1
-		      FROM users actor
-		      JOIN auth_principals actor_principal ON actor_principal.id = actor.principal_id
-		      JOIN principal_roles pr ON pr.principal_id = actor.principal_id AND pr.revoked_at IS NULL
-		      JOIN roles role ON role.id = pr.role_id
-		      JOIN role_permissions rp ON rp.role_id = role.id
-		      JOIN permissions perm ON perm.id = rp.permission_id
-		      JOIN schools actor_school ON actor_school.id = actor.school_id AND actor_school.status = 'active'
-		      WHERE actor.principal_id = $3 AND actor.school_id = $2
-		        AND actor.status = 'active'
-		        AND actor_principal.principal_type = 'staff' AND actor_principal.status = 'active'
-		        AND role.school_id = $2 AND role.scope_type = 'school'
-		        AND role.principal_type = 'staff' AND role.role_key = 'school_admin' AND role.is_system = TRUE
-		        AND perm.permission_key = 'users.disable'
-		        AND perm.scope_type = 'school' AND perm.is_active = TRUE
-		        AND NOT EXISTS (
-		            SELECT 1 FROM user_permission_overrides denied
-		            WHERE denied.principal_id = actor.principal_id
-		              AND denied.school_id = $2
-		              AND denied.permission_id = perm.id
-		              AND denied.effect = 'deny'
-		        )
-		  )
-		FOR UPDATE OF target, target_principal
-	`, targetPrincipalID, schoolID, actorPrincipalID).Scan(&targetUserID)
+	err = tx.QueryRow(ctx, targetAuthorizationQuery+` FOR UPDATE OF target, target_principal`,
+		targetPrincipalID, schoolID, actorPrincipalID).Scan(&targetUserID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrUserNotFound
 	}
 	if err != nil {
 		return fmt.Errorf("authorize same-school staff account disable: %w", err)
 	}
-	// auth_principals is canonical in V4. Its status trigger synchronizes
+	// auth_principals is canonical in V4.// auth_principals is canonical in V4. Its status trigger synchronizes
 	// users.status in the same transaction; updating both rows independently
 	// would make the second status transition a zero-row update.
 	tag, err := tx.Exec(ctx, `
