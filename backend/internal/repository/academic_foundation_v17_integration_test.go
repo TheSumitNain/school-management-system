@@ -348,8 +348,8 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	yearOneAdmissionNumber := "V17-ENR-" + suffix
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO student_enrollments
-			(school_id, student_id, academic_year_id, class_id, section_id, roll_number, admission_number, admission_date)
-		VALUES ($1, $2, $3, $4, $5, '01', $6, DATE '2026-04-01') RETURNING id
+			(school_id, student_id, academic_year_id, class_id, section_id, roll_number, admission_number, admission_date, enrolled_at)
+		VALUES ($1, $2, $3, $4, $5, '01', $6, DATE '2026-04-01', DATE '2026-04-01') RETURNING id
 	`, schoolID, studentID, year1, classLKG, section1, yearOneAdmissionNumber).Scan(&enrollment1); err != nil {
 		t.Fatalf("enroll student in LKG: %v", err)
 	}
