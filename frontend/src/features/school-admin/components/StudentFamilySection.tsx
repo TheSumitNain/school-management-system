@@ -43,8 +43,8 @@ type Props = {
   onClose: () => void;
 };
 
-export function StudentFamilySection({
-  const { timeZone } = useSchoolTimezone(); student, canManage, canReadRelatedStudents, onClose }: Props) {
+export function StudentFamilySection({ student, canManage, canReadRelatedStudents, onClose }: Props) {
+  const { timeZone } = useSchoolTimezone();
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim());
   const [selectedGuardianID, setSelectedGuardianID] = useState(0);
