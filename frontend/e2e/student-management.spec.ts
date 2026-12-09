@@ -1759,6 +1759,22 @@ test("student admission, profile navigation and parent details render without br
   expect(medicalDetails.version_number).toBe(1);
   await allergiesInput.fill("अ".repeat(2000));
   await expect(medicalSaveButton).toBeDisabled();
+
+  // A second version exposes the previous changed_at timestamp. The browser
+  // runs in Los Angeles, but the school calendar is Asia/Kolkata.
+  await allergiesInput.fill("Updated allergy information");
+  await medicalSaveButton.evaluate(button => {
+    const form = (button as HTMLButtonElement).form;
+    if (!form) throw new Error("Medical save button is not associated with its form.");
+    form.requestSubmit(button as HTMLButtonElement);
+  });
+  await expect.poll(() => medicalDetails.version_number).toBe(2);
+  const medicalHistory = page.locator("details.student-health-history");
+  await expect(medicalHistory.locator("summary")).toContainText("Previous medical versions (1)");
+  await medicalHistory.locator("summary").click();
+  await expect(medicalHistory).toContainText("14 Nov 2026");
+  await expect(medicalHistory).not.toContainText("13 Nov 2026");
+
   await page.getByRole("button", { name: "Physical details" }).click();
   const physicalDraft = "Draft physical note survives background refetch";
   await page.getByPlaceholder("Optional vision-related notes").fill(physicalDraft);
