@@ -43,6 +43,25 @@ type ClassInchargeAssignment struct {
 	EffectiveTo *time.Time `json:"effective_to,omitempty"`
 }
 
+
+func assignmentEffectiveFromForSchoolYear(ctx context.Context, tx pgx.Tx, schoolID, yearID int64, today string) (time.Time, error) {
+	var startsOn, endsOn time.Time
+	if err := tx.QueryRow(ctx, `SELECT starts_on, ends_on FROM academic_years WHERE id=$1 AND school_id=$2`, yearID, schoolID).Scan(&startsOn, &endsOn); err != nil {
+		return time.Time{}, academicWriteError(err)
+	}
+	localToday, err := time.Parse("2006-01-02", today)
+	if err != nil {
+		return time.Time{}, ErrSchoolTimezoneInvalid
+	}
+	if localToday.Before(startsOn) {
+		localToday = startsOn
+	}
+	if localToday.After(endsOn) {
+		localToday = endsOn
+	}
+	return localToday, nil
+}
+
 func (r *AcademicRepository) ListTeacherSubjectAssignments(ctx context.Context, actorID, schoolID, yearID, sectionID int64) ([]TeacherSubjectAssignment,error) {
 	if r==nil||r.db==nil{return nil,ErrAcademicAccessDenied}
 	if err:=authorizeAcademic(ctx,r.db,actorID,schoolID,"teacher_assignments.read");err!=nil{return nil,err}
@@ -64,8 +83,8 @@ func (r *AcademicRepository) ListTeacherSubjectAssignments(ctx context.Context, 
 }
 
 func (r *AcademicRepository) CreateTeacherSubjectAssignment(ctx context.Context,actorID,schoolID,yearID,sectionID,subjectID,teacherID int64) (*TeacherSubjectAssignment,error) {
-	// Legacy internal callers omit dates; let the V87 database trigger choose
-	// today's IST date clamped to the selected Academic Year's boundaries.
+	// Legacy internal callers omit dates; the repository resolves the school's
+	// local date and clamps it to the selected Academic Year's boundaries.
 	return r.CreateTeacherSubjectAssignmentWithDates(ctx, actorID, schoolID, yearID, sectionID, subjectID, teacherID, time.Time{}, nil)
 }
 
@@ -75,6 +94,13 @@ func (r *AcademicRepository) CreateTeacherSubjectAssignmentWithDates(ctx context
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin teacher subject assignment: %w",err)}
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"teacher_assignments.manage");err!=nil{return nil,err}
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if effectiveFrom.IsZero() {
+		effectiveFrom, err = assignmentEffectiveFromForSchoolYear(ctx, tx, schoolID, yearID, today)
+		if err != nil { return nil, err }
+	}
 	var activeSubject bool
 	if err=tx.QueryRow(ctx,`SELECT is_active FROM subjects WHERE id=$1 AND school_id=$2 FOR SHARE`,subjectID,schoolID).Scan(&activeSubject);err!=nil{return nil,academicWriteError(err)}
 	if !activeSubject{return nil,ErrInactiveSubjectAssignment}
@@ -110,11 +136,14 @@ func (r *AcademicRepository) RevokeTeacherSubjectAssignment(ctx context.Context,
 	tx,err:=r.db.Begin(ctx);if err!=nil{return fmt.Errorf("begin teacher subject assignment revocation: %w",err)}
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"teacher_assignments.manage");err!=nil{return err}
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return calendarErr }
+	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
 	var yearID,sectionID,subjectID,teacherID int64
 	err=tx.QueryRow(ctx,`UPDATE teacher_subject_assignments SET revoked_at=NOW()
 		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL
-		  AND (effective_to IS NULL OR effective_to >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date)
-		RETURNING academic_year_id,section_id,subject_id,teacher_principal_id`,assignmentID,schoolID).Scan(&yearID,&sectionID,&subjectID,&teacherID)
+		  AND (effective_to IS NULL OR effective_to >= $3::date)
+		RETURNING academic_year_id,section_id,subject_id,teacher_principal_id`,assignmentID,schoolID,today).Scan(&yearID,&sectionID,&subjectID,&teacherID)
 	if err!=nil{return academicWriteError(err)}
 	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
 		VALUES($1,$2,'school.teacher_subject_assignment.revoked','teacher_subject_assignment',$3,'success',
@@ -174,6 +203,9 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 	if err != nil { return nil, fmt.Errorf("begin teacher assignment resolution: %w", err) }
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err = authorizeAcademic(ctx, tx, actorID, schoolID, "teacher_assignments.manage"); err != nil { return nil, err }
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 
 	var yearID, sectionID, subjectID, teacherID int64
 	err = tx.QueryRow(ctx, `SELECT academic_year_id,section_id,subject_id,teacher_principal_id
@@ -190,9 +222,7 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 	for rows.Next() { var id int64; if scanErr:=rows.Scan(&id); scanErr!=nil { rows.Close(); return nil,scanErr }; liveIDs=append(liveIDs,id) }
 	if err=rows.Err(); err!=nil { rows.Close(); return nil,err }; rows.Close()
 	if len(liveIDs)>0 {
-		var todayIST time.Time
-		if err=tx.QueryRow(ctx,`SELECT (NOW() AT TIME ZONE 'Asia/Kolkata')::date`).Scan(&todayIST);err!=nil{return nil,fmt.Errorf("load current IST date for timetable resolution: %w",err)}
-		if effectiveTo.Format("2006-01-02")!=todayIST.Format("2006-01-02"){return nil,ErrTimetableAssignmentEndDateMustBeToday}
+		if effectiveTo.Format("2006-01-02")!=today{return nil,ErrTimetableAssignmentEndDateMustBeToday}
 		if err = authorizeAcademic(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
 	}
 
@@ -236,13 +266,13 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 			JOIN staff_profiles sp ON sp.principal_id=a.teacher_principal_id AND sp.school_id=a.school_id
 			WHERE a.id=$1 AND a.school_id=$2 AND a.academic_year_id=$3 AND a.section_id=$4 AND a.subject_id=$5
 			  AND a.revoked_at IS NULL AND a.effective_to IS NULL
-              AND a.effective_from<=(NOW() AT TIME ZONE 'Asia/Kolkata')::date
+              AND a.effective_from<=$6::date
 			  AND sp.staff_type='teaching' AND sp.employment_status='active'
 			  AND EXISTS (SELECT 1 FROM principal_roles pr JOIN roles ro ON ro.id=pr.role_id
 				WHERE pr.principal_id=a.teacher_principal_id AND pr.revoked_at IS NULL
 				AND ro.school_id=a.school_id AND ro.scope_type='school' AND ro.principal_type='staff'
 				AND ro.role_key='teacher' AND ro.is_system=TRUE)
-			FOR UPDATE OF a`,replacementID,schoolID,yearID,sectionID,subjectID).Scan(&replacementTeacherID)
+			FOR UPDATE OF a`,replacementID,schoolID,yearID,sectionID,subjectID,today).Scan(&replacementTeacherID)
 		if err!=nil { return nil,academicReplacementAssignmentError(err) }
 		if replacementTeacherID==teacherID { return nil,ErrInvalidAcademicInput }
 		_,err=tx.Exec(ctx,`UPDATE timetable_entries
@@ -292,43 +322,22 @@ func (r *AcademicRepository) ListClassInchargeAssignments(ctx context.Context,ac
 }
 
 func (r *AcademicRepository) CreateClassInchargeAssignment(ctx context.Context,actorID,schoolID,yearID,sectionID,teacherID int64)(*ClassInchargeAssignment,error){
-	if r==nil||r.db==nil{return nil,ErrAcademicAccessDenied}
-	if yearID<=0||sectionID<=0||teacherID<=0{return nil,ErrInvalidAcademicInput}
-	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin class in-charge assignment: %w",err)}
-	defer func(){_ = tx.Rollback(ctx)}()
-	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"class_incharge_assignments.manage");err!=nil{return nil,err}
-	var id int64
-	err=tx.QueryRow(ctx,`INSERT INTO class_incharge_assignments(school_id,academic_year_id,section_id,teacher_principal_id,assigned_by_principal_id)
-		VALUES($1,$2,$3,$4,$5) RETURNING id`,schoolID,yearID,sectionID,teacherID,actorID).Scan(&id)
-	if err!=nil{return nil,academicWriteError(err)}
-	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
-		VALUES($1,$2,'school.class_incharge_assignment.created','class_incharge_assignment',$3,'success',
-		jsonb_build_object('academic_year_id',$4::bigint,'section_id',$5::bigint,'teacher_principal_id',$6::bigint))`,
-		actorID,schoolID,fmt.Sprint(id),yearID,sectionID,teacherID);err!=nil{return nil,fmt.Errorf("audit class in-charge assignment: %w",err)}
-	var item ClassInchargeAssignment
-	err=tx.QueryRow(ctx,`SELECT a.id,a.school_id,a.academic_year_id,a.section_id,s.name,c.name,
-		a.teacher_principal_id,u.username,a.assigned_by_principal_id,a.assigned_at,a.revoked_at,a.effective_from,a.effective_to
-		FROM class_incharge_assignments a
-		JOIN sections s ON s.id=a.section_id AND s.school_id=a.school_id
-		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
-		JOIN users u ON u.principal_id=a.teacher_principal_id AND u.school_id=a.school_id
-		WHERE a.id=$1 AND a.school_id=$2`,id,schoolID).Scan(
-		&item.ID,&item.SchoolID,&item.AcademicYearID,&item.SectionID,&item.SectionName,&item.ClassName,
-		&item.TeacherPrincipalID,&item.TeacherUsername,&item.AssignedByPrincipalID,&item.AssignedAt,&item.RevokedAt,&item.EffectiveFrom,&item.EffectiveTo)
-	if err!=nil{return nil,fmt.Errorf("load created class in-charge assignment: %w",err)}
-	if err=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit class in-charge assignment: %w",err)}
-	return &item,nil
+	return r.CreateClassInchargeAssignmentWithDates(ctx, actorID, schoolID, yearID, sectionID, teacherID, time.Time{}, nil)
 }
 
-// CreateClassInchargeAssignmentWithDates creates a permanent in-charge assignment
-// with an inclusive effective date range. The database trigger is authoritative
-// for academic-year boundaries and overlapping section responsibility.
 func (r *AcademicRepository) CreateClassInchargeAssignmentWithDates(ctx context.Context,actorID,schoolID,yearID,sectionID,teacherID int64,effectiveFrom time.Time,effectiveTo *time.Time)(*ClassInchargeAssignment,error){
 	if r==nil||r.db==nil{return nil,ErrAcademicAccessDenied}
-	if yearID<=0||sectionID<=0||teacherID<=0||effectiveFrom.IsZero()||(effectiveTo!=nil&&effectiveTo.Before(effectiveFrom)){return nil,ErrInvalidAcademicInput}
+	if yearID<=0||sectionID<=0||teacherID<=0||(effectiveTo!=nil&&effectiveFrom.IsZero())||(effectiveTo!=nil&&effectiveTo.Before(effectiveFrom)){return nil,ErrInvalidAcademicInput}
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin class in-charge assignment: %w",err)}
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"class_incharge_assignments.manage");err!=nil{return nil,err}
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if effectiveFrom.IsZero() {
+		effectiveFrom, err = assignmentEffectiveFromForSchoolYear(ctx, tx, schoolID, yearID, today)
+		if err != nil { return nil, err }
+	}
 	var id int64
 	err=tx.QueryRow(ctx,`INSERT INTO class_incharge_assignments(school_id,academic_year_id,section_id,teacher_principal_id,assigned_by_principal_id,effective_from,effective_to)
 		VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,schoolID,yearID,sectionID,teacherID,actorID,effectiveFrom,effectiveTo).Scan(&id)
@@ -357,11 +366,14 @@ func (r *AcademicRepository) RevokeClassInchargeAssignment(ctx context.Context,a
 	tx,err:=r.db.Begin(ctx);if err!=nil{return fmt.Errorf("begin class in-charge assignment revocation: %w",err)}
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"class_incharge_assignments.manage");err!=nil{return err}
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return calendarErr }
+	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
 	var yearID,sectionID,teacherID int64
 	err=tx.QueryRow(ctx,`UPDATE class_incharge_assignments SET revoked_at=NOW()
 		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL
-		  AND (effective_to IS NULL OR effective_to >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date)
-		RETURNING academic_year_id,section_id,teacher_principal_id`,assignmentID,schoolID).Scan(&yearID,&sectionID,&teacherID)
+		  AND (effective_to IS NULL OR effective_to >= $3::date)
+		RETURNING academic_year_id,section_id,teacher_principal_id`,assignmentID,schoolID,today).Scan(&yearID,&sectionID,&teacherID)
 	if err!=nil{return academicWriteError(err)}
 	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
 		VALUES($1,$2,'school.class_incharge_assignment.revoked','class_incharge_assignment',$3,'success',
@@ -382,6 +394,9 @@ func (r *AcademicRepository) ReplaceClassInchargeAssignment(ctx context.Context,
 	if err != nil { return nil, fmt.Errorf("begin class in-charge replacement: %w", err) }
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err = authorizeAcademic(ctx, tx, actorID, schoolID, "class_incharge_assignments.manage"); err != nil { return nil, err }
+	timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 
 	var yearID, sectionID, previousTeacherID int64
 	var previousFrom, yearEnd time.Time
@@ -633,6 +648,8 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(ctx con
 	if err := authorizeAcademic(ctx, r.db, actorID, schoolID, "teacher_assignments.manage"); err != nil {
 		return nil, err
 	}
+	_, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
 	var preview TeacherSubjectAssignmentDependencyPreview
 	preview.Dependencies = make([]TeacherAssignmentTimetableDependency, 0)
 	err := r.db.QueryRow(ctx, `SELECT id, academic_year_id, section_id, subject_id, teacher_principal_id
@@ -649,14 +666,14 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(ctx con
 			WHERE ss.school_id=te.school_id AND ss.timetable_entry_id=te.id),
 		(SELECT COUNT(*)::int FROM staff_substitutions ss
 			WHERE ss.school_id=te.school_id AND ss.timetable_entry_id=te.id
-			  AND ss.status='active' AND ss.cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)
+			  AND ss.status='active' AND ss.cover_date >= $3::date)
 		FROM timetable_entries te
 		JOIN sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
 		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
 		JOIN subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
 		JOIN timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
 		WHERE te.school_id=$1 AND te.teacher_subject_assignment_id=$2
-		ORDER BY te.section_id, te.day_of_week, p.period_number, te.id`, schoolID, assignmentID)
+		ORDER BY te.section_id, te.day_of_week, p.period_number, te.id`, schoolID, assignmentID, today)
 	if err != nil {
 		return nil, fmt.Errorf("preview teacher assignment timetable dependencies: %w", err)
 	}
