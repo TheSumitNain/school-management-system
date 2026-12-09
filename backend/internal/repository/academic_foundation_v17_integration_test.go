@@ -1874,7 +1874,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		t.Fatalf("archive enrollment lifecycle: active=%d withdrawn=%d retained=%d; want 0,1,2",
 			activeEnrollmentCount, withdrawnEnrollmentCount, retainedHistoryCount)
 	}
-	if _, err := attendanceRepo.MarkAttendance(ctx, teacherPrincipalID, schoolID, currentEnrollmentID,
+	if _, err := attendanceRepo.MarkAttendance(ctx, actorPrincipalID, schoolID, currentEnrollmentID,
 		attendanceDay, "present", nil); !errors.Is(err, ErrAttendanceNotFound) {
 		t.Fatalf("mark attendance for archived student error = %v, want ErrAttendanceNotFound", err)
 	}
