@@ -10,6 +10,7 @@ import (
 
 	"school-management-system/internal/middleware"
 	"school-management-system/internal/repository"
+	"school-management-system/internal/schooltime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -34,7 +35,7 @@ func (h *AttendanceHandler) List(c *gin.Context) {
 		day, err = time.Parse("2006-01-02", raw)
 		if err != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"date must use YYYY-MM-DD"}); return }
 	}
-	items, err := h.service.List(c.Request.Context(), attendanceActor(c), attendanceSchool(c), yearID, sectionID, day)
+	items, err := h.service.List(attendanceOperationContext(c), attendanceActor(c), attendanceSchool(c), yearID, sectionID, day)
 	if err != nil { writeAttendanceError(c, err); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","data":items})
 }
@@ -51,7 +52,7 @@ func (h *AttendanceHandler) Mark(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid attendance payload"}); return }
 	day, err := time.Parse("2006-01-02", req.AttendanceDate)
 	if err != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"attendance_date must use YYYY-MM-DD"}); return }
-	v, err := h.service.Mark(c.Request.Context(), attendanceActor(c), attendanceSchool(c), req.EnrollmentID, day, req.Status, req.Remarks)
+	v, err := h.service.Mark(attendanceOperationContext(c), attendanceActor(c), attendanceSchool(c), req.EnrollmentID, day, req.Status, req.Remarks)
 	if err != nil { writeAttendanceError(c, err); return }
 	c.JSON(http.StatusCreated, gin.H{"status":"success","data":v})
 }
@@ -63,9 +64,17 @@ func (h *AttendanceHandler) Update(c *gin.Context) {
 	if err != nil || id <= 0 { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid attendance ID"}); return }
 	var req attendanceUpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid attendance payload"}); return }
-	v, err := h.service.Update(c.Request.Context(), attendanceActor(c), attendanceSchool(c), id, req.Status, req.Remarks)
+	v, err := h.service.Update(attendanceOperationContext(c), attendanceActor(c), attendanceSchool(c), id, req.Status, req.Remarks)
 	if err != nil { writeAttendanceError(c, err); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","data":v})
+}
+
+func attendanceOperationContext(c *gin.Context) context.Context {
+	ctx := c.Request.Context()
+	if calendar, err := middleware.SchoolCalendarFromContext(c); err == nil {
+		if operationCtx, contextErr := schooltime.WithCalendar(ctx, calendar); contextErr == nil { return operationCtx }
+	}
+	return ctx
 }
 
 func attendanceActor(c *gin.Context) int64 { v,_:=c.Get(middleware.ContextPrincipalIDKey); id,_:=v.(int64); return id }
@@ -83,6 +92,8 @@ func writeAttendanceError(c *gin.Context, err error) {
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"The selected date is outside this academic year's attendance period"})
 	case errors.Is(err, repository.ErrAttendanceFutureDate):
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Future attendance dates cannot be marked"})
+	case errors.Is(err, repository.ErrSchoolTimezoneNotConfigured), errors.Is(err, repository.ErrSchoolTimezoneChanged), errors.Is(err, repository.ErrSchoolTimezoneInvalid):
+		c.JSON(http.StatusConflict, gin.H{"status":"error","message":"School timezone is not configured or has changed. Resolve the school's timezone before retrying"})
 	case errors.Is(err, repository.ErrInvalidAttendanceInput):
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid attendance data"})
 	default:
