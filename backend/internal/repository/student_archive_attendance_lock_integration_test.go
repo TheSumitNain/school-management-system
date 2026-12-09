@@ -19,6 +19,8 @@ func TestStudentArchiveWinsQueuedAttendanceMarkPostgresIntegration(t *testing.T)
 	_, pool, userID := newPostgresIntegrationRepository(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
+	ctx, err := integrationSchoolCalendarContext(ctx, pool, userID)
+	if err != nil { t.Fatalf("attach school calendar: %v", err) }
 
 	var schoolID, actorID int64
 	if err := pool.QueryRow(ctx, `
@@ -177,6 +179,8 @@ func TestStudentAttendanceAllowsDatesBeforeAdmissionWithinAcademicYearPostgresIn
 	_, pool, userID := newPostgresIntegrationRepository(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
+	ctx, err := integrationSchoolCalendarContext(ctx, pool, userID)
+	if err != nil { t.Fatalf("attach school calendar: %v", err) }
 
 	var schoolID, actorID int64
 	if err := pool.QueryRow(ctx, `SELECT u.school_id,u.principal_id FROM users u WHERE u.id=$1`, userID).Scan(&schoolID,&actorID); err != nil {
