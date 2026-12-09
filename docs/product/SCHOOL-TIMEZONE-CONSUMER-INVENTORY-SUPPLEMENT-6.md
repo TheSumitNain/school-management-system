@@ -297,3 +297,44 @@ Source inspection of the current Student Attendance workflow found the following
 7. Do not enable the trigger or switch the application to tenant-local eligibility until every school—including inactive/suspended schools that may retain historical attendance—has been explicitly reconciled and validated in both Go and PostgreSQL timezone databases. Existing DATE records remain untouched.
 
 Until that coordinated migration and reconciliation gate is complete, Student Attendance remains on legacy IST date eligibility. The authenticated timezone foundation and V96 SQL resolver do not by themselves make Student Attendance tenant-timezone complete.
+
+
+
+## Student identity, admission, enrollment and lifecycle timezone audit — migration pending
+
+This audit covers the student profile, first admission, later enrollment, promotion, archive, DOB and physical-measurement date consumers. It is intentionally documentation-only; no runtime behavior or existing DATE data is changed.
+
+### Frontend consumers
+
+- `frontend/src/features/school-admin/pages/StudentManagementPage.tsx` initializes the admission/enrollment date through the deprecated `schoolDateValue()` compatibility wrapper, fixed to `Asia/Kolkata`.
+- The selected admission date is validated against the selected academic year's `starts_on` and `ends_on`. These are school-local DATE values and must remain literal `YYYY-MM-DD` strings; do not convert them through UTC.
+- The shared DatePicker already reads the authenticated school timezone for its Today shortcut/current-day marker. However, this page's own default date and any date eligibility derived from it still use the legacy IST wrapper. A future migration must use one captured tenant-local date consistently and provide an explicit unresolved-timezone state rather than browser/IST fallback.
+- Enrollment and admission history display must continue formatting DATE fields as calendar dates. Do not use browser timezone formatting for a database DATE serialized as midnight UTC.
+
+### Backend consumers
+
+- `student_basic_details_repository.go`: DOB validation compares the supplied calendar date against `schooltime.Today()` and a 130-year lower bound. This is school-local calendar eligibility, not an instant comparison. The same authenticated tenant calendar must be supplied explicitly after the coordinated migration.
+- `student_health_repository.go`: physical measurement date validation compares `measured_on` against `schooltime.TodayDate()`. This is also a date-only rule and must use the same school-local date policy.
+- `academic_enrollment_repository.go`: first admission, later enrollment and promotion validate admission/enrollment DATE values against academic-year boundaries and against each other. These are already date-only comparisons; preserve their semantics. The enrollment queries also determine teacher class-in-charge visibility with fixed `Asia/Kolkata` effective-date predicates in more than one query. Those authorization predicates must migrate together with the Student Attendance assignment checks.
+- `student_profile_repository.go`: archiving a student closes active enrollments with `GREATEST(CURRENT_DATE, enrolled_at)`. This writes a date-only lifecycle boundary and must use the tenant-local date, while retaining the guarantee that a future-dated enrollment is never ended before it starts.
+- `backend/migrations/000017_add_academic_foundation.up.sql`: `student_enrollments.enrolled_at` has a `DEFAULT CURRENT_DATE`. Current application admission/enrollment paths pass explicit dates, but any direct SQL writer or future insert omitting this column would inherit the database session date. A migration should remove the session-dependent default or replace the write contract so application paths always provide an explicit validated school-local DATE. Do not change existing enrollment dates.
+- `backend/migrations/000020_create_attendance_records.up.sql`: the V20 trigger independently enforces the attendance date against `CURRENT_DATE`; this remains part of the coordinated Student Attendance migration documented above.
+
+### DATE versus timestamp contract
+
+- Student DOB, admission date, enrolled-at, ended-at, academic-year boundaries, attendance date and physical measurement date are calendar DATE values. Their stored values must not be timezone-shifted or rewritten.
+- Audit `created_at`, `updated_at`, health-history `changed_at`, and other event timestamps remain UTC instants (`TIMESTAMPTZ`) and are formatted only for the relevant tenant or explicitly defined platform timezone.
+- A date-only rule must derive its reference day from one captured UTC instant and the authenticated school's IANA timezone. Do not use PostgreSQL session `CURRENT_DATE`, browser local date, process-local timezone, or an implicit IST helper once that consumer is migrated.
+
+### Coordinated migration requirements
+
+1. Add the authenticated calendar to academic handlers and pass it explicitly through service/repository contexts for DOB, measurement-date, admission, enrollment, promotion and archive operations. Never accept timezone identifiers from request bodies or query parameters.
+2. Capture one UTC instant per operation; derive the tenant-local DATE once and reuse it for DOB future/130-year validation, measurement future validation, and archive end-date assignment.
+3. For write transactions that depend on tenant-local date semantics, acquire and verify the school timezone `FOR SHARE` lock before existing student, enrollment, section, academic-year or attendance business locks. Preserve current lock ordering after the school row lock.
+4. Keep admission/enrollment academic-year range checks and admission-before-enrollment ordering unchanged. These compare stored DATE values, not instants.
+5. Replace the enrollment `CURRENT_DATE` default and archive `CURRENT_DATE` usage in a coordinated migration. Any SQL trigger or constraint added for these rules must resolve timezone from the affected row's `school_id`, never session `TimeZone`.
+6. Migrate all teacher class-in-charge effective-date predicates in enrollment and attendance access paths together; otherwise assignment visibility may differ across modules for the same tenant.
+7. Add PostgreSQL integration tests at UTC boundary instants for Kolkata, Dubai, London and Los Angeles; include DOB future/130-year boundaries, physical measurement future dates, admission/enrollment DATE preservation, archive of future-dated enrollment, unresolved/invalid timezone, stale snapshots, concurrent timezone update and rollback.
+8. Keep all existing DATE records unchanged. Do not activate tenant-local validation until every school—including suspended/non-active schools—is explicitly reconciled and both Go and PostgreSQL timezone databases validate the selected IANA identifier.
+
+Until that coordinated migration and the school-reconciliation rollout gate are complete, these student lifecycle consumers remain on legacy IST/session-date behavior. The tenant calendar foundation alone does not make Student Admission, DOB, enrollment, promotion or archive tenant-timezone complete.
