@@ -457,3 +457,17 @@ The staff-account service helper `validStaffJoiningDate` still derives its "toda
 ### Rollout gate
 
 No scheduled notification/worker capability is currently present to migrate. Before adding one, design tenant timezone resolution, per-school scheduling, UTC event persistence, DST behavior, retries/idempotency, delivery audit events and unresolved-timezone handling together. Preserve absolute security clocks. Audit timestamp display must be explicitly classified as tenant-local (school-scoped) or platform UTC (global), never left to the browser's implicit timezone.
+
+
+## Staff joining-date validation — tenant calendar migration implemented
+
+The previously identified `validStaffJoiningDate` fixed-IST dependency has now been migrated:
+
+- `StaffAccountService.CreateWithProfile` and `UpdateProfile` require a validated `schooltime.Calendar` attached to the operation context. Missing context fails closed.
+- The service derives the current school-local date from one explicit UTC instant and validates the date-only joining value against the one-year boundary. Leap-day clamping is preserved.
+- The authenticated Staff handler obtains the calendar only through `middleware.SchoolCalendarFromContext`, attaches it to the operation context, and returns HTTP 409 when timezone context is missing or invalid. Request-supplied timezone values are never read.
+- Both profile create and update transactions acquire the school row `FOR SHARE` timezone lock before existing authorization/profile/advisory locks and verify the database timezone matches the authenticated snapshot. Stale or unresolved timezone state is rejected without writing the profile.
+- Timezone lock errors are mapped to explicit conflict/not-found API responses.
+- Service tests cover Kolkata, Dubai, London and Los Angeles at a UTC-midnight boundary, leap-day clamping, and missing calendar context. Handler tests now supply an authenticated timezone fixture. The existing PostgreSQL staff-profile integration fixture already configures the school timezone and attaches its calendar, so it exercises the transaction guard.
+
+This removes the service's hardcoded `Asia/Kolkata` / fixed-offset fallback for staff joining-date validation. It does not complete all staff lifecycle date consumers: employment end-date, staff attendance, leave eligibility, SQL trigger validation and other staff date rules remain governed by their separately documented coordinated migration gates.
