@@ -146,6 +146,9 @@ func TestRBACHTTPAuthorizationUsesPostgresState(t *testing.T) {
 	`, "RBAC HTTP Integration School "+suffix, "RBAC-HTTP-"+suffix).Scan(&schoolID); err != nil {
 		t.Fatalf("create integration school: %v", err)
 	}
+	if _, err := tx.Exec(ctx, `UPDATE schools SET timezone='Asia/Kolkata' WHERE id=$1`, schoolID); err != nil {
+		t.Fatalf("configure integration school timezone: %v", err)
+	}
 
 	var principalID int64
 	if err := tx.QueryRow(ctx, `
