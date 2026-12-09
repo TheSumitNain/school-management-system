@@ -590,7 +590,7 @@ Daily register is primary; avoid an individual modal for every employee.
 
 | Field | Required? | Rules |
 |---|---|---|
-| Attendance Date | Required | Shared IST-aware date-only picker |
+| Attendance Date | Required | Shared school-timezone-aware date-only picker |
 | Department | Optional | Filter |
 | Staff Type | Optional | Filter |
 | Staff Search | Optional | Filter |
