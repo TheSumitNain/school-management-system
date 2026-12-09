@@ -160,6 +160,9 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 	if err != nil { return nil, fmt.Errorf("begin timetable period save: %w", err) }
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return nil, err }
 	name = strings.TrimSpace(name)
 	if yearID <= 0 || number <= 0 || name == "" || len([]rune(name)) > 80 { return nil, ErrInvalidTimetableInput }
@@ -209,8 +212,8 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 				JOIN timetable_entries te ON te.id=ss.timetable_entry_id AND te.school_id=ss.school_id
 				WHERE ss.school_id=$1 AND te.academic_year_id=$2 AND te.period_id=$3
 				  AND ss.status='active'
-				  AND ss.cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-			)`, schoolID, yearID, id).Scan(&hasActiveSubstitution)
+				  AND ss.cover_date >= $4::date
+			)`, schoolID, yearID, id, today).Scan(&hasActiveSubstitution)
 			if err != nil {
 				return nil, fmt.Errorf("check active substitutions before period timing change: %w", err)
 			}
@@ -251,6 +254,9 @@ func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID
 	if err != nil { return nil, fmt.Errorf("begin timetable period reorder: %w", err) }
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return nil, err }
 
 	// Lock recurring entries first, in the same order as period edits and
@@ -298,8 +304,8 @@ func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID
 		JOIN timetable_entries te ON te.id=ss.timetable_entry_id AND te.school_id=ss.school_id
 		WHERE ss.school_id=$1 AND te.academic_year_id=$2 AND te.period_id=ANY($3::bigint[])
 		  AND ss.status='active'
-		  AND ss.cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-	)`, schoolID, yearID, []int64{periodID,neighbourID}).Scan(&hasActiveSubstitution); err != nil {
+		  AND ss.cover_date >= $4::date
+	)`, schoolID, yearID, []int64{periodID,neighbourID}, today).Scan(&hasActiveSubstitution); err != nil {
 		return nil, fmt.Errorf("check active substitutions before period reorder: %w", err)
 	}
 	if hasActiveSubstitution { return nil, ErrTimetableSubstitutionConflict }
