@@ -70,3 +70,8 @@ The repository flow is corrected to:
 This preserves the security response for unauthorized/cross-school targets and ensures the timezone lock still precedes every domain/advisory lock. The two race integration tests now attach the fixture school's Calendar. The original failing run identified four test failures in these areas; a new run is required to verify the correction.
 
 Commits: `03feb12`, `54ceae7`, `8f074b6`, `c02e0a5`, `a9be585`.
+
+
+## Follow-up CI compile correction
+
+The backend CI run for `a1d752f` caught an unintended edit-side effect: while moving the `targetUserID` declaration into the staff-disable function, the declaration in `ResetStaffPassword` had also been removed. The declaration has been restored in `ResetStaffPassword` without changing its credential/refresh lock behavior. The corrected code is in `1fa3e9a`; a new backend/frontend CI run was created for that head and is pending/in progress.
