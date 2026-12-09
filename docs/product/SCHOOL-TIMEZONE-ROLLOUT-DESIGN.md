@@ -1762,3 +1762,11 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - CI should provision with setup-only credentials, migrate as migrator, then run integration tests as a runtime-equivalent non-superuser; assert both positive application privileges and negative DDL/ownership privileges.
 - Do not implement grants or split config until deployment owner confirms hosting, proxy, backup/restore, operational access and migration execution model. Exact trigger/table/sequence/function grants must be derived from the repository SQL call graph.
 - See [Supplement 22](SCHOOL-TIMEZONE-DATABASE-ROLE-SEPARATION-SUPPLEMENT-22.md). No runtime, migration or CI behavior changed.
+
+
+### Trigger execution identity audit — Supplement 23
+
+- V96 `school_local_date`, V99 student date guards, V101 assignment guards, and inspected V97/V98/V102 timezone trigger functions execute as invoker (not SECURITY DEFINER); runtime grants must cover their SQL reads/row locks and helper execution.
+- V60 `grant_staff_substitution_permissions()` is a SECURITY DEFINER exception with fixed `search_path=pg_catalog,public` and explicit PUBLIC EXECUTE revocation. Preserve and test its owner/ACL/trigger relationship.
+- V4 already documents audit_events INSERT/SELECT-only application access and separate table ownership.
+- See [Supplement 23](SCHOOL-TIMEZONE-TRIGGER-PRIVILEGE-INVENTORY-SUPPLEMENT-23.md). This is a scoped inventory, not a complete grant matrix; no privileges or runtime behavior changed.
