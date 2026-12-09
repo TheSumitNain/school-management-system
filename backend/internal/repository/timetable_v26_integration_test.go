@@ -84,6 +84,9 @@ func TestTeacherWorkloadReportPostgresIntegration(t *testing.T) {
 	_,pool,userID:=newPostgresIntegrationRepository(t)
 	ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second)
 	defer cancel()
+	calendarCtx,calendarErr:=integrationSchoolCalendarContext(ctx,pool,userID)
+	if calendarErr!=nil{t.Fatalf("attach school calendar: %v",calendarErr)}
+	ctx=calendarCtx
 	tx,err:=pool.Begin(ctx);if err!=nil{t.Fatalf("begin workload report test: %v",err)}
 	defer func(){_=tx.Rollback(ctx)}()
 
