@@ -672,3 +672,9 @@ The Staff Leave request mutation paths now use the authenticated school Calendar
 - Unit tests cover tenant-local date boundaries for Kolkata, Dubai, London and Los Angeles and reject a missing authenticated Calendar. Handler tests now supply authenticated timezone context. Existing leave workflow integration fixture already sets the school timezone and attaches its Calendar.
 
 **Not yet complete:** This slice covers Staff Leave request create/decide/cancel. Holiday mutation/read date policies, attendance-to-leave correction paths, frontend current-day/backdating decisions, and all other project domains remain separate rollout work. Keep date-only columns as DATE and do not infer instants from them.
+
+### Staff Leave frontend local-date cutover
+
+The Staff Leave workspace now derives its current date from the authenticated school timezone via `schoolDateValueForTimezone`, not the deprecated fixed-IST wrapper. Request date-picker minimums and client-side backdating checks use that same tenant-local date. Approved-leave cancellation visibility, cancellation eligibility and confirmation preview also use it.
+
+When timezone is unresolved, the workspace shows an explicit status message, does not infer IST/browser-local today, blocks new leave requests and date-sensitive approved-leave cancellation, but continues to permit pending-request cancellation because that path does not depend on calendar date. The backend remains authoritative and fail-closed. The holiday calendar's academic-year date policy is not changed by this slice.
