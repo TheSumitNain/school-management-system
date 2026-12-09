@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"school-management-system/internal/schooltime"
 )
 
 var (
@@ -73,6 +74,23 @@ func staffSubstitutionAuthorize(ctx context.Context,db repositoryDB,actorID,scho
 	return err
 }
 
+
+func staffSubstitutionCalendarSnapshot(ctx context.Context, instant time.Time) (string, string, error) {
+	calendar, err := schooltime.CalendarFromContext(ctx)
+	if err != nil {
+		return "", "", ErrSchoolTimezoneNotConfigured
+	}
+	timezone, err := calendar.Timezone()
+	if err != nil {
+		return "", "", ErrSchoolTimezoneNotConfigured
+	}
+	today, err := calendar.TodayDateAt(instant.UTC())
+	if err != nil {
+		return "", "", ErrSchoolTimezoneInvalid
+	}
+	return timezone, today, nil
+}
+
 func validateStaffSubstitutionDateRange(fromDate, toDate string) error {
 	if fromDate == "" || toDate == "" {
 		return ErrInvalidStaffSubstitution
@@ -118,6 +136,9 @@ func (r *AcademicRepository) CreateStaffSubstitution(ctx context.Context,actorID
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin staff substitution: %w",err)}
 	defer func(){_=tx.Rollback(ctx)}()
 	if err:=staffSubstitutionAuthorize(ctx,tx,actorID,schoolID,"staff.substitutions.manage");err!=nil{return nil,err}
+	timezone, _, calendarErr := staffSubstitutionCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	if timetableEntryID<=0||originalTeacherID<=0||substituteTeacherID<=0||originalTeacherID==substituteTeacherID{return nil,ErrInvalidStaffSubstitution}
 	reason=strings.TrimSpace(reason)
 	if len([]rune(reason))==0||len([]rune(reason))>1000{return nil,ErrInvalidStaffSubstitution}
@@ -158,17 +179,20 @@ func (r *AcademicRepository) CancelStaffSubstitution(ctx context.Context,actorID
 	defer func(){_=tx.Rollback(ctx)}()
 	if err:=staffSubstitutionAuthorize(ctx,tx,actorID,schoolID,"staff.substitutions.manage");err!=nil{return err}
 	if id<=0{return ErrInvalidStaffSubstitution}
+	timezone, today, calendarErr := staffSubstitutionCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return calendarErr }
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
 	var status string
 	var isCancellableDate bool
-	err=tx.QueryRow(ctx,`SELECT status,cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-		FROM staff_substitutions WHERE id=$1 AND school_id=$2 FOR UPDATE`,id,schoolID).Scan(&status,&isCancellableDate)
+	err=tx.QueryRow(ctx,`SELECT status,cover_date >= $3::date
+		FROM staff_substitutions WHERE id=$1 AND school_id=$2 FOR UPDATE`,id,schoolID,today).Scan(&status,&isCancellableDate)
 	if errors.Is(err,pgx.ErrNoRows){return ErrStaffSubstitutionNotFound}
 	if err!=nil{return fmt.Errorf("load substitution before cancellation: %w",err)}
 	if status!="active"{return ErrStaffSubstitutionNotFound}
 	if !isCancellableDate{return ErrStaffSubstitutionNotCancellable}
 	tag,err:=tx.Exec(ctx,`UPDATE staff_substitutions SET status='cancelled',cancelled_by_principal_id=$3,cancelled_at=NOW(),updated_at=NOW()
 		WHERE id=$1 AND school_id=$2 AND status='active'
-		  AND cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date`,id,schoolID,actorID)
+		  AND cover_date >= $4::date`,id,schoolID,actorID,today)
 	if err!=nil{return substitutionWriteError(err)}
 	if tag.RowsAffected()!=1{return ErrStaffSubstitutionNotFound}
 	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome)
