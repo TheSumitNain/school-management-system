@@ -7,7 +7,7 @@ import { notifyToast } from "../../../shared/notifications";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { DatePicker } from "../../../shared/components/DatePicker";
-import { formatSchoolDateOnly, formatSchoolTimestamp, schoolDateValue } from "../../../shared/date/schoolDate";
+import { formatSchoolDateOnly, formatSchoolTimestamp, schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
 import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
@@ -208,9 +208,9 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const holidayRows=[...(holidays.data?.data??[])].sort((a,b)=>a.start_date.localeCompare(b.start_date)||a.end_date.localeCompare(b.end_date)||a.name.localeCompare(b.name));
  const activeStaff=staff.filter(item=>item.employment_status==="active"&&item.profile_complete===true);
  const selectedRequestStaff=activeStaff.find(item=>String(item.principal_id)===requestStaffID)??null;
- const { timeZone } = useSchoolTimezone();
- const todayDate=schoolDateValue();
- const requestMinDate=selectedRequestStaff?.joining_date&&selectedRequestStaff.joining_date.slice(0,10)>todayDate?selectedRequestStaff.joining_date.slice(0,10):todayDate;
+ const { timeZone, configured } = useSchoolTimezone();
+ const todayDate=configured&&timeZone?schoolDateValueForTimezone(timeZone):"";
+ const requestMinDate=todayDate?(selectedRequestStaff?.joining_date&&selectedRequestStaff.joining_date.slice(0,10)>todayDate?selectedRequestStaff.joining_date.slice(0,10):todayDate):undefined;
  const requestMaxDate=selectedRequestStaff?.employment_end_date?.slice(0,10)||undefined;
  const activeTypes=types.data?.data.filter(item=>item.is_active)??[];
  const requestStaffOptions=activeStaff.map(item=>{const name=item.full_name||item.username;const code=item.employee_code||"No code";const label=name+" · "+code;return {value:String(item.principal_id),label,searchText:[label,item.designation||""].join(" ")};});
@@ -231,7 +231,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   setRequestModalOpen(false);resetRequestForm();
  }
  async function submitRequest(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();if(!canManageRequests||!canReadStaff)return;const next:Record<string,string>={};
+  event.preventDefault();if(!canManageRequests||!canReadStaff)return;if(!todayDate){setRequestFormError("School timezone is not configured. A Platform Admin must resolve the school timezone before leave requests can be submitted.");return;}const next:Record<string,string>={};
   if(!requestStaffID)next.staff="Select one employee.";
   if(!leaveTypeID)next.leave_type="Select a leave type.";
   if(!startDate)next.start_date="Select a start date.";
@@ -324,6 +324,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  async function confirmCancel(){
   if(cancelTarget===null)return;
   if(!canManageRequests){setCancelTarget(null);return;}
+  if(!todayDate){setCancelError("School timezone is not configured. Resolve it before cancelling approved leave.");return;}
   const target=requests.data?.data.find(item=>item.id===cancelTarget);
   if(!target||!(target.status==="pending"||target.status==="approved")||(target.status==="approved"&&target.end_date.slice(0,10)<todayDate)){
    setCancelTarget(null);setCancelReason("");setCancelError("");return;
@@ -344,7 +345,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  return <section className="staff-leave-workspace">
   <div className="staff-leave-heading"><div><h2>{activePane==="requests"?"Leave applications":"Holiday calendar"}</h2><p>{activePane==="requests"?"Review staff leave applications and approval decisions.":"Manage the school holiday calendar for the selected Academic Year."}</p></div></div>
 
-  {activePane==="requests"&&<div className="staff-leave-grid staff-leave-requests-grid">
+  {activePane==="requests"&&<div className="staff-leave-grid staff-leave-requests-grid">{!configured&&<p className="staff-leave-note" role="status">School timezone is unresolved. Date-sensitive leave requests and approved-leave cancellations are unavailable until a Platform Admin configures and validates the school’s IANA timezone.</p>}
    {canManageRequests&&!canReadStaff&&<p className="staff-leave-note" role="status">Creating a leave request on behalf of an employee also requires Staff Directory read access so an authorized employee can be selected. Your leave viewing and decision permissions remain available.</p>}
    {canManageRequests&&canReadStaff&&staffLoading&&<p className="staff-leave-note" role="status">Loading eligible staff members…</p>}
    {canManageRequests&&canReadStaff&&staffError&&<p className="staff-leave-error" role="alert">Unable to load the staff directory for on-behalf submission. <button type="button" onClick={onRetryStaff}>Try again</button></p>}
@@ -385,7 +386,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
          <button type="button" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDetailRequestID(item.id);}}><FileText size={14}/> See more details</button>
          {item.status==="pending"&&canDecide&&<><button type="button" className="is-approve" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><Check size={14}/> Approve</button><button type="button" className="is-reject" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><X size={14}/> Reject</button></>}
          {item.status==="pending"&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelReason("");setCancelError("");setCancelTarget(item.id);}}><X size={14}/>Cancel request</button>}
-         {item.status==="approved"&&item.end_date.slice(0,10)>=todayDate&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelReason("");setCancelError("");setCancelTarget(item.id);}}><X size={14}/>Cancel approved leave</button>}
+         {item.status==="approved"&&todayDate&&item.end_date.slice(0,10)>=todayDate&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelReason("");setCancelError("");setCancelTarget(item.id);}}><X size={14}/>Cancel approved leave</button>}
         </div>
        </details></td>
       </tr>)}</tbody>
@@ -438,7 +439,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
        {canManageRequests&&<button type="button" className="staff-secondary-button" onClick={()=>{setCancelReason("");setCancelError("");setCancelTarget(detailRequest.id);setDetailRequestID(null);}}>Cancel request</button>}
        {canDecide&&<><button type="button" className="staff-secondary-button staff-leave-approve" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Approve</button><button type="button" className="staff-secondary-button staff-leave-reject" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Reject</button></>}
       </footer>}
-      {detailRequest.status==="approved"&&detailRequest.end_date>=todayDate&&canManageRequests&&<footer>
+      {detailRequest.status==="approved"&&todayDate&&detailRequest.end_date>=todayDate&&canManageRequests&&<footer>
        <button type="button" className="staff-secondary-button" onClick={()=>{setCancelReason("");setCancelError("");setCancelTarget(detailRequest.id);setDetailRequestID(null);}}>Cancel approved leave</button>
       </footer>}
      </section>
