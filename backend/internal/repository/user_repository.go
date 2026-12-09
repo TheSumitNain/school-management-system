@@ -1120,6 +1120,12 @@ func (r *UserRepository) DisableStaffAccount(ctx context.Context, actorPrincipal
 		return fmt.Errorf("begin staff account disable: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	// Resolve and hold the tenant timezone before the principal advisory lock
+	// and account rows; lifecycle trigger date checks must serialize with
+	// Platform Admin timezone updates without reversing the established lock order.
+	if err := lockStaffProfileSchoolTimezone(ctx, tx, schoolID); err != nil {
+		return fmt.Errorf("verify school timezone before staff account disable: %w", err)
+	}
 	if _, err := tx.Exec(ctx,
 		`SELECT pg_advisory_xact_lock(hashtextextended('refresh-principal:' || $1::bigint::text,0))`,
 		targetPrincipalID,
