@@ -450,9 +450,13 @@ Code review found `time.Now()` usage in JWT issuance/verification, MFA/TOTP veri
 - Audit ordering and pagination remain timestamp-based; this display-only change does not rewrite or reinterpret stored audit instants.
 - Other school-scoped audit/event timestamp surfaces still require a full UI consumer sweep before timezone rollout can be considered complete.
 
-### Remaining date-only backend consumer found
+### Staff account joining-date validation — backend and frontend migration status
 
-The staff-account service helper `validStaffJoiningDate` still derives its "today + one year" validation boundary using hardcoded `Asia/Kolkata` (with a fixed +05:30 fallback) and is called during staff account/profile validation. This is a real remaining tenant-date dependency, not a security clock. It must be migrated to the authenticated school Calendar and the one-instant-per-operation contract before the staff lifecycle is considered timezone-complete. Do not change it by simply replacing the location string: pass the validated Calendar explicitly through the service boundary and test tenant-local year/leap-day boundaries.
+The backend `validStaffJoiningDate` helper has been migrated to the authenticated `schooltime.Calendar`; `CreateWithProfile` and `UpdateProfile` fail closed without the calendar, and profile write transactions verify the school timezone under a `FOR SHARE` lock before existing business locks. Service tests cover Kolkata, Dubai, London and Los Angeles boundaries plus leap-day clamping.
+
+A subsequent frontend sweep found that `StaffManagementPage.tsx` still used the deprecated IST `schoolDateValueYearsAhead` helper in both create/edit validation and the joining-date picker maximum. Those consumers now use `useSchoolTimezone()` and `schoolDateValueYearsAheadForTimezone`; unresolved timezone does not silently substitute browser time or IST. Staff directory CSV filenames also previously derived their date in fixed `Asia/Kolkata`; they now use `schoolDateValueForTimezone`, or the explicit `date-unresolved` marker when the school timezone is unavailable.
+
+This closes the joining-date frontend gap only. Employment end-date eligibility, staff attendance, leave eligibility, SQL trigger validation and other staff date rules remain governed by their separately documented coordinated migration gates.
 
 ### Rollout gate
 
