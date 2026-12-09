@@ -1777,5 +1777,14 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - Added `backend/scripts/audit_runtime_db_privileges.sql`, a psql read-only inventory of role attributes/memberships, schema/table/sequence/function ACLs, object ownership, trigger function security settings, RLS policies and default privileges.
 - It is not a grant generator. Reconcile results against repository SQL and trigger dependencies; separately review RLS.
 - PostgreSQL trigger function EXECUTE ACL is checked at trigger creation, not every time an existing trigger fires. The audit output is informational and not a requirement to grant runtime EXECUTE on every trigger function.
-- Script has not yet been run against an ephemeral restricted-role database. No credentials, grants, migrations, runtime code or CI configuration changed.
+- Script has now executed successfully against the local developer database using the `postgres` superuser, validating the catalog queries only. This is not an ephemeral restricted-role test and does not establish least privilege; see Supplement 25. No credentials, grants, migrations, runtime code or CI configuration changed.
 - See [Supplement 24](SCHOOL-TIMEZONE-RUNTIME-PRIVILEGE-AUDIT-SUPPLEMENT-24.md).
+
+
+### Local runtime privilege audit results — Supplement 25
+
+- The read-only audit ran against local `school_management_test` as `postgres`: the role is superuser/CREATEROLE/CREATEDB/BYPASSRLS, all 58 application relations and 49 sequences report broad effective privileges, 113 trigger definitions were inventoried, and the output reports zero RLS policies and zero default-privilege rows.
+- `school_runtime` does not exist in the local cluster. No role or grant was created; no shared database was modified.
+- These results validate the script's local catalog execution only. They are not a runtime least-privilege assessment and must not be used as a grant matrix.
+- Next gate is an isolated PostgreSQL cluster or ephemeral CI service, followed by migration under a dedicated migrator/object-owner design and integration tests under a restricted runtime identity. Keep the existing superuser CI path until that complete path passes.
+- See [Supplement 25](SCHOOL-TIMEZONE-RUNTIME-PRIVILEGE-AUDIT-SUPPLEMENT-25.md).
