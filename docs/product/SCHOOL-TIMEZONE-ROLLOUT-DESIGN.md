@@ -643,6 +643,24 @@ Added deterministic unit coverage for Kolkata, Dubai, London and Los Angeles dat
 
 **Validation status:** GitHub Actions is the authoritative CI signal for this branch; no local Go test execution is claimed by this change. CI status must be checked on the latest PR head before calling this slice validated.
 
+
+## Student Attendance tenant-calendar cutover — V98
+
+**Implementation commits:** `490db66`, `df4fddf`, `e84ad43`, `6a0972b`, `63f0b9c`, `9e3e933`, `38c75a2`.
+
+The Student Attendance repository and HTTP handler now use the authenticated tenant Calendar:
+
+- List, mark and update capture one UTC instant and derive the school's local date from the authenticated IANA timezone. Future-date validation and class-in-charge effective-date checks use that date rather than IST or the PostgreSQL session timezone.
+- Mark and update check attendance permissions before resolving target records, then acquire the school's `FOR SHARE` timezone verification lock before student/enrollment/attendance domain locks. A stale authenticated timezone fails closed.
+- The handler bridges the middleware-authenticated Calendar into the service/repository context. Missing timezone context is not replaced with IST or browser time; date-sensitive operations return a conflict.
+- Attendance DATE values, academic-year boundaries, enrollment end-date checks, and the V82 rule allowing attendance before admission within the same academic year are preserved.
+- V98 replaces the V82 database trigger function without changing its trigger binding. It keeps the academic-year and enrollment-end safeguards, uses `school_local_date(NEW.school_id, statement_timestamp())`, and serializes direct SQL attendance writes against concurrent school timezone updates with a school-row `FOR SHARE` lock.
+- V98 has the same explicit unresolved-school preflight as V97. Its down migration restores the V82 fixed-IST trigger function. The V98 preflight is a deployment gate; do not run it until every existing school has an explicitly reconciled IANA timezone.
+
+Unit coverage checks Kolkata, Dubai, London and Los Angeles calendar boundaries and missing-context fail-closed behavior. PostgreSQL integration coverage checks the installed trigger definition and academic-year/future-date boundaries.
+
+**Remaining Student Attendance work:** frontend date defaults, date eligibility and messages still need the tenant Calendar; the student attendance trigger migration must be applied and verified in PostgreSQL CI; broader student identity, health-measurement and archive consumers remain separate. This is not whole-project timezone completion.
+
 ## V97 staff-attendance SQL trigger cutover
 
 Migration `000097_use_school_timezone_for_staff_attendance_date` now replaces the effective V86 `validate_staff_attendance_date()` trigger function with a call to `public.school_local_date(NEW.school_id, statement_timestamp())`.
