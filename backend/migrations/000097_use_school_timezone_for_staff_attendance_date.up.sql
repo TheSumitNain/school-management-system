@@ -33,6 +33,17 @@ DECLARE
     v_school_today DATE;
     v_is_approved_leave_projection BOOLEAN := FALSE;
 BEGIN
+    -- Direct SQL writers must serialize with Platform Admin timezone updates
+    -- before resolving the row's school-local date.
+    PERFORM 1
+      FROM public.schools
+     WHERE id = NEW.school_id
+     FOR SHARE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'school timezone school not found'
+            USING ERRCODE = 'PZ001';
+    END IF;
+
     v_school_today := public.school_local_date(NEW.school_id, statement_timestamp());
 
     IF NEW.attendance_date > v_school_today THEN
