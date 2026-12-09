@@ -55,6 +55,8 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err != nil { t.Fatalf("create school calendar: %v", err) }
 	ctx, err = schooltime.WithCalendar(ctx, calendar)
 	if err != nil { t.Fatalf("attach school calendar: %v", err) }
+	today, err := calendar.TodayDateAt(time.Now().UTC())
+	if err != nil { t.Fatalf("resolve school-local today: %v", err) }
 
 	var hasV17 bool
 	if err := tx.QueryRow(ctx, `
@@ -738,7 +740,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		_ = subjectOnlyScope.Rollback(ctx)
 		t.Fatalf("subject-only teacher received fields outside the approved four-field roster: %s", encodedRoster)
 	}
-	attendanceAllowed, err := attendanceSectionAllowed(ctx, tx, teacherPrincipalID, schoolID, section2)
+	attendanceAllowed, err := attendanceSectionAllowed(ctx, tx, teacherPrincipalID, schoolID, section2, today)
 	if err != nil || attendanceAllowed {
 		_ = subjectOnlyScope.Rollback(ctx)
 		t.Fatalf("subject-only teacher attendance access = %v, err=%v; want denied", attendanceAllowed, err)
