@@ -475,3 +475,17 @@ The previously identified `validStaffJoiningDate` fixed-IST dependency has now b
 - Service tests cover Kolkata, Dubai, London and Los Angeles at a UTC-midnight boundary, leap-day clamping, and missing calendar context. Handler tests now supply an authenticated timezone fixture. The existing PostgreSQL staff-profile integration fixture already configures the school timezone and attaches its calendar, so it exercises the transaction guard.
 
 This removes the service's hardcoded `Asia/Kolkata` / fixed-offset fallback for staff joining-date validation. It does not complete all staff lifecycle date consumers: employment end-date, staff attendance, leave eligibility, SQL trigger validation and other staff date rules remain governed by their separately documented coordinated migration gates.
+
+
+## Staff employment end-date and lifecycle validation audit
+
+The current employment end-date path was reviewed after migrating the joining-date consumer:
+
+- `joining_date` and `employment_end_date` are PostgreSQL `DATE` values and API date-only values. They must remain school-calendar dates; do not convert them to UTC instants or shift them through JavaScript `Date` parsing.
+- The Staff Management UI compares the end date with the joining date using ISO date-only string ordering, and the DatePicker minimum is the joining date. This is a valid comparison for strictly validated `YYYY-MM-DD` values and does not require a timezone conversion.
+- The backend service validates joining-date future bounds using the authenticated school Calendar. Employment end-date ordering is validated as a date-only comparison against joining date; no school-local clock is needed for that comparison.
+- `UserRepository.UpdateStaffProfile` acquires the school timezone `FOR SHARE` verification before the existing principal refresh advisory lock and staff leave timeline lock. It then serializes employment-period changes against leave creation/approval and checks pending/approved leave ranges against the proposed joining/end dates before writing.
+- The profile update writes the date-only values unchanged and records the end date as a DATE in the audit metadata. Existing leave conflict comparisons are DATE-to-DATE comparisons; they must not be changed into timestamp comparisons during timezone migration.
+- Product policy does not define the employment end date as necessarily past-only: it may represent a planned final working date. Do not add a blanket `max=today` restriction without a separate product decision. The final working date remains inclusive; attendance and leave are ineligible from the following day.
+
+Remaining coordinated work is still the staff attendance and leave date-eligibility migration, including the V58/V86 SQL trigger behavior and all read/write paths. This audit does not claim those paths are tenant-timezone complete.
