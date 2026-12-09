@@ -1663,3 +1663,12 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - DisableStaffAccount remains timezone-aware before refresh-principal and account row locks; staff profile inactivation already locks the school timezone before profile lifecycle locks.
 - Manual Staff Attendance Leave creation and correction already resolve the authenticated school Calendar and verify/lock timezone before staff leave timeline advisory locks and attendance/leave row locks. V94's existing principal and deterministic timetable-slot advisory lock sequence is preserved.
 - No trigger migration was introduced. See [Consumer Inventory Supplement 12](./SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-12.md) for the caller matrix and concurrency acceptance list.
+
+
+### Platform timezone update concurrency acceptance — 2026-12-09
+
+- Added a PostgreSQL integration test that holds the exact school-row `FOR SHARE` lock used by timezone-aware tenant operations, then invokes the real Platform Admin `UpdateSchoolTimezone` repository method concurrently.
+- The test asserts the Platform Admin update cannot return while the tenant operation holds its shared lock, then verifies the update succeeds and persists the new timezone after the tenant transaction commits.
+- This strengthens the earlier lock-helper NOWAIT test by exercising the actual authorized Platform Admin repository path. It does not yet prove every trigger/direct-SQL writer protocol.
+- See [Consumer Inventory Supplement 13](./SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-13.md).
+- Test commit: `52b8d01ec4b14ee0660cf272fdf3e190f68f8c9b`; documentation commit: `921b49755d9d42545ea0f628c2119d9771ccf0df`.
