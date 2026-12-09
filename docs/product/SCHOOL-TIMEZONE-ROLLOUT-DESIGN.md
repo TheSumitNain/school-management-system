@@ -619,3 +619,26 @@ The effective staff attendance future-date trigger is replaced in `000086_staff_
 - Leave request minimum date and cancellation preview agree with backend local-date decisions.
 - Holiday past/upcoming grouping uses tenant-local today but holiday DATE values remain unchanged.
 - Timestamp columns remain school-timezone formatted while DATE-only columns never shift.
+
+---
+
+## Staff Attendance Go cutover — first repository slice implemented
+
+**Implementation commits:** `cd54fce`, `0dfe935`, `a839cb6`, `000bc34`, `82d4543`, `d4db767`.
+
+The six repository write paths now derive a single local `today` value from the authenticated Calendar context and one captured UTC instant per operation:
+
+- `Mark`
+- `MarkLeave`
+- `UpdateLeave`
+- `Update`
+- `MarkBulkMixed`
+- `MarkBulk`
+
+The previous `schooltime.TodayDate()` fixed-IST calls have been removed from `staff_attendance_repository.go`. The four create/bulk paths pre-check both mark and past-correction permissions, acquire and verify the school timezone `FOR SHARE` lock, then select the required permission using the tenant-local date. This preserves authorization-before-school-lock ordering while preventing a date-specific permission decision from being made against a timezone snapshot that the transaction has not yet verified. Update and UpdateLeave continue checking both scopes before the school lock and reclassify the observed/relocked record date against the same captured tenant-local date.
+
+Added deterministic unit coverage for Kolkata, Dubai, London and Los Angeles date boundaries, plus rejection when the authenticated Calendar is absent.
+
+**Important incomplete gate:** V86's effective `validate_staff_attendance_date()` trigger still uses fixed IST. The frontend Staff Attendance Workspace still initializes `today` with legacy `schoolDateValue()`. Staff Leave repository paths remain fixed IST and do not yet carry the authenticated Calendar lock. Therefore this repository slice is not a complete tenant-local Staff Attendance activation and must not be treated as one. Keep the V86 trigger and frontend behavior unchanged until the coordinated SQL + frontend + leave cutover is complete.
+
+**Validation status:** GitHub Actions is the authoritative CI signal for this branch; no local Go test execution is claimed by this change. CI status must be checked on the latest PR head before calling this slice validated.
