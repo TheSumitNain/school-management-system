@@ -99,7 +99,7 @@ export function schoolDateValueYearsAhead(years: number, instant: Date = new Dat
  * midnight-UTC timestamps by Go's time.Time JSON encoder.
  */
 export function formatSchoolDateOnly(value: string, locale = "en-IN") {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})(?:T00:00:00(?:\\.0+)?(?:Z|\\+00:00))?$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\\.0+)?(?:Z|\\+00:00))?$/.exec(value);
   if (!match) return value;
 
   const year = Number(match[1]);
