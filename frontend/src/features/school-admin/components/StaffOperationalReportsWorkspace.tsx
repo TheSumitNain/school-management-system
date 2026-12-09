@@ -387,9 +387,12 @@ function ExperienceReport({ permissions }: Props) {
 export function StaffOperationalReportsWorkspace({ permissions }: Props) {
   const canReadAttendance = permissions.includes("staff.attendance.read");
   const canReadLeave = permissions.includes("staff.leave.read");
-  const [month, setMonth] = useState(currentMonthIST);
+  const { timeZone, configured } = useSchoolTimezone();
+  const currentMonth = configured && timeZone ? schoolDateValueForTimezone(timeZone).slice(0, 7) : "";
+  const [month, setMonth] = useState("");
+  useEffect(() => { if (currentMonth) setMonth(value => value || currentMonth); }, [currentMonth]);
   const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && Number(month.slice(0, 4)) >= 1;
-  const safeMonth = validMonth ? month : currentMonthIST();
+  const safeMonth = validMonth ? month : "";
   const bounds = useMemo(() => monthBounds(safeMonth), [safeMonth]);
   const attendance = useQuery({
     queryKey: ["staff-operational-report", "attendance", month],
