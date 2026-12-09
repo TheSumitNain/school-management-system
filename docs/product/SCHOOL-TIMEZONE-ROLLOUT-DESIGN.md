@@ -428,3 +428,77 @@ Do **not** ship only steps 1–6 as a partial runtime conversion. The existing-s
 - [ ] Student Attendance frontend has no IST/browser fallback.
 - [ ] Cross-zone, stale-context, trigger, concurrency and regression tests pass.
 - [ ] Global reconciliation/shadow gates are independently approved before activation.
+
+---
+
+## Student lifecycle — DOB, physical measurement and archive cutover
+
+**Source review:** PR #8 head `ae0a3509a764a4fed0f26e4774a0f5085ed1b035` (2026-12-09).  
+**Runtime status:** no lifecycle runtime behavior changed in this review. Existing IST/session-date behavior remains active until the complete Go + SQL + handler + test unit is ready.
+
+### Confirmed code paths
+
+| Domain | Current implementation | Tenant-calendar requirement |
+|---|---|---|
+| Student DOB | `student_basic_details_repository.go::SaveStudentBasicDetails` formats DOB as DATE, then compares against `schooltime.Today()` and `Today().AddDate(-130,0,0)` before opening the transaction. | Use one authenticated school Calendar and one captured operation instant. Keep DOB as DATE. Enforce future-date and 130-year lower bound against the same school-local date in application and database. |
+| Physical measurement | `student_health_repository.go::SaveStudentPhysicalDetails` compares `measured_on` against `schooltime.TodayDate()` before opening the transaction. | Use authenticated school Calendar; retain `measured_on` as DATE and reject dates after the same captured school-local date. |
+| Student archive | `student_profile_repository.go::ArchiveStudent` updates the student row, then closes active enrollments with `ended_at = GREATEST(CURRENT_DATE, enrolled_at)`. | Derive one explicit school-local archive DATE from the operation instant and pass it as a SQL parameter. Preserve the future-enrollment clamp and historical DATE rows. |
+
+### V49 database enforcement blocker
+
+V49 added fixed-IST future-date CHECK constraints for student DOB and physical measurement. PostgreSQL CHECK constraints cannot safely look up `schools.timezone` from another table. Do not attempt to put a cross-table subquery into a CHECK constraint, and do not use the database session timezone as a replacement.
+
+A new migration after V96 must:
+
+1. Inspect the exact currently active constraint names and definitions in the target schema before dropping/replacing them.
+2. Replace the fixed-IST CHECK enforcement with row-level trigger enforcement (or another design that covers every writer, including direct SQL), using the affected row's `school_id`.
+3. Resolve the authoritative IANA timezone only from `schools.timezone`; fail closed for missing school, NULL/unresolved timezone, invalid identifier and invalid instant using stable PZ SQLSTATEs.
+4. Preserve the DOB maximum-age lower bound (130 years) and future-date rejection. Define the boundary explicitly as school-local DATE arithmetic; do not convert DOB to a timestamp.
+5. Preserve physical measurement future-date rejection and all existing numeric/text/history constraints.
+6. Ensure trigger execution cannot race a timezone metadata update. Application writes must take the school `FOR SHARE` lock before the student row lock; trigger code must not acquire a late school lock after the student row has already been locked.
+7. Add integration coverage for all direct table write paths and the new trigger behavior before activating tenant-local enforcement.
+
+### Required transaction and lock order
+
+For DOB save, physical measurement save and archive, the safe order is:
+
+1. Begin transaction and perform the existing permission checks.
+2. Obtain the immutable authenticated Calendar from trusted request context; capture one UTC operation instant at the authorized boundary.
+3. Acquire the shared school timezone row lock and compare its timezone with the request snapshot. If NULL, invalid or stale, abort without changing data.
+4. Derive one local DATE from the captured instant. Perform DOB/measurement/archive date validation using that value.
+5. Only then acquire the existing student row lock and continue the current transaction.
+6. Preserve all existing enrollment row update order, attendance history, audit writes and atomic commit behavior.
+
+For archive, keep the existing student-before-enrollment lock order after adding the school lock first. Continue to set `ended_at = GREATEST(archive_local_date, enrolled_at)`; this is necessary for future-dated admissions archived before their first enrollment day. Do not replace it with a plain archive date.
+
+### Read and write boundaries
+
+- Sensitive profile reads that only return stored DOB or measurement DATE values do not need a current-day calculation; do not add unnecessary timezone queries to those read paths.
+- Save operations are date-sensitive and must reject unresolved/stale timezone context before changing rows.
+- Do not move only the Go comparison to tenant-local time while leaving V49 fixed-IST CHECKs active: a school-local valid date could be rejected by SQL, or a Go-accepted future date could be rejected differently at the database boundary.
+- Do not change admission DATE, enrollment DATE, measurement DATE, DOB DATE or historical archive/enrollment DATE values during migration.
+- Do not change timestamp storage/display rules as part of this DATE-only cutover.
+
+### Acceptance tests
+
+- DOB: future date rejected/valid today accepted according to tenant-local date in Kolkata, Dubai, London and Los Angeles; 130-year lower bound tested at leap-day and year-boundary cases; invalid/unresolved/stale timezone rejected.
+- Physical measurement: future local date rejected, today and historical dates accepted, date-only values survive Go/PostgreSQL round trips unchanged.
+- Archive: operation instant around local midnight yields correct local `ended_at`; future `enrolled_at` remains clamped; already archived retry remains idempotent; attendance history is untouched.
+- Concurrency: timezone update waits behind each lifecycle write's school shared lock; a stale request after timezone update commits is rejected before student/enrollment locks.
+- Database: V49 replacement trigger tests verify school-scoped timezone lookup, NULL/invalid timezone SQLSTATEs, 130-year DOB rule, future DOB/measurement rejection, and direct SQL writer coverage.
+- Regression: preserve current student-before-enrollment lock order and run existing archive, promotion, admission, physical measurement, DOB and attendance lifecycle integration tests.
+
+### Activation gate
+
+Do not enable these three paths independently of Student Attendance and the remaining student lifecycle consumers. The V49 constraint replacement, application transaction guards, and all relevant writers must be deployed together. Existing-school timezone reconciliation and shadow comparison remain mandatory global rollout gates. Until then, retain legacy behavior and do not infer `Asia/Kolkata` for unresolved schools.
+
+### Completion checklist
+
+- [ ] DOB save validates from authenticated Calendar after school lock and before student row lock.
+- [ ] Physical measurement save validates from the same operation-local DATE after school lock and before student row lock.
+- [ ] Archive uses an explicit captured school-local DATE parameter, preserving `GREATEST` future-enrollment semantics.
+- [ ] V49 fixed-IST DOB/measurement CHECKs are replaced with tenant-aware all-writer enforcement.
+- [ ] No cross-table timezone lookup is placed inside a CHECK constraint.
+- [ ] Existing DATE values, history, audit atomicity and student/enrollment lock ordering remain intact.
+- [ ] Multi-timezone, unresolved/stale-context, direct SQL and concurrency tests pass.
+- [ ] Global reconciliation and shadow gates are approved before tenant-local enforcement.
