@@ -259,7 +259,7 @@ test("Platform Admin audit history is read-only, scoped, and paginated", async (
         events: [{
           id: offset ? 2 : 1, actor_email: "root@example.com", school_id: 7,
           school_name: "Sunrise Public School", school_code: "SUNRISE",
-          action: offset ? "platform.permission_delegation.revoked" : "platform.school.created",
+          action: offset ? "platform.permission_delegation.revoked" : "platform.school.timezone.updated",
           resource_type: offset ? "permission_delegation" : "school",
           resource_id: String(offset ? 301 : 7), outcome: "success",
           created_at: "2026-11-21T10:00:00Z",
@@ -285,7 +285,7 @@ test("Platform Admin audit history is read-only, scoped, and paginated", async (
   await expect(page.getByRole("tab", { name: "Audit history" })).toBeVisible();
   await page.getByRole("tab", { name: "Audit history" }).click();
   await expect(page.getByRole("heading", { name: "Platform audit history" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "platform.school.created" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "platform.school.timezone.updated" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "root@example.com" })).toBeVisible();
   await expect(page.getByRole("cell", { name: /Sunrise Public School/ })).toBeVisible();
   await expect(page.getByRole("cell", { name: /Asia\/Kolkata → Asia\/Dubai/ })).toBeVisible();
