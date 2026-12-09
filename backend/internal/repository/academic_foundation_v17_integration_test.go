@@ -71,6 +71,13 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if !hasV17 {
 		t.Fatal("V17 academic foundation is missing; apply migrations to school_management_test first")
 	}
+	var enrolledAtHasDefault bool
+	if err := tx.QueryRow(ctx, `
+		SELECT column_default IS NOT NULL
+		  FROM information_schema.columns
+		 WHERE table_schema='public' AND table_name='student_enrollments' AND column_name='enrolled_at'
+	`).Scan(&enrolledAtHasDefault); err != nil { t.Fatalf("inspect enrollment DATE default: %v", err) }
+	if enrolledAtHasDefault { t.Fatal("student_enrollments.enrolled_at must require an explicit school-local DATE") }
 
 	var hasV44 bool
 	if err := tx.QueryRow(ctx, `
