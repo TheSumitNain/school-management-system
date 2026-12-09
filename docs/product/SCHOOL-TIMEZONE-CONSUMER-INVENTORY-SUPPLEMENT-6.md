@@ -402,3 +402,28 @@ Repository inventory on this branch confirms that there is currently no Exams/As
 Before adding an Exams module, reuse schooltime.Calendar, authenticated calendar context, public.school_local_date, timezone validation/reconciliation, and the school-row FOR SHARE lock contract. Do not introduce another standalone IST helper or an independent date/time conversion utility. Add the feature's schema, handlers, services, repository, frontend date picker and worker together with cross-timezone tests.
 
 This inventory records that the Exams/Results/Report Cards domain is not yet implemented on this branch; its timezone behavior must be tenant-aware from its first migration rather than retrofitted after fixed-IST rules become persistent.
+
+
+## Fees, payments, receipts and financial reporting — current implementation inventory
+
+A recursive repository tree audit on this branch found no Fees/Payments/Receipts/Billing/Finance feature, financial schema migrations, backend handlers/services/repositories, or frontend financial pages. The only filename matching transaction is an authentication refresh-session concurrency test, not a financial transaction. Therefore there are no existing financial date consumers to migrate in this batch. This is an implementation-scope finding, not a claim that financial timezone support is complete.
+
+### Required timezone contract before financial modules are introduced
+
+- Fee schedule effective dates, installment due dates, concessions/scholarship effective dates, waiver dates, and academic-year fee applicability are school-local calendar DATE values. Keep them as DATE and compare them to the school's academic-year boundaries without UTC conversion.
+- A payment's successful/failed/initiated time, gateway callback time, settlement time, refund time, receipt creation time, and ledger posting time are actual instants. Persist them as UTC TIMESTAMPTZ values; display them in the school's configured IANA timezone. Never convert these instants into date-only values for storage.
+- A receipt may have both a school-local receipt/issue date (DATE) and an actual generated-at timestamp (UTC instant). Keep the two fields semantically distinct. A timezone change must not rewrite historical receipt dates or payment timestamps.
+- Due-date cutoffs require an explicit business rule. If the school defines a due date as the whole local calendar day, calculate the cutoff as the next local midnight in the configured school timezone and define whether the boundary is inclusive. If a fee has a specific local payment cutoff time, combine that DATE + TIME + IANA timezone using an explicit DST ambiguity/nonexistent-time policy, then persist the resolved cutoff instant. Do not assume midnight UTC or the server's local timezone.
+- Payment gateway callbacks and webhook signatures must be validated independently of school wall-clock display. Provider event timestamps remain provider/UTC instants; idempotency, signature validation, retry windows, token expiry, and elapsed-time calculations must continue to use absolute instants, not tenant-local wall-clock time.
+- Scheduled reminders, overdue marking, late-fee assessment, receipt delivery, reconciliation and settlement jobs must evaluate each tenant's configured timezone. A worker must resolve timezone from the authoritative school record and must not use process timezone, browser timezone, DB session timezone, or a fixed IST value.
+- Date-sensitive fee creation, due-date changes, waivers and overdue state transitions must use the authenticated tenant calendar and the shared school-row FOR SHARE timezone lock before existing business locks. Never accept a timezone from a request body or query parameter.
+- Unresolved or invalid school timezone must block operations whose correctness depends on local today, local cutoff, overdue classification or tenant-local scheduling. Do not infer a timezone from India locale, school address or browser settings.
+- Financial reports must distinguish date-only business periods from timestamp instants. A report filtered by school-local date range must convert the start/end local calendar boundaries to the correct UTC instant range only when querying timestamp columns; DATE columns remain direct DATE comparisons. Use half-open instant ranges to avoid end-of-day precision errors.
+- Tests must cover Kolkata, Dubai, London and Los Angeles date boundaries; DST ambiguous/nonexistent cutoffs; due-date inclusivity; webhook retries and idempotency; delayed callbacks crossing local midnight; unresolved/invalid timezone; stale authenticated snapshots; concurrent Platform Admin timezone changes; and tenant-specific scheduled jobs.
+- Changing a school's timezone must not mutate existing due-date DATE values, receipt issue dates, ledger business dates, or recorded payment/refund/settlement instants. Any business rescheduling or correction must be explicit and auditable.
+
+### Implementation gate
+
+Before introducing financial tables or APIs, reuse schooltime.Calendar, authenticated calendar context, public.school_local_date, timezone validation/reconciliation, and the school-row FOR SHARE lock contract. Model calendar dates as DATE, wall-clock cutoffs as TIME only when a local-time rule is genuinely required, and actual payment/event timestamps as TIMESTAMPTZ. Do not create a parallel IST date helper or use a timestamp as a substitute for a business calendar date.
+
+This inventory records that Fees/Payments/Receipts/Billing are not yet implemented on this branch; tenant-aware date and timestamp semantics must be designed into the first financial migration and gateway integration.
