@@ -575,3 +575,47 @@ Do not enable Staff Attendance and Staff Leave tenant-local semantics until thei
 - [ ] Frontend has no fixed-IST current-day behavior for staff attendance/leave.
 - [ ] Multi-zone midnight, direct SQL, stale context, concurrency and regression tests pass.
 - [ ] Global reconciliation and shadow rollout gates are approved before activation.
+
+---
+
+## Staff attendance/leave frontend consumer audit
+
+**Reviewed at PR #8 head `5f7fc8e6bdded9dc871774aa5b0eaa75c12d2c98`.** This is a source audit only; no frontend runtime changes in this commit.
+
+### Staff Attendance Workspace
+
+File: `frontend/src/features/school-admin/components/StaffAttendanceWorkspace.tsx`
+
+- Imports and calls legacy `schoolDateValue()` for the initial `today`, selected attendance date, and month.
+- Computes `past = date < today`; this directly chooses mark/correct-past and same-day update permissions.
+- Uses `today` as the DatePicker maximum for daily and monthly views.
+- Uses the same value to classify holiday ranges as past/upcoming.
+- It does not read `useSchoolTimezone()` or the authenticated SchoolTimezone context.
+- Calendar arithmetic for weekday/Sunday and month boundaries uses explicit UTC construction from DATE strings; that is calendar arithmetic, not a timezone instant conversion, and should remain date-only.
+
+**Cutover requirement:** replace the legacy IST-derived current date with the authenticated school Calendar value, and make the workspace explicitly handle unresolved timezone. Do not initialize a permanent state value from a null/unresolved timezone and leave it stale when authentication context becomes available. Keep user-selected dates stable when the timezone context refreshes; only reset/clamp defaults under an explicit, tested policy. The DatePicker max, past/current permission state, holiday upcoming/past grouping and default month must all derive from the same tenant-local DATE.
+
+### Staff Leave Workspace
+
+File: `frontend/src/features/school-admin/components/StaffLeaveWorkspace.tsx`
+
+- It already reads `useSchoolTimezone()` for timestamp formatting.
+- Its `todayDate` still comes from legacy `schoolDateValue()` (fixed IST).
+- Leave request minimum date, past-date validation, cancellation eligibility, partial-cancellation preview and approved-leave action visibility all depend on that `todayDate`.
+- Joining date, employment end date, leave ranges, cancellation ranges and holiday/academic-year dates are DATE strings and should continue to be compared/formatted as DATE values.
+- Audit/decision/creation/cancellation timestamps remain instants and should continue to use `formatSchoolTimestamp(value, timeZone)`; unresolved timezone must not silently fall back to browser/IST.
+
+**Cutover requirement:** use a single authenticated tenant-local current DATE for every leave eligibility/cancellation UI decision. If timezone is unresolved, do not show an IST-derived min date or present an action as eligible based on a guessed current day; show an explicit unresolved state and rely on server rejection only as a secondary safeguard.
+
+### Trigger identity clarification
+
+The effective staff attendance future-date trigger is replaced in `000086_staff_leave_partial_cancellation.up.sql` (function `public.validate_staff_attendance_date()`), not in a standalone migration named for the trigger. V86 also updates canonical partial-leave cancellation behavior. The timezone migration must replace this effective function while preserving the V86 allowance for future approved-leave projections and its canonical leave-link validation. Do not treat the V86 migration filename as evidence that it is only a leave-cancellation migration.
+
+### Coordinated UI acceptance tests
+
+- Workspace initial day/month in at least Kolkata, Dubai, London and Los Angeles when the same UTC instant falls on different local dates.
+- Midnight rollover updates current-day eligibility without changing an already selected historical date.
+- Unresolved timezone does not produce an IST-derived date, past/current permission classification or misleading enabled action.
+- Leave request minimum date and cancellation preview agree with backend local-date decisions.
+- Holiday past/upcoming grouping uses tenant-local today but holiday DATE values remain unchanged.
+- Timestamp columns remain school-timezone formatted while DATE-only columns never shift.
