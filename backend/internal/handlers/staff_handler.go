@@ -147,6 +147,14 @@ func (h *StaffHandler) Create(c *gin.Context) {
         c.JSON(http.StatusConflict, gin.H{"status":"error","code":"employee_code_taken","message":"This employee code is already used in this school"})
     case errors.Is(err, repository.ErrStaffProfileHasActiveAssignments):
         c.JSON(http.StatusConflict, gin.H{"status":"error","code":"staff_has_active_teaching_assignments","message":"Reassign or remove this employee’s active teaching and class in-charge assignments before changing Staff Type to Non-teaching or Employment Status to Inactive."})
+	case errors.Is(err, repository.ErrSchoolTimezoneChanged), errors.Is(err, repository.ErrSchoolTimezoneNotConfigured), errors.Is(err, repository.ErrSchoolTimezoneInvalid):
+		c.JSON(http.StatusConflict, gin.H{"status":"error", "code":"school_timezone_changed_or_unavailable", "message":"The school's timezone is unavailable or changed. Refresh the school context and try again."})
+	case errors.Is(err, repository.ErrSchoolTimezoneSchoolNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"status":"error", "code":"school_not_found", "message":"The school could not be found"})
+	case errors.Is(err, repository.ErrSchoolTimezoneChanged), errors.Is(err, repository.ErrSchoolTimezoneNotConfigured), errors.Is(err, repository.ErrSchoolTimezoneInvalid):
+		c.JSON(http.StatusConflict, gin.H{"status":"error", "code":"school_timezone_changed_or_unavailable", "message":"The school's timezone is unavailable or changed. Refresh the school context and try again."})
+	case errors.Is(err, repository.ErrSchoolTimezoneSchoolNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"status":"error", "code":"school_not_found", "message":"The school could not be found"})
 	case errors.Is(err, repository.ErrUsernameTaken):
 		c.JSON(http.StatusConflict, gin.H{"status": "error", "message": "This username is already in use"})
 	case errors.Is(err, repository.ErrRolePermissionDenied):
