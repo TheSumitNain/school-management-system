@@ -31,12 +31,15 @@ AS $v99_dob$
 DECLARE
     v_today DATE;
 BEGIN
+    IF NEW.date_of_birth IS NULL THEN
+        RETURN NEW;
+    END IF;
     PERFORM 1 FROM public.schools WHERE id=NEW.school_id FOR SHARE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'student birth date school not found' USING ERRCODE='PZ001';
     END IF;
     v_today := public.school_local_date(NEW.school_id, statement_timestamp());
-    IF NEW.date_of_birth IS NOT NULL AND NEW.date_of_birth > v_today THEN
+    IF NEW.date_of_birth > v_today THEN
         RAISE EXCEPTION 'student date of birth cannot be in the future' USING ERRCODE='23514';
     END IF;
     RETURN NEW;
