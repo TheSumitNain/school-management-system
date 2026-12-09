@@ -803,3 +803,36 @@ If/when scheduled school events are approved, their contract must distinguish:
 - Completed jobs and historical audit timestamps remain immutable UTC instants.
 
 **Current status:** no backend scheduler, notification worker, durable queue or external delivery integration is present in the inspected branch. External infrastructure ownership remains unknown. This is an audit/specification only; no worker, schema, provider or runtime behavior was introduced.
+
+
+## First coordinated runtime slice — Student Attendance implementation design
+
+The latest source-level recheck identified the exact integration points and one lock-order constraint that must be resolved before implementation. This section is the executable design for the first student attendance migration; it does not change runtime behavior.
+
+### Current source locations
+
+- `backend/internal/handlers/attendance_handler.go`: List, Mark and Update handlers currently pass the raw request context and have no `SchoolCalendarFromContext` bridge.
+- `backend/internal/repository/attendance_repository.go`: `validateAttendanceAcademicYearDate` calls `schooltime.TodayDate()`; Mark and Update independently call the same helper to classify past-vs-current permission. `attendanceSectionAllowed` and List's class-in-charge scope query use fixed-IST SQL expressions.
+- `backend/migrations/000082_allow_student_attendance_before_admission_within_academic_year.up.sql`: effective `validate_v20_attendance_record()` is the active V82 definition; future-date enforcement is fixed IST.
+- `backend/internal/repository/attendance_v20_integration_test.go`: an existing test explicitly asserts the trigger contains Asia/Kolkata. This assertion must be replaced by tenant-local behavior tests, not simply deleted.
+- `backend/internal/repository/student_archive_attendance_lock_integration_test.go`: proves archive queues on the permanent student row before attendance mark; attendance must continue to lock the permanent student before inserting the record, so archive cannot be bypassed.
+- `backend/internal/repository/academic_enrollment_repository.go`: promotion locks permanent student before enrollment. Keep this lifecycle order.
+- `frontend/src/features/school-admin/pages/AttendanceManagementPage.tsx`: `localDateValue()` drives year selection, date min/max, future/past classification and save gating. Replace only after backend and SQL use the same authenticated school calendar.
+- `backend/internal/middleware/auth.go`, `middleware/school_calendar_context.go`, `schooltime/context.go` and `repository/school_timezone_lock.go`: existing authenticated timezone snapshot, Calendar context carrier and school-row shared-lock guard can be reused.
+
+### Required implementation order
+
+1. Handler boundary: for authenticated school staff, call `SchoolCalendarFromContext`; capture one UTC operation instant; derive one school-local YYYY-MM-DD; attach the validated Calendar and captured instant/date to the operation context. Reject unresolved/invalid timezone with the existing 409 configuration errors. Never accept a timezone or current date from request JSON/query.
+2. Permission-before-lock: today Mark locks `students FOR UPDATE` before checking `attendance.mark` versus `attendance.correct_past`; Update locks `attendance_records FOR UPDATE` before checking `attendance.update_same_day` versus `attendance.correct_past`. Since the school timezone guard must be acquired after authorization but before domain locks, compute the required permission from the captured school-local date and authorize it before acquiring the school lock. Recheck the selected operation's scope under the transaction as needed; do not weaken authorization.
+3. Transaction lock order: acquire `schools FOR SHARE` and compare its current timezone with the authenticated Calendar snapshot before locking student or attendance rows. Then preserve Mark's permanent-student `FOR UPDATE` lock before attendance insert, and Update's existing attendance-row lock. Preserve archive-vs-attendance and promotion-vs-attendance concurrency guarantees.
+4. Single instant: use one captured operation instant for Go future/past classification and the SQL trigger's future-date decision. Do not allow Go and SQL to independently sample clocks across a tenant midnight. The SQL trigger still resolves timezone from `NEW.school_id`; the app supplies no timezone to SQL.
+5. Read scope: pass the captured school-local date into `attendanceSectionAllowed` and List's class-in-charge predicates, replacing their fixed-IST SQL. Explicit requested attendance DATE and academic-year DATE bounds remain date-only.
+6. SQL: add a new forward migration replacing the effective V82 function, retaining identity immutability, enrollment/academic-year bounds, enrollment ended_at bound, and the rule that attendance may precede admission when still inside the same academic year. Replace only the fixed-IST future boundary with `school_local_date(NEW.school_id, operation_instant)` using the shared instant contract.
+7. Frontend: use `useSchoolTimezone()` and timezone-aware date helpers for current date, year eligibility, min/max, past/future classification and save gating. An unresolved timezone must not use browser/IST fallback; display an actionable configuration state and disable date-sensitive writes.
+8. Tests: replace the legacy fixed-IST function-definition assertion; cover Kolkata/Dubai/London/Los Angeles midnight boundaries, same-day vs past permissions, future rejection, explicit date bounds, unresolved/invalid/stale timezone, SQLSTATE mapping, audit rollback, archive queue ordering, promotion lock ordering, and timezone-update concurrency.
+
+### Critical rollout prerequisite
+
+Do not ship this slice as a frontend-only change or a Go-only change. The V82 trigger and Go repository must switch in the same forward migration/release, and the existing-school reconciliation gate must be satisfied before the school-first guard is enabled for all schools. If reconciliation is phased, the DB and application need an explicit per-school rollout state; `timezone IS NOT NULL` alone is insufficient.
+
+**Implementation decision:** Student Attendance is the next appropriate runtime slice because its write paths, effective trigger and lifecycle lock tests are identifiable. It is not safe to start by changing only one layer; implement the above as one coordinated batch.
