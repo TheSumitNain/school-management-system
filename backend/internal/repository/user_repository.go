@@ -206,10 +206,6 @@ func (r *UserRepository) CreateStaffAccount(
 		return nil, fmt.Errorf("begin staff account creation: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := lockStaffProfileSchoolTimezone(ctx, tx, schoolID); err != nil {
-		return nil, fmt.Errorf("verify school timezone before staff profile creation: %w", err)
-	}
-
 	var authorized bool
 	err = tx.QueryRow(ctx, `
 		SELECT EXISTS (
@@ -238,6 +234,9 @@ func (r *UserRepository) CreateStaffAccount(
 	}
 	if !authorized {
 		return nil, ErrRolePermissionDenied
+	}
+	if err := lockStaffProfileSchoolTimezone(ctx, tx, schoolID); err != nil {
+		return nil, fmt.Errorf("verify school timezone before staff profile creation: %w", err)
 	}
 
 	var user models.User
@@ -472,6 +471,58 @@ func (r *UserRepository) UpdateStaffProfile(ctx context.Context, actorPrincipalI
     tx, err := r.db.Begin(ctx)
     if err != nil { return nil, fmt.Errorf("begin staff profile update: %w", err) }
     defer func() { _ = tx.Rollback(ctx) }()
+
+    // Preserve the public error and authorization order without acquiring
+    // domain locks: a foreign-school target remains not-found, and an
+    // unauthorized actor cannot probe timezone configuration.
+    var targetExists bool
+    if err := tx.QueryRow(ctx, `
+        SELECT EXISTS (
+            SELECT 1 FROM users target
+            JOIN auth_principals target_principal ON target_principal.id=target.principal_id
+            WHERE target.principal_id=$1 AND target.school_id=$2
+              AND target_principal.principal_type='staff'
+              AND NOT EXISTS (
+                  SELECT 1 FROM principal_roles target_roles
+                  JOIN roles target_role ON target_role.id=target_roles.role_id
+                  WHERE target_roles.principal_id=target.principal_id
+                    AND target_roles.revoked_at IS NULL
+                    AND target_role.school_id=$2 AND target_role.scope_type='school'
+                    AND target_role.principal_type='staff'
+                    AND target_role.role_key='school_admin' AND target_role.is_system=TRUE
+              )
+        )
+    `, targetPrincipalID, schoolID).Scan(&targetExists); err != nil {
+        return nil, fmt.Errorf("check target staff profile scope: %w", err)
+    }
+    if !targetExists { return nil, ErrUserNotFound }
+
+    var actorAuthorized bool
+    if err := tx.QueryRow(ctx, `
+        SELECT EXISTS (
+            SELECT 1 FROM users actor
+            JOIN auth_principals actor_principal ON actor_principal.id=actor.principal_id
+            JOIN principal_roles pr ON pr.principal_id=actor.principal_id AND pr.revoked_at IS NULL
+            JOIN roles role ON role.id=pr.role_id
+            JOIN role_permissions rp ON rp.role_id=role.id
+            JOIN permissions perm ON perm.id=rp.permission_id
+            JOIN schools actor_school ON actor_school.id=actor.school_id AND actor_school.status='active'
+            WHERE actor.principal_id=$1 AND actor.school_id=$2 AND actor.status='active'
+              AND actor_principal.principal_type='staff' AND actor_principal.status='active'
+              AND role.school_id=$2 AND role.scope_type='school'
+              AND role.principal_type='staff' AND role.role_key='school_admin' AND role.is_system=TRUE
+              AND perm.permission_key='users.update' AND perm.scope_type='school' AND perm.is_active=TRUE
+              AND NOT EXISTS (
+                  SELECT 1 FROM user_permission_overrides denied
+                  WHERE denied.principal_id=actor.principal_id AND denied.school_id=$2
+                    AND denied.permission_id=perm.id AND denied.effect='deny'
+              )
+        )
+    `, actorPrincipalID, schoolID).Scan(&actorAuthorized); err != nil {
+        return nil, fmt.Errorf("authorize staff profile update: %w", err)
+    }
+    if !actorAuthorized { return nil, ErrRolePermissionDenied }
+
     if err := lockStaffProfileSchoolTimezone(ctx, tx, schoolID); err != nil {
         return nil, fmt.Errorf("verify school timezone before staff profile update: %w", err)
     }
