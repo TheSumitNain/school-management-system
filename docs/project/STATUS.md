@@ -1,3 +1,13 @@
+## 2026-12-09 — Executable runtime DB privilege audit
+
+- Added `backend/scripts/audit_runtime_db_privileges.sql`, a read-only psql catalog report for runtime role flags/memberships, schema/table/sequence/routine privileges, ownership, trigger function execution context, RLS policies and default ACLs.
+- Added [Runtime PostgreSQL Privilege Audit Supplement 24](../product/SCHOOL-TIMEZONE-RUNTIME-PRIVILEGE-AUDIT-SUPPLEMENT-24.md) and linked it from timezone rollout design.
+- Corrected trigger ACL interpretation: PostgreSQL checks trigger-function EXECUTE when creating a trigger, not every time an existing trigger fires. Invoker-context trigger SQL still requires the invoking role's underlying table privileges.
+- The script is not a grant generator and has not yet been executed against an ephemeral restricted-role PostgreSQL instance. No production/persistent DB touched; no role, grant, migration, app code or CI configuration changed.
+- Latest CI for prior code head `ab2c2a55`: Backend migrations passed and PostgreSQL integration tests were in progress; Frontend TypeScript/Vite build passed and Playwright was in progress. This is not yet a complete CI pass. The new script/docs commits are after that CI checkpoint.
+- Commits: `17363bf1` (audit script), `1874a359` (trigger ACL interpretation fix), `4b14ab1d` (Supplement 24), `e06530ec` (rollout design).
+- Continue: execute the audit in disposable PostgreSQL under a non-superuser role, then codify expected/forbidden privilege assertions in CI. Keep deployment-owner confirmation as a prerequisite for production role changes.
+
 ## 2026-12-09 — Timezone trigger execution-privilege audit
 
 - Inspected V60, V96–V102 and the audit-event policy in V4. Most timezone date helpers/guards are invoker-context functions: runtime needs the exact SELECT/row-lock/helper/domain privileges used by their SQL.
