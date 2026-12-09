@@ -1467,7 +1467,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	`, teacherPrincipalID, teacherRoleID); err != nil {
 		t.Fatalf("revoke Teacher role fixture: %v", err)
 	}
-	attendanceAllowed, err = attendanceSectionAllowed(ctx, tx, teacherPrincipalID, schoolID, section2)
+	attendanceAllowed, err = attendanceSectionAllowed(ctx, tx, teacherPrincipalID, schoolID, section2, today)
 	if err != nil {
 		t.Fatalf("check attendance after Teacher role revocation: %v", err)
 	}
