@@ -2053,6 +2053,8 @@ test("student directory remains view-only when update and archive permissions ar
           principal_id: 102,
           principal_type: "staff",
           school_id: 10,
+          timezone: "Asia/Kolkata",
+          timezone_configured: true,
           username: "e2e-view-only-staff",
           permissions: ["students.read_sensitive", "students.read_basic", "guardians.read", "academic_years.read", "classes.read"],
         },
