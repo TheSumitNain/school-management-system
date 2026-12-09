@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../../../lib/api";
 import { DatePicker } from "../../../shared/components/DatePicker";
-import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
+import { formatSchoolDateOnly, formatSchoolTimestamp, schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
 import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
@@ -34,19 +34,9 @@ function characterCount(value: string) {
 function numberValue(value?: number | null) {
   return value == null ? "" : String(value);
 }
-function dateLabel(value?: string | null, calendarDate = false) {
+function dateLabel(value: string | null | undefined, calendarDate: boolean, timeZone: string | null) {
   if (!value) return "—";
-  // DATE columns are serialized from Go time.Time as midnight timestamps; retain
-  // their calendar day instead of applying the viewer's timezone offset.
-  const dateOnly = calendarDate
-    ? /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.0+)?(?:Z|\+00:00))?$/.exec(value)
-    : null;
-  const parsed = dateOnly
-    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
-    : new Date(value);
-  return Number.isNaN(parsed.getTime())
-    ? value
-    : new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(parsed);
+  return calendarDate ? formatSchoolDateOnly(value) : formatSchoolTimestamp(value, timeZone);
 }
 
 export function StudentHealthSection({ student, canUpdate, onClose }: Props) {
@@ -276,7 +266,7 @@ export function StudentHealthSection({ student, canUpdate, onClose }: Props) {
                 <div className="student-health-history-list">
                   {medicalQuery.data.medical_details.history.map(version => (
                     <article key={version.id}>
-                      <strong>Version {version.version_number} · {dateLabel(version.changed_at)}</strong>
+                      <strong>Version {version.version_number} · {dateLabel(version.changed_at, false, timeZone)}</strong>
                       <dl>
                         <div><dt>Blood group</dt><dd>{version.blood_group || "—"}</dd></div>
                         <div><dt>Allergies</dt><dd>{version.allergies || "—"}</dd></div>
@@ -313,7 +303,7 @@ export function StudentHealthSection({ student, canUpdate, onClose }: Props) {
                 <div className="student-health-history-list">
                   {physicalQuery.data.physical_details.history.filter(record => record.id !== physicalQuery.data?.physical_details.id).map(record => (
                     <article key={record.id}>
-                      <strong>Measured {dateLabel(record.measured_on, true)}</strong>
+                      <strong>Measured {dateLabel(record.measured_on, true, timeZone)}</strong>
                       <dl>
                         <div><dt>Height</dt><dd>{record.height_cm == null ? "—" : record.height_cm + " cm"}</dd></div>
                         <div><dt>Weight</dt><dd>{record.weight_kg == null ? "—" : record.weight_kg + " kg"}</dd></div>
