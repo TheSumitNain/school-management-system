@@ -1804,3 +1804,11 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - Added the optional setting to `backend/.env.example`. Leave it unset in existing development environments until the role membership is provisioned.
 - The end-to-end test requires `RUN_MIGRATION_ROLE_INTEGRATION_TESTS=1` and must run only against the disposable PostgreSQL lab. CI remains on the existing superuser path pending a successful lab run and the complete migration/privilege audit.
 - See [Supplement 26](SCHOOL-TIMEZONE-POSTGRES-MIGRATION-IDENTITY-SUPPLEMENT-26.md).
+
+### Complete migration SQL privilege inventory — Supplement 27
+
+- Static scan completed for all 102 up and 102 down migration files. No PostgreSQL login-role creation, extension/language/database setup, object ownership transfer, or `SET ROLE` statements were found.
+- Up migrations contain extensive tables/functions/triggers and a small explicit set of SECURITY DEFINER trigger-function `REVOKE ... FROM PUBLIC` statements. No direct SQL `GRANT` statements were found in the migration chain.
+- V4 explicitly requires deployment-managed audit_events grants: runtime INSERT/SELECT only, no UPDATE/DELETE/TRUNCATE, and runtime must not own the append-only table. Deployment grant implementation is not present in the repository.
+- Critical blocker: a new owner role can own newly created objects, but cannot automatically alter legacy objects owned by another role. The local audit saw application objects owned by postgres. Existing-environment migration requires a reviewed object-level ownership reconciliation plan; no blanket REASSIGN OWNED.
+- Backend CI passed at commit `7c48371` using the existing superuser CI identity; it did not run the gated owner-role integration test. See [Supplement 27](SCHOOL-TIMEZONE-MIGRATION-SQL-PRIVILEGE-INVENTORY-SUPPLEMENT-27.md).
