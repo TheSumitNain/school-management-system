@@ -56,3 +56,22 @@ The inspected migration files do not create PostgreSQL login roles. This is a sc
 6. Confirm production hosting, connection proxy/pool behavior, backup/restore, operational access and migration execution ownership before any production role rollout.
 
 Do not change the existing superuser CI path or production configuration until the end-to-end restricted-role path passes. Do not create these roles in the shared local PostgreSQL cluster.
+
+## Migration runner implementation boundary
+
+The migration executable now accepts optional `DB_MIGRATION_ROLE`. When set, it validates a conservative lowercase PostgreSQL role identifier and adds PostgreSQL startup option `-c role=<identifier>` to the migration DSN. The login remains `DB_USER`; no API/runtime database connection reads or applies this setting. When unset, the migration DSN retains the existing behavior.
+
+Added tests cover the no-role compatibility path, startup-option construction, invalid role-name rejection, and a gated end-to-end test using the actual golang-migrate PostgreSQL driver. The gated test creates a temporary migration that creates an isolated schema/table, runs it through `migrate.New(...).Up()`, then verifies:
+- `current_user` is the configured migration owner;
+- `session_user` remains the authenticated migrator;
+- both the probe table and golang-migrate version table are owned by the migration owner.
+
+The end-to-end test is intentionally skipped unless `RUN_MIGRATION_ROLE_INTEGRATION_TESTS=1` is explicitly set against a disposable database where the login is permitted to SET ROLE to the configured owner. It cleans up its unique probe schema and migration-version table. The existing CI workflow has not been switched to this path and no runtime grants have been added.
+
+Example isolated-lab invocation (run from `backend`, after provisioning the owner/migrator membership and exporting the lab connection values):
+
+```sh
+RUN_MIGRATION_ROLE_INTEGRATION_TESTS=1 DB_MIGRATION_ROLE=school_owner go test ./cmd/migrate -run TestMigrationStartupRoleEndToEnd -count=1
+```
+
+On Windows CMD, set the two variables with `set` before running the focused Go test. Do not run this against `school_management` or `school_management_test`; use only the disposable PostgreSQL lab.
