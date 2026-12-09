@@ -374,7 +374,7 @@ func TestStaffProfileTextLimitsCountUnicodeCharactersOnCreate(t *testing.T) {
 	}
 
 	profile.FullName = strings.Repeat("🔤", 161)
-	if _, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.two", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount {
+	if _, err := service.CreateWithProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, "teacher.two", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount {
 		t.Fatalf("161-character full name creation error = %v, want ErrInvalidStaffAccount", err)
 	}
 	profile.FullName = strings.Repeat("🔤", 160)
