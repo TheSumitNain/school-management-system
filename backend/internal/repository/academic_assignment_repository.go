@@ -161,6 +161,9 @@ func (r *AcademicRepository) RevokeTeacherSubjectAssignment(ctx context.Context,
   tx, err := r.db.Begin(ctx); if err != nil { return fmt.Errorf("begin teacher assignment end: %w", err) }
   defer func(){ _ = tx.Rollback(ctx) }()
   if err = authorizeAcademic(ctx, tx, actorID, schoolID, "teacher_assignments.manage"); err != nil { return err }
+  timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+  if calendarErr != nil { return calendarErr }
+  if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
   var yearID, sectionID, subjectID, teacherID int64
   err = tx.QueryRow(ctx, `UPDATE teacher_subject_assignments
     SET effective_to=$3
@@ -471,6 +474,9 @@ func (r *AcademicRepository) ReplaceClassInchargeAssignment(ctx context.Context,
   tx, err := r.db.Begin(ctx); if err != nil { return fmt.Errorf("begin class in-charge assignment end: %w",err) }
   defer func(){ _ = tx.Rollback(ctx) }()
   if err=authorizeAcademic(ctx,tx,actorID,schoolID,"class_incharge_assignments.manage"); err!=nil { return err }
+  timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+  if calendarErr != nil { return calendarErr }
+  if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
   var yearID,sectionID,teacherID int64
   err=tx.QueryRow(ctx,`UPDATE class_incharge_assignments
     SET effective_to=$3
