@@ -9,7 +9,8 @@ import {
 import type { StudentEnrollment, StudentProfile } from "../api";
 import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
-import { schoolDateValue } from "../../../shared/date/schoolDate";
+import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import { Modal } from "../../../shared/components/Modal";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { notifyToast } from "../../../shared/notifications";
@@ -29,10 +30,6 @@ type Tab = "students" | "enrollments";
 
 const STUDENT_DIRECTORY_PAGE_SIZE = 20;
 
-function localDateValue() {
-  return schoolDateValue();
-}
-
 function dateLabel(value: string, calendarDate = false) {
   // PostgreSQL DATE values scanned into Go time.Time may be JSON timestamps at
   // midnight UTC. Keep the stored calendar day stable in every browser timezone.
@@ -48,6 +45,8 @@ function dateLabel(value: string, calendarDate = false) {
 }
 
 export function StudentManagementPage({ permissions }: Props) {
+  const { timeZone, configured } = useSchoolTimezone();
+  const todayDate = configured && timeZone ? schoolDateValueForTimezone(timeZone) : "";
   const canReadStudents = permissions.includes("students.read_sensitive");
   const canReadEnrollments = permissions.includes("students.read_basic");
   const canReadGuardians = permissions.includes("guardians.read");
@@ -78,7 +77,7 @@ export function StudentManagementPage({ permissions }: Props) {
   const [selectedStudentID, setSelectedStudentID] = useState("");
   const [academicYearID, setAcademicYearID] = useState(0);
   const [selectedSectionID, setSelectedSectionID] = useState("");
-  const [enrolledAt, setEnrolledAt] = useState(localDateValue);
+  const [enrolledAt, setEnrolledAt] = useState("");
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [studentToArchive, setStudentToArchive] = useState<StudentProfile | null>(null);
@@ -126,6 +125,10 @@ export function StudentManagementPage({ permissions }: Props) {
   }, [enrollmentQuery.data, enrollmentQuery.isFetching, enrollmentOffset]);
 
   useEffect(() => {
+    if (todayDate && !enrolledAt && (action === "create" || showEnrollment)) setEnrolledAt(todayDate);
+  }, [todayDate, enrolledAt, action, showEnrollment]);
+
+  useEffect(() => {
     if ((action === "create" || showEnrollment) && academicYearID === 0 && activeYears.length > 0) {
       setAcademicYearID(activeYears.find(year => year.is_current)?.id ?? activeYears[0].id);
     }
@@ -144,7 +147,7 @@ export function StudentManagementPage({ permissions }: Props) {
     if (next === "create") {
       setAcademicYearID(activeYears.find(year => year.is_current)?.id ?? activeYears[0]?.id ?? 0);
       setSelectedSectionID("");
-      setEnrolledAt(localDateValue());
+      setEnrolledAt(todayDate);
     }
   }
   async function submitStudent(event: FormEvent<HTMLFormElement>) {
@@ -155,6 +158,7 @@ export function StudentManagementPage({ permissions }: Props) {
     const fullName = String(form.get("full_name") ?? "").trim();
     const rollNumber = String(form.get("roll_number") ?? "").trim();
     const errors: Record<string, string> = {};
+    if (action === "create" && !configured) errors.admission_date = "School timezone is not configured. Ask a Platform Admin to configure it before admitting students.";
     if (action === "create" && !admissionNumber) errors.admission_number = "Enter the admission number for this academic year.";
     else if (action === "create" && Array.from(admissionNumber).length > 50) errors.admission_number = "Admission number must be 50 characters or fewer.";
     if (action === "create" && Array.from(rollNumber).length > 30) errors.roll_number = "Roll number must be 30 characters or fewer.";
@@ -216,6 +220,7 @@ export function StudentManagementPage({ permissions }: Props) {
     if (yearsQuery.isLoading || yearsQuery.isError || sectionsQuery.isLoading || sectionsQuery.isError || studentOptionsQuery.isLoading || studentOptionsQuery.isError) return;
     const form = new FormData(event.currentTarget);
     const errors: Record<string, string> = {};
+    if (!configured) errors.enrolled_at = "School timezone is not configured. Ask a Platform Admin to configure it before enrolling students.";
     const admissionNumber = String(form.get("admission_number") ?? "").trim();
     const rollNumber = String(form.get("roll_number") ?? "").trim();
     if (!selectedStudentID) errors.student_id = "Search for and select a student.";
@@ -244,7 +249,7 @@ export function StudentManagementPage({ permissions }: Props) {
       setStudentSearch("");
       setSelectedStudentID("");
       setSelectedSectionID("");
-      setEnrolledAt(localDateValue());
+      setEnrolledAt(todayDate);
       notifyToast("success", "Student enrolled successfully.");
       setFeedback(null);
     } catch (error) {
@@ -268,11 +273,12 @@ export function StudentManagementPage({ permissions }: Props) {
   const pageCount = Math.max(1, Math.ceil(total / STUDENT_DIRECTORY_PAGE_SIZE));
 
   return <div className="content student-page">
+    {!configured && <div className="student-feedback error" role="status">This school's timezone is not configured. Admission, enrollment and archive date validation require a Platform Admin to configure an IANA timezone. No IST or browser-time fallback is used.</div>}
     <div className="heading">
       <div><span className="eyebrow">PEOPLE & LEARNING</span><h1>Students</h1><p>Manage student records and school-year enrollments.</p></div>
       <div className="student-heading-actions">
         {canCreate && canReadStudents && canReadYears && canReadSections && tab === "students" && <button className="primary" type="button" onClick={() => openStudent("create")}><Plus size={16}/> New admission</button>}
-        {canCreate && canReadStudents && canReadEnrollments && canReadYears && canReadSections && tab === "enrollments" && <button className="primary" type="button" onClick={() => {setFieldErrors({});setFeedback(null);setStudentSearch("");setSelectedStudentID("");setAcademicYearID(activeYears.find(year=>year.is_current)?.id??activeYears[0]?.id??0);setSelectedSectionID("");setEnrolledAt(localDateValue());setShowEnrollment(true);}}><Plus size={16}/> Enroll student</button>}
+        {canCreate && canReadStudents && canReadEnrollments && canReadYears && canReadSections && tab === "enrollments" && <button className="primary" type="button" onClick={() => {setFieldErrors({});setFeedback(null);setStudentSearch("");setSelectedStudentID("");setAcademicYearID(activeYears.find(year=>year.is_current)?.id??activeYears[0]?.id??0);setSelectedSectionID("");setEnrolledAt(todayDate);setShowEnrollment(true);}}><Plus size={16}/> Enroll student</button>}
       </div>
     </div>
     <div className="student-tabs" role="group" aria-label="Student management views">
