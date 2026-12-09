@@ -21,6 +21,7 @@ func TestStudentCurriculumV44PostgresIntegration(t *testing.T) {
 	if err := tx.QueryRow(ctx, `SELECT school_id, principal_id FROM users WHERE id=$1`, userID).Scan(&schoolID, &actorPrincipalID); err != nil {
 		t.Fatalf("load integration actor: %v", err)
 	}
+	ctx = integrationSchoolCalendarContextForSchool(t, ctx, pool, schoolID)
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	var yearID, classID, sectionID, secondSectionID, subjectID, standaloneSubjectID, compulsorySubjectID, studentID, enrollmentID, secondStudentID, secondEnrollmentID int64
 	if err := tx.QueryRow(ctx, `
