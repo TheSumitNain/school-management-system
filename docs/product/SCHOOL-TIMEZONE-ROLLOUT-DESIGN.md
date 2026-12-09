@@ -653,6 +653,6 @@ Migration `000097_use_school_timezone_for_staff_attendance_date` now replaces th
 - The migration has a preflight that aborts with SQLSTATE `PZ002` if any existing school has a missing, blank, whitespace-padded, or PostgreSQL-invalid timezone. This deliberately makes explicit Platform Admin reconciliation a deployment prerequisite rather than silently enabling fail-closed behavior for unresolved tenants.
 - The down migration restores the V86 fixed-IST function body, including the effective-date projection exception.
 
-Integration coverage checks the installed trigger function, exercises school-local date resolution for Kolkata, Dubai, London and Los Angeles at the same UTC instant, and verifies the unresolved-timezone preflight rejects an unresolved school.
+Integration coverage checks the installed trigger function, exercises school-local date resolution for Kolkata, Dubai, London and Los Angeles at the same UTC instant, changes a tenant from UTC+14 to UTC-12 and confirms an existing attendance date is then rejected by the real UPDATE trigger, and verifies the unresolved-timezone preflight rejects an unresolved school.
 
 **Cutover boundary:** V97 changes only the database enforcement function. It does not by itself complete Staff Attendance frontend defaults, Staff Leave service/repository date checks, or the rest of the project-wide timezone migration. Do not claim whole-project or even full Staff Attendance completion until those consumers are migrated and the coordinated tests pass.
