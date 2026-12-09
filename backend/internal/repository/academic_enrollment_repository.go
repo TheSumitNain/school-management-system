@@ -225,8 +225,11 @@ func (r *AcademicRepository) ListStudentEnrollments(ctx context.Context, actorID
 	if err != nil { return nil, fmt.Errorf("begin student enrollment history read: %w", err) }
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := authorizeAcademic(ctx, tx, actorID, schoolID, "students.read_basic"); err != nil { return nil, err }
-	_, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
+	// The current-day class-in-charge visibility predicate below must observe
+	// the same school timezone for the lifetime of this read transaction.
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	rows, err := tx.Query(ctx, `SELECT e.id,e.school_id,e.student_id,e.academic_year_id,e.class_id,e.section_id,e.roll_number,
 		e.class_name_snapshot,e.section_name_snapshot,e.admission_number,e.admission_date,e.status,e.enrolled_at,e.ended_at,e.created_at,e.updated_at,st.full_name,
 		EXISTS (SELECT 1 FROM principal_roles pr JOIN roles r ON r.id=pr.role_id
