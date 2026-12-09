@@ -977,6 +977,8 @@ func (r *UserRepository) ResetStaffPassword(
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	var targetUserID int64
+
 	if _, err := tx.Exec(ctx,
 		`SELECT pg_advisory_xact_lock(hashtextextended('refresh-principal:' || $1::bigint::text,0))`,
 		targetPrincipalID,
