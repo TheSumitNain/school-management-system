@@ -1897,7 +1897,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO student_enrollments
 			(school_id,student_id,academic_year_id,class_id,section_id,admission_number,admission_date,enrolled_at)
-		VALUES($1,$2,$3,$4,$5,$6,DATE '2030-04-01',public.school_local_date($1,statement_timestamp())) RETURNING id
+		VALUES($1,$2,$3,$4,$5,$6,public.school_local_date($1,statement_timestamp()),public.school_local_date($1,statement_timestamp())) RETURNING id
 	`, schoolID, deactivationStudentID, switchYear.ID, sourceClassID, promotionSectionID, "DEACTIVATE-ENR-"+suffix).Scan(&deactivationEnrollmentID); err != nil {
 		t.Fatalf("create enrollment after section impact preview: %v", err)
 	}
