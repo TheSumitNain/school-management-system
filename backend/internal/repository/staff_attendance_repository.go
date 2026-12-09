@@ -513,9 +513,6 @@ func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID,
 }
 
 func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, schoolID, staffID int64, day time.Time, leaveCode, duration string, halfDaySession *string, remarks *string) (*StaffAttendanceRecord, error) {
-    today, err := staffAttendanceToday(ctx, time.Now().UTC())
-    if err != nil { return nil, err }
-
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || staffID <= 0 || !validStaffLeaveTypeCode(leaveCode) || (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
 
     if duration == "half_day" { if halfDaySession == nil || (*halfDaySession != "first_half" && *halfDaySession != "second_half") { return nil, ErrInvalidStaffAttendance } } else { halfDaySession = nil }
@@ -526,6 +523,9 @@ func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, scho
     defer func() { _ = tx.Rollback(ctx) }()
     markPermissionErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.mark")
     pastPermissionErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.correct_past")
+    if err := staffAttendancePermissionPreflight(markPermissionErr, pastPermissionErr); err != nil { return nil, err }
+    today, err := staffAttendanceToday(ctx, time.Now().UTC())
+    if err != nil { return nil, err }
     if err := lockStaffAttendanceSchoolTimezone(ctx, tx, schoolID); err != nil { return nil, err }
     if err := authorizeStaffAttendanceDatePermission(markPermissionErr, pastPermissionErr, date, today); err != nil { return nil, err }
     if date > today { return nil, ErrStaffAttendanceFutureDate }
@@ -551,9 +551,6 @@ func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, scho
     return r.get(ctx,schoolID,id)
 }
 func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, schoolID, recordID int64, leaveCode, duration string, halfDaySession *string, remarks *string) (*StaffAttendanceRecord, error) {
-    today, err := staffAttendanceToday(ctx, time.Now().UTC())
-    if err != nil { return nil, err }
-
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || recordID <= 0 ||
         !validStaffLeaveTypeCode(leaveCode) || (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
 
@@ -567,6 +564,8 @@ func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, sc
     if pastErr!=nil&&!errors.Is(pastErr,ErrGuardianAccessDenied){return nil,pastErr}
     canSame,canPast:=sameDayErr==nil,pastErr==nil
     if !canSame&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
+    today, err := staffAttendanceToday(ctx, time.Now().UTC())
+    if err != nil { return nil, err }
     if err:=lockStaffAttendanceSchoolTimezone(ctx,tx,schoolID);err!=nil{return nil,err}
     if err:=ensureStaffLeaveTypeForSchool(ctx,tx,schoolID,leaveCode);err!=nil{return nil,err}
     var observedDay time.Time
@@ -621,9 +620,6 @@ func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, sc
     return r.get(ctx,schoolID,recordID)
 }
 func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolID, recordID int64, status string, remarks *string) (*StaffAttendanceRecord, error) {
-    today, err := staffAttendanceToday(ctx, time.Now().UTC())
-    if err != nil { return nil, err }
-
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
         return nil, ErrInvalidStaffAttendance
     }
@@ -648,6 +644,8 @@ func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolI
     if !canUpdateSameDay && !canCorrectPast {
         return nil, ErrStaffAttendanceAccessDenied
     }
+    today, err := staffAttendanceToday(ctx, time.Now().UTC())
+    if err != nil { return nil, err }
     if err := lockStaffAttendanceSchoolTimezone(ctx, tx, schoolID); err != nil { return nil, err }
     if recordID <= 0 || !validStaffAttendanceWriteStatus(strings.TrimSpace(status)) {
         return nil, ErrInvalidStaffAttendance
