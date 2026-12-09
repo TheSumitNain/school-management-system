@@ -1697,3 +1697,12 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - Neither the global advisory gate nor all-school row-lock gate is approved. Do not add a row-trigger school lock as a shortcut.
 - Before migrating the six residual fixed-IST guards, obtain production role grants / deployment evidence and enforce a controlled write boundary, or get explicit deployment-owner acceptance of a narrowly bounded direct-SQL writer contract.
 - Supplement 15 commit: `110575c9ef5e70344e2b046a60ddde7b2c706cbf`.
+
+
+### Runtime / migration database identity evidence — Supplement 16
+
+- The API pool and `cmd/migrate` both currently use the same `DB_USER` / `DB_PASSWORD` configuration. The checked-in development example and Backend CI both use `postgres`; CI runs migrations and integration tests under that identity.
+- The reviewed repository contains no deployment provisioning evidence for production PostgreSQL roles/grants or a separate migration credential. This does not establish what production currently uses; it means a restricted direct-DML boundary cannot be certified from this repository.
+- Supplement 16 recommends a tested least-privilege runtime role and separate migration identity, with PostgreSQL CI applying migrations as the elevated role and running integration tests as the runtime role. SECURITY DEFINER trigger execution and object ownership must be included in that validation.
+- No credential split or privilege migration is included in this documentation-only batch; doing so without the full role/grant design could break existing trigger paths.
+- Supplement 16 commit: `4b91b3799b4c4290cbc4aecad78fa84697b61bfe`.
