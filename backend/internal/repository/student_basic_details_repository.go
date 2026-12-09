@@ -112,10 +112,10 @@ func (r *AcademicRepository) SaveStudentBasicDetails(
 	if err := authorizeAcademic(ctx, tx, actorID, schoolID, "students.read_sensitive"); err != nil {
 		return nil, err
 	}
-	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
-	if calendarErr != nil { return nil, calendarErr }
-	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	if dateOfBirth != nil {
+		timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+		if calendarErr != nil { return nil, calendarErr }
+		if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 		birthDate := dateOfBirth.Format("2006-01-02")
 		todayDate, parseErr := time.Parse("2006-01-02", today)
 		if parseErr != nil { return nil, ErrSchoolTimezoneInvalid }
