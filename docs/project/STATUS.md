@@ -4,7 +4,7 @@
 - Added [Runtime PostgreSQL Privilege Audit Supplement 24](../product/SCHOOL-TIMEZONE-RUNTIME-PRIVILEGE-AUDIT-SUPPLEMENT-24.md) and linked it from timezone rollout design.
 - Corrected trigger ACL interpretation: PostgreSQL checks trigger-function EXECUTE when creating a trigger, not every time an existing trigger fires. Invoker-context trigger SQL still requires the invoking role's underlying table privileges.
 - The script is not a grant generator and has not yet been executed against an ephemeral restricted-role PostgreSQL instance. No production/persistent DB touched; no role, grant, migration, app code or CI configuration changed.
-- Latest CI for prior code head `ab2c2a55`: Backend migrations passed and PostgreSQL integration tests were in progress; Frontend TypeScript/Vite build passed and Playwright was in progress. This is not yet a complete CI pass. The new script/docs commits are after that CI checkpoint.
+- Latest CI for prior code head `ab2c2a55`: Backend migrations passed, but PostgreSQL integration tests were cancelled and go vet was skipped; Frontend TypeScript/Vite build passed, but Playwright was cancelled. Both workflows concluded cancelled, so this is not a complete CI pass. The new script/docs commits are after that CI checkpoint.
 - Commits: `17363bf1` (audit script), `1874a359` (trigger ACL interpretation fix), `4b14ab1d` (Supplement 24), `e06530ec` (rollout design).
 - Continue: execute the audit in disposable PostgreSQL under a non-superuser role, then codify expected/forbidden privilege assertions in CI. Keep deployment-owner confirmation as a prerequisite for production role changes.
 
