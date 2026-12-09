@@ -396,8 +396,8 @@ func(r *StaffLeaveRepository) Cancel(ctx context.Context,actor,school,id int64,r
  if reason==""{return ErrInvalidStaffLeave}
 
  cancelledStart:=todayDate
- if startDate.After(today){cancelledStart=startDate}
- partial:=startDate.Before(today)
+ if startDate.After(todayDate){cancelledStart=startDate}
+ partial:=startDate.Before(todayDate)
  action:="staff.leave.cancelled"
  newStatus:="cancelled"
  if partial {action="staff.leave.partially_cancelled";newStatus="approved"}
