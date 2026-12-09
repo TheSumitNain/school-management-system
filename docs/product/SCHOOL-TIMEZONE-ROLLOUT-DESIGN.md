@@ -1770,3 +1770,12 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - V60 `grant_staff_substitution_permissions()` is a SECURITY DEFINER exception with fixed `search_path=pg_catalog,public` and explicit PUBLIC EXECUTE revocation. Preserve and test its owner/ACL/trigger relationship.
 - V4 already documents audit_events INSERT/SELECT-only application access and separate table ownership.
 - See [Supplement 23](SCHOOL-TIMEZONE-TRIGGER-PRIVILEGE-INVENTORY-SUPPLEMENT-23.md). This is a scoped inventory, not a complete grant matrix; no privileges or runtime behavior changed.
+
+
+### Read-only runtime privilege audit — Supplement 24
+
+- Added `backend/scripts/audit_runtime_db_privileges.sql`, a psql read-only inventory of role attributes/memberships, schema/table/sequence/function ACLs, object ownership, trigger function security settings, RLS policies and default privileges.
+- It is not a grant generator. Reconcile results against repository SQL and trigger dependencies; separately review RLS.
+- PostgreSQL trigger function EXECUTE ACL is checked at trigger creation, not every time an existing trigger fires. The audit output is informational and not a requirement to grant runtime EXECUTE on every trigger function.
+- Script has not yet been run against an ephemeral restricted-role database. No credentials, grants, migrations, runtime code or CI configuration changed.
+- See [Supplement 24](SCHOOL-TIMEZONE-RUNTIME-PRIVILEGE-AUDIT-SUPPLEMENT-24.md).
