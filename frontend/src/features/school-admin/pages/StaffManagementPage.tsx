@@ -478,7 +478,7 @@ export function StaffManagementPage({ permissions }: Props) {
       if (!designation || Array.from(designation).length > 100) nextErrors.designation = "Enter a designation (up to 100 characters).";
       if (!/^\+?[0-9]{10,15}$/.test(mobileNumber)) nextErrors.mobile_number = "Enter one mobile number with 10–15 digits; an international + prefix is allowed.";
       if (!isValidStaffEmail(email)) nextErrors.email = "Enter a valid email address.";
-      if (joiningDate && joiningDate > schoolDateValueYearsAhead(1)) nextErrors.joining_date = "Joining date cannot be more than one year ahead.";
+      if (joiningDate && Boolean(timeZone) && joiningDate > schoolDateValueYearsAheadForTimezone(1, timeZone!)) nextErrors.joining_date = "Joining date cannot be more than one year ahead.";
       if (employmentEndDate && joiningDate && employmentEndDate < joiningDate) nextErrors.employment_end_date = "Employment end date cannot be before joining date.";
       if (employmentEndDate && employmentEndReason !== "relieved" && employmentEndReason !== "terminated") nextErrors.employment_end_reason = "Choose Relieved or Terminated.";
       if (!employmentEndDate && employmentEndReason) nextErrors.employment_end_reason = "Select an employment end date first.";
