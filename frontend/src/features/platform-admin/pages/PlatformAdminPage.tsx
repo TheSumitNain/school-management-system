@@ -250,9 +250,9 @@ export function PlatformAdminPage({ permissions }: Props) {
           {auditQuery.isPending ? <div className="table-message">Loading platform audit history…</div>
             : auditQuery.error ? <div className="table-message error-text">{auditQuery.error instanceof Error ? auditQuery.error.message : "Unable to load audit history."}<button className="platform-inline-button" onClick={() => void auditQuery.refetch()}>Retry</button></div>
             : auditQuery.data?.events.length ? <>
-              <div className="table-scroll"><table><thead><tr><th>Date & time</th><th>Actor</th><th>Action</th><th>Resource</th><th>School</th><th>Outcome</th><th>Timezone change details</th></tr></thead><tbody>
+              <div className="table-scroll"><table><thead><tr><th>Date & time (UTC)</th><th>Actor</th><th>Action</th><th>Resource</th><th>School</th><th>Outcome</th><th>Timezone change details</th></tr></thead><tbody>
                 {auditQuery.data.events.map(event => <tr key={event.id}>
-                  <td>{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(event.created_at))}</td>
+                  <td>{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(event.created_at))}</td>
                   <td>{event.actor_email ?? "System"}</td>
                   <td><b>{event.action}</b></td>
                   <td>{event.resource_type}{event.resource_id ? ` · #${event.resource_id}` : ""}</td>
