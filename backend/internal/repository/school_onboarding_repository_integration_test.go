@@ -280,13 +280,37 @@ func TestPlatformTimezoneUpdateWaitsForDateSensitiveSchoolOperationPostgresInteg
 		resultCh <- updateErr
 	}()
 
-	// Give the repository request time to reach SELECT ... FOR UPDATE. If it
-	// returns while the shared lock is held, timezone mutation is not serialized.
-	select {
-	case updateErr := <-resultCh:
-		_ = operationTx.Rollback(ctx)
-		t.Fatalf("Platform Admin timezone update returned before shared lock released: %v", updateErr)
-	case <-time.After(150 * time.Millisecond):
+	// Observe PostgreSQL's actual lock wait rather than relying on a sleep:
+	// the repository connection must reach its school-row SELECT ... FOR UPDATE
+	// and be blocked by the tenant transaction's FOR SHARE lock.
+	lockWaitDeadline := time.NewTimer(5 * time.Second)
+	defer lockWaitDeadline.Stop()
+	lockWaitTicker := time.NewTicker(10 * time.Millisecond)
+	defer lockWaitTicker.Stop()
+	waitingOnSchoolLock := false
+	for !waitingOnSchoolLock {
+		select {
+		case updateErr := <-resultCh:
+			_ = operationTx.Rollback(ctx)
+			t.Fatalf("Platform Admin timezone update returned before shared lock released: %v", updateErr)
+		case <-lockWaitDeadline.C:
+			_ = operationTx.Rollback(ctx)
+			t.Fatal("Platform Admin timezone update never appeared in PostgreSQL waiting on a lock")
+		case <-lockWaitTicker.C:
+			if err := pool.QueryRow(ctx, `
+				SELECT EXISTS (
+					SELECT 1
+					  FROM pg_stat_activity
+					 WHERE datname=current_database()
+					   AND wait_event_type='Lock'
+					   AND position('SELECT timezone FROM schools' in query)>0
+					   AND position('FOR UPDATE' in query)>0
+				)
+			`).Scan(&waitingOnSchoolLock); err != nil {
+				_ = operationTx.Rollback(ctx)
+				t.Fatalf("observe Platform Admin PostgreSQL lock wait: %v", err)
+			}
+		}
 	}
 
 	if err := operationTx.Commit(ctx); err != nil {
