@@ -324,8 +324,8 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  async function confirmCancel(){
   if(cancelTarget===null)return;
   if(!canManageRequests){setCancelTarget(null);return;}
-  if(!todayDate){setCancelError("School timezone is not configured. Resolve it before cancelling approved leave.");return;}
   const target=requests.data?.data.find(item=>item.id===cancelTarget);
+  if(target?.status==="approved"&&!todayDate){setCancelError("School timezone is not configured. Resolve it before cancelling approved leave.");return;}
   if(!target||!(target.status==="pending"||target.status==="approved")||(target.status==="approved"&&target.end_date.slice(0,10)<todayDate)){
    setCancelTarget(null);setCancelReason("");setCancelError("");return;
   }
@@ -345,7 +345,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  return <section className="staff-leave-workspace">
   <div className="staff-leave-heading"><div><h2>{activePane==="requests"?"Leave applications":"Holiday calendar"}</h2><p>{activePane==="requests"?"Review staff leave applications and approval decisions.":"Manage the school holiday calendar for the selected Academic Year."}</p></div></div>
 
-  {activePane==="requests"&&<div className="staff-leave-grid staff-leave-requests-grid">{!configured&&<p className="staff-leave-note" role="status">School timezone is unresolved. Date-sensitive leave requests and approved-leave cancellations are unavailable until a Platform Admin configures and validates the school’s IANA timezone.</p>}
+  {activePane==="requests"&&<div className="staff-leave-grid staff-leave-requests-grid">{!configured&&<p className="staff-leave-note" role="status">School timezone is unresolved. New leave requests and date-sensitive approved-leave cancellations are unavailable until a Platform Admin configures and validates the school’s IANA timezone. Pending requests can still be cancelled.</p>}
    {canManageRequests&&!canReadStaff&&<p className="staff-leave-note" role="status">Creating a leave request on behalf of an employee also requires Staff Directory read access so an authorized employee can be selected. Your leave viewing and decision permissions remain available.</p>}
    {canManageRequests&&canReadStaff&&staffLoading&&<p className="staff-leave-note" role="status">Loading eligible staff members…</p>}
    {canManageRequests&&canReadStaff&&staffError&&<p className="staff-leave-error" role="alert">Unable to load the staff directory for on-behalf submission. <button type="button" onClick={onRetryStaff}>Try again</button></p>}
