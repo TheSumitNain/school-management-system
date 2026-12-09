@@ -273,7 +273,10 @@ func TestStaffProfileServiceFailsClosedWithoutCalendarContext(t *testing.T) {
 	service := NewStaffAccountService(repo, alwaysClearPasswordChecker{})
 	profile := models.StaffProfile{EmployeeCode:"EMP-27", FullName:"Teacher One", Designation:"Teacher", MobileNumber:"9876543210", StaffType:"teaching", EmploymentStatus:"active"}
 	if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, profile); !errors.Is(err, schooltime.ErrCalendarContextMissing) {
-		t.Fatalf("missing calendar error=%v, want ErrCalendarContextMissing", err)
+		t.Fatalf("missing calendar update error=%v, want ErrCalendarContextMissing", err)
+	}
+	if _, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", profile); !errors.Is(err, schooltime.ErrCalendarContextMissing) {
+		t.Fatalf("missing calendar create error=%v, want ErrCalendarContextMissing", err)
 	}
 	if repo.profileCalls != 0 { t.Fatalf("missing calendar reached repository %d times", repo.profileCalls) }
 }
