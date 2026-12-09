@@ -379,3 +379,26 @@ This batch traces the date-sensitive academic scheduling consumers. No runtime b
 8. Do not enable tenant-local scheduling semantics until every school has been explicitly reconciled and validated in both Go and PostgreSQL timezone databases. Keep historical effective DATE values and existing cover DATE values unchanged; timezone configuration updates must not rewrite these records.
 
 Until the coordinated migration and reconciliation gate is complete, Academic Year and timetable DATE/TIME storage remains structurally valid, but teacher assignment and substitution "today/current/future" semantics still depend on legacy IST. This audit does not mark scheduling timezone support complete.
+
+
+## Exams, assessments, results and report cards — current implementation inventory
+
+Repository inventory on this branch confirms that there is currently no Exams/Assessment/Results/Report Cards feature module, no corresponding Go handler/service/repository, no exam/result schema migration, and no school-admin exam/results page. Therefore there are no existing exam-date consumers to migrate in this batch. This is an implementation-scope finding, not a claim that exam timezone support is complete.
+
+### Required timezone contract before these modules are introduced
+
+- Exam date, assessment date, result publication date (when represented as a school calendar day), report-card issue date, and academic-year association must be stored as school-local calendar DATE values. Do not serialize them as midnight UTC instants or shift them when a school's timezone changes.
+- Exam start/end clock times and session periods are local wall-clock TIME values tied to the school's timezone. A future implementation that needs to resolve an actual instant (for example, remote examination opening/closing, online proctoring, timed release, or notifications) must combine the local date + local time + configured IANA timezone using an explicit, documented ambiguity/nonexistent-time policy, then persist the resolved event as a UTC instant.
+- Result publication, scheduled report-card release, reminder and exam-notification execution must use each school's configured timezone. Background workers must load the tenant timezone from the school record and must not use process timezone, browser timezone, database session timezone, or a fixed IST value.
+- Actual event/audit timestamps (created_at, published_at, sent_at, updated_at) remain UTC instants (TIMESTAMPTZ) and are displayed in the school's timezone. Platform-wide audit events without a school timezone must retain an explicitly declared platform display timezone rather than silently using the viewer's browser zone.
+- Date-only validation and scheduling must use the authenticated tenant calendar and the shared school-timezone transaction lock for date-sensitive writes. No request body or query parameter may select a timezone.
+- If the school timezone is unresolved, exam creation/scheduling/publication operations that depend on "today", future/past classification, or local wall-clock execution must fail closed with an actionable configuration error. Do not infer the timezone from India locale, school address, or browser settings.
+- Keep academic-year boundaries and exam dates as DATE comparisons. Validate that each exam date lies within its selected academic year; do not convert those values into instants merely to compare them.
+- Tests must cover at least Asia/Kolkata, Asia/Dubai, Europe/London and America/Los_Angeles around UTC midnight, DST transitions (including ambiguous and nonexistent local times), unresolved/invalid timezone, stale authenticated snapshots, concurrent Platform Admin timezone changes, and scheduled worker execution per tenant.
+- Timezone changes must not rewrite historic exam dates, result dates, report-card issue dates, or already-recorded UTC publication/notification instants. Any future rescheduling is an explicit business operation with audit history.
+
+### Implementation gate
+
+Before adding an Exams module, reuse schooltime.Calendar, authenticated calendar context, public.school_local_date, timezone validation/reconciliation, and the school-row FOR SHARE lock contract. Do not introduce another standalone IST helper or an independent date/time conversion utility. Add the feature's schema, handlers, services, repository, frontend date picker and worker together with cross-timezone tests.
+
+This inventory records that the Exams/Results/Report Cards domain is not yet implemented on this branch; its timezone behavior must be tenant-aware from its first migration rather than retrofitted after fixed-IST rules become persistent.
