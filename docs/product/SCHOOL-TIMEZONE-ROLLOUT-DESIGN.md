@@ -757,3 +757,14 @@ The academic assignment lifecycle now has explicit school-calendar handling in i
 The date-only fields remain SQL DATE values; historical assignment and substitution dates are not shifted. The recurring weekly timetable has no occurrence date, so its existing dependency-resolution restrictions remain unchanged.
 
 **Validation status:** the latest backend and frontend GitHub Actions runs for the branch are still in progress. The preceding CI attempt exposed test-helper call-site compile errors; the affected integration-test call sites were aligned with the current helper signature and the new run must confirm the result. Do not mark this batch validated until both latest workflows complete successfully.
+
+
+### Student Attendance and archive lifecycle verification
+
+- Student Attendance handlers attach the authenticated `SchoolCalendar` to the operation context; repository list/mark/update paths fail closed when it is unavailable and classify current/past dates from one tenant-local snapshot.
+- Attendance mark/update transactions verify and hold the school's timezone row lock before locking student or attendance rows. The SQL trigger introduced by V98 independently enforces the affected school's local current date for direct SQL writers.
+- V98 preserves the approved V82 eligibility contract: the selected academic-year range and enrollment end date are enforced, but admission date is not used as an attendance start boundary. Attendance remains a DATE value.
+- Student archive resolves the same authenticated calendar, locks/verifies the timezone before changing the student, and closes active enrollments with the captured tenant-local date. Existing enrollment and attendance history is retained; future-dated enrollment starts are protected by `GREATEST(local_today, enrolled_at)`.
+- Integration coverage checks the tenant-local trigger definition, academic-year/future-date boundaries, and archive closure using `public.school_local_date(...)`.
+
+These paths are code-reviewed at the current feature branch head; CI status must be checked separately before treating the batch as validated.
