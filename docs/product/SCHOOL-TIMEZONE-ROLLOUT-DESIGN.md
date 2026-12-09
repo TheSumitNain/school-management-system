@@ -1716,3 +1716,12 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - UTC formatting/arithmetic found in the reviewed staff attendance component is limited to date-only calendar labels, month iteration, and weekday calculations; it does not reinterpret date-only values as instants.
 - No new frontend code defect was established in this batch; see Supplement 17.
 - Supplement 17 commit: `cfb28302458ddfb8f67bf70d3c3a9c27cc0979bd`.
+
+
+### Timezone-stable academic read paths — Supplement 18
+
+- Student enrollment history now holds and verifies the school timezone row lock after deriving school-local today and before evaluating date-sensitive class-in-charge visibility.
+- Teacher subject-assignment dependency preview now runs authorization and both date-sensitive preview queries in one transaction while holding the school timezone row lock.
+- This closes a read-consistency gap: a concurrent Platform Admin timezone change can no longer occur between deriving local today and completing these date-sensitive academic reads.
+- No trigger behavior or domain lock ordering was changed. See Supplement 18.
+- Code commits: `aa6c5b6`, `90453b6`; supplement commit: `41f533a23b636c1c28051b3430ea51e232cd3e0e`.
