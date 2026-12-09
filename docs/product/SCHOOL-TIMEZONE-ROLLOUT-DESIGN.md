@@ -824,3 +824,10 @@ These paths are code-reviewed at the current feature branch head; CI status must
 - The remaining browser-local date getters in DatePicker are isolated to that unresolved-timezone visual-month initialization.
 
 **Validation:** source inspection confirms no browser-local date arithmetic remains in selected-date parsing, navigation, comparison, or display. Automated CI is running; no local test execution is claimed.
+
+### Backend integration test helper alignment
+
+**Implementation commit:** `369dbf9`.
+
+- Corrected the remaining timetable-period/substitution concurrency integration test to call `integrationSchoolCalendarContextForSchool`, matching the current helper signature and return type.
+- This was identified from the Backend CI compiler output on the previous PR merge ref; the failure was a stale test-helper call, not a runtime timezone logic failure.
