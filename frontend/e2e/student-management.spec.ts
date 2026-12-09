@@ -2152,7 +2152,7 @@ test("student promotion validates required fields and preserves prior enrollment
     if (path === "/auth/me") {
       await route.fulfill({
         json: {
-          principal_id: 103, principal_type: "staff", school_id: 10, username: "e2e-promotion-admin",
+          principal_id: 103, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-promotion-admin",
           permissions: ["students.read_sensitive", "students.read_basic", "students.update", "academic_years.read", "classes.read"],
         },
       });
@@ -2365,7 +2365,7 @@ test("student archive confirmation recovers when the archive committed but its r
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 104, principal_type: "staff", school_id: 10, username: "e2e-archive-admin",
+        principal_id: 104, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-archive-admin",
         permissions: ["students.read_sensitive", "students.read_basic", "students.update", "students.archive", "academic_years.read", "classes.read", "guardians.read"],
       } });
       return;
@@ -2513,7 +2513,7 @@ test("staff can create a guardian contact and link it to a student with relation
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 105, principal_type: "staff", school_id: 10, username: "e2e-guardian-manager",
+        principal_id: 105, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-guardian-manager",
         permissions: ["students.read_sensitive", "students.read_basic", "guardians.read", "guardians.manage", "academic_years.read"],
       } });
       return;
@@ -2977,7 +2977,7 @@ test("staff with guardian management permission cannot change an inactive studen
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 106, principal_type: "staff", school_id: 10, username: "e2e-inactive-family",
+        principal_id: 106, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-inactive-family",
         permissions: ["students.read_sensitive", "students.read_basic", "students.update", "guardians.read", "guardians.manage", "academic_years.read", "classes.read"],
       } });
       return;
@@ -3100,7 +3100,7 @@ test("switching student profiles clears unsaved basic-details drafts and validat
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 101, principal_type: "staff", school_id: 10, username: "e2e-school-admin",
+        principal_id: 101, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-school-admin",
         permissions: ["students.read_sensitive", "students.read_basic", "students.update", "academic_years.read", "subjects.read"],
       } });
       return;
@@ -3185,7 +3185,7 @@ test("switching student Parent Details clears unsaved guardian drafts and field 
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 101, principal_type: "staff", school_id: 10, username: "e2e-school-admin",
+        principal_id: 101, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-school-admin",
         permissions: ["students.read_sensitive", "students.read_basic", "students.update", "guardians.read", "guardians.manage"],
       } });
       return;
@@ -3307,7 +3307,7 @@ test("switching student profiles clears address, contact, medical and physical d
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 131, principal_type: "staff", school_id: 10, username: "e2e-profile-state",
+        principal_id: 131, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-profile-state",
         permissions: ["students.read_sensitive", "students.read_basic", "students.update", "academic_years.read", "subjects.read"],
       } });
       return;
@@ -3494,7 +3494,7 @@ test("archived student profile sections remain readable but cannot be changed", 
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 141, principal_type: "staff", school_id: 10, username: "e2e-archived-student",
+        principal_id: 141, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-archived-student",
         permissions: ["students.read_sensitive", "students.read_basic", "students.update", "guardians.read", "guardians.manage"],
       } });
       return;
@@ -3634,7 +3634,7 @@ test("student directory pagination resets when search, status or academic-year f
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 151, principal_type: "staff", school_id: 10, username: "e2e-directory-pagination",
+        principal_id: 151, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-directory-pagination",
         permissions: ["students.read_sensitive", "academic_years.read"],
       } });
       return;
@@ -3757,7 +3757,7 @@ test("student directory returns to the last valid page when archiving empties th
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 152, principal_type: "staff", school_id: 10, username: "e2e-directory-archive",
+        principal_id: 152, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-directory-archive",
         permissions: ["students.read_sensitive", "students.archive", "academic_years.read"],
       } });
       return;
@@ -3833,7 +3833,7 @@ test("student directory sends wildcard characters as literal search text", async
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 161, principal_type: "staff", school_id: 10, username: "e2e-literal-search",
+        principal_id: 161, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-literal-search",
         permissions: ["students.read_sensitive", "academic_years.read"],
       } });
       return;
@@ -3881,7 +3881,7 @@ test("enrollment directory pagination requests only the selected page", async ({
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 171, principal_type: "staff", school_id: 10, username: "e2e-enrollment-pagination",
+        principal_id: 171, principal_type: "staff", school_id: 10, timezone: "Asia/Kolkata", timezone_configured: true, username: "e2e-enrollment-pagination",
         permissions: ["students.read_sensitive", "students.read_basic", "academic_years.read"],
       } });
       return;
