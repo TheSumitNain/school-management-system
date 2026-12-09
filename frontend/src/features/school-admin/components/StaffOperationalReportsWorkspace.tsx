@@ -6,15 +6,12 @@ import { getClassInchargeAssignments, getAllMonthlyStaffAttendance, getAllStaffL
 import type { ClassInchargeAssignment, TeacherSubjectAssignment } from "../api";
 import { useStaffSubstitutionTimetableYearQuery } from "../queries";
 import type { StaffAttendanceMonthlySummary, StaffLeaveRequest, StaffQualificationReportRow, StaffExperienceReportRow } from "../api";
-import { schoolDateValue } from "../../../shared/date/schoolDate";
+import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import "./StaffOperationalReportsWorkspace.css";
 
 type Props = { permissions: string[] };
-
-function currentMonthIST() {
-  return schoolDateValue().slice(0, 7);
-}
 
 function csvCell(value: string | number | null | undefined) {
   const raw = String(value ?? "");
@@ -135,10 +132,11 @@ function AssignmentReport({ permissions }: Props) {
   const yearQuery = useStaffSubstitutionTimetableYearQuery(canReadSubjects || canReadIncharges);
   const year = yearQuery.data?.academic_year;
   const yearID = year?.id ?? 0;
-  const todayIST = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const { timeZone, configured } = useSchoolTimezone();
+  const today = configured && timeZone ? schoolDateValueForTimezone(timeZone) : "";
   const isEffectiveToday = (item: { effective_from: string; effective_to?: string | null; revoked_at?: string | null }) =>
-    !item.revoked_at && item.effective_from.slice(0, 10) <= todayIST &&
-    (!item.effective_to || item.effective_to.slice(0, 10) >= todayIST);
+    !item.revoked_at && item.effective_from.slice(0, 10) <= today &&
+    (!item.effective_to || item.effective_to.slice(0, 10) >= today);
   const subjects = useQuery({
     queryKey: ["staff-operational-report", "subject-assignments", yearID],
     queryFn: ({ signal }) => getTeacherSubjectAssignments({ academicYearID: yearID }, signal),
@@ -170,7 +168,7 @@ function AssignmentReport({ permissions }: Props) {
       }
     }
     return Array.from(grouped.values()).sort((a, b) => a.username.localeCompare(b.username));
-  }, [subjects.data, incharges.data, canReadSubjects, canReadIncharges, todayIST]);
+  }, [subjects.data, incharges.data, canReadSubjects, canReadIncharges, today]);
   const isLoading = (canReadSubjects && (yearQuery.isLoading || (yearID > 0 && subjects.isLoading))) ||
     (canReadIncharges && (yearQuery.isLoading || (yearID > 0 && incharges.isLoading)));
   const isError = yearQuery.isError || (canReadSubjects && subjects.isError) || (canReadIncharges && incharges.isError);
@@ -396,12 +394,12 @@ export function StaffOperationalReportsWorkspace({ permissions }: Props) {
   const attendance = useQuery({
     queryKey: ["staff-operational-report", "attendance", month],
     queryFn: async ({ signal }) => ({ month, data: await getAllMonthlyStaffAttendance(month, signal) }),
-    enabled: canReadAttendance && validMonth,
+    enabled: canReadAttendance && configured && validMonth,
   });
   const leave = useQuery({
     queryKey: ["staff-operational-report", "leave", month],
     queryFn: ({ signal }) => getAllStaffLeaveRequests({ fromDate: bounds.from, toDate: bounds.to }, signal),
-    enabled: canReadLeave && validMonth,
+    enabled: canReadLeave && configured && validMonth,
   });
 
   return <section className="staff-operational-reports">
@@ -409,7 +407,8 @@ export function StaffOperationalReportsWorkspace({ permissions }: Props) {
       <div><h2>Attendance & leave reports</h2><p>Monthly operational records, loaded only when the viewer has the matching read permission.</p></div>
       <label><FieldLabel label="Report month" status="none"/><input type="month" value={month} onChange={event => setMonth(event.target.value)} aria-label="Select attendance and leave report month"/></label>
     </div>}
-    {(canReadAttendance || canReadLeave) && !validMonth && <p className="staff-operational-report-error" role="alert">Select a valid report month to load attendance and leave records.</p>}
+    {(canReadAttendance || canReadLeave) && !configured && <p className="staff-operational-report-error" role="alert">Configure the school timezone before loading date-based reports.</p>}
+    {(canReadAttendance || canReadLeave) && configured && !validMonth && <p className="staff-operational-report-error" role="alert">Select a valid report month to load attendance and leave records.</p>}
     {!canReadAttendance && !canReadLeave && <p className="staff-operational-report-denied" role="status">Attendance and leave reports are hidden because you do not have their read permissions.</p>}
     {(permissions.includes("teacher_assignments.read") || permissions.includes("class_incharge_assignments.read")) && <div className="staff-operational-report-panel"><AssignmentReport permissions={permissions}/></div>}
     {permissions.includes("users.read") && <div className="staff-operational-report-panel"><QualificationsReport permissions={permissions}/></div>}
