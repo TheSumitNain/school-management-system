@@ -699,3 +699,67 @@ Frontend: `TimetableManagementPage.tsx` has no direct current-date calculation; 
 8. Add cross-zone boundary tests for Kolkata, Dubai, London and Los Angeles; cover assignment scheduled/active/expired status, revoke and end-today rule, substitution completion/cancellation, leave approval slot conflict, timetable period edit/reorder protection, invalid/unresolved timezone, stale authenticated snapshot, concurrent Platform Admin timezone update, and preserved lock-order concurrency cases.
 
 **Current status:** assignment, timetable and substitution current-date decisions are still fixed IST across SQL, Go and relevant frontend consumers. No partial runtime change was applied. Existing-school timezone reconciliation remains a mandatory rollout gate before tenant-local fail-closed trigger activation.
+
+
+## Student admission, enrollment, DOB, physical measurements and archive — tenant-date audit
+
+This batch re-audited the current student lifecycle repository, handlers, frontend page and V49 date constraint. No runtime behavior was changed: date-sensitive backend rules still use fixed IST or the database session date, while the frontend uses the legacy IST wrapper. A frontend-only migration would disagree with backend validation.
+
+### Student admission and enrollment
+
+Backend: `backend/internal/repository/academic_enrollment_repository.go`
+
+- `CreateStudentAdmission`, `CreateStudentEnrollment` and `PromoteStudentEnrollment` receive explicit admission/enrollment dates from the API and validate those DATE values against the selected academic year's DATE bounds. These comparisons are timezone-independent and should remain unchanged.
+- The current handlers parse `admission_date` / `enrolled_at` from request strings and pass them to the repository. They do not derive the school date, and the frontend page uses the legacy `schoolDateValue()` helper for its initial date.
+- The first-admission flow persists the same selected date as `admission_date` and `enrolled_at`. Returning-student enrollment and promotion persist the supplied DATE values. Do not convert these DATE values to UTC or shift them when timezone configuration changes.
+- Promotion checks existing attendance DATE values against the proposed promotion/enrollment DATE and closes the source enrollment on the selected date. This is a DATE-to-DATE lifecycle invariant; preserve it.
+- Class-in-charge visibility in `ListStudentEnrollments` has fixed-IST predicates for `effective_from/effective_to` in two authorization subqueries. These must use the same tenant-local date as the assignment and attendance scope logic, not a separate clock calculation.
+
+Frontend: `frontend/src/features/school-admin/pages/StudentManagementPage.tsx`
+
+- `schoolDateValue()` supplies the default admission/enrollment date and is a legacy `Asia/Kolkata` wrapper.
+- Academic-year start/end bounds are compared as DATE strings and correctly remain date-only.
+- The page sends explicit dates for first admission, additional enrollment and promotion. Migrate only the current-date default to authenticated school timezone; do not alter selected DATE values.
+- When timezone is unresolved, do not default using browser time or IST. Require a configured/reconciled school timezone before enabling a date-sensitive create/enroll action, while retaining read-only access to existing DATE records.
+
+### DOB validation
+
+Backend: `backend/internal/repository/student_basic_details_repository.go`
+
+- `SaveStudentBasicDetails` validates DOB before opening the transaction using `schooltime.Today()`. It rejects future DOB and DOB earlier than 130 years before the current date.
+- DOB is a DATE. The validation boundary must be the tenant-local current DATE, but the submitted DOB itself must not be timezone-converted.
+- The current ordering means the operation captures/derives its date before authorization and before the database transaction. The coordinated implementation should resolve the authenticated Calendar at the handler boundary, capture one UTC instant, derive the tenant-local date, and pass that date through the service/repository. Do not let a helper perform its own DB lookup.
+- The save transaction authorizes `students.update` and `students.read_sensitive`, then locks the student row `FOR UPDATE`. Add the school timezone `FOR SHARE` verification before that student row lock, preserving authorization and the existing student lifecycle serialization.
+
+### Physical measurement date
+
+Backend: `backend/internal/repository/student_health_repository.go`
+
+- `SaveStudentPhysicalDetails` rejects missing `measured_on` and dates after `schooltime.TodayDate()` before opening the transaction. `measured_on` is a DATE.
+- The write transaction authorizes update and sensitive-read permissions, then locks the student row `FOR UPDATE`, loads the current measurement and appends history/audit atomically. A timezone guard belongs before the student row lock.
+- V49 added `student_physical_details_measured_on_not_future` as a table CHECK comparing `measured_on` to `CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata'`.
+- A PostgreSQL CHECK constraint cannot safely query `schools.timezone` for the row's tenant. Do not try to embed a cross-table lookup in this CHECK. Replace it through a deliberate migration: drop/replace the fixed-IST CHECK only when the application transaction and/or a row trigger enforces the tenant-local date from `NEW.school_id`, and only after existing schools are reconciled. Preserve rejection of future measurements and transactional history/audit behavior.
+- The same principle applies to the V49 DOB CHECK: it is currently fixed IST. Inspect the exact active constraint before choosing whether to replace it with a row trigger or application validation backed by a safe database guard. Do not leave the Go and DB rules disagreeing.
+
+### Student archive and enrollment close
+
+Backend: `backend/internal/repository/student_profile_repository.go`
+
+- `ArchiveStudent` marks the student archived, then closes all active enrollments in the same transaction using `ended_at = GREATEST(CURRENT_DATE, enrolled_at)`.
+- `CURRENT_DATE` is database-session-timezone-dependent, not tenant-local. It must become the school-local current DATE for this school.
+- The `GREATEST` behavior is intentional: a future-dated enrollment archived before its first day must close no earlier than its `enrolled_at` date, preserving the enrollment end-date constraint. Keep that invariant.
+- Archive currently obtains the student row lock through the `UPDATE students` statement before updating enrollment rows. Promotion explicitly locks permanent student first, then enrollment. Any timezone `FOR SHARE` guard must precede both and must not reverse the established student-before-enrollment lock order.
+- Idempotent retries for an already archived student must remain no-op reads with no duplicate enrollment or audit writes.
+
+### Coordinated migration contract
+
+1. Resolve authenticated Calendar in the relevant student handlers; do not accept timezone from request fields. Capture one UTC instant per operation and pass the derived tenant-local DATE through the service/repository.
+2. Apply this to DOB upper/lower bounds, physical measurement future-date validation, archive enrollment `ended_at`, admission default date, and class-in-charge effective-date authorization. Keep explicit admission/enrollment/promotion DATE comparisons unchanged.
+3. For each date-sensitive write transaction, acquire and verify the school row `FOR SHARE` after authorization but before student/enrollment/section row locks. Confirm and preserve student-before-enrollment lock ordering for promotion/archive, section allocation locks, and existing audit atomicity.
+4. Migrate V49 fixed-IST DOB and physical-measurement CHECK constraints using a safe tenant-aware enforcement strategy. PostgreSQL CHECK constraints cannot consult another tenant table; use a row trigger or transactional application validation with an enforceable database guard, not a cross-table CHECK.
+5. Replace archive's session-dependent `CURRENT_DATE` with `school_local_date(school_id, captured_instant)` or equivalent explicit resolver; preserve `GREATEST(local_today, enrolled_at)`.
+6. Keep DOB, measured_on, admission_date, enrolled_at, ended_at and academic-year boundaries as DATE. Keep `created_at`, `updated_at`, `assigned_at` and audit timestamps as UTC instants.
+7. Update Student Management page's initial date and date-sensitive mutation gating to `useSchoolTimezone()` / `schoolDateValueForTimezone()`; no IST/browser fallback. Keep academic-year range checks as DATE-string comparisons.
+8. Add cross-zone boundary tests for Kolkata, Dubai, London and Los Angeles; DOB future/130-year boundary, physical measurement future rejection, archive before future enrollment start, promotion/archive concurrency, unresolved/invalid timezone, stale authenticated snapshot, concurrent Platform Admin timezone update, trigger rollback, and before-admission attendance within the same academic year.
+
+**Current status:** student lifecycle date rules are still fixed IST or session-date based in backend, with the Student Management default also using legacy IST. No partial runtime change was applied. Existing-school timezone reconciliation remains a mandatory rollout gate before tenant-local fail-closed database enforcement.
