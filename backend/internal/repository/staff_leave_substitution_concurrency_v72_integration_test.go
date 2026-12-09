@@ -24,7 +24,7 @@ func runStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLock(t *testing.T, f
 	f := newStaffLeaveIntegrationFixture(t)
 	ctx, cancel := context.WithTimeout(f.ctx, 45*time.Second)
 	defer cancel()
-	ctx = integrationSchoolCalendarContext(t, ctx, f.pool, f.schoolID)
+	ctx = integrationSchoolCalendarContextForSchool(t, ctx, f.pool, f.schoolID)
 
 	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
 	daysUntilMonday := (int(time.Monday) - int(nowIST.Weekday()) + 7) % 7
