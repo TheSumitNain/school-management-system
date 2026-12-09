@@ -2,9 +2,12 @@ package repository
 
 import (
     "context"
+    "errors"
     "strings"
     "testing"
     "time"
+
+    "github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestStaffAttendanceDateTriggerUsesSchoolTimezonePostgresIntegration(t *testing.T) {
@@ -77,11 +80,15 @@ func TestSchoolTimezoneMigrationPreflightRejectsUnresolvedSchoolPostgresIntegrat
     if err := pool.QueryRow(ctx, `SELECT school_id FROM public.users WHERE id=$1`, userID).Scan(&schoolID); err != nil {
         t.Fatalf("load integration school: %v", err)
     }
-    if _, err := pool.Exec(ctx, `UPDATE public.schools SET timezone=NULL WHERE id=$1`, schoolID); err != nil {
+    tx, err := pool.Begin(ctx)
+    if err != nil {
+        t.Fatalf("begin unresolved-timezone preflight transaction: %v", err)
+    }
+    defer func() { _ = tx.Rollback(ctx) }()
+    if _, err := tx.Exec(ctx, `UPDATE public.schools SET timezone=NULL WHERE id=$1`, schoolID); err != nil {
         t.Fatalf("make school timezone unresolved: %v", err)
     }
-    var code string
-    err := pool.QueryRow(ctx, `
+    _, err = tx.Exec(ctx, `
         DO $$
         BEGIN
             IF EXISTS (
@@ -98,11 +105,12 @@ func TestSchoolTimezoneMigrationPreflightRejectsUnresolvedSchoolPostgresIntegrat
             END IF;
         END;
         $$
-    `).Scan(&code)
+    `)
     if err == nil {
         t.Fatal("V97 preflight condition accepted an unresolved school")
     }
-    if !strings.Contains(err.Error(), "PZ002") {
+    var pgErr *pgconn.PgError
+    if !errors.As(err, &pgErr) || pgErr.Code != "PZ002" {
         t.Fatalf("V97 preflight error=%v; want SQLSTATE PZ002", err)
     }
 }
