@@ -37,10 +37,14 @@ const fromISO = (value: string) => {
   const date = makeDate(year, Number(match[2]) - 1, Number(match[3]));
   return toISO(date) === value ? date : null;
 };
-const todayAsDate = (todayValue: string | null) => {\n  if (todayValue) { const parsed = fromISO(todayValue); if (parsed) return parsed; }\n  const browserDate = new Date();\n  return makeDate(browserDate.getFullYear(), browserDate.getMonth(), browserDate.getDate());\n};
+const todayAsDate = (todayValue: string | null) => {
+  if (todayValue) { const parsed = fromISO(todayValue); if (parsed) return parsed; }
+  const browserDate = new Date();
+  return makeDate(browserDate.getFullYear(), browserDate.getMonth(), browserDate.getDate());
+};
 const startOfMonth = (date: Date) => makeDate(date.getUTCFullYear(), date.getUTCMonth(), 1);
 const addMonths = (date: Date, amount: number) => makeDate(date.getUTCFullYear(), date.getUTCMonth() + amount, 1);
-const daysInMonth = (year: number, monthIndex: number) => makeDate(year, monthIndex + 1, 0).getDate();
+const daysInMonth = (year: number, monthIndex: number) => makeDate(year, monthIndex + 1, 0).getUTCDate();
 const withDayInMonth = (month: Date, day: number) =>
   makeDate(month.getUTCFullYear(), month.getUTCMonth(), Math.min(day, daysInMonth(month.getUTCFullYear(), month.getUTCMonth())));
 const isWithinBounds = (date: Date, min?: string, max?: string) => {
