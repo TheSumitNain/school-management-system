@@ -98,7 +98,7 @@ SELECT tn.nspname AS table_schema,
        pg_catalog.pg_get_userbyid(fn.proowner) AS function_owner,
        fn.prosecdef AS security_definer,
        fn.proconfig AS function_settings,
-       pg_catalog.has_function_privilege(:'runtime_role', fn.oid, 'EXECUTE') AS runtime_can_execute_function
+       pg_catalog.has_function_privilege(:'runtime_role', fn.oid, 'EXECUTE') AS role_has_execute_acl
 FROM pg_catalog.pg_trigger tr
 JOIN pg_catalog.pg_class t ON t.oid = tr.tgrelid
 JOIN pg_catalog.pg_namespace tn ON tn.oid = t.relnamespace
