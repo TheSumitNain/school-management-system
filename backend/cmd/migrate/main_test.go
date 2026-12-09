@@ -100,14 +100,17 @@ func TestMigrationStartupRoleEndToEnd(t *testing.T) {
 	migrationsTable := "migration_role_versions_" + suffix
 
 	migrationsDir := t.TempDir()
-	migrationSQL := fmt.Sprintf(
-		"CREATE SCHEMA %s;\nCREATE TABLE %s.ownership_probe (id integer PRIMARY KEY);\n",
-		probeSchema,
-		probeSchema,
-	)
-	migrationPath := filepath.Join(migrationsDir, "000001_create_role_probe.up.sql")
-	if err := os.WriteFile(migrationPath, []byte(migrationSQL), 0600); err != nil {
-		t.Fatalf("write probe migration: %v", err)
+	schemaMigration := filepath.Join(migrationsDir, "000001_create_role_probe_schema.up.sql")
+	if err := os.WriteFile(schemaMigration, []byte(fmt.Sprintf("CREATE SCHEMA %s;\n", probeSchema)), 0600); err != nil {
+		t.Fatalf("write probe schema migration: %v", err)
+	}
+	tableMigration := filepath.Join(migrationsDir, "000002_create_role_probe_table.up.sql")
+	if err := os.WriteFile(
+		tableMigration,
+		[]byte(fmt.Sprintf("CREATE TABLE %s.ownership_probe (id integer PRIMARY KEY);\n", probeSchema)),
+		0600,
+	); err != nil {
+		t.Fatalf("write probe table migration: %v", err)
 	}
 
 	migrationURL := *dbURL
