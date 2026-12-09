@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"school-management-system/internal/models"
+	"school-management-system/internal/middleware"
 	"school-management-system/internal/repository"
 	"school-management-system/internal/services"
 
@@ -91,7 +92,7 @@ func TestStaffHandlerGetProfileUsesAuthenticatedSchoolAndReturnsCompleteProfile(
 	router := gin.New()
 	router.GET("/school/staff/:principalID", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).GetProfile)
 	rec := httptest.NewRecorder()
