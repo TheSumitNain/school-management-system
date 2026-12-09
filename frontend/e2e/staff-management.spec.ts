@@ -139,6 +139,8 @@ const staffUser = {
   principal_type: "staff",
   status: "active",
   school_id: 10,
+  timezone: "Asia/Kolkata",
+  timezone_configured: true,
 };
 
 async function switchStaffAttendanceView(page: Page, target: "daily" | "monthly") {
