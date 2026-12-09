@@ -135,7 +135,12 @@ func TestMigrationStartupRoleEndToEnd(t *testing.T) {
 		t.Errorf("close migration database: %v", databaseErr)
 	}
 
-	db, err := sql.Open("postgres", migrationURL.String())
+	verificationURL := migrationURL
+	verificationQuery := verificationURL.Query()
+	verificationQuery.Del("x-migrations-table")
+	verificationURL.RawQuery = verificationQuery.Encode()
+
+	db, err := sql.Open("postgres", verificationURL.String())
 	if err != nil {
 		t.Fatalf("open verification connection: %v", err)
 	}
