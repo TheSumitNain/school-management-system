@@ -566,3 +566,59 @@ The school row lock must precede the staff timeline advisory lock, not be insert
 7. Do not enable fail-closed trigger behavior until all existing schools have been explicitly reconciled to verified IANA timezones. Runtime validation alone is not evidence that the chosen zone is correct for a school.
 
 **Current status:** Staff Leave CreateRequest and Cancel still use legacy IST in Go; effective V86 attendance validation and multiple substitution/lifecycle guards still use fixed IST or session `CURRENT_DATE`. No partial Go-only migration was applied. Holiday/leave DATE values and UTC event timestamps remain correctly distinct.
+
+
+## Student Attendance — Go, SQL trigger and frontend date audit
+
+This batch re-audited the active Student Attendance implementation. No runtime date behavior was changed; the current fixed-IST behavior is still consistent across the existing Go and SQL paths, and must be migrated together.
+
+### Backend Go consumers
+
+File: `backend/internal/repository/attendance_repository.go`
+
+- `validateAttendanceAcademicYearDate` validates the requested DATE against the selected academic year's `starts_on/ends_on`, then compares it with `schooltime.TodayDate()` to reject future attendance. The academic-year DATE comparison is already timezone-independent and must remain unchanged.
+- `MarkAttendance` derives `isPast` by comparing the requested DATE with `schooltime.TodayDate()`, then chooses `attendance.mark` or `attendance.correct_past`.
+- `UpdateAttendance` performs the same classification against the stored attendance DATE and chooses `attendance.update_same_day` or `attendance.correct_past`.
+- `attendanceSectionAllowed` checks teacher class-in-charge `effective_from/effective_to` using SQL `CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata'`.
+- `ListAttendance` repeats the same fixed-IST effective-date condition in its class-in-charge visibility predicate. The section-scope helper and list query must use one consistent school-local date.
+- These attendance reads/writes currently have no authenticated Calendar context and do not acquire the school timezone `FOR SHARE` verification lock. The write paths do take existing student/enrollment locks; the timezone guard must be added without reversing or weakening those locks.
+
+The attendance service is a thin pass-through in `backend/internal/services/attendance_service.go`; it can carry an operation context without changing the public request or response shape.
+
+### Database trigger
+
+- V20's `validate_attendance_record()` rejects future attendance using session-dependent `CURRENT_DATE`.
+- V49 replaces that future-date check with `(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date`, making the product calendar explicitly IST and independent of DB session timezone.
+- V82 is the latest effective attendance trigger definition. It retains V49's fixed-IST future-date check while changing eligibility so attendance is allowed before admission when it falls inside the enrollment's academic year.
+- Preserve V82's academic-year ownership and enrollment lifecycle checks. Do not reintroduce the old admission-date restriction.
+- Attendance `attendance_date` is a DATE and must not be converted to/from UTC instants.
+
+### Frontend
+
+File: `frontend/src/features/school-admin/pages/AttendanceManagementPage.tsx`
+
+- The initial page date and `today` comparison both use the legacy `schoolDateValue()` wrapper, which is hardcoded to `Asia/Kolkata`.
+- The selected academic-year start/end DATE bounds are correctly compared as date-only strings. The max date is the earlier of academic-year end and the current school date.
+- `isPast`, `isFuture`, permission messages, save availability and selected date clamping all depend on the same legacy IST `today`.
+- The shared DatePicker already reads authenticated SchoolTimezoneProvider context and deliberately withholds its Today action/current-day marker when timezone is unresolved. The page-level default and max-date calculation have not yet been migrated to that provider.
+- When the page is migrated, it must not use the browser timezone or fall back to IST if the school timezone is unresolved. Keep date-only string comparisons for academic-year bounds.
+
+### Required coordinated migration
+
+1. Resolve the authenticated Calendar in Student Attendance handlers using the same middleware bridge as Staff Attendance. Do not accept timezone from the request.
+2. Capture one UTC instant per operation and derive one tenant-local DATE. Pass that same date through service/repository methods so future-date validation, past/current permission selection, and teacher class-in-charge effective-date visibility cannot disagree around midnight.
+3. For each write transaction, acquire and verify the school timezone row with `FOR SHARE` before the existing student/enrollment row locks. Keep authorization and student lifecycle checks intact; confirm exact lock order against the student archive / enrollment lifecycle transactions before implementation.
+4. Update the effective attendance trigger (a new migration after V82) to resolve timezone from `NEW.school_id` via the school-owned timezone / `school_local_date` resolver. Keep V82's academic-year and enrollment semantics. Do not use DB session timezone, a client-supplied timezone, or an implicit fallback.
+5. Update the class-in-charge `effective_from/effective_to` predicates to use the same tenant-local DATE for both section authorization and list visibility.
+6. Migrate the page's initial date, `today`, max date, `isPast/isFuture`, and permission gating to `useSchoolTimezone()` plus `schoolDateValueForTimezone()`. For unresolved schools, do not guess a current date or silently permit a write; show a clear unavailable/unconfigured state until reconciliation.
+7. Preserve DATE-only attendance and academic-year columns, existing per-student write behavior, audit atomicity, student identity checks, class-in-charge authorization and the V82 rule allowing attendance before admission within the same academic year.
+8. Add Go, handler, PostgreSQL integration and Playwright tests around local midnight in Kolkata, Dubai, London and Los Angeles; include future-date rejection, same-day versus past permission selection, class-in-charge effective-date boundaries, unresolved/invalid timezone, stale authenticated snapshot, concurrent Platform Admin timezone update, trigger rollback, and the before-admission-within-academic-year case.
+
+### Adjacent student date constraints (separate migration scope)
+
+The same re-audit reconfirmed two adjacent consumers that must be handled separately rather than folded into attendance-date conversion:
+
+- Student DOB validation in `student_basic_details_repository.go` uses `schooltime.Today()` for its age bounds. DOB remains a DATE; its validation should use the tenant-local current date.
+- Physical measurement validation in `student_health_repository.go` rejects `measured_on` after `schooltime.TodayDate()`. `measured_on` remains DATE. V49's CHECK constraint for this field is fixed IST; PostgreSQL CHECK constraints cannot safely look up another table's timezone, so this needs a deliberate write-validation strategy and migration away from the cross-row timezone-dependent CHECK rather than a direct trigger substitution.
+
+**Current status:** Student Attendance remains fixed IST end-to-end in Go, SQL and frontend. V82 is the effective SQL attendance trigger. No partial runtime change was applied. Existing-school timezone reconciliation remains a mandatory rollout gate before tenant-local fail-closed trigger activation.
