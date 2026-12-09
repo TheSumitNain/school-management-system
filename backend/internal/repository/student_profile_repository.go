@@ -370,8 +370,6 @@ func (r *AcademicRepository) ArchiveStudent(
 	}
 	// Closing the permanent student record must also close any current-year
 	// enrollment. Keep every enrollment row and its attendance history intact.
-	// Closing the permanent student record must also close any current-year
-	// enrollment. Keep every enrollment row and its attendance history intact.
 	// GREATEST protects the enrollment end-date constraint for future-dated
 	// admissions that are archived before their first attendance day.
 	if _, err := tx.Exec(ctx, `
