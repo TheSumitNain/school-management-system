@@ -838,6 +838,9 @@ func TestTeacherRoleAssignmentRequiresActiveTeachingProfilePostgresIntegration(t
 	platformAdminPrincipalID := ensurePlatformAdminLifecycleActor(t, pool)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
+	calendarCtx, calendarErr := integrationSchoolCalendarContext(ctx, pool, actorUserID)
+	if calendarErr != nil { t.Fatalf("attach school calendar: %v", calendarErr) }
+	ctx = calendarCtx
 
 	tx, err := pool.Begin(ctx)
 	if err != nil {
