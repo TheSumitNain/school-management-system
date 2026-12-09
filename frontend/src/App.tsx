@@ -56,6 +56,9 @@ function Login({onDone}:{onDone:(user:AuthUser)=>void}){
 function greeting(timeZone: string | null){if(!timeZone)return "there";const hour=Number(new Intl.DateTimeFormat("en-GB",{timeZone,hour:"2-digit",hourCycle:"h23"}).format(new Date()));return hour<12?"morning":hour<17?"afternoon":"evening";}
 function Dashboard({user,availablePages,onNavigate}:{user:AuthUser;availablePages:Array<{page:Page;label:string}>;onNavigate:(page:Page)=>void}){
  const [metrics,setMetrics]=useState<Metric[]>([]),[loading,setLoading]=useState(true),[errors,setErrors]=useState<string[]>([]),[retryKey,setRetryKey]=useState(0);
+ const timeZone = user.school_timezone_configured ? user.school_timezone ?? null : null;
+ const now = new Date();
+ const timestamp = now.toISOString();
  useEffect(()=>{let alive=true;async function load(){
   setLoading(true);setErrors([]);
   const jobs=[
@@ -84,7 +87,7 @@ function Dashboard({user,availablePages,onNavigate}:{user:AuthUser;availablePage
  void load();return()=>{alive=false;};
  },[user.permissions,retryKey]);
  return <div className="content dashboard-page">
-  <div className="heading"><div><span className="eyebrow">OVERVIEW</span><h1>Good {greeting()}, {user.username||"Administrator"}</h1><p>Here’s what’s happening in your school workspace.</p></div><div className="date-chip"><CalendarDays size={16}/><time dateTime={new Date().toISOString()}>{new Intl.DateTimeFormat("en-IN",{dateStyle:"medium"}).format(new Date())}</time></div></div>
+  <div className="heading"><div><span className="eyebrow">OVERVIEW</span><h1>{timeZone ? `Good ${greeting(timeZone)}` : "Welcome"}, {user.username||"Administrator"}</h1><p>Here’s what’s happening in your school workspace.</p></div><div className="date-chip"><CalendarDays size={16}/>{timeZone ? <time dateTime={timestamp}>{formatSchoolTimestamp(timestamp,timeZone)}</time> : <span>School timezone not configured</span>}</div></div>
   {loading?<div aria-label="Loading dashboard overview" aria-live="polite"><DashboardSkeleton/></div>:<>
    {metrics.length>0?<section className="stats" aria-label="School overview metrics">{metrics.map(m=><article className="stat" key={m.label}><div className="stat-top"><span>{m.label}</span><span className={"stat-icon "+m.tone} aria-hidden="true"><m.icon size={18}/></span></div><strong>{m.value}</strong><small>{m.note}</small></article>)}</section>:errors.length===0?<section className="dashboard-empty panel" role="status"><CircleHelp size={22}/><div><h2>No overview metrics available</h2><p>Your account does not currently have permission to view dashboard totals. Use the navigation to open the areas available to your role.</p></div></section>:null}
    {errors.length>0&&<div className="dashboard-feedback" role="alert" aria-live="assertive"><div className="dashboard-feedback-copy"><CircleHelp size={18} aria-hidden="true"/><div><strong>Some dashboard information could not be loaded.</strong><ul>{errors.map(error=><li key={error}>{error}</li>)}</ul></div></div><button className="dashboard-retry" type="button" onClick={()=>setRetryKey(value=>value+1)}><RefreshCw size={15} aria-hidden="true"/> Retry</button></div>}
