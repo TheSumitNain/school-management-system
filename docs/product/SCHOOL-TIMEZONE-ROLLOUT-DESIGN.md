@@ -1725,3 +1725,12 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - This closes a read-consistency gap: a concurrent Platform Admin timezone change can no longer occur between deriving local today and completing these date-sensitive academic reads.
 - No trigger behavior or domain lock ordering was changed. See Supplement 18.
 - Code commits: `aa6c5b6`, `90453b6`; supplement commit: `41f533a23b636c1c28051b3430ea51e232cd3e0e`.
+
+
+### Leave approval / substitution lock re-audit — Supplement 19
+
+- Rechecked the V60 substitution INSERT trigger, V92 shared eligibility locks, V94 deterministic slot locks, and `StaffLeaveRepository.Decide`.
+- The inspected application paths use the established slot-key format. Staff-profile locks in substitution eligibility and leave projection are both `FOR SHARE`, so the differing slot/profile acquisition order alone does not establish a deadlock.
+- Leave approval locks its request row before V94 obtains slot locks; the inspected substitution INSERT validation does not lock that leave-request row, so no reverse request-row dependency was established in these paths.
+- V94 still contains a fixed-IST current-date predicate. Do not replace it in isolation: the direct-SQL writer boundary and trigger-level lock-order safety remain uncertified.
+- No SQL trigger behavior changed. See Supplement 19 for the reviewed sequences and remaining deployment gate.
