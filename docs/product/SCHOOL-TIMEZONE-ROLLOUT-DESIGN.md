@@ -1742,3 +1742,12 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - V67 checks substitution coverage from the users status UPDATE path; V70 checks from auth-principal and staff-profile lifecycle UPDATE paths. These row triggers do not establish a common pre-row school timezone lock for arbitrary direct SQL writers.
 - V92's `FOR SHARE` eligibility lock change and V94's deterministic overlapping-academic-year slot-lock ordering must be preserved.
 - No trigger behavior changed. Remaining fixed-IST predicates stay gated on complete caller/role inventory and concurrency proof. See Supplement 20.
+
+
+### Application guarded-writer inventory — Supplement 21
+
+- `UpdateStaffProfile` acquires school timezone, refresh-principal and staff leave-timeline locks before the staff-profile upsert that can trigger V70.
+- `DisableStaffAccount` acquires school timezone and refresh-principal locks before canonical `auth_principals.status` disable, which syncs `users.status` and invokes the status lifecycle guards.
+- Username/password/token-version-only updates and disabled→active enable paths do not enter the guarded disable/inactivation predicates.
+- Substitution, timetable, assignment and leave-approval application lock sequences are summarized in Supplement 21. These known app paths do not certify arbitrary direct SQL writers or production DB grants.
+- No runtime behavior changed. Deployment-owner role/grant evidence and restricted-role CI remain prerequisites.
