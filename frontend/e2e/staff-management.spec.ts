@@ -1865,7 +1865,7 @@ test("shared date picker preserves years below 100 and navigates across month bo
   await expect(dialog.locator('input[name="joining_date"]')).toHaveValue("0001-03-01");
 });
 
-test("staff creation uses the shared IST date picker and clears the credential handoff after copying", async ({ page }) => {
+test("staff creation uses the shared school-timezone date picker and clears the credential handoff after copying", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const created: Array<Record<string, unknown>> = [];
   const rows: Array<Record<string, unknown>> = [];
