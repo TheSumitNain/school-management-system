@@ -37,7 +37,7 @@ The gate would serialize guarded writes across all schools. It is a correctness-
 | `teacher_subject_assignments` | `AcademicRepository.RevokeTeacherSubjectAssignment` | School `FOR SHARE`, then UPDATE | After school lock, before UPDATE |
 | `teacher_subject_assignments` + `timetable_entries` | `AcademicRepository.EndTeacherSubjectAssignment` | School `FOR SHARE`, then assignment and timetable rows `FOR UPDATE`, then updates | Before assignment/timetable row locks |
 | `timetable_entries` | `AcademicRepository.SaveTimetablePeriod`, `ReorderTimetablePeriod` | School `FOR SHARE`, period-set advisory lock, timetable rows `FOR UPDATE`, then UPDATE | Before period-set and row locks |
-| `timetable_entries` | `AcademicRepository.DeleteTimetableEntry` | No timezone lock in reviewed method; DELETE directly | Must establish school timezone and gate before DELETE |
+| `timetable_entries` | `AcademicRepository.DeleteTimetableEntry` | No timezone lock; DELETE directly | No tenant-local today dependency: V63's DELETE branch only preserves referenced substitution history and does not compare against current/future date. Do not add timezone resolution solely for this path. |
 | `auth_principals` / synchronized `users` | `UserRepository.DisableStaffAccount` | Principal refresh advisory lock, then user/principal `FOR UPDATE`, then principal UPDATE | Gate before refresh-principal advisory lock and row locks; this path currently does not call school timezone lock |
 | `staff_profiles` | `UserRepository.UpdateStaffProfile` | School `FOR SHARE`, refresh-principal advisory lock, staff timeline advisory lock, user/principal row locks, profile upsert | After school lock, before both advisory locks |
 | `staff_leave_requests` | `StaffLeaveRepository.Decide` | School `FOR SHARE`, staff timeline advisory lock, leave request `FOR UPDATE`, status UPDATE | After school lock, before staff timeline and request row locks |
@@ -73,3 +73,9 @@ A multi-school direct statement is safe from school-key ordering only if the glo
 A coordinated global gate is the first candidate that can serialize arbitrary multi-school direct SQL statements without guessing the row visitation order. It is **not safe as a trigger-only change**, and it may be too contentious. The next implementation step remains a complete caller audit plus a measured concurrency design; do not create the six-trigger timezone migration yet.
 
 **Status:** Design only. No runtime code, migration, trigger, or lock behavior changed.
+
+
+### Clarification — timetable-entry deletion is not a date-sensitive lifecycle write
+
+A follow-up read of the installed V63 function and `AcademicRepository.DeleteTimetableEntry` confirms that DELETE only rejects removal when substitution history references the timetable entry. The current/future `cover_date` comparison runs only for UPDATE. Therefore, this DELETE path does not need a school-local date or timezone lock merely to preserve that history rule. Any future shared serialization gate should be scoped to the actual guarded event set, not added indiscriminately to every mutation of the table.
+
