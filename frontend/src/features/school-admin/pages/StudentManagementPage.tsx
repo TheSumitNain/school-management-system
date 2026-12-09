@@ -135,7 +135,7 @@ export function StudentManagementPage({ permissions }: Props) {
   }, [action, showEnrollment, academicYearID, activeYears]);
 
   useEffect(() => {
-    if ((action !== "create" && !showEnrollment) || !academicYearStart || !academicYearEnd) return;
+    if ((action !== "create" && !showEnrollment) || !enrolledAt || !academicYearStart || !academicYearEnd) return;
     setEnrolledAt(current => current < academicYearStart ? academicYearStart : current > academicYearEnd ? academicYearEnd : current);
   }, [action, showEnrollment, academicYearID, academicYearStart, academicYearEnd]);
   const busy = createStudent.isPending || archiveStudent.isPending || createEnrollment.isPending;
@@ -164,7 +164,8 @@ export function StudentManagementPage({ permissions }: Props) {
     if (action === "create" && Array.from(rollNumber).length > 30) errors.roll_number = "Roll number must be 30 characters or fewer.";
     if (action === "create" && !academicYearID) errors.academic_year_id = "Select an active academic year.";
     if (action === "create" && !selectedSectionID) errors.section_id = "Select a section for this academic year.";
-    if (action === "create" && !enrolledAt) errors.admission_date = "Choose the admission date.";
+    if (action === "create" && !configured) errors.admission_date = "School timezone is not configured. Ask a Platform Admin to configure it before admitting students.";
+    else if (action === "create" && !enrolledAt) errors.admission_date = "Choose the admission date.";
     else if (action === "create" && academicYearStart && enrolledAt < academicYearStart) errors.admission_date = "Admission date cannot be earlier than the selected academic year.";
     else if (action === "create" && academicYearEnd && enrolledAt > academicYearEnd) errors.admission_date = "Admission date must fall within the selected academic year.";
     if (Array.from(fullName).length < 2) errors.full_name = "Student name must contain at least 2 characters.";
@@ -229,7 +230,8 @@ export function StudentManagementPage({ permissions }: Props) {
     if (!admissionNumber) errors.admission_number = "Enter the admission number for this academic year.";
     else if (Array.from(admissionNumber).length > 50) errors.admission_number = "Admission number must be 50 characters or fewer.";
     if (Array.from(rollNumber).length > 30) errors.roll_number = "Roll number must be 30 characters or fewer.";
-    if (!enrolledAt) errors.enrolled_at = "Choose the admission date.";
+    if (!configured) errors.enrolled_at = "School timezone is not configured. Ask a Platform Admin to configure it before enrolling students.";
+    else if (!enrolledAt) errors.enrolled_at = "Choose the admission date.";
     else if (academicYearStart && enrolledAt < academicYearStart) errors.enrolled_at = "Admission date cannot be earlier than the selected academic year.";
     else if (academicYearEnd && enrolledAt > academicYearEnd) errors.enrolled_at = "Admission date must fall within the selected academic year.";
     setFieldErrors(errors);
