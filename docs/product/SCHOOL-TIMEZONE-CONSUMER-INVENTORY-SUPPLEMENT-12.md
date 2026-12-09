@@ -53,3 +53,20 @@ No replacement migration was created in this batch. Direct SQL writers and all t
 - Handler test covers unresolved timezone rejection before the disable service is called.
 - The latest GitHub Actions attempts were cancelled; rerun current-head CI after this audit commit and report actual outcomes.
 - Next concurrency work must test direct SQL versus Platform Admin timezone update, application leave approval versus substitution creation, staff profile inactivation versus substitution creation, timetable edits versus substitution history, and multi-tenant isolation without changing existing advisory key formats.
+
+
+## CI regression discovered and lock-order correction
+
+The first backend CI run after adding the account-disable timezone lock exposed two issues:
+- The lock was acquired before repository-level authorization, causing unauthorized/cross-school calls to return a timezone error instead of the established `ErrUserNotFound` response.
+- Two successful disable concurrency tests did not attach the authenticated school Calendar.
+
+The repository flow is corrected to:
+1. Perform a non-locking target + actor permission preflight (no domain row locks).
+2. Resolve and lock/verify the school timezone.
+3. Acquire the existing `refresh-principal:<id>` advisory lock.
+4. Re-run the same authorization predicate with `FOR UPDATE OF target, target_principal`, then perform the canonical disable.
+
+This preserves the security response for unauthorized/cross-school targets and ensures the timezone lock still precedes every domain/advisory lock. The two race integration tests now attach the fixture school's Calendar. The original failing run identified four test failures in these areas; a new run is required to verify the correction.
+
+Commits: `03feb12`, `54ceae7`, `8f074b6`, `c02e0a5`, `a9be585`.
