@@ -71,6 +71,12 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   const [cancelTarget,setCancelTarget]=useState<StaffSubstitution|null>(null);
   const writeLocks=useRef({create:false,cancel:false});
   useEffect(()=>{
+    if(todayDate&&!fromDate&&!toDate){
+      setFromDate(range.from);
+      setToDate(range.to);
+    }
+  },[todayDate,range.from,range.to,fromDate,toDate]);
+  useEffect(()=>{
     if(!canManage)setCancelTarget(null);
     if(!canReadTimetable)setEntryID("");
     if(!canReadLeave)setLeaveRequestID("");
