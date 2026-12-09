@@ -467,7 +467,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     setDailyOffset(0);
   };
   const confirmExceptionalDate = () => {
-    if (!pendingExceptionalDate) return;
+    if (!today || !pendingExceptionalDate) return;
     setBulkStatus("");
     setBulkAttempted(false);
     setBulkConfirmOpen(false);
@@ -487,9 +487,10 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
         </button>
       </div>
     </div>
+    {!configured && <p className="staff-attendance-warning" role="alert">Configure the school timezone before viewing or changing date-based staff attendance.</p>}
     {view === "daily" && <>
       <div className="staff-attendance-toolbar">
-        <label><FieldLabel label="Attendance date" status="none"/><DatePicker value={date} onChange={value => { void handleAttendanceDateChange(value); }} ariaLabel="Staff attendance date" max={today || undefined}/></label>
+        <label><FieldLabel label="Attendance date" status="none"/><DatePicker value={date} onChange={value => { void handleAttendanceDateChange(value); }} ariaLabel="Staff attendance date" disabled={!configured} max={today || undefined}/></label>
         <label className="staff-attendance-search-field"><FieldLabel label="Search staff" status="none"/><div className="staff-attendance-search-control"><input aria-label="Search staff attendance" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setDailyOffset(0); }} placeholder="Name, employee code or designation"/></div></label>
         <label className="staff-attendance-filter-field"><FieldLabel label="Filter by status" status="none"/><Select ariaLabel="Filter staff attendance status" value={statusFilter} options={[{ value: "all", label: "All statuses" }, { value: "unmarked", label: "Not marked" }, ...statuses]} onChange={value => { setStatusFilter(value as "all" | "unmarked" | Status); setDailyOffset(0); }}/></label>
         <StaffRefreshButton className="staff-secondary-button" onClick={() => { setDrafts(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${date}:`)))); void daily.refetch(); }} loading={daily.isFetching}/>
@@ -563,7 +564,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     </>}
     {view === "monthly" && <>
       <div className="staff-attendance-toolbar staff-attendance-monthly-toolbar">
-        <label className="staff-attendance-month-picker"><FieldLabel label="Attendance month" status="none"/><DatePicker value={`${month}-01`} displayMode="month" ariaLabel="Attendance month" min="2000-01-01" max={today || undefined} onChange={value => { if (value) { setMonth(value.slice(0, 7)); setMonthlyOffset(0); } }}/></label>
+        <label className="staff-attendance-month-picker"><FieldLabel label="Attendance month" status="none"/><DatePicker value={`${month}-01`} displayMode="month" ariaLabel="Attendance month" disabled={!configured} min="2000-01-01" max={today || undefined} onChange={value => { if (value) { setMonth(value.slice(0, 7)); setMonthlyOffset(0); } }}/></label>
         <button type="button" aria-label="Download complete monthly report" className="staff-directory-export staff-attendance-monthly-download" onClick={exportMonthlyReport} disabled={!monthlyReportReady || monthly.data.data.length === 0 || exportingMonthly}><Download size={14}/>{exportingMonthly ? "Preparing report…" : "Download complete report"}</button>
         <StaffRefreshButton className="staff-secondary-button staff-attendance-monthly-refresh" onClick={() => void Promise.all([monthly.refetch(), ...(canReadLeaveContext ? [approvedMonthLeave.refetch()] : []), ...(canReadHolidayContext ? [monthHolidays.refetch()] : [])])} disabled={!validMonth || monthly.isFetching || approvedMonthLeave.isFetching || monthHolidays.isFetching} loading={monthly.isFetching || approvedMonthLeave.isFetching || monthHolidays.isFetching}/>
       </div>
