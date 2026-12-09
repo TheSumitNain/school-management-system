@@ -1679,3 +1679,11 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - Strengthened the Platform Admin timezone update concurrency test to observe the actual repository query in `pg_stat_activity` with `wait_event_type='Lock'`, rather than relying on a fixed sleep before releasing the tenant's shared school lock.
 - The test now fails if the repository query does not reach a PostgreSQL lock wait within a bounded timeout.
 - Code commit: `af7965afc2a17f246ee72ac2ccac3cc8400286d5`; Supplement 13 update: `d71f7736f14def7fe4a5c6c284f1eb1228ebef93`.
+
+
+### Trigger caller audit — Supplement 14
+
+- Supplement 14 records additional feature-branch caller ordering for substitution creation/cancellation, assignment end with timetable resolutions, staff disable, manual attendance leave correction, and timetable edits.
+- It corrects the stale Supplement 10 note: `UserRepository.DisableStaffAccount` now acquires the school timezone lock before the principal advisory lock and row locks.
+- It identifies a remaining limitation of the proposed global BEFORE STATEMENT gate: arbitrary direct-SQL transactions may already hold unrelated row locks before reaching a guarded statement. The gate is therefore not certified safe for arbitrary direct SQL and remains unimplemented.
+- Supplement 14 commit: `6eb3f80ed703d0b5cd1abafc0142a2439f775286`; Supplement 10 correction: `981e0a5d7628b2e8a535489a5eceef2cca1b39f5`.
