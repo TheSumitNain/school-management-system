@@ -848,7 +848,207 @@ A follow-up migration-chain audit found six installed SQL trigger functions that
 
 The six active fixed-IST trigger consumers and the proposed per-school advisory serialization protocol are documented in [`SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-7.md`](./SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-7.md) and [`SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-8.md`](./SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-8.md). The protocol is not approved for implementation yet: multi-school direct SQL statement ordering and V97's row-trigger school-row lock still require resolution and PostgreSQL concurrency coverage.
 
+## Lifecycle trigger serialization follow-up
+
+Supplements 8–10 record the lock-protocol investigation. V97 staff attendance is a separate parent-row `FOR SHARE` contract and remains unchanged. A trigger-only global advisory lock is unsafe because assignment-end and timetable workflows pre-lock domain rows before their UPDATE statements. A coordinated gate could work only if every application writer acquires it before any guarded domain/advisory lock, direct SQL acquires it at statement start, and Platform Admin timezone updates acquire it after `schools FOR UPDATE`. This would serialize guarded writes across tenants and requires full caller audit plus measured contention testing. No six-trigger timezone migration is approved yet. See [`SUPPLEMENT-8`](./SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-8.md), [`SUPPLEMENT-9`](./SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-9.md), and [`SUPPLEMENT-10`](./SCHOOL-TIMEZONE-CONSUMER-INVENTORY-SUPPLEMENT-10.md).
+
 ## Legacy migration history review
+
+- V49/V82 fixed-IST student-attendance guards are superseded by V98; V88/V93 fixed-IST assignment/substitution guards are superseded by V101; V17's session-dependent enrollment default is removed by V100. Historical migration files remain immutable history and are not rewritten.
+- V81 employment end-date constraints are date-range checks only; they do not compare against the current date. Employment/attendance eligibility remains enforced in application transactions under the authenticated school Calendar.
+- Authentication, OTP/MFA, login lockout, refresh-session and token expiry timestamps remain absolute instants and continue using UTC/database timestamps; they are intentionally outside school-local calendar conversion.
+
+
+## Validation snapshot — 2026-12-09 (PR head `b48596533383e1dd8205e4b01b7edb03550dd3e9`)
+
+- Backend CI: **PASS** — all migrations applied to ephemeral PostgreSQL, full Go/PostgreSQL integration suite passed, and `go vet` passed.
+- Frontend CI: TypeScript/Vite production build **PASS**; Playwright browser acceptance is **in progress** at this snapshot.
+- Local Windows validation and authenticated manual role/date acceptance remain pending. Do not apply migrations to the persistent `school_management` database during validation.
+- Existing schools must have their timezones explicitly reconciled and dual-runtime validated before applying V97/V98/V99/V101/V102 in a real deployment. No timezone may be inferred or bulk-defaulted to IST.
+- Timezone work remains incomplete for unimplemented/future modules such as exams/results, fees/payments, persistent notifications and external scheduled jobs. Confirm external scheduler ownership and DST/change semantics before adding infrastructure.
+
+
+### Staff credential verification timestamp display — 2026-12-09
+
+- Staff Qualifications and Certifications previously rendered `verified_at` with a browser-default `Intl.DateTimeFormat`, which could show a different wall-clock time from the school's configured timezone.
+- Both verification metadata displays now use the shared `formatSchoolTimestamp(verified_at, schoolTimezone)` helper. The stored UTC instant is unchanged; only presentation uses the authenticated tenant timezone. If the school's timezone is unresolved, the shared formatter preserves the raw timestamp rather than silently using browser time.
+- Commit: `f02d71a326be52709ad105c0cef8871aaf893856`. Frontend build and Playwright validation for this commit are pending CI.
+
+
+### Student profile and Platform Admin date display audit — 2026-12-09
+
+- `StudentProfileDetail` now formats `student.created_at` through `formatSchoolTimestamp(..., schoolTimezone)`. Academic admission, enrolled-on and ended-on fields remain date-only and use `formatSchoolDateOnly`, preserving their stored calendar day without browser timezone conversion. Enrollment ordering remains chronological and does not depend on viewer timezone.
+- Platform Admin account creation is a platform-global timestamp, not a school-local event. Its date-only display now explicitly uses UTC, matching the platform audit table's explicit UTC convention rather than inheriting the browser timezone.
+- Commits: `e5d72e1c2b516dd8742d878b901af729c47df3fc` and `ac50afa5653c1262cda399d17b77d092c025da6c`.
+
+
+### Student health history timestamp display audit — 2026-12-09
+
+- Student health history version `changed_at` is an actual timestamp and now uses `formatSchoolTimestamp(..., schoolTimezone)`, avoiding browser-local rendering. Physical measurement `measured_on` remains a calendar DATE and uses `formatSchoolDateOnly`; no timezone conversion is applied to the stored day.
+- If the school timezone is unresolved, the timestamp helper preserves the original source value rather than silently using the browser timezone.
+- Code commit: `43b2242b876754a5f715f279d111f0ad3f9d3734`.
+
+
+### Student health history timezone UI acceptance — 2026-12-09
+
+- Extended `frontend/e2e/student-management.spec.ts` with an end-to-end assertion for medical history `changed_at`: the browser runs in `America/Los_Angeles`, while the authenticated school timezone is `Asia/Kolkata`; the rendered previous-version timestamp must show 14 Nov 2026, not the browser-local 13 Nov 2026.
+- This complements the shared timestamp-helper tests by exercising the Student Health history UI. Physical measurement `measured_on` remains a DATE-only display.
+- Test commit: `4a8a4e1cfedeacc7d371b33eda206810cfca5205`.
+
+
+### Student enrollment directory DATE-only rendering — 2026-12-09
+
+- `StudentManagementPage` enrollment directory now renders `enrolled_at` with `formatSchoolDateOnly`; the removed page-local formatter had constructed a browser-local `Date` and formatted it with the browser timezone. The value is a PostgreSQL calendar DATE and must not shift by browser offset.
+- Extended the enrollment-directory Playwright test (browser timezone `America/Los_Angeles`) to assert that `2026-04-01T00:00:00Z` remains 1 Apr 2026, not 31 Mar 2026.
+- Code commit: `7233a03e9aa43e2ad5fa25a96fe27549d55c9130`; test commit: `83abb64208d83100764564e706809906dd51aa61`.
+
+
+- V49/V82 fixed-IST student-attendance guards are superseded by V98; V88/V93 fixed-IST assignment/substitution guards are superseded by V101; V17's session-dependent enrollment default is removed by V100. Historical migration files remain immutable history and are not rewritten.
+- V81 employment end-date constraints are date-range checks only; they do not compare against the current date. Employment/attendance eligibility remains enforced in application transactions under the authenticated school Calendar.
+- Authentication, OTP/MFA, login lockout, refresh-session and token expiry timestamps remain absolute instants and continue using UTC/database timestamps; they are intentionally outside school-local calendar conversion.
+
+
+## Validation snapshot — 2026-12-09 (PR head `b48596533383e1dd8205e4b01b7edb03550dd3e9`)
+
+- Backend CI: **PASS** — all migrations applied to ephemeral PostgreSQL, full Go/PostgreSQL integration suite passed, and `go vet` passed.
+- Frontend CI: TypeScript/Vite production build **PASS**; Playwright browser acceptance is **in progress** at this snapshot.
+- Local Windows validation and authenticated manual role/date acceptance remain pending. Do not apply migrations to the persistent `school_management` database during validation.
+- Existing schools must have their timezones explicitly reconciled and dual-runtime validated before applying V97/V98/V99/V101/V102 in a real deployment. No timezone may be inferred or bulk-defaulted to IST.
+- Timezone work remains incomplete for unimplemented/future modules such as exams/results, fees/payments, persistent notifications and external scheduled jobs. Confirm external scheduler ownership and DST/change semantics before adding infrastructure.
+
+
+### Staff credential verification timestamp display — 2026-12-09
+
+- Staff Qualifications and Certifications previously rendered `verified_at` with a browser-default `Intl.DateTimeFormat`, which could show a different wall-clock time from the school's configured timezone.
+- Both verification metadata displays now use the shared `formatSchoolTimestamp(verified_at, schoolTimezone)` helper. The stored UTC instant is unchanged; only presentation uses the authenticated tenant timezone. If the school's timezone is unresolved, the shared formatter preserves the raw timestamp rather than silently using browser time.
+- Commit: `f02d71a326be52709ad105c0cef8871aaf893856`. Frontend build and Playwright validation for this commit are pending CI.
+
+
+### Student profile and Platform Admin date display audit — 2026-12-09
+
+- `StudentProfileDetail` now formats `student.created_at` through `formatSchoolTimestamp(..., schoolTimezone)`. Academic admission, enrolled-on and ended-on fields remain date-only and use `formatSchoolDateOnly`, preserving their stored calendar day without browser timezone conversion. Enrollment ordering remains chronological and does not depend on viewer timezone.
+- Platform Admin account creation is a platform-global timestamp, not a school-local event. Its date-only display now explicitly uses UTC, matching the platform audit table's explicit UTC convention rather than inheriting the browser timezone.
+- Commits: `e5d72e1c2b516dd8742d878b901af729c47df3fc` and `ac50afa5653c1262cda399d17b77d092c025da6c`.
+
+
+### Student health history timestamp display audit — 2026-12-09
+
+- Student health history version `changed_at` is an actual timestamp and now uses `formatSchoolTimestamp(..., schoolTimezone)`, avoiding browser-local rendering. Physical measurement `measured_on` remains a calendar DATE and uses `formatSchoolDateOnly`; no timezone conversion is applied to the stored day.
+- If the school timezone is unresolved, the timestamp helper preserves the original source value rather than silently using the browser timezone.
+- Code commit: `43b2242b876754a5f715f279d111f0ad3f9d3734`.
+
+
+### Student health history timezone UI acceptance — 2026-12-09
+
+- Extended `frontend/e2e/student-management.spec.ts` with an end-to-end assertion for medical history `changed_at`: the browser runs in `America/Los_Angeles`, while the authenticated school timezone is `Asia/Kolkata`; the rendered previous-version timestamp must show 14 Nov 2026, not the browser-local 13 Nov 2026.
+- This complements the shared timestamp-helper tests by exercising the Student Health history UI. Physical measurement `measured_on` remains a DATE-only display.
+- Test commit: `4a8a4e1cfedeacc7d371b33eda206810cfca5205`.
+
+
+### Student enrollment directory DATE-only rendering — 2026-12-09
+
+- `StudentManagementPage` enrollment directory now renders `enrolled_at` with `formatSchoolDateOnly`; the removed page-local formatter had constructed a browser-local `Date` and formatted it with the browser timezone. The value is a PostgreSQL calendar DATE and must not shift by browser offset.
+- Extended the enrollment-directory Playwright test (browser timezone `America/Los_Angeles`) to assert that `2026-04-01T00:00:00Z` remains 1 Apr 2026, not 31 Mar 2026.
+- Code commit: `7233a03e9aa43e2ad5fa25a96fe27549d55c9130`; test commit: `83abb64208d83100764564e706809906dd51aa61`.
+
+
+- V49/V82 fixed-IST student-attendance guards are superseded by V98; V88/V93 fixed-IST assignment/substitution guards are superseded by V101; V17's session-dependent enrollment default is removed by V100. Historical migration files remain immutable history and are not rewritten.
+- V81 employment end-date constraints are date-range checks only; they do not compare against the current date. Employment/attendance eligibility remains enforced in application transactions under the authenticated school Calendar.
+- Authentication, OTP/MFA, login lockout, refresh-session and token expiry timestamps remain absolute instants and continue using UTC/database timestamps; they are intentionally outside school-local calendar conversion.
+
+
+## Validation snapshot — 2026-12-09 (PR head `b48596533383e1dd8205e4b01b7edb03550dd3e9`)
+
+- Backend CI: **PASS** — all migrations applied to ephemeral PostgreSQL, full Go/PostgreSQL integration suite passed, and `go vet` passed.
+- Frontend CI: TypeScript/Vite production build **PASS**; Playwright browser acceptance is **in progress** at this snapshot.
+- Local Windows validation and authenticated manual role/date acceptance remain pending. Do not apply migrations to the persistent `school_management` database during validation.
+- Existing schools must have their timezones explicitly reconciled and dual-runtime validated before applying V97/V98/V99/V101/V102 in a real deployment. No timezone may be inferred or bulk-defaulted to IST.
+- Timezone work remains incomplete for unimplemented/future modules such as exams/results, fees/payments, persistent notifications and external scheduled jobs. Confirm external scheduler ownership and DST/change semantics before adding infrastructure.
+
+
+### Staff credential verification timestamp display — 2026-12-09
+
+- Staff Qualifications and Certifications previously rendered `verified_at` with a browser-default `Intl.DateTimeFormat`, which could show a different wall-clock time from the school's configured timezone.
+- Both verification metadata displays now use the shared `formatSchoolTimestamp(verified_at, schoolTimezone)` helper. The stored UTC instant is unchanged; only presentation uses the authenticated tenant timezone. If the school's timezone is unresolved, the shared formatter preserves the raw timestamp rather than silently using browser time.
+- Commit: `f02d71a326be52709ad105c0cef8871aaf893856`. Frontend build and Playwright validation for this commit are pending CI.
+
+
+### Student profile and Platform Admin date display audit — 2026-12-09
+
+- `StudentProfileDetail` now formats `student.created_at` through `formatSchoolTimestamp(..., schoolTimezone)`. Academic admission, enrolled-on and ended-on fields remain date-only and use `formatSchoolDateOnly`, preserving their stored calendar day without browser timezone conversion. Enrollment ordering remains chronological and does not depend on viewer timezone.
+- Platform Admin account creation is a platform-global timestamp, not a school-local event. Its date-only display now explicitly uses UTC, matching the platform audit table's explicit UTC convention rather than inheriting the browser timezone.
+- Commits: `e5d72e1c2b516dd8742d878b901af729c47df3fc` and `ac50afa5653c1262cda399d17b77d092c025da6c`.
+
+
+### Student health history timestamp display audit — 2026-12-09
+
+- Student health history version `changed_at` is an actual timestamp and now uses `formatSchoolTimestamp(..., schoolTimezone)`, avoiding browser-local rendering. Physical measurement `measured_on` remains a calendar DATE and uses `formatSchoolDateOnly`; no timezone conversion is applied to the stored day.
+- If the school timezone is unresolved, the timestamp helper preserves the original source value rather than silently using the browser timezone.
+- Code commit: `43b2242b876754a5f715f279d111f0ad3f9d3734`.
+
+
+### Student health history timezone UI acceptance — 2026-12-09
+
+- Extended `frontend/e2e/student-management.spec.ts` with an end-to-end assertion for medical history `changed_at`: the browser runs in `America/Los_Angeles`, while the authenticated school timezone is `Asia/Kolkata`; the rendered previous-version timestamp must show 14 Nov 2026, not the browser-local 13 Nov 2026.
+- This complements the shared timestamp-helper tests by exercising the Student Health history UI. Physical measurement `measured_on` remains a DATE-only display.
+- Test commit: `4a8a4e1cfedeacc7d371b33eda206810cfca5205`.
+
+
+### Student enrollment directory DATE-only rendering — 2026-12-09
+
+- `StudentManagementPage` enrollment directory now renders `enrolled_at` with `formatSchoolDateOnly`; the removed page-local formatter had constructed a browser-local `Date` and formatted it with the browser timezone. The value is a PostgreSQL calendar DATE and must not shift by browser offset.
+- Extended the enrollment-directory Playwright test (browser timezone `America/Los_Angeles`) to assert that `2026-04-01T00:00:00Z` remains 1 Apr 2026, not 31 Mar 2026.
+- Code commit: `7233a03e9aa43e2ad5fa25a96fe27549d55c9130`; test commit: `83abb64208d83100764564e706809906dd51aa61`.
+
+
+- V49/V82 fixed-IST student-attendance guards are superseded by V98; V88/V93 fixed-IST assignment/substitution guards are superseded by V101; V17's session-dependent enrollment default is removed by V100. Historical migration files remain immutable history and are not rewritten.
+- V81 employment end-date constraints are date-range checks only; they do not compare against the current date. Employment/attendance eligibility remains enforced in application transactions under the authenticated school Calendar.
+- Authentication, OTP/MFA, login lockout, refresh-session and token expiry timestamps remain absolute instants and continue using UTC/database timestamps; they are intentionally outside school-local calendar conversion.
+
+
+## Validation snapshot — 2026-12-09 (PR head `b48596533383e1dd8205e4b01b7edb03550dd3e9`)
+
+- Backend CI: **PASS** — all migrations applied to ephemeral PostgreSQL, full Go/PostgreSQL integration suite passed, and `go vet` passed.
+- Frontend CI: TypeScript/Vite production build **PASS**; Playwright browser acceptance is **in progress** at this snapshot.
+- Local Windows validation and authenticated manual role/date acceptance remain pending. Do not apply migrations to the persistent `school_management` database during validation.
+- Existing schools must have their timezones explicitly reconciled and dual-runtime validated before applying V97/V98/V99/V101/V102 in a real deployment. No timezone may be inferred or bulk-defaulted to IST.
+- Timezone work remains incomplete for unimplemented/future modules such as exams/results, fees/payments, persistent notifications and external scheduled jobs. Confirm external scheduler ownership and DST/change semantics before adding infrastructure.
+
+
+### Staff credential verification timestamp display — 2026-12-09
+
+- Staff Qualifications and Certifications previously rendered `verified_at` with a browser-default `Intl.DateTimeFormat`, which could show a different wall-clock time from the school's configured timezone.
+- Both verification metadata displays now use the shared `formatSchoolTimestamp(verified_at, schoolTimezone)` helper. The stored UTC instant is unchanged; only presentation uses the authenticated tenant timezone. If the school's timezone is unresolved, the shared formatter preserves the raw timestamp rather than silently using browser time.
+- Commit: `f02d71a326be52709ad105c0cef8871aaf893856`. Frontend build and Playwright validation for this commit are pending CI.
+
+
+### Student profile and Platform Admin date display audit — 2026-12-09
+
+- `StudentProfileDetail` now formats `student.created_at` through `formatSchoolTimestamp(..., schoolTimezone)`. Academic admission, enrolled-on and ended-on fields remain date-only and use `formatSchoolDateOnly`, preserving their stored calendar day without browser timezone conversion. Enrollment ordering remains chronological and does not depend on viewer timezone.
+- Platform Admin account creation is a platform-global timestamp, not a school-local event. Its date-only display now explicitly uses UTC, matching the platform audit table's explicit UTC convention rather than inheriting the browser timezone.
+- Commits: `e5d72e1c2b516dd8742d878b901af729c47df3fc` and `ac50afa5653c1262cda399d17b77d092c025da6c`.
+
+
+### Student health history timestamp display audit — 2026-12-09
+
+- Student health history version `changed_at` is an actual timestamp and now uses `formatSchoolTimestamp(..., schoolTimezone)`, avoiding browser-local rendering. Physical measurement `measured_on` remains a calendar DATE and uses `formatSchoolDateOnly`; no timezone conversion is applied to the stored day.
+- If the school timezone is unresolved, the timestamp helper preserves the original source value rather than silently using the browser timezone.
+- Code commit: `43b2242b876754a5f715f279d111f0ad3f9d3734`.
+
+
+### Student health history timezone UI acceptance — 2026-12-09
+
+- Extended `frontend/e2e/student-management.spec.ts` with an end-to-end assertion for medical history `changed_at`: the browser runs in `America/Los_Angeles`, while the authenticated school timezone is `Asia/Kolkata`; the rendered previous-version timestamp must show 14 Nov 2026, not the browser-local 13 Nov 2026.
+- This complements the shared timestamp-helper tests by exercising the Student Health history UI. Physical measurement `measured_on` remains a DATE-only display.
+- Test commit: `4a8a4e1cfedeacc7d371b33eda206810cfca5205`.
+
+
+### Student enrollment directory DATE-only rendering — 2026-12-09
+
+- `StudentManagementPage` enrollment directory now renders `enrolled_at` with `formatSchoolDateOnly`; the removed page-local formatter had constructed a browser-local `Date` and formatted it with the browser timezone. The value is a PostgreSQL calendar DATE and must not shift by browser offset.
+- Extended the enrollment-directory Playwright test (browser timezone `America/Los_Angeles`) to assert that `2026-04-01T00:00:00Z` remains 1 Apr 2026, not 31 Mar 2026.
+- Code commit: `7233a03e9aa43e2ad5fa25a96fe27549d55c9130`; test commit: `83abb64208d83100764564e706809906dd51aa61`.
+
 
 - V49/V82 fixed-IST student-attendance guards are superseded by V98; V88/V93 fixed-IST assignment/substitution guards are superseded by V101; V17's session-dependent enrollment default is removed by V100. Historical migration files remain immutable history and are not rewritten.
 - V81 employment end-date constraints are date-range checks only; they do not compare against the current date. Employment/attendance eligibility remains enforced in application transactions under the authenticated school Calendar.
