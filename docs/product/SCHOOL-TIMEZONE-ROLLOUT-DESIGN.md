@@ -649,6 +649,11 @@ Added deterministic unit coverage for Kolkata, Dubai, London and Los Angeles dat
 V100 removes the `student_enrollments.enrolled_at DEFAULT CURRENT_DATE` session-dependent default. Repository admission, enrollment and promotion writers already pass an explicit DATE; the academic foundation integration fixture was updated to do the same and now asserts the column has no default. This prevents future direct SQL or newly added application writers from silently inheriting the database session calendar.
 
 
+
+V102 updates the V87 Subject Teacher and V89 Class In-charge insert triggers. Legacy/direct SQL inserts that omit `effective_from` now clamp the affected school's local date to the selected Academic Year's boundaries. Each trigger locks the school row `FOR SHARE` before deriving the date. The historical V87/V89 backfills from `assigned_at` are preserved exactly; they are historical DATE values and are not reinterpreted.
+
+The assignment repository now resolves the authenticated Calendar and locks/verifies the school timezone before date-sensitive writes. Legacy creation calls explicitly derive and pass a clamped school-local `effective_from`; revoke eligibility, the assignment-end-today rule, replacement-teacher effective-date eligibility, and future-substitution dependency previews use one tenant-local date snapshot. PostgreSQL integration assertions cover V87/V89 trigger definitions.
+
 ## Assignment, timetable and substitution guard cutover — V101
 
 - The V88 weekly timetable assignment guard now obtains a `FOR SHARE` lock on the affected school and resolves today's date through `school_local_date(NEW.school_id, statement_timestamp())`. It still requires an ongoing teacher-subject assignment effective on the school-local date.
