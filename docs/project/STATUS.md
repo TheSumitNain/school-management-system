@@ -1,3 +1,14 @@
+## 2026-12-09 — Timezone trigger execution-privilege audit
+
+- Inspected V60, V96–V102 and the audit-event policy in V4. Most timezone date helpers/guards are invoker-context functions: runtime needs the exact SELECT/row-lock/helper/domain privileges used by their SQL.
+- V60 `grant_staff_substitution_permissions()` is a SECURITY DEFINER exception with fixed `search_path=pg_catalog,public` and explicit PUBLIC EXECUTE revocation; its owner/ACL/trigger relationship must be retained and tested.
+- V4 already documents audit_events application access as INSERT/SELECT only, with UPDATE/DELETE/TRUNCATE denied and ownership separate.
+- Added [Timezone Trigger Privilege Inventory Supplement 23](../product/SCHOOL-TIMEZONE-TRIGGER-PRIVILEGE-INVENTORY-SUPPLEMENT-23.md) and updated rollout design.
+- **No grants, ownership, function security modes, triggers, runtime code or CI credentials changed.** This is not yet a complete grant matrix.
+- CI for code head `9fae1d9` was cancelled after subsequent documentation commits: frontend build completed successfully, but Playwright was cancelled; backend migrations completed successfully, but Go integration tests were cancelled and vet skipped. Documentation paths are excluded from CI. Do not claim a complete CI pass.
+- Latest docs commits: `44a648c9` (Supplement 23), `f2e463d5` (rollout design); status update pending.
+- Next: build the full table/sequence/view/function ACL inventory from all migrations and repository SQL, then prepare disposable-PostgreSQL role proof. Do not touch persistent DBs.
+
 ## 2026-12-09 — School timezone DB identity / privilege separation audit
 
 - Confirmed repository currently has one `DB_USER` / `DB_PASSWORD` pair shared by API, migration runner and operational commands (`bootstrap-platform-admin`, `dbstatus`, `devseed`, `guardianaudit`, `lgdvalidate`, `recover-platform-admin-password`).
