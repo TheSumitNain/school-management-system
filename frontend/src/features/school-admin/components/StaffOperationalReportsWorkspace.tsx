@@ -140,12 +140,12 @@ function AssignmentReport({ permissions }: Props) {
   const subjects = useQuery({
     queryKey: ["staff-operational-report", "subject-assignments", yearID],
     queryFn: ({ signal }) => getTeacherSubjectAssignments({ academicYearID: yearID }, signal),
-    enabled: canReadSubjects && yearID > 0,
+    enabled: canReadSubjects && configured && yearID > 0,
   });
   const incharges = useQuery({
     queryKey: ["staff-operational-report", "class-incharge-assignments", yearID],
     queryFn: ({ signal }) => getClassInchargeAssignments(yearID, signal),
-    enabled: canReadIncharges && yearID > 0,
+    enabled: canReadIncharges && configured && yearID > 0,
   });
   const rows = useMemo(() => {
     const grouped = new Map<number, AssignmentRow>();
@@ -191,7 +191,8 @@ function AssignmentReport({ permissions }: Props) {
       {canReadIncharges && <article data-tone="info"><span>Class-in-charge assignments</span><strong>{totalIncharges}</strong></article>}
       <article data-tone="neutral"><span>Academic year</span><strong className="staff-operational-report-year">{yearQuery.data?.academic_year.name ?? "—"}</strong></article>
     </div>}
-    {yearQuery.isSuccess&&!year&&<p className="staff-operational-report-empty">No current academic year is configured. Set a current academic year before viewing academic assignments.</p>}
+    {!configured && <p className="staff-operational-report-error" role="alert">Configure the school timezone before viewing date-sensitive assignment status.</p>}
+    {configured && yearQuery.isSuccess&&!year&&<p className="staff-operational-report-empty">No current academic year is configured. Set a current academic year before viewing academic assignments.</p>}
     {isLoading && <p role="status">Loading academic assignment report…</p>}
     {isError && <p className="staff-operational-report-error" role="alert">Academic assignments could not be loaded. <button type="button" onClick={retry}>Retry</button></p>}
     {year && !isLoading && !isError && rows.length === 0 && <p className="staff-operational-report-empty">No active academic assignments were found for this academic year.</p>}
@@ -408,7 +409,7 @@ export function StaffOperationalReportsWorkspace({ permissions }: Props) {
   return <section className="staff-operational-reports">
     {(canReadAttendance || canReadLeave) && <div className="staff-operational-reports-toolbar">
       <div><h2>Attendance & leave reports</h2><p>Monthly operational records, loaded only when the viewer has the matching read permission.</p></div>
-      <label><FieldLabel label="Report month" status="none"/><input type="month" value={month} onChange={event => setMonth(event.target.value)} aria-label="Select attendance and leave report month"/></label>
+      <label><FieldLabel label="Report month" status="none"/><input type="month" value={month} disabled={!configured} onChange={event => setMonth(event.target.value)} aria-label="Select attendance and leave report month"/></label>
     </div>}
     {(canReadAttendance || canReadLeave) && !configured && <p className="staff-operational-report-error" role="alert">Configure the school timezone before loading date-based reports.</p>}
     {(canReadAttendance || canReadLeave) && configured && !validMonth && <p className="staff-operational-report-error" role="alert">Select a valid report month to load attendance and leave records.</p>}
