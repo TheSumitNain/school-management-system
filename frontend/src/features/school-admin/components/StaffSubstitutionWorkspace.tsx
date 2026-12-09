@@ -8,6 +8,8 @@ import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { Select } from "../../../shared/components/Select";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
+import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
 import { getStaffSubstitutions } from "../api";
 import type { StaffRecord, StaffSubstitution } from "../api";
 import {
@@ -18,8 +20,8 @@ import "./StaffSubstitutionWorkspace.css";
 
 type Props={permissions:string[];staff:StaffRecord[]};
 const weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
-function todayIST(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
-function monthRange(){const today=todayIST();const parts=today.split("-").map(Number);const year=parts[0],month=parts[1];const last=new Date(Date.UTC(year,month,0)).getUTCDate();return {from:year+"-"+String(month).padStart(2,"0")+"-01",to:year+"-"+String(month).padStart(2,"0")+"-"+String(last).padStart(2,"0")};}
+function monthRange(today:string){const parts=today.split("-").map(Number);const year=parts[0],month=parts[1];const last=new Date(Date.UTC(year,month,0)).getUTCDate();return {from:year+"-"+String(month).padStart(2,"0")+"-01",to:year+"-"+String(month).padStart(2,"0")+"-"+String(last).padStart(2,"0")};}
+function substitutionStatus(item:StaffSubstitution,today:string){return item.status==="cancelled"?"Cancelled":!today?"Active":item.cover_date<today?"Completed":"Scheduled";}
 function weekdayOf(value:string){const day=new Date(value+"T00:00:00Z").getUTCDay();return day===0?7:day;}
 function formatDate(value:string){return new Date(value+"T00:00:00Z").toLocaleDateString("en-IN",{timeZone:"UTC",day:"2-digit",month:"short",year:"numeric"});}
 function errorText(error:unknown,fallback:string){return error instanceof ApiError?error.message:fallback;}
@@ -28,12 +30,12 @@ function substitutionCsvCell(value:string|number|null|undefined){
   const safe=/^\s*(?:=|\+|-|@)/.test(raw)?"'"+raw:raw;
   return '"'+safe.replace(/"/g,'""')+'"';
 }
-function downloadSubstitutionCsv(rows:StaffSubstitution[]){
+function downloadSubstitutionCsv(rows:StaffSubstitution[],today:string){
   const header=["Cover date","Class","Section","Subject","Period","Start time","End time","Room","Original teacher","Substitute teacher","Status","Leave request ID"];
   const values=[header,...rows.map(item=>[
     item.cover_date,item.class_name,item.section_name,item.subject_name,item.period_number,
     item.starts_at,item.ends_at,item.room??"",item.original_teacher_name,item.substitute_teacher_name,
-    item.status==="cancelled"?"Cancelled":item.cover_date<todayIST()?"Completed":"Scheduled",
+    substitutionStatus(item,today),
     item.approved_leave_request_id??"",
   ])];
   const csv=values.map(row=>row.map(substitutionCsvCell).join(",")).join("\r\n");
@@ -46,11 +48,13 @@ function downloadSubstitutionCsv(rows:StaffSubstitution[]){
 }
 
 export function StaffSubstitutionWorkspace({permissions,staff}:Props){
+  const {timeZone,configured}=useSchoolTimezone();
+  const todayDate=configured&&timeZone?schoolDateValueForTimezone(timeZone):"";
   const canRead=permissions.includes("staff.substitutions.read");
   const canManage=permissions.includes("staff.substitutions.manage");
   const canReadTimetable=permissions.includes("timetable.read");
   const canReadLeave=permissions.includes("staff.leave.read");
-  const range=useMemo(monthRange,[]);
+  const range=useMemo(()=>todayDate?monthRange(todayDate):{from:"",to:""},[todayDate]);
   const [fromDate,setFromDate]=useState(range.from);
   const [toDate,setToDate]=useState(range.to);
   const [filterStaffID,setFilterStaffID]=useState("0");
@@ -139,7 +143,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   };
 
   const exportAllSubstitutions=async()=>{
-    if(!canRead||!validRange||isExporting||substitutionsQuery.isFetching)return;
+    if(!canRead||!todayDate||!validRange||isExporting||substitutionsQuery.isFetching)return;
     setIsExporting(true);
     try{
       const collected:StaffSubstitution[]=[];
@@ -172,7 +176,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
         if(expectedTotal===0)break;
       }
       if(collected.length!==expectedTotal)throw new Error("Substitution history was incomplete. No partial CSV was created.");
-      downloadSubstitutionCsv(collected);
+      downloadSubstitutionCsv(collected,todayDate);
       notifyToast("success",collected.length+" substitution records exported.");
     }catch(error){
       notifyToast("error","Unable to export substitution history. "+errorText(error,"The report could not be loaded.")+" No partial CSV was created.");
@@ -201,6 +205,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
     {canManage&&<div className="staff-substitution-create-grid">
       <form className="staff-substitution-panel staff-substitution-form" onSubmit={submit} noValidate>
         <h3><Plus size={16}/> Assign substitute</h3>
+        {!configured&&<p className="staff-substitution-error" role="alert">This school's timezone is not configured. A Platform Admin must configure it before assigning or cancelling coverage. No IST or browser-time fallback is used.</p>}
         {!canReadTimetable&&<p className="staff-substitution-error" role="alert">Timetable read permission is required to select the lesson to cover.</p>}
         {canReadTimetable&&yearQuery.isLoading&&<p className="staff-substitution-muted">Loading the current academic timetable…</p>}
         {canReadTimetable&&yearQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load the current academic year. <button type="button" onClick={()=>void yearQuery.refetch()}>Retry</button></p>}
@@ -237,25 +242,26 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
         </label>
         <p className="staff-substitution-note">The substitute must not have another class or cover in the same period. Approved leave is not created or approved by this action. Unscheduled timetable slots are not treated as availability.</p>
         {formError&&<p className="staff-substitution-error" role="alert">{formError}</p>}
-        <button className="primary" type="submit" disabled={create.isPending||isExporting||!canReadTimetable||entries.length===0}>{create.isPending?"Assigning…":"Assign substitute"}</button>
+        <button className="primary" type="submit" disabled={create.isPending||isExporting||!configured||!canReadTimetable||entries.length===0}>{create.isPending?"Assigning…":"Assign substitute"}</button>
       </form>
     </div>}
 
     {canRead&&<section className="staff-substitution-panel">
-      <div className="staff-substitution-list-heading"><h3><CalendarDays size={16}/> Dated coverage records</h3><div className="staff-substitution-filter-actions"><StaffRefreshButton className="staff-substitution-refresh" onClick={()=>void substitutionsQuery.refetch()} disabled={isExporting} loading={substitutionsQuery.isFetching}/><button type="button" className="staff-substitution-refresh" onClick={()=>void exportAllSubstitutions()} disabled={!validRange||substitutionsQuery.isLoading||substitutionsQuery.isFetching||isExporting||!substitutionsQuery.data?.pagination?.total}><Download size={14}/>{isExporting?"Exporting…":"Export all CSV"}</button></div></div>
+      <div className="staff-substitution-list-heading"><h3><CalendarDays size={16}/> Dated coverage records</h3><div className="staff-substitution-filter-actions"><StaffRefreshButton className="staff-substitution-refresh" onClick={()=>void substitutionsQuery.refetch()} disabled={isExporting} loading={substitutionsQuery.isFetching}/><button type="button" className="staff-substitution-refresh" onClick={()=>void exportAllSubstitutions()} disabled={!todayDate||!validRange||substitutionsQuery.isLoading||substitutionsQuery.isFetching||isExporting||!substitutionsQuery.data?.pagination?.total}><Download size={14}/>{isExporting?"Exporting…":"Export all CSV"}</button></div></div>
       <div className="staff-substitution-filters">
         <label><FieldLabel label="From date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Substitution list from date" placeholder="From date"/></label>
         <label><FieldLabel label="To date" status="none"/><DatePicker value={toDate} onChange={value=>{setToDate(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Substitution list to date" placeholder="To date"/></label>
         <label><FieldLabel label="Staff member" status="none"/><Select value={filterStaffID} onChange={value=>{setFilterStaffID(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Filter substitutions by staff" options={staffOptions}/></label>
       </div>
+      {!configured&&<p className="staff-substitution-error" role="status">Timezone is unresolved. Select a manual date range to view history; active/completed status and cancellation actions remain unavailable until the school timezone is configured.</p>}
       {!fromDate||!toDate?<p className="staff-substitution-error" role="alert">Select both a From date and a To date.</p>:!validRange&&<p className="staff-substitution-error" role="alert">To date must be on or after from date.</p>}
       {filtersChanged&&<div className="staff-substitution-filter-actions"><button type="button" className="staff-substitution-refresh" onClick={()=>{setFromDate(range.from);setToDate(range.to);setFilterStaffID("0");setSubstitutionPage(1);}} disabled={isExporting}>Clear filters</button></div>}
       {validRange&&substitutionsQuery.isLoading&&<p className="staff-substitution-muted">Loading substitution records…</p>}
       {validRange&&substitutionsQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load substitution records. <button type="button" onClick={()=>void substitutionsQuery.refetch()}>Retry</button></p>}
       {validRange&&substitutionsQuery.isSuccess&&substitutionsQuery.data.substitutions.length===0&&<p className="staff-substitution-empty">No substitute coverage records in this date range.</p>}
       {validRange&&substitutionsQuery.data?.substitutions.map(item=>{
-        const status=item.status==="cancelled"?"Cancelled":item.cover_date<todayIST()?"Completed":"Scheduled";
-        const canCancel=canManage&&item.status==="active"&&item.cover_date>=todayIST();
+        const status=substitutionStatus(item,todayDate);
+        const canCancel=Boolean(todayDate)&&canManage&&item.status==="active"&&item.cover_date>=todayDate;
         return <article className="staff-substitution-record" key={item.id}>
           <div className="staff-substitution-record-main">
             <div className="staff-substitution-record-title"><strong>{item.class_name} · {item.section_name} · {item.subject_name}</strong><span className={"staff-substitution-status "+status.toLowerCase()}>{status}</span></div>
