@@ -44,7 +44,7 @@ func(h *StaffLeaveHandler) actor(c *gin.Context)(int64,int64,bool){
 }
 func(h *StaffLeaveHandler) fail(c *gin.Context,e error){
 	switch{
-	case errors.Is(e, repository.ErrSchoolTimezoneNotConfigured), errors.Is(e, repository.ErrSchoolTimezoneChanged), errors.Is(e, repository.ErrSchoolTimezoneInvalid):
+	case errors.Is(e, repository.ErrSchoolTimezoneNotConfigured), errors.Is(e, repository.ErrSchoolTimezoneChanged), errors.Is(e, repository.ErrSchoolTimezoneInvalid), errors.Is(e, schooltime.ErrTimezoneNotConfigured), errors.Is(e, schooltime.ErrInvalidTimeZone):
         c.JSON(http.StatusConflict, gin.H{"status":"error","message":"School timezone is not configured or has changed. Refresh the school context and resolve timezone settings before retrying."})
 
 	case errors.Is(e,repository.ErrStaffLeaveAccessDenied),errors.Is(e,repository.ErrRolePermissionDenied):
