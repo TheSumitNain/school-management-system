@@ -1,6 +1,6 @@
 # School Timezone Rollout — Implementation Design Handoff
 
-**Status:** Implementation in progress; V95 nullable timezone, onboarding/update APIs, authenticated staff context and explicit Go calendar foundation are implemented. Consumer migration and enforcement remain disabled.  
+**Status (2026-12-09):** Tenant timezone foundation and multiple date-sensitive consumers are implemented through V102. Backend CI on branch head `33e68498584b91e87b90de678bac32946b61648f` passed migrations, full Go/PostgreSQL integration tests and `go vet`; frontend TypeScript/Vite build passed while Playwright acceptance was still running at the time of this update. This remains a staged rollout, not whole-project completion.  
 **Branch:** `feature/academic-assignment-lifecycle`  
 **Last reviewed head:** `1533d46eca3ba658069562c70d94ded73dc3ed4e`  
 **Date:** 2026-12-08
@@ -680,7 +680,7 @@ The following student date consumers now use the authenticated school Calendar:
 
 PostgreSQL integration tests now assert tenant-local trigger definitions and attach the school Calendar for repository operations. Student DATE values remain DATE values and are never converted to instants.
 
-**Remaining student lifecycle work:** inspect other student-facing date consumers and verify V98/V99 on PostgreSQL CI. Admission, DOB, physical measurement and archive paths are not a declaration that every student or project timezone consumer is migrated.
+**Scope note:** the student paths listed above are implemented and their migration/trigger behavior is exercised by the backend CI migration and PostgreSQL integration job. Other student-facing modules not listed here still require their own consumer audit.
 
 ## Student Attendance tenant-calendar cutover — V98
 
@@ -699,7 +699,7 @@ Unit coverage checks Kolkata, Dubai, London and Los Angeles calendar boundaries 
 
 The Student Attendance page now derives its default/current date and past/future decisions from `SchoolTimezoneContext` and `schoolDateValueForTimezone`. If the timezone is unresolved, it does not default to IST or browser date, does not request attendance records, blocks writes, and explains that Platform Admin configuration is required. Academic-year DATE bounds remain date-only.
 
-**Remaining Student Attendance work:** the V98 trigger migration must be applied and verified in PostgreSQL CI; broader student identity, health-measurement and archive consumers remain separate. This is not whole-project timezone completion.
+**Validation update (2026-12-09):** V98 is applied as part of the full migration chain in the successful backend CI job, and PostgreSQL integration tests passed. Student identity, health-measurement and archive paths are documented separately above. This does not imply whole-project timezone completion.
 
 ## V97 staff-attendance SQL trigger cutover
 
@@ -713,7 +713,7 @@ Migration `000097_use_school_timezone_for_staff_attendance_date` now replaces th
 
 Integration coverage checks the installed trigger function, exercises school-local date resolution for Kolkata, Dubai, London and Los Angeles at the same UTC instant, changes a tenant from UTC+14 to UTC-12 and confirms an existing attendance date is then rejected by the real UPDATE trigger, and verifies the unresolved-timezone preflight rejects an unresolved school.
 
-**Cutover boundary:** V97 changes only the database enforcement function. It does not by itself complete Staff Attendance frontend defaults, Staff Leave service/repository date checks, or the rest of the project-wide timezone migration. Do not claim whole-project or even full Staff Attendance completion until those consumers are migrated and the coordinated tests pass.
+**Cutover boundary:** V97 is only the SQL enforcement portion. Staff Attendance frontend defaults and Staff Leave service/repository date checks have since been migrated in the later sections below. The successful backend CI run on 2026-12-09 validates the current migration chain and backend integration suite; frontend Playwright remained in progress at the time of this update. This is still not whole-project timezone completion.
 
 ## Staff Leave request write cutover — authenticated tenant calendar
 
@@ -756,7 +756,7 @@ The academic assignment lifecycle now has explicit school-calendar handling in i
 
 The date-only fields remain SQL DATE values; historical assignment and substitution dates are not shifted. The recurring weekly timetable has no occurrence date, so its existing dependency-resolution restrictions remain unchanged.
 
-**Validation status:** the latest backend and frontend GitHub Actions runs for the branch are still in progress. The preceding CI attempt exposed test-helper call-site compile errors; the affected integration-test call sites were aligned with the current helper signature and the new run must confirm the result. Do not mark this batch validated until both latest workflows complete successfully.
+**Validation update (2026-12-09):** the backend CI run on head `33e68498584b91e87b90de678bac32946b61648f` passed. Frontend TypeScript/Vite build passed; Playwright acceptance was still running. The previous integration-test fixture issues were corrected in commits `40f7dca4d6010776055032300b15a437af704157` and `33e68498584b91e87b90de678bac32946b61648f`.
 
 
 ### Student Attendance and archive lifecycle verification
@@ -767,7 +767,7 @@ The date-only fields remain SQL DATE values; historical assignment and substitut
 - Student archive resolves the same authenticated calendar, locks/verifies the timezone before changing the student, and closes active enrollments with the captured tenant-local date. Existing enrollment and attendance history is retained; future-dated enrollment starts are protected by `GREATEST(local_today, enrolled_at)`.
 - Integration coverage checks the tenant-local trigger definition, academic-year/future-date boundaries, and archive closure using `public.school_local_date(...)`.
 
-These paths are code-reviewed at the current feature branch head; CI status must be checked separately before treating the batch as validated.
+These paths are covered by the successful backend CI run on 2026-12-09, including the full migration chain and PostgreSQL integration suite.
 
 
 ### Frontend staff date-consumer migration
@@ -779,7 +779,7 @@ These paths are code-reviewed at the current feature branch head; CI status must
 - Teacher Assignments uses the tenant-local current date for status, create defaults, end-date restrictions, and replacement start-date calculations. Revocation timestamps are displayed in the school timezone. Date-sensitive create/end controls are unavailable while timezone configuration is unresolved.
 - These are frontend display and interaction protections; backend transaction-level timezone validation remains authoritative.
 
-**Validation:** code committed; latest Frontend CI and Backend CI are queued for the current branch head. Do not treat this batch as test-passed until both workflows finish.
+**Validation update (2026-12-09):** backend CI passed. Frontend TypeScript/Vite build passed and Playwright acceptance was still running.
 
 ### Frontend student/staff profile date-consumer migration
 
@@ -791,7 +791,7 @@ These paths are code-reviewed at the current feature branch head; CI status must
 - Student Promotion initializes its date from the tenant-local current date and blocks the date-sensitive promotion until the school timezone is configured. Academic-year and source-enrollment DATE boundaries remain unchanged.
 - These changes preserve DATE-only calendar values and do not convert them through browser timezone or UTC instants.
 
-**Validation:** source-level review completed. GitHub Actions for the latest feature head must complete before marking this migration batch test-passed.
+**Validation update (2026-12-09):** backend CI passed; frontend TypeScript/Vite build passed and Playwright acceptance was still running.
 
 ### Staff ID card date-consumer migration
 
@@ -801,7 +801,7 @@ These paths are code-reviewed at the current feature branch head; CI status must
 - Optional ID-card validity date uses the authenticated tenant-local current date as its minimum.
 - If timezone configuration is unresolved, setting an expiry date is disabled with an explanation. Printing cards without an expiry date remains available because it does not require a calendar calculation.
 
-**Validation:** source review completed; automated workflow results remain pending for the latest branch head.
+**Validation update (2026-12-09):** backend CI passed; frontend TypeScript/Vite build passed and Playwright acceptance was still running.
 
 ### Dashboard and student-family timestamp consumers
 
@@ -812,7 +812,7 @@ These paths are code-reviewed at the current feature branch head; CI status must
 - Staff ID-card joining dates remain DATE-only; optional validity-date minimum uses tenant-local today. Printing without an expiry remains available if timezone is unresolved.
 - Staff substitution date labels and monthly attendance date arithmetic inspected in this batch use explicit UTC only to format or calculate DATE-only calendar values; they are not instant-to-local conversions.
 
-**Validation:** source review completed; CI for the current head is running. No local test execution is claimed.
+**Validation update (2026-12-09):** backend CI passed; frontend TypeScript/Vite build passed and Playwright acceptance was still running. No local test execution is claimed.
 
 ### Shared DatePicker calendar arithmetic migration
 
@@ -823,7 +823,7 @@ These paths are code-reviewed at the current feature branch head; CI status must
 - If the tenant timezone is unresolved, the browser's current date is used only to choose the initial visual month; it is not returned, marked as today, or used as a default date.
 - The remaining browser-local date getters in DatePicker are isolated to that unresolved-timezone visual-month initialization.
 
-**Validation:** source inspection confirms no browser-local date arithmetic remains in selected-date parsing, navigation, comparison, or display. Automated CI is running; no local test execution is claimed.
+**Validation:** source inspection confirms no browser-local date arithmetic remains in selected-date parsing, navigation, comparison, or display. Backend CI passed and frontend TypeScript/Vite build passed; Playwright acceptance was still running. No local test execution is claimed.
 
 ### Backend integration test helper alignment
 
@@ -845,3 +845,12 @@ These paths are code-reviewed at the current feature branch head; CI status must
 - V49/V82 fixed-IST student-attendance guards are superseded by V98; V88/V93 fixed-IST assignment/substitution guards are superseded by V101; V17's session-dependent enrollment default is removed by V100. Historical migration files remain immutable history and are not rewritten.
 - V81 employment end-date constraints are date-range checks only; they do not compare against the current date. Employment/attendance eligibility remains enforced in application transactions under the authenticated school Calendar.
 - Authentication, OTP/MFA, login lockout, refresh-session and token expiry timestamps remain absolute instants and continue using UTC/database timestamps; they are intentionally outside school-local calendar conversion.
+
+
+## Validation snapshot — 2026-12-09 (branch head `33e68498584b91e87b90de678bac32946b61648f`)
+
+- Backend CI: **PASS** — all migrations applied to ephemeral PostgreSQL, full Go/PostgreSQL integration suite passed, and `go vet` passed.
+- Frontend CI: TypeScript/Vite production build **PASS**; Playwright browser acceptance was still **in progress** when this snapshot was recorded.
+- Local Windows validation and authenticated manual role/date acceptance remain pending. Do not apply migrations to the persistent `school_management` database during validation.
+- Existing schools must have their timezones explicitly reconciled and dual-runtime validated before applying V97/V98/V99/V101/V102 in a real deployment. No timezone may be inferred or bulk-defaulted to IST.
+- Timezone work remains incomplete for unimplemented/future modules such as exams/results, fees/payments, persistent notifications and external scheduled jobs. Confirm external scheduler ownership and DST/change semantics before adding infrastructure.
