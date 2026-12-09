@@ -502,3 +502,76 @@ Do not enable these three paths independently of Student Attendance and the rema
 - [ ] Existing DATE values, history, audit atomicity and student/enrollment lock ordering remain intact.
 - [ ] Multi-timezone, unresolved/stale-context, direct SQL and concurrency tests pass.
 - [ ] Global reconciliation and shadow gates are approved before tenant-local enforcement.
+
+---
+
+## Staff Attendance and Leave — remaining tenant-local date cutover
+
+**Source review:** PR #8 head `d85f492af813fa863138dc5ac776c684d703de0b` (2026-12-09).  
+**Runtime status:** Staff Attendance already carries authenticated Calendar context and checks the school timezone row in write transactions, but its date decisions still use fixed IST. Staff Leave has not yet been connected to that Calendar/lock protocol. No runtime behavior is changed by this audit.
+
+### Staff Attendance — partial foundation, not yet tenant-local
+
+The following existing foundations are present:
+
+- `staff_attendance_handler.go` obtains `middleware.SchoolCalendarFromContext`, attaches it with `schooltime.WithCalendar`, and uses it to default omitted daily date/month query parameters.
+- `lockStaffAttendanceSchoolTimezone` acquires the school row `FOR SHARE`, validates the database timezone and compares it to the authenticated Calendar.
+- The guard is wired into all six attendance writes: Mark, MarkLeave, UpdateLeave, Update, MarkBulkMixed and MarkBulk.
+- The school timezone lock is acquired before the staff timeline/profile/attendance/leave locks in those write paths.
+
+**Remaining fixed-IST decisions in `staff_attendance_repository.go`:**
+
+- Mark and MarkBulk: choose `staff.attendance.mark` vs `staff.attendance.correct_past` from `schooltime.TodayDate()` before transaction/authorization; future-date validation also compares to that value.
+- MarkLeave: future-date validation uses `schooltime.TodayDate()`.
+- UpdateLeave: both the initial observed-date authorization classification and the post-lock recheck use `schooltime.TodayDate()`.
+- Update: post-lock past/current permission classification uses `schooltime.TodayDate()`.
+- MarkBulkMixed: permission classification is derived from `schooltime.TodayDate()` before the transaction.
+- The SQL V86 effective staff-attendance trigger still enforces future-date rules with fixed IST. It must be replaced in the same rollout unit; do not switch only repository comparisons.
+
+**Required implementation:** use the Calendar from trusted operation context and a single captured UTC instant per request. Derive one local DATE and use it consistently for permission selection, future-date validation and post-lock rechecks. For Mark/MarkBulk/MarkBulkMixed, move date-dependent permission selection inside the transaction after the school timezone shared lock; preserve permission semantics and ensure authorization still occurs before domain locks. For Update/UpdateLeave, preserve current timeline advisory lock → profile/attendance row lock order, while taking the school lock first. Keep staff joining-date and employment-end-date checks as DATE comparisons; do not reinterpret their stored values as instants.
+
+### Staff Leave — missing authenticated Calendar and school lock
+
+**Confirmed current behavior in `staff_leave_repository.go`:**
+
+- Leave request creation validates start date against `schooltime.TodayDate()` inside the transaction, but it does not obtain the authenticated Calendar or call `lockAndVerifySchoolTimezone`.
+- Approved leave cancellation uses `schooltime.TodayDate()` to decide whether cancellation is allowed, to calculate `cancelled_start_date`, and to choose full vs partial cancellation.
+- Leave decision and cancellation workflows use a per-staff advisory timeline lock before locking the leave request. Preserve this lock order.
+- Employment profile checks use `FOR SHARE` and joining/employment DATE boundaries. Preserve these checks and their order after the new school lock.
+- Leave request DATE ranges, partial-cancellation DATEs, holiday DATEs and academic-year bounds remain DATE-only.
+- Leave audit timestamps such as `created_at`, `decided_at`, `cancelled_at` are instants; existing timestamp display uses the school timezone helper on the frontend and should remain separate from DATE formatting.
+
+**Required implementation:**
+
+1. Attach authenticated Calendar context at the staff-leave handler/service boundary for date-sensitive create/cancel operations. Never accept timezone from client input.
+2. Add a leave-specific school timezone guard using the shared `lockAndVerifySchoolTimezone` helper. Acquire school `FOR SHARE` immediately after authorization and before the per-staff advisory lock, profile `FOR SHARE` or leave-request row lock.
+3. Capture one operation instant after authorization and derive one local DATE. Use that exact DATE for backdating validation and cancellation classification/range calculations.
+4. On cancellation, keep the original intent/state recheck and advisory timeline lock protocol. The school lock must be acquired before the timeline lock; after waiting, re-read and revalidate the leave request without reversing the established lock order.
+5. Review every date-sensitive write path (create, approve/decline if date-dependent, cancel pending, cancel approved/partial) and direct SQL trigger path. Add school locking only where a current-day decision or timezone-sensitive trigger requires it; avoid unnecessary timezone lookups on read-only lists and static holiday DATE CRUD.
+6. Keep holiday and leave ranges within the academic-year DATE boundaries; do not shift DATE values through UTC or timestamps.
+
+### Coordinated SQL and tests
+
+- Replace effective V86 staff-attendance trigger fixed-IST current-day logic with authoritative `schools.timezone` resolution keyed by affected row `school_id`, using the shared SQL local-date resolver and stable PZ SQLSTATEs.
+- Audit all staff-leave SQL triggers/functions for `CURRENT_DATE`, `NOW() AT TIME ZONE 'Asia/Kolkata'` and fixed-IST predicates before enabling tenant-local enforcement. Preserve V72 leave approval/substitution constraints, V94 lock scope and timeline concurrency semantics.
+- No trigger may rely on database session timezone or acquire a late school lock after the application has taken staff/attendance/leave locks.
+- Add injected-instant tests for Kolkata, Dubai, London and Los Angeles around local midnight for all six attendance write paths and leave create/cancel paths.
+- Add PostgreSQL integration tests for V86 replacement, direct SQL writes, unresolved/invalid school timezone SQLSTATEs, and concurrent Platform Admin timezone update vs attendance/leave mutations.
+- Add regression tests proving bulk operations remain limited to their existing current-page payload (maximum 50) and leave cancellation still distinguishes future, same-day, past and partial ranges.
+- Frontend defaults/current-day indicators must use authenticated tenant timezone. Selected attendance/leave dates remain `YYYY-MM-DD`; when timezone is unresolved, no IST or browser fallback is allowed.
+
+### Activation gate
+
+Do not enable Staff Attendance and Staff Leave tenant-local semantics until their Go paths, effective SQL triggers/functions, direct writers, frontend current-day consumers and concurrency tests are migrated together. Global school-timezone reconciliation and shadow comparison remain mandatory. Keep current IST behavior active until that gate is approved.
+
+### Completion checklist
+
+- [ ] Six Staff Attendance write paths derive permission/future-date decisions from one authenticated Calendar instant.
+- [ ] V86 effective trigger uses authoritative school timezone.
+- [ ] Staff Leave create and approved/partial cancellation use authenticated Calendar and school shared lock.
+- [ ] Staff Leave school lock precedes advisory timeline/profile/request locks without changing their relative order.
+- [ ] All current-day SQL in staff leave/attendance has been audited; no session-timezone fallback.
+- [ ] DATE ranges, joining/employment eligibility, holiday AY bounds and partial cancellation behavior remain unchanged.
+- [ ] Frontend has no fixed-IST current-day behavior for staff attendance/leave.
+- [ ] Multi-zone midnight, direct SQL, stale context, concurrency and regression tests pass.
+- [ ] Global reconciliation and shadow rollout gates are approved before activation.
