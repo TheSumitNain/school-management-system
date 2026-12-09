@@ -12,6 +12,7 @@ import (
 	"school-management-system/internal/models"
 	"school-management-system/internal/repository"
 	"school-management-system/internal/services"
+	"school-management-system/internal/schooltime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -38,6 +39,12 @@ type staffDirectorySummaryService interface {
 
 type staffProfileUpdateService interface {
     UpdateProfile(ctx context.Context, actorPrincipalID, schoolID, targetPrincipalID int64, profile models.StaffProfile) (*models.User, error)
+}
+
+func staffProfileCalendarContext(c *gin.Context) (context.Context, error) {
+	calendar, err := middleware.SchoolCalendarFromContext(c)
+	if err != nil { return nil, err }
+	return schooltime.WithCalendar(c.Request.Context(), calendar)
 }
 
 func parseStaffJoiningDate(value string) (*time.Time, bool) {
@@ -103,7 +110,9 @@ func (h *StaffHandler) Create(c *gin.Context) {
 	profile := models.StaffProfile{StaffType: request.StaffType, EmployeeCode: request.EmployeeCode, FullName: request.FullName,
 		Designation: request.Designation, MobileNumber: request.MobileNumber, Email: request.Email,
 		JoiningDate: joiningDate, EmploymentStatus: "active"}
-	user, err := profileService.CreateWithProfile(c.Request.Context(), actorID, schoolID,
+	operationCtx, calendarErr := staffProfileCalendarContext(c)
+	if calendarErr != nil { c.JSON(http.StatusConflict, gin.H{"status":"error", "code":"school_timezone_unavailable", "message":"Configure and validate this school's timezone before creating an employee profile"}); return }
+	user, err := profileService.CreateWithProfile(operationCtx, actorID, schoolID,
 		request.Username, request.InitialPassword, profile)
 	switch {
 	case err == nil && user == nil:
@@ -438,7 +447,9 @@ func (h *StaffHandler) Update(c *gin.Context) {
         profile := models.StaffProfile{EmployeeCode:request.EmployeeCode, FullName:request.FullName, Designation:request.Designation,
             MobileNumber:request.MobileNumber, Email:request.Email, JoiningDate:joiningDate, EmploymentEndDate:employmentEndDate,
             EmploymentEndReason:endReason, EmploymentStatus:request.EmploymentStatus, StaffType:request.StaffType}
-        user, err = updater.UpdateProfile(c.Request.Context(), actorID, schoolID, targetID, profile)
+        operationCtx, calendarErr := staffProfileCalendarContext(c)
+        if calendarErr != nil { c.JSON(http.StatusConflict, gin.H{"status":"error", "code":"school_timezone_unavailable", "message":"Configure and validate this school's timezone before updating an employee profile"}); return }
+        user, err = updater.UpdateProfile(operationCtx, actorID, schoolID, targetID, profile)
     } else {
         if strings.TrimSpace(request.Username) == "" {
             c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"username or employee profile fields are required"})
