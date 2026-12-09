@@ -645,6 +645,9 @@ Added deterministic unit coverage for Kolkata, Dubai, London and Los Angeles dat
 
 
 
+
+V100 removes the `student_enrollments.enrolled_at DEFAULT CURRENT_DATE` session-dependent default. Repository admission, enrollment and promotion writers already pass an explicit DATE; the academic foundation integration fixture was updated to do the same and now asserts the column has no default. This prevents future direct SQL or newly added application writers from silently inheriting the database session calendar.
+
 ## Student identity, enrollment, health and archive cutover — V99
 
 The following student date consumers now use the authenticated school Calendar:
