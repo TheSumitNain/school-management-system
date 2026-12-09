@@ -86,7 +86,7 @@ func TestStudentAttendanceAcademicYearDateBoundariesPostgresIntegration(t *testi
 		t.Errorf("future academic-year end date error = %v; want ErrAttendanceFutureDate", err)
 	}
 	for _, day := range []time.Time{startsOn.AddDate(0,0,-1), endsOn.AddDate(0,0,1)} {
-		if err := validateAttendanceAcademicYearDate(ctx, pool, schoolID, yearID, day, false); !errors.Is(err, ErrAttendanceDateOutsideAcademicYear) {
+		if err := validateAttendanceAcademicYearDate(ctx, pool, schoolID, yearID, day, today.Format("2006-01-02"), false); !errors.Is(err, ErrAttendanceDateOutsideAcademicYear) {
 			t.Errorf("date %s error = %v; want ErrAttendanceDateOutsideAcademicYear", day.Format("2006-01-02"), err)
 		}
 	}
