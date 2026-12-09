@@ -1193,7 +1193,7 @@ func (r *UserRepository) DisableStaffAccount(ctx context.Context, actorPrincipal
 	if err != nil {
 		return fmt.Errorf("authorize same-school staff account disable: %w", err)
 	}
-	// auth_principals is canonical in V4.// auth_principals is canonical in V4. Its status trigger synchronizes
+	// auth_principals is canonical in V4. Its status trigger synchronizes
 	// users.status in the same transaction; updating both rows independently
 	// would make the second status transition a zero-row update.
 	tag, err := tx.Exec(ctx, `
