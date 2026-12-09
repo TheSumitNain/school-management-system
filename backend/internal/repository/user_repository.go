@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"school-management-system/internal/models"
+	"school-management-system/internal/schooltime"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -205,6 +206,9 @@ func (r *UserRepository) CreateStaffAccount(
 		return nil, fmt.Errorf("begin staff account creation: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockStaffProfileSchoolTimezone(ctx, tx, schoolID); err != nil {
+		return nil, fmt.Errorf("verify school timezone before staff profile creation: %w", err)
+	}
 
 	var authorized bool
 	err = tx.QueryRow(ctx, `
@@ -268,6 +272,14 @@ func (r *UserRepository) CreateStaffAccount(
 	return &user, nil
 }
 
+
+func lockStaffProfileSchoolTimezone(ctx context.Context, tx pgx.Tx, schoolID int64) error {
+	calendar, err := schooltime.CalendarFromContext(ctx)
+	if err != nil { return err }
+	timezone, err := calendar.Timezone()
+	if err != nil { return err }
+	return lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone)
+}
 
 func (r *UserRepository) CreateStaffAccountWithProfile(
 	ctx context.Context,
@@ -460,6 +472,9 @@ func (r *UserRepository) UpdateStaffProfile(ctx context.Context, actorPrincipalI
     tx, err := r.db.Begin(ctx)
     if err != nil { return nil, fmt.Errorf("begin staff profile update: %w", err) }
     defer func() { _ = tx.Rollback(ctx) }()
+    if err := lockStaffProfileSchoolTimezone(ctx, tx, schoolID); err != nil {
+        return nil, fmt.Errorf("verify school timezone before staff profile update: %w", err)
+    }
 
     // Acquire the same principal lock used by refresh rotation before locking
     // auth_principals below. This preserves a single lock order and prevents a
