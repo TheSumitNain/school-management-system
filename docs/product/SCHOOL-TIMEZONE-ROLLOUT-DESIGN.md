@@ -868,3 +868,10 @@ These paths are covered by the successful backend CI run on 2026-12-09, includin
 - `StudentProfileDetail` now formats `student.created_at` through `formatSchoolTimestamp(..., schoolTimezone)`. Academic admission, enrolled-on and ended-on fields remain date-only and use `formatSchoolDateOnly`, preserving their stored calendar day without browser timezone conversion. Enrollment ordering remains chronological and does not depend on viewer timezone.
 - Platform Admin account creation is a platform-global timestamp, not a school-local event. Its date-only display now explicitly uses UTC, matching the platform audit table's explicit UTC convention rather than inheriting the browser timezone.
 - Commits: `e5d72e1c2b516dd8742d878b901af729c47df3fc` and `ac50afa5653c1262cda399d17b77d092c025da6c`.
+
+
+### Student health history timestamp display audit — 2026-12-09
+
+- Student health history version `changed_at` is an actual timestamp and now uses `formatSchoolTimestamp(..., schoolTimezone)`, avoiding browser-local rendering. Physical measurement `measured_on` remains a calendar DATE and uses `formatSchoolDateOnly`; no timezone conversion is applied to the stored day.
+- If the school timezone is unresolved, the timestamp helper preserves the original source value rather than silently using the browser timezone.
+- Code commit: `43b2242b876754a5f715f279d111f0ad3f9d3734`.
