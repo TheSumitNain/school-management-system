@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"school-management-system/internal/schooltime"
-
 	"github.com/jackc/pgx/v5"
 )
 
