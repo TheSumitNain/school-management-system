@@ -656,3 +656,19 @@ Migration `000097_use_school_timezone_for_staff_attendance_date` now replaces th
 Integration coverage checks the installed trigger function, exercises school-local date resolution for Kolkata, Dubai, London and Los Angeles at the same UTC instant, changes a tenant from UTC+14 to UTC-12 and confirms an existing attendance date is then rejected by the real UPDATE trigger, and verifies the unresolved-timezone preflight rejects an unresolved school.
 
 **Cutover boundary:** V97 changes only the database enforcement function. It does not by itself complete Staff Attendance frontend defaults, Staff Leave service/repository date checks, or the rest of the project-wide timezone migration. Do not claim whole-project or even full Staff Attendance completion until those consumers are migrated and the coordinated tests pass.
+
+## Staff Leave request write cutover — authenticated tenant calendar
+
+**Implementation commits:** `f40d3ec`, `5924fe7`, `5180826`, `5ff394e`, `79b7803`.
+
+The Staff Leave request mutation paths now use the authenticated school Calendar instead of the legacy `schooltime.TodayDate()` fixed-IST helper:
+
+- `CreateRequest`: backdating validation uses the tenant-local date.
+- `Decide`: approval/rejection takes the verified school timezone lock before reading/locking the request or acquiring the per-staff advisory timeline lock. Approved attendance projections remain in the same transaction.
+- `Cancel`: captures one tenant-local date and verifies the school timezone before reading the request or taking the per-staff timeline lock. Partial cancellation still preserves historical leave rows and removes only the cancellation range projections.
+- The authenticated Calendar is passed from the Staff Leave HTTP handler; it is never selected from request payloads, query parameters, browser timezone, or DB session timezone.
+- Each operation captures one UTC instant and carries the matching Calendar timezone identifier to `lockAndVerifySchoolTimezone`. The school row `FOR SHARE` lock is acquired before staff timeline/advisory/profile/request locks, so a concurrent Platform Admin timezone update either waits or causes a stale snapshot conflict.
+- Handler maps unresolved, invalid, or changed timezone context to HTTP 409.
+- Unit tests cover tenant-local date boundaries for Kolkata, Dubai, London and Los Angeles and reject a missing authenticated Calendar. Handler tests now supply authenticated timezone context. Existing leave workflow integration fixture already sets the school timezone and attaches its Calendar.
+
+**Not yet complete:** This slice covers Staff Leave request create/decide/cancel. Holiday mutation/read date policies, attendance-to-leave correction paths, frontend current-day/backdating decisions, and all other project domains remain separate rollout work. Keep date-only columns as DATE and do not infer instants from them.
