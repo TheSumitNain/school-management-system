@@ -434,6 +434,13 @@ func ensureStaffAttendanceNotBeforeJoining(ctx context.Context, tx pgx.Tx, schoo
  }
 
 
+func staffAttendancePermissionPreflight(markErr, pastErr error) error {
+    if markErr != nil && !errors.Is(markErr, ErrGuardianAccessDenied) { return markErr }
+    if pastErr != nil && !errors.Is(pastErr, ErrGuardianAccessDenied) { return pastErr }
+    if markErr != nil && pastErr != nil { return ErrStaffAttendanceAccessDenied }
+    return nil
+}
+
 func authorizeStaffAttendanceDatePermission(markErr, pastErr error, date, today string) error {
     if markErr != nil && !errors.Is(markErr, ErrGuardianAccessDenied) {
         return markErr
@@ -452,9 +459,6 @@ func authorizeStaffAttendanceDatePermission(markErr, pastErr error, date, today 
 }
 
 func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID, staffID int64, day time.Time, status string, remarks *string) (*StaffAttendanceRecord, error) {
-    today, err := staffAttendanceToday(ctx, time.Now().UTC())
-    if err != nil { return nil, err }
-
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
         return nil, ErrInvalidStaffAttendance
     }
@@ -467,6 +471,9 @@ func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID,
 
     markPermissionErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.mark")
     pastPermissionErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.correct_past")
+    if err := staffAttendancePermissionPreflight(markPermissionErr, pastPermissionErr); err != nil { return nil, err }
+    today, err := staffAttendanceToday(ctx, time.Now().UTC())
+    if err != nil { return nil, err }
     if err := lockStaffAttendanceSchoolTimezone(ctx, tx, schoolID); err != nil { return nil, err }
     if err := authorizeStaffAttendanceDatePermission(markPermissionErr, pastPermissionErr, date, today); err != nil { return nil, err }
     if staffID <= 0 || day.Year() < 1 || !validStaffAttendanceWriteStatus(status) || date > today {
