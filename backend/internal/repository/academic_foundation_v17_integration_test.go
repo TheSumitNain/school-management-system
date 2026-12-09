@@ -356,7 +356,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO student_enrollments
 			(school_id, student_id, academic_year_id, class_id, section_id, roll_number, admission_number, admission_date, enrolled_at)
-		VALUES ($1, $2, $3, $4, $5, '01', $6, DATE '2026-04-01', DATE '2026-04-01') RETURNING id
+		VALUES ($1, $2, $3, $4, $5, '01', $6, DATE '2026-04-01', public.school_local_date($1,statement_timestamp())) RETURNING id
 	`, schoolID, studentID, year1, classLKG, section1, yearOneAdmissionNumber).Scan(&enrollment1); err != nil {
 		t.Fatalf("enroll student in LKG: %v", err)
 	}
@@ -396,7 +396,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO student_enrollments
 			(school_id, student_id, academic_year_id, class_id, section_id, roll_number, enrolled_at)
-		VALUES ($1, $2, $3, $4, $5, '01', DATE '2027-04-01') RETURNING id
+		VALUES ($1, $2, $3, $4, $5, '01', public.school_local_date($1,statement_timestamp())) RETURNING id
 	`, schoolID, studentID, year2, classUKG, section2).Scan(&enrollment2); err != nil {
 		t.Fatalf("create next-year UKG enrollment without overwriting history: %v", err)
 	}
@@ -1895,7 +1895,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO student_enrollments
 			(school_id,student_id,academic_year_id,class_id,section_id,admission_number,admission_date,enrolled_at)
-		VALUES($1,$2,$3,$4,$5,$6,DATE '2030-04-01',DATE '2030-04-01') RETURNING id
+		VALUES($1,$2,$3,$4,$5,$6,DATE '2030-04-01',public.school_local_date($1,statement_timestamp())) RETURNING id
 	`, schoolID, deactivationStudentID, switchYear.ID, sourceClassID, promotionSectionID, "DEACTIVATE-ENR-"+suffix).Scan(&deactivationEnrollmentID); err != nil {
 		t.Fatalf("create enrollment after section impact preview: %v", err)
 	}
@@ -2023,7 +2023,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	}
 	if err:=tx.QueryRow(ctx, `INSERT INTO student_enrollments
 		(school_id,student_id,academic_year_id,class_id,section_id,roll_number,admission_number,admission_date,enrolled_at)
-		VALUES($1,$2,$3,$4,$5,'98',$6,DATE '2026-04-01',DATE '2026-04-01') RETURNING id`,
+		VALUES($1,$2,$3,$4,$5,'98',$6,DATE '2026-04-01',public.school_local_date($1,statement_timestamp())) RETURNING id`,
 		schoolID,futureStudentID,enrollmentYearID,sourceClassID,sourceSectionID,"FUTURE-ENR-"+suffix).Scan(&futureEnrollmentID);err!=nil {
 		t.Fatalf("create future subject assignment enrollment: %v",err)
 	}
