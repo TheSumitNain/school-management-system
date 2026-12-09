@@ -1706,3 +1706,13 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - Supplement 16 recommends a tested least-privilege runtime role and separate migration identity, with PostgreSQL CI applying migrations as the elevated role and running integration tests as the runtime role. SECURITY DEFINER trigger execution and object ownership must be included in that validation.
 - No credential split or privilege migration is included in this documentation-only batch; doing so without the full role/grant design could break existing trigger paths.
 - Supplement 16 commit: `4b91b3799b4c4290cbc4aecad78fa84697b61bfe`.
+
+
+### Focused frontend attendance/report re-audit — Supplement 17
+
+- Rechecked student attendance, staff attendance, staff operational reports, staff workload reports, and timetable management frontend consumers.
+- Student and staff attendance derive current date from the authenticated school timezone and visibly block date-sensitive actions when timezone is unresolved.
+- Staff operational reports use school-local date/month selection and block date-based loading without a configured timezone.
+- UTC formatting/arithmetic found in the reviewed staff attendance component is limited to date-only calendar labels, month iteration, and weekday calculations; it does not reinterpret date-only values as instants.
+- No new frontend code defect was established in this batch; see Supplement 17.
+- Supplement 17 commit: `cfb28302458ddfb8f67bf70d3c3a9c27cc0979bd`.
