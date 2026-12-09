@@ -7,6 +7,8 @@ import (
     "testing"
     "time"
 
+    "school-management-system/internal/schooltime"
+
     "github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -112,5 +114,53 @@ func TestSchoolTimezoneMigrationPreflightRejectsUnresolvedSchoolPostgresIntegrat
     var pgErr *pgconn.PgError
     if !errors.As(err, &pgErr) || pgErr.Code != "PZ002" {
         t.Fatalf("V97 preflight error=%v; want SQLSTATE PZ002", err)
+    }
+}
+
+
+func TestStaffAttendanceTriggerRejectsDateFutureInTenantTimezonePostgresIntegration(t *testing.T) {
+    f := newStaffAttendanceIntegrationFixture(t)
+    calendar, err := schooltime.NewCalendar("Pacific/Kiritimati")
+    if err != nil {
+        t.Fatalf("create UTC+14 calendar: %v", err)
+    }
+    ctx, err := schooltime.WithCalendar(f.ctx, calendar)
+    if err != nil {
+        t.Fatalf("attach UTC+14 calendar: %v", err)
+    }
+    f.ctx = ctx
+    if _, err := f.pool.Exec(ctx, `UPDATE public.schools SET timezone='Pacific/Kiritimati' WHERE id=$1`, f.schoolID); err != nil {
+        t.Fatalf("set tenant timezone to UTC+14: %v", err)
+    }
+
+    today, err := calendar.TodayDateAt(time.Now().UTC())
+    if err != nil {
+        t.Fatalf("resolve tenant-local today: %v", err)
+    }
+    day, err := time.Parse("2006-01-02", today)
+    if err != nil {
+        t.Fatalf("parse tenant-local attendance date: %v", err)
+    }
+    record, err := f.repo.Mark(ctx, f.actorID, f.schoolID, f.staffIDs[0], day, "present", nil)
+    if err != nil {
+        t.Fatalf("mark tenant-local current date before timezone change: %v", err)
+    }
+    if record == nil || record.ID == nil {
+        t.Fatal("attendance mark did not return a persisted record ID")
+    }
+
+    // UTC-12 is at least one calendar day behind UTC+14 for every instant.
+    // The already-valid UTC+14 date must therefore become a future date.
+    if _, err := f.pool.Exec(ctx, `UPDATE public.schools SET timezone='Etc/GMT+12' WHERE id=$1`, f.schoolID); err != nil {
+        t.Fatalf("change tenant timezone to UTC-12: %v", err)
+    }
+    _, err = f.pool.Exec(ctx, `
+        UPDATE public.staff_attendance_records
+           SET remarks='trigger timezone boundary probe'
+         WHERE id=$1 AND school_id=$2
+    `, *record.ID, f.schoolID)
+    var pgErr *pgconn.PgError
+    if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+        t.Fatalf("update after timezone change error=%v; want future-date check violation 23514", err)
     }
 }
