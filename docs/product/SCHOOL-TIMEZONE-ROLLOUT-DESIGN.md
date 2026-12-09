@@ -648,6 +648,19 @@ Added deterministic unit coverage for Kolkata, Dubai, London and Los Angeles dat
 
 V100 removes the `student_enrollments.enrolled_at DEFAULT CURRENT_DATE` session-dependent default. Repository admission, enrollment and promotion writers already pass an explicit DATE; the academic foundation integration fixture was updated to do the same and now asserts the column has no default. This prevents future direct SQL or newly added application writers from silently inheriting the database session calendar.
 
+
+## Assignment, timetable and substitution guard cutover — V101
+
+- The V88 weekly timetable assignment guard now obtains a `FOR SHARE` lock on the affected school and resolves today's date through `school_local_date(NEW.school_id, statement_timestamp())`. It still requires an ongoing teacher-subject assignment effective on the school-local date.
+- The V93 assignment-end/revocation dependency guard now resolves the affected school's local date while retaining its existing assignment-row serialization and replacement-assignment exception.
+- V101 preflights every existing school for an explicitly configured, valid IANA timezone before replacing either trigger function. It does not change DATE columns or historical substitution dates.
+- Staff substitution create/cancel repository writes now resolve the authenticated Calendar and lock/verify the school's timezone before domain row locks. Cancellation eligibility and its conditional UPDATE use the same captured school-local date. Actual cancellation timestamps remain UTC instants.
+- The substitution handler forwards middleware-authenticated Calendar context and returns HTTP 409 when timezone is unresolved or the authenticated timezone snapshot is stale.
+- The substitution workspace derives its default month, completed/scheduled status and cancellation eligibility from the tenant timezone. When timezone is unresolved it does not infer today's date; users can still select a manual history range, while date-dependent status and cancellation actions are withheld.
+- PostgreSQL integration fixtures now configure an explicit timezone, and repository tests attach a matching Calendar. Boundary tests cover Dubai, London and Los Angeles; V101 integration tests assert that both guards use `school_local_date` and a school-row lock.
+
+The recurring timetable, assignment effective dates, substitution cover dates and audit timestamps retain their existing data types and history semantics. This cutover changes only the definition of "today" for tenant date eligibility.
+
 ## Student identity, enrollment, health and archive cutover — V99
 
 The following student date consumers now use the authenticated school Calendar:
