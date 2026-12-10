@@ -558,10 +558,10 @@ export const staffSubstitutionQueryKeys = {
 export function useStaffSubstitutionsQuery(filters:{fromDate:string;toDate:string;staffPrincipalID?:number;page?:number;pageSize?:number},enabled=true){
   return useQuery({queryKey:staffSubstitutionQueryKeys.list(filters),queryFn:({signal})=>getStaffSubstitutions(filters,signal),enabled:enabled&&Boolean(filters.fromDate)&&Boolean(filters.toDate),staleTime:10000});
 }
-export function useStaffSubstitutionCandidatesQuery(timetableEntryID:number,coverDate:string,enabled=true){
+export function useStaffSubstitutionCandidatesQuery(timetableEntryID:number,coverDate:string,enabled=true,excludeSubstitutionID=0){
   return useQuery({
-    queryKey:[...staffSubstitutionQueryKeys.all,"eligible-candidates",timetableEntryID,coverDate] as const,
-    queryFn:({signal})=>getStaffSubstitutionCandidates(timetableEntryID,coverDate,signal),
+    queryKey:[...staffSubstitutionQueryKeys.all,"eligible-candidates",timetableEntryID,coverDate,excludeSubstitutionID] as const,
+    queryFn:({signal})=>getStaffSubstitutionCandidates(timetableEntryID,coverDate,signal,excludeSubstitutionID),
     enabled:enabled&&timetableEntryID>0&&Boolean(coverDate),
     staleTime:0,
     retry:false,
