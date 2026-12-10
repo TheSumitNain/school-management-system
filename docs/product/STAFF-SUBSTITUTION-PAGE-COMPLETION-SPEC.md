@@ -46,7 +46,7 @@ These are product expectations, not permission to copy another product's workflo
 - Immutable snapshots and append-only audit events; cancelled history is retained.
 - Paginated history, staff/date filters and full CSV export.
 - Timezone-aware school date handling and school-timezone mutation guards.
-- Shared Staff Management Playwright coverage for assignment/no-candidate behavior, plus responsive acceptance coverage that now includes the Substitutions tab.
+- Shared Staff Management Playwright coverage includes assignment/no-candidate behavior and the explicit uncovered decision flow; responsive acceptance covers the Substitutions tab and its separate uncovered-history query.
 
 ### Gaps to close
 1. The page reports no eligible substitute, but there is no persisted uncovered-period decision/history. This needs a product/data-model decision before implementation; do not create a fake substitute record.
@@ -112,8 +112,8 @@ Show useful workload context (for example, current day's and current week's acti
 - History remains available after staff profile changes, timetable edits and cancellation through immutable snapshots.
 
 ### G. Notifications and timetable integration
-- A successful assignment/replacement/cancellation should be reflected in the substitute's dated timetable/cover view without changing the recurring timetable.
-- Notification delivery is not currently established by the inspected page contract. Do not claim a notification was sent unless an in-app notification/event workflow is integrated and tested.
+- A successful assignment/replacement/cancellation should eventually be reflected in the substitute's dated timetable/cover view without changing the recurring timetable. This view is not yet integrated.
+- Notification delivery is deferred: current code provides transient browser toasts only, not a persisted substitute notification workflow. Do not claim a notification was sent.
 - Keep the page's audit trail authoritative even if a notification channel is unavailable.
 
 ## API and data-access contract
