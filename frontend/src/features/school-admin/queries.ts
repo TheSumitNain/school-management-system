@@ -1,4 +1,4 @@
-import { getTimetableSubstitutionLessonOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getSchoolClassCurricula, getSchoolStudentEnrollmentCurriculum, getSchoolStudentEnrollmentDirectory, previewSchoolClassCurriculumRemoval, saveSchoolClassCurriculum,
   saveSchoolStudentEnrollmentSubjects,
@@ -6,7 +6,7 @@ import {
   resetSchoolStaffPassword, updateSchoolStaff,
   getStaffQualifications, createStaffQualification, updateStaffQualification, verifyStaffQualification, getStaffCertifications, createStaffCertification, updateStaffCertification, verifyStaffCertification, getStaffExperience, createStaffExperience, updateStaffExperience,
   getStaffLeaveTypes, saveStaffLeaveType, getStaffLeaveRequests, createStaffLeaveRequest, decideStaffLeaveRequest, cancelStaffLeaveRequest, getHolidayAcademicYears, getSchoolHolidays, saveSchoolHoliday,
-  getStaffSubstitutions, getStaffSubstitutionCandidates, getStaffSubstitutionUncoveredPeriods, markStaffSubstitutionUncovered, createStaffSubstitution, cancelStaffSubstitution, replaceStaffSubstitution, getCurrentTimetableYear, getTimetableEntries,
+  getStaffSubstitutions, getStaffSubstitutionCandidates, getStaffSubstitutionUncoveredPeriods, markStaffSubstitutionUncovered, createStaffSubstitution, cancelStaffSubstitution, replaceStaffSubstitution, getCurrentTimetableYear, getTimetableEntries, getTimetableSubstitutionLessonOptions,
   getTeacherWorkloadReport,
 } from "./api";
 
