@@ -8087,3 +8087,58 @@ test("staff substitution explains when no eligible substitute is available", asy
   await expect(page.getByText("Uncovered", { exact: true })).toBeVisible();
   await expect(page.getByText("No eligible teacher accepted this cover")).toBeVisible();
 });
+
+test("uncovered history resets to the first page when its date filter changes", async ({ page }) => {
+  const month = new Date().toISOString().slice(0, 7);
+  const coverDate = month + "-02";
+  const rows = Array.from({ length: 51 }, (_, index) => ({
+    id: index + 1,
+    timetable_entry_id: 700 + index,
+    cover_date: coverDate,
+    class_name: "Class 6",
+    section_name: "A",
+    subject_name: "Mathematics",
+    original_teacher_principal_id: 501,
+    original_teacher_name: "Original Teacher",
+    period_number: 2,
+    period_name: "Period 2",
+    starts_at: "09:40",
+    ends_at: "10:20",
+    room: "Room 12",
+    reason: "No substitute accepted the cover",
+    status: "open",
+    recorded_by_principal_id: 101,
+    recorded_at: "2026-12-01T08:00:00.000Z",
+    resolved_by_principal_id: null,
+    resolved_at: null,
+    resolved_substitution_id: null,
+  }));
+  const requests: Array<{ page: number; from: string }> = [];
+  await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.substitutions.read"]);
+  await page.route("**/api/school/staff-substitutions/uncovered?*", async route => {
+    const url = new URL(route.request().url());
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+    const from = url.searchParams.get("from_date") ?? "";
+    requests.push({ page: pageNumber, from });
+    const narrowed = from.endsWith("-02");
+    const total = narrowed ? 1 : 51;
+    await route.fulfill({ json: {
+      uncovered_periods: rows.slice((pageNumber - 1) * pageSize, Math.min(pageNumber * pageSize, total)),
+      pagination: { page: pageNumber, page_size: pageSize, total },
+    } });
+  });
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  const uncoveredPagination = page.getByRole("group", { name: "Uncovered-period history pagination" });
+  await expect(uncoveredPagination.getByText("Showing 1–50 of 51")).toBeVisible();
+  await uncoveredPagination.getByRole("button", { name: "Next" }).click();
+  await expect(uncoveredPagination.getByText("Showing 51–51 of 51")).toBeVisible();
+
+  await page.getByRole("button", { name: "Substitution list from date" }).click();
+  const calendar = page.getByRole("dialog", { name: "Choose substitution list from date" });
+  await calendar.locator(".app-date-grid").getByRole("button", { name: /, 2 / }).click();
+  await expect(uncoveredPagination.getByText("Showing 1–1 of 1")).toBeVisible();
+  await expect.poll(() => requests.some(item => item.page === 1 && item.from.endsWith("-02"))).toBe(true);
+  await expect(uncoveredPagination.getByRole("button", { name: "Previous" })).toBeDisabled();
+  await expect(uncoveredPagination.getByRole("button", { name: "Next" })).toBeDisabled();
+});
