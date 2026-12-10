@@ -16,7 +16,7 @@ type StaffSubstitutionCandidate struct {
 	WeeklyCoverCount int `json:"weekly_cover_count"`
 }
 
-func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context, actorID, schoolID, timetableEntryID int64, coverDate string) ([]StaffSubstitutionCandidate, error) {
+func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context, actorID, schoolID, timetableEntryID, excludeSubstitutionID int64, coverDate string) ([]StaffSubstitutionCandidate, error) {
 	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || timetableEntryID <= 0 {
 		return nil, ErrInvalidStaffSubstitution
 	}
@@ -66,6 +66,7 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		    ON ss.school_id=sp.school_id
 		   AND ss.substitute_teacher_principal_id=sp.principal_id
 		   AND ss.status='active'
+		   AND ss.id<>$4
 		   AND ss.cover_date >= date_trunc('week',$3::date)::date
 		   AND ss.cover_date < date_trunc('week',$3::date)::date + 7
 		 WHERE sp.principal_id<>sel.teacher_principal_id
@@ -91,6 +92,7 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		        AND occupied.period_id=sel.period_id
 		        AND occupied.cover_date=$3::date
 		        AND occupied.status='active'
+		        AND occupied.id<>$4
 		   )
 		 GROUP BY sp.principal_id, sp.full_name, sp.designation
 		 ORDER BY COUNT(DISTINCT CASE WHEN ss.cover_date=$3::date AND ss.status='active' THEN ss.id END),
@@ -98,7 +100,7 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		                               AND ss.cover_date < date_trunc('week',$3::date)::date + 7
 		                               AND ss.status='active' THEN ss.id END),
 		          lower(sp.full_name), sp.principal_id
-	`, timetableEntryID, schoolID, coverDate)
+	`, timetableEntryID, schoolID, coverDate, excludeSubstitutionID)
 	if err != nil {
 		return nil, fmt.Errorf("list eligible staff substitution candidates: %w", err)
 	}
