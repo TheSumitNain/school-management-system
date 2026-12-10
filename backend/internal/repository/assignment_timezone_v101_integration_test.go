@@ -34,10 +34,10 @@ func TestTimezoneGuardsUseSecuredSchoolRowLockV103PostgresIntegration(t *testing
 		})
 	}
 
-	var lockDefinition, lockConfig string
-	var securityDefiner, publicExecute, runtimeExecute, runtimeUpdate bool
+	var lockDefinition, lockConfig, ownerRole string
+	var securityDefiner, publicExecute, runtimeExecute, runtimeUpdate, ownerIsSchoolOwner bool
 	if err := pool.QueryRow(ctx, `
-		SELECT pg_get_functiondef(p.oid), p.proconfig::text, p.prosecdef,
+		SELECT pg_get_functiondef(p.oid), p.proconfig::text, p.prosecdef, pg_get_userbyid(p.proowner),
 		       COALESCE((
 		           SELECT bool_or(a.grantee = 0 AND a.privilege_type = 'EXECUTE')
 		             FROM aclexplode(p.proacl) a
@@ -49,13 +49,17 @@ func TestTimezoneGuardsUseSecuredSchoolRowLockV103PostgresIntegration(t *testing
 		       CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'school_runtime')
 		            THEN has_table_privilege('school_runtime', 'public.schools', 'UPDATE')
 		            ELSE FALSE
+		       END,
+		       CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'school_runtime')
+		            THEN pg_get_userbyid(p.proowner) = 'school_owner'
+		            ELSE TRUE
 		       END
 		FROM pg_proc p
 		WHERE p.oid = 'public.lock_school_timezone_row(bigint)'::regprocedure
-	`).Scan(&lockDefinition, &lockConfig, &securityDefiner, &publicExecute, &runtimeExecute, &runtimeUpdate); err != nil {
+	`).Scan(&lockDefinition, &lockConfig, &securityDefiner, &ownerRole, &publicExecute, &runtimeExecute, &runtimeUpdate, &ownerIsSchoolOwner); err != nil {
 		t.Fatalf("read secured school timezone lock helper: %v", err)
 	}
-	if !securityDefiner || !strings.Contains(lockDefinition, "FOR SHARE") || !strings.Contains(lockConfig, "search_path=pg_catalog, public") || publicExecute || !runtimeExecute || runtimeUpdate {
-		t.Fatalf("school timezone lock helper must be SECURITY DEFINER with a fixed search_path and FOR SHARE lock, definition=%q config=%q security_definer=%v public_execute=%v runtime_execute=%v runtime_update=%v", lockDefinition, lockConfig, securityDefiner, publicExecute, runtimeExecute, runtimeUpdate)
+	if !securityDefiner || !strings.Contains(lockDefinition, "FOR SHARE") || !strings.Contains(lockConfig, "search_path=pg_catalog, public") || publicExecute || !runtimeExecute || runtimeUpdate || !ownerIsSchoolOwner {
+		t.Fatalf("school timezone lock helper must be SECURITY DEFINER with a fixed search_path and FOR SHARE lock, definition=%q config=%q security_definer=%v public_execute=%v runtime_execute=%v runtime_update=%v owner=%q owner_is_school_owner=%v", lockDefinition, lockConfig, securityDefiner, publicExecute, runtimeExecute, runtimeUpdate, ownerRole, ownerIsSchoolOwner)
 	}
 }
