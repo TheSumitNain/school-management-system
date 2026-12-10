@@ -5738,6 +5738,16 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await page.getByRole("button", { name: "Substitutions" }).click();
   await expect(page.getByRole("heading", { name: "Substitute Teacher Coverage" })).toBeVisible();
 
+  const lessonLookupRequests: string[] = [];
+  page.on("request", request => {
+    const requestURL = new URL(request.url());
+    if (requestURL.pathname.endsWith("/school/timetable/substitution-lesson-options")) lessonLookupRequests.push(requestURL.search);
+  });
+  const lessonSearch = page.getByRole("searchbox", { name: "Search recurring timetable lessons" });
+  await lessonSearch.fill("Mathematics");
+  await expect.poll(() => lessonLookupRequests.filter(query => query.includes("search=Mathematics") && query.includes("page_size=50")).length).toBe(1);
+  await expect.poll(() => lessonLookupRequests.filter(query => query.includes("search=Mathematics")).length).toBe(1);
+
   await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
   await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
   await expect(page.getByText("Original teacher: Original Teacher")).toBeVisible();
