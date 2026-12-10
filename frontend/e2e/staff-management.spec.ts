@@ -5768,6 +5768,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await expect(record).toContainText("Substitute Teacher");
   await expect(record).toContainText("Scheduled");
   await record.getByRole("button", { name: "Replace cover" }).click();
+  await expect(page.getByRole("button", { name: "Substitute staff member" })).toBeEnabled();
   await page.getByRole("button", { name: "Substitute staff member" }).click();
   await page.getByRole("option", { name: /Replacement Teacher/ }).click();
   await page.getByRole("button", { name: "Replace substitute" }).click();
