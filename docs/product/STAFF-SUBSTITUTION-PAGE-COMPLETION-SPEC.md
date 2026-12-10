@@ -95,10 +95,15 @@ Show useful workload context (for example, current day's and current week's acti
 - Cancellation must be idempotent from the user's perspective and handle concurrent changes with a clear conflict/not-found response.
 - Preserve cancellation actor/time and audit event.
 
-### E. Uncovered lesson
+### E. Uncovered lesson — product decision locked
 - If no candidate is eligible, clearly show “No eligible substitute available”; never silently assign an ineligible teacher.
-- Provide an explicit uncovered decision only if the school workflow needs persisted uncovered history. This needs a dedicated data model, permission/audit contract and timetable display contract; it must not be simulated by creating a substitution with a fake teacher.
-- Until that contract is implemented, the page must clearly report that no cover has been assigned and must not imply the lesson is covered.
+- A School Admin with `staff.substitutions.manage` may explicitly mark the dated lesson as uncovered. This is a separate first-class decision, never a fake substitution row.
+- Persist each uncovered declaration with school, timetable entry, academic year, cover date, mandatory reason, actor and timestamp. Keep resolved declarations as history; allow at most one open declaration for a lesson/date.
+- The database must validate same-school lesson scope, academic-year bounds and weekday, reject an uncovered declaration while an active substitution exists, and protect tenant isolation.
+- When a valid substitute assignment is committed for that lesson/date, resolve any open uncovered declaration in the same transaction and link it to the created substitution. Audit both the declaration and its resolution.
+- Cancelling a cover does not silently rewrite a resolved historical decision or automatically invent a new uncovered decision. The School Admin explicitly marks the lesson uncovered again if that is the chosen operational decision.
+- Show open and resolved uncovered decisions in a dedicated, date-filtered history area with reason, actor, timestamp and resolution details. Keep this separate from substitution records and their pagination/export semantics.
+- Do not create attendance or payroll entries from an uncovered decision.
 
 ### F. History
 - Keep the existing 50-row page size, date range and staff filters, chronological ordering, stable pagination and full CSV export.
