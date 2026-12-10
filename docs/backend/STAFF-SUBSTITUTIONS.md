@@ -42,16 +42,16 @@
 
 ## Explicit uncovered-period decisions
 
-The uncovered workflow is separate from `staff_substitutions`; never use a null/fake substitute or a synthetic cancelled substitution.
+The uncovered workflow is implemented as `staff_substitution_uncovered_periods`, separate from `staff_substitutions`; never use a null/fake substitute or a synthetic cancelled substitution.
 
 - A School Admin with `staff.substitutions.manage` explicitly records an uncovered dated lesson with a mandatory reason.
 - Persist school, academic year, timetable entry, cover date, actor and timestamps. Validate school scope, academic-year range and timetable weekday in the database.
-- Keep declarations as history with open/resolved lifecycle; enforce at most one open declaration per school, lesson and cover date.
+- Declarations are retained as history with open/resolved lifecycle; a partial unique index enforces at most one open declaration per school, lesson and cover date.
 - Reject an open declaration while an active substitution already covers the lesson/date.
-- A successful create or replacement assignment resolves any open declaration in the same transaction, links it to the resulting substitution and writes an audit event. Failed assignment must leave the declaration open.
+- An AFTER INSERT database trigger resolves any open declaration in the same transaction as a successful create or replacement assignment, links it to the resulting substitution and writes an audit event. Failed assignment leaves the declaration open.
 - Cancelling a cover does not mutate a resolved declaration or silently create a new one. An administrator explicitly records a new uncovered decision when appropriate.
 - Uncovered decisions do not mark staff attendance, student attendance or payroll.
-- Read access uses `staff.substitutions.read`; create/resolve uses `staff.substitutions.manage`. Every query and mutation is school-scoped.
+- `GET /school/staff-substitutions/uncovered` uses `staff.substitutions.read`; `POST /school/staff-substitutions/uncovered` uses `staff.substitutions.manage`. Every query and mutation is school-scoped.
 
 ## Notifications and substitute timetable visibility
 
