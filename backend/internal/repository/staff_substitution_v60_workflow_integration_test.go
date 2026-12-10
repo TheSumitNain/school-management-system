@@ -377,11 +377,11 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 		VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01') RETURNING id`,schoolID,yearID,secondSectionID,subjectID,secondOriginalID,actorPrincipalID).Scan(&secondOriginalAssignmentID);err!=nil{t.Fatalf("assign original teacher to second section: %v",err)}
 	var pastEntryID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO timetable_entries(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,updated_by_principal_id)
-		VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$8) RETURNING id`,schoolID,yearID,secondSectionID,subjectID,secondOriginalID,secondOriginalAssignmentID,thirdPeriodID,actorPrincipalID).Scan(&pastEntryID);err!=nil{t.Fatalf("create original teacher's third-period timetable entry: %v",err)}
+		VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$8) RETURNING id`,schoolID,yearID,secondSectionID,subjectID,secondOriginalID,secondOriginalAssignmentID,fourthPeriodID,actorPrincipalID).Scan(&pastEntryID);err!=nil{t.Fatalf("create original teacher's third-period timetable entry: %v",err)}
 	var pastSubstitutionID int64
 	err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
 		VALUES($1,$2,$3,(date_trunc('week',CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date-7),$4,$5,'Completed cover history',$4) RETURNING id`,
-		schoolID,pastEntryID,thirdPeriodID,secondOriginalID,substituteID).Scan(&pastSubstitutionID)
+		schoolID,pastEntryID,fourthPeriodID,secondOriginalID,substituteID).Scan(&pastSubstitutionID)
 	if err!=nil{t.Fatalf("create past dated substitution history: %v",err)}
 	if cancelErr:=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID,schoolID,pastSubstitutionID);!errors.Is(cancelErr,ErrStaffSubstitutionNotCancellable){
 		t.Fatalf("completed substitution cancellation error=%v want ErrStaffSubstitutionNotCancellable",cancelErr)
@@ -391,8 +391,8 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 		t.Fatalf("completed substitution history status=%q err=%v; want active and retained",pastStatus,err)
 	}
 	pastHistoryRoom:="Updated after completed cover"
-	if _,err=NewAcademicRepository(tx).SaveTimetableEntry(ctx,actorPrincipalID,schoolID,pastEntryID,yearID,secondSectionID,subjectID,secondOriginalID,secondOriginalAssignmentID,thirdPeriodID,1,&pastHistoryRoom);err!=nil{t.Fatalf("completed cover history should not block repository timetable updates: %v",err)}
-	if _,periodEditErr:=NewAcademicRepository(tx).SaveTimetablePeriod(ctx,actorPrincipalID,schoolID,thirdPeriodID,yearID,6,"Period 3 Updated","11:05","11:45",false);periodEditErr!=nil { t.Fatalf("period name, number and timing update should be allowed when only past completed substitution history exists: %v",periodEditErr) }
+	if _,err=NewAcademicRepository(tx).SaveTimetableEntry(ctx,actorPrincipalID,schoolID,pastEntryID,yearID,secondSectionID,subjectID,secondOriginalID,secondOriginalAssignmentID,fourthPeriodID,1,&pastHistoryRoom);err!=nil{t.Fatalf("completed cover history should not block repository timetable updates: %v",err)}
+	if _,periodEditErr:=NewAcademicRepository(tx).SaveTimetablePeriod(ctx,actorPrincipalID,schoolID,fourthPeriodID,yearID,6,"Period 3 Updated","11:05","11:45",false);periodEditErr!=nil { t.Fatalf("period name, number and timing update should be allowed when only past completed substitution history exists: %v",periodEditErr) }
 	var pastSnapshotPeriod,pastSnapshotStartsAt,pastSnapshotEndsAt string
 	if err=tx.QueryRow(ctx,`SELECT period_name_snapshot,to_char(period_starts_at_snapshot,'HH24:MI'),to_char(period_ends_at_snapshot,'HH24:MI') FROM staff_substitutions WHERE id=$1`,pastSubstitutionID).Scan(&pastSnapshotPeriod,&pastSnapshotStartsAt,&pastSnapshotEndsAt);err!=nil { t.Fatalf("read completed substitution period snapshots after period edit: %v",err) }
 	if pastSnapshotPeriod!="Period 3"||pastSnapshotStartsAt!="11:00"||pastSnapshotEndsAt!="11:40" { t.Fatalf("past substitution period snapshots changed after recurring period edit: name=%q times=%s-%s",pastSnapshotPeriod,pastSnapshotStartsAt,pastSnapshotEndsAt) }
@@ -418,7 +418,7 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions
 		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
 		VALUES($1,$2,$3,$4::date,$5,$6,'Active coverage for leave approval guard',$5) RETURNING id`,
-		schoolID,pastEntryID,thirdPeriodID,activeCoverDateValue,secondOriginalID,substituteID).Scan(&activeOverlapSubstitutionID);err!=nil{
+		schoolID,pastEntryID,fourthPeriodID,activeCoverDateValue,secondOriginalID,substituteID).Scan(&activeOverlapSubstitutionID);err!=nil{
 		t.Fatalf("create active substitution for leave approval overlap: %v",err)
 	}
 	var pendingLeaveID int64
@@ -462,7 +462,7 @@ if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID
 	if _,err=tx.Exec(ctx,`UPDATE auth_principals SET status='disabled' WHERE id=$1`,substituteID);err!=nil{t.Fatalf("disable canonical substitute principal after completed cover: %v",err)}
 	canonicalStatus,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin canonical principal validation savepoint: %v",err)}
 	_,canonicalStatusErr:=canonicalStatus.Exec(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
-		VALUES($1,$2,$3,(date_trunc('week',CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date+7),$4,$5,'Disabled principal must not be assignable',$4)`,schoolID,pastEntryID,thirdPeriodID,originalID,substituteID)
+		VALUES($1,$2,$3,(date_trunc('week',CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date+7),$4,$5,'Disabled principal must not be assignable',$4)`,schoolID,pastEntryID,fourthPeriodID,originalID,substituteID)
 	if rollbackErr:=canonicalStatus.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback canonical principal validation savepoint: %v",rollbackErr)}
 	if canonicalStatusErr==nil{t.Fatal("disabled canonical auth principal was accepted as a substitute while legacy users.status remained active")}
 }
