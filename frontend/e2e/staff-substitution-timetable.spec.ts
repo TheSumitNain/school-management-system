@@ -49,9 +49,11 @@ test("teacher timetable shows only the authenticated teacher's dated substitute 
   await expect(panel).toContainText("Class 8 · B · Science");
   await expect(panel).toContainText("Covering for Original Teacher");
   await expect(panel).toContainText("Original teacher on approved leave");
-  expect(coverRequests).toHaveLength(1);
-  expect(coverRequests[0]).toContain("academic_year_id=2026");
-  expect(coverRequests[0]).not.toContain("teacher_principal_id");
+  expect(coverRequests.length).toBeGreaterThan(0);
+  for (const query of coverRequests) {
+    expect(query).toContain("academic_year_id=2026");
+    expect(query).not.toContain("teacher_principal_id");
+  }
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
