@@ -145,6 +145,9 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	var secondSubstitutionID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
 		VALUES($1,$2,$3,$4::date,$5,$6,'Second period cover',$5) RETURNING id`,schoolID,secondTimetableEntryID,secondPeriodID,coverDate,originalID,substituteID).Scan(&secondSubstitutionID);err!=nil{t.Fatalf("create second-period substitution: %v",err)}
+	// Keep the alternate-assignment fixture on the following Monday so it
+	// does not change the two-row pagination fixture for coverDate.
+	alternateCoverDate := nowIST.AddDate(0, 0, daysUntilMonday+7).Format("2006-01-02")
 	// A later assignment for the same teacher/scope can keep a future cover valid
 	// after an older, non-overlapping assignment row is revoked.
 	var alternateSectionID,alternateOriginalAssignmentID,expiredSubstituteAssignmentID,eligibleSubstituteAssignmentID,alternateTimetableEntryID int64
@@ -155,17 +158,17 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 		schoolID,yearID,alternateSectionID,subjectID,secondOriginalID,actorPrincipalID).Scan(&alternateOriginalAssignmentID);err!=nil{t.Fatalf("assign alternate-scope original teacher: %v",err)}
 	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from,effective_to)
 		VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01',$7::date-1) RETURNING id`,
-		schoolID,yearID,alternateSectionID,subjectID,substituteID,actorPrincipalID,coverDate).Scan(&expiredSubstituteAssignmentID);err!=nil{t.Fatalf("create expired substitute assignment: %v",err)}
+		schoolID,yearID,alternateSectionID,subjectID,substituteID,actorPrincipalID,alternateCoverDate).Scan(&expiredSubstituteAssignmentID);err!=nil{t.Fatalf("create expired substitute assignment: %v",err)}
 	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
 		VALUES($1,$2,$3,$4,$5,$6,$7::date) RETURNING id`,
-		schoolID,yearID,alternateSectionID,subjectID,substituteID,actorPrincipalID,coverDate).Scan(&eligibleSubstituteAssignmentID);err!=nil{t.Fatalf("create future eligible substitute assignment: %v",err)}
+		schoolID,yearID,alternateSectionID,subjectID,substituteID,actorPrincipalID,alternateCoverDate).Scan(&eligibleSubstituteAssignmentID);err!=nil{t.Fatalf("create future eligible substitute assignment: %v",err)}
 	if err=tx.QueryRow(ctx,`INSERT INTO timetable_entries(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,updated_by_principal_id)
 		VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$8) RETURNING id`,
 		schoolID,yearID,alternateSectionID,subjectID,secondOriginalID,alternateOriginalAssignmentID,thirdPeriodID,actorPrincipalID).Scan(&alternateTimetableEntryID);err!=nil{t.Fatalf("create alternate-assignment timetable entry: %v",err)}
 	var alternateSubstitutionID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
 		VALUES($1,$2,$3,$4::date,$5,$6,'Alternate assignment coverage',$5) RETURNING id`,
-		schoolID,alternateTimetableEntryID,thirdPeriodID,coverDate,secondOriginalID,substituteID).Scan(&alternateSubstitutionID);err!=nil{t.Fatalf("create substitution backed by later eligible assignment: %v",err)}
+		schoolID,alternateTimetableEntryID,thirdPeriodID,alternateCoverDate,secondOriginalID,substituteID).Scan(&alternateSubstitutionID);err!=nil{t.Fatalf("create substitution backed by later eligible assignment: %v",err)}
 	if _,err=tx.Exec(ctx,`UPDATE teacher_subject_assignments SET revoked_at=NOW() WHERE id=$1`,expiredSubstituteAssignmentID);err!=nil{
 		t.Fatalf("revoke expired substitute assignment while later eligible assignment preserves future cover: %v",err)
 	}
