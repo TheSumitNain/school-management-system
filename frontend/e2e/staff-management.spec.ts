@@ -354,6 +354,23 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
       await route.fulfill({ status: 201, json: { substitution: saved } });
       return;
     }
+    const substitutionReplace = path.match(/^\/school\/staff-substitutions\/(\d+)\/replace$/);
+    if (substitutionReplace && method === "POST") {
+      const target = substitutions.find(item => item.id === Number(substitutionReplace[1]));
+      if (!target) { await route.fulfill({ status: 404, json: { message: "Substitution not found" } }); return; }
+      target.status = "cancelled";
+      target.cancelled_by_principal_id = staffUser.principal_id;
+      target.cancelled_at = "2026-11-22T00:04:00.000Z";
+      const payload = request.postDataJSON() as Record<string, unknown>;
+      const substitute = staffRows.find(item => item.principal_id === payload.substitute_teacher_principal_id) ?? {};
+      const saved = { ...target, id: substitutions.length + 91, status: "active",
+        substitute_teacher_principal_id: payload.substitute_teacher_principal_id,
+        substitute_teacher_name: substitute.full_name ?? "Replacement Teacher",
+        reason: payload.reason, cancelled_by_principal_id: null, cancelled_at: null };
+      substitutions.push(saved);
+      await route.fulfill({ status: 201, json: { substitution: saved } });
+      return;
+    }
     const substitutionCancel = path.match(/^\/school\/staff-substitutions\/(\d+)\/cancel$/);
     if (substitutionCancel && method === "POST") {
       const target = substitutions.find(item => item.id === Number(substitutionCancel[1]));
@@ -5683,6 +5700,12 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
       mobile_number: "9876543216", employment_status: "active", profile_complete: true,
       status: "active", must_change_password: false,
     },
+    {
+      id: 3, principal_id: 503, school_id: 10, username: "teacher.replacement",
+      employee_code: "EMP-REPLACEMENT", full_name: "Replacement Teacher", designation: "Mathematics Teacher",
+      mobile_number: "9876543217", employment_status: "active", profile_complete: true,
+      status: "active", must_change_password: false,
+    },
   ];
   const permissions = ["users.read", "staff.substitutions.read", "staff.substitutions.manage", "timetable.read", "staff.leave.read", "school.audit.read"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
@@ -5744,10 +5767,17 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await expect(record).toContainText("Original Teacher");
   await expect(record).toContainText("Substitute Teacher");
   await expect(record).toContainText("Scheduled");
-  await record.getByRole("button", { name: "Cancel cover" }).click();
+  await record.getByRole("button", { name: "Replace cover" }).click();
+  await page.getByRole("button", { name: "Substitute staff member" }).click();
+  await page.getByRole("option", { name: /Replacement Teacher/ }).click();
+  await page.getByRole("button", { name: "Replace substitute" }).click();
+  await expect(page.locator(".staff-substitution-record").filter({ hasText: "Replacement Teacher" })).toContainText("Scheduled");
+  await expect(page.locator(".staff-substitution-record").filter({ hasText: "Substitute Teacher" })).toContainText("Cancelled");
+  const replacementRecord = page.locator(".staff-substitution-record").filter({ hasText: "Replacement Teacher" });
+  await replacementRecord.getByRole("button", { name: "Cancel cover" }).click();
   await page.getByRole("button", { name: "Cancel cover" }).last().click();
-  await expect(record).toContainText("Cancelled");
-  await expect(record.getByRole("button", { name: "Cancel cover" })).toHaveCount(0);
+  await expect(replacementRecord).toContainText("Cancelled");
+  await expect(replacementRecord.getByRole("button", { name: "Cancel cover" })).toHaveCount(0);
 
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await page.getByRole("button", { name: "View profile for teacher.original" }).click();
