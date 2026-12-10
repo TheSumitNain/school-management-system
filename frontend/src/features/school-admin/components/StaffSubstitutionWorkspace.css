@@ -36,6 +36,7 @@
 .staff-substitution-status.scheduled{color:var(--color-primary)}
 .staff-substitution-status.completed{color:var(--color-success)}
 .staff-substitution-status.cancelled{color:var(--color-danger)}
+.staff-substitution-record-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex-shrink:0}.staff-substitution-record-actions .staff-substitution-refresh,.staff-substitution-record-actions .staff-substitution-cancel{justify-content:center;white-space:nowrap}
 .staff-substitution-cancel{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;min-height:30px;padding:6px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-danger);font-size:10px}
 .staff-substitution-footnote{display:flex;align-items:flex-start;gap:6px;margin:12px 0 0;color:var(--color-text-muted);font-size:10px;line-height:1.5}
 @media(max-width:760px){.staff-substitution-filters{grid-template-columns:1fr 1fr}.staff-substitution-filters label:last-child{grid-column:1/-1}}
