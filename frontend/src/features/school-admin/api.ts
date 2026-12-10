@@ -887,6 +887,9 @@ export function createStaffSubstitution(input:{
 export function cancelStaffSubstitution(substitutionID:number){
   return api<{message:string}>(`/school/staff-substitutions/${substitutionID}/cancel`,{method:"POST"});
 }
+export function replaceStaffSubstitution(substitutionID:number,input:{substitute_teacher_principal_id:number;reason:string}){
+  return api<{substitution:StaffSubstitution}>(`/school/staff-substitutions/${substitutionID}/replace`,{method:"POST",body:JSON.stringify(input)});
+}
 
 export type TeacherWorkloadReportRow = {
   teacher_principal_id:number; teacher_name:string; employee_code:string; designation:string;
