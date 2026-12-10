@@ -7950,3 +7950,23 @@ test("staff leave date pickers block past dates and enforce joining and last wor
   await expect(endCalendar.getByRole("button", { name: schoolDateLabel(schoolDateOffset(7)) })).toBeDisabled();
   await chooseCalendarDate(endCalendar, lastWorkingDate);
 });
+
+test("staff substitution explains when no eligible substitute is available", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [
+    { id: 1, principal_id: 501, school_id: 10, username: "teacher.original", employee_code: "EMP-ORIGINAL", full_name: "Original Teacher", designation: "Mathematics Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+    { id: 2, principal_id: 502, school_id: 10, username: "teacher.substitute", employee_code: "EMP-SUBSTITUTE", full_name: "Substitute Teacher", designation: "Mathematics Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+  ];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.substitutions.manage", "staff.substitutions.read", "timetable.read"]);
+  await page.route("**/api/school/staff-substitutions/eligible-candidates**", route => route.fulfill({ json: { candidates: [] } }));
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
+  await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
+  const [year, month, day] = schoolDateValue().split("-").map(Number);
+  const nextMonday = new Date(year, month - 1, day, 12);
+  const daysUntilMonday = (1 - nextMonday.getDay() + 7) % 7 || 7;
+  nextMonday.setDate(nextMonday.getDate() + daysUntilMonday);
+  const coverDate = [nextMonday.getFullYear(), String(nextMonday.getMonth() + 1).padStart(2, "0"), String(nextMonday.getDate()).padStart(2, "0")].join("-");
+  await chooseDatePickerValue(page, "Substitution cover date", coverDate);
+  await expect(page.getByText("No eligible substitute is available for this lesson on the selected date.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Substitute staff member" })).toBeDisabled();
+});
