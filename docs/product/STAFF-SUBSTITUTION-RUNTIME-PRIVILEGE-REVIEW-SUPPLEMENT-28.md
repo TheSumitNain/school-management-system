@@ -6,7 +6,9 @@
 
 ## Migration inventory freshness
 
-The branch currently contains **106 up migrations and 106 down migrations**. The previous complete SQL privilege inventory (Supplement 27) scanned 102 migration pairs, so its count and completeness statement are now stale. V103–V106 must be included in the next full-chain scan.
+The branch currently contains **107 up migrations and 107 down migrations**. The previous complete SQL privilege inventory (Supplement 27) scanned 102 migration pairs, so its count and completeness statement are now stale. V103–V107 must be included in the next full-chain scan.
+
+V107 adds an invoker-context trigger on `staff_substitutions` that locks and reads the referenced `staff_leave_requests` row, requiring the same SELECT/row-lock path already used by V60. It adds no table or sequence. The trigger rejects an optional original-teacher leave reference when the cover date falls in the suffix released by partial cancellation.
 
 ## V105 database behavior and required runtime paths
 
