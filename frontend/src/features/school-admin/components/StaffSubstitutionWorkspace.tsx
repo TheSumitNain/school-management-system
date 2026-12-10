@@ -234,14 +234,14 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
     {canManage&&<div className="staff-substitution-create-grid">
       <form className="staff-substitution-panel staff-substitution-form" onSubmit={submit} noValidate>
         <h3><Plus size={16}/> {replaceTarget?"Replace substitute":"Assign substitute"}</h3>
-        {replaceTarget&&<p className="staff-substitution-note" role="status">Replacing cover #{replaceTarget.id} on {formatDate(replaceTarget.cover_date)}. The existing cover stays active unless the replacement commits successfully. <button type="button" onClick={()=>{setReplaceTarget(null);setEntryID("");setCoverDate("");setSubstituteID("");setReason("");}}>Exit replacement</button></p>}
+        {replaceTarget&&<p className="staff-substitution-note" role="status">Replacing cover #{replaceTarget.id} on {formatDate(replaceTarget.cover_date)}. The existing cover stays active unless the replacement commits successfully. Its original date, lesson and linked leave reference are retained. <button type="button" onClick={()=>{setReplaceTarget(null);setEntryID("");setCoverDate("");setSubstituteID("");setReason("");}}>Exit replacement</button></p>}
         {!configured&&<p className="staff-substitution-error" role="alert">This school's timezone is not configured. A Platform Admin must configure it before assigning or cancelling coverage. No IST or browser-time fallback is used.</p>}
         {!canReadTimetable&&<p className="staff-substitution-error" role="alert">Timetable read permission is required to select the lesson to cover.</p>}
         {canReadTimetable&&yearQuery.isLoading&&<p className="staff-substitution-muted">Loading the current academic timetable…</p>}
         {canReadTimetable&&yearQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load the current academic year. <button type="button" onClick={()=>void yearQuery.refetch()}>Retry</button></p>}
         {canReadTimetable&&timetableQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load timetable entries. <button type="button" onClick={()=>void timetableQuery.refetch()}>Retry</button></p>}
         <label><FieldLabel label="Recurring timetable lesson" required/>
-          <Select value={entryID} onChange={value=>{setEntryID(value);setSubstituteID("");setFieldErrors(current=>({...current,entry:"",substitute:"",date:"",leave:""}));setLeaveRequestID("");setFormError("");}} ariaLabel="Recurring timetable lesson" placeholder="Select class, subject and period" options={entryOptions} invalid={Boolean(fieldErrors.entry)} describedBy={fieldErrors.entry?"substitution-entry-error":undefined}/>
+          <Select value={entryID} onChange={value=>{setEntryID(value);setSubstituteID("");setFieldErrors(current=>({...current,entry:"",substitute:"",date:"",leave:""}));setLeaveRequestID("");setFormError("");}} ariaLabel="Recurring timetable lesson" placeholder="Select class, subject and period" options={entryOptions} disabled={Boolean(replaceTarget)} invalid={Boolean(fieldErrors.entry)} describedBy={fieldErrors.entry?"substitution-entry-error":undefined}/>
           {fieldErrors.entry&&<small id="substitution-entry-error" className="app-field-error" role="alert">{fieldErrors.entry}</small>}
           {entries.length===0&&!timetableQuery.isLoading&&!timetableQuery.isError&&<small>No recurring timetable entries are configured for the current academic year.</small>}
         </label>
@@ -251,7 +251,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
           <span>Original teacher: {staff.find(item=>item.principal_id===originalTeacherID)?.full_name||selectedEntry.teacher_username}</span>
         </div>}
         <label><FieldLabel label="Cover date" required/>
-          <DatePicker value={coverDate} min={yearQuery.data?.academic_year?.starts_on} max={yearQuery.data?.academic_year?.ends_on} onChange={value=>{setCoverDate(value);setSubstituteID("");setFieldErrors(current=>({...current,date:"",leave:""}));setLeaveRequestID("");setFormError("");}} ariaLabel="Substitution cover date" placeholder="Select cover date" invalid={Boolean(fieldErrors.date)} describedBy={fieldErrors.date?"substitution-date-error":undefined}/>
+          <DatePicker value={coverDate} min={yearQuery.data?.academic_year?.starts_on} max={yearQuery.data?.academic_year?.ends_on} disabled={Boolean(replaceTarget)} onChange={value=>{setCoverDate(value);setSubstituteID("");setFieldErrors(current=>({...current,date:"",leave:""}));setLeaveRequestID("");setFormError("");}} ariaLabel="Substitution cover date" placeholder="Select cover date" invalid={Boolean(fieldErrors.date)} describedBy={fieldErrors.date?"substitution-date-error":undefined}/>
           {fieldErrors.date&&<small id="substitution-date-error" className="app-field-error" role="alert">{fieldErrors.date}</small>}
           {selectedEntry&&<small>Choose a {weekdays[selectedEntry.day_of_week-1]} within the timetable academic year.</small>}
         </label>
@@ -263,7 +263,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
           {candidateQuery.isError&&<small className="app-field-error" role="alert">Unable to check eligible teachers. <button type="button" onClick={()=>void candidateQuery.refetch()}>Retry</button></small>}
           {candidateQuery.isSuccess&&substituteOptions.length===0&&<small role="status">No eligible substitute is available for this lesson on the selected date.</small>}
         </label>
-        {canReadLeave&&selectedEntry&&<label><FieldLabel label="Approved full-day leave reference"/>
+        {canReadLeave&&selectedEntry&&!replaceTarget&&<label><FieldLabel label="Approved full-day leave reference"/>
           <Select value={leaveRequestID} onChange={value=>{setLeaveRequestID(value);setFieldErrors(current=>({...current,leave:""}));setFormError("");}} ariaLabel="Approved full-day leave reference" options={leaveOptions} invalid={Boolean(fieldErrors.leave)} describedBy={fieldErrors.leave?"substitution-leave-error":undefined}/>
           {fieldErrors.leave&&<small id="substitution-leave-error" className="app-field-error" role="alert">{fieldErrors.leave}</small>}
           {leaveQuery.isLoading&&<small>Checking approved full-day leave requests…</small>}
