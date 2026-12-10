@@ -24,7 +24,7 @@ type staffSubstitutionPageService interface {
 	ListPage(context.Context,int64,int64,string,string,int64,int,int)(repository.StaffSubstitutionPage,error)
 }
 type staffSubstitutionCandidateService interface {
-	EligibleCandidates(context.Context,int64,int64,int64,string)([]repository.StaffSubstitutionCandidate,error)
+	EligibleCandidates(context.Context,int64,int64,int64,int64,string)([]repository.StaffSubstitutionCandidate,error)
 }
 type staffSubstitutionReplacementService interface {
 	Replace(context.Context,int64,int64,int64,int64,string)(*repository.StaffSubstitution,error)
@@ -84,7 +84,12 @@ func(h *StaffSubstitutionHandler) EligibleCandidates(c *gin.Context){
 	if err!=nil||entryID<=0||coverDate==""{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"A valid timetable_entry_id and cover_date are required"});return}
 	svc,ok:=h.service.(staffSubstitutionCandidateService)
 	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Eligible substitute lookup is unavailable"});return}
-	items,err:=svc.EligibleCandidates(staffSubstitutionOperationContext(c),actor,school,entryID,coverDate)
+	excludeID:=int64(0)
+	if raw:=strings.TrimSpace(c.Query("exclude_substitution_id"));raw!=""{
+		excludeID,err=strconv.ParseInt(raw,10,64)
+		if err!=nil||excludeID<0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid exclude_substitution_id"});return}
+	}
+	items,err:=svc.EligibleCandidates(staffSubstitutionOperationContext(c),actor,school,entryID,excludeID,coverDate)
 	if err!=nil{staffSubstitutionError(c,err);return}
 	if items==nil{items=[]repository.StaffSubstitutionCandidate{}}
 	c.JSON(http.StatusOK,gin.H{"status":"success","candidates":items})
