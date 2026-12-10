@@ -5814,14 +5814,13 @@ test("staff substitution clears a stale candidate after the server rejects an av
     await route.fulfill({ json: { candidates } });
   });
   await page.route("**/api/school/staff-substitutions", async route => {
-    if (route.request().method() === "POST") {
-      availabilityChanged = true;
-      await route.fulfill({ status: 409, json: {
-        status: "error", code: "staff_substitution_conflict",
-        message: "The substitute is unavailable because of an existing class, approved leave, or another active coverage assignment in this period.",
-      } });
-      return;
-    }
+    availabilityChanged = true;
+    await route.fulfill({ status: 409, json: {
+      status: "error", code: "staff_substitution_conflict",
+      message: "The substitute is unavailable because of an existing class, approved leave, or another active coverage assignment in this period.",
+    } });
+  });
+  await page.route("**/api/school/staff-substitutions?*", async route => {
     const url = new URL(route.request().url());
     const pageNumber = Number(url.searchParams.get("page") ?? 1);
     const pageSize = Number(url.searchParams.get("page_size") ?? 50);
