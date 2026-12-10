@@ -564,11 +564,16 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	foundReleasedTeacher:=false
 	for _,candidate:=range partialLeaveCandidates{if candidate.PrincipalID==substituteID{foundReleasedTeacher=true}}
 	if !foundReleasedTeacher{t.Fatalf("teacher should be eligible on released partial-cancellation suffix date: %+v",partialLeaveCandidates)}
-	if _,err=tx.Exec(ctx,`INSERT INTO staff_substitutions
+	var partialLeaveReleaseSubstitutionID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions
 		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
-		VALUES($1,$2,$3,$4::date,$5,$6,'Cover on released partial-leave date',$5)`,
-		schoolID,timetableEntryID,thirdPeriodID,partialLeaveReleaseDate,originalID,substituteID);err!=nil{
+		VALUES($1,$2,$3,$4::date,$5,$6,'Cover on released partial-leave date',$5)
+		RETURNING id`,
+		schoolID,timetableEntryID,thirdPeriodID,partialLeaveReleaseDate,originalID,substituteID).Scan(&partialLeaveReleaseSubstitutionID);err!=nil{
 		t.Fatalf("database guard should allow substitution on released partial-leave date: %v",err)
+	}
+	if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID,schoolID,partialLeaveReleaseSubstitutionID);err!=nil{
+		t.Fatalf("cancel partial-leave released-date substitution fixture: %v",err)
 	}
 
 	assignDuringLeave,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin assignment overlap savepoint: %v",err)}
