@@ -13,7 +13,7 @@ import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
 import { getStaffSubstitutions } from "../api";
 import type { StaffRecord, StaffSubstitution } from "../api";
 import {
-  useCancelStaffSubstitutionMutation, useCreateStaffSubstitutionMutation, useStaffSubstitutionsQuery,
+  useCancelStaffSubstitutionMutation, useCreateStaffSubstitutionMutation, useReplaceStaffSubstitutionMutation, useStaffSubstitutionsQuery,
   useStaffSubstitutionTimetableEntriesQuery, useStaffSubstitutionTimetableYearQuery, useStaffLeaveRequestsQuery, useStaffSubstitutionCandidatesQuery,
 } from "../queries";
 import "./StaffSubstitutionWorkspace.css";
@@ -69,6 +69,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   const [fieldErrors,setFieldErrors]=useState<Record<string,string>>({});
   const [formError,setFormError]=useState("");
   const [cancelTarget,setCancelTarget]=useState<StaffSubstitution|null>(null);
+  const [replaceTarget,setReplaceTarget]=useState<StaffSubstitution|null>(null);
   const writeLocks=useRef({create:false,cancel:false});
   useEffect(()=>{
     if(todayDate&&!fromDate&&!toDate){
@@ -77,7 +78,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
     }
   },[todayDate,range.from,range.to,fromDate,toDate]);
   useEffect(()=>{
-    if(!canManage)setCancelTarget(null);
+    if(!canManage){setCancelTarget(null);setReplaceTarget(null);}
     if(!canReadTimetable)setEntryID("");
     if(!canReadLeave)setLeaveRequestID("");
   },[canManage,canReadTimetable,canReadLeave]);
@@ -88,7 +89,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   const entries=canManage&&canReadTimetable?(timetableQuery.data?.entries??[]):[];
   const selectedEntry=entries.find(item=>String(item.id)===entryID);
   const originalTeacherID=selectedEntry?.teacher_principal_id??0;
-  const candidateQuery=useStaffSubstitutionCandidatesQuery(selectedEntry?.id??0,coverDate,canManage&&canReadTimetable&&Boolean(selectedEntry)&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week);
+  const candidateQuery=useStaffSubstitutionCandidatesQuery(selectedEntry?.id??0,coverDate,canManage&&canReadTimetable&&Boolean(selectedEntry)&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week,replaceTarget?.id??0);
   const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:100},canManage&&canReadLeave&&originalTeacherID>0&&Boolean(coverDate));
   const eligibleLeaveRequests=canManage&&canReadLeave?(leaveQuery.data?.data??[]).filter(item=>item.duration_type==="full_day"&&item.start_date<=coverDate&&item.end_date>=coverDate):[];
   const validRange=Boolean(fromDate&&toDate&&fromDate<=toDate);
@@ -97,6 +98,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   const substitutionsQuery=useStaffSubstitutionsQuery({fromDate,toDate,staffPrincipalID:Number(filterStaffID)||undefined,page:substitutionPage,pageSize:substitutionPageSize},canRead&&validRange);
   const create=useCreateStaffSubstitutionMutation();
   const cancel=useCancelStaffSubstitutionMutation();
+  const replace=useReplaceStaffSubstitutionMutation();
 
   useEffect(()=>{
     const total=substitutionsQuery.data?.pagination?.total;
@@ -134,16 +136,21 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
     if(writeLocks.current.create)return;
     writeLocks.current.create=true;
     try{
-      await create.mutateAsync({
-        timetable_entry_id:selectedEntry!.id,
-        original_teacher_principal_id:selectedEntry!.teacher_principal_id,
-        substitute_teacher_principal_id:Number(substituteID),
-        cover_date:coverDate,
-        approved_leave_request_id:leaveRequestID?Number(leaveRequestID):null,
-        reason:reason.trim(),
-      });
-      notifyToast("success","Substitute teacher assigned. The recurring timetable remains unchanged.");
-      setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});
+      if(replaceTarget){
+        await replace.mutateAsync({substitutionID:replaceTarget.id,substituteTeacherPrincipalID:Number(substituteID),reason:reason.trim()});
+        notifyToast("success","Substitute replaced. Cancellation and new assignment were saved together.");
+      }else{
+        await create.mutateAsync({
+          timetable_entry_id:selectedEntry!.id,
+          original_teacher_principal_id:selectedEntry!.teacher_principal_id,
+          substitute_teacher_principal_id:Number(substituteID),
+          cover_date:coverDate,
+          approved_leave_request_id:leaveRequestID?Number(leaveRequestID):null,
+          reason:reason.trim(),
+        });
+        notifyToast("success","Substitute teacher assigned. The recurring timetable remains unchanged.");
+      }
+      setReplaceTarget(null);setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});
     }catch(error){
       const message=errorText(error,"Unable to assign substitute. Check staff eligibility and timetable conflicts.");
       let candidateStillEligible=true;
@@ -226,7 +233,8 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
 
     {canManage&&<div className="staff-substitution-create-grid">
       <form className="staff-substitution-panel staff-substitution-form" onSubmit={submit} noValidate>
-        <h3><Plus size={16}/> Assign substitute</h3>
+        <h3><Plus size={16}/> {replaceTarget?"Replace substitute":"Assign substitute"}</h3>
+        {replaceTarget&&<p className="staff-substitution-note" role="status">Replacing cover #{replaceTarget.id} on {formatDate(replaceTarget.cover_date)}. The existing cover stays active unless the replacement commits successfully. <button type="button" onClick={()=>{setReplaceTarget(null);setEntryID("");setCoverDate("");setSubstituteID("");setReason("");}}>Exit replacement</button></p>}
         {!configured&&<p className="staff-substitution-error" role="alert">This school's timezone is not configured. A Platform Admin must configure it before assigning or cancelling coverage. No IST or browser-time fallback is used.</p>}
         {!canReadTimetable&&<p className="staff-substitution-error" role="alert">Timetable read permission is required to select the lesson to cover.</p>}
         {canReadTimetable&&yearQuery.isLoading&&<p className="staff-substitution-muted">Loading the current academic timetable…</p>}
@@ -267,7 +275,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
         </label>
         <p className="staff-substitution-note">The substitute must not have another class or cover in the same period. Approved leave is not created or approved by this action. Unscheduled timetable slots are not treated as availability.</p>
         {formError&&<p className="staff-substitution-error" role="alert">{formError}</p>}
-        <button className="primary" type="submit" disabled={create.isPending||isExporting||!configured||!canReadTimetable||entries.length===0}>{create.isPending?"Assigning…":"Assign substitute"}</button>
+        <button className="primary" type="submit" disabled={(create.isPending||replace.isPending)||isExporting||!configured||!canReadTimetable||entries.length===0}>{replaceTarget?(replace.isPending?"Replacing…":"Replace substitute"):(create.isPending?"Assigning…":"Assign substitute")}</button>
       </form>
     </div>}
 
@@ -294,7 +302,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
             <p><UserRound size={13}/> {item.original_teacher_name} <span aria-hidden="true">→</span> <strong>{item.substitute_teacher_name}</strong></p>
             <small>{item.reason}{item.approved_leave_request_id?" · Leave request #"+item.approved_leave_request_id:""}</small>
           </div>
-          {canCancel&&<button type="button" className="staff-substitution-cancel" onClick={()=>setCancelTarget(item)} disabled={isExporting||cancel.isPending}><XCircle size={14}/> Cancel cover</button>}
+          {canCancel&&<div className="staff-substitution-record-actions"><button type="button" className="staff-substitution-refresh" onClick={()=>{setReplaceTarget(item);setEntryID(String(item.timetable_entry_id));setCoverDate(item.cover_date);setSubstituteID("");setLeaveRequestID("");setReason("Replacement for existing cover");setFieldErrors({});setFormError("");}} disabled={isExporting||replace.isPending}>Replace cover</button><button type="button" className="staff-substitution-cancel" onClick={()=>setCancelTarget(item)} disabled={isExporting||cancel.isPending}><XCircle size={14}/> Cancel cover</button></div>}
         </article>;
       })}
       {validRange&&substitutionsQuery.data?.pagination&&substitutionsQuery.data.pagination.total>0&&<div className="staff-substitution-filter-actions" aria-label="Substitution history pagination"><span>Showing {(substitutionPage-1)*substitutionPageSize+1}–{Math.min(substitutionPage*substitutionPageSize,substitutionsQuery.data.pagination.total)} of {substitutionsQuery.data.pagination.total}</span><button type="button" className="staff-substitution-refresh" onClick={()=>setSubstitutionPage(page=>Math.max(1,page-1))} disabled={substitutionPage===1||substitutionsQuery.isFetching||isExporting}>Previous</button><button type="button" className="staff-substitution-refresh" onClick={()=>setSubstitutionPage(page=>page+1)} disabled={substitutionPage*substitutionPageSize>=substitutionsQuery.data.pagination.total||substitutionsQuery.isFetching||isExporting}>Next</button></div>}
