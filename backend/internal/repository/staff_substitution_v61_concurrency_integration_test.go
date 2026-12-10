@@ -177,11 +177,10 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 		}()
 	}
 	replacementSuccesses,replacementConflicts:=0,0
-	var replacementID int64
 	for i:=0;i<2;i++ {
 		select {
 		case result:=<-replacementResults:
-			if result.err==nil { replacementSuccesses++; if result.item==nil { t.Fatal("successful concurrent replacement returned nil item") }; replacementID=result.item.ID
+			if result.err==nil { replacementSuccesses++; if result.item==nil { t.Fatal("successful concurrent replacement returned nil item") }
 			} else if errors.Is(result.err,ErrStaffSubstitutionNotFound) { replacementConflicts++
 			} else { t.Fatalf("unexpected concurrent replacement error: %v",result.err) }
 		case <-ctx.Done(): t.Fatalf("timed out collecting replacement race results: %v",ctx.Err())
@@ -212,7 +211,7 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 		}
 	}
 	var stillActive int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM auth_principals WHERE id=ANY($1::bigint[]) AND status='active'`, []int64{originalOne, alternateSubstitute}).Scan(&stillActive); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM auth_principals WHERE id=ANY($1::bigint[]) AND status='active'`, []int64{winningOriginalID, alternateSubstitute}).Scan(&stillActive); err != nil {
 		t.Fatalf("verify original and replacement teachers remain active: %v", err)
 	}
 	if stillActive != 2 { t.Fatalf("active substitution teachers remaining=%d; want 2", stillActive) }
