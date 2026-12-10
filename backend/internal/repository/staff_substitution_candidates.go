@@ -95,7 +95,7 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		      WHERE lr.school_id=sel.school_id
 		        AND lr.staff_principal_id=sp.principal_id
 		        AND lr.status='approved'
-		        AND lr.start_date<=$3::date AND lr.end_date >= $3::date
+		        AND lr.start_date<=$3::date AND lr.effective_end_date >= $3::date
 		   )
 		   AND NOT EXISTS (
 		     SELECT 1 FROM staff_substitutions occupied
