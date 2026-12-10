@@ -17,7 +17,7 @@ type StaffSubstitutionCandidate struct {
 }
 
 func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context, actorID, schoolID, timetableEntryID, excludeSubstitutionID int64, coverDate string) ([]StaffSubstitutionCandidate, error) {
-	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || timetableEntryID <= 0 {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || timetableEntryID <= 0 || excludeSubstitutionID < 0 {
 		return nil, ErrInvalidStaffSubstitution
 	}
 	if _, err := time.Parse("2006-01-02", coverDate); err != nil {
@@ -40,6 +40,12 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 			   AND ay.status<>'closed'
 			   AND $3::date BETWEEN ay.starts_on AND ay.ends_on
 			   AND EXTRACT(ISODOW FROM $3::date)::integer=te.day_of_week
+			   AND ($4=0 OR EXISTS (
+			     SELECT 1 FROM staff_substitutions replacing
+			      WHERE replacing.id=$4 AND replacing.school_id=te.school_id
+			        AND replacing.timetable_entry_id=te.id
+			        AND replacing.cover_date=$3::date AND replacing.status='active'
+			   ))
 		)
 		SELECT sp.principal_id, sp.full_name, COALESCE(sp.designation,''),
 		       COUNT(DISTINCT CASE WHEN ss.cover_date=$3::date AND ss.status='active' THEN ss.id END)::integer,
