@@ -395,7 +395,7 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if _,periodEditErr:=NewAcademicRepository(tx).SaveTimetablePeriod(ctx,actorPrincipalID,schoolID,fourthPeriodID,yearID,6,"Period 6 Updated","12:05","12:45",false);periodEditErr!=nil { t.Fatalf("period name, number and timing update should be allowed when only past completed substitution history exists: %v",periodEditErr) }
 	var pastSnapshotPeriod,pastSnapshotStartsAt,pastSnapshotEndsAt string
 	if err=tx.QueryRow(ctx,`SELECT period_name_snapshot,to_char(period_starts_at_snapshot,'HH24:MI'),to_char(period_ends_at_snapshot,'HH24:MI') FROM staff_substitutions WHERE id=$1`,pastSubstitutionID).Scan(&pastSnapshotPeriod,&pastSnapshotStartsAt,&pastSnapshotEndsAt);err!=nil { t.Fatalf("read completed substitution period snapshots after period edit: %v",err) }
-	if pastSnapshotPeriod!="Period 3"||pastSnapshotStartsAt!="11:00"||pastSnapshotEndsAt!="11:40" { t.Fatalf("past substitution period snapshots changed after recurring period edit: name=%q times=%s-%s",pastSnapshotPeriod,pastSnapshotStartsAt,pastSnapshotEndsAt) }
+	if pastSnapshotPeriod!="Period 4"||pastSnapshotStartsAt!="12:00"||pastSnapshotEndsAt!="12:40" { t.Fatalf("past substitution period snapshots changed after recurring period edit: name=%q times=%s-%s",pastSnapshotPeriod,pastSnapshotStartsAt,pastSnapshotEndsAt) }
 	pastDelete,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin past timetable history delete savepoint: %v",err)}
 	_,pastDeleteErr:=pastDelete.Exec(ctx,`DELETE FROM timetable_entries WHERE id=$1`,pastEntryID)
 	if rollbackErr:=pastDelete.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback past timetable history delete savepoint: %v",rollbackErr)}
