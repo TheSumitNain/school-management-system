@@ -8158,6 +8158,8 @@ test("substitution staff lookup uses debounced 50-row directory search", async (
     must_change_password: false,
   }));
   const searches: string[] = [];
+  const limits: number[] = [];
+  const offsets: number[] = [];
   const unboundedRequests: string[] = [];
   page.on("request", request => {
     const url = new URL(request.url());
@@ -8172,6 +8174,8 @@ test("substitution staff lookup uses debounced 50-row directory search", async (
     const limit = Number(url.searchParams.get("limit") ?? 0);
     const offset = Number(url.searchParams.get("offset") ?? 0);
     searches.push(search);
+    limits.push(limit);
+    offsets.push(offset);
     const matching = staffRows.filter(item => !search || item.full_name.toLowerCase().includes(search.toLowerCase()) || item.employee_code.toLowerCase().includes(search.toLowerCase()));
     await route.fulfill({ json: { staff: matching.slice(offset, offset + limit), total: matching.length, limit, offset } });
   });
@@ -8179,6 +8183,8 @@ test("substitution staff lookup uses debounced 50-row directory search", async (
   await expect.poll(() => searches.length).toBeGreaterThan(0);
   expect(unboundedRequests).toEqual([]);
   expect(searches[0]).toBe("");
+  expect(limits.every(limit => limit === 50)).toBe(true);
+  expect(offsets.every(offset => offset === 0)).toBe(true);
   const searchInput = page.getByRole("searchbox", { name: "Search staff for substitution filter" });
   await searchInput.pressSequentially("Teacher 57", { delay: 25 });
   await expect.poll(() => searches.includes("Teacher 57")).toBe(true);
