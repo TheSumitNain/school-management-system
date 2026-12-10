@@ -95,9 +95,16 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	daysUntilMonday:=(int(time.Monday)-int(nowIST.Weekday())+7)%7
 	if daysUntilMonday==0{daysUntilMonday=7}
 	coverDate:=nowIST.AddDate(0,0,daysUntilMonday).Format("2006-01-02")
+	candidateRepo:=NewAcademicRepository(tx)
+	candidates,candidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,coverDate)
+	if candidateErr!=nil{t.Fatalf("list eligible substitute candidates: %v",candidateErr)}
+	if len(candidates)!=1||candidates[0].PrincipalID!=substituteID||candidates[0].DailyCoverCount!=0||candidates[0].WeeklyCoverCount!=0{t.Fatalf("unexpected eligible substitute candidates before cover: %+v",candidates)}
 	var substitutionID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
 		VALUES($1,$2,$3,$4::date,$5,$6,'Cover for approved absence',$5) RETURNING id`,schoolID,timetableEntryID,periodID,coverDate,originalID,substituteID).Scan(&substitutionID);err!=nil{t.Fatalf("create valid dated substitution: %v",err)}
+	candidates,candidateErr=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,coverDate)
+	if candidateErr!=nil{t.Fatalf("refresh eligible candidates after cover assignment: %v",candidateErr)}
+	if len(candidates)!=0{t.Fatalf("active cover conflict must remove substitute from candidate list: %+v",candidates)}
 
 	// List reads expose only a boolean history signal; they do not load or
 	// serialize the substitution records themselves.
