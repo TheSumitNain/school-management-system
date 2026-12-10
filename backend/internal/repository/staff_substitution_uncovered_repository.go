@@ -89,7 +89,7 @@ const staffSubstitutionUncoveredSelect = `id,timetable_entry_id,cover_date::text
 	class_name_snapshot,section_name_snapshot,subject_name_snapshot,
 	original_teacher_principal_id,original_teacher_name_snapshot,period_number_snapshot,period_name_snapshot,
 	to_char(period_starts_at_snapshot,'HH24:MI'),to_char(period_ends_at_snapshot,'HH24:MI'),
-	room_snapshot,reason,status,recorded_by_principal_id,recorded_at,
+	room_snapshot,reason,status,recorded_by_principal_id,recorded_at::text,
 	resolved_by_principal_id,resolved_at::text,resolved_substitution_id`
 
 type substitutionUncoveredScanner interface {
