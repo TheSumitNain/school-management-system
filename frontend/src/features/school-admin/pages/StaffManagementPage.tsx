@@ -12,7 +12,7 @@ import { StaffHistoryActivityPanel } from "../components/StaffHistoryActivityPan
 import { StaffWorkloadPanel } from "../components/StaffWorkloadPanel";
 import { StaffAttendanceWorkspace } from "../components/StaffAttendanceWorkspace";
 import { StaffLeaveWorkspace } from "../components/StaffLeaveWorkspace";
-import { StaffSubstitutionWorkspace } from "../components/StaffSubstitutionWorkspace";
+       {activeTab === "substitutions" && <StaffSubstitutionWorkspace permissions={permissions} staff={staff} canSearchStaff={canReadStaff} staffSearch={substitutionStaffSearch} staffSearchPending={substitutionStaffSearch.trim()!==debouncedSubstitutionStaffSearch||directoryQuery.isFetching} onStaffSearchChange={setSubstitutionStaffSearch}/ >}
 import { StaffWorkloadReportWorkspace } from "../components/StaffWorkloadReportWorkspace";
 import { StaffOperationalReportsWorkspace } from "../components/StaffOperationalReportsWorkspace";
 import { StaffIDCardsWorkspace } from "../components/StaffIDCardsWorkspace";
@@ -173,7 +173,9 @@ export function StaffManagementPage({ permissions }: Props) {
   const enable = useEnableSchoolStaffMutation();
   const reset = useResetSchoolStaffPasswordMutation();
   const [activeTab, setActiveTab] = useState<"overview" | "directory" | "reports" | "assignments" | "attendance" | "leave" | "holidays" | "substitutions" | "workloadReport" | "idCards">(initialTab);
-  const needsFullStaffList = ["reports", "substitutions", "idCards"].includes(activeTab) ||
+  const [substitutionStaffSearch, setSubstitutionStaffSearch] = useState("");
+  const debouncedSubstitutionStaffSearch = useDebouncedValue(substitutionStaffSearch.trim());
+  const needsFullStaffList = ["reports", "idCards"].includes(activeTab) ||
     (activeTab === "leave" && permissions.includes("staff.leave.manage_requests"));
   const query = useSchoolStaffQuery(canReadStaff && needsFullStaffList);
   const summaryQuery = useSchoolStaffDirectorySummaryQuery(canReadStaff && activeTab === "overview");
@@ -202,15 +204,15 @@ export function StaffManagementPage({ permissions }: Props) {
   const [directoryPageIndex, setDirectoryPageIndex] = useState(0);
   const [directoryExporting,setDirectoryExporting]=useState(false);
   const directoryFilters: StaffDirectoryFilters = {
-    search: debouncedSearch,
-    staffType: staffTypeFilter === "all" ? "" : staffTypeFilter,
-    employmentStatus: employmentFilter === "all" ? "" : employmentFilter,
-    accountStatus: accountFilter === "all" ? "" : accountFilter,
-    profileStatus: profileFilter === "all" ? "" : profileFilter,
+    search: activeTab === "substitutions" ? debouncedSubstitutionStaffSearch : debouncedSearch,
+    staffType: activeTab === "substitutions" ? "" : staffTypeFilter === "all" ? "" : staffTypeFilter,
+    employmentStatus: activeTab === "substitutions" ? "" : employmentFilter === "all" ? "" : employmentFilter,
+    accountStatus: activeTab === "substitutions" ? "" : accountFilter === "all" ? "" : accountFilter,
+    profileStatus: activeTab === "substitutions" ? "" : profileFilter === "all" ? "" : profileFilter,
     limit: 50,
-    offset: directoryPageIndex * 50,
+    offset: activeTab === "substitutions" ? 0 : directoryPageIndex * 50,
   };
-  const directoryQuery = useSchoolStaffDirectoryQuery(canReadStaff && activeTab === "directory", directoryFilters);
+  const directoryQuery = useSchoolStaffDirectoryQuery(canReadStaff && (activeTab === "directory" || activeTab === "substitutions"), directoryFilters);
   useEffect(() => { setDirectoryPageIndex(0); }, [staffTypeFilter, employmentFilter, accountFilter, profileFilter]);
   useEffect(() => {
     const total = directoryQuery.data?.total;
@@ -300,7 +302,7 @@ export function StaffManagementPage({ permissions }: Props) {
   const [disableError, setDisableError] = useState("");
   const disableInFlight = useRef(false);
 
-  const staff = canReadStaff ? query.data?.staff ?? [] : [];
+  const staff = canReadStaff ? (activeTab === "substitutions" ? directoryQuery.data?.staff ?? [] : query.data?.staff ?? []) : [];
   const filtered = useMemo(() => {
     if (typeof directoryQuery.data?.total === "number") return directoryQuery.data.staff;
     const term = debouncedSearch.trim().toLowerCase();

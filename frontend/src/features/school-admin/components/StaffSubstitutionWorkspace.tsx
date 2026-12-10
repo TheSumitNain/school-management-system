@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, CheckCircle2, Clock3, Download, Plus, UserRound, XCircle } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock3, Download, Plus, Search, UserRound, XCircle } from "lucide-react";
 import { StaffRefreshButton } from "./StaffRefreshButton";
 import { ApiError } from "../../../lib/api";
 import { notifyToast } from "../../../shared/notifications";
@@ -18,7 +18,7 @@ import {
 } from "../queries";
 import "./StaffSubstitutionWorkspace.css";
 
-type Props={permissions:string[];staff:StaffRecord[]};
+type Props={permissions:string[];staff:StaffRecord[];canSearchStaff:boolean;staffSearch:string;staffSearchPending:boolean;onStaffSearchChange:(value:string)=>void};
 const weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 function monthRange(today:string){const parts=today.split("-").map(Number);const year=parts[0],month=parts[1];const last=new Date(Date.UTC(year,month,0)).getUTCDate();return {from:year+"-"+String(month).padStart(2,"0")+"-01",to:year+"-"+String(month).padStart(2,"0")+"-"+String(last).padStart(2,"0")};}
 function substitutionStatus(item:StaffSubstitution,today:string){return item.status==="cancelled"?"Cancelled":!today?"Active":item.cover_date<today?"Completed":"Scheduled";}
@@ -47,7 +47,7 @@ function downloadSubstitutionCsv(rows:StaffSubstitution[],today:string){
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function StaffSubstitutionWorkspace({permissions,staff}:Props){
+export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,staffSearch,staffSearchPending,onStaffSearchChange}:Props){
   const {timeZone,configured}=useSchoolTimezone();
   const todayDate=configured&&timeZone?schoolDateValueForTimezone(timeZone):"";
   const canRead=permissions.includes("staff.substitutions.read");
@@ -340,7 +340,13 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
       <div className="staff-substitution-filters">
         <label><FieldLabel label="From date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution list from date" placeholder="From date"/></label>
         <label><FieldLabel label="To date" status="none"/><DatePicker value={toDate} onChange={value=>{setToDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution list to date" placeholder="To date"/></label>
-        <label><FieldLabel label="Staff member" status="none"/><Select value={filterStaffID} onChange={value=>{setFilterStaffID(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Filter substitutions by staff" options={staffOptions}/></label>
+        <label><FieldLabel label="Staff member" status="none"/>
+          {canSearchStaff&&<span className="staff-substitution-search"><Search size={15} aria-hidden="true"/><input type="search" maxLength={100} value={staffSearch} onChange={event=>{onStaffSearchChange(event.target.value);setFilterStaffID("0");setSubstitutionPage(1);}} placeholder="Search name or employee code" aria-label="Search staff for substitution filter"/></span>}
+          <Select value={filterStaffID} onChange={value=>{setFilterStaffID(value);setSubstitutionPage(1);}} disabled={isExporting||!canSearchStaff||staffSearchPending} ariaLabel="Filter substitutions by staff" options={staffOptions}/>
+          {staffSearchPending&&<small>Searching staff…</small>}
+          {canSearchStaff&&!staffSearch.trim()&&<small>Showing up to 50 staff. Search by name or employee code to find others.</small>}
+          {!canSearchStaff&&<small>Staff read permission is required to filter by staff member.</small>}
+        </label>
       </div>
       {!configured&&<p className="staff-substitution-error" role="status">Timezone is unresolved. Select a manual date range to view history; active/completed status and cancellation actions remain unavailable until the school timezone is configured.</p>}
       {!fromDate||!toDate?<p className="staff-substitution-error" role="alert">Select both a From date and a To date.</p>:!validRange&&<p className="staff-substitution-error" role="alert">To date must be on or after from date.</p>}
