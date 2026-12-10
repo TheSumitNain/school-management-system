@@ -17,6 +17,10 @@ type staffSubstitutionRepository interface {
 	CancelStaffSubstitution(context.Context,int64,int64,int64)error
 }
 
+type staffSubstitutionCandidateRepository interface {
+	ListStaffSubstitutionCandidates(context.Context,int64,int64,int64,string)([]repository.StaffSubstitutionCandidate,error)
+}
+
 type StaffSubstitutionService struct { repo staffSubstitutionRepository }
 
 func NewStaffSubstitutionService(repo staffSubstitutionRepository)*StaffSubstitutionService {
@@ -41,4 +45,12 @@ func(s *StaffSubstitutionService) Create(ctx context.Context,actor,school,entryI
 func(s *StaffSubstitutionService) Cancel(ctx context.Context,actor,school,id int64)error {
 	if s==nil||s.repo==nil||actor<=0||school<=0||id<=0{return ErrInvalidStaffSubstitution}
 	return s.repo.CancelStaffSubstitution(ctx,actor,school,id)
+}
+
+func(s *StaffSubstitutionService) EligibleCandidates(ctx context.Context,actor,school,entryID int64,coverDate string)([]repository.StaffSubstitutionCandidate,error) {
+	if s==nil||s.repo==nil||actor<=0||school<=0||entryID<=0{return nil,ErrInvalidStaffSubstitution}
+	if _,err:=parseStaffManagementDate(coverDate);err!=nil{return nil,ErrInvalidStaffSubstitution}
+	repo,ok:=s.repo.(staffSubstitutionCandidateRepository)
+	if !ok{return nil,ErrInvalidStaffSubstitution}
+	return repo.ListStaffSubstitutionCandidates(ctx,actor,school,entryID,coverDate)
 }
