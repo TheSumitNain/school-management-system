@@ -5820,6 +5820,52 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
 
 
 
+test("staff substitution does not offer a partially cancelled leave request on a released cover date", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [
+    { id: 1, principal_id: 501, school_id: 10, username: "teacher.original", employee_code: "EMP-ORIGINAL", full_name: "Original Teacher", designation: "Mathematics Teacher", mobile_number: "9876543215", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+    { id: 2, principal_id: 502, school_id: 10, username: "teacher.substitute", employee_code: "EMP-SUBSTITUTE", full_name: "Substitute Teacher", designation: "Mathematics Teacher", mobile_number: "9876543216", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+  ];
+  const permissions = ["users.read", "staff.substitutions.read", "staff.substitutions.manage", "timetable.read", "staff.leave.read"];
+  await signInAndOpenStaff(page, rows, undefined, permissions);
+
+  let leaveReads = 0;
+  await page.route("**/api/school/staff-leave/requests**", async route => {
+    leaveReads += 1;
+    const url = new URL(route.request().url());
+    const coverDate = url.searchParams.get("from_date") ?? "";
+    const [year, month, day] = coverDate.split("-").map(Number);
+    const releasedDate = new Date(Date.UTC(year, month - 1, day - 1));
+    const effectiveEndDate = [releasedDate.getUTCFullYear(), String(releasedDate.getUTCMonth() + 1).padStart(2, "0"), String(releasedDate.getUTCDate()).padStart(2, "0")].join("-");
+    await route.fulfill({ json: {
+      data: [{
+        id: 901, staff_principal_id: 501, leave_type_id: 1, leave_type_name: "Casual Leave",
+        start_date: "2026-12-01", end_date: "2026-12-31", effective_end_date: effectiveEndDate,
+        duration_type: "full_day", reason: "Partially cancelled leave", status: "approved",
+        created_at: "2026-12-01T00:00:00Z",
+      }],
+      pagination: { page: 1, page_size: 100, total: 1 },
+    } });
+  });
+
+  await page.getByRole("button", { name: "Substitutions" }).click();
+  await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
+  await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
+
+  const [year, month, day] = schoolDateValue().split("-").map(Number);
+  const today = new Date(year, month - 1, day, 12);
+  const delta = (1 - today.getDay() + 7) % 7 || 7;
+  const nextMonday = new Date(today);
+  nextMonday.setDate(today.getDate() + delta);
+  const nextMondayValue = [nextMonday.getFullYear(), String(nextMonday.getMonth() + 1).padStart(2, "0"), String(nextMonday.getDate()).padStart(2, "0")].join("-");
+  await chooseDatePickerValue(page, "Substitution cover date", nextMondayValue);
+  await expect.poll(() => leaveReads).toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: "Approved full-day leave reference" }).click();
+  await expect(page.getByRole("option", { name: "No linked leave request" })).toBeVisible();
+  await expect(page.getByRole("option", { name: /#901 · Casual Leave/ })).toHaveCount(0);
+});
+
+
 test("staff substitution clears a stale candidate after the server rejects an availability race", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [
     { id: 1, principal_id: 501, school_id: 10, username: "teacher.original", employee_code: "EMP-ORIGINAL", full_name: "Original Teacher", designation: "Mathematics Teacher", mobile_number: "9876543215", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
