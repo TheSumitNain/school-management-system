@@ -144,7 +144,23 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
       });
       notifyToast("success","Substitute teacher assigned. The recurring timetable remains unchanged.");
       setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});
-    }catch(error){setFormError(errorText(error,"Unable to assign substitute. Check staff eligibility and timetable conflicts."));}
+    }catch(error){
+      const message=errorText(error,"Unable to assign substitute. Check staff eligibility and timetable conflicts.");
+      let candidateStillEligible=true;
+      try{
+        const refreshed=await candidateQuery.refetch();
+        candidateStillEligible=(refreshed.data?.candidates??[]).some(item=>item.principal_id===Number(substituteID));
+      }catch{
+        // Keep the server mutation error visible if the availability refresh also fails.
+      }
+      if(!candidateStillEligible){
+        setSubstituteID("");
+        setFieldErrors(current=>({...current,substitute:"Availability changed. Select an updated eligible substitute."}));
+        setFormError(message+" The selected teacher is no longer available; choose from the refreshed list.");
+      }else{
+        setFormError(message);
+      }
+    }
     finally{writeLocks.current.create=false;}
   };
 
