@@ -5,7 +5,18 @@ CREATE TABLE public.staff_substitution_uncovered_periods (
     school_id BIGINT NOT NULL,
     academic_year_id BIGINT NOT NULL,
     timetable_entry_id BIGINT NOT NULL,
+    period_id BIGINT NOT NULL,
+    original_teacher_principal_id BIGINT NOT NULL,
     cover_date DATE NOT NULL,
+    class_name_snapshot VARCHAR(100) NOT NULL,
+    section_name_snapshot VARCHAR(40) NOT NULL,
+    subject_name_snapshot VARCHAR(120) NOT NULL,
+    original_teacher_name_snapshot VARCHAR(160) NOT NULL,
+    period_number_snapshot INTEGER NOT NULL,
+    period_name_snapshot VARCHAR(80) NOT NULL,
+    period_starts_at_snapshot TIME NOT NULL,
+    period_ends_at_snapshot TIME NOT NULL,
+    room_snapshot VARCHAR(80),
     reason VARCHAR(1000) NOT NULL,
     status VARCHAR(10) NOT NULL DEFAULT 'open'
         CHECK (status IN ('open','resolved')),
@@ -20,6 +31,12 @@ CREATE TABLE public.staff_substitution_uncovered_periods (
     CONSTRAINT staff_substitution_uncovered_entry_school_fkey
       FOREIGN KEY(timetable_entry_id,school_id)
       REFERENCES public.timetable_entries(id,school_id) ON DELETE RESTRICT,
+    CONSTRAINT staff_substitution_uncovered_period_scope_fkey
+      FOREIGN KEY(period_id,school_id,academic_year_id)
+      REFERENCES public.timetable_periods(id,school_id,academic_year_id) ON DELETE RESTRICT,
+    CONSTRAINT staff_substitution_uncovered_teacher_fkey
+      FOREIGN KEY(original_teacher_principal_id,school_id)
+      REFERENCES public.staff_profiles(principal_id,school_id) ON DELETE RESTRICT,
     CONSTRAINT staff_substitution_uncovered_recorder_fkey
       FOREIGN KEY(recorded_by_principal_id,school_id)
       REFERENCES public.users(principal_id,school_id) ON DELETE RESTRICT,
@@ -68,8 +85,23 @@ BEGIN
     IF NOT FOUND THEN
       RAISE EXCEPTION 'uncovered-period timetable entry not found' USING ERRCODE='23503';
     END IF;
-    IF NEW.academic_year_id<>v_entry.academic_year_id
-       OR EXTRACT(ISODOW FROM NEW.cover_date)::integer<>v_entry.day_of_week
+    NEW.academic_year_id:=v_entry.academic_year_id;
+    NEW.period_id:=v_entry.period_id;
+    NEW.original_teacher_principal_id:=v_entry.teacher_principal_id;
+    SELECT cl.name,sec.name,subj.name,sp.full_name,p.period_number,p.name,p.starts_at,p.ends_at,v_entry.room
+      INTO NEW.class_name_snapshot,NEW.section_name_snapshot,NEW.subject_name_snapshot,
+           NEW.original_teacher_name_snapshot,NEW.period_number_snapshot,NEW.period_name_snapshot,
+           NEW.period_starts_at_snapshot,NEW.period_ends_at_snapshot,NEW.room_snapshot
+      FROM public.sections sec
+      JOIN public.classes cl ON cl.id=sec.class_id AND cl.school_id=sec.school_id
+      JOIN public.subjects subj ON subj.id=v_entry.subject_id AND subj.school_id=v_entry.school_id
+      JOIN public.staff_profiles sp ON sp.principal_id=v_entry.teacher_principal_id AND sp.school_id=v_entry.school_id
+      JOIN public.timetable_periods p ON p.id=v_entry.period_id AND p.school_id=v_entry.school_id
+     WHERE sec.id=v_entry.section_id AND sec.school_id=v_entry.school_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'uncovered-period timetable snapshot could not be created' USING ERRCODE='23503';
+    END IF;
+    IF EXTRACT(ISODOW FROM NEW.cover_date)::integer<>v_entry.day_of_week
        OR NOT EXISTS (
          SELECT 1 FROM public.academic_years ay
           WHERE ay.id=NEW.academic_year_id AND ay.school_id=NEW.school_id
@@ -103,7 +135,18 @@ BEGIN
      OR NEW.school_id IS DISTINCT FROM OLD.school_id
      OR NEW.academic_year_id IS DISTINCT FROM OLD.academic_year_id
      OR NEW.timetable_entry_id IS DISTINCT FROM OLD.timetable_entry_id
+     OR NEW.period_id IS DISTINCT FROM OLD.period_id
+     OR NEW.original_teacher_principal_id IS DISTINCT FROM OLD.original_teacher_principal_id
      OR NEW.cover_date IS DISTINCT FROM OLD.cover_date
+     OR NEW.class_name_snapshot IS DISTINCT FROM OLD.class_name_snapshot
+     OR NEW.section_name_snapshot IS DISTINCT FROM OLD.section_name_snapshot
+     OR NEW.subject_name_snapshot IS DISTINCT FROM OLD.subject_name_snapshot
+     OR NEW.original_teacher_name_snapshot IS DISTINCT FROM OLD.original_teacher_name_snapshot
+     OR NEW.period_number_snapshot IS DISTINCT FROM OLD.period_number_snapshot
+     OR NEW.period_name_snapshot IS DISTINCT FROM OLD.period_name_snapshot
+     OR NEW.period_starts_at_snapshot IS DISTINCT FROM OLD.period_starts_at_snapshot
+     OR NEW.period_ends_at_snapshot IS DISTINCT FROM OLD.period_ends_at_snapshot
+     OR NEW.room_snapshot IS DISTINCT FROM OLD.room_snapshot
      OR NEW.reason IS DISTINCT FROM OLD.reason
      OR NEW.recorded_by_principal_id IS DISTINCT FROM OLD.recorded_by_principal_id
      OR NEW.recorded_at IS DISTINCT FROM OLD.recorded_at
