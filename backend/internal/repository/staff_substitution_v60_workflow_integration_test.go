@@ -479,6 +479,8 @@ if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID
 	replacementCandidates,candidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,replacementOldID,replacementDate)
 	if candidateErr!=nil{t.Fatalf("list candidates excluding replacement source: %v",candidateErr)}
 	if len(replacementCandidates)!=1||replacementCandidates[0].PrincipalID!=secondOriginalID{t.Fatalf("replacement lookup should expose the other eligible teacher only: %+v",replacementCandidates)}
+	_,invalidExcludeErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,999999999,replacementDate)
+	if !errors.Is(invalidExcludeErr,ErrStaffSubstitutionNotFound){t.Fatalf("candidate lookup with a source cover from another lesson or missing ID error=%v; want ErrStaffSubstitutionNotFound",invalidExcludeErr)}
 	replacementItem,replaceErr:=(&AcademicRepository{db:tx}).ReplaceStaffSubstitution(ctx,actorPrincipalID,schoolID,replacementOldID,secondOriginalID,"Teacher workload reassignment")
 	if replaceErr!=nil{t.Fatalf("replace staff substitution atomically: %v",replaceErr)}
 	if replacementItem==nil||replacementItem.Status!="active"||replacementItem.SubstituteTeacherPrincipalID!=secondOriginalID||replacementItem.CoverDate!=replacementDate{t.Fatalf("unexpected replacement result: %+v",replacementItem)}
