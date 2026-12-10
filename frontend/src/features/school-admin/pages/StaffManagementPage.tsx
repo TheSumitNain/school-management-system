@@ -215,11 +215,12 @@ export function StaffManagementPage({ permissions }: Props) {
   const directoryQuery = useSchoolStaffDirectoryQuery(canReadStaff && (activeTab === "directory" || activeTab === "substitutions"), directoryFilters);
   useEffect(() => { setDirectoryPageIndex(0); }, [staffTypeFilter, employmentFilter, accountFilter, profileFilter]);
   useEffect(() => {
+    if (activeTab !== "directory") return;
     const total = directoryQuery.data?.total;
     if (total === undefined) return;
     const lastPageIndex = Math.max(0, Math.ceil(total / 50) - 1);
     if (directoryPageIndex > lastPageIndex) setDirectoryPageIndex(lastPageIndex);
-  }, [directoryQuery.data?.total, directoryPageIndex]);
+  }, [activeTab, directoryQuery.data?.total, directoryPageIndex]);
   const [action, setAction] = useState<Action>(null);
   const [selected, setSelected] = useState<StaffRecord | null>(null);
   const [editSelection, setEditSelection] = useState<StaffRecord | null>(null);

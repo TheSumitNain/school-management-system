@@ -8179,11 +8179,6 @@ test("substitution staff lookup uses debounced 50-row directory search", async (
   await expect.poll(() => searches.length).toBeGreaterThan(0);
   expect(unboundedRequests).toEqual([]);
   expect(searches[0]).toBe("");
-  await expect.poll(async () => {
-    const url = new URL(page.url());
-    return searches.length > 0;
-  }).toBe(true);
-
   const searchInput = page.getByRole("searchbox", { name: "Search staff for substitution filter" });
   await searchInput.pressSequentially("Teacher 57", { delay: 25 });
   await expect.poll(() => searches.includes("Teacher 57")).toBe(true);
