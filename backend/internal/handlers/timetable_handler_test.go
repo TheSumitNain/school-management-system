@@ -16,6 +16,9 @@ type timetableListEntriesTestService struct {
 	gotActor, gotSchool, gotYear, gotSection, gotTeacher int64
 	gotPeriodID int64
 	gotDirection string
+	gotMyCoverYear int64
+	gotMyCoverPage int
+	gotMyCoverSize int
 }
 
 func (s *timetableListEntriesTestService) CurrentYear(context.Context, int64, int64) (*repository.AcademicYear, error) {

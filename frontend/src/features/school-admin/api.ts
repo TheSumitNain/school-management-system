@@ -866,6 +866,10 @@ export function getStaffSubstitutions(filters:{fromDate:string;toDate:string;sta
   if(filters.staffPrincipalID)params.set("staff_principal_id",String(filters.staffPrincipalID));
   return api<{substitutions:StaffSubstitution[];pagination:StaffPageInfo}>(`/school/staff-substitutions?${params.toString()}`,{signal});
 }
+export function getMyTimetableSubstitutionCovers(academicYearID:number,page=1,pageSize=50,signal?:AbortSignal){
+  const params=new URLSearchParams({academic_year_id:String(academicYearID),page:String(page),page_size:String(pageSize)});
+  return api<{substitutions:StaffSubstitution[];pagination:StaffPageInfo}>(`/school/timetable/my-substitution-covers?${params.toString()}`,{signal});
+}
 export type StaffSubstitutionUncoveredPeriod = {
   id:number; timetable_entry_id:number; cover_date:string; class_name:string; section_name:string;
   subject_name:string; original_teacher_principal_id:number; original_teacher_name:string;

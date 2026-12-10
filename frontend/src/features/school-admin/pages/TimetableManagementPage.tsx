@@ -4,10 +4,10 @@ import { ArrowDown, ArrowUp, CalendarClock, Pencil, Plus, RefreshCw, Trash2 } fr
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import {
-  getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments,
+  getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
   getTimetablePeriods, getTimetableEntries, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
-  type TimetablePeriod, type TimetableEntry,
+  type TimetablePeriod, type TimetableEntry, type StaffSubstitution,
 } from "../api";
 import "./TimetableManagementPage.css";
 
@@ -31,6 +31,9 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [periods, setPeriods] = useState<TimetablePeriod[]>([]);
   const [entries, setEntries] = useState<TimetableEntry[]>([]);
   const [assignments, setAssignments] = useState<TeacherSubjectAssignment[]>([]);
+  const [mySubstitutionCovers, setMySubstitutionCovers] = useState<StaffSubstitution[]>([]);
+  const [myCoversLoading, setMyCoversLoading] = useState(false);
+  const [myCoversError, setMyCoversError] = useState("");
   const [loading, setLoading] = useState(true);
   const [yearLoadAttempt, setYearLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -161,6 +164,23 @@ export function TimetableManagementPage({ permissions }: Props) {
     void loadYears();
     return () => { alive = false; };
   }, [canRead, canReadYears, yearLoadAttempt]);
+
+  useEffect(() => {
+    if (!canRead || canManage || !yearID) {
+      setMySubstitutionCovers([]);
+      setMyCoversLoading(false);
+      setMyCoversError("");
+      return;
+    }
+    const controller = new AbortController();
+    setMyCoversLoading(true);
+    setMyCoversError("");
+    getMyTimetableSubstitutionCovers(yearID, 1, 50, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setMySubstitutionCovers(result.substitutions ?? []); })
+      .catch(reason => { if (!controller.signal.aborted) setMyCoversError(errorText(reason)); })
+      .finally(() => { if (!controller.signal.aborted) setMyCoversLoading(false); });
+    return () => controller.abort();
+  }, [canRead, canManage, yearID]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -429,6 +449,21 @@ export function TimetableManagementPage({ permissions }: Props) {
           </tr>)}</tbody>
         </table></div>}
       {canManage && <div className="timetable-note">Choose a class/section to add classes directly from an empty timetable slot. Changes are checked against active teacher-subject assignments. A section or teacher cannot be scheduled twice in the same period.</div>}
+      {!canManage && <section className="timetable-my-covers" aria-labelledby="timetable-my-covers-heading">
+        <div className="timetable-my-covers-heading"><div><h2 id="timetable-my-covers-heading">My substitute cover assignments</h2><p>Dated lessons assigned to you. These do not change your recurring weekly timetable.</p></div></div>
+        {myCoversLoading ? <p className="timetable-my-covers-state" role="status">Loading your cover assignments…</p>
+          : myCoversError ? <p className="timetable-my-covers-error" role="alert">Unable to load your cover assignments. <button type="button" onClick={() => {
+            const controller = new AbortController();
+            setMyCoversLoading(true); setMyCoversError("");
+            getMyTimetableSubstitutionCovers(yearID, 1, 50, controller.signal).then(result => setMySubstitutionCovers(result.substitutions ?? [])).catch(reason => setMyCoversError(errorText(reason))).finally(() => setMyCoversLoading(false));
+          }}>Retry</button></p>
+          : mySubstitutionCovers.length === 0 ? <p className="timetable-my-covers-state" role="status">No upcoming substitute cover assignments for this academic year.</p>
+          : <div className="timetable-my-covers-list">{mySubstitutionCovers.map(item => <article className="timetable-my-cover" key={item.id}>
+            <div><strong>{item.cover_date}</strong><span>{item.class_name} · {item.section_name} · {item.subject_name}</span></div>
+            <div><b>Period {item.period_number} · {item.starts_at}–{item.ends_at}</b><span>Covering for {item.original_teacher_name}{item.room ? ` · ${item.room}` : ""}</span></div>
+            <small>{item.reason}</small>
+          </article>)}</div>}
+      </section>}
 
       <Modal
         open={Boolean(entryToRemove)}

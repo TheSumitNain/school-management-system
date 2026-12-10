@@ -134,3 +134,18 @@
   .timetable-entry-actions button,
   .timetable-period-move { transition: none; }
 }
+
+/* Teacher-owned dated cover assignments stay visually distinct from the recurring weekly grid. */
+.timetable-my-covers{display:flex;flex-direction:column;gap:12px;margin-top:18px;padding:15px;border:1px solid var(--color-info-border);border-radius:var(--radius-lg);background:var(--color-surface)}
+.timetable-my-covers-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.timetable-my-covers-heading h2{margin:0;color:var(--color-text);font-size:14px;font-weight:700}
+.timetable-my-covers-heading p,.timetable-my-covers-state,.timetable-my-covers-error{margin:4px 0 0;color:var(--color-text-muted);font-size:11px;line-height:1.5}
+.timetable-my-covers-error{color:var(--color-danger)}
+.timetable-my-covers-error button{margin-left:6px;border:0;background:transparent;color:var(--color-brand);font:600 11px var(--font-family);text-decoration:underline;cursor:pointer}
+.timetable-my-covers-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:9px}
+.timetable-my-cover{display:flex;flex-direction:column;gap:7px;min-width:0;padding:11px;border:1px solid var(--color-border);border-left:3px solid var(--color-info);border-radius:var(--radius-md);background:var(--color-surface-muted)}
+.timetable-my-cover>div{display:flex;flex-direction:column;gap:3px}
+.timetable-my-cover strong{color:var(--color-info);font-size:11px}
+.timetable-my-cover b{color:var(--color-text);font-size:11px}
+.timetable-my-cover span,.timetable-my-cover small{color:var(--color-text-muted);font-size:10px;line-height:1.45;overflow-wrap:anywhere}
+.timetable-my-covers button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
