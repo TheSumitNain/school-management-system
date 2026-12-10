@@ -5796,6 +5796,62 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
 
 
 
+test("staff substitution clears a stale candidate after the server rejects an availability race", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [
+    { id: 1, principal_id: 501, school_id: 10, username: "teacher.original", employee_code: "EMP-ORIGINAL", full_name: "Original Teacher", designation: "Mathematics Teacher", mobile_number: "9876543215", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+    { id: 2, principal_id: 502, school_id: 10, username: "teacher.substitute", employee_code: "EMP-SUBSTITUTE", full_name: "Substitute Teacher", designation: "Mathematics Teacher", mobile_number: "9876543216", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+  ];
+  const permissions = ["users.read", "staff.substitutions.read", "staff.substitutions.manage", "timetable.read"];
+  await signInAndOpenStaff(page, rows, undefined, permissions);
+  let availabilityChanged = false;
+  let candidateReads = 0;
+  await page.route("**/api/school/staff-substitutions/eligible-candidates**", async route => {
+    candidateReads += 1;
+    const candidates = availabilityChanged ? [] : [{
+      principal_id: 502, full_name: "Substitute Teacher", designation: "Mathematics Teacher",
+      daily_cover_count: 0, weekly_cover_count: 0,
+    }];
+    await route.fulfill({ json: { candidates } });
+  });
+  await page.route("**/api/school/staff-substitutions", async route => {
+    if (route.request().method() === "POST") {
+      availabilityChanged = true;
+      await route.fulfill({ status: 409, json: {
+        status: "error", code: "staff_substitution_conflict",
+        message: "The substitute is unavailable because of an existing class, approved leave, or another active coverage assignment in this period.",
+      } });
+      return;
+    }
+    const url = new URL(route.request().url());
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+    await route.fulfill({ json: { substitutions: [], pagination: { page: pageNumber, page_size: pageSize, total: 0 } } });
+  });
+
+  await page.getByRole("button", { name: "Substitutions" }).click();
+  await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
+  await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
+  const [year, month, day] = schoolDateValue().split("-").map(Number);
+  const monday = new Date(year, month - 1, day, 12);
+  const delta = (1 - monday.getDay() + 7) % 7 || 7;
+  monday.setDate(monday.getDate() + delta);
+  await page.getByLabel("Substitution cover date").click();
+  const calendar = page.getByRole("dialog", { name: "Choose substitution cover date" });
+  if (monday.getMonth() !== month - 1 || monday.getFullYear() !== year) await calendar.getByRole("button", { name: "Next month" }).click();
+  await calendar.getByRole("button", { name: schoolDateLabel(monday) }).click();
+  await page.getByLabel("Reason").fill("Original teacher unavailable");
+  await page.getByRole("button", { name: "Substitute staff member" }).click();
+  await page.getByRole("option", { name: /Substitute Teacher/ }).click();
+  await expect.poll(() => candidateReads).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Assign substitute" }).click();
+
+  await expect(page.getByText(/selected teacher is no longer available; choose from the refreshed list/i)).toBeVisible();
+  await expect(page.getByText("Availability changed. Select an updated eligible substitute.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Substitute staff member" })).toBeEnabled();
+  await expect.poll(() => candidateReads).toBeGreaterThan(1);
+  await expect(page.locator(".staff-substitution-record")).toHaveCount(0);
+});
+
 test("substitution history clamps to the last valid page when the server-side total shrinks", async ({ page }) => {
   const rows=Array.from({length:51},(_,index)=>({
     id:index+1,timetable_entry_id:700+index,cover_date:"2026-11-16",
