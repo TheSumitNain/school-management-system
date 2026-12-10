@@ -24,9 +24,22 @@ func TestAssignmentGuardsUseAffectedSchoolTimezoneV101PostgresIntegration(t *tes
 			if err := pool.QueryRow(ctx, `SELECT pg_get_functiondef($1::regprocedure)`, check.signature).Scan(&definition); err != nil {
 				t.Fatalf("read %s: %v", check.name, err)
 			}
-			if !strings.Contains(definition, "school_local_date") || !strings.Contains(definition, "FOR SHARE") || strings.Contains(definition, "Asia/Kolkata") {
-				t.Fatalf("%s must lock and resolve the affected school's configured timezone, got %q", check.name, definition)
+			if !strings.Contains(definition, "school_local_date") || !strings.Contains(definition, "lock_school_timezone_row") || strings.Contains(definition, "FOR SHARE") || strings.Contains(definition, "Asia/Kolkata") {
+				t.Fatalf("%s must use the secured school-row lock helper and resolve the affected school's configured timezone, got %q", check.name, definition)
 			}
 		})
+	}
+
+	var lockDefinition, lockConfig string
+	var securityDefiner bool
+	if err := pool.QueryRow(ctx, `
+		SELECT pg_get_functiondef(p.oid), p.proconfig::text, p.prosecdef
+		FROM pg_proc p
+		WHERE p.oid = 'public.lock_school_timezone_row(bigint)'::regprocedure
+	`).Scan(&lockDefinition, &lockConfig, &securityDefiner); err != nil {
+		t.Fatalf("read secured school timezone lock helper: %v", err)
+	}
+	if !securityDefiner || !strings.Contains(lockDefinition, "FOR SHARE") || !strings.Contains(lockConfig, "search_path=pg_catalog, public") {
+		t.Fatalf("school timezone lock helper must be SECURITY DEFINER with a fixed search_path and FOR SHARE lock, definition=%q config=%q security_definer=%v", lockDefinition, lockConfig, securityDefiner)
 	}
 }
