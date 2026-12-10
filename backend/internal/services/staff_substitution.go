@@ -18,7 +18,7 @@ type staffSubstitutionRepository interface {
 }
 
 type staffSubstitutionCandidateRepository interface {
-	ListStaffSubstitutionCandidates(context.Context,int64,int64,int64,string)([]repository.StaffSubstitutionCandidate,error)
+	ListStaffSubstitutionCandidates(context.Context,int64,int64,int64,int64,string)([]repository.StaffSubstitutionCandidate,error)
 }
 type staffSubstitutionReplacementRepository interface {
 	ReplaceStaffSubstitution(context.Context,int64,int64,int64,int64,string)(*repository.StaffSubstitution,error)
@@ -50,12 +50,12 @@ func(s *StaffSubstitutionService) Cancel(ctx context.Context,actor,school,id int
 	return s.repo.CancelStaffSubstitution(ctx,actor,school,id)
 }
 
-func(s *StaffSubstitutionService) EligibleCandidates(ctx context.Context,actor,school,entryID int64,coverDate string)([]repository.StaffSubstitutionCandidate,error) {
-	if s==nil||s.repo==nil||actor<=0||school<=0||entryID<=0{return nil,ErrInvalidStaffSubstitution}
+func(s *StaffSubstitutionService) EligibleCandidates(ctx context.Context,actor,school,entryID,excludeSubstitutionID int64,coverDate string)([]repository.StaffSubstitutionCandidate,error) {
+	if s==nil||s.repo==nil||actor<=0||school<=0||entryID<=0||excludeSubstitutionID<0{return nil,ErrInvalidStaffSubstitution}
 	if _,err:=parseStaffManagementDate(coverDate);err!=nil{return nil,ErrInvalidStaffSubstitution}
 	repo,ok:=s.repo.(staffSubstitutionCandidateRepository)
 	if !ok{return nil,ErrInvalidStaffSubstitution}
-	return repo.ListStaffSubstitutionCandidates(ctx,actor,school,entryID,coverDate)
+	return repo.ListStaffSubstitutionCandidates(ctx,actor,school,entryID,excludeSubstitutionID,coverDate)
 }
 
 func(s *StaffSubstitutionService) Replace(ctx context.Context,actor,school,substitutionID,newSubstituteID int64,reason string)(*repository.StaffSubstitution,error) {
