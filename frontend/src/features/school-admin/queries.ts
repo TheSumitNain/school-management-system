@@ -6,7 +6,7 @@ import {
   resetSchoolStaffPassword, updateSchoolStaff,
   getStaffQualifications, createStaffQualification, updateStaffQualification, verifyStaffQualification, getStaffCertifications, createStaffCertification, updateStaffCertification, verifyStaffCertification, getStaffExperience, createStaffExperience, updateStaffExperience,
   getStaffLeaveTypes, saveStaffLeaveType, getStaffLeaveRequests, createStaffLeaveRequest, decideStaffLeaveRequest, cancelStaffLeaveRequest, getHolidayAcademicYears, getSchoolHolidays, saveSchoolHoliday,
-  getStaffSubstitutions, getStaffSubstitutionCandidates, createStaffSubstitution, cancelStaffSubstitution, getCurrentTimetableYear, getTimetableEntries,
+  getStaffSubstitutions, getStaffSubstitutionCandidates, createStaffSubstitution, cancelStaffSubstitution, replaceStaffSubstitution, getCurrentTimetableYear, getTimetableEntries,
   getTeacherWorkloadReport,
 } from "./api";
 
@@ -585,6 +585,10 @@ export function useCreateStaffSubstitutionMutation(){
 }
 export function useCancelStaffSubstitutionMutation(){
   return useStaffSubstitutionMutation(cancelStaffSubstitution);
+}
+export function useReplaceStaffSubstitutionMutation(){
+  return useStaffSubstitutionMutation((input:{substitutionID:number;substituteTeacherPrincipalID:number;reason:string})=>
+    replaceStaffSubstitution(input.substitutionID,{substitute_teacher_principal_id:input.substituteTeacherPrincipalID,reason:input.reason}));
 }
 
 export const teacherWorkloadReportQueryKeys = {
