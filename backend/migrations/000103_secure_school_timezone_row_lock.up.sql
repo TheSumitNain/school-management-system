@@ -17,7 +17,13 @@ END;
 $v103_lock_school_timezone$;
 
 REVOKE ALL ON FUNCTION public.lock_school_timezone_row(bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.lock_school_timezone_row(bigint) TO school_runtime;
+DO $v103_runtime_grant$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'school_runtime') THEN
+        EXECUTE 'GRANT EXECUTE ON FUNCTION public.lock_school_timezone_row(bigint) TO school_runtime';
+    END IF;
+END;
+$v103_runtime_grant$;
 
 CREATE OR REPLACE FUNCTION public.validate_staff_attendance_date()
 RETURNS TRIGGER
