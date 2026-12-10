@@ -5834,12 +5834,15 @@ test("staff substitution does not offer a partially cancelled leave request on a
     const url = new URL(route.request().url());
     const coverDate = url.searchParams.get("from_date") ?? "";
     const [year, month, day] = coverDate.split("-").map(Number);
+    const formatDate = (value: Date) => [value.getUTCFullYear(), String(value.getUTCMonth() + 1).padStart(2, "0"), String(value.getUTCDate()).padStart(2, "0")].join("-");
     const releasedDate = new Date(Date.UTC(year, month - 1, day - 1));
-    const effectiveEndDate = [releasedDate.getUTCFullYear(), String(releasedDate.getUTCMonth() + 1).padStart(2, "0"), String(releasedDate.getUTCDate()).padStart(2, "0")].join("-");
+    const requestStartDate = new Date(Date.UTC(year, month - 1, day - 14));
+    const requestEndDate = new Date(Date.UTC(year, month - 1, day + 14));
+    const effectiveEndDate = formatDate(releasedDate);
     await route.fulfill({ json: {
       data: [{
         id: 901, staff_principal_id: 501, leave_type_id: 1, leave_type_name: "Casual Leave",
-        start_date: "2026-12-01", end_date: "2026-12-31", effective_end_date: effectiveEndDate,
+        start_date: formatDate(requestStartDate), end_date: formatDate(requestEndDate), effective_end_date: effectiveEndDate,
         duration_type: "full_day", reason: "Partially cancelled leave", status: "approved",
         created_at: "2026-12-01T00:00:00Z",
       }],
