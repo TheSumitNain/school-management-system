@@ -498,6 +498,13 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 		RETURNING id`,schoolID,substituteID,leaveTypeID,nextCoverDateValue,actorPrincipalID).Scan(&approvedLeaveID);err!=nil{
 		t.Fatalf("create approved leave before substitute assignment: %v",err)
 	}
+	approvedLeaveCandidates,candidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,0,nextCoverDateValue)
+	if candidateErr!=nil{t.Fatalf("list candidates during approved substitute leave: %v",candidateErr)}
+	for _,candidate:=range approvedLeaveCandidates {
+		if candidate.PrincipalID==substituteID {
+			t.Fatalf("teacher with approved leave must not appear as an eligible substitute: %+v",candidate)
+		}
+	}
 	assignDuringLeave,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin assignment overlap savepoint: %v",err)}
 	_,assignmentOverlapErr:=assignDuringLeave.Exec(ctx,`INSERT INTO staff_substitutions
 		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
