@@ -873,8 +873,9 @@ export type StaffSubstitutionCandidate = {
   daily_cover_count: number;
   weekly_cover_count: number;
 };
-export function getStaffSubstitutionCandidates(timetableEntryID:number,coverDate:string,signal?:AbortSignal){
+export function getStaffSubstitutionCandidates(timetableEntryID:number,coverDate:string,signal?:AbortSignal,excludeSubstitutionID=0){
   const params=new URLSearchParams({timetable_entry_id:String(timetableEntryID),cover_date:coverDate});
+  if(excludeSubstitutionID>0)params.set("exclude_substitution_id",String(excludeSubstitutionID));
   return api<{candidates:StaffSubstitutionCandidate[]}>(`/school/staff-substitutions/eligible-candidates?${params.toString()}`,{signal});
 }
 
