@@ -25,7 +25,7 @@ type timetableMySubstitutionCoverRepository interface {
 
 type TimetableService struct { repository timetableRepository }
 
-func (s *TimetableService) SubstitutionLessonOptions(ctx context.Context, actorID, schoolID, yearID int64, search string, page, pageSize int) (repository.TimetableEntryOptionsPage, error) {
+func (s *TimetableService) SubstitutionLessonOptions(ctx context.Context, actorID, schoolID, yearID int64, search string, page, pageSize int, entryID int64) (repository.TimetableEntryOptionsPage, error) {
 	empty:=repository.TimetableEntryOptionsPage{Items:[]repository.TimetableEntry{}}
 	if s==nil||s.repository==nil{return empty,repository.ErrTimetableAccessDenied}
 	repo,ok:=s.repository.(timetableSubstitutionLessonOptionsRepository);if !ok{return empty,repository.ErrTimetableAccessDenied}

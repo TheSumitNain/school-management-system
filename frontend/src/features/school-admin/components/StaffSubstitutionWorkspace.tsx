@@ -92,7 +92,7 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
 
   const yearQuery=useStaffSubstitutionTimetableYearQuery(canManage&&canReadTimetable);
   const academicYearID=yearQuery.data?.academic_year?.id??0;
-  const timetableQuery=useStaffSubstitutionLessonOptionsQuery(academicYearID,debouncedLessonSearch,lessonPage,canManage&&canReadTimetable);
+  const timetableQuery=useStaffSubstitutionLessonOptionsQuery(academicYearID,debouncedLessonSearch,lessonPage,canManage&&canReadTimetable,replaceTarget?.timetable_entry_id??0);
   const entries=canManage&&canReadTimetable?(timetableQuery.data?.entries??[]):[];
   const selectedEntry=entries.find(item=>String(item.id)===entryID);
   const originalTeacherID=selectedEntry?.teacher_principal_id??0;
@@ -372,7 +372,7 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
             <p><UserRound size={13}/> {item.original_teacher_name} <span aria-hidden="true">→</span> <strong>{item.substitute_teacher_name}</strong></p>
             <small>{item.reason}{item.approved_leave_request_id?" · Leave request #"+item.approved_leave_request_id:""}</small>
           </div>
-          {canCancel&&<div className="staff-substitution-record-actions"><button type="button" className="staff-substitution-refresh" onClick={()=>{setReplaceTarget(item);setEntryID(String(item.timetable_entry_id));setCoverDate(item.cover_date);setSubstituteID("");setLeaveRequestID("");setReason("Replacement for existing cover");setFieldErrors({});setFormError("");}} disabled={isExporting||replace.isPending}>Replace cover</button><button type="button" className="staff-substitution-cancel" onClick={()=>setCancelTarget(item)} disabled={isExporting||cancel.isPending}><XCircle size={14}/> Cancel cover</button></div>}
+          {canCancel&&<div className="staff-substitution-record-actions"><button type="button" className="staff-substitution-refresh" onClick={()=>{setReplaceTarget(item);setLessonSearch("");setLessonPage(1);setEntryID(String(item.timetable_entry_id));setCoverDate(item.cover_date);setSubstituteID("");setLeaveRequestID("");setReason("Replacement for existing cover");setFieldErrors({});setFormError("");}} disabled={isExporting||replace.isPending}>Replace cover</button><button type="button" className="staff-substitution-cancel" onClick={()=>setCancelTarget(item)} disabled={isExporting||cancel.isPending}><XCircle size={14}/> Cancel cover</button></div>}
         </article>;
       })}
       {validRange&&substitutionsQuery.data?.pagination&&substitutionsQuery.data.pagination.total>0&&<div className="staff-substitution-filter-actions" aria-label="Substitution history pagination"><span>Showing {(substitutionPage-1)*substitutionPageSize+1}–{Math.min(substitutionPage*substitutionPageSize,substitutionsQuery.data.pagination.total)} of {substitutionsQuery.data.pagination.total}</span><button type="button" className="staff-substitution-refresh" onClick={()=>setSubstitutionPage(page=>Math.max(1,page-1))} disabled={substitutionPage===1||substitutionsQuery.isFetching||isExporting}>Previous</button><button type="button" className="staff-substitution-refresh" onClick={()=>setSubstitutionPage(page=>page+1)} disabled={substitutionPage*substitutionPageSize>=substitutionsQuery.data.pagination.total||substitutionsQuery.isFetching||isExporting}>Next</button></div>}

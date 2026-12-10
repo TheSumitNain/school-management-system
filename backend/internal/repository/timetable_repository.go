@@ -340,10 +340,10 @@ const timetableEntryColumns = `te.id,te.school_id,te.academic_year_id,te.section
 
 
 type TimetableEntryOptionsPage struct { Items []TimetableEntry; Total int }
-func (r *AcademicRepository) ListTimetableEntryOptions(ctx context.Context, actorID, schoolID, yearID int64, search string, page, pageSize int) (TimetableEntryOptionsPage, error) {
+func (r *AcademicRepository) ListTimetableEntryOptions(ctx context.Context, actorID, schoolID, yearID int64, search string, page, pageSize int, entryID int64) (TimetableEntryOptionsPage, error) {
 	empty := TimetableEntryOptionsPage{Items: []TimetableEntry{}}
 	search = strings.TrimSpace(search)
-	if r == nil || r.db == nil || yearID <= 0 || page < 1 || pageSize < 1 || pageSize > 100 || len(search) > 100 { return empty, ErrInvalidTimetableInput }
+	if r == nil || r.db == nil || yearID <= 0 || page < 1 || page > 1000000 || pageSize < 1 || pageSize > 100 || entryID < 0 || len(search) > 100 { return empty, ErrInvalidTimetableInput }
 	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.read"); err != nil { return empty, err }
 	teacherOnly, err := isTeacherWithoutSchoolAdmin(ctx, r.db, actorID, schoolID)
 	if err != nil { return empty, fmt.Errorf("check timetable teacher boundary: %w", err) }
@@ -357,11 +357,12 @@ func (r *AcademicRepository) ListTimetableEntryOptions(ctx context.Context, acto
 		JOIN timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
 		WHERE te.school_id=$1 AND te.academic_year_id=$2
 		  AND ($3='' OR concat_ws(' ',c.name,s.name,sub.name,u.username,p.name) ILIKE $4)
-		  AND (NOT $5 OR te.teacher_principal_id=$6)`
+		  AND (NOT $5 OR te.teacher_principal_id=$6)
+		  AND ($7=0 OR te.id=$7)`
 	var total int
-	if err := r.db.QueryRow(ctx, "SELECT COUNT(*)"+joins, schoolID, yearID, search, pattern, teacherOnly, actorID).Scan(&total); err != nil { return empty, fmt.Errorf("count timetable lesson options: %w", err) }
+	if err := r.db.QueryRow(ctx, "SELECT COUNT(*)"+joins, schoolID, yearID, search, pattern, teacherOnly, actorID, entryID).Scan(&total); err != nil { return empty, fmt.Errorf("count timetable lesson options: %w", err) }
 	offset := (page - 1) * pageSize
-	rows, err := r.db.Query(ctx, `SELECT `+timetableEntryColumns+joins+` ORDER BY te.day_of_week,p.period_number,s.display_order,s.name LIMIT $7 OFFSET $8`, schoolID, yearID, search, pattern, teacherOnly, actorID, pageSize, offset)
+	rows, err := r.db.Query(ctx, `SELECT `+timetableEntryColumns+joins+` ORDER BY te.day_of_week,p.period_number,s.display_order,s.name LIMIT $8 OFFSET $9`, schoolID, yearID, search, pattern, teacherOnly, actorID, entryID, pageSize, offset)
 	if err != nil { return empty, fmt.Errorf("list timetable lesson options: %w", err) }
 	defer rows.Close()
 	items := make([]TimetableEntry, 0, pageSize)

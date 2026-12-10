@@ -25,7 +25,7 @@ type TimetableManagementService interface {
 	DeleteEntry(context.Context,int64,int64,int64,int64)error
 }
 
-type timetableSubstitutionLessonOptionsService interface { SubstitutionLessonOptions(context.Context,int64,int64,int64,string,int,int)(repository.TimetableEntryOptionsPage,error) }
+type timetableSubstitutionLessonOptionsService interface { SubstitutionLessonOptions(context.Context,int64,int64,int64,string,int,int,int64)(repository.TimetableEntryOptionsPage,error) }
 
 type timetableMySubstitutionCoverService interface {
 	MySubstitutionCovers(context.Context, int64, int64, int64, int, int) (repository.StaffSubstitutionPage, error)
@@ -128,9 +128,9 @@ func (h *TimetableHandler) SubstitutionLessonOptions(c *gin.Context) {
 	year,valid:=timetableQueryID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"academic_year_id is required"});return}
 	page,err:=strconv.Atoi(strings.TrimSpace(c.DefaultQuery("page","1")));if err!=nil||page<1{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid page"});return}
 	size,err:=strconv.Atoi(strings.TrimSpace(c.DefaultQuery("page_size","50")));if err!=nil||size<1||size>100{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid page_size"});return}
-	search:=strings.TrimSpace(c.Query("search"));if len(search)>100{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Search must be 100 characters or fewer"});return}
+	search:=strings.TrimSpace(c.Query("search"));entryID:=int64(0);if raw:=strings.TrimSpace(c.Query("entry_id"));raw!=""{parsed,parseErr:=strconv.ParseInt(raw,10,64);if parseErr!=nil||parsed<=0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid entry_id"});return};entryID=parsed};if len(search)>100{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Search must be 100 characters or fewer"});return}
 	svc,supported:=h.service.(timetableSubstitutionLessonOptionsService);if !supported{c.JSON(http.StatusForbidden,gin.H{"status":"error","message":"Timetable lesson lookup is unavailable"});return}
-	result,err:=svc.SubstitutionLessonOptions(timetableOperationContext(c),a,s,year,search,page,size);if err!=nil{timetableError(c,err,"Timetable lesson");return}
+	result,err:=svc.SubstitutionLessonOptions(timetableOperationContext(c),a,s,year,search,page,size,entryID);if err!=nil{timetableError(c,err,"Timetable lesson");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","entries":result.Items,"pagination":gin.H{"page":page,"page_size":size,"total":result.Total}})
 }
 
