@@ -99,9 +99,32 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	candidates,candidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,0,coverDate)
 	if candidateErr!=nil{t.Fatalf("list eligible substitute candidates: %v",candidateErr)}
 	if len(candidates)!=1||candidates[0].PrincipalID!=substituteID||candidates[0].DailyCoverCount!=0||candidates[0].WeeklyCoverCount!=0{t.Fatalf("unexpected eligible substitute candidates before cover: %+v",candidates)}
+	uncoveredRepo:=NewAcademicRepository(tx)
+	uncoveredDecision,uncoveredErr:=uncoveredRepo.MarkStaffSubstitutionUncovered(ctx,actorPrincipalID,schoolID,timetableEntryID,coverDate,"No eligible substitute accepted the cover")
+	if uncoveredErr!=nil{t.Fatalf("record explicit uncovered decision: %v",uncoveredErr)}
+	if uncoveredDecision.Status!="open"||uncoveredDecision.OriginalTeacherName==""||uncoveredDecision.PeriodNumber!=1{
+		t.Fatalf("unexpected open uncovered decision snapshot: %+v",uncoveredDecision)
+	}
+	_,duplicateUncoveredErr:=uncoveredRepo.MarkStaffSubstitutionUncovered(ctx,actorPrincipalID,schoolID,timetableEntryID,coverDate,"Duplicate uncovered declaration")
+	if !errors.Is(duplicateUncoveredErr,ErrStaffSubstitutionUncoveredConflict){
+		t.Fatalf("expected one open uncovered decision per lesson/date, got %v",duplicateUncoveredErr)
+	}
 	var substitutionID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
 		VALUES($1,$2,$3,$4::date,$5,$6,'Cover for approved absence',$5) RETURNING id`,schoolID,timetableEntryID,periodID,coverDate,originalID,substituteID).Scan(&substitutionID);err!=nil{t.Fatalf("create valid dated substitution: %v",err)}
+	var uncoveredStatus string
+	var uncoveredResolvedSubstitutionID int64
+	if err=tx.QueryRow(ctx,`SELECT status,resolved_substitution_id FROM staff_substitution_uncovered_periods WHERE id=$1`,uncoveredDecision.ID).Scan(&uncoveredStatus,&uncoveredResolvedSubstitutionID);err!=nil{
+		t.Fatalf("read uncovered decision after assignment: %v",err)
+	}
+	if uncoveredStatus!="resolved"||uncoveredResolvedSubstitutionID!=substitutionID{
+		t.Fatalf("assignment must atomically resolve uncovered decision: status=%s substitution=%d want=%d",uncoveredStatus,uncoveredResolvedSubstitutionID,substitutionID)
+	}
+	var uncoveredAuditCount int
+	if err=tx.QueryRow(ctx,`SELECT COUNT(*) FROM audit_events WHERE school_id=$1 AND resource_type='staff_substitution_uncovered_period' AND resource_id=$2`,schoolID,fmt.Sprint(uncoveredDecision.ID)).Scan(&uncoveredAuditCount);err!=nil{
+		t.Fatalf("count uncovered decision audit events: %v",err)
+	}
+	if uncoveredAuditCount!=2{t.Fatalf("expected marked and resolved audit events, got %d",uncoveredAuditCount)}
 	candidates,candidateErr=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,0,coverDate)
 	if candidateErr!=nil{t.Fatalf("refresh eligible candidates after cover assignment: %v",candidateErr)}
 	if len(candidates)!=0{t.Fatalf("active cover conflict must remove substitute from candidate list: %+v",candidates)}
