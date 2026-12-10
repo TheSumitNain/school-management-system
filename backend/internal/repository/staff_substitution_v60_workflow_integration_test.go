@@ -105,6 +105,10 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	candidates,candidateErr=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,coverDate)
 	if candidateErr!=nil{t.Fatalf("refresh eligible candidates after cover assignment: %v",candidateErr)}
 	if len(candidates)!=0{t.Fatalf("active cover conflict must remove substitute from candidate list: %+v",candidates)}
+	var replacementAssignmentID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
+		VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01') RETURNING id`,schoolID,yearID,sectionID,subjectID,secondOriginalID,actorPrincipalID).Scan(&replacementAssignmentID);err!=nil{t.Fatalf("assign replacement teacher: %v",err)}
+
 
 	// List reads expose only a boolean history signal; they do not load or
 	// serialize the substitution records themselves.
@@ -352,6 +356,23 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	// Cancellation audit rows intentionally omit teacher IDs from metadata.
 	if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID,schoolID,substitutionID);err!=nil{t.Fatalf("cancel dated substitution through repository workflow: %v",err)}
 	if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID,schoolID,secondSubstitutionID);err!=nil{t.Fatalf("cancel second-period pagination fixture substitution: %v",err)}
+
+	// Replacement candidate lookup excludes only the active cover being replaced.
+	replacementDate:=nowIST.AddDate(0,0,daysUntilMonday+7).Format("2006-01-02")
+	var replacementOldID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
+		VALUES($1,$2,$3,$4::date,$5,$6,'Initial replacement fixture',$5) RETURNING id`,schoolID,timetableEntryID,periodID,replacementDate,originalID,substituteID).Scan(&replacementOldID);err!=nil{t.Fatalf("create replacement source cover: %v",err)}
+	replacementCandidates,candidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,replacementOldID,replacementDate)
+	if candidateErr!=nil{t.Fatalf("list candidates excluding replacement source: %v",candidateErr)}
+	if len(replacementCandidates)!=1||replacementCandidates[0].PrincipalID!=secondOriginalID{t.Fatalf("replacement lookup should expose the other eligible teacher only: %+v",replacementCandidates)}
+	replacementItem,replaceErr:=(&AcademicRepository{db:tx}).ReplaceStaffSubstitution(ctx,actorPrincipalID,schoolID,replacementOldID,secondOriginalID,"Teacher workload reassignment")
+	if replaceErr!=nil{t.Fatalf("replace staff substitution atomically: %v",replaceErr)}
+	if replacementItem==nil||replacementItem.Status!="active"||replacementItem.SubstituteTeacherPrincipalID!=secondOriginalID||replacementItem.CoverDate!=replacementDate{t.Fatalf("unexpected replacement result: %+v",replacementItem)}
+	var oldStatus string
+	if err=tx.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1`,replacementOldID).Scan(&oldStatus);err!=nil{t.Fatalf("read replaced source status: %v",err)}
+	if oldStatus!="cancelled"{t.Fatalf("replacement source status=%q; want cancelled",oldStatus)}
+	if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID,schoolID,replacementItem.ID);err!=nil{t.Fatalf("cancel replacement fixture after assertions: %v",err)}
+
 	historyRepo:=NewUserRepository(tx)
 	for _,teacherID:=range []int64{originalID,substituteID}{
 		history,historyErr:=historyRepo.ListStaffAuditEvents(ctx,actorPrincipalID,schoolID,teacherID,StaffAuditEventFilter{Limit:100,Offset:0})
