@@ -6,7 +6,7 @@ import {
   resetSchoolStaffPassword, updateSchoolStaff,
   getStaffQualifications, createStaffQualification, updateStaffQualification, verifyStaffQualification, getStaffCertifications, createStaffCertification, updateStaffCertification, verifyStaffCertification, getStaffExperience, createStaffExperience, updateStaffExperience,
   getStaffLeaveTypes, saveStaffLeaveType, getStaffLeaveRequests, createStaffLeaveRequest, decideStaffLeaveRequest, cancelStaffLeaveRequest, getHolidayAcademicYears, getSchoolHolidays, saveSchoolHoliday,
-  getStaffSubstitutions, createStaffSubstitution, cancelStaffSubstitution, getCurrentTimetableYear, getTimetableEntries,
+  getStaffSubstitutions, getStaffSubstitutionCandidates, createStaffSubstitution, cancelStaffSubstitution, getCurrentTimetableYear, getTimetableEntries,
   getTeacherWorkloadReport,
 } from "./api";
 
@@ -557,6 +557,15 @@ export const staffSubstitutionQueryKeys = {
 };
 export function useStaffSubstitutionsQuery(filters:{fromDate:string;toDate:string;staffPrincipalID?:number;page?:number;pageSize?:number},enabled=true){
   return useQuery({queryKey:staffSubstitutionQueryKeys.list(filters),queryFn:({signal})=>getStaffSubstitutions(filters,signal),enabled:enabled&&Boolean(filters.fromDate)&&Boolean(filters.toDate),staleTime:10000});
+}
+export function useStaffSubstitutionCandidatesQuery(timetableEntryID:number,coverDate:string,enabled=true){
+  return useQuery({
+    queryKey:[...staffSubstitutionQueryKeys.root(),"eligible-candidates",timetableEntryID,coverDate] as const,
+    queryFn:({signal})=>getStaffSubstitutionCandidates(timetableEntryID,coverDate,signal),
+    enabled:enabled&&timetableEntryID>0&&Boolean(coverDate),
+    staleTime:0,
+    retry:false,
+  });
 }
 export function useStaffSubstitutionTimetableYearQuery(enabled=true){
   return useQuery({queryKey:staffSubstitutionQueryKeys.timetableYear(),queryFn:({signal})=>getCurrentTimetableYear(signal),enabled,staleTime:60000});
