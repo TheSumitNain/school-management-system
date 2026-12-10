@@ -34,18 +34,23 @@ These are product expectations, not permission to copy another product's workflo
 - Recurring slot and active-cover conflict protections, including database uniqueness and concurrency locks.
 - Optional link to an approved full-day leave request for the original teacher.
 - Approved leave conflict protection for the substitute.
+- Dedicated server-side eligible-candidate lookup scoped to the selected lesson and cover date. It checks active Teaching employment/login, effective class/subject assignment, recurring period conflict, approved leave and existing active cover in one bounded query.
+- Candidate workload context (daily and Monday–Sunday weekly active cover counts), used only for advisory deterministic ordering.
+- Candidate picker loading, retry/error and no-eligible-candidate states; changing lesson/date clears the previous selection.
+- Transactional create guards remain authoritative if availability changes after the candidate read.
 - Cancellation of today/future coverage; completed cover cannot be cancelled.
 - Immutable snapshots and append-only audit events; cancelled history is retained.
 - Paginated history, staff/date filters and full CSV export.
 - Timezone-aware school date handling and school-timezone mutation guards.
+- Shared Staff Management Playwright coverage for assignment/no-candidate behavior, plus responsive acceptance coverage that now includes the Substitutions tab.
 
 ### Gaps to close
-1. The UI substitute picker currently lists all active staff except the original teacher. It does not explain or pre-filter assignment, period, leave or active-cover eligibility.
-2. The user discovers several eligibility failures only after submit. The page needs an authoritative candidate availability read before assignment.
-3. No dedicated Staff Substitution Playwright spec exists. Existing Staff responsive coverage exercises other staff tabs, not this page.
-4. The visible flow does not yet provide a first-class replacement/reassign interaction or a clear uncovered-period outcome.
-5. Workload fairness is not surfaced in the current candidate picker.
-6. The current page reads the full timetable-entry list for the academic year; review whether a focused absence/lesson query can reduce payload without introducing per-row API calls.
+1. No first-class atomic replacement/reassignment action exists yet. Do not emulate it with two independent browser mutations; add one repository/service transaction and audit contract.
+2. The page reports no eligible substitute, but there is no persisted uncovered-period decision/history. This needs a product/data-model decision before implementation; do not create a fake substitute record.
+3. Dedicated standalone Staff Substitution Playwright spec is still absent. Shared Staff Management and responsive suites cover core assignment/no-candidate and viewport behavior, but acceptance should be expanded for replacement, stale-candidate conflicts, history filters/pagination/export and permission denial.
+4. Confirm stale candidate behavior on create conflict: the UI must refresh availability and clear an option that is no longer eligible, while preserving a clear conflict message.
+5. The current page reads the academic-year timetable-entry list for lesson selection. Review whether a focused absence/lesson query can reduce payload without introducing per-row API calls.
+6. Notifications and substitute-facing dated timetable visibility are not established by the current page contract; do not claim delivery or expose a cover view until the relevant in-app workflow is integrated and tested.
 
 ## Functional requirements
 
