@@ -147,11 +147,11 @@ type staffSubstitutionCandidateTestService struct {
 	StaffSubstitutionManagementService
 	candidates []repository.StaffSubstitutionCandidate
 	err error
-	actorID, schoolID, entryID int64
+	actorID, schoolID, entryID, excludeSubstitutionID int64
 	coverDate string
 }
-func(s *staffSubstitutionCandidateTestService) EligibleCandidates(_ context.Context,actor,school,entryID int64,coverDate string)([]repository.StaffSubstitutionCandidate,error){
-	s.actorID,s.schoolID,s.entryID,s.coverDate=actor,school,entryID,coverDate
+func(s *staffSubstitutionCandidateTestService) EligibleCandidates(_ context.Context,actor,school,entryID,excludeSubstitutionID int64,coverDate string)([]repository.StaffSubstitutionCandidate,error){
+	s.actorID,s.schoolID,s.entryID,s.excludeSubstitutionID,s.coverDate=actor,school,entryID,excludeSubstitutionID,coverDate
 	return s.candidates,s.err
 }
 func TestStaffSubstitutionEligibleCandidatesHandler(t *testing.T){
@@ -168,6 +168,6 @@ func TestStaffSubstitutionEligibleCandidatesHandler(t *testing.T){
 		r.GET("/candidates",func(c *gin.Context){c.Set(middleware.ContextPrincipalIDKey,int64(100));c.Set(middleware.ContextSchoolIDKey,int64(10));c.Next()},NewStaffSubstitutionHandler(svc).EligibleCandidates)
 		rec:=httptest.NewRecorder();r.ServeHTTP(rec,httptest.NewRequest(http.MethodGet,tt.path,nil))
 		if rec.Code!=tt.wantStatus||!strings.Contains(rec.Body.String(),tt.want){t.Fatalf("status=%d want=%d body=%s",rec.Code,tt.wantStatus,rec.Body.String())}
-		if tt.wantStatus==http.StatusOK&&(svc.actorID!=100||svc.schoolID!=10||svc.entryID!=42||svc.coverDate!="2026-12-10"){t.Fatalf("wrong service scope/filters: %+v",svc)}
+		if tt.wantStatus==http.StatusOK&&(svc.actorID!=100||svc.schoolID!=10||svc.entryID!=42||svc.excludeSubstitutionID!=0||svc.coverDate!="2026-12-10"){t.Fatalf("wrong service scope/filters: %+v",svc)}
 	})}
 }
