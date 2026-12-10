@@ -53,6 +53,11 @@ The uncovered workflow is implemented as `staff_substitution_uncovered_periods`,
 - Uncovered decisions do not mark staff attendance, student attendance or payroll.
 - `GET /school/staff-substitutions/uncovered` uses `staff.substitutions.read`; `POST /school/staff-substitutions/uncovered` uses `staff.substitutions.manage`. Every query and mutation is school-scoped.
 
-## Notifications and substitute timetable visibility
+## Substitute-facing timetable visibility and notifications
 
-The inspected code currently provides transient browser toast notifications only; it does not provide a persisted in-app notification inbox/delivery workflow for substitute assignments. Do not treat a toast as a notification to the substitute or claim delivery. Notification delivery remains deferred until a reusable, permission-safe in-app notification system is defined. The recurring timetable remains unchanged; a substitute-facing dated cover view also remains a separate integration requirement and must not be implied by the admin assignment page.
+- `GET /school/timetable/my-substitution-covers?academic_year_id={id}&page=1&page_size=50` requires `timetable.read`.
+- The endpoint derives the teacher from the authenticated principal; it accepts no teacher ID from the client. It returns only that principal's active, upcoming dated covers for the requested school-scoped academic year, using the configured school calendar date.
+- The read is bounded and paginated (maximum 100 rows), verifies the caller has an active Teaching profile, and returns an empty list for non-teaching timetable readers. It never exposes another teacher's cover records.
+- The read-only Timetable page renders these date-specific covers separately from the recurring weekly grid. The original weekly timetable is never rewritten.
+- Repository integration coverage verifies the assigned substitute can read their own cover while the original teacher cannot see it in the substitute-cover list. Frontend E2E verifies the teacher-facing view and mobile/tablet/desktop layout.
+- Notification delivery remains deferred: the application currently provides transient browser toasts, not a persisted in-app notification inbox/delivery workflow. Do not treat a toast as a notification to the substitute or claim delivery.
