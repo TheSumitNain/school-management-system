@@ -34,6 +34,7 @@ These are product expectations, not permission to copy another product's workflo
 - Recurring slot and active-cover conflict protections, including database uniqueness and concurrency locks.
 - Optional link to an approved full-day leave request for the original teacher.
 - Approved leave conflict protection for the substitute.
+- Half-day leave availability is conservatively date-wide today: any approved leave (full-day or half-day, either session) excludes the teacher from substitute candidates, and approving leave for a teacher with active cover on that date is blocked. Period-level half-day compatibility is deferred until school session-to-period mapping exists; do not infer first/second-half from period number.
 - Dedicated server-side eligible-candidate lookup scoped to the selected lesson and cover date. It checks active Teaching employment/login, effective class/subject assignment, recurring period conflict, approved leave and existing active cover in one bounded query.
 - Lesson selection uses `GET /school/timetable/substitution-lesson-options` with 300 ms debounced server-side search and 50-row pagination; replacement mode resolves the original lesson by exact entry ID. Verify no full-year timetable list is fetched by the substitution workspace.
 - Candidate workload context (daily and Monday–Sunday weekly active cover counts), used only for advisory deterministic ordering.
