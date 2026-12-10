@@ -505,6 +505,44 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 			t.Fatalf("teacher with approved leave must not appear as an eligible substitute: %+v",candidate)
 		}
 	}
+
+	// Partial cancellation releases only the cancelled suffix. Candidate
+	// lookup must use effective_end_date, matching the database guard.
+	partialLeaveStart := nextCoverDate.AddDate(0, 0, 28).Format("2006-01-02")
+	partialLeaveEnd := nextCoverDate.AddDate(0, 0, 42).Format("2006-01-02")
+	partialLeaveReleaseDate := partialLeaveEnd
+	var partialLeaveID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO staff_leave_requests
+		(school_id,staff_principal_id,leave_type_id,start_date,end_date,duration_type,reason,status,decided_by_principal_id,decided_at,created_by_principal_id)
+		VALUES($1,$2,$3,$4::date,$5::date,'full_day','Partially cancelled approved leave','approved',$6,NOW(),$6)
+		RETURNING id`,schoolID,substituteID,leaveTypeID,partialLeaveStart,partialLeaveEnd,actorPrincipalID).Scan(&partialLeaveID);err!=nil{
+		t.Fatalf("create approved leave for partial-cancellation candidate test: %v",err)
+	}
+	partialLeaveCancelledStart := nextCoverDate.AddDate(0, 0, 35).Format("2006-01-02")
+	if _,err=tx.Exec(ctx,`UPDATE staff_leave_requests
+		SET cancelled_start_date=$2::date,cancelled_end_date=end_date,
+		    cancellation_reason='Release the remaining approved leave dates',
+		    cancelled_by_principal_id=$3,cancelled_at=NOW()
+		WHERE id=$1 AND school_id=$4`,partialLeaveID,partialLeaveCancelledStart,actorPrincipalID,schoolID);err!=nil{
+		t.Fatalf("partially cancel approved leave suffix: %v",err)
+	}
+	var effectiveLeaveEnd string
+	if err=tx.QueryRow(ctx,`SELECT effective_end_date::text FROM staff_leave_requests WHERE id=$1`,partialLeaveID).Scan(&effectiveLeaveEnd);err!=nil{
+		t.Fatalf("read effective end date after partial cancellation: %v",err)
+	}
+	if effectiveLeaveEnd>=partialLeaveReleaseDate{t.Fatalf("partial cancellation did not release suffix: effective_end_date=%s released_date=%s",effectiveLeaveEnd,partialLeaveReleaseDate)}
+	partialLeaveCandidates,candidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,0,partialLeaveReleaseDate)
+	if candidateErr!=nil{t.Fatalf("list candidates on partially cancelled leave suffix: %v",candidateErr)}
+	foundReleasedTeacher:=false
+	for _,candidate:=range partialLeaveCandidates{if candidate.PrincipalID==substituteID{foundReleasedTeacher=true}}
+	if !foundReleasedTeacher{t.Fatalf("teacher should be eligible on released partial-cancellation suffix date: %+v",partialLeaveCandidates)}
+	if _,err=tx.Exec(ctx,`INSERT INTO staff_substitutions
+		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
+		VALUES($1,$2,$3,$4::date,$5,$6,'Cover on released partial-leave date',$5)`,
+		schoolID,timetableEntryID,periodID,partialLeaveReleaseDate,originalID,substituteID);err!=nil{
+		t.Fatalf("database guard should allow substitution on released partial-leave date: %v",err)
+	}
+
 	assignDuringLeave,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin assignment overlap savepoint: %v",err)}
 	_,assignmentOverlapErr:=assignDuringLeave.Exec(ctx,`INSERT INTO staff_substitutions
 		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
