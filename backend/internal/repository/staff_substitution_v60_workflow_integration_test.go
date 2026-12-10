@@ -567,7 +567,7 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if _,err=tx.Exec(ctx,`INSERT INTO staff_substitutions
 		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
 		VALUES($1,$2,$3,$4::date,$5,$6,'Cover on released partial-leave date',$5)`,
-		schoolID,timetableEntryID,periodID,partialLeaveReleaseDate,originalID,substituteID);err!=nil{
+		schoolID,timetableEntryID,thirdPeriodID,partialLeaveReleaseDate,originalID,substituteID);err!=nil{
 		t.Fatalf("database guard should allow substitution on released partial-leave date: %v",err)
 	}
 
@@ -575,7 +575,7 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	_,assignmentOverlapErr:=assignDuringLeave.Exec(ctx,`INSERT INTO staff_substitutions
 		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
 		VALUES($1,$2,$3,$4::date,$5,$6,'Must reject approved substitute leave',$5)`,
-		schoolID,timetableEntryID,periodID,nextCoverDateValue,originalID,substituteID)
+		schoolID,timetableEntryID,thirdPeriodID,nextCoverDateValue,originalID,substituteID)
 	if rollbackErr:=assignDuringLeave.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback substitution during approved leave savepoint: %v",rollbackErr)}
 	if assignmentOverlapErr==nil{t.Fatal("substitute assignment was created during approved leave")}
 if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID,schoolID,activeOverlapSubstitutionID);err!=nil{t.Fatalf("cancel active leave-overlap fixture substitution: %v",err)}
