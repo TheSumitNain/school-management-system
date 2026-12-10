@@ -600,6 +600,44 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 		t.Fatalf("cancel partial-leave released-date substitution fixture: %v",err)
 	}
 
+	// The optional original-teacher leave reference must also respect the
+	// effective end date after partial cancellation, not immutable end_date.
+	originalLeaveStart:=coverDateValue.AddDate(0,0,-7).Format("2006-01-02")
+	originalLeaveEnd:=coverDateValue.AddDate(0,0,7).Format("2006-01-02")
+	var originalPartialLeaveID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO staff_leave_requests
+		(school_id,staff_principal_id,leave_type_id,start_date,end_date,duration_type,reason,status,decided_by_principal_id,decided_at,created_by_principal_id)
+		VALUES($1,$2,$3,$4::date,$5::date,'full_day','Original teacher leave partially cancelled','approved',$6,NOW(),$6)
+		RETURNING id`,schoolID,originalID,leaveTypeID,originalLeaveStart,originalLeaveEnd,actorPrincipalID).Scan(&originalPartialLeaveID);err!=nil{
+		t.Fatalf("create original-teacher approved leave for substitution reference test: %v",err)
+	}
+	if _,err=tx.Exec(ctx,`UPDATE staff_leave_requests
+		SET cancelled_start_date=$2::date,cancelled_end_date=end_date,
+		    cancellation_reason='Release substitution cover date',cancelled_by_principal_id=$3,cancelled_at=NOW()
+		WHERE id=$1 AND school_id=$4`,originalPartialLeaveID,coverDate,actorPrincipalID,schoolID);err!=nil{
+		t.Fatalf("partially cancel original-teacher leave from cover date: %v",err)
+	}
+	var originalEffectiveLeaveEnd string
+	if err=tx.QueryRow(ctx,"SELECT effective_end_date::text FROM staff_leave_requests WHERE id=$1",originalPartialLeaveID).Scan(&originalEffectiveLeaveEnd);err!=nil{t.Fatalf("read original-teacher effective leave end: %v",err)}
+	if originalEffectiveLeaveEnd>=coverDate{t.Fatalf("original-teacher leave cancellation did not release cover date: effective_end_date=%s cover_date=%s",originalEffectiveLeaveEnd,coverDate)}
+	invalidOriginalLeaveLink,linkSavepointErr:=tx.Begin(ctx)
+	if linkSavepointErr!=nil{t.Fatalf("begin released-date leave-link savepoint: %v",linkSavepointErr)}
+	_,invalidOriginalLeaveLinkErr:=invalidOriginalLeaveLink.Exec(ctx,`INSERT INTO staff_substitutions
+		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,approved_leave_request_id,reason,created_by_principal_id)
+		VALUES($1,$2,$3,$4::date,$5,$6,$7,'Must reject partially cancelled original leave link',$5)`,schoolID,timetableEntryID,periodID,coverDate,originalID,substituteID,originalPartialLeaveID)
+	if rollbackErr:=invalidOriginalLeaveLink.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback released-date leave-link savepoint: %v",rollbackErr)}
+	if invalidOriginalLeaveLinkErr==nil{t.Fatal("database accepted an original-teacher leave reference on a date released by partial cancellation")}
+	retainedOriginalLeaveDate:=coverDateValue.AddDate(0,0,-7).Format("2006-01-02")
+	validOriginalLeaveLink,validLinkSavepointErr:=tx.Begin(ctx)
+	if validLinkSavepointErr!=nil{t.Fatalf("begin retained-date leave-link savepoint: %v",validLinkSavepointErr)}
+	if _,err=validOriginalLeaveLink.Exec(ctx,`INSERT INTO staff_substitutions
+		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,approved_leave_request_id,reason,created_by_principal_id)
+		VALUES($1,$2,$3,$4::date,$5,$6,$7,'Retained original leave date remains linkable',$5)`,schoolID,timetableEntryID,periodID,retainedOriginalLeaveDate,originalID,substituteID,originalPartialLeaveID);err!=nil{
+		_ = validOriginalLeaveLink.Rollback(ctx)
+		t.Fatalf("database should allow original-teacher leave reference on retained approved date: %v",err)
+	}
+	if err=validOriginalLeaveLink.Rollback(ctx);err!=nil{t.Fatalf("rollback retained-date leave-link savepoint: %v",err)}
+
 	assignDuringLeave,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin assignment overlap savepoint: %v",err)}
 	_,assignmentOverlapErr:=assignDuringLeave.Exec(ctx,`INSERT INTO staff_substitutions
 		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
