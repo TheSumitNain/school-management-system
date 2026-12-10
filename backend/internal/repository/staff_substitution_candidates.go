@@ -28,7 +28,7 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 	}
 
 	// A single scoped query returns only candidates that satisfy the same
-	// date-specific rules enforced again by the V60/V88 database triggers.
+	// date-specific rules enforced again by the V60/V88/V106 database triggers.
 	rows, err := r.db.Query(ctx, `
 		WITH selected AS (
 			SELECT te.id, te.school_id, te.academic_year_id, te.section_id,
@@ -64,7 +64,7 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		    ON sp.school_id=sel.school_id
 		   AND sp.staff_type='teaching'
 		   AND sp.employment_status='active'
-			   AND (sp.employment_end_date IS NULL OR sp.employment_end_date >= $3::date)
+		   AND (sp.employment_end_date IS NULL OR sp.employment_end_date >= $3::date)
 		  JOIN users u
 		    ON u.school_id=sp.school_id AND u.principal_id=sp.principal_id AND u.status='active'
 		  JOIN teacher_subject_assignments tsa
