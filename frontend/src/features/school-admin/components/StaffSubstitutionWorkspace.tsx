@@ -88,7 +88,8 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   const entries=canManage&&canReadTimetable?(timetableQuery.data?.entries??[]):[];
   const selectedEntry=entries.find(item=>String(item.id)===entryID);
   const originalTeacherID=selectedEntry?.teacher_principal_id??0;
-  const candidateQuery=useStaffSubstitutionCandidatesQuery(selectedEntry?.id??0,coverDate,canManage&&canReadTimetable&&Boolean(selectedEntry)&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week);\n  const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:100},canManage&&canReadLeave&&originalTeacherID>0&&Boolean(coverDate));
+  const candidateQuery=useStaffSubstitutionCandidatesQuery(selectedEntry?.id??0,coverDate,canManage&&canReadTimetable&&Boolean(selectedEntry)&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week);
+  const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:100},canManage&&canReadLeave&&originalTeacherID>0&&Boolean(coverDate));
   const eligibleLeaveRequests=canManage&&canReadLeave?(leaveQuery.data?.data??[]).filter(item=>item.duration_type==="full_day"&&item.start_date<=coverDate&&item.end_date>=coverDate):[];
   const validRange=Boolean(fromDate&&toDate&&fromDate<=toDate);
   const filtersChanged=fromDate!==range.from||toDate!==range.to||filterStaffID!=="0";
@@ -108,7 +109,6 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   },[substitutionsQuery.data?.pagination?.total,substitutionPage,substitutionPageSize,queryClient]);
 
 
-  const activeStaff=useMemo(()=>staff.filter(item=>item.employment_status==="active"&&item.status==="active"),[staff]);
   const staffOptions=[{value:"0",label:"All staff"},...staff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No employee code")}))];
   const entryOptions=useMemo(()=>entries.slice().sort((a,b)=>a.day_of_week-b.day_of_week||a.period_number-b.period_number||a.class_name.localeCompare(b.class_name)).map(item=>({
     value:String(item.id),label:weekdays[item.day_of_week-1]+" · "+item.class_name+" "+item.section_name+" · "+item.subject_name+" · P"+item.period_number+" ("+item.starts_at+"–"+item.ends_at+")"
