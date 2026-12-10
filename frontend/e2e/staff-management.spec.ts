@@ -8142,3 +8142,52 @@ test("uncovered history resets to the first page when its date filter changes", 
   await expect(uncoveredPagination.getByRole("button", { name: "Previous" })).toBeDisabled();
   await expect(uncoveredPagination.getByRole("button", { name: "Next" })).toBeDisabled();
 });
+
+test("substitution staff lookup uses debounced 50-row directory search", async ({ page }) => {
+  const staffRows = Array.from({ length: 60 }, (_, index) => ({
+    id: index + 1,
+    principal_id: 700 + index,
+    school_id: 10,
+    username: "teacher." + (index + 1),
+    employee_code: "EMP-" + String(index + 1).padStart(3, "0"),
+    full_name: "Teacher " + (index + 1),
+    designation: "Mathematics Teacher",
+    employment_status: "active",
+    profile_complete: true,
+    status: "active",
+    must_change_password: false,
+  }));
+  const searches: string[] = [];
+  const unboundedRequests: string[] = [];
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/school/staff" && !url.searchParams.has("limit")) {
+      unboundedRequests.push(request.url());
+    }
+  });
+  await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.substitutions.read"]);
+  await page.route("**/api/school/staff?*", async route => {
+    const url = new URL(route.request().url());
+    const search = url.searchParams.get("search") ?? "";
+    const limit = Number(url.searchParams.get("limit") ?? 0);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    searches.push(search);
+    const matching = staffRows.filter(item => !search || item.full_name.toLowerCase().includes(search.toLowerCase()) || item.employee_code.toLowerCase().includes(search.toLowerCase()));
+    await route.fulfill({ json: { staff: matching.slice(offset, offset + limit), total: matching.length, limit, offset } });
+  });
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await expect.poll(() => searches.length).toBeGreaterThan(0);
+  expect(unboundedRequests).toEqual([]);
+  expect(searches[0]).toBe("");
+  await expect.poll(async () => {
+    const url = new URL(page.url());
+    return searches.length > 0;
+  }).toBe(true);
+
+  const searchInput = page.getByRole("searchbox", { name: "Search staff for substitution filter" });
+  await searchInput.pressSequentially("Teacher 57", { delay: 25 });
+  await expect.poll(() => searches.includes("Teacher 57")).toBe(true);
+  expect(searches.filter(value => value !== "")).toEqual(["Teacher 57"]);
+  await page.getByRole("button", { name: "Filter substitutions by staff" }).click();
+  await expect(page.getByRole("option", { name: /Teacher 57/ })).toBeVisible();
+});
