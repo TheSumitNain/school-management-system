@@ -27,6 +27,21 @@ func TestStaffSubstitutionCreateAuthorizesBeforeValidatingInputPostgresIntegrati
 	}
 }
 
+func TestStaffSubstitutionReplaceAuthorizesBeforeValidatingSourcePostgresIntegration(t *testing.T) {
+	_, pool, actorUserID := newPostgresIntegrationRepository(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	var actorPrincipalID, schoolID int64
+	if err := pool.QueryRow(ctx, `SELECT principal_id, school_id FROM users WHERE id=$1`, actorUserID).Scan(&actorPrincipalID, &schoolID); err != nil {
+		t.Fatalf("load ordinary staff actor: %v", err)
+	}
+	_, err := NewAcademicRepository(pool).ReplaceStaffSubstitution(ctx, actorPrincipalID, schoolID, 1, 2, "unauthorized replacement")
+	if !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("unauthorized replacement should be denied before source lookup; got %v", err)
+	}
+}
+
 func TestStaffSubstitutionCancelAndListAuthorizeBeforeValidatingIDsPostgresIntegration(t *testing.T) {
 	_, pool, actorUserID := newPostgresIntegrationRepository(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
