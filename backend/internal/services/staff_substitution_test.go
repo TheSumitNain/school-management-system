@@ -2,16 +2,18 @@ package services
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"school-management-system/internal/repository"
 )
 
-type fakeStaffSubstitutionRepository struct { listCalls,createCalls,cancelCalls,listPageCalls int; pageFrom,pageTo string; pageStaffID int64; pageNumber,pageSize int }
+type fakeStaffSubstitutionRepository struct { listCalls,createCalls,cancelCalls,listPageCalls,replaceCalls int; pageFrom,pageTo string; pageStaffID int64; pageNumber,pageSize int; replaceActor,replaceSchool,replaceID,replaceSubstitute int64; replaceReason string }
 func(f *fakeStaffSubstitutionRepository) ListStaffSubstitutions(context.Context,int64,int64,string,string,int64)([]repository.StaffSubstitution,error){f.listCalls++;return []repository.StaffSubstitution{},nil}
 func(f *fakeStaffSubstitutionRepository) ListStaffSubstitutionsPage(_ context.Context,_,_ int64,from,to string,staffID int64,page,size int)(repository.StaffSubstitutionPage,error){f.listPageCalls++;f.pageFrom,f.pageTo,f.pageStaffID,f.pageNumber,f.pageSize=from,to,staffID,page,size;return repository.StaffSubstitutionPage{Items:[]repository.StaffSubstitution{}},nil}
 func(f *fakeStaffSubstitutionRepository) CreateStaffSubstitution(context.Context,int64,int64,int64,int64,int64,string,*int64,string)(*repository.StaffSubstitution,error){f.createCalls++;return &repository.StaffSubstitution{ID:1},nil}
 func(f *fakeStaffSubstitutionRepository) CancelStaffSubstitution(context.Context,int64,int64,int64)error{f.cancelCalls++;return nil}
+func(f *fakeStaffSubstitutionRepository) ReplaceStaffSubstitution(_ context.Context,actor,school,id,substitute int64,reason string)(*repository.StaffSubstitution,error){f.replaceCalls++;f.replaceActor,f.replaceSchool,f.replaceID,f.replaceSubstitute,f.replaceReason=actor,school,id,substitute,reason;return &repository.StaffSubstitution{ID:2,SubstituteTeacherPrincipalID:substitute},nil}
 
 func TestStaffSubstitutionServiceRejectsInvalidDatesAndScopeBeforeRepository(t *testing.T) {
 	repo:=&fakeStaffSubstitutionRepository{}
@@ -81,4 +83,22 @@ func TestStaffSubstitutionPaginationValidatesDateRangeAndForwardsPage(t *testing
 			}
 		})
 	}
+}
+
+
+func TestStaffSubstitutionReplacementValidatesAndForwards(t *testing.T) {
+	repo:=&fakeStaffSubstitutionRepository{}
+	svc:=NewStaffSubstitutionService(repo)
+	tests:=[]struct{name string;actor,school,id,substitute int64;reason string}{
+		{name:"zero actor",actor:0,school:1,id:2,substitute:3,reason:"replace"},
+		{name:"zero school",actor:1,school:0,id:2,substitute:3,reason:"replace"},
+		{name:"zero source cover",actor:1,school:1,id:0,substitute:3,reason:"replace"},
+		{name:"zero substitute",actor:1,school:1,id:2,substitute:0,reason:"replace"},
+		{name:"blank reason",actor:1,school:1,id:2,substitute:3,reason:"  "},
+		{name:"oversized reason",actor:1,school:1,id:2,substitute:3,reason:strings.Repeat("x",1001)},
+	}
+	for _,tt:=range tests{t.Run(tt.name,func(t *testing.T){before:=repo.replaceCalls;if _,err:=svc.Replace(context.Background(),tt.actor,tt.school,tt.id,tt.substitute,tt.reason);err==nil{t.Fatal("invalid replacement input was accepted")};if repo.replaceCalls!=before{t.Fatal("invalid replacement input reached repository")}})}
+	item,err:=svc.Replace(context.Background(),7,8,9,10,"  Workload balancing  ")
+	if err!=nil{t.Fatalf("replace valid substitution: %v",err)}
+	if item.ID!=2||item.SubstituteTeacherPrincipalID!=10||repo.replaceCalls!=1||repo.replaceActor!=7||repo.replaceSchool!=8||repo.replaceID!=9||repo.replaceSubstitute!=10||repo.replaceReason!="Workload balancing"{t.Fatalf("replacement forwarding mismatch: item=%+v repo=%+v",item,repo)}
 }
