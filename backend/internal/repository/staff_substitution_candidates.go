@@ -142,7 +142,7 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 			       AND replacing.timetable_entry_id=te.id
 			       AND replacing.cover_date=$3::date AND replacing.status='active'
 			  ))
-		)`, timetableEntryID, schoolID, coverDate).Scan(&exists)
+		)`, timetableEntryID, schoolID, coverDate, excludeSubstitutionID).Scan(&exists)
 		if err != nil { return nil, fmt.Errorf("verify substitution lesson: %w", err) }
 		if !exists { return nil, ErrStaffSubstitutionNotFound }
 	}
