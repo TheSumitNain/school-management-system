@@ -19,6 +19,10 @@ type timetableListEntriesTestService struct {
 	gotMyCoverYear int64
 	gotMyCoverPage int
 	gotMyCoverSize int
+	gotLessonSearch string
+	gotLessonPage int
+	gotLessonSize int
+	gotLessonEntryID int64
 }
 
 func (s *timetableListEntriesTestService) CurrentYear(context.Context, int64, int64) (*repository.AcademicYear, error) {
@@ -33,6 +37,11 @@ func (s *timetableListEntriesTestService) SavePeriod(context.Context, int64, int
 func (s *timetableListEntriesTestService) ReorderPeriod(_ context.Context, actor, school, year, periodID int64, direction string) ([]repository.TimetablePeriod, error) {
 	s.gotActor, s.gotSchool, s.gotYear, s.gotPeriodID, s.gotDirection = actor, school, year, periodID, direction
 	return []repository.TimetablePeriod{{ID: periodID, PeriodNumber: 2}}, nil
+}
+func (s *timetableListEntriesTestService) SubstitutionLessonOptions(_ context.Context, actor, school, year int64, search string, page, pageSize int, entryID int64) (repository.TimetableEntryOptionsPage, error) {
+	s.gotActor, s.gotSchool, s.gotYear = actor, school, year
+	s.gotLessonSearch, s.gotLessonPage, s.gotLessonSize, s.gotLessonEntryID = search, page, pageSize, entryID
+	return repository.TimetableEntryOptionsPage{Items: []repository.TimetableEntry{{ID: 987}}, Total: 51}, nil
 }
 func (s *timetableListEntriesTestService) MySubstitutionCovers(_ context.Context, actor, school, year int64, page, pageSize int) (repository.StaffSubstitutionPage, error) {
 	s.gotActor, s.gotSchool, s.gotMyCoverYear, s.gotMyCoverPage, s.gotMyCoverSize = actor, school, year, page, pageSize
@@ -97,6 +106,32 @@ func TestTimetableMySubstitutionCoversRejectsInvalidPagination(t *testing.T) {
 	handler.MySubstitutionCovers(ctx)
 	if recorder.Code != 400 { t.Fatalf("expected status 400, got %d: %s", recorder.Code, recorder.Body.String()) }
 	if service.gotMyCoverYear != 0 { t.Fatal("service must not run with invalid pagination") }
+}
+
+
+func TestTimetableSubstitutionLessonOptionsPassesSearchPaginationAndExactEntryScope(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&search=%20math%20&page=3&page_size=25&entry_id=987")
+	handler.SubstitutionLessonOptions(ctx)
+	if recorder.Code != 200 { t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String()) }
+	if !strings.Contains(recorder.Body.String(), `"page_size":25`) || !strings.Contains(recorder.Body.String(), `"total":51`) || !strings.Contains(recorder.Body.String(), `"id":987`) {
+		t.Fatalf("expected bounded page metadata and lesson row: %s", recorder.Body.String())
+	}
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotYear != 12 || service.gotLessonSearch != "math" || service.gotLessonPage != 3 || service.gotLessonSize != 25 || service.gotLessonEntryID != 987 {
+		t.Fatalf("unexpected lesson lookup scope: %+v", service)
+	}
+}
+
+func TestTimetableSubstitutionLessonOptionsRejectsInvalidPaginationAndEntryID(t *testing.T) {
+	for _, query := range []string{"academic_year_id=12&page=0", "academic_year_id=12&page_size=101", "academic_year_id=12&entry_id=0"} {
+		service := &timetableListEntriesTestService{}
+		handler := NewTimetableHandler(service)
+		ctx, recorder := newTimetableListEntriesTestContext(query)
+		handler.SubstitutionLessonOptions(ctx)
+		if recorder.Code != 400 { t.Fatalf("query %q: expected status 400, got %d: %s", query, recorder.Code, recorder.Body.String()) }
+		if service.gotLessonPage != 0 { t.Fatalf("query %q: service must not run for invalid lookup arguments", query) }
+	}
 }
 
 func TestTimetableListEntriesPassesTeacherScope(t *testing.T) {
