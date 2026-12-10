@@ -142,3 +142,32 @@ func TestStaffSubstitutionConflictExplainsApprovedLeave(t *testing.T) {
 		t.Fatalf("conflict message must explain approved leave: %s", recorder.Body.String())
 	}
 }
+
+type staffSubstitutionCandidateTestService struct {
+	StaffSubstitutionManagementService
+	candidates []repository.StaffSubstitutionCandidate
+	err error
+	actorID, schoolID, entryID int64
+	coverDate string
+}
+func(s *staffSubstitutionCandidateTestService) EligibleCandidates(_ context.Context,actor,school,entryID int64,coverDate string)([]repository.StaffSubstitutionCandidate,error){
+	s.actorID,s.schoolID,s.entryID,s.coverDate=actor,school,entryID,coverDate
+	return s.candidates,s.err
+}
+func TestStaffSubstitutionEligibleCandidatesHandler(t *testing.T){
+	gin.SetMode(gin.TestMode)
+	tests:=[]struct{name,path string; candidates []repository.StaffSubstitutionCandidate; wantStatus int; want string}{
+		{name:"returns eligible candidates and workload",path:"/candidates?timetable_entry_id=42&cover_date=2026-12-10",candidates:[]repository.StaffSubstitutionCandidate{{PrincipalID:7,FullName:"Teacher A",DailyCoverCount:1,WeeklyCoverCount:2}},wantStatus:http.StatusOK,want:"Teacher A"},
+		{name:"returns empty eligible list",path:"/candidates?timetable_entry_id=42&cover_date=2026-12-10",candidates:[]repository.StaffSubstitutionCandidate{},wantStatus:http.StatusOK,want:`"candidates":[]`},
+		{name:"rejects missing entry",path:"/candidates?cover_date=2026-12-10",wantStatus:http.StatusBadRequest,want:"timetable_entry_id"},
+		{name:"rejects invalid entry",path:"/candidates?timetable_entry_id=nope&cover_date=2026-12-10",wantStatus:http.StatusBadRequest,want:"timetable_entry_id"},
+	}
+	for _,tt:=range tests{t.Run(tt.name,func(t *testing.T){
+		svc:=&staffSubstitutionCandidateTestService{candidates:tt.candidates}
+		r:=gin.New()
+		r.GET("/candidates",func(c *gin.Context){c.Set(middleware.ContextPrincipalIDKey,int64(100));c.Set(middleware.ContextSchoolIDKey,int64(10));c.Next()},NewStaffSubstitutionHandler(svc).EligibleCandidates)
+		rec:=httptest.NewRecorder();r.ServeHTTP(rec,httptest.NewRequest(http.MethodGet,tt.path,nil))
+		if rec.Code!=tt.wantStatus||!strings.Contains(rec.Body.String(),tt.want){t.Fatalf("status=%d want=%d body=%s",rec.Code,tt.wantStatus,rec.Body.String())}
+		if tt.wantStatus==http.StatusOK&&(svc.actorID!=100||svc.schoolID!=10||svc.entryID!=42||svc.coverDate!="2026-12-10"){t.Fatalf("wrong service scope/filters: %+v",svc)}
+	})}
+}
