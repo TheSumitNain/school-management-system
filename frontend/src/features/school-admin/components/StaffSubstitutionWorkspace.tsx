@@ -18,7 +18,7 @@ import {
 } from "../queries";
 import "./StaffSubstitutionWorkspace.css";
 
-type Props={permissions:string[];staff:StaffRecord[];canSearchStaff:boolean;staffSearch:string;staffSearchPending:boolean;onStaffSearchChange:(value:string)=>void};
+type Props={permissions:string[];staff:StaffRecord[];canSearchStaff:boolean;staffSearch:string;staffSearchPending:boolean;staffSearchError:boolean;onStaffSearchChange:(value:string)=>void;onRetryStaffSearch:()=>void};
 const weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 function monthRange(today:string){const parts=today.split("-").map(Number);const year=parts[0],month=parts[1];const last=new Date(Date.UTC(year,month,0)).getUTCDate();return {from:year+"-"+String(month).padStart(2,"0")+"-01",to:year+"-"+String(month).padStart(2,"0")+"-"+String(last).padStart(2,"0")};}
 function substitutionStatus(item:StaffSubstitution,today:string){return item.status==="cancelled"?"Cancelled":!today?"Active":item.cover_date<today?"Completed":"Scheduled";}
@@ -47,7 +47,7 @@ function downloadSubstitutionCsv(rows:StaffSubstitution[],today:string){
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,staffSearch,staffSearchPending,onStaffSearchChange}:Props){
+export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,staffSearch,staffSearchPending,staffSearchError,onStaffSearchChange,onRetryStaffSearch}:Props){
   const {timeZone,configured}=useSchoolTimezone();
   const todayDate=configured&&timeZone?schoolDateValueForTimezone(timeZone):"";
   const canRead=permissions.includes("staff.substitutions.read");
@@ -342,8 +342,9 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
         <label><FieldLabel label="To date" status="none"/><DatePicker value={toDate} onChange={value=>{setToDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution list to date" placeholder="To date"/></label>
         <label><FieldLabel label="Staff member" status="none"/>
           {canSearchStaff&&<span className="staff-substitution-search"><Search size={15} aria-hidden="true"/><input type="search" maxLength={100} value={staffSearch} onChange={event=>{onStaffSearchChange(event.target.value);setFilterStaffID("0");setSubstitutionPage(1);}} placeholder="Search name or employee code" aria-label="Search staff for substitution filter"/></span>}
-          <Select value={filterStaffID} onChange={value=>{setFilterStaffID(value);setSubstitutionPage(1);}} disabled={isExporting||!canSearchStaff||staffSearchPending} ariaLabel="Filter substitutions by staff" options={staffOptions}/>
+          <Select value={filterStaffID} onChange={value=>{setFilterStaffID(value);setSubstitutionPage(1);}} disabled={isExporting||!canSearchStaff||staffSearchPending||staffSearchError} ariaLabel="Filter substitutions by staff" options={staffOptions}/>
           {staffSearchPending&&<small>Searching staff…</small>}
+          {staffSearchError&&<small className="app-field-error" role="alert">Unable to load staff filter options. <button type="button" className="staff-substitution-refresh" onClick={onRetryStaffSearch}>Retry</button></small>}
           {canSearchStaff&&!staffSearch.trim()&&<small>Showing up to 50 staff. Search by name or employee code to find others.</small>}
           {!canSearchStaff&&<small>Staff read permission is required to filter by staff member.</small>}
         </label>
