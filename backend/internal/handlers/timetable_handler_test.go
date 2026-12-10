@@ -31,6 +31,10 @@ func (s *timetableListEntriesTestService) ReorderPeriod(_ context.Context, actor
 	s.gotActor, s.gotSchool, s.gotYear, s.gotPeriodID, s.gotDirection = actor, school, year, periodID, direction
 	return []repository.TimetablePeriod{{ID: periodID, PeriodNumber: 2}}, nil
 }
+func (s *timetableListEntriesTestService) MySubstitutionCovers(_ context.Context, actor, school, year int64, page, pageSize int) (repository.StaffSubstitutionPage, error) {
+	s.gotActor, s.gotSchool, s.gotMyCoverYear, s.gotMyCoverPage, s.gotMyCoverSize = actor, school, year, page, pageSize
+	return repository.StaffSubstitutionPage{Items: []repository.StaffSubstitution{{ID: 123, SubstituteTeacherPrincipalID: actor}}, Total: 1}, nil
+}
 func (s *timetableListEntriesTestService) ListEntries(_ context.Context, actor, school, year, section, teacher int64) ([]repository.TimetableEntry, error) {
 	s.gotActor, s.gotSchool, s.gotYear, s.gotSection, s.gotTeacher = actor, school, year, section, teacher
 	return []repository.TimetableEntry{{ID: 99, HasSubstitutionHistory: true}}, nil
@@ -69,6 +73,27 @@ func TestTimetableWorkloadReportPassesAcademicYearScope(t *testing.T) {
 	if service.gotActor != 41 || service.gotSchool != 7 || service.gotYear != 12 {
 		t.Fatalf("unexpected workload scope: actor=%d school=%d year=%d", service.gotActor, service.gotSchool, service.gotYear)
 	}
+}
+
+func TestTimetableMySubstitutionCoversAreScopedToAuthenticatedTeacher(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&page=2&page_size=25")
+	handler.MySubstitutionCovers(ctx)
+	if recorder.Code != 200 { t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String()) }
+	if !strings.Contains(recorder.Body.String(), `"substitute_teacher_principal_id":41`) { t.Fatalf("own teacher cover missing: %s", recorder.Body.String()) }
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotMyCoverYear != 12 || service.gotMyCoverPage != 2 || service.gotMyCoverSize != 25 {
+		t.Fatalf("unexpected own-cover scope: %+v", service)
+	}
+}
+
+func TestTimetableMySubstitutionCoversRejectsInvalidPagination(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&page=0")
+	handler.MySubstitutionCovers(ctx)
+	if recorder.Code != 400 { t.Fatalf("expected status 400, got %d: %s", recorder.Code, recorder.Body.String()) }
+	if service.gotMyCoverYear != 0 { t.Fatal("service must not run with invalid pagination") }
 }
 
 func TestTimetableListEntriesPassesTeacherScope(t *testing.T) {

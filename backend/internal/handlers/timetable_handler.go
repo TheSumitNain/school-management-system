@@ -25,6 +25,10 @@ type TimetableManagementService interface {
 	DeleteEntry(context.Context,int64,int64,int64,int64)error
 }
 
+type timetableMySubstitutionCoverService interface {
+	MySubstitutionCovers(context.Context, int64, int64, int64, int, int) (repository.StaffSubstitutionPage, error)
+}
+
 type TimetableHandler struct{service TimetableManagementService}
 func timetableOperationContext(c *gin.Context) context.Context {
 	ctx := c.Request.Context()
@@ -69,6 +73,23 @@ func(h *TimetableHandler) CurrentYear(c *gin.Context){
 	if err!=nil{timetableError(c,err,"Current academic year");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","academic_year":year})
 }
+func (h *TimetableHandler) MySubstitutionCovers(c *gin.Context) {
+	actor, school, ok := h.ready(c)
+	if !ok { return }
+	yearID, valid := timetableQueryID(c, "academic_year_id")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"academic_year_id is required"}); return }
+	page, err := strconv.Atoi(strings.TrimSpace(c.DefaultQuery("page", "1")))
+	if err != nil || page < 1 { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid page"}); return }
+	pageSize, err := strconv.Atoi(strings.TrimSpace(c.DefaultQuery("page_size", "50")))
+	if err != nil || pageSize < 1 || pageSize > 100 { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid page_size"}); return }
+	service, supported := h.service.(timetableMySubstitutionCoverService)
+	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Teacher substitution timetable is unavailable"}); return }
+	result, err := service.MySubstitutionCovers(timetableOperationContext(c), actor, school, yearID, page, pageSize)
+	if err != nil { timetableError(c, err, "Teacher substitution cover"); return }
+	if result.Items == nil { result.Items = []repository.StaffSubstitution{} }
+	c.JSON(http.StatusOK, gin.H{"status":"success","substitutions":result.Items,"pagination":gin.H{"page":page,"page_size":pageSize,"total":result.Total}})
+}
+
 func(h *TimetableHandler) ListPeriods(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return};year,valid:=timetableQueryID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"academic_year_id is required"});return}
 	items,err:=h.service.ListPeriods(c.Request.Context(),a,s,year);if err!=nil{timetableError(c,err,"Timetable period");return}
