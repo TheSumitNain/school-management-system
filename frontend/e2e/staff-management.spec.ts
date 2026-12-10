@@ -5773,7 +5773,9 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await page.getByRole("option", { name: /Replacement Teacher/ }).click();
   await page.getByRole("button", { name: "Replace substitute" }).click();
   await expect(page.locator(".staff-substitution-record").filter({ hasText: "Replacement Teacher" })).toContainText("Scheduled");
-  await expect(page.locator(".staff-substitution-record").filter({ hasText: "Substitute Teacher" })).toContainText("Cancelled");
+  const originalCoverRecord = page.locator(".staff-substitution-record").filter({ hasText: "Substitute Teacher" });
+  await expect(originalCoverRecord).toContainText("Cancelled");
+  await expect(originalCoverRecord.getByRole("button", { name: "Replace cover" })).toHaveCount(0);
   const replacementRecord = page.locator(".staff-substitution-record").filter({ hasText: "Replacement Teacher" });
   await replacementRecord.getByRole("button", { name: "Cancel cover" }).click();
   await page.getByRole("button", { name: "Cancel cover" }).last().click();
