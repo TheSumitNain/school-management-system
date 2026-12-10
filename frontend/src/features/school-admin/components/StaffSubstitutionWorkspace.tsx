@@ -11,10 +11,10 @@ import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
 import { getStaffSubstitutions } from "../api";
-import type { StaffRecord, StaffSubstitution } from "../api";
+import type { StaffRecord, StaffSubstitution, StaffSubstitutionUncoveredPeriod } from "../api";
 import {
   useCancelStaffSubstitutionMutation, useCreateStaffSubstitutionMutation, useReplaceStaffSubstitutionMutation, useStaffSubstitutionsQuery,
-  useStaffSubstitutionTimetableEntriesQuery, useStaffSubstitutionTimetableYearQuery, useStaffLeaveRequestsQuery, useStaffSubstitutionCandidatesQuery,
+  useStaffSubstitutionTimetableEntriesQuery, useStaffSubstitutionTimetableYearQuery, useStaffLeaveRequestsQuery, useStaffSubstitutionCandidatesQuery, useStaffSubstitutionUncoveredQuery, useMarkStaffSubstitutionUncoveredMutation,
 } from "../queries";
 import "./StaffSubstitutionWorkspace.css";
 
@@ -59,6 +59,8 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   const [toDate,setToDate]=useState(range.to);
   const [filterStaffID,setFilterStaffID]=useState("0");
   const [substitutionPage,setSubstitutionPage]=useState(1);
+  const [uncoveredPage,setUncoveredPage]=useState(1);
+  const [uncoveredConfirmOpen,setUncoveredConfirmOpen]=useState(false);
   const [isExporting,setIsExporting]=useState(false);
   const substitutionPageSize=50;
   const [entryID,setEntryID]=useState("");
@@ -71,7 +73,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   const [cancelTarget,setCancelTarget]=useState<StaffSubstitution|null>(null);
   const [replaceTarget,setReplaceTarget]=useState<StaffSubstitution|null>(null);
   const [replaceConfirmOpen,setReplaceConfirmOpen]=useState(false);
-  const writeLocks=useRef({create:false,cancel:false});
+  const writeLocks=useRef({create:false,cancel:false,uncovered:false});
   useEffect(()=>{
     if(todayDate&&!fromDate&&!toDate){
       setFromDate(range.from);
@@ -97,9 +99,11 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   const filtersChanged=fromDate!==range.from||toDate!==range.to||filterStaffID!=="0";
   const queryClient=useQueryClient();
   const substitutionsQuery=useStaffSubstitutionsQuery({fromDate,toDate,staffPrincipalID:Number(filterStaffID)||undefined,page:substitutionPage,pageSize:substitutionPageSize},canRead&&validRange);
+  const uncoveredQuery=useStaffSubstitutionUncoveredQuery({fromDate,toDate,page:uncoveredPage,pageSize:substitutionPageSize},canRead&&validRange);
   const create=useCreateStaffSubstitutionMutation();
   const cancel=useCancelStaffSubstitutionMutation();
   const replace=useReplaceStaffSubstitutionMutation();
+  const markUncovered=useMarkStaffSubstitutionUncoveredMutation();
 
   useEffect(()=>{
     const total=substitutionsQuery.data?.pagination?.total;
@@ -240,6 +244,19 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
     }finally{setIsExporting(false);}
   };
 
+  const confirmMarkUncovered=async()=>{
+    if(!canManage||!selectedEntry||!coverDate||!reason.trim()||replaceTarget)return;
+    if(writeLocks.current.uncovered)return;
+    writeLocks.current.uncovered=true;
+    try{
+      await markUncovered.mutateAsync({timetable_entry_id:selectedEntry.id,cover_date:coverDate,reason:reason.trim()});
+      notifyToast("success","Lesson marked uncovered. The decision and reason were saved to history.");
+      setUncoveredConfirmOpen(false);setReason("");setSubstituteID("");setFormError("");setFieldErrors({});
+    }catch(error){
+      notifyToast("error",errorText(error,"Unable to mark this lesson uncovered. Refresh and check whether cover was assigned."));
+    }finally{writeLocks.current.uncovered=false;}
+  };
+
   const confirmCancel=async()=>{
     if(!cancelTarget)return;
     if(!canManage){setCancelTarget(null);return;}
@@ -290,6 +307,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
           {selectedEntry&&coverDate&&weekdayOf(coverDate)===selectedEntry.day_of_week&&candidateQuery.isLoading&&<small>Checking availability for this lesson and date…</small>}
           {candidateQuery.isError&&<small className="app-field-error" role="alert">Unable to check eligible teachers. <button type="button" onClick={()=>void candidateQuery.refetch()}>Retry</button></small>}
           {candidateQuery.isSuccess&&substituteOptions.length===0&&<small role="status">No eligible substitute is available for this lesson on the selected date.</small>}
+          {!replaceTarget&&candidateQuery.isSuccess&&substituteOptions.length===0&&<button type="button" className="staff-substitution-refresh" onClick={()=>setUncoveredConfirmOpen(true)} disabled={!reason.trim()||markUncovered.isPending}>Mark lesson uncovered</button>}
         </label>
         {canReadLeave&&selectedEntry&&!replaceTarget&&<label><FieldLabel label="Approved full-day leave reference"/>
           <Select value={leaveRequestID} onChange={value=>{setLeaveRequestID(value);setFieldErrors(current=>({...current,leave:""}));setFormError("");}} ariaLabel="Approved full-day leave reference" options={leaveOptions} invalid={Boolean(fieldErrors.leave)} describedBy={fieldErrors.leave?"substitution-leave-error":undefined}/>
@@ -336,8 +354,29 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
       {validRange&&substitutionsQuery.data?.pagination&&substitutionsQuery.data.pagination.total>0&&<div className="staff-substitution-filter-actions" aria-label="Substitution history pagination"><span>Showing {(substitutionPage-1)*substitutionPageSize+1}–{Math.min(substitutionPage*substitutionPageSize,substitutionsQuery.data.pagination.total)} of {substitutionsQuery.data.pagination.total}</span><button type="button" className="staff-substitution-refresh" onClick={()=>setSubstitutionPage(page=>Math.max(1,page-1))} disabled={substitutionPage===1||substitutionsQuery.isFetching||isExporting}>Previous</button><button type="button" className="staff-substitution-refresh" onClick={()=>setSubstitutionPage(page=>page+1)} disabled={substitutionPage*substitutionPageSize>=substitutionsQuery.data.pagination.total||substitutionsQuery.isFetching||isExporting}>Next</button></div>}
       <p className="staff-substitution-footnote"><Clock3 size={13}/> Completed is derived from the cover date. Cancelled records remain in history. Timetable entries with substitution history cannot be hard-deleted.</p>
     </section>}
+    {canRead&&<section className="staff-substitution-panel staff-substitution-uncovered-history">
+      <div className="staff-substitution-list-heading"><h3><XCircle size={16}/> Uncovered lesson decisions</h3></div>
+      {validRange&&uncoveredQuery.isLoading&&<p className="staff-substitution-muted">Loading uncovered-period history…</p>}
+      {validRange&&uncoveredQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load uncovered-period history. <button type="button" onClick={()=>void uncoveredQuery.refetch()}>Retry</button></p>}
+      {validRange&&uncoveredQuery.isSuccess&&uncoveredQuery.data.uncovered_periods.length===0&&<p className="staff-substitution-empty">No uncovered-period decisions in this date range.</p>}
+      {validRange&&uncoveredQuery.data?.uncovered_periods.map((item:StaffSubstitutionUncoveredPeriod)=>(
+        <article className="staff-substitution-record" key={item.id}>
+          <div className="staff-substitution-record-main">
+            <div className="staff-substitution-record-title"><strong>{item.class_name} · {item.section_name} · {item.subject_name}</strong><span className={"staff-substitution-status "+item.status}>{item.status==="open"?"Uncovered":"Resolved"}</span></div>
+            <p><CalendarDays size={13}/> {formatDate(item.cover_date)} · Period {item.period_number} ({item.starts_at}–{item.ends_at}){item.room?" · Room "+item.room:""}</p>
+            <p><UserRound size={13}/> Original teacher: <strong>{item.original_teacher_name}</strong></p>
+            <small>{item.reason}</small>
+            <small>Recorded by principal #{item.recorded_by_principal_id} · {item.recorded_at}</small>
+            {item.status==="resolved"&&<small>Resolved by principal #{item.resolved_by_principal_id} · Substitution #{item.resolved_substitution_id} · {item.resolved_at}</small>}
+          </div>
+        </article>
+      ))}
+      {validRange&&uncoveredQuery.data?.pagination&&uncoveredQuery.data.pagination.total>0&&<div className="staff-substitution-filter-actions" aria-label="Uncovered-period history pagination"><span>Showing {(uncoveredPage-1)*substitutionPageSize+1}–{Math.min(uncoveredPage*substitutionPageSize,uncoveredQuery.data.pagination.total)} of {uncoveredQuery.data.pagination.total}</span><button type="button" className="staff-substitution-refresh" onClick={()=>setUncoveredPage(page=>Math.max(1,page-1))} disabled={uncoveredPage===1||uncoveredQuery.isFetching}>Previous</button><button type="button" className="staff-substitution-refresh" onClick={()=>setUncoveredPage(page=>page+1)} disabled={uncoveredPage*substitutionPageSize>=uncoveredQuery.data.pagination.total||uncoveredQuery.isFetching}>Next</button></div>}
+      <p className="staff-substitution-footnote">A resolved decision remains in history. Cancelling a later cover does not silently reopen it; record a new uncovered decision when appropriate.</p>
+    </section>}
     {!canRead&&!canManage&&<p className="staff-substitution-error" role="alert">You do not have permission to view or manage substitute coverage.</p>}
     <ConfirmDialog open={replaceConfirmOpen&&replaceTarget!==null} title="Confirm substitute replacement?" description={replaceTarget&&selectedEntry?<>Replace cover #{replaceTarget.id} for {replaceTarget.class_name} {replaceTarget.section_name} · {replaceTarget.subject_name} on {formatDate(replaceTarget.cover_date)} (Period {replaceTarget.period_number})? <strong>{replaceTarget.substitute_teacher_name}</strong> will be replaced by <strong>{candidateQuery.data?.candidates.find(item=>item.principal_id===Number(substituteID))?.full_name||"the selected teacher"}</strong>. The original teacher and recurring timetable stay unchanged. Reason: {reason.trim()}</>:"Review the replacement details before confirming."} confirmLabel="Replace substitute" pending={replace.isPending} onCancel={()=>{if(!replace.isPending)setReplaceConfirmOpen(false);}} onConfirm={()=>void confirmReplace()}/>
+    <ConfirmDialog open={uncoveredConfirmOpen} title="Mark lesson as uncovered?" description={selectedEntry?<>Record that {selectedEntry.class_name} {selectedEntry.section_name} · {selectedEntry.subject_name} on {formatDate(coverDate)} (Period {selectedEntry.period_number}) will remain without a substitute. Reason: {reason.trim()}. This creates a separate audited decision; it does not mark attendance or payroll.</>:"Review the uncovered-period decision."} confirmLabel="Mark uncovered" pending={markUncovered.isPending} onCancel={()=>{if(!markUncovered.isPending)setUncoveredConfirmOpen(false);}} onConfirm={()=>void confirmMarkUncovered()}/>
     <ConfirmDialog open={cancelTarget!==null} title="Cancel substitute coverage?" description={cancelTarget?"Cancel the cover for "+cancelTarget.class_name+" "+cancelTarget.section_name+" on "+formatDate(cancelTarget.cover_date)+"? The original recurring timetable will remain unchanged and the cancellation will be audited.":""} confirmLabel="Cancel cover" pending={cancel.isPending} onCancel={()=>{if(!cancel.isPending){setCancelTarget(null);}}} onConfirm={()=>void confirmCancel()}/>
   </section>;
 }
