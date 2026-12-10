@@ -45,6 +45,12 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
       await route.fulfill({ json: { staff: [] } });
       return;
     }
+    if (path === "/school/staff-substitutions/uncovered" && request.method() === "GET") {
+      const pageNumber = Number(url.searchParams.get("page") ?? 1);
+      const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+      await route.fulfill({ json: { uncovered_periods: [], pagination: { page: pageNumber, page_size: pageSize, total: 0 } } });
+      return;
+    }
     if (path === "/school/staff-substitutions" && request.method() === "GET") {
       const pageNumber = Number(url.searchParams.get("page") ?? 1);
       const pageSize = Number(url.searchParams.get("page_size") ?? 50);
