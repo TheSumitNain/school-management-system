@@ -318,6 +318,14 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
       await route.fulfill({ json: { message: "Request cancelled" } });
       return;
     }
+    if (path === "/school/staff-substitutions/eligible-candidates" && method === "GET") {
+      const candidates = staffRows.filter(item => item.principal_id !== 501 && item.employment_status === "active" && item.status === "active").map(item => ({
+        principal_id: item.principal_id, full_name: item.full_name, designation: item.designation ?? "Teacher",
+        daily_cover_count: 0, weekly_cover_count: 1,
+      }));
+      await route.fulfill({ json: { candidates } });
+      return;
+    }
     if (path === "/school/staff-substitutions" && method === "GET") {
       const from = url.searchParams.get("from_date") ?? "";
       const to = url.searchParams.get("to_date") ?? "";
@@ -5716,8 +5724,6 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
     await dateDialog.getByRole("button", { name: "Next month" }).click();
   }
   await dateDialog.getByRole("button", { name: schoolDateLabel(nextTuesday) }).click();
-  await page.getByRole("button", { name: "Substitute staff member" }).click();
-  await page.getByRole("option", { name: /Substitute Teacher/ }).click();
   await page.getByLabel("Reason").fill("Original teacher unavailable");
   await page.getByRole("button", { name: "Assign substitute" }).click();
   await expect(page.getByText("This date is not a Monday; choose a matching date.")).toBeVisible();
@@ -5729,6 +5735,8 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   }
   await mondayDialog.getByRole("button", { name: schoolDateLabel(nextMonday) }).click();
   await expect(page.getByText("This date is not a Monday; choose a matching date.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Substitute staff member" }).click();
+  await page.getByRole("option", { name: /Substitute Teacher/ }).click();
   await page.getByRole("button", { name: "Assign substitute" }).click();
 
   const record = page.locator(".staff-substitution-record");
