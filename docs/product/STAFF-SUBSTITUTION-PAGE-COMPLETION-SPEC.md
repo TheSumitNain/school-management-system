@@ -48,13 +48,12 @@ These are product expectations, not permission to copy another product's workflo
 - Timezone-aware school date handling and school-timezone mutation guards.
 - Shared Staff Management Playwright coverage includes assignment/no-candidate behavior and the explicit uncovered decision flow; responsive acceptance covers the Substitutions tab and its separate uncovered-history query.
 
-### Gaps to close
-1. The page reports no eligible substitute, but there is no persisted uncovered-period decision/history. This needs a product/data-model decision before implementation; do not create a fake substitute record.
-2. Dedicated standalone Staff Substitution Playwright spec is still absent. Shared Staff Management and responsive suites cover assignment/no-candidate, replacement/cancellation and viewport behavior, but acceptance should still expand for stale-candidate conflicts, history filters/pagination/export and permission denial.
-3. Eligible results are filtered server-side, but the page does not show a reason-coded list of otherwise-active teachers who were excluded. Decide whether that transparency is useful without leaking staff/leave information, then implement only with an explicit permission/data contract.
-4. The current page reads the academic-year timetable-entry list for lesson selection. Review whether a focused absence/lesson query can reduce payload without introducing per-row API calls.
-5. Notifications and substitute-facing dated timetable visibility are not established by the current page contract; do not claim delivery or expose a cover view until the relevant in-app workflow is integrated and tested.
-6. Replacement confirmation/summary UX is implemented and covered by the shared Staff Management Playwright flow. Final CI and browser acceptance must pass before this item is closed.
+### Remaining gaps and explicit deferrals
+1. **Standalone test organization:** automated acceptance currently lives in the shared `staff-management.spec.ts` and `staff-responsive.spec.ts`, not a dedicated `staff-substitution.spec.ts`. Shared coverage now includes assignment, weekday validation, no-candidate/uncovered declaration, stale-candidate conflict recovery, replacement confirmation, cancellation/history, 50-row pagination/export, export failure, read-only permission behavior and responsive rendering. A standalone spec remains a maintainability improvement, not an untested workflow claim.
+2. **Excluded-candidate explanations:** the server returns only eligible candidates. A reason-coded list of otherwise-active teachers is deliberately deferred until a permission/data contract can prevent disclosure of unrelated staff, leave and timetable information.
+3. **Timetable payload minimization:** lesson selection currently reads the academic-year timetable-entry collection. Review a focused server-side lesson lookup (for example, selected weekday/date) to reduce payload while retaining one bounded request and avoiding per-row calls.
+4. **Notifications and substitute-facing dated timetable:** both are explicitly deferred. Current success messages describe only saved assignment/decision state; they do not claim a notification was delivered. The recurring timetable remains unchanged, and no substitute-facing cover view is claimed until its own permission-gated read workflow is integrated and tested.
+5. **Final verification:** the latest backend run passed on an earlier uncovered-workflow commit, but the latest combined frontend/backend runs for the current branch head must both finish successfully. Browser acceptance must include the newest uncovered-history pagination correction before this page can be marked complete.
 
 ## Functional requirements
 
