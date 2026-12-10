@@ -6,7 +6,7 @@
 
 ## Migration inventory freshness
 
-The branch currently contains **105 up migrations and 105 down migrations**. The previous complete SQL privilege inventory (Supplement 27) scanned 102 migration pairs, so its count and completeness statement are now stale. V103, V104 and V105 must be included in the next full-chain scan.
+The branch currently contains **106 up migrations and 106 down migrations**. The previous complete SQL privilege inventory (Supplement 27) scanned 102 migration pairs, so its count and completeness statement are now stale. V103–V106 must be included in the next full-chain scan.
 
 ## V105 database behavior and required runtime paths
 
@@ -30,6 +30,10 @@ Observed repository operations:
 The uncovered table must not be granted DELETE or TRUNCATE for ordinary runtime operation. The guard rejects DELETE regardless, but database ACLs should also deny it. The runtime role must not own this table or its trigger functions. Audit-event ownership and append-only restrictions from V4 remain in force.
 
 This is a **required grant-matrix review**, not a claim that a particular live runtime role currently has or lacks a specific privilege: the developer database previously audited did not contain `school_runtime`, and production grants remain unverified.
+
+## V106 employment end-date guard
+
+V106 adds `guard_v106_staff_substitution_employment_end_date()` as an invoker-context trigger on substitution inserts and changes to school/date/teacher identity. It locks both teacher profile rows `FOR SHARE` in principal-ID order before checking the inclusive `employment_end_date`, serializing against employment lifecycle updates. Both the original teacher and substitute must have no end date or a final working date on/after the cover date. The repository candidate query applies the same date rule, and the PostgreSQL integration workflow covers candidate exclusion plus database rejection for both teacher roles. The runtime grant review must include the trigger's `SELECT`/row-lock access to `staff_profiles`; no new table or sequence is introduced by V106.
 
 ## Security and migration implications
 
