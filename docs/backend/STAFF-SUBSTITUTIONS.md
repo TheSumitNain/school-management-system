@@ -21,3 +21,12 @@
 - Substitution create/cancel operations retain their existing append-only audit events and transaction boundaries.
 - PostgreSQL integration coverage asserts that both the original teacher and substitute cannot be disabled while a future active substitution exists, and that their canonical account status remains active after the rejected operation.
 - Full backend CI must apply the complete migration chain, run all Go/PostgreSQL integration tests, and run go vet before this change is considered verified.
+
+## Eligible candidate lookup
+
+- `GET /school/staff-substitutions/eligible-candidates?timetable_entry_id={id}&cover_date=YYYY-MM-DD` requires `staff.substitutions.manage`.
+- The query is school-scoped and returns only candidates that are active Teaching staff with an active login, a matching teacher-subject assignment effective on the cover date, no recurring timetable lesson in the same weekday/period, no approved leave on the date, and no active cover in the same date/period.
+- Results include advisory daily and Monday-to-Sunday weekly active-cover counts. They are sorted by daily count, weekly count, name and principal ID to provide a stable workload-aware suggestion order.
+- The endpoint uses a bounded SQL read and does not reserve the slot. The create transaction and database triggers remain authoritative and revalidate eligibility to handle concurrent changes.
+- A valid lesson/date with no eligible candidates returns an empty `candidates` array. An invalid, out-of-school, closed-year, out-of-year or wrong-weekday lesson/date is rejected.
+- The UI clears the selected candidate when lesson/date changes, disables selection until a valid availability result exists, exposes a retry state, and explains when no eligible teacher is available.
