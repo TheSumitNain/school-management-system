@@ -4,6 +4,7 @@
 
 - A substitution is school-scoped and requires both the original teacher and substitute to be active staff principals with active Teaching profiles and active same-school staff accounts.
 - The original recurring timetable entry is not rewritten. A dated substitution is a separate, auditable record.
+- An optional original-teacher leave reference must be approved, full-day, same-school and cover the substitution date through `effective_end_date`; V107 locks the leave row and rejects dates released by partial cancellation rather than trusting immutable original `end_date`.
 - A staff account cannot be disabled while it is the original teacher or substitute on any active substitution dated today or later in Asia/Kolkata.
 - The School Admin must first cancel or reassign every affected active substitution. Past-dated active rows do not block account disable because their coverage date has elapsed.
 - This rule is enforced by a database trigger on canonical principal status changes, not only by the UI or repository. It therefore also covers direct SQL and the staff-profile inactivation trigger.
