@@ -7,6 +7,18 @@ LANGUAGE plpgsql
 SET search_path=pg_catalog,public
 AS $v106$
 BEGIN
+  -- Serialize against employment-end-date edits. The employment lifecycle
+  -- path takes a conflicting row lock before changing this date.
+  PERFORM 1
+    FROM public.staff_profiles sp
+   WHERE sp.school_id=NEW.school_id
+     AND sp.principal_id IN (
+       NEW.original_teacher_principal_id,
+       NEW.substitute_teacher_principal_id
+     )
+   ORDER BY sp.principal_id
+   FOR SHARE;
+
   IF EXISTS (
     SELECT 1
       FROM public.staff_profiles sp
