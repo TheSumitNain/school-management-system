@@ -53,6 +53,14 @@ The uncovered workflow is implemented as `staff_substitution_uncovered_periods`,
 - Uncovered decisions do not mark staff attendance, student attendance or payroll.
 - `GET /school/staff-substitutions/uncovered` uses `staff.substitutions.read`; `POST /school/staff-substitutions/uncovered` uses `staff.substitutions.manage`. Every query and mutation is school-scoped.
 
+## Substitution lesson lookup
+
+- `GET /school/timetable/substitution-lesson-options?academic_year_id={id}&search={term}&page=1&page_size=50` requires `timetable.read`.
+- Search and pagination execute in SQL and are scoped to the authenticated school and selected academic year. Search matches class, section, subject, period and teacher username; page size is capped at 100.
+- The Staff Substitution form uses a 300 ms debounced search and requests 50 lessons per page instead of downloading every recurring timetable entry.
+- Replacement mode supplies the original `entry_id`, so the selected lesson remains available even outside the first search page. School and academic-year scoping still apply.
+- Handler tests cover trimmed search, pagination metadata, exact lesson filtering and invalid query rejection. Frontend E2E checks the debounced search request and 50-row page size.
+
 ## Substitute-facing timetable visibility and notifications
 
 - `GET /school/timetable/my-substitution-covers?academic_year_id={id}&page=1&page_size=50` requires `timetable.read`.

@@ -35,6 +35,7 @@ These are product expectations, not permission to copy another product's workflo
 - Optional link to an approved full-day leave request for the original teacher.
 - Approved leave conflict protection for the substitute.
 - Dedicated server-side eligible-candidate lookup scoped to the selected lesson and cover date. It checks active Teaching employment/login, effective class/subject assignment, recurring period conflict, approved leave and existing active cover in one bounded query.
+- Lesson selection uses `GET /school/timetable/substitution-lesson-options` with 300 ms debounced server-side search and 50-row pagination; replacement mode resolves the original lesson by exact entry ID. Verify no full-year timetable list is fetched by the substitution workspace.
 - Candidate workload context (daily and Monday–Sunday weekly active cover counts), used only for advisory deterministic ordering.
 - Candidate picker loading, retry/error and no-eligible-candidate states; changing lesson/date clears the previous selection.
 - Transactional create guards remain authoritative if availability changes after the candidate read.
@@ -49,7 +50,7 @@ These are product expectations, not permission to copy another product's workflo
 - Shared Staff Management Playwright coverage includes assignment/no-candidate behavior and the explicit uncovered decision flow; responsive acceptance covers the Substitutions tab and its separate uncovered-history query.
 
 ### Remaining gaps and explicit deferrals
-1. **Standalone test organization:** automated acceptance currently lives in the shared `staff-management.spec.ts` and `staff-responsive.spec.ts`, not a dedicated `staff-substitution.spec.ts`. Shared coverage now includes assignment, weekday validation, no-candidate/uncovered declaration, stale-candidate conflict recovery, replacement confirmation, cancellation/history, 50-row pagination/export, export failure, read-only permission behavior and responsive rendering. A standalone spec remains a maintainability improvement, not an untested workflow claim.
+1. **Test organization:** teacher-facing timetable integration has a dedicated `staff-substitution-timetable.spec.ts` covering authenticated-principal scoping, academic-year query scope, 50-row pagination and mobile/tablet/desktop widths. Admin substitution workflows remain covered in shared `staff-management.spec.ts` and `staff-responsive.spec.ts`, including debounced lesson lookup, assignment, weekday validation, no-candidate/uncovered declaration, stale-candidate conflict recovery, replacement confirmation, cancellation/history, history pagination/export, export failure and read-only permission behavior.
 2. **Excluded-candidate explanations:** the server returns only eligible candidates. A reason-coded list of otherwise-active teachers is deliberately deferred until a permission/data contract can prevent disclosure of unrelated staff, leave and timetable information.
 3. **Timetable payload minimization:** lesson selection currently reads the academic-year timetable-entry collection. Review a focused server-side lesson lookup (for example, selected weekday/date) to reduce payload while retaining one bounded request and avoiding per-row calls.
 4. **Notifications:** delivery remains deferred. Current success messages describe only saved assignment/decision state; they do not claim a notification was delivered.
@@ -150,7 +151,7 @@ Keep create, cancel and replacement as transactional commands. Replacement is im
 - Backend unit tests: input/date validation, permissions, candidate eligibility and reason codes, workload aggregates, service/repository errors.
 - PostgreSQL integration: tenant isolation; academic-year/weekday/date bounds; assignment coverage/effective dates; approved leave; recurring timetable conflicts; active cover conflicts; concurrency races; stale candidate writes; immutable snapshots; audit rollback; replacement atomicity; cancellation boundaries.
 - Frontend component/query tests: query enablement, no unnecessary requests, candidate refresh on lesson/date changes, stale result clearing, mutation conflict handling and permission behavior.
-- Dedicated Playwright spec: assign eligible cover, exclude/describe ineligible staff, no-candidate state, stale availability conflict, replacement/cancel, history filters/pagination/export, permission gating and responsive widths.
+- Playwright acceptance: admin substitution assignment, candidate eligibility, no-candidate/uncovered flow, stale availability conflict, replacement/cancel, history filters/pagination/export and permission gating in shared staff-management specs; teacher-owned cover read, query isolation, pagination and responsive widths in `staff-substitution-timetable.spec.ts`.
 - CI gate: all migrations apply; all Go/PostgreSQL tests pass; `go vet`; frontend typecheck/build; dedicated and full Playwright acceptance suites pass.
 
 ## Explicitly not assumed
