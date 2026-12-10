@@ -6,13 +6,17 @@ import (
 	"testing"
 )
 
-func TestAssignmentGuardsUseAffectedSchoolTimezoneV101PostgresIntegration(t *testing.T) {
+func TestTimezoneGuardsUseSecuredSchoolRowLockV103PostgresIntegration(t *testing.T) {
 	_, pool, _ := newPostgresIntegrationRepository(t)
 	ctx := context.Background()
 
 	checks := []struct {
 		name, signature string
 	}{
+		{"staff attendance date guard", "public.validate_staff_attendance_date()"},
+		{"student attendance date guard", "public.validate_v20_attendance_record()"},
+		{"student birth date guard", "public.validate_student_birth_date_school_timezone()"},
+		{"student physical date guard", "public.validate_student_physical_date_school_timezone()"},
 		{"weekly timetable assignment guard", "public.guard_v88_timetable_assignment_effective_range()"},
 		{"future substitution dependency guard", "public.guard_v93_teacher_assignment_future_substitutions()"},
 		{"teacher-subject assignment date default", "public.validate_v87_teacher_subject_assignment_dates()"},
