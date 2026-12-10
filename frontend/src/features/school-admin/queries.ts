@@ -6,7 +6,7 @@ import {
   resetSchoolStaffPassword, updateSchoolStaff,
   getStaffQualifications, createStaffQualification, updateStaffQualification, verifyStaffQualification, getStaffCertifications, createStaffCertification, updateStaffCertification, verifyStaffCertification, getStaffExperience, createStaffExperience, updateStaffExperience,
   getStaffLeaveTypes, saveStaffLeaveType, getStaffLeaveRequests, createStaffLeaveRequest, decideStaffLeaveRequest, cancelStaffLeaveRequest, getHolidayAcademicYears, getSchoolHolidays, saveSchoolHoliday,
-  getStaffSubstitutions, getStaffSubstitutionCandidates, getStaffSubstitutionUncoveredPeriods, markStaffSubstitutionUncovered, createStaffSubstitution, cancelStaffSubstitution, replaceStaffSubstitution, getCurrentTimetableYear, getTimetableEntries, getTimetableSubstitutionLessonOptions,
+  getStaffSubstitutions, getStaffSubstitutionCandidates, getStaffSubstitutionUncoveredPeriods, markStaffSubstitutionUncovered, createStaffSubstitution, cancelStaffSubstitution, replaceStaffSubstitution, getCurrentTimetableYear, getTimetableSubstitutionLessonOptions,
   getTeacherWorkloadReport,
 } from "./api";
 
@@ -553,7 +553,6 @@ export const staffSubstitutionQueryKeys = {
   all: [...schoolAdminQueryKeys.staff(), "substitutions"] as const,
   list: (filters:{fromDate:string;toDate:string;staffPrincipalID?:number;page?:number;pageSize?:number}) => [...staffSubstitutionQueryKeys.all,filters] as const,
   timetableYear: () => [...staffSubstitutionQueryKeys.all,"timetable-year"] as const,
-  timetableEntries: (academicYearID:number) => [...staffSubstitutionQueryKeys.all,"timetable-entries",academicYearID] as const,
 };
 export function useStaffSubstitutionsQuery(filters:{fromDate:string;toDate:string;staffPrincipalID?:number;page?:number;pageSize?:number},enabled=true){
   return useQuery({queryKey:staffSubstitutionQueryKeys.list(filters),queryFn:({signal})=>getStaffSubstitutions(filters,signal),enabled:enabled&&Boolean(filters.fromDate)&&Boolean(filters.toDate),staleTime:10000});
@@ -580,9 +579,6 @@ export function useStaffSubstitutionTimetableYearQuery(enabled=true){
 }
 export function useStaffSubstitutionLessonOptionsQuery(academicYearID:number,search:string,page=1,enabled=true,entryID=0){
   return useQuery({queryKey:["school-admin","staff","substitutions","lesson-options",academicYearID,search,page,entryID],queryFn:({signal})=>getTimetableSubstitutionLessonOptions(academicYearID,search,page,50,entryID,signal),enabled:enabled&&academicYearID>0,staleTime:15000,retry:false});
-}
-export function useStaffSubstitutionTimetableEntriesQuery(academicYearID:number,enabled=true){
-  return useQuery({queryKey:staffSubstitutionQueryKeys.timetableEntries(academicYearID),queryFn:({signal})=>getTimetableEntries(academicYearID,0,signal),enabled:enabled&&academicYearID>0,staleTime:15000});
 }
 function useStaffSubstitutionMutation<T>(fn:(input:T)=>Promise<unknown>){
   const client=useQueryClient();
