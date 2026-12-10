@@ -23,6 +23,9 @@ type StaffSubstitutionManagementService interface {
 type staffSubstitutionPageService interface {
 	ListPage(context.Context,int64,int64,string,string,int64,int,int)(repository.StaffSubstitutionPage,error)
 }
+type staffSubstitutionCandidateService interface {
+	EligibleCandidates(context.Context,int64,int64,int64,string)([]repository.StaffSubstitutionCandidate,error)
+}
 type StaffSubstitutionHandler struct { service StaffSubstitutionManagementService }
 func NewStaffSubstitutionHandler(service StaffSubstitutionManagementService)*StaffSubstitutionHandler{return &StaffSubstitutionHandler{service:service}}
 func(h *StaffSubstitutionHandler) ready(c *gin.Context)(int64,int64,bool){
@@ -71,6 +74,19 @@ func(h *StaffSubstitutionHandler) List(c *gin.Context){
 	total:=len(items);start:=(page-1)*size;if start>total{start=total};end:=start+size;if end>total{end=total}
 	c.JSON(http.StatusOK,gin.H{"status":"success","substitutions":items[start:end],"pagination":gin.H{"page":page,"page_size":size,"total":total}})
 }
+func(h *StaffSubstitutionHandler) EligibleCandidates(c *gin.Context){
+	actor,school,ok:=h.ready(c);if !ok{return}
+	entryID,err:=strconv.ParseInt(strings.TrimSpace(c.Query("timetable_entry_id")),10,64)
+	coverDate:=strings.TrimSpace(c.Query("cover_date"))
+	if err!=nil||entryID<=0||coverDate==""{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"A valid timetable_entry_id and cover_date are required"});return}
+	svc,ok:=h.service.(staffSubstitutionCandidateService)
+	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Eligible substitute lookup is unavailable"});return}
+	items,err:=svc.EligibleCandidates(staffSubstitutionOperationContext(c),actor,school,entryID,coverDate)
+	if err!=nil{staffSubstitutionError(c,err);return}
+	if items==nil{items=[]repository.StaffSubstitutionCandidate{}}
+	c.JSON(http.StatusOK,gin.H{"status":"success","candidates":items})
+}
+
 func(h *StaffSubstitutionHandler) Create(c *gin.Context){
 	actor,school,ok:=h.ready(c);if !ok{return}
 	var req struct{TimetableEntryID int64 `json:"timetable_entry_id"`;OriginalTeacherPrincipalID int64 `json:"original_teacher_principal_id"`;SubstituteTeacherPrincipalID int64 `json:"substitute_teacher_principal_id"`;CoverDate string `json:"cover_date"`;ApprovedLeaveRequestID *int64 `json:"approved_leave_request_id"`;Reason string `json:"reason"`}
