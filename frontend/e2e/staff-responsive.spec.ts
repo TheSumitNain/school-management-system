@@ -145,6 +145,22 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Substitute Teacher Coverage" })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search staff for substitution filter" })).toBeVisible();
+  for (const width of [320, 360, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(
+      () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      { message: `Staff Substitution should not cause page-level horizontal overflow at ${width}px` },
+    ).toBe(true);
+    const workspace = page.locator(".staff-substitution-workspace");
+    await expect(workspace).toBeVisible();
+    const workspaceFits = await workspace.evaluate(element => element.scrollWidth <= element.clientWidth + 1);
+    expect(workspaceFits, `Staff Substitution content should fit within its workspace at ${width}px`).toBe(true);
+    for (const panel of await page.locator(".staff-substitution-panel").all()) {
+      const panelFits = await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1);
+      expect(panelFits, `Substitution history panels should fit at ${width}px`).toBe(true);
+    }
+  }
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
