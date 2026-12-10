@@ -26,6 +26,10 @@ type staffSubstitutionPageService interface {
 type staffSubstitutionCandidateService interface {
 	EligibleCandidates(context.Context,int64,int64,int64,int64,string)([]repository.StaffSubstitutionCandidate,error)
 }
+type staffSubstitutionUncoveredService interface {
+	MarkUncovered(context.Context,int64,int64,int64,string,string)(*repository.StaffSubstitutionUncoveredPeriod,error)
+	ListUncoveredPage(context.Context,int64,int64,string,string,int,int)(repository.StaffSubstitutionUncoveredPage,error)
+}
 type staffSubstitutionReplacementService interface {
 	Replace(context.Context,int64,int64,int64,int64,string)(*repository.StaffSubstitution,error)
 }
@@ -58,6 +62,7 @@ func staffSubstitutionError(c *gin.Context,err error){
 	case errors.Is(err,repository.ErrStaffSubstitutionNotCancellable):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"staff_substitution_completed","message":"Completed substitutions cannot be cancelled; historical coverage is retained."})
 	case errors.Is(err,repository.ErrSchoolTimezoneNotConfigured), errors.Is(err,repository.ErrSchoolTimezoneChanged), errors.Is(err,repository.ErrSchoolTimezoneInvalid):
 		c.JSON(http.StatusConflict,gin.H{"status":"error","code":"school_timezone_unavailable","message":"Configure the school's timezone or refresh the school session before managing substitutions."})
+	case errors.Is(err,repository.ErrStaffSubstitutionUncoveredConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"staff_substitution_uncovered_conflict","message":"This lesson already has active cover or an open uncovered decision. Refresh the page before continuing."})
 	case errors.Is(err,repository.ErrStaffSubstitutionConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"staff_substitution_conflict","message":"The substitute is unavailable because of an existing class, approved leave, or another active coverage assignment in this period. Refresh the timetable and choose another substitute."})
 	case errors.Is(err,repository.ErrInvalidStaffSubstitution),errors.Is(err,services.ErrInvalidStaffSubstitution):c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid substitution details. Check the timetable entry, date, staff, leave reference and reason."})
 	default:c.JSON(http.StatusInternalServerError,gin.H{"status":"error","message":"Unable to process staff substitution"})
@@ -123,4 +128,47 @@ func(h *StaffSubstitutionHandler) Cancel(c *gin.Context){
 	if err!=nil||id<=0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid substitution ID"});return}
 	if err=h.service.Cancel(staffSubstitutionOperationContext(c),actor,school,id);err!=nil{staffSubstitutionError(c,err);return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","message":"Substitution cancelled; history has been retained"})
+}
+
+func (h *StaffSubstitutionHandler) MarkUncovered(c *gin.Context) {
+	actor, school, ok := h.ready(c)
+	if !ok { return }
+	var req struct {
+		TimetableEntryID int64 `json:"timetable_entry_id"`
+		CoverDate string `json:"cover_date"`
+		Reason string `json:"reason"`
+	}
+	if c.ShouldBindJSON(&req) != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid uncovered-period payload"})
+		return
+	}
+	svc, ok := h.service.(staffSubstitutionUncoveredService)
+	if !ok {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Uncovered-period decisions are unavailable"})
+		return
+	}
+	item, err := svc.MarkUncovered(staffSubstitutionOperationContext(c), actor, school, req.TimetableEntryID, req.CoverDate, req.Reason)
+	if err != nil { staffSubstitutionError(c, err); return }
+	if item == nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"status":"error","message":"Unable to record uncovered-period decision"})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"status":"success","uncovered_period":item})
+}
+
+func (h *StaffSubstitutionHandler) ListUncovered(c *gin.Context) {
+	actor, school, ok := h.ready(c)
+	if !ok { return }
+	from, to := strings.TrimSpace(c.Query("from_date")), strings.TrimSpace(c.Query("to_date"))
+	page, size, ok := parseStaffPage(c)
+	if !ok { return }
+	svc, ok := h.service.(staffSubstitutionUncoveredService)
+	if !ok {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Uncovered-period history is unavailable"})
+		return
+	}
+	result, err := svc.ListUncoveredPage(c.Request.Context(), actor, school, from, to, page, size)
+	if err != nil { staffSubstitutionError(c, err); return }
+	if result.Items == nil { result.Items = []repository.StaffSubstitutionUncoveredPeriod{} }
+	c.JSON(http.StatusOK, gin.H{"status":"success","uncovered_periods":result.Items,"pagination":gin.H{"page":page,"page_size":size,"total":result.Total}})
 }
