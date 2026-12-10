@@ -8129,7 +8129,7 @@ test("uncovered history resets to the first page when its date filter changes", 
     } });
   });
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
-  const uncoveredPagination = page.getByRole("group", { name: "Uncovered-period history pagination" });
+  const uncoveredPagination = page.locator('[aria-label="Uncovered-period history pagination"]');
   await expect(uncoveredPagination.getByText("Showing 1–50 of 51")).toBeVisible();
   await uncoveredPagination.getByRole("button", { name: "Next" }).click();
   await expect(uncoveredPagination.getByText("Showing 51–51 of 51")).toBeVisible();
