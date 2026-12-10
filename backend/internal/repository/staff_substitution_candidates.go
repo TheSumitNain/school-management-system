@@ -40,6 +40,13 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 			   AND ay.status<>'closed'
 			   AND $3::date BETWEEN ay.starts_on AND ay.ends_on
 			   AND EXTRACT(ISODOW FROM $3::date)::integer=te.day_of_week
+			   AND EXISTS (
+			     SELECT 1 FROM staff_profiles original_sp
+			      WHERE original_sp.principal_id=te.teacher_principal_id
+			        AND original_sp.school_id=te.school_id
+			        AND original_sp.employment_status='active'
+			        AND (original_sp.employment_end_date IS NULL OR original_sp.employment_end_date >= $3::date)
+			   )
 			   AND ($4=0 OR EXISTS (
 			     SELECT 1 FROM staff_substitutions replacing
 			      WHERE replacing.id=$4 AND replacing.school_id=te.school_id
@@ -57,6 +64,7 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		    ON sp.school_id=sel.school_id
 		   AND sp.staff_type='teaching'
 		   AND sp.employment_status='active'
+			   AND (sp.employment_end_date IS NULL OR sp.employment_end_date >= $3::date)
 		  JOIN users u
 		    ON u.school_id=sp.school_id AND u.principal_id=sp.principal_id AND u.status='active'
 		  JOIN teacher_subject_assignments tsa
