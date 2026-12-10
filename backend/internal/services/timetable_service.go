@@ -17,11 +17,20 @@ type timetableRepository interface {
 	DeleteTimetableEntry(context.Context,int64,int64,int64,int64)error
 }
 
+type timetableSubstitutionLessonOptionsRepository interface { ListTimetableEntryOptions(context.Context,int64,int64,int64,string,int,int)(repository.TimetableEntryOptionsPage,error) }
+
 type timetableMySubstitutionCoverRepository interface {
 	ListMyTimetableSubstitutionCovers(context.Context, int64, int64, int64, int, int) (repository.StaffSubstitutionPage, error)
 }
 
 type TimetableService struct { repository timetableRepository }
+
+func (s *TimetableService) SubstitutionLessonOptions(ctx context.Context, actorID, schoolID, yearID int64, search string, page, pageSize int) (repository.TimetableEntryOptionsPage, error) {
+	empty:=repository.TimetableEntryOptionsPage{Items:[]repository.TimetableEntry{}}
+	if s==nil||s.repository==nil{return empty,repository.ErrTimetableAccessDenied}
+	repo,ok:=s.repository.(timetableSubstitutionLessonOptionsRepository);if !ok{return empty,repository.ErrTimetableAccessDenied}
+	return repo.ListTimetableEntryOptions(ctx,actorID,schoolID,yearID,search,page,pageSize)
+}
 
 func (s *TimetableService) MySubstitutionCovers(ctx context.Context, actorID, schoolID, yearID int64, page, pageSize int) (repository.StaffSubstitutionPage, error) {
 	empty := repository.StaffSubstitutionPage{Items: []repository.StaffSubstitution{}}
