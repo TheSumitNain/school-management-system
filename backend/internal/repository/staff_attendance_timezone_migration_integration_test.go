@@ -36,7 +36,7 @@ func TestStaffAttendanceDateTriggerUsesSchoolTimezonePostgresIntegration(t *test
     `).Scan(&definition); err != nil {
         t.Fatalf("read staff attendance trigger definition: %v", err)
     }
-    for _, required := range []string{"school_local_date", "NEW.school_id", "statement_timestamp()", "effective_end_date", "FOR SHARE"} {
+    for _, required := range []string{"school_local_date", "lock_school_timezone_row", "NEW.school_id", "statement_timestamp()", "effective_end_date"} {
         if !strings.Contains(definition, required) {
             t.Errorf("staff attendance trigger definition missing %q", required)
         }
