@@ -124,6 +124,28 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if expiredOriginalInsertErr==nil { t.Fatal("database accepted a cover after the original teacher's inclusive final working date") }
 	if _,err=tx.Exec(ctx,"UPDATE staff_profiles SET employment_end_date=NULL,employment_end_reason=NULL WHERE school_id=$1 AND principal_id=$2",schoolID,originalID);err!=nil { t.Fatalf("restore original teacher employment dates: %v",err) }
 
+	// The final working date is inclusive for both teachers: candidate lookup
+	// and the database trigger must allow a cover on that exact date.
+	if _,err=tx.Exec(ctx,"UPDATE staff_profiles SET employment_end_date=$2::date,employment_end_reason='relieved' WHERE school_id=$1 AND principal_id=$3",schoolID,coverDate,substituteID);err!=nil { t.Fatalf("set substitute final working date equal to cover date: %v",err) }
+	inclusiveSubstituteCandidates,inclusiveCandidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,0,coverDate)
+	if inclusiveCandidateErr!=nil { t.Fatalf("list candidates on substitute final working date: %v",inclusiveCandidateErr) }
+	foundInclusiveSubstitute:=false
+	for _,candidate:=range inclusiveSubstituteCandidates { if candidate.PrincipalID==substituteID { foundInclusiveSubstitute=true } }
+	if !foundInclusiveSubstitute { t.Fatalf("substitute should remain eligible on inclusive final working date: %+v",inclusiveSubstituteCandidates) }
+	var inclusiveSubstituteCoverID int64
+	if err=tx.QueryRow(ctx,"INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id) VALUES($1,$2,$3,$4::date,$5,$6,'Inclusive substitute final working date',$5) RETURNING id",schoolID,timetableEntryID,periodID,coverDate,originalID,substituteID).Scan(&inclusiveSubstituteCoverID);err!=nil { t.Fatalf("database should allow substitute cover on inclusive final working date: %v",err) }
+	if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID,schoolID,inclusiveSubstituteCoverID);err!=nil { t.Fatalf("cancel inclusive substitute final-date fixture: %v",err) }
+	if _,err=tx.Exec(ctx,"UPDATE staff_profiles SET employment_end_date=NULL,employment_end_reason=NULL WHERE school_id=$1 AND principal_id=$2",schoolID,substituteID);err!=nil { t.Fatalf("restore substitute employment date after inclusive check: %v",err) }
+
+	if _,err=tx.Exec(ctx,"UPDATE staff_profiles SET employment_end_date=$2::date,employment_end_reason='relieved' WHERE school_id=$1 AND principal_id=$3",schoolID,coverDate,originalID);err!=nil { t.Fatalf("set original teacher final working date equal to cover date: %v",err) }
+	inclusiveOriginalCandidates,inclusiveOriginalErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,0,coverDate)
+	if inclusiveOriginalErr!=nil { t.Fatalf("list candidates on original teacher final working date: %v",inclusiveOriginalErr) }
+	if len(inclusiveOriginalCandidates)!=1||inclusiveOriginalCandidates[0].PrincipalID!=substituteID { t.Fatalf("original teacher should remain eligible on inclusive final working date: %+v",inclusiveOriginalCandidates) }
+	var inclusiveOriginalCoverID int64
+	if err=tx.QueryRow(ctx,"INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id) VALUES($1,$2,$3,$4::date,$5,$6,'Inclusive original final working date',$5) RETURNING id",schoolID,timetableEntryID,periodID,coverDate,originalID,substituteID).Scan(&inclusiveOriginalCoverID);err!=nil { t.Fatalf("database should allow cover on original teacher inclusive final working date: %v",err) }
+	if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID,schoolID,inclusiveOriginalCoverID);err!=nil { t.Fatalf("cancel inclusive original final-date fixture: %v",err) }
+	if _,err=tx.Exec(ctx,"UPDATE staff_profiles SET employment_end_date=NULL,employment_end_reason=NULL WHERE school_id=$1 AND principal_id=$2",schoolID,originalID);err!=nil { t.Fatalf("restore original teacher employment date after inclusive check: %v",err) }
+
 	candidates,candidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,0,coverDate)
 	if candidateErr!=nil{t.Fatalf("list eligible substitute candidates: %v",candidateErr)}
 	if len(candidates)!=1||candidates[0].PrincipalID!=substituteID||candidates[0].DailyCoverCount!=0||candidates[0].WeeklyCoverCount!=0{t.Fatalf("unexpected eligible substitute candidates before cover: %+v",candidates)}
