@@ -96,7 +96,7 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if daysUntilMonday==0{daysUntilMonday=7}
 	coverDate:=nowIST.AddDate(0,0,daysUntilMonday).Format("2006-01-02")
 	candidateRepo:=NewAcademicRepository(tx)
-	candidates,candidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,coverDate)
+	candidates,candidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,0,coverDate)
 	if candidateErr!=nil{t.Fatalf("list eligible substitute candidates: %v",candidateErr)}
 	if len(candidates)!=1||candidates[0].PrincipalID!=substituteID||candidates[0].DailyCoverCount!=0||candidates[0].WeeklyCoverCount!=0{t.Fatalf("unexpected eligible substitute candidates before cover: %+v",candidates)}
 	var substitutionID int64
