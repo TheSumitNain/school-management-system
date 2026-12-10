@@ -52,7 +52,7 @@ These are product expectations, not permission to copy another product's workflo
 1. **Standalone test organization:** automated acceptance currently lives in the shared `staff-management.spec.ts` and `staff-responsive.spec.ts`, not a dedicated `staff-substitution.spec.ts`. Shared coverage now includes assignment, weekday validation, no-candidate/uncovered declaration, stale-candidate conflict recovery, replacement confirmation, cancellation/history, 50-row pagination/export, export failure, read-only permission behavior and responsive rendering. A standalone spec remains a maintainability improvement, not an untested workflow claim.
 2. **Excluded-candidate explanations:** the server returns only eligible candidates. A reason-coded list of otherwise-active teachers is deliberately deferred until a permission/data contract can prevent disclosure of unrelated staff, leave and timetable information.
 3. **Timetable payload minimization:** lesson selection currently reads the academic-year timetable-entry collection. Review a focused server-side lesson lookup (for example, selected weekday/date) to reduce payload while retaining one bounded request and avoiding per-row calls.
-4. **Notifications and substitute-facing dated timetable:** both are explicitly deferred. Current success messages describe only saved assignment/decision state; they do not claim a notification was delivered. The recurring timetable remains unchanged, and no substitute-facing cover view is claimed until its own permission-gated read workflow is integrated and tested.
+4. **Notifications:** delivery remains deferred. Current success messages describe only saved assignment/decision state; they do not claim a notification was delivered.
 5. **Final verification:** the latest backend run passed on an earlier uncovered-workflow commit, but the latest combined frontend/backend runs for the current branch head must both finish successfully. Browser acceptance must include the newest uncovered-history pagination correction before this page can be marked complete.
 
 ## Functional requirements
@@ -111,7 +111,7 @@ Show useful workload context (for example, current day's and current week's acti
 - History remains available after staff profile changes, timetable edits and cancellation through immutable snapshots.
 
 ### G. Notifications and timetable integration
-- A successful assignment/replacement/cancellation should eventually be reflected in the substitute's dated timetable/cover view without changing the recurring timetable. This view is not yet integrated.
+- A substitute teacher can view their own active upcoming dated covers from the read-only Timetable page. The query is scoped to the authenticated principal, school, academic year and configured school date; it does not accept a client-supplied teacher ID. It uses a separate paginated read and never mutates recurring timetable entries.
 - Notification delivery is deferred: current code provides transient browser toasts only, not a persisted substitute notification workflow. Do not claim a notification was sent.
 - Keep the page's audit trail authoritative even if a notification channel is unavailable.
 

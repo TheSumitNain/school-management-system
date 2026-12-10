@@ -112,6 +112,19 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	var substitutionID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
 		VALUES($1,$2,$3,$4::date,$5,$6,'Cover for approved absence',$5) RETURNING id`,schoolID,timetableEntryID,periodID,coverDate,originalID,substituteID).Scan(&substitutionID);err!=nil{t.Fatalf("create valid dated substitution: %v",err)}
+	// A substitute teacher sees their own future dated cover in the
+	// timetable read workflow, while the original teacher does not see it as
+	// an assigned cover. The recurring timetable remains a separate record.
+	ownCovers, ownCoverErr := timetableRepo.ListMyTimetableSubstitutionCovers(ctx, substituteID, schoolID, yearID, 1, 50)
+	if ownCoverErr != nil { t.Fatalf("list substitute teacher's own dated covers: %v", ownCoverErr) }
+	if ownCovers.Total != 1 || len(ownCovers.Items) != 1 || ownCovers.Items[0].ID != substitutionID || ownCovers.Items[0].SubstituteTeacherPrincipalID != substituteID {
+		t.Fatalf("substitute should see only their own active future cover: %+v", ownCovers)
+	}
+	originalCovers, originalCoverErr := timetableRepo.ListMyTimetableSubstitutionCovers(ctx, originalID, schoolID, yearID, 1, 50)
+	if originalCoverErr != nil { t.Fatalf("list original teacher's own dated covers: %v", originalCoverErr) }
+	if originalCovers.Total != 0 || len(originalCovers.Items) != 0 {
+		t.Fatalf("original teacher must not see another teacher's substitute assignment: %+v", originalCovers)
+	}
 	var uncoveredStatus string
 	var uncoveredResolvedSubstitutionID int64
 	if err=tx.QueryRow(ctx,`SELECT status,resolved_substitution_id FROM staff_substitution_uncovered_periods WHERE id=$1`,uncoveredDecision.ID).Scan(&uncoveredStatus,&uncoveredResolvedSubstitutionID);err!=nil{
