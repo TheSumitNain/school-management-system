@@ -866,6 +866,21 @@ export function getStaffSubstitutions(filters:{fromDate:string;toDate:string;sta
   if(filters.staffPrincipalID)params.set("staff_principal_id",String(filters.staffPrincipalID));
   return api<{substitutions:StaffSubstitution[];pagination:StaffPageInfo}>(`/school/staff-substitutions?${params.toString()}`,{signal});
 }
+export type StaffSubstitutionUncoveredPeriod = {
+  id:number; timetable_entry_id:number; cover_date:string; class_name:string; section_name:string;
+  subject_name:string; original_teacher_principal_id:number; original_teacher_name:string;
+  period_number:number; period_name:string; starts_at:string; ends_at:string; room?:string|null;
+  reason:string; status:"open"|"resolved"; recorded_by_principal_id:number; recorded_at:string;
+  resolved_by_principal_id?:number|null; resolved_at?:string|null; resolved_substitution_id?:number|null;
+};
+export function getStaffSubstitutionUncoveredPeriods(filters:{fromDate:string;toDate:string;page?:number;pageSize?:number},signal?:AbortSignal){
+  const params=new URLSearchParams({from_date:filters.fromDate,to_date:filters.toDate,page:String(filters.page??1),page_size:String(filters.pageSize??50)});
+  return api<{uncovered_periods:StaffSubstitutionUncoveredPeriod[];pagination:StaffPageInfo}>(`/school/staff-substitutions/uncovered?${params.toString()}`,{signal});
+}
+export function markStaffSubstitutionUncovered(input:{timetable_entry_id:number;cover_date:string;reason:string}){
+  return api<{uncovered_period:StaffSubstitutionUncoveredPeriod}>("/school/staff-substitutions/uncovered",{method:"POST",body:JSON.stringify(input)});
+}
+
 export type StaffSubstitutionCandidate = {
   principal_id: number;
   full_name: string;
