@@ -96,6 +96,34 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if daysUntilMonday==0{daysUntilMonday=7}
 	coverDate:=nowIST.AddDate(0,0,daysUntilMonday).Format("2006-01-02")
 	candidateRepo:=NewAcademicRepository(tx)
+
+	// An inclusive final working date must not be exceeded by either side of
+	// a dated cover, even while employment_status remains active.
+	coverDateValue,coverDateParseErr:=time.Parse("2006-01-02",coverDate)
+	if coverDateParseErr!=nil { t.Fatalf("parse cover date for employment-end checks: %v",coverDateParseErr) }
+	afterFinalWorkDate:=coverDateValue.AddDate(0,0,-1).Format("2006-01-02")
+	if _,err=tx.Exec(ctx,"UPDATE staff_profiles SET employment_end_date=$2::date,employment_end_reason='relieved' WHERE school_id=$1 AND principal_id=$3",schoolID,afterFinalWorkDate,substituteID);err!=nil { t.Fatalf("set substitute final working date: %v",err) }
+	expiredSubstituteCandidates,expiredCandidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,0,coverDate)
+	if expiredCandidateErr!=nil { t.Fatalf("list candidates after substitute final working date: %v",expiredCandidateErr) }
+	for _,candidate:=range expiredSubstituteCandidates { if candidate.PrincipalID==substituteID { t.Fatalf("substitute after final working date remained eligible: %+v",candidate) } }
+	expiredSubstituteInsert,beginErr:=tx.Begin(ctx)
+	if beginErr!=nil { t.Fatalf("begin expired-substitute database guard savepoint: %v",beginErr) }
+	_,expiredSubstituteInsertErr:=expiredSubstituteInsert.Exec(ctx,"INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id) VALUES($1,$2,$3,$4::date,$5,$6,'Expired substitute must be rejected',$5)",schoolID,timetableEntryID,periodID,coverDate,originalID,substituteID)
+	if rollbackErr:=expiredSubstituteInsert.Rollback(ctx);rollbackErr!=nil { t.Fatalf("rollback expired-substitute database guard savepoint: %v",rollbackErr) }
+	if expiredSubstituteInsertErr==nil { t.Fatal("database accepted a substitute after their inclusive final working date") }
+	if _,err=tx.Exec(ctx,"UPDATE staff_profiles SET employment_end_date=NULL,employment_end_reason=NULL WHERE school_id=$1 AND principal_id=$2",schoolID,substituteID);err!=nil { t.Fatalf("restore substitute employment dates: %v",err) }
+
+	if _,err=tx.Exec(ctx,"UPDATE staff_profiles SET employment_end_date=$2::date,employment_end_reason='relieved' WHERE school_id=$1 AND principal_id=$3",schoolID,afterFinalWorkDate,originalID);err!=nil { t.Fatalf("set original teacher final working date: %v",err) }
+	expiredOriginalCandidates,expiredOriginalErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,0,coverDate)
+	if expiredOriginalErr!=nil { t.Fatalf("list candidates after original teacher final working date: %v",expiredOriginalErr) }
+	if len(expiredOriginalCandidates)!=0 { t.Fatalf("lesson after original teacher final working date should not expose substitute candidates: %+v",expiredOriginalCandidates) }
+	expiredOriginalInsert,beginErr:=tx.Begin(ctx)
+	if beginErr!=nil { t.Fatalf("begin expired-original database guard savepoint: %v",beginErr) }
+	_,expiredOriginalInsertErr:=expiredOriginalInsert.Exec(ctx,"INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id) VALUES($1,$2,$3,$4::date,$5,$6,'Expired original teacher must be rejected',$5)",schoolID,timetableEntryID,periodID,coverDate,originalID,substituteID)
+	if rollbackErr:=expiredOriginalInsert.Rollback(ctx);rollbackErr!=nil { t.Fatalf("rollback expired-original database guard savepoint: %v",rollbackErr) }
+	if expiredOriginalInsertErr==nil { t.Fatal("database accepted a cover after the original teacher's inclusive final working date") }
+	if _,err=tx.Exec(ctx,"UPDATE staff_profiles SET employment_end_date=NULL,employment_end_reason=NULL WHERE school_id=$1 AND principal_id=$2",schoolID,originalID);err!=nil { t.Fatalf("restore original teacher employment dates: %v",err) }
+
 	candidates,candidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,0,coverDate)
 	if candidateErr!=nil{t.Fatalf("list eligible substitute candidates: %v",candidateErr)}
 	if len(candidates)!=1||candidates[0].PrincipalID!=substituteID||candidates[0].DailyCoverCount!=0||candidates[0].WeeklyCoverCount!=0{t.Fatalf("unexpected eligible substitute candidates before cover: %+v",candidates)}
