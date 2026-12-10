@@ -352,5 +352,11 @@ BEGIN
 END;
 $v102_v89$;
 
-REVOKE ALL ON FUNCTION public.lock_school_timezone_row(bigint) FROM school_runtime;
+DO $v103_runtime_revoke$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'school_runtime') THEN
+        EXECUTE 'REVOKE ALL ON FUNCTION public.lock_school_timezone_row(bigint) FROM school_runtime';
+    END IF;
+END;
+$v103_runtime_revoke$;
 DROP FUNCTION public.lock_school_timezone_row(bigint);
