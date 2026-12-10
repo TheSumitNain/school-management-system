@@ -163,6 +163,39 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	if err:=pool.QueryRow(ctx,`SELECT count(*) FROM staff_substitutions WHERE school_id=$1 AND substitute_teacher_principal_id=$2 AND cover_date=$3::date AND period_id=$4 AND status='active'`,schoolID,substitute,coverDate,periodID).Scan(&activeCount);err!=nil { t.Fatalf("count active substitute assignments: %v",err) }
 	if activeCount!=1 { t.Fatalf("race left %d active assignments; want 1",activeCount) }
 
+	// Two administrators replacing the same active cover must serialize on
+	// the source row: exactly one replacement succeeds and history stays intact.
+	var sourceSubstitutionID int64
+	if err:=pool.QueryRow(ctx,`SELECT id FROM staff_substitutions WHERE school_id=$1 AND timetable_entry_id=$2 AND status='active'`,schoolID,successfulEntryID).Scan(&sourceSubstitutionID);err!=nil { t.Fatalf("load source cover for replacement race: %v",err) }
+	alternateSubstituteID:=originalOne
+	if winningOriginalID==originalOne { alternateSubstituteID=originalTwo }
+	type replacementOutcome struct { item *StaffSubstitution; err error }
+	replacementResults:=make(chan replacementOutcome,2)
+	for i:=0;i<2;i++ {
+		go func(){
+			item,replaceErr:=(&AcademicRepository{db:pool}).ReplaceStaffSubstitution(ctx,actorPrincipalID,schoolID,sourceSubstitutionID,alternateSubstituteID,"Concurrent replacement race")
+			replacementResults<-replacementOutcome{item:item,err:replaceErr}
+		}()
+	}
+	replacementSuccesses,replacementConflicts:=0,0
+	var replacementID int64
+	for i:=0;i<2;i++ {
+		select {
+		case result:=<-replacementResults:
+			if result.err==nil { replacementSuccesses++; if result.item==nil { t.Fatal("successful concurrent replacement returned nil item") }; replacementID=result.item.ID
+			} else if errors.Is(result.err,ErrStaffSubstitutionNotFound) { replacementConflicts++
+			} else { t.Fatalf("unexpected concurrent replacement error: %v",result.err) }
+		case <-ctx.Done(): t.Fatalf("timed out collecting replacement race results: %v",ctx.Err())
+		}
+	}
+	if replacementSuccesses!=1||replacementConflicts!=1 { t.Fatalf("replacement race successes=%d conflicts=%d; want exactly one each",replacementSuccesses,replacementConflicts) }
+	var sourceStatus string
+	if err:=pool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE school_id=$1 AND id=$2`,schoolID,sourceSubstitutionID).Scan(&sourceStatus);err!=nil { t.Fatalf("read source cover after replacement race: %v",err) }
+	if sourceStatus!="cancelled" { t.Fatalf("source cover status=%q; want cancelled",sourceStatus) }
+	var activeReplacementCount int
+	if err:=pool.QueryRow(ctx,`SELECT count(*) FROM staff_substitutions WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=$3::date AND status='active'`,schoolID,successfulEntryID,coverDate).Scan(&activeReplacementCount);err!=nil { t.Fatalf("count active replacement covers: %v",err) }
+	if activeReplacementCount!=1 { t.Fatalf("replacement race left %d active covers; want exactly one",activeReplacementCount) }
+
 	// Neither side of an active future substitution may be disabled. The
 	// database guard is authoritative, and the repository returns a stable
 	// domain error so the School Admin UI can explain the required action.
