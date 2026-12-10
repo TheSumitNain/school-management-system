@@ -624,7 +624,7 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if linkSavepointErr!=nil{t.Fatalf("begin released-date leave-link savepoint: %v",linkSavepointErr)}
 	_,invalidOriginalLeaveLinkErr:=invalidOriginalLeaveLink.Exec(ctx,`INSERT INTO staff_substitutions
 		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,approved_leave_request_id,reason,created_by_principal_id)
-		VALUES($1,$2,$3,$4::date,$5,$6,$7,'Must reject partially cancelled original leave link',$5)`,schoolID,timetableEntryID,periodID,coverDate,originalID,substituteID,originalPartialLeaveID)
+		VALUES($1,$2,$3,$4::date,$5,$6,$7,'Must reject partially cancelled original leave link',$5)`,schoolID,timetableEntryID,thirdPeriodID,coverDate,originalID,substituteID,originalPartialLeaveID)
 	if rollbackErr:=invalidOriginalLeaveLink.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback released-date leave-link savepoint: %v",rollbackErr)}
 	if invalidOriginalLeaveLinkErr==nil{t.Fatal("database accepted an original-teacher leave reference on a date released by partial cancellation")}
 	retainedOriginalLeaveDate:=coverDateValue.AddDate(0,0,-7).Format("2006-01-02")
@@ -632,7 +632,7 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if validLinkSavepointErr!=nil{t.Fatalf("begin retained-date leave-link savepoint: %v",validLinkSavepointErr)}
 	if _,err=validOriginalLeaveLink.Exec(ctx,`INSERT INTO staff_substitutions
 		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,approved_leave_request_id,reason,created_by_principal_id)
-		VALUES($1,$2,$3,$4::date,$5,$6,$7,'Retained original leave date remains linkable',$5)`,schoolID,timetableEntryID,periodID,retainedOriginalLeaveDate,originalID,substituteID,originalPartialLeaveID);err!=nil{
+		VALUES($1,$2,$3,$4::date,$5,$6,$7,'Retained original leave date remains linkable',$5)`,schoolID,timetableEntryID,thirdPeriodID,retainedOriginalLeaveDate,originalID,substituteID,originalPartialLeaveID);err!=nil{
 		_ = validOriginalLeaveLink.Rollback(ctx)
 		t.Fatalf("database should allow original-teacher leave reference on retained approved date: %v",err)
 	}
