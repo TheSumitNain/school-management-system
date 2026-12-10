@@ -76,6 +76,12 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		   AND ss.cover_date >= date_trunc('week',$3::date)::date
 		   AND ss.cover_date < date_trunc('week',$3::date)::date + 7
 		 WHERE sp.principal_id<>sel.teacher_principal_id
+		   AND ($4=0 OR sp.principal_id<>(
+		     SELECT replacing.substitute_teacher_principal_id FROM staff_substitutions replacing
+		      WHERE replacing.id=$4 AND replacing.school_id=sel.school_id
+		        AND replacing.timetable_entry_id=sel.id AND replacing.cover_date=$3::date
+		        AND replacing.status='active'
+		   ))
 		   AND NOT EXISTS (
 		     SELECT 1 FROM timetable_entries busy
 		      WHERE busy.school_id=sel.school_id
