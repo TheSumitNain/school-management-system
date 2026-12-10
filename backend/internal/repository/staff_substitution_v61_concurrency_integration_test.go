@@ -206,14 +206,14 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	if !errors.Is(profileErr, ErrStaffProfileHasActiveSubstitutions) && !errors.Is(profileErr, ErrStaffProfileHasActiveAssignments) {
 		t.Fatalf("inactivate original teacher with active substitution/teaching assignment error=%v; want a lifecycle conflict", profileErr)
 	}
-	for _, teacherID := range []int64{winningOriginalID, substitute} {
+	for _, teacherID := range []int64{winningOriginalID, alternateSubstitute} {
 		if err := userRepo.DisableStaffAccount(ctx, actorPrincipalID, schoolID, teacherID); !errors.Is(err, ErrStaffProfileHasActiveSubstitutions) {
 			t.Fatalf("disable teacher %d with active substitution error=%v; want ErrStaffProfileHasActiveSubstitutions", teacherID, err)
 		}
 	}
 	var stillActive int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM auth_principals WHERE id=ANY($1::bigint[]) AND status='active'`, []int64{originalOne, substitute}).Scan(&stillActive); err != nil {
-		t.Fatalf("verify both substitution teachers remain active: %v", err)
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM auth_principals WHERE id=ANY($1::bigint[]) AND status='active'`, []int64{originalOne, alternateSubstitute}).Scan(&stillActive); err != nil {
+		t.Fatalf("verify original and replacement teachers remain active: %v", err)
 	}
 	if stillActive != 2 { t.Fatalf("active substitution teachers remaining=%d; want 2", stillActive) }
 
