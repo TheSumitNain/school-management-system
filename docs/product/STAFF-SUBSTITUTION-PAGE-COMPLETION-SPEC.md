@@ -38,10 +38,10 @@ These are product expectations, not permission to copy another product's workflo
 - Candidate workload context (daily and Monday–Sunday weekly active cover counts), used only for advisory deterministic ordering.
 - Candidate picker loading, retry/error and no-eligible-candidate states; changing lesson/date clears the previous selection.
 - Transactional create guards remain authoritative if availability changes after the candidate read.
-- Atomic replacement endpoint/service/repository workflow: locks the existing active cover, cancels it, inserts the replacement and writes both audit events in one transaction; any failure rolls back to the original active cover.
+- Atomic replacement endpoint/service/repository workflow: locks the existing active cover, cancels it, inserts the replacement and writes both audit events in one transaction; any failure rolls back to the original active cover. PostgreSQL integration now exercises simultaneous replacement attempts against the same source cover and expects one winner plus one clean conflict.
 - Replacement candidate lookup can exclude only the exact active cover being replaced; the exclusion is validated against school, lesson and cover date.
-- UI replacement action reuses the lesson/date candidate picker, requires a replacement reason, and retains the old cover until the replacement succeeds.
-- Shared Staff Management Playwright acceptance now exercises assignment, replacement, cancellation history and audit refresh; PostgreSQL integration covers exclusion-aware candidate lookup and atomic replacement.
+- UI replacement action reuses the lesson/date candidate picker, requires a replacement reason, retains the old cover until the replacement succeeds, and presents a confirmation summary naming the lesson/date and old/new substitute before commit.
+- Shared Staff Management Playwright acceptance now exercises assignment, replacement confirmation details, cancellation history and audit refresh; PostgreSQL integration covers exclusion-aware candidate lookup, atomic rollback and concurrent replacement serialization. Service tests cover replacement input validation and repository forwarding.
 - Cancellation of today/future coverage; completed cover cannot be cancelled.
 - Immutable snapshots and append-only audit events; cancelled history is retained.
 - Paginated history, staff/date filters and full CSV export.
@@ -54,7 +54,7 @@ These are product expectations, not permission to copy another product's workflo
 3. Eligible results are filtered server-side, but the page does not show a reason-coded list of otherwise-active teachers who were excluded. Decide whether that transparency is useful without leaking staff/leave information, then implement only with an explicit permission/data contract.
 4. The current page reads the academic-year timetable-entry list for lesson selection. Review whether a focused absence/lesson query can reduce payload without introducing per-row API calls.
 5. Notifications and substitute-facing dated timetable visibility are not established by the current page contract; do not claim delivery or expose a cover view until the relevant in-app workflow is integrated and tested.
-6. Confirm the replacement action's confirmation/summary UX. Replacement audit rollback is now covered by PostgreSQL integration tests.
+6. Replacement confirmation/summary UX is implemented and covered by the shared Staff Management Playwright flow. Final CI and browser acceptance must pass before this item is closed.
 
 ## Functional requirements
 
