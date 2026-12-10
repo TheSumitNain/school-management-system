@@ -70,6 +70,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   const [formError,setFormError]=useState("");
   const [cancelTarget,setCancelTarget]=useState<StaffSubstitution|null>(null);
   const [replaceTarget,setReplaceTarget]=useState<StaffSubstitution|null>(null);
+  const [replaceConfirmOpen,setReplaceConfirmOpen]=useState(false);
   const writeLocks=useRef({create:false,cancel:false});
   useEffect(()=>{
     if(todayDate&&!fromDate&&!toDate){
@@ -78,7 +79,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
     }
   },[todayDate,range.from,range.to,fromDate,toDate]);
   useEffect(()=>{
-    if(!canManage){setCancelTarget(null);setReplaceTarget(null);}
+    if(!canManage){setCancelTarget(null);setReplaceTarget(null);setReplaceConfirmOpen(false);}
     if(!canReadTimetable)setEntryID("");
     if(!canReadLeave)setLeaveRequestID("");
   },[canManage,canReadTimetable,canReadLeave]);
@@ -133,24 +134,23 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
     setFieldErrors(next);
     setFormError("");
     if(Object.keys(next).length)return;
+    if(replaceTarget){
+      setReplaceConfirmOpen(true);
+      return;
+    }
     if(writeLocks.current.create)return;
     writeLocks.current.create=true;
     try{
-      if(replaceTarget){
-        await replace.mutateAsync({substitutionID:replaceTarget.id,substituteTeacherPrincipalID:Number(substituteID),reason:reason.trim()});
-        notifyToast("success","Substitute replaced. Cancellation and new assignment were saved together.");
-      }else{
-        await create.mutateAsync({
-          timetable_entry_id:selectedEntry!.id,
-          original_teacher_principal_id:selectedEntry!.teacher_principal_id,
-          substitute_teacher_principal_id:Number(substituteID),
-          cover_date:coverDate,
-          approved_leave_request_id:leaveRequestID?Number(leaveRequestID):null,
-          reason:reason.trim(),
-        });
-        notifyToast("success","Substitute teacher assigned. The recurring timetable remains unchanged.");
-      }
-      setReplaceTarget(null);setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});
+      await create.mutateAsync({
+        timetable_entry_id:selectedEntry!.id,
+        original_teacher_principal_id:selectedEntry!.teacher_principal_id,
+        substitute_teacher_principal_id:Number(substituteID),
+        cover_date:coverDate,
+        approved_leave_request_id:leaveRequestID?Number(leaveRequestID):null,
+        reason:reason.trim(),
+      });
+      notifyToast("success","Substitute teacher assigned. The recurring timetable remains unchanged.");
+      setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});
     }catch(error){
       const message=errorText(error,"Unable to assign substitute. Check staff eligibility and timetable conflicts.");
       let candidateStillEligible=true;
@@ -169,6 +169,34 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
       }
     }
     finally{writeLocks.current.create=false;}
+  };
+
+  const confirmReplace=async()=>{
+    if(!replaceTarget||!canManage||!selectedEntry||!substituteID)return;
+    if(writeLocks.current.create)return;
+    writeLocks.current.create=true;
+    try{
+      await replace.mutateAsync({substitutionID:replaceTarget.id,substituteTeacherPrincipalID:Number(substituteID),reason:reason.trim()});
+      notifyToast("success","Substitute replaced. Cancellation and new assignment were saved together.");
+      setReplaceConfirmOpen(false);setReplaceTarget(null);setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});setFormError("");
+    }catch(error){
+      const message=errorText(error,"Unable to replace substitute. Check staff eligibility and timetable conflicts.");
+      let candidateStillEligible=true;
+      try{
+        const refreshed=await candidateQuery.refetch();
+        candidateStillEligible=(refreshed.data?.candidates??[]).some(item=>item.principal_id===Number(substituteID));
+      }catch{
+        // Preserve the replacement error if availability refresh also fails.
+      }
+      setReplaceConfirmOpen(false);
+      if(!candidateStillEligible){
+        setSubstituteID("");
+        setFieldErrors(current=>({...current,substitute:"Availability changed. Select an updated eligible substitute."}));
+        setFormError(message+" The selected teacher is no longer available; choose from the refreshed list.");
+      }else{
+        setFormError(message);
+      }
+    }finally{writeLocks.current.create=false;}
   };
 
   const exportAllSubstitutions=async()=>{
@@ -309,6 +337,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
       <p className="staff-substitution-footnote"><Clock3 size={13}/> Completed is derived from the cover date. Cancelled records remain in history. Timetable entries with substitution history cannot be hard-deleted.</p>
     </section>}
     {!canRead&&!canManage&&<p className="staff-substitution-error" role="alert">You do not have permission to view or manage substitute coverage.</p>}
+    <ConfirmDialog open={replaceConfirmOpen&&replaceTarget!==null} title="Confirm substitute replacement?" description={replaceTarget&&selectedEntry?<>Replace cover #{replaceTarget.id} for {replaceTarget.class_name} {replaceTarget.section_name} · {replaceTarget.subject_name} on {formatDate(replaceTarget.cover_date)} (Period {replaceTarget.period_number})? <strong>{replaceTarget.substitute_teacher_name}</strong> will be replaced by <strong>{candidateQuery.data?.candidates.find(item=>item.principal_id===Number(substituteID))?.full_name||"the selected teacher"}</strong>. The original teacher and recurring timetable stay unchanged. Reason: {reason.trim()}</>:"Review the replacement details before confirming."} confirmLabel="Replace substitute" pending={replace.isPending} onCancel={()=>{if(!replace.isPending)setReplaceConfirmOpen(false);}} onConfirm={()=>void confirmReplace()}/>
     <ConfirmDialog open={cancelTarget!==null} title="Cancel substitute coverage?" description={cancelTarget?"Cancel the cover for "+cancelTarget.class_name+" "+cancelTarget.section_name+" on "+formatDate(cancelTarget.cover_date)+"? The original recurring timetable will remain unchanged and the cancellation will be audited.":""} confirmLabel="Cancel cover" pending={cancel.isPending} onCancel={()=>{if(!cancel.isPending){setCancelTarget(null);}}} onConfirm={()=>void confirmCancel()}/>
   </section>;
 }
