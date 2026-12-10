@@ -136,6 +136,12 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 			WHERE te.id=$1 AND te.school_id=$2 AND ay.status<>'closed'
 			  AND $3::date BETWEEN ay.starts_on AND ay.ends_on
 			  AND EXTRACT(ISODOW FROM $3::date)::integer=te.day_of_week
+			  AND ($4=0 OR EXISTS (
+			    SELECT 1 FROM staff_substitutions replacing
+			     WHERE replacing.id=$4 AND replacing.school_id=te.school_id
+			       AND replacing.timetable_entry_id=te.id
+			       AND replacing.cover_date=$3::date AND replacing.status='active'
+			  ))
 		)`, timetableEntryID, schoolID, coverDate).Scan(&exists)
 		if err != nil { return nil, fmt.Errorf("verify substitution lesson: %w", err) }
 		if !exists { return nil, ErrStaffSubstitutionNotFound }
