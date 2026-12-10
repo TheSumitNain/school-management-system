@@ -7,6 +7,9 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
     "staff.leave.read",
     "staff.holidays.read",
     "staff.holidays.manage",
+    "staff.substitutions.read",
+    "staff.substitutions.manage",
+    "timetable.read",
   ];
 
   await page.route("**/api/**", async route => {
@@ -40,6 +43,20 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
     }
     if (path === "/school/staff" && request.method() === "GET") {
       await route.fulfill({ json: { staff: [] } });
+      return;
+    }
+    if (path === "/school/staff-substitutions" && request.method() === "GET") {
+      const pageNumber = Number(url.searchParams.get("page") ?? 1);
+      const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+      await route.fulfill({ json: { substitutions: [], pagination: { page: pageNumber, page_size: pageSize, total: 0 } } });
+      return;
+    }
+    if (path === "/school/timetable/current-year" && request.method() === "GET") {
+      await route.fulfill({ json: { academic_year: { id: 2026, name: "2026–27", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true } } });
+      return;
+    }
+    if (path === "/school/timetable/entries" && request.method() === "GET") {
+      await route.fulfill({ json: { entries: [] } });
       return;
     }
     if (path === "/school/staff-attendance" && request.method() === "GET") {
@@ -120,6 +137,8 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
   await expect(page.getByRole("heading", { name: "All staff" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Search staff by name, code, designation, mobile or username" })).toBeVisible();
 
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Substitute Teacher Coverage" })).toBeVisible();
   await page.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Leave applications" })).toBeVisible();
   await page.getByRole("button", { name: "Holiday calendar", exact: true }).click();
@@ -141,6 +160,7 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
     { tab: "Staff Directory", heading: "All staff" },
     { tab: "Attendance", heading: "Staff attendance" },
     { tab: "Leave & Holidays", heading: "Leave & Holidays" },
+    { tab: "Substitutions", heading: "Substitute Teacher Coverage" },
   ]) {
     await page.getByRole("button", { name: section.tab, exact: true }).click();
     await expect(page.getByRole("heading", { name: section.heading })).toBeVisible();
