@@ -26,6 +26,9 @@ type staffSubstitutionPageService interface {
 type staffSubstitutionCandidateService interface {
 	EligibleCandidates(context.Context,int64,int64,int64,string)([]repository.StaffSubstitutionCandidate,error)
 }
+type staffSubstitutionReplacementService interface {
+	Replace(context.Context,int64,int64,int64,int64,string)(*repository.StaffSubstitution,error)
+}
 type StaffSubstitutionHandler struct { service StaffSubstitutionManagementService }
 func NewStaffSubstitutionHandler(service StaffSubstitutionManagementService)*StaffSubstitutionHandler{return &StaffSubstitutionHandler{service:service}}
 func(h *StaffSubstitutionHandler) ready(c *gin.Context)(int64,int64,bool){
@@ -95,6 +98,21 @@ func(h *StaffSubstitutionHandler) Create(c *gin.Context){
 	if err!=nil{staffSubstitutionError(c,err);return};if item==nil{c.JSON(http.StatusInternalServerError,gin.H{"status":"error","message":"Unable to create staff substitution"});return}
 	c.JSON(http.StatusCreated,gin.H{"status":"success","substitution":item})
 }
+
+func(h *StaffSubstitutionHandler) Replace(c *gin.Context){
+	actor,school,ok:=h.ready(c);if !ok{return}
+	id,err:=strconv.ParseInt(c.Param("substitutionID"),10,64)
+	if err!=nil||id<=0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid substitution ID"});return}
+	var req struct{SubstituteTeacherPrincipalID int64 `json:"substitute_teacher_principal_id"`;Reason string `json:"reason"`}
+	if c.ShouldBindJSON(&req)!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid replacement payload"});return}
+	svc,ok:=h.service.(staffSubstitutionReplacementService)
+	if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Substitution replacement is unavailable"});return}
+	item,err:=svc.Replace(staffSubstitutionOperationContext(c),actor,school,id,req.SubstituteTeacherPrincipalID,req.Reason)
+	if err!=nil{staffSubstitutionError(c,err);return}
+	if item==nil{c.JSON(http.StatusInternalServerError,gin.H{"status":"error","message":"Unable to replace staff substitution"});return}
+	c.JSON(http.StatusCreated,gin.H{"status":"success","substitution":item})
+}
+
 func(h *StaffSubstitutionHandler) Cancel(c *gin.Context){
 	actor,school,ok:=h.ready(c);if !ok{return};id,err:=strconv.ParseInt(c.Param("substitutionID"),10,64)
 	if err!=nil||id<=0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid substitution ID"});return}
