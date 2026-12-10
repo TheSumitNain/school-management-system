@@ -560,7 +560,7 @@ export function useStaffSubstitutionsQuery(filters:{fromDate:string;toDate:strin
 }
 export function useStaffSubstitutionCandidatesQuery(timetableEntryID:number,coverDate:string,enabled=true){
   return useQuery({
-    queryKey:[...staffSubstitutionQueryKeys.root(),"eligible-candidates",timetableEntryID,coverDate] as const,
+    queryKey:[...staffSubstitutionQueryKeys.all,"eligible-candidates",timetableEntryID,coverDate] as const,
     queryFn:({signal})=>getStaffSubstitutionCandidates(timetableEntryID,coverDate,signal),
     enabled:enabled&&timetableEntryID>0&&Boolean(coverDate),
     staleTime:0,
