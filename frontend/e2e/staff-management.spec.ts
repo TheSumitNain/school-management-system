@@ -437,6 +437,20 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
       }] } });
       return;
     }
+    if (path === "/school/timetable/substitution-lesson-options" && method === "GET") {
+      const search = (url.searchParams.get("search") ?? "").toLowerCase();
+      const lessons = [{
+        id: 81, school_id: 10, academic_year_id: 2026, section_id: 301, section_name: "A", class_name: "Class 6",
+        subject_id: 9, subject_name: "Mathematics", teacher_principal_id: 501, teacher_username: "teacher.workload",
+        teacher_subject_assignment_id: 12, period_id: 4, period_number: 2, period_name: "Period 2",
+        starts_at: "09:40", ends_at: "10:20", day_of_week: 1, room: "Room 12",
+      }];
+      const matching = lessons.filter(item => !search || [item.class_name,item.section_name,item.subject_name,item.teacher_username].join(" ").toLowerCase().includes(search));
+      const pageNumber = Number(url.searchParams.get("page") ?? 1);
+      const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+      await route.fulfill({ json: { entries: matching.slice((pageNumber-1)*pageSize,pageNumber*pageSize), pagination: { page: pageNumber, page_size: pageSize, total: matching.length } } });
+      return;
+    }
     if (path === "/school/holidays/academic-years" && method === "GET") {
       await route.fulfill({ json: { data: [{ id: 2026, name: "2026–27", starts_on: "2026-01-01", ends_on: "2027-12-31", status: "active", is_current: true }] } });
       return;

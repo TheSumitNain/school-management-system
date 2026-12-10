@@ -65,6 +65,12 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
       await route.fulfill({ json: { entries: [] } });
       return;
     }
+    if (path === "/school/timetable/substitution-lesson-options" && request.method() === "GET") {
+      const pageNumber = Number(url.searchParams.get("page") ?? 1);
+      const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+      await route.fulfill({ json: { entries: [], pagination: { page: pageNumber, page_size: pageSize, total: 0 } } });
+      return;
+    }
     if (path === "/school/staff-attendance" && request.method() === "GET") {
       await route.fulfill({ json: { date: url.searchParams.get("date"), data: [] } });
       return;
