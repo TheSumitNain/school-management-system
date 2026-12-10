@@ -38,6 +38,10 @@ These are product expectations, not permission to copy another product's workflo
 - Candidate workload context (daily and Monday–Sunday weekly active cover counts), used only for advisory deterministic ordering.
 - Candidate picker loading, retry/error and no-eligible-candidate states; changing lesson/date clears the previous selection.
 - Transactional create guards remain authoritative if availability changes after the candidate read.
+- Atomic replacement endpoint/service/repository workflow: locks the existing active cover, cancels it, inserts the replacement and writes both audit events in one transaction; any failure rolls back to the original active cover.
+- Replacement candidate lookup can exclude only the exact active cover being replaced; the exclusion is validated against school, lesson and cover date.
+- UI replacement action reuses the lesson/date candidate picker, requires a replacement reason, and retains the old cover until the replacement succeeds.
+- Shared Staff Management Playwright acceptance now exercises assignment, replacement, cancellation history and audit refresh; PostgreSQL integration covers exclusion-aware candidate lookup and atomic replacement.
 - Cancellation of today/future coverage; completed cover cannot be cancelled.
 - Immutable snapshots and append-only audit events; cancelled history is retained.
 - Paginated history, staff/date filters and full CSV export.
@@ -45,12 +49,11 @@ These are product expectations, not permission to copy another product's workflo
 - Shared Staff Management Playwright coverage for assignment/no-candidate behavior, plus responsive acceptance coverage that now includes the Substitutions tab.
 
 ### Gaps to close
-1. No first-class atomic replacement/reassignment action exists yet. Do not emulate it with two independent browser mutations; add one repository/service transaction and audit contract.
-2. The page reports no eligible substitute, but there is no persisted uncovered-period decision/history. This needs a product/data-model decision before implementation; do not create a fake substitute record.
-3. Dedicated standalone Staff Substitution Playwright spec is still absent. Shared Staff Management and responsive suites cover core assignment/no-candidate and viewport behavior, but acceptance should be expanded for replacement, stale-candidate conflicts, history filters/pagination/export and permission denial.
-4. Confirm stale candidate behavior on create conflict: the UI must refresh availability and clear an option that is no longer eligible, while preserving a clear conflict message.
-5. The current page reads the academic-year timetable-entry list for lesson selection. Review whether a focused absence/lesson query can reduce payload without introducing per-row API calls.
-6. Notifications and substitute-facing dated timetable visibility are not established by the current page contract; do not claim delivery or expose a cover view until the relevant in-app workflow is integrated and tested.
+1. The page reports no eligible substitute, but there is no persisted uncovered-period decision/history. This needs a product/data-model decision before implementation; do not create a fake substitute record.
+2. Dedicated standalone Staff Substitution Playwright spec is still absent. Shared Staff Management and responsive suites cover assignment/no-candidate, replacement/cancellation and viewport behavior, but acceptance should still expand for stale-candidate conflicts, history filters/pagination/export and permission denial.
+3. The current page reads the academic-year timetable-entry list for lesson selection. Review whether a focused absence/lesson query can reduce payload without introducing per-row API calls.
+4. Notifications and substitute-facing dated timetable visibility are not established by the current page contract; do not claim delivery or expose a cover view until the relevant in-app workflow is integrated and tested.
+5. Confirm the replacement action's confirmation/summary UX and add explicit coverage for audit rollback during replacement.
 
 ## Functional requirements
 
@@ -63,7 +66,7 @@ These are product expectations, not permission to copy another product's workflo
 - Empty, loading, error and retry states are required for timetable and leave reads.
 
 ### B. Eligible substitute candidates
-The UI must not treat all active staff as eligible. Provide a server-authoritative candidate result for the selected lesson/date. A candidate is assignable only when all of these hold:
+The UI must not treat all active staff as eligible. Provide a server-authoritative candidate result for the selected lesson/date. During replacement, the lookup may exclude only the exact active source cover being replaced. A candidate is assignable only when all of these hold:
 - same school; active employment; active staff account/login; active Teaching profile;
 - active teacher-subject assignment covering the selected section, subject, academic year and cover date;
 - no recurring timetable lesson in the same weekday/period;
@@ -111,7 +114,7 @@ Show useful workload context (for example, current day's and current week's acti
 
 ### Candidate availability read
 Proposed focused endpoint (final route naming must follow the existing router conventions):
-`GET /school/staff-substitutions/eligible-candidates?timetable_entry_id={id}&cover_date=YYYY-MM-DD`
+`GET /school/staff-substitutions/eligible-candidates?timetable_entry_id={id}&cover_date=YYYY-MM-DD&exclude_substitution_id={optional_id}`
 
 - Require `staff.substitutions.manage` (or a deliberately designed read permission that does not disclose candidate workload to unauthorized users).
 - Validate the timetable entry and cover date within school scope and academic year.
@@ -122,7 +125,7 @@ Proposed focused endpoint (final route naming must follow the existing router co
 - Candidate lookup must not reserve a slot. Create remains the final atomic validation boundary.
 
 ### Mutations
-Keep create and cancel as transactional commands. If replacement is exposed as one user action, use a dedicated transaction/service method so the old cover is not lost if the new cover fails. Do not implement replacement as two uncoordinated browser requests.
+Keep create, cancel and replacement as transactional commands. Replacement is implemented through a dedicated transaction/service method so the old cover is not lost if the new cover fails. Do not implement replacement as two uncoordinated browser requests.
 
 ### Database
 - Existing foreign keys, scoped constraints, uniqueness, triggers, advisory locks and audit transactions remain authoritative.
