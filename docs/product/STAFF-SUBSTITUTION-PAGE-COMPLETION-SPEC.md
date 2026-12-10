@@ -51,9 +51,10 @@ These are product expectations, not permission to copy another product's workflo
 ### Gaps to close
 1. The page reports no eligible substitute, but there is no persisted uncovered-period decision/history. This needs a product/data-model decision before implementation; do not create a fake substitute record.
 2. Dedicated standalone Staff Substitution Playwright spec is still absent. Shared Staff Management and responsive suites cover assignment/no-candidate, replacement/cancellation and viewport behavior, but acceptance should still expand for stale-candidate conflicts, history filters/pagination/export and permission denial.
-3. The current page reads the academic-year timetable-entry list for lesson selection. Review whether a focused absence/lesson query can reduce payload without introducing per-row API calls.
-4. Notifications and substitute-facing dated timetable visibility are not established by the current page contract; do not claim delivery or expose a cover view until the relevant in-app workflow is integrated and tested.
-5. Confirm the replacement action's confirmation/summary UX and add explicit coverage for audit rollback during replacement.
+3. Eligible results are filtered server-side, but the page does not show a reason-coded list of otherwise-active teachers who were excluded. Decide whether that transparency is useful without leaking staff/leave information, then implement only with an explicit permission/data contract.
+4. The current page reads the academic-year timetable-entry list for lesson selection. Review whether a focused absence/lesson query can reduce payload without introducing per-row API calls.
+5. Notifications and substitute-facing dated timetable visibility are not established by the current page contract; do not claim delivery or expose a cover view until the relevant in-app workflow is integrated and tested.
+6. Confirm the replacement action's confirmation/summary UX. Replacement audit rollback is now covered by PostgreSQL integration tests.
 
 ## Functional requirements
 
