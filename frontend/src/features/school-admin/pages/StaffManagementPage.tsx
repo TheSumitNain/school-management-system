@@ -12,7 +12,7 @@ import { StaffHistoryActivityPanel } from "../components/StaffHistoryActivityPan
 import { StaffWorkloadPanel } from "../components/StaffWorkloadPanel";
 import { StaffAttendanceWorkspace } from "../components/StaffAttendanceWorkspace";
 import { StaffLeaveWorkspace } from "../components/StaffLeaveWorkspace";
-       {activeTab === "substitutions" && <StaffSubstitutionWorkspace permissions={permissions} staff={staff} canSearchStaff={canReadStaff} staffSearch={substitutionStaffSearch} staffSearchPending={substitutionStaffSearch.trim()!==debouncedSubstitutionStaffSearch||directoryQuery.isFetching} onStaffSearchChange={setSubstitutionStaffSearch}/ >}
+import { StaffSubstitutionWorkspace } from "../components/StaffSubstitutionWorkspace";
 import { StaffWorkloadReportWorkspace } from "../components/StaffWorkloadReportWorkspace";
 import { StaffOperationalReportsWorkspace } from "../components/StaffOperationalReportsWorkspace";
 import { StaffIDCardsWorkspace } from "../components/StaffIDCardsWorkspace";
@@ -855,7 +855,7 @@ export function StaffManagementPage({ permissions }: Props) {
       {activeTab === "attendance" && <StaffAttendanceWorkspace permissions={permissions}/>}
       {activeTab === "leave" && <StaffLeaveWorkspace view="requests" permissions={permissions} staff={staff} canReadStaff={canReadStaff} staffLoading={canReadStaff&&query.isPending} staffError={canReadStaff&&query.isError} onRetryStaff={()=>void query.refetch()}/>}
       {activeTab === "holidays" && <StaffLeaveWorkspace view="holidays" permissions={permissions} staff={[]} canReadStaff={canReadStaff}/>}
-      {activeTab === "substitutions" && <StaffSubstitutionWorkspace permissions={permissions} staff={staff}/>}
+      {activeTab === "substitutions" && <StaffSubstitutionWorkspace permissions={permissions} staff={staff} canSearchStaff={canReadStaff} staffSearch={substitutionStaffSearch} staffSearchPending={substitutionStaffSearch.trim()!==debouncedSubstitutionStaffSearch||directoryQuery.isFetching} onStaffSearchChange={setSubstitutionStaffSearch}/>}
       {activeTab === "workloadReport" && <StaffWorkloadReportWorkspace permissions={permissions}/>}
       {activeTab === "reports" && canReadStaff && <section className="staff-reports-workspace">
         <div className="staff-reports-heading"><div><h2>Staff Reports</h2><p>School-scoped employment, account and profile readiness summary. Sensitive contact and login details are excluded.</p></div><button type="button" className="staff-directory-export" onClick={() => void runDirectoryExport(staff)} disabled={query.isPending || query.isError || staff.length === 0 || directoryExporting}><Download size={14}/> Export staff report</button></div>
