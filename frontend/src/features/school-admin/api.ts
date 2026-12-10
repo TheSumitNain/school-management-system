@@ -866,6 +866,18 @@ export function getStaffSubstitutions(filters:{fromDate:string;toDate:string;sta
   if(filters.staffPrincipalID)params.set("staff_principal_id",String(filters.staffPrincipalID));
   return api<{substitutions:StaffSubstitution[];pagination:StaffPageInfo}>(`/school/staff-substitutions?${params.toString()}`,{signal});
 }
+export type StaffSubstitutionCandidate = {
+  principal_id: number;
+  full_name: string;
+  designation: string;
+  daily_cover_count: number;
+  weekly_cover_count: number;
+};
+export function getStaffSubstitutionCandidates(timetableEntryID:number,coverDate:string,signal?:AbortSignal){
+  const params=new URLSearchParams({timetable_entry_id:String(timetableEntryID),cover_date:coverDate});
+  return api<{candidates:StaffSubstitutionCandidate[]}>(`/school/staff-substitutions/eligible-candidates?${params.toString()}`,{signal});
+}
+
 export function createStaffSubstitution(input:{
   timetable_entry_id:number; original_teacher_principal_id:number; substitute_teacher_principal_id:number;
   cover_date:string; approved_leave_request_id?:number|null; reason:string;
