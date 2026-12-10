@@ -29,7 +29,7 @@ These are product expectations, not permission to copy another product's workflo
 - Separate dated substitution records; recurring timetable rows are not rewritten.
 - School-scoped read/manage permissions.
 - Academic-year timetable entry selection and cover-date weekday validation.
-- Active staff / active login and active Teaching profile enforcement in database guards.
+- Active staff / active login and active Teaching profile enforcement in database guards; dated substitution eligibility also respects the inclusive employment_end_date for both the original and substitute teacher, even if their employment status remains active.
 - Matching active class/subject assignment validation.
 - Recurring slot and active-cover conflict protections, including database uniqueness and concurrency locks.
 - Optional link to an approved full-day leave request for the original teacher.
@@ -70,7 +70,7 @@ These are product expectations, not permission to copy another product's workflo
 
 ### B. Eligible substitute candidates
 The UI must not treat all active staff as eligible. Provide a server-authoritative candidate result for the selected lesson/date. During replacement, the lookup may exclude only the exact active source cover being replaced. A candidate is assignable only when all of these hold:
-- same school; active employment; active staff account/login; active Teaching profile;
+- same school; active employment on the cover date (the inclusive final working date must be on or after the cover date); active staff account/login; active Teaching profile;
 - active teacher-subject assignment covering the selected section, subject, academic year and cover date;
 - no recurring timetable lesson in the same weekday/period;
 - no approved leave covering the date;
