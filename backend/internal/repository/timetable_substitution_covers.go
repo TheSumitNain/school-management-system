@@ -28,7 +28,7 @@ func (r *AcademicRepository) ListMyTimetableSubstitutionCovers(ctx context.Conte
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.read"); err != nil { return result, err }
 	eligible, err := isActiveTeachingStaff(ctx, tx, actorID, schoolID)
 	if err != nil { return result, fmt.Errorf("check own substitution teacher eligibility: %w", err) }
-	if !eligible { return result, ErrTimetableAccessDenied }
+	if !eligible { return result, nil }
 	_, today, err := staffSubstitutionCalendarSnapshot(ctx, time.Now().UTC())
 	if err != nil { return result, err }
 	var yearExists bool
