@@ -39,3 +39,20 @@
 - The endpoint uses a bounded SQL read and does not reserve the slot. The create transaction and database triggers remain authoritative and revalidate eligibility to handle concurrent changes.
 - A valid lesson/date with no eligible candidates returns an empty `candidates` array. An invalid, out-of-school, closed-year, out-of-year or wrong-weekday lesson/date is rejected.
 - The UI clears the selected candidate when lesson/date changes, disables selection until a valid availability result exists, exposes a retry state, and explains when no eligible teacher is available.
+
+## Explicit uncovered-period decisions
+
+The uncovered workflow is separate from `staff_substitutions`; never use a null/fake substitute or a synthetic cancelled substitution.
+
+- A School Admin with `staff.substitutions.manage` explicitly records an uncovered dated lesson with a mandatory reason.
+- Persist school, academic year, timetable entry, cover date, actor and timestamps. Validate school scope, academic-year range and timetable weekday in the database.
+- Keep declarations as history with open/resolved lifecycle; enforce at most one open declaration per school, lesson and cover date.
+- Reject an open declaration while an active substitution already covers the lesson/date.
+- A successful create or replacement assignment resolves any open declaration in the same transaction, links it to the resulting substitution and writes an audit event. Failed assignment must leave the declaration open.
+- Cancelling a cover does not mutate a resolved declaration or silently create a new one. An administrator explicitly records a new uncovered decision when appropriate.
+- Uncovered decisions do not mark staff attendance, student attendance or payroll.
+- Read access uses `staff.substitutions.read`; create/resolve uses `staff.substitutions.manage`. Every query and mutation is school-scoped.
+
+## Notifications and substitute timetable visibility
+
+The inspected code currently provides transient browser toast notifications only; it does not provide a persisted in-app notification inbox/delivery workflow for substitute assignments. Do not treat a toast as a notification to the substitute or claim delivery. Notification delivery remains deferred until a reusable, permission-safe in-app notification system is defined. The recurring timetable remains unchanged; a substitute-facing dated cover view also remains a separate integration requirement and must not be implied by the admin assignment page.
