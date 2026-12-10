@@ -475,7 +475,7 @@ if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID
 	replacementDate:=nowIST.AddDate(0,0,daysUntilMonday+7).Format("2006-01-02")
 	var replacementOldID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
-		VALUES($1,$2,$3,$4::date,$5,$6,'Initial replacement fixture',$5) RETURNING id`,schoolID,timetableEntryID,periodID,replacementDate,originalID,substituteID).Scan(&replacementOldID);err!=nil{t.Fatalf("create replacement source cover: %v",err)}
+		VALUES($1,$2,$3,$4::date,$5,$6,'Initial replacement fixture',$5) RETURNING id`,schoolID,timetableEntryID,thirdPeriodID,replacementDate,originalID,substituteID).Scan(&replacementOldID);err!=nil{t.Fatalf("create replacement source cover: %v",err)}
 	replacementCandidates,candidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,replacementOldID,replacementDate)
 	if candidateErr!=nil{t.Fatalf("list candidates excluding replacement source: %v",candidateErr)}
 	if len(replacementCandidates)!=1||replacementCandidates[0].PrincipalID!=secondOriginalID{t.Fatalf("replacement lookup should expose the other eligible teacher only: %+v",replacementCandidates)}
