@@ -21,7 +21,7 @@ var (
 
 // lockAndVerifySchoolTimezone must be the first row lock acquired by a
 // date-sensitive tenant write transaction. It serializes that write against
-// Platform Admin's UPDATE ... FOR UPDATE on schools and rejects stale
+// Platform Admin's UPDATE on schools and rejects stale
 // authenticated timezone snapshots. Keep this lock until the caller commits.
 //
 // Callers must invoke it before staff-profile, attendance, leave, or advisory
@@ -35,10 +35,10 @@ func lockAndVerifySchoolTimezone(ctx context.Context, tx pgx.Tx, schoolID int64,
 
 	var actualTimezone *string
 	err := tx.QueryRow(ctx, `
-		SELECT timezone
-		FROM public.schools
-		WHERE id = $1
-		FOR SHARE
+		SELECT school.timezone
+		FROM public.schools AS school
+		CROSS JOIN LATERAL public.lock_school_timezone_row(school.id) AS locked_school_id
+		WHERE school.id = $1
 	`, schoolID).Scan(&actualTimezone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrSchoolTimezoneSchoolNotFound
