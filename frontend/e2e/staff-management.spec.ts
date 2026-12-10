@@ -8062,4 +8062,28 @@ test("staff substitution explains when no eligible substitute is available", asy
   await chooseDatePickerValue(page, "Substitution cover date", coverDate);
   await expect(page.getByText("No eligible substitute is available for this lesson on the selected date.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Substitute staff member" })).toBeDisabled();
+
+  const uncoveredItem = {
+    id: 701, timetable_entry_id: 101, cover_date: coverDate, class_name: "Class 6",
+    section_name: "A", subject_name: "Mathematics", original_teacher_principal_id: 501,
+    original_teacher_name: "Original Teacher", period_number: 1, period_name: "Period 1",
+    starts_at: "09:00", ends_at: "09:40", reason: "No eligible teacher accepted this cover",
+    status: "open", recorded_by_principal_id: 900, recorded_at: "2026-12-10T05:00:00Z",
+  };
+  await page.route("**/api/school/staff-substitutions/uncovered?*", route => route.fulfill({
+    json: { uncovered_periods: [uncoveredItem], pagination: { page: 1, page_size: 50, total: 1 } },
+  }));
+  await page.route("**/api/school/staff-substitutions/uncovered", async route => {
+    if (route.request().method() === "POST") {
+      await route.fulfill({ status: 201, json: { uncovered_period: uncoveredItem } });
+      return;
+    }
+    await route.fulfill({ json: { uncovered_periods: [], pagination: { page: 1, page_size: 50, total: 0 } } });
+  });
+  await page.getByLabel("Reason").fill("No eligible teacher accepted this cover");
+  await page.getByRole("button", { name: "Mark lesson uncovered" }).click();
+  await expect(page.getByRole("dialog", { name: "Mark lesson as uncovered?" })).toBeVisible();
+  await page.getByRole("button", { name: "Mark uncovered", exact: true }).click();
+  await expect(page.getByText("Uncovered", { exact: true })).toBeVisible();
+  await expect(page.getByText("No eligible teacher accepted this cover")).toBeVisible();
 });
