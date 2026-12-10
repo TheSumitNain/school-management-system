@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useDebouncedValue } from "../../../shared/hooks/useDebouncedValue";
 import { CalendarDays, CheckCircle2, Clock3, Download, Plus, Search, UserRound, XCircle } from "lucide-react";
 import { StaffRefreshButton } from "./StaffRefreshButton";
 import { ApiError } from "../../../lib/api";
@@ -14,7 +15,7 @@ import { getStaffSubstitutions } from "../api";
 import type { StaffRecord, StaffSubstitution, StaffSubstitutionUncoveredPeriod } from "../api";
 import {
   useCancelStaffSubstitutionMutation, useCreateStaffSubstitutionMutation, useReplaceStaffSubstitutionMutation, useStaffSubstitutionsQuery,
-  useStaffSubstitutionTimetableEntriesQuery, useStaffSubstitutionTimetableYearQuery, useStaffLeaveRequestsQuery, useStaffSubstitutionCandidatesQuery, useStaffSubstitutionUncoveredQuery, useMarkStaffSubstitutionUncoveredMutation,
+  useStaffSubstitutionLessonOptionsQuery, useStaffSubstitutionTimetableYearQuery, useStaffLeaveRequestsQuery, useStaffSubstitutionCandidatesQuery, useStaffSubstitutionUncoveredQuery, useMarkStaffSubstitutionUncoveredMutation,
 } from "../queries";
 import "./StaffSubstitutionWorkspace.css";
 
@@ -64,6 +65,9 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
   const [isExporting,setIsExporting]=useState(false);
   const substitutionPageSize=50;
   const [entryID,setEntryID]=useState("");
+  const [lessonSearch,setLessonSearch]=useState("");
+  const [lessonPage,setLessonPage]=useState(1);
+  const debouncedLessonSearch=useDebouncedValue(lessonSearch,300);
   const [coverDate,setCoverDate]=useState("");
   const [substituteID,setSubstituteID]=useState("");
   const [leaveRequestID,setLeaveRequestID]=useState("");
@@ -88,7 +92,7 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
 
   const yearQuery=useStaffSubstitutionTimetableYearQuery(canManage&&canReadTimetable);
   const academicYearID=yearQuery.data?.academic_year?.id??0;
-  const timetableQuery=useStaffSubstitutionTimetableEntriesQuery(academicYearID,canManage&&canReadTimetable);
+  const timetableQuery=useStaffSubstitutionLessonOptionsQuery(academicYearID,debouncedLessonSearch,lessonPage,canManage&&canReadTimetable);
   const entries=canManage&&canReadTimetable?(timetableQuery.data?.entries??[]):[];
   const selectedEntry=entries.find(item=>String(item.id)===entryID);
   const originalTeacherID=selectedEntry?.teacher_principal_id??0;
@@ -127,7 +131,7 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
 
 
   const staffOptions=[{value:"0",label:"All staff"},...staff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No employee code")}))];
-  const entryOptions=useMemo(()=>entries.slice().sort((a,b)=>a.day_of_week-b.day_of_week||a.period_number-b.period_number||a.class_name.localeCompare(b.class_name)).map(item=>({
+  const entryOptions=useMemo(()=>entries.map(item=>({
     value:String(item.id),label:weekdays[item.day_of_week-1]+" · "+item.class_name+" "+item.section_name+" · "+item.subject_name+" · P"+item.period_number+" ("+item.starts_at+"–"+item.ends_at+")"
   })),[entries]);
   const substituteOptions=(candidateQuery.data?.candidates??[]).map(item=>({value:String(item.principal_id),label:item.full_name+" · "+(item.designation||"Teacher")+" · Today "+item.daily_cover_count+" · Week "+item.weekly_cover_count}));
@@ -295,12 +299,16 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
         {canReadTimetable&&yearQuery.isLoading&&<p className="staff-substitution-muted">Loading the current academic timetable…</p>}
         {canReadTimetable&&yearQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load the current academic year. <button type="button" onClick={()=>void yearQuery.refetch()}>Retry</button></p>}
         {canReadTimetable&&timetableQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load timetable entries. <button type="button" onClick={()=>void timetableQuery.refetch()}>Retry</button></p>}
-        <label><FieldLabel label="Recurring timetable lesson" required/>
-          <Select value={entryID} onChange={value=>{setEntryID(value);setSubstituteID("");setFieldErrors(current=>({...current,entry:"",substitute:"",date:"",leave:""}));setLeaveRequestID("");setFormError("");}} ariaLabel="Recurring timetable lesson" placeholder="Select class, subject and period" options={entryOptions} disabled={Boolean(replaceTarget)} invalid={Boolean(fieldErrors.entry)} describedBy={fieldErrors.entry?"substitution-entry-error":undefined}/>
+        <label><FieldLabel label="Find recurring timetable lesson" required/>
+          <input type="search" value={lessonSearch} maxLength={100} placeholder="Search class, section, subject or teacher" aria-label="Search recurring timetable lessons" onChange={event=>{setLessonSearch(event.target.value);setLessonPage(1);setEntryID("");setSubstituteID("");setLeaveRequestID("");}} disabled={Boolean(replaceTarget)}/>
+          <span className="staff-substitution-lesson-help">{timetableQuery.isFetching?"Searching lessons…":(timetableQuery.data?.pagination?.total??0)+" matching lessons · showing up to 50 per page"}</span>
+          {timetableQuery.isError&&<div className="staff-substitution-inline-error" role="alert">Unable to load timetable lessons. <button type="button" onClick={()=>void timetableQuery.refetch()}>Retry</button></div>}
+          {!timetableQuery.isError&&<Select value={entryID} onChange={value=>{setEntryID(value);setSubstituteID("");setFieldErrors(current=>({...current,entry:"",substitute:"",date:"",leave:""}));setLeaveRequestID("");setFormError("");}} ariaLabel="Recurring timetable lesson" placeholder={timetableQuery.isLoading?"Loading lessons…":"Select class, subject and period"} options={entryOptions} disabled={Boolean(replaceTarget)||timetableQuery.isLoading||entryOptions.length===0} invalid={Boolean(fieldErrors.entry)} describedBy={fieldErrors.entry?"substitution-entry-error":undefined}/>}
           {fieldErrors.entry&&<small id="substitution-entry-error" className="app-field-error" role="alert">{fieldErrors.entry}</small>}
-          {entries.length===0&&!timetableQuery.isLoading&&!timetableQuery.isError&&<small>No recurring timetable entries are configured for the current academic year.</small>}
+          {(timetableQuery.data?.pagination?.total??0)>50&&<div className="staff-substitution-lesson-pagination"><span>Page {lessonPage} of {Math.ceil((timetableQuery.data?.pagination?.total??0)/50)}</span><button type="button" onClick={()=>setLessonPage(value=>Math.max(1,value-1))} disabled={lessonPage===1||timetableQuery.isFetching}>Previous</button><button type="button" onClick={()=>setLessonPage(value=>value+1)} disabled={lessonPage*50>=(timetableQuery.data?.pagination?.total??0)||timetableQuery.isFetching}>Next</button></div>}
+          {!timetableQuery.isLoading&&!timetableQuery.isError&&entryOptions.length===0&&<small>No timetable lessons match this search.</small>}
         </label>
-        {selectedEntry&&<div className="staff-substitution-lesson-preview">
+
           <strong>{selectedEntry.class_name} · {selectedEntry.section_name} · {selectedEntry.subject_name}</strong>
           <span>{weekdays[selectedEntry.day_of_week-1]} · Period {selectedEntry.period_number} · {selectedEntry.starts_at}–{selectedEntry.ends_at}</span>
           <span>Original teacher: {staff.find(item=>item.principal_id===originalTeacherID)?.full_name||selectedEntry.teacher_username}</span>

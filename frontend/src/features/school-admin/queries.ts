@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getTimetableSubstitutionLessonOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getSchoolClassCurricula, getSchoolStudentEnrollmentCurriculum, getSchoolStudentEnrollmentDirectory, previewSchoolClassCurriculumRemoval, saveSchoolClassCurriculum,
   saveSchoolStudentEnrollmentSubjects,
@@ -577,6 +577,9 @@ export function useStaffSubstitutionCandidatesQuery(timetableEntryID:number,cove
 }
 export function useStaffSubstitutionTimetableYearQuery(enabled=true){
   return useQuery({queryKey:staffSubstitutionQueryKeys.timetableYear(),queryFn:({signal})=>getCurrentTimetableYear(signal),enabled,staleTime:60000});
+}
+export function useStaffSubstitutionLessonOptionsQuery(academicYearID:number,search:string,page=1,enabled=true){
+  return useQuery({queryKey:["school-admin","staff","substitutions","lesson-options",academicYearID,search,page],queryFn:({signal})=>getTimetableSubstitutionLessonOptions(academicYearID,search,page,50,signal),enabled:enabled&&academicYearID>0,staleTime:15000,retry:false});
 }
 export function useStaffSubstitutionTimetableEntriesQuery(academicYearID:number,enabled=true){
   return useQuery({queryKey:staffSubstitutionQueryKeys.timetableEntries(academicYearID),queryFn:({signal})=>getTimetableEntries(academicYearID,0,signal),enabled:enabled&&academicYearID>0,staleTime:15000});
