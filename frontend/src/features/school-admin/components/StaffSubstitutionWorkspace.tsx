@@ -14,7 +14,7 @@ import { getStaffSubstitutions } from "../api";
 import type { StaffRecord, StaffSubstitution } from "../api";
 import {
   useCancelStaffSubstitutionMutation, useCreateStaffSubstitutionMutation, useStaffSubstitutionsQuery,
-  useStaffSubstitutionTimetableEntriesQuery, useStaffSubstitutionTimetableYearQuery, useStaffLeaveRequestsQuery,
+  useStaffSubstitutionTimetableEntriesQuery, useStaffSubstitutionTimetableYearQuery, useStaffLeaveRequestsQuery, useStaffSubstitutionCandidatesQuery,
 } from "../queries";
 import "./StaffSubstitutionWorkspace.css";
 
@@ -88,7 +88,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   const entries=canManage&&canReadTimetable?(timetableQuery.data?.entries??[]):[];
   const selectedEntry=entries.find(item=>String(item.id)===entryID);
   const originalTeacherID=selectedEntry?.teacher_principal_id??0;
-  const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:100},canManage&&canReadLeave&&originalTeacherID>0&&Boolean(coverDate));
+  const candidateQuery=useStaffSubstitutionCandidatesQuery(selectedEntry?.id??0,coverDate,canManage&&canReadTimetable&&Boolean(selectedEntry)&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week);\n  const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:100},canManage&&canReadLeave&&originalTeacherID>0&&Boolean(coverDate));
   const eligibleLeaveRequests=canManage&&canReadLeave?(leaveQuery.data?.data??[]).filter(item=>item.duration_type==="full_day"&&item.start_date<=coverDate&&item.end_date>=coverDate):[];
   const validRange=Boolean(fromDate&&toDate&&fromDate<=toDate);
   const filtersChanged=fromDate!==range.from||toDate!==range.to||filterStaffID!=="0";
@@ -113,7 +113,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
   const entryOptions=useMemo(()=>entries.slice().sort((a,b)=>a.day_of_week-b.day_of_week||a.period_number-b.period_number||a.class_name.localeCompare(b.class_name)).map(item=>({
     value:String(item.id),label:weekdays[item.day_of_week-1]+" · "+item.class_name+" "+item.section_name+" · "+item.subject_name+" · P"+item.period_number+" ("+item.starts_at+"–"+item.ends_at+")"
   })),[entries]);
-  const substituteOptions=activeStaff.filter(item=>item.principal_id!==originalTeacherID).map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.designation||"Staff")}));
+  const substituteOptions=(candidateQuery.data?.candidates??[]).map(item=>({value:String(item.principal_id),label:item.full_name+" · "+(item.designation||"Teacher")+" · Today "+item.daily_cover_count+" · Week "+item.weekly_cover_count}));
   const leaveOptions=[{value:"",label:"No linked leave request"},...eligibleLeaveRequests.map(item=>({value:String(item.id),label:"#"+item.id+" · "+(item.leave_type_name||"Leave")+" · "+formatDate(item.start_date)+" to "+formatDate(item.end_date)}))];
 
   const submit=async(event:FormEvent<HTMLFormElement>)=>{
@@ -217,7 +217,7 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
         {canReadTimetable&&yearQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load the current academic year. <button type="button" onClick={()=>void yearQuery.refetch()}>Retry</button></p>}
         {canReadTimetable&&timetableQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load timetable entries. <button type="button" onClick={()=>void timetableQuery.refetch()}>Retry</button></p>}
         <label><FieldLabel label="Recurring timetable lesson" required/>
-          <Select value={entryID} onChange={value=>{setEntryID(value);setFieldErrors(current=>({...current,entry:"",substitute:"",date:"",leave:""}));setLeaveRequestID("");setFormError("");}} ariaLabel="Recurring timetable lesson" placeholder="Select class, subject and period" options={entryOptions} invalid={Boolean(fieldErrors.entry)} describedBy={fieldErrors.entry?"substitution-entry-error":undefined}/>
+          <Select value={entryID} onChange={value=>{setEntryID(value);setSubstituteID("");setFieldErrors(current=>({...current,entry:"",substitute:"",date:"",leave:""}));setLeaveRequestID("");setFormError("");}} ariaLabel="Recurring timetable lesson" placeholder="Select class, subject and period" options={entryOptions} invalid={Boolean(fieldErrors.entry)} describedBy={fieldErrors.entry?"substitution-entry-error":undefined}/>
           {fieldErrors.entry&&<small id="substitution-entry-error" className="app-field-error" role="alert">{fieldErrors.entry}</small>}
           {entries.length===0&&!timetableQuery.isLoading&&!timetableQuery.isError&&<small>No recurring timetable entries are configured for the current academic year.</small>}
         </label>
@@ -227,14 +227,14 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
           <span>Original teacher: {staff.find(item=>item.principal_id===originalTeacherID)?.full_name||selectedEntry.teacher_username}</span>
         </div>}
         <label><FieldLabel label="Cover date" required/>
-          <DatePicker value={coverDate} min={yearQuery.data?.academic_year?.starts_on} max={yearQuery.data?.academic_year?.ends_on} onChange={value=>{setCoverDate(value);setFieldErrors(current=>({...current,date:"",leave:""}));setLeaveRequestID("");setFormError("");}} ariaLabel="Substitution cover date" placeholder="Select cover date" invalid={Boolean(fieldErrors.date)} describedBy={fieldErrors.date?"substitution-date-error":undefined}/>
+          <DatePicker value={coverDate} min={yearQuery.data?.academic_year?.starts_on} max={yearQuery.data?.academic_year?.ends_on} onChange={value=>{setCoverDate(value);setSubstituteID("");setFieldErrors(current=>({...current,date:"",leave:""}));setLeaveRequestID("");setFormError("");}} ariaLabel="Substitution cover date" placeholder="Select cover date" invalid={Boolean(fieldErrors.date)} describedBy={fieldErrors.date?"substitution-date-error":undefined}/>
           {fieldErrors.date&&<small id="substitution-date-error" className="app-field-error" role="alert">{fieldErrors.date}</small>}
           {selectedEntry&&<small>Choose a {weekdays[selectedEntry.day_of_week-1]} within the timetable academic year.</small>}
         </label>
         <label><FieldLabel label="Substitute staff member" required/>
-          <Select value={substituteID} onChange={value=>{setSubstituteID(value);setFieldErrors(current=>({...current,substitute:""}));setFormError("");}} ariaLabel="Substitute staff member" placeholder="Select active staff" options={substituteOptions} invalid={Boolean(fieldErrors.substitute)} describedBy={fieldErrors.substitute?"substitution-substitute-error":undefined}/>
+          <Select value={substituteID} onChange={value=>{setSubstituteID(value);setFieldErrors(current=>({...current,substitute:""}));setFormError("");}} ariaLabel="Substitute staff member" placeholder={candidateQuery.isLoading?"Checking eligible teachers…":"Select eligible substitute"} options={substituteOptions} disabled={!selectedEntry||!coverDate||weekdayOf(coverDate)!==selectedEntry?.day_of_week||candidateQuery.isLoading||candidateQuery.isError||substituteOptions.length===0} invalid={Boolean(fieldErrors.substitute)} describedBy={fieldErrors.substitute?"substitution-substitute-error":undefined}/>
           {fieldErrors.substitute&&<small id="substitution-substitute-error" className="app-field-error" role="alert">{fieldErrors.substitute}</small>}
-          <small>Must be active staff with an enabled login and an active assignment for this class and subject.</small>
+          <small>Only teachers with a matching active subject assignment, free recurring period, no approved leave and no conflicting cover are listed. Workload counts help compare eligible teachers; availability is rechecked when you assign.</small>\n          {selectedEntry&&coverDate&&weekdayOf(coverDate)===selectedEntry.day_of_week&&candidateQuery.isLoading&&<small>Checking availability for this lesson and date…</small>}\n          {candidateQuery.isError&&<small className="app-field-error" role="alert">Unable to check eligible teachers. <button type="button" onClick={()=>void candidateQuery.refetch()}>Retry</button></small>}\n          {candidateQuery.isSuccess&&substituteOptions.length===0&&<small role="status">No eligible substitute is available for this lesson on the selected date.</small>}
         </label>
         {canReadLeave&&selectedEntry&&<label><FieldLabel label="Approved full-day leave reference"/>
           <Select value={leaveRequestID} onChange={value=>{setLeaveRequestID(value);setFieldErrors(current=>({...current,leave:""}));setFormError("");}} ariaLabel="Approved full-day leave reference" options={leaveOptions} invalid={Boolean(fieldErrors.leave)} describedBy={fieldErrors.leave?"substitution-leave-error":undefined}/>
