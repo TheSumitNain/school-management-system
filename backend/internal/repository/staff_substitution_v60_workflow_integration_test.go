@@ -458,6 +458,9 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if rollbackErr:=assignDuringLeave.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback substitution during approved leave savepoint: %v",rollbackErr)}
 	if assignmentOverlapErr==nil{t.Fatal("substitute assignment was created during approved leave")}
 if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID,schoolID,activeOverlapSubstitutionID);err!=nil{t.Fatalf("cancel active leave-overlap fixture substitution: %v",err)}
+	// The second pagination fixture is dated in the future and remains active;
+	// cancel it so this assertion isolates the completed-cover lifecycle rule.
+	if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID,schoolID,secondSubstitutionID);err!=nil{t.Fatalf("cancel future pagination fixture substitution: %v",err)}
 
 	if _,err=tx.Exec(ctx,`UPDATE auth_principals SET status='disabled' WHERE id=$1`,substituteID);err!=nil{t.Fatalf("disable canonical substitute principal after completed cover: %v",err)}
 	canonicalStatus,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin canonical principal validation savepoint: %v",err)}
