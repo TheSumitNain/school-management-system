@@ -33,6 +33,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [assignments, setAssignments] = useState<TeacherSubjectAssignment[]>([]);
   const [mySubstitutionCovers, setMySubstitutionCovers] = useState<StaffSubstitution[]>([]);
   const [myCoversLoading, setMyCoversLoading] = useState(false);
+  const [myCoversPage, setMyCoversPage] = useState(1);
+  const [myCoversTotal, setMyCoversTotal] = useState(0);
   const [myCoversError, setMyCoversError] = useState("");
   const [myCoversRetry, setMyCoversRetry] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -169,6 +171,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   useEffect(() => {
     if (!canRead || canManage || !yearID) {
       setMySubstitutionCovers([]);
+      setMyCoversTotal(0);
       setMyCoversLoading(false);
       setMyCoversError("");
       return;
@@ -176,12 +179,21 @@ export function TimetableManagementPage({ permissions }: Props) {
     const controller = new AbortController();
     setMyCoversLoading(true);
     setMyCoversError("");
-    getMyTimetableSubstitutionCovers(yearID, 1, 50, controller.signal)
-      .then(result => { if (!controller.signal.aborted) setMySubstitutionCovers(result.substitutions ?? []); })
+    setMySubstitutionCovers([]);
+    getMyTimetableSubstitutionCovers(yearID, myCoversPage, 50, controller.signal)
+      .then(result => {
+        if (!controller.signal.aborted) {
+          setMySubstitutionCovers(result.substitutions ?? []);
+          setMyCoversTotal(result.pagination?.total ?? 0);
+          if (myCoversPage > 1 && (myCoversPage - 1) * 50 >= (result.pagination?.total ?? 0)) {
+            setMyCoversPage(Math.max(1, Math.ceil((result.pagination?.total ?? 0) / 50)));
+          }
+        }
+      })
       .catch(reason => { if (!controller.signal.aborted) setMyCoversError(errorText(reason)); })
       .finally(() => { if (!controller.signal.aborted) setMyCoversLoading(false); });
     return () => controller.abort();
-  }, [canRead, canManage, yearID, myCoversRetry]);
+  }, [canRead, canManage, yearID, myCoversPage, myCoversRetry]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -397,7 +409,7 @@ export function TimetableManagementPage({ permissions }: Props) {
 
       <div className="timetable-filters">
         <label>Academic year
-          <Select ariaLabel="Academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => { const nextYearID = Number(value); if (nextYearID === yearID) return; referenceRequestRef.current?.abort(); setLoading(true); setError(""); setPeriods([]); setEntries([]); setSections([]); setAssignments([]); setYearID(nextYearID); setSectionID(0); }} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
+          <Select ariaLabel="Academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => { const nextYearID = Number(value); if (nextYearID === yearID) return; referenceRequestRef.current?.abort(); setLoading(true); setError(""); setPeriods([]); setEntries([]); setSections([]); setAssignments([]); setYearID(nextYearID); setSectionID(0); setMyCoversPage(1); }} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
         </label>
         <label>Show days
           <Select ariaLabel="Show days" value={dayFilter} onChange={setDayFilter} options={[{ value: "all", label: "All days" }, ...weekdays.map((day, index) => ({ value: String(index + 1), label: day }))]} />
@@ -460,6 +472,13 @@ export function TimetableManagementPage({ permissions }: Props) {
             <div><b>Period {item.period_number} · {item.starts_at}–{item.ends_at}</b><span>Covering for {item.original_teacher_name}{item.room ? ` · ${item.room}` : ""}</span></div>
             <small>{item.reason}</small>
           </article>)}</div>}
+        {!myCoversLoading && !myCoversError && myCoversTotal > 0 && <div className="timetable-my-covers-pagination">
+          <span>Showing {(myCoversPage - 1) * 50 + 1}–{Math.min(myCoversPage * 50, myCoversTotal)} of {myCoversTotal}</span>
+          {myCoversTotal > 50 && <div>
+            <button type="button" onClick={() => setMyCoversPage(value => Math.max(1, value - 1))} disabled={myCoversPage === 1 || myCoversLoading}>Previous</button>
+            <button type="button" onClick={() => setMyCoversPage(value => value + 1)} disabled={myCoversPage * 50 >= myCoversTotal || myCoversLoading}>Next</button>
+          </div>}
+        </div>}
       </section>}
 
       <Modal

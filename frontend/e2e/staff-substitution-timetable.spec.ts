@@ -26,15 +26,20 @@ test("teacher timetable shows only the authenticated teacher's dated substitute 
     }
     if (path === "/school/timetable/my-substitution-covers" && method === "GET") {
       coverRequests.push(url.search);
-      await route.fulfill({ json: { substitutions: [{
-        id: 501, timetable_entry_id: 21, cover_date: "2026-12-14",
+      const requestedPage = Number(url.searchParams.get("page") ?? 1);
+      const base = {
+        timetable_entry_id: 21, cover_date: "2026-12-14",
         original_teacher_principal_id: 88, original_teacher_name: "Original Teacher",
         substitute_teacher_principal_id: 77, substitute_teacher_name: "Cover Teacher",
         reason: "Original teacher on approved leave", status: "active",
         section_name: "B", class_name: "Class 8", subject_name: "Science",
         period_number: 3, period_name: "Period 3", starts_at: "10:30", ends_at: "11:15",
         created_by_principal_id: 12, created_at: "2026-12-10T08:00:00Z",
-      }], pagination: { page: 1, page_size: 50, total: 1 } } }); return;
+      };
+      const substitutions = requestedPage === 1
+        ? Array.from({ length: 50 }, (_, index) => ({ ...base, id: 501 + index }))
+        : [{ ...base, id: 999, class_name: "Class 9", section_name: "C", subject_name: "English" }];
+      await route.fulfill({ json: { substitutions, pagination: { page: requestedPage, page_size: 50, total: 51 } } }); return;
     }
     await route.fulfill({ status: 404, json: { message: `No fixture for ${method} ${path}` } });
   });
@@ -49,6 +54,11 @@ test("teacher timetable shows only the authenticated teacher's dated substitute 
   await expect(panel).toContainText("Class 8 · B · Science");
   await expect(panel).toContainText("Covering for Original Teacher");
   await expect(panel).toContainText("Original teacher on approved leave");
+  await expect(panel).toContainText("Showing 1–50 of 51");
+  await panel.getByRole("button", { name: "Next" }).click();
+  await expect(panel).toContainText("Showing 51–51 of 51");
+  await expect(panel).toContainText("Class 9 · C · English");
+  expect(coverRequests.some(query => query.includes("page=2"))).toBe(true);
   expect(coverRequests.length).toBeGreaterThan(0);
   for (const query of coverRequests) {
     expect(query).toContain("academic_year_id=2026");
