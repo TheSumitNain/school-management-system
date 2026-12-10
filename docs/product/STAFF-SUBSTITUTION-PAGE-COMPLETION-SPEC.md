@@ -1,0 +1,152 @@
+# Staff Substitution — page completion specification
+
+Status: implementation audit and requirements baseline  
+Scope: School Admin → Staff → Staff Substitution  
+Branch: `feature/academic-assignment-lifecycle`
+
+## Product outcome
+
+A school administrator can identify a dated lesson affected by a teacher's absence, select a genuinely eligible substitute, assign or cancel the cover safely, and retain an auditable history. A dated cover must never rewrite the recurring weekly timetable.
+
+This page integrates with Staff Directory/employment, Staff Leave & Holidays, Teacher Subject Assignments, Timetable, permissions and audit history. It does not own leave approval, attendance marking, payroll or recurring timetable editing.
+
+## Competitor-informed expectations
+
+The reviewed substitution products commonly provide:
+- affected lessons for an absent teacher, rather than a generic staff picker;
+- substitute eligibility based on class/subject and free period;
+- checks for leave and existing cover conflicts;
+- workload visibility to help distribute cover fairly;
+- explicit assign, replace/cancel and uncovered decisions;
+- a dated cover visible in the substitute's timetable while preserving the recurring timetable;
+- a searchable history and notifications when cover changes.
+
+These are product expectations, not permission to copy another product's workflow. The implementation must use this application's school-scoped staff, assignment, leave, timetable and audit rules.
+
+## Current implementation audit
+
+### Already present
+- Separate dated substitution records; recurring timetable rows are not rewritten.
+- School-scoped read/manage permissions.
+- Academic-year timetable entry selection and cover-date weekday validation.
+- Active staff / active login and active Teaching profile enforcement in database guards.
+- Matching active class/subject assignment validation.
+- Recurring slot and active-cover conflict protections, including database uniqueness and concurrency locks.
+- Optional link to an approved full-day leave request for the original teacher.
+- Approved leave conflict protection for the substitute.
+- Cancellation of today/future coverage; completed cover cannot be cancelled.
+- Immutable snapshots and append-only audit events; cancelled history is retained.
+- Paginated history, staff/date filters and full CSV export.
+- Timezone-aware school date handling and school-timezone mutation guards.
+
+### Gaps to close
+1. The UI substitute picker currently lists all active staff except the original teacher. It does not explain or pre-filter assignment, period, leave or active-cover eligibility.
+2. The user discovers several eligibility failures only after submit. The page needs an authoritative candidate availability read before assignment.
+3. No dedicated Staff Substitution Playwright spec exists. Existing Staff responsive coverage exercises other staff tabs, not this page.
+4. The visible flow does not yet provide a first-class replacement/reassign interaction or a clear uncovered-period outcome.
+5. Workload fairness is not surfaced in the current candidate picker.
+6. The current page reads the full timetable-entry list for the academic year; review whether a focused absence/lesson query can reduce payload without introducing per-row API calls.
+
+## Functional requirements
+
+### A. Identify the affected lesson
+- Choose an active academic-year timetable lesson and a cover date inside that lesson's academic year.
+- Cover date must match the recurring lesson's weekday and the school's calendar/timezone.
+- Show class, section, subject, period/time, room and original teacher after lesson selection.
+- If an approved full-day leave request exists for the original teacher and date, allow linking it. Linking is optional because absences may be recorded outside the leave workflow.
+- Do not allow the original teacher to be selected as their own substitute.
+- Empty, loading, error and retry states are required for timetable and leave reads.
+
+### B. Eligible substitute candidates
+The UI must not treat all active staff as eligible. Provide a server-authoritative candidate result for the selected lesson/date. A candidate is assignable only when all of these hold:
+- same school; active employment; active staff account/login; active Teaching profile;
+- active teacher-subject assignment covering the selected section, subject, academic year and cover date;
+- no recurring timetable lesson in the same weekday/period;
+- no approved leave covering the date;
+- no active substitution occupying the same date/period;
+- no conflicting active cover or other database-enforced slot conflict.
+
+Candidate result should explain exclusions with actionable reasons where the caller is allowed to see them. Do not leak cross-school or unrelated staff/leave data.
+
+Show useful workload context (for example, current day's and current week's active cover counts) for eligible candidates. Workload is advisory, not an eligibility rule and not an automatic assignment. Tie-break or rank suggestions must be deterministic and transparent.
+
+### C. Assignment
+- Assign one substitute to one dated lesson.
+- Require a reason (max 1,000 characters).
+- Revalidate all eligibility inside the write transaction; candidate results are advisory and may become stale.
+- Prevent double-submit in the UI and duplicate active cover in the database.
+- If availability changed after selection, return a conflict with a refresh/reselect instruction.
+- Keep the recurring timetable unchanged.
+- Create audit history in the same transaction as the assignment.
+
+### D. Replacement and cancellation
+- Replacement must preserve history: cancel the current eligible cover and create a new dated cover; never overwrite teacher identity/reason snapshots.
+- Confirm cancellation/replacement with the lesson/date and substitute details.
+- Completed historical coverage cannot be cancelled or rewritten.
+- Cancellation must be idempotent from the user's perspective and handle concurrent changes with a clear conflict/not-found response.
+- Preserve cancellation actor/time and audit event.
+
+### E. Uncovered lesson
+- If no candidate is eligible, clearly show “No eligible substitute available”; never silently assign an ineligible teacher.
+- Provide an explicit uncovered decision only if the school workflow needs persisted uncovered history. This needs a dedicated data model, permission/audit contract and timetable display contract; it must not be simulated by creating a substitution with a fake teacher.
+- Until that contract is implemented, the page must clearly report that no cover has been assigned and must not imply the lesson is covered.
+
+### F. History
+- Keep the existing 50-row page size, date range and staff filters, chronological ordering, stable pagination and full CSV export.
+- Show original teacher → substitute, class/section, subject, period/time, cover date, reason, status, created/cancelled actor and timestamps where available.
+- Status semantics: Scheduled (active future), Completed (active past), Cancelled (cancelled record). These are derived from school-local date plus persisted status; do not add redundant status columns.
+- History remains available after staff profile changes, timetable edits and cancellation through immutable snapshots.
+
+### G. Notifications and timetable integration
+- A successful assignment/replacement/cancellation should be reflected in the substitute's dated timetable/cover view without changing the recurring timetable.
+- Notification delivery is not currently established by the inspected page contract. Do not claim a notification was sent unless an in-app notification/event workflow is integrated and tested.
+- Keep the page's audit trail authoritative even if a notification channel is unavailable.
+
+## API and data-access contract
+
+### Candidate availability read
+Proposed focused endpoint (final route naming must follow the existing router conventions):
+`GET /school/staff-substitutions/eligible-candidates?timetable_entry_id={id}&cover_date=YYYY-MM-DD`
+
+- Require `staff.substitutions.manage` (or a deliberately designed read permission that does not disclose candidate workload to unauthorized users).
+- Validate the timetable entry and cover date within school scope and academic year.
+- Return eligible candidates with principal ID, display name, workload summary and eligibility state.
+- Optionally return non-eligible candidates with concise reason codes only when the caller is authorized to see those staff records.
+- Use a bounded number of SQL statements, preferably one candidate query with joins/aggregates; no N+1 queries.
+- Avoid returning the full staff directory, full leave history or unrelated timetable data.
+- Candidate lookup must not reserve a slot. Create remains the final atomic validation boundary.
+
+### Mutations
+Keep create and cancel as transactional commands. If replacement is exposed as one user action, use a dedicated transaction/service method so the old cover is not lost if the new cover fails. Do not implement replacement as two uncoordinated browser requests.
+
+### Database
+- Existing foreign keys, scoped constraints, uniqueness, triggers, advisory locks and audit transactions remain authoritative.
+- Add only forward migrations if a genuinely new persisted workflow is approved.
+- Do not weaken historical snapshot, lifecycle, leave-overlap or concurrency guards to make the UI easier.
+- Review query plans/indexes for candidate availability and history filters before adding indexes; avoid speculative indexes.
+
+## UI, accessibility and responsive acceptance
+- Follow existing design tokens and shared controls; compact data typography and semantic status colours.
+- All fields have consistent labels, required markers, errors and focus behavior.
+- Keyboard accessible selection, dialogs and actions; visible focus and accessible names.
+- No horizontal page overflow at 320, 360, 390, 768, 1024, 1270 and 1440px; verify landscape tablet.
+- Loading, empty, error/retry, no-candidate, stale-candidate conflict, success, cancellation confirmation and permission-denied states.
+- Do not add a search box unless candidate volume requires it; if added, debounce it and filter server-side.
+
+## Automated verification gate
+- Backend unit tests: input/date validation, permissions, candidate eligibility and reason codes, workload aggregates, service/repository errors.
+- PostgreSQL integration: tenant isolation; academic-year/weekday/date bounds; assignment coverage/effective dates; approved leave; recurring timetable conflicts; active cover conflicts; concurrency races; stale candidate writes; immutable snapshots; audit rollback; replacement atomicity; cancellation boundaries.
+- Frontend component/query tests: query enablement, no unnecessary requests, candidate refresh on lesson/date changes, stale result clearing, mutation conflict handling and permission behavior.
+- Dedicated Playwright spec: assign eligible cover, exclude/describe ineligible staff, no-candidate state, stale availability conflict, replacement/cancel, history filters/pagination/export, permission gating and responsive widths.
+- CI gate: all migrations apply; all Go/PostgreSQL tests pass; `go vet`; frontend typecheck/build; dedicated and full Playwright acceptance suites pass.
+
+## Explicitly not assumed
+- No separate approval workflow: current product contract is direct assignment by a user with `staff.substitutions.manage`. Add approval only after a school policy/role requirement is confirmed.
+- No automatic substitute assignment.
+- No paid SMS/WhatsApp dependency.
+- No payroll calculation or attendance marking from this page.
+- No modification of recurring timetable records.
+
+## Completion rule
+
+This page is not complete until the requirements above are either implemented or explicitly deferred with a documented product decision, backend + database + UI behavior agree, dedicated automated coverage exists, and the relevant CI checks pass. Do not move on to the main Timetable page before then.
