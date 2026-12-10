@@ -391,6 +391,8 @@ func setupRouterWithHandlers(
 	if staffSubstitutionHandler != nil {
 		substitutionAuth := authMiddleware()
 		router.GET("/school/staff-substitutions", substitutionAuth, middleware.RequirePermission("staff.substitutions.read"), staffSubstitutionHandler.List)
+		router.GET("/school/staff-substitutions/uncovered", substitutionAuth, middleware.RequirePermission("staff.substitutions.read"), staffSubstitutionHandler.ListUncovered)
+		router.POST("/school/staff-substitutions/uncovered", substitutionAuth, middleware.RequirePermission("staff.substitutions.manage"), staffSubstitutionHandler.MarkUncovered)
 		router.GET("/school/staff-substitutions/eligible-candidates", substitutionAuth, middleware.RequirePermission("staff.substitutions.manage"), staffSubstitutionHandler.EligibleCandidates)
 		router.POST("/school/staff-substitutions", substitutionAuth, middleware.RequirePermission("staff.substitutions.manage"), staffSubstitutionHandler.Create)
 		router.POST("/school/staff-substitutions/:substitutionID/cancel", substitutionAuth, middleware.RequirePermission("staff.substitutions.manage"), staffSubstitutionHandler.Cancel)
