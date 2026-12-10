@@ -57,8 +57,8 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	if err!=nil { t.Fatalf("resolve Platform Admin actor: %v",err) }
 	if _,err=setupTx.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)`,actorPrincipalID,schoolAdminRoleID,platformAdminPrincipalID);err!=nil { t.Fatalf("grant School Admin role to race actor: %v",err) }
 
-	var originalOne, originalTwo, substitute int64
-	for i, target := range []*int64{&originalOne, &originalTwo, &substitute} {
+	var originalOne, originalTwo, substitute, alternateSubstitute int64
+	for i, target := range []*int64{&originalOne, &originalTwo, &substitute, &alternateSubstitute} {
 		if err := setupTx.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status)
 			VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,
 			schoolID, fmt.Sprintf("subrace-%s-%d", suffix, i)).Scan(target); err != nil {
@@ -66,7 +66,7 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 		}
 	}
 	for i, teacher := range []struct{id int64; name, code string}{
-		{originalOne,"Race Original One","R1"},{originalTwo,"Race Original Two","R2"},{substitute,"Race Substitute","RS"},
+		{originalOne,"Race Original One","R1"},{originalTwo,"Race Original Two","R2"},{substitute,"Race Substitute","RS"},{alternateSubstitute,"Race Alternate Substitute","RA"},
 	} {
 		if _, err := setupTx.Exec(ctx, `INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type)
 			VALUES($1,$2,$3,$4,'Teacher','9876543210','teaching')`, teacher.id, schoolID, fmt.Sprintf("%s-%s-%d",teacher.code,suffix,i), teacher.name); err != nil {
@@ -77,7 +77,7 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	var teacherRoleID int64
 	if err:=setupTx.QueryRow(ctx,`SELECT id FROM roles WHERE school_id=$1 AND principal_type='staff'
 		AND scope_type='school' AND role_key='teacher' AND is_system=TRUE`,schoolID).Scan(&teacherRoleID);err!=nil { t.Fatalf("load system Teacher role: %v",err) }
-	for _,teacherID:=range []int64{originalOne,originalTwo,substitute} {
+	for _,teacherID:=range []int64{originalOne,originalTwo,substitute,alternateSubstitute} {
 		if _,err:=setupTx.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)`,teacherID,teacherRoleID,actorPrincipalID);err!=nil { t.Fatalf("assign Teacher role to race fixture %d: %v",teacherID,err) }
 	}
 
@@ -96,7 +96,7 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	originals:=[]int64{originalOne,originalTwo}
 	entries:=make([]int64,2)
 	for i:=range sections {
-		for _,teacherID:=range []int64{originals[i],substitute} {
+		for _,teacherID:=range []int64{originals[i],substitute,alternateSubstitute} {
 			if _,err:=setupTx.Exec(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
 				VALUES($1,$2,$3,$4,$5,$6)`,schoolID,yearID,sections[i],subjectID,teacherID,actorPrincipalID);err!=nil { t.Fatalf("create race teacher assignment: %v",err) }
 		}
@@ -167,8 +167,7 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	// the source row: exactly one replacement succeeds and history stays intact.
 	var sourceSubstitutionID int64
 	if err:=pool.QueryRow(ctx,`SELECT id FROM staff_substitutions WHERE school_id=$1 AND timetable_entry_id=$2 AND status='active'`,schoolID,successfulEntryID).Scan(&sourceSubstitutionID);err!=nil { t.Fatalf("load source cover for replacement race: %v",err) }
-	alternateSubstituteID:=originalOne
-	if winningOriginalID==originalOne { alternateSubstituteID=originalTwo }
+	alternateSubstituteID:=alternateSubstitute
 	type replacementOutcome struct { item *StaffSubstitution; err error }
 	replacementResults:=make(chan replacementOutcome,2)
 	for i:=0;i<2;i++ {
