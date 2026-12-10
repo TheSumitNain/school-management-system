@@ -2,11 +2,8 @@ package repository
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // StaffSubstitutionCandidate is a server-validated candidate for one dated lesson.
@@ -132,5 +129,3 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 	return items, nil
 }
 
-var _ = errors.Is
-var _ = pgx.ErrNoRows
