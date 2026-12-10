@@ -115,6 +115,16 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
     }
   },[substitutionsQuery.data?.pagination?.total,substitutionPage,substitutionPageSize,queryClient]);
 
+  useEffect(()=>{
+    const total=uncoveredQuery.data?.pagination?.total;
+    if(total===undefined)return;
+    const lastPage=Math.max(1,Math.ceil(total/substitutionPageSize));
+    if(uncoveredPage>lastPage){
+      void queryClient.invalidateQueries({queryKey:["school-admin","staff","substitutions","uncovered"],refetchType:"none"});
+      setUncoveredPage(lastPage);
+    }
+  },[uncoveredQuery.data?.pagination?.total,uncoveredPage,substitutionPageSize,queryClient]);
+
 
   const staffOptions=[{value:"0",label:"All staff"},...staff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No employee code")}))];
   const entryOptions=useMemo(()=>entries.slice().sort((a,b)=>a.day_of_week-b.day_of_week||a.period_number-b.period_number||a.class_name.localeCompare(b.class_name)).map(item=>({
@@ -328,13 +338,13 @@ export function StaffSubstitutionWorkspace({permissions,staff}:Props){
     {canRead&&<section className="staff-substitution-panel">
       <div className="staff-substitution-list-heading"><h3><CalendarDays size={16}/> Dated coverage records</h3><div className="staff-substitution-filter-actions"><StaffRefreshButton className="staff-substitution-refresh" onClick={()=>void substitutionsQuery.refetch()} disabled={isExporting} loading={substitutionsQuery.isFetching}/><button type="button" className="staff-substitution-refresh" onClick={()=>void exportAllSubstitutions()} disabled={!todayDate||!validRange||substitutionsQuery.isLoading||substitutionsQuery.isFetching||isExporting||!substitutionsQuery.data?.pagination?.total}><Download size={14}/>{isExporting?"Exporting…":"Export all CSV"}</button></div></div>
       <div className="staff-substitution-filters">
-        <label><FieldLabel label="From date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Substitution list from date" placeholder="From date"/></label>
-        <label><FieldLabel label="To date" status="none"/><DatePicker value={toDate} onChange={value=>{setToDate(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Substitution list to date" placeholder="To date"/></label>
+        <label><FieldLabel label="From date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution list from date" placeholder="From date"/></label>
+        <label><FieldLabel label="To date" status="none"/><DatePicker value={toDate} onChange={value=>{setToDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution list to date" placeholder="To date"/></label>
         <label><FieldLabel label="Staff member" status="none"/><Select value={filterStaffID} onChange={value=>{setFilterStaffID(value);setSubstitutionPage(1);}} disabled={isExporting} ariaLabel="Filter substitutions by staff" options={staffOptions}/></label>
       </div>
       {!configured&&<p className="staff-substitution-error" role="status">Timezone is unresolved. Select a manual date range to view history; active/completed status and cancellation actions remain unavailable until the school timezone is configured.</p>}
       {!fromDate||!toDate?<p className="staff-substitution-error" role="alert">Select both a From date and a To date.</p>:!validRange&&<p className="staff-substitution-error" role="alert">To date must be on or after from date.</p>}
-      {filtersChanged&&<div className="staff-substitution-filter-actions"><button type="button" className="staff-substitution-refresh" onClick={()=>{setFromDate(range.from);setToDate(range.to);setFilterStaffID("0");setSubstitutionPage(1);}} disabled={isExporting}>Clear filters</button></div>}
+      {filtersChanged&&<div className="staff-substitution-filter-actions"><button type="button" className="staff-substitution-refresh" onClick={()=>{setFromDate(range.from);setToDate(range.to);setFilterStaffID("0");setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting}>Clear filters</button></div>}
       {validRange&&substitutionsQuery.isLoading&&<p className="staff-substitution-muted">Loading substitution records…</p>}
       {validRange&&substitutionsQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load substitution records. <button type="button" onClick={()=>void substitutionsQuery.refetch()}>Retry</button></p>}
       {validRange&&substitutionsQuery.isSuccess&&substitutionsQuery.data.substitutions.length===0&&<p className="staff-substitution-empty">No substitute coverage records in this date range.</p>}
