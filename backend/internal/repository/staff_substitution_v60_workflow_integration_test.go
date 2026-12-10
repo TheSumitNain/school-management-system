@@ -115,12 +115,13 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	// A substitute teacher sees their own future dated cover in the
 	// timetable read workflow, while the original teacher does not see it as
 	// an assigned cover. The recurring timetable remains a separate record.
-	ownCovers, ownCoverErr := timetableRepo.ListMyTimetableSubstitutionCovers(ctx, substituteID, schoolID, yearID, 1, 50)
+	ownCoverRepo := NewAcademicRepository(tx)
+	ownCovers, ownCoverErr := ownCoverRepo.ListMyTimetableSubstitutionCovers(ctx, substituteID, schoolID, yearID, 1, 50)
 	if ownCoverErr != nil { t.Fatalf("list substitute teacher's own dated covers: %v", ownCoverErr) }
 	if ownCovers.Total != 1 || len(ownCovers.Items) != 1 || ownCovers.Items[0].ID != substitutionID || ownCovers.Items[0].SubstituteTeacherPrincipalID != substituteID {
 		t.Fatalf("substitute should see only their own active future cover: %+v", ownCovers)
 	}
-	originalCovers, originalCoverErr := timetableRepo.ListMyTimetableSubstitutionCovers(ctx, originalID, schoolID, yearID, 1, 50)
+	originalCovers, originalCoverErr := ownCoverRepo.ListMyTimetableSubstitutionCovers(ctx, originalID, schoolID, yearID, 1, 50)
 	if originalCoverErr != nil { t.Fatalf("list original teacher's own dated covers: %v", originalCoverErr) }
 	if originalCovers.Total != 0 || len(originalCovers.Items) != 0 {
 		t.Fatalf("original teacher must not see another teacher's substitute assignment: %+v", originalCovers)
