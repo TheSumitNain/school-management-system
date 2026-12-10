@@ -34,6 +34,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [mySubstitutionCovers, setMySubstitutionCovers] = useState<StaffSubstitution[]>([]);
   const [myCoversLoading, setMyCoversLoading] = useState(false);
   const [myCoversError, setMyCoversError] = useState("");
+  const [myCoversRetry, setMyCoversRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [yearLoadAttempt, setYearLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -180,7 +181,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       .catch(reason => { if (!controller.signal.aborted) setMyCoversError(errorText(reason)); })
       .finally(() => { if (!controller.signal.aborted) setMyCoversLoading(false); });
     return () => controller.abort();
-  }, [canRead, canManage, yearID]);
+  }, [canRead, canManage, yearID, myCoversRetry]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -452,11 +453,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       {!canManage && <section className="timetable-my-covers" aria-labelledby="timetable-my-covers-heading">
         <div className="timetable-my-covers-heading"><div><h2 id="timetable-my-covers-heading">My substitute cover assignments</h2><p>Dated lessons assigned to you. These do not change your recurring weekly timetable.</p></div></div>
         {myCoversLoading ? <p className="timetable-my-covers-state" role="status">Loading your cover assignments…</p>
-          : myCoversError ? <p className="timetable-my-covers-error" role="alert">Unable to load your cover assignments. <button type="button" onClick={() => {
-            const controller = new AbortController();
-            setMyCoversLoading(true); setMyCoversError("");
-            getMyTimetableSubstitutionCovers(yearID, 1, 50, controller.signal).then(result => setMySubstitutionCovers(result.substitutions ?? [])).catch(reason => setMyCoversError(errorText(reason))).finally(() => setMyCoversLoading(false));
-          }}>Retry</button></p>
+          : myCoversError ? <p className="timetable-my-covers-error" role="alert">Unable to load your cover assignments. <button type="button" onClick={() => setMyCoversRetry(attempt => attempt + 1)}>Retry</button></p>
           : mySubstitutionCovers.length === 0 ? <p className="timetable-my-covers-state" role="status">No upcoming substitute cover assignments for this academic year.</p>
           : <div className="timetable-my-covers-list">{mySubstitutionCovers.map(item => <article className="timetable-my-cover" key={item.id}>
             <div><strong>{item.cover_date}</strong><span>{item.class_name} · {item.section_name} · {item.subject_name}</span></div>
