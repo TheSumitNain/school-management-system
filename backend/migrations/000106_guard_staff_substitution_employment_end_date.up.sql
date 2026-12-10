@@ -38,7 +38,7 @@ BEGIN
 END;
 $v106$;
 
-CREATE TRIGGER trg_guard_v106_staff_substitution_employment_end_date
+CREATE TRIGGER trg_zz_guard_v106_staff_substitution_employment_end_date
 BEFORE INSERT OR UPDATE OF school_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id
 ON public.staff_substitutions
 FOR EACH ROW
