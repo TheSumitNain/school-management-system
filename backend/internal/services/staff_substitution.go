@@ -20,6 +20,9 @@ type staffSubstitutionRepository interface {
 type staffSubstitutionCandidateRepository interface {
 	ListStaffSubstitutionCandidates(context.Context,int64,int64,int64,string)([]repository.StaffSubstitutionCandidate,error)
 }
+type staffSubstitutionReplacementRepository interface {
+	ReplaceStaffSubstitution(context.Context,int64,int64,int64,int64,string)(*repository.StaffSubstitution,error)
+}
 
 type StaffSubstitutionService struct { repo staffSubstitutionRepository }
 
@@ -53,4 +56,13 @@ func(s *StaffSubstitutionService) EligibleCandidates(ctx context.Context,actor,s
 	repo,ok:=s.repo.(staffSubstitutionCandidateRepository)
 	if !ok{return nil,ErrInvalidStaffSubstitution}
 	return repo.ListStaffSubstitutionCandidates(ctx,actor,school,entryID,coverDate)
+}
+
+func(s *StaffSubstitutionService) Replace(ctx context.Context,actor,school,substitutionID,newSubstituteID int64,reason string)(*repository.StaffSubstitution,error) {
+	if s==nil||s.repo==nil||actor<=0||school<=0||substitutionID<=0||newSubstituteID<=0{return nil,ErrInvalidStaffSubstitution}
+	reason=strings.TrimSpace(reason)
+	if reason==""||len([]rune(reason))>1000{return nil,ErrInvalidStaffSubstitution}
+	repo,ok:=s.repo.(staffSubstitutionReplacementRepository)
+	if !ok{return nil,ErrInvalidStaffSubstitution}
+	return repo.ReplaceStaffSubstitution(ctx,actor,school,substitutionID,newSubstituteID,reason)
 }
