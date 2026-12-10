@@ -6,7 +6,7 @@ import {
   resetSchoolStaffPassword, updateSchoolStaff,
   getStaffQualifications, createStaffQualification, updateStaffQualification, verifyStaffQualification, getStaffCertifications, createStaffCertification, updateStaffCertification, verifyStaffCertification, getStaffExperience, createStaffExperience, updateStaffExperience,
   getStaffLeaveTypes, saveStaffLeaveType, getStaffLeaveRequests, createStaffLeaveRequest, decideStaffLeaveRequest, cancelStaffLeaveRequest, getHolidayAcademicYears, getSchoolHolidays, saveSchoolHoliday,
-  getStaffSubstitutions, getStaffSubstitutionCandidates, createStaffSubstitution, cancelStaffSubstitution, replaceStaffSubstitution, getCurrentTimetableYear, getTimetableEntries,
+  getStaffSubstitutions, getStaffSubstitutionCandidates, getStaffSubstitutionUncoveredPeriods, markStaffSubstitutionUncovered, createStaffSubstitution, cancelStaffSubstitution, replaceStaffSubstitution, getCurrentTimetableYear, getTimetableEntries,
   getTeacherWorkloadReport,
 } from "./api";
 
@@ -558,6 +558,14 @@ export const staffSubstitutionQueryKeys = {
 export function useStaffSubstitutionsQuery(filters:{fromDate:string;toDate:string;staffPrincipalID?:number;page?:number;pageSize?:number},enabled=true){
   return useQuery({queryKey:staffSubstitutionQueryKeys.list(filters),queryFn:({signal})=>getStaffSubstitutions(filters,signal),enabled:enabled&&Boolean(filters.fromDate)&&Boolean(filters.toDate),staleTime:10000});
 }
+export function useStaffSubstitutionUncoveredQuery(filters:{fromDate:string;toDate:string;page?:number;pageSize?:number},enabled=true){
+  return useQuery({
+    queryKey:[...staffSubstitutionQueryKeys.all,"uncovered",filters] as const,
+    queryFn:({signal})=>getStaffSubstitutionUncoveredPeriods(filters,signal),
+    enabled:enabled&&Boolean(filters.fromDate)&&Boolean(filters.toDate),
+    staleTime:10000,
+  });
+}
 export function useStaffSubstitutionCandidatesQuery(timetableEntryID:number,coverDate:string,enabled=true,excludeSubstitutionID=0){
   return useQuery({
     queryKey:[...staffSubstitutionQueryKeys.all,"eligible-candidates",timetableEntryID,coverDate,excludeSubstitutionID] as const,
@@ -579,6 +587,9 @@ function useStaffSubstitutionMutation<T>(fn:(input:T)=>Promise<unknown>){
  client.invalidateQueries({queryKey:staffSubstitutionQueryKeys.all}),
  client.invalidateQueries({queryKey:["staff-audit-events"]}),
 ])});
+}
+export function useMarkStaffSubstitutionUncoveredMutation(){
+  return useStaffSubstitutionMutation(markStaffSubstitutionUncovered);
 }
 export function useCreateStaffSubstitutionMutation(){
   return useStaffSubstitutionMutation(createStaffSubstitution);
