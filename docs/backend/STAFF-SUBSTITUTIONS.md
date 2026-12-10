@@ -27,7 +27,7 @@
 - `POST /school/staff-substitutions/{id}/replace` requires `staff.substitutions.manage` and accepts a new substitute principal ID plus a replacement reason.
 - The repository locks the existing school-scoped substitution row and accepts only an active cover dated today or later in the school's configured timezone. The original teacher, lesson, period, date and approved-leave reference are copied from the locked source record; clients cannot alter the replacement scope.
 - Cancellation of the source row, creation of the new active row, and both append-only audit events occur in one database transaction. Any validation, eligibility, audit or commit failure rolls the whole operation back, preserving the original active cover.
-- The replacement candidate lookup accepts `exclude_substitution_id` only when it identifies the active record for the same school, timetable lesson and cover date. This lets the current cover stop disqualifying every candidate while keeping unrelated active covers in the conflict check.
+- The replacement candidate lookup accepts `exclude_substitution_id` only when it identifies the active record for the same school, timetable lesson and cover date. It excludes that source row from conflict counts and also excludes its current substitute from the new candidate choices, while keeping unrelated active covers in the conflict check.
 - The new substitute is still revalidated by the database triggers at insert time; the candidate read does not reserve availability.
 - The frontend replacement flow uses the same lesson/date-scoped candidate picker, makes the user provide a replacement reason, and shows the original cover as active until the atomic mutation succeeds.
 
