@@ -98,7 +98,7 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
   const originalTeacherID=selectedEntry?.teacher_principal_id??0;
   const candidateQuery=useStaffSubstitutionCandidatesQuery(selectedEntry?.id??0,coverDate,canManage&&canReadTimetable&&Boolean(selectedEntry)&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week,replaceTarget?.id??0);
   const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:100},canManage&&canReadLeave&&originalTeacherID>0&&Boolean(coverDate));
-  const eligibleLeaveRequests=canManage&&canReadLeave?(leaveQuery.data?.data??[]).filter(item=>item.duration_type==="full_day"&&item.start_date<=coverDate&&item.end_date>=coverDate):[];
+  const eligibleLeaveRequests=canManage&&canReadLeave?(leaveQuery.data?.data??[]).filter(item=>item.status==="approved"&&item.duration_type==="full_day"&&item.start_date<=coverDate&&(item.effective_end_date||item.end_date)>=coverDate):[];
   const validRange=Boolean(fromDate&&toDate&&fromDate<=toDate);
   const filtersChanged=fromDate!==range.from||toDate!==range.to||filterStaffID!=="0";
   const queryClient=useQueryClient();
@@ -135,7 +135,7 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
     value:String(item.id),label:weekdays[item.day_of_week-1]+" · "+item.class_name+" "+item.section_name+" · "+item.subject_name+" · P"+item.period_number+" ("+item.starts_at+"–"+item.ends_at+")"
   })),[entries]);
   const substituteOptions=(candidateQuery.data?.candidates??[]).map(item=>({value:String(item.principal_id),label:item.full_name+" · "+(item.designation||"Teacher")+" · Today "+item.daily_cover_count+" · Week "+item.weekly_cover_count}));
-  const leaveOptions=[{value:"",label:"No linked leave request"},...eligibleLeaveRequests.map(item=>({value:String(item.id),label:"#"+item.id+" · "+(item.leave_type_name||"Leave")+" · "+formatDate(item.start_date)+" to "+formatDate(item.end_date)}))];
+  const leaveOptions=[{value:"",label:"No linked leave request"},...eligibleLeaveRequests.map(item=>({value:String(item.id),label:"#"+item.id+" · "+(item.leave_type_name||"Leave")+" · "+formatDate(item.start_date)+" to "+formatDate(item.effective_end_date||item.end_date)}))];
 
   const submit=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
