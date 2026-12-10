@@ -35,7 +35,7 @@ func TestTimezoneGuardsUseSecuredSchoolRowLockV103PostgresIntegration(t *testing
 	}
 
 	var lockDefinition, lockConfig string
-	var securityDefiner, publicExecute, runtimeExecute bool
+	var securityDefiner, publicExecute, runtimeExecute, runtimeUpdate bool
 	if err := pool.QueryRow(ctx, `
 		SELECT pg_get_functiondef(p.oid), p.proconfig::text, p.prosecdef,
 		       COALESCE((
@@ -45,13 +45,17 @@ func TestTimezoneGuardsUseSecuredSchoolRowLockV103PostgresIntegration(t *testing
 		       CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'school_runtime')
 		            THEN has_function_privilege('school_runtime', p.oid, 'EXECUTE')
 		            ELSE TRUE
+		       END,
+		       CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'school_runtime')
+		            THEN has_table_privilege('school_runtime', 'public.schools', 'UPDATE')
+		            ELSE FALSE
 		       END
 		FROM pg_proc p
 		WHERE p.oid = 'public.lock_school_timezone_row(bigint)'::regprocedure
-	`).Scan(&lockDefinition, &lockConfig, &securityDefiner, &publicExecute, &runtimeExecute); err != nil {
+	`).Scan(&lockDefinition, &lockConfig, &securityDefiner, &publicExecute, &runtimeExecute, &runtimeUpdate); err != nil {
 		t.Fatalf("read secured school timezone lock helper: %v", err)
 	}
-	if !securityDefiner || !strings.Contains(lockDefinition, "FOR SHARE") || !strings.Contains(lockConfig, "search_path=pg_catalog, public") || publicExecute || !runtimeExecute {
-		t.Fatalf("school timezone lock helper must be SECURITY DEFINER with a fixed search_path and FOR SHARE lock, definition=%q config=%q security_definer=%v public_execute=%v runtime_execute=%v", lockDefinition, lockConfig, securityDefiner, publicExecute, runtimeExecute)
+	if !securityDefiner || !strings.Contains(lockDefinition, "FOR SHARE") || !strings.Contains(lockConfig, "search_path=pg_catalog, public") || publicExecute || !runtimeExecute || runtimeUpdate {
+		t.Fatalf("school timezone lock helper must be SECURITY DEFINER with a fixed search_path and FOR SHARE lock, definition=%q config=%q security_definer=%v public_execute=%v runtime_execute=%v runtime_update=%v", lockDefinition, lockConfig, securityDefiner, publicExecute, runtimeExecute, runtimeUpdate)
 	}
 }
