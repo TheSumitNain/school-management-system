@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"school-management-system/internal/models"
 	"school-management-system/internal/schooltime"
 )
 
@@ -606,6 +607,27 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		if retainedEndDate!="2027-01-04" {
 			t.Fatalf("V109 rejected updates changed %s final working date to %q",employmentProbe.name,retainedEndDate)
 		}
+	}
+
+	// The profile repository must preserve its stable domain error mapping for
+	// the same database guard, not leak a raw PostgreSQL error to the handler.
+	var substituteProfile models.StaffProfile
+	if err=setupPool.QueryRow(ctx,`SELECT staff_type,employee_code,full_name,designation,mobile_number,
+		COALESCE(email,''),joining_date,employment_end_date,COALESCE(employment_end_reason,''),employment_status
+		FROM staff_profiles WHERE school_id=$1 AND principal_id=$2`,schoolID,substituteID).Scan(
+		&substituteProfile.StaffType,&substituteProfile.EmployeeCode,&substituteProfile.FullName,
+		&substituteProfile.Designation,&substituteProfile.MobileNumber,&substituteProfile.Email,
+		&substituteProfile.JoiningDate,&substituteProfile.EmploymentEndDate,
+		&substituteProfile.EmploymentEndReason,&substituteProfile.EmploymentStatus);err!=nil {
+		t.Fatalf("load substitute profile for repository V109 mapping: %v",err)
+	}
+	earlierEmploymentEnd:=time.Date(2027,time.January,3,0,0,0,0,time.UTC)
+	substituteProfile.EmploymentEndDate=&earlierEmploymentEnd
+	substituteProfile.EmploymentEndReason="relieved"
+	if _,profileErr:=NewUserRepository(setupPool).UpdateStaffProfile(
+		ctx,actorID,schoolID,substituteID,substituteProfile,
+	);!errors.Is(profileErr,ErrStaffProfileHasActiveSubstitutions) {
+		t.Fatalf("profile repository V109 error=%v; want ErrStaffProfileHasActiveSubstitutions",profileErr)
 	}
 	var auditCount int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='staff.substitution.assigned' AND resource_type='staff_substitution' AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&auditCount);err!=nil { t.Fatalf("verify create audit event: %v",err) }
