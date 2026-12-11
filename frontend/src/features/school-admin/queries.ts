@@ -554,7 +554,8 @@ export const staffSubstitutionQueryKeys = {
   history: () => [...staffSubstitutionQueryKeys.all,"history"] as const,
   list: (filters:{fromDate:string;toDate:string;staffPrincipalID?:number;page?:number;pageSize?:number}) => [...staffSubstitutionQueryKeys.history(),filters] as const,
   uncovered: (filters:{fromDate:string;toDate:string;page?:number;pageSize?:number}) => [...staffSubstitutionQueryKeys.all,"uncovered",filters] as const,
-  candidates: (timetableEntryID:number,coverDate:string,excludeSubstitutionID=0) => [...staffSubstitutionQueryKeys.all,"eligible-candidates",timetableEntryID,coverDate,excludeSubstitutionID] as const,
+  candidateLists: () => [...staffSubstitutionQueryKeys.all,"eligible-candidates"] as const,
+  candidates: (timetableEntryID:number,coverDate:string,excludeSubstitutionID=0) => [...staffSubstitutionQueryKeys.candidateLists(),timetableEntryID,coverDate,excludeSubstitutionID] as const,
   timetableYear: () => [...staffSubstitutionQueryKeys.all,"timetable-year"] as const,
 };
 export function useStaffSubstitutionsQuery(filters:{fromDate:string;toDate:string;staffPrincipalID?:number;page?:number;pageSize?:number},enabled=true){
@@ -589,7 +590,7 @@ function useStaffSubstitutionMutation<T>(fn:(input:T)=>Promise<unknown>,scope:St
   return useMutation({mutationFn:fn,onSuccess:async()=>await Promise.all([
  ...(scope.history?[client.invalidateQueries({queryKey:staffSubstitutionQueryKeys.history()} )]:[]),
  ...(scope.uncovered?[client.invalidateQueries({queryKey:[...staffSubstitutionQueryKeys.all,"uncovered"]})]:[]),
- ...(scope.candidates?[client.invalidateQueries({queryKey:staffSubstitutionQueryKeys.candidates(0,""),refetchType:"active"})]:[]),
+ ...(scope.candidates?[client.invalidateQueries({queryKey:staffSubstitutionQueryKeys.candidateLists(),refetchType:"active"})]:[]),
  client.invalidateQueries({queryKey:["staff-audit-events"]}),
 ])});
 }
