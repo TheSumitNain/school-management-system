@@ -55,8 +55,23 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
-      - name: Apply all migrations to the ephemeral test database
+      - name: Provision disposable migration owner role
+        run: |
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE ROLE school_owner NOLOGIN"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT CREATE ON DATABASE school_management_test TO school_owner"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT USAGE, CREATE, TEMP ON SCHEMA public TO school_owner"
+
+      - name: Verify migration login and owner role separation
         working-directory: backend
+        env:
+          DB_MIGRATION_ROLE: school_owner
+          RUN_MIGRATION_ROLE_INTEGRATION_TESTS: "1"
+        run: go test -count=1 ./cmd/migrate
+
+      - name: Apply all migrations as the disposable owner role
+        working-directory: backend
+        env:
+          DB_MIGRATION_ROLE: school_owner
         run: go run ./cmd/migrate
 
       - name: Validate read-only runtime privilege audit SQL
