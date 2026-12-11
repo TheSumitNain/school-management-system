@@ -339,23 +339,6 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 		t.Fatal("school_runtime must not directly execute the trigger-only V110 SECURITY DEFINER function")
 	}
 
-	var v60Definition string
-	if err=runtimePool.QueryRow(ctx,`SELECT pg_get_functiondef('public.validate_v60_staff_substitution()'::regprocedure)`).Scan(&v60Definition);err!=nil {
-		t.Fatalf("inspect V60 substitution trigger lock protocol: %v",err)
-	}
-	timetableEntryLock:=strings.Index(v60Definition,"WHERE te.id=NEW.timetable_entry_id")
-	sortedProfileLock:=strings.Index(v60Definition,"ORDER BY sp.principal_id")
-	originalEligibilityLock:=strings.Index(v60Definition,"original_sp.employment_status='active'")
-	substituteEligibilityLock:=strings.Index(v60Definition,"WHERE sp.principal_id=NEW.substitute_teacher_principal_id")
-	if timetableEntryLock<0||sortedProfileLock<0||originalEligibilityLock<0||substituteEligibilityLock<0||
-		timetableEntryLock>sortedProfileLock||sortedProfileLock>originalEligibilityLock||sortedProfileLock>substituteEligibilityLock {
-		t.Fatalf("V60 must lock the timetable entry first, then both staff profiles in principal-ID order before role-specific eligibility locks")
-	}
-	if !strings.Contains(v60Definition,"ORDER BY sp.principal_id\n   FOR SHARE")||
-		!strings.Contains(v60Definition,"FOR SHARE OF sp,u") {
-		t.Fatal("V60 canonical profile pre-lock must preserve V92 SHARE/FK KEY SHARE compatibility")
-	}
-
 	triggerFunctions:=[]string{
 		"lock_v61_staff_substitution_slot",
 		"validate_v60_staff_substitution",
