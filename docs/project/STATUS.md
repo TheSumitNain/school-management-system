@@ -3794,3 +3794,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - No runtime role model is defined by the inspected helper/workflow. No role or grants were created; do not guess a production grant matrix.
 - Batch 41 audit SQL execution step passed in the current PostgreSQL 18 CI run; full backend tests and vet are still running at last check.
 - No application code, test helper, migration or database changed.
+
+
+## 2026-12-11 — Migration owner-role mechanism discovery (Batch 43)
+
+- Found existing DB_MIGRATION_ROLE support in backend/cmd/migrate/main.go: migration connects as DB_USER and uses PostgreSQL startup role options to assume the migration owner role.
+- Found an opt-in end-to-end PostgreSQL test in backend/cmd/migrate/main_test.go. It verifies current_user/session_user separation and ownership of a probe table plus migration versions table; it is gated by RUN_MIGRATION_ROLE_INTEGRATION_TESTS=1 and is not currently run by CI.
+- V4 explicitly requires audit_events ownership to remain separate from the application runtime role. V13/V60 also define SECURITY DEFINER trigger functions with PUBLIC EXECUTE revoked.
+- This establishes an existing owner-role mechanism, but not its deployment adoption, runtime membership/grants, or least-privilege repository execution. Backend CI still migrates and tests as postgres.
+- Recorded the corrected finding and next CI-only validation step in Supplement 29. No production role, grant, migration, application code, or persistent database changed.
