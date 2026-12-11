@@ -5829,7 +5829,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await expect(page.getByText("This date is not a Monday; choose a matching date.")).toHaveCount(0);
   await expect.poll(() => leaveLookupRequests.length).toBe(1);
   await expect.poll(() => candidateLookupRequests.length).toBe(1);
-  expect(candidateLookupRequests[0]).toContain("timetable_entry_id=101");
+  expect(candidateLookupRequests[0]).toContain("timetable_entry_id=81");
   expect(candidateLookupRequests[0]).toContain("cover_date="+nextMondayValue);
   expect(leaveLookupRequests[0]).toContain("staff_principal_id=501");
   expect(leaveLookupRequests[0]).toContain("page=1");
