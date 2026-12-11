@@ -3757,3 +3757,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Added separate plain-SELECT dependencies and V105 audit_events INSERT / uncovered-period UPDATE side effects. The runtime test must include an existing open uncovered row to exercise the automatic UPDATE trigger path.
 - This is source-level inventory only. Effective ACLs, column-level minimum grants, sequence/FK/trigger-chain behavior and restricted-role execution remain unverified. No grants, roles, migrations or database changes.
 - Supplement 29 Batch 38 commit: aa0fa4aa0855c55da7e3f0a5c2a99d56ef9dc050.
+
+
+## 2026-12-11 — Staff Substitution runtime identity boundary (Batch 39)
+
+- Verified backend CI run [48714118361](https://github.com/TheSumitNain/school-management-system/actions/runs/48714118361) on head afa5beb: ephemeral PostgreSQL 18 migration, full Go/PostgreSQL integration tests and go vet all passed. This includes the corrected actual-foreign-record tenant-isolation integration test.
+- Inspected the workflow environment and job: migrations and integration tests connect as DB_USER=postgres. The CI pass is not least-privilege runtime-role evidence.
+- The read-only audit script's school_runtime example is an input placeholder, not role provisioning. The checked workflow does not create a distinct runtime login or establish an owner/migrator/runtime identity model.
+- Recorded audit-script gaps for database ACLs, column-level ACLs, schema ownership and transitive membership/SET ROLE reachability in Supplement 29 Batch 39.
+- No roles, grants, migrations, application code, or databases were changed. Restricted-role execution remains pending; do not claim runtime least-privilege acceptance.
