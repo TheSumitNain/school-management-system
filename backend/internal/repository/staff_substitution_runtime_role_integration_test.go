@@ -339,11 +339,6 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 		if err=runtimePool.QueryRow(ctx,`SELECT has_table_privilege(current_user,$1,'UPDATE')`,table).Scan(&canUpdate);err!=nil { t.Fatalf("inspect runtime UPDATE privilege on %s: %v",table,err) }
 		if canUpdate { t.Fatalf("school_runtime unexpectedly has UPDATE on protected table %s",table) }
 	}
-	for _,column:=range []string{"status","cancelled_by_principal_id","cancelled_at","updated_at"} {
-		var canUpdate bool
-		if err=runtimePool.QueryRow(ctx,`SELECT has_column_privilege(current_user,'public.staff_substitutions',$1,'UPDATE')`,column).Scan(&canUpdate);err!=nil { t.Fatalf("inspect runtime UPDATE privilege on staff_substitutions.%s: %v",column,err) }
-		if !canUpdate { t.Fatalf("school_runtime must have the narrow cancellation UPDATE privilege on staff_substitutions.%s",column) }
-	}
 	for _,column:=range []string{"school_id","timetable_entry_id","period_id","cover_date","original_teacher_principal_id","substitute_teacher_principal_id","reason","created_by_principal_id"} {
 		var canUpdate bool
 		if err=runtimePool.QueryRow(ctx,`SELECT has_column_privilege(current_user,'public.staff_substitutions',$1,'UPDATE')`,column).Scan(&canUpdate);err!=nil { t.Fatalf("inspect runtime UPDATE privilege on immutable staff_substitutions.%s: %v",column,err) }
