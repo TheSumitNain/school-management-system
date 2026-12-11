@@ -8668,10 +8668,14 @@ test("uncovered history resets to the first page when its date filter changes", 
     }
     const narrowed = from.endsWith("-02");
     const total = narrowed ? 1 : 51;
-    await route.fulfill({ json: {
-      uncovered_periods: rows.slice((pageNumber - 1) * pageSize, Math.min(pageNumber * pageSize, total)),
-      pagination: { page: pageNumber, page_size: pageSize, total },
-    } });
+    try {
+      await route.fulfill({ json: {
+        uncovered_periods: rows.slice((pageNumber - 1) * pageSize, Math.min(pageNumber * pageSize, total)),
+        pagination: { page: pageNumber, page_size: pageSize, total },
+      } });
+    } catch (error) {
+      if (pageNumber !== 2) throw error;
+    }
   });
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   const uncoveredPagination = page.locator('[aria-label="Uncovered-period history pagination"]');
@@ -8933,12 +8937,16 @@ test("substitution history resets to the first page when its date range narrows"
       await new Promise<void>(resolve => { releaseSecondPage = resolve; });
     }
     const matching = rows.filter(item => item.cover_date >= from);
-    await route.fulfill({
-      json: {
-        substitutions: matching.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
-        pagination: { page: pageNumber, page_size: pageSize, total: matching.length },
-      },
-    });
+    try {
+      await route.fulfill({
+        json: {
+          substitutions: matching.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+          pagination: { page: pageNumber, page_size: pageSize, total: matching.length },
+        },
+      });
+    } catch (error) {
+      if (pageNumber !== 2) throw error;
+    }
   });
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
