@@ -30,6 +30,7 @@ These are product expectations, not permission to copy another product's workflo
 - School-scoped read/manage permissions.
 - Academic-year timetable entry selection and cover-date weekday validation.
 - Active staff / active login and active Teaching profile enforcement in database guards; dated substitution eligibility also respects the inclusive employment_end_date for both the original and substitute teacher, even if their employment status remains active.
+- Existing active covers also protect both teachers' employment-period boundaries: V109 rejects later joining-date or final-working-date edits that would put an active cover outside employment. V106/V109 profile-row locking serializes concurrent Create and employment-date updates.
 - Matching active class/subject assignment validation.
 - Recurring slot and active-cover conflict protections, including database uniqueness and concurrency locks.
 - Optional link to an approved full-day leave request for the original teacher.
@@ -150,7 +151,7 @@ Keep create, cancel and replacement as transactional commands. Replacement is im
 - Do not add a search box unless candidate volume requires it; if added, debounce it and filter server-side.
 
 ## Automated verification gate
-- Backend unit tests: input/date validation, permissions, candidate eligibility and reason codes, workload aggregates, service/repository errors.
+- Backend unit tests: input/date validation, permissions, candidate eligibility and reason codes, workload aggregates, service/repository errors. PostgreSQL integration also proves V106 rejects Create after either teacher's end date, accepts the inclusive final day, and V109 rejects profile-date edits that would invalidate an existing active cover.
 - PostgreSQL integration: tenant isolation; academic-year/weekday/date bounds; assignment coverage/effective dates; approved leave; partially cancelled leave released-date eligibility (candidate query and database guard); inclusive employment-end-date eligibility for both original and substitute teachers (candidate query and database guard); recurring timetable conflicts; active cover conflicts; concurrency races; stale candidate writes; immutable snapshots; audit rollback; replacement atomicity; cancellation boundaries.
 - Frontend component/query tests: query enablement, no unnecessary requests, candidate refresh on lesson/date changes, stale result clearing, mutation conflict handling and permission behavior.
 - Playwright acceptance: admin substitution assignment, candidate eligibility, no-candidate/uncovered flow, stale availability conflict, replacement/cancel, history filters/pagination/export and permission gating in shared staff-management specs; teacher-owned cover read, query isolation, pagination and responsive widths in `staff-substitution-timetable.spec.ts`.
