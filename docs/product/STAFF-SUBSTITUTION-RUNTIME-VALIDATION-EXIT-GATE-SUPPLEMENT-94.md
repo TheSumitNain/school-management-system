@@ -24,12 +24,13 @@ The integration suite also validates the corrected `TestStaffSubstitutionRuntime
 
 ## Frontend CI result
 
-Frontend PR run [48788094463](https://github.com/TheSumitNain/school-management-system/actions/runs/48788094463) did not complete: the original Playwright attempt was cancelled, and a subsequent retry was also cancelled before finishing the build/browser steps. A further retry has been requested; GitHub currently reports the workflow as pending with no completed job result. Do not mark frontend CI green.
+Frontend PR run [48788094463](https://github.com/TheSumitNain/school-management-system/actions/runs/48788094463) did not complete: the original Playwright attempt was cancelled, and a subsequent retry was also cancelled before finishing the build/browser steps. The latest-head run [48789039013](https://github.com/TheSumitNain/school-management-system/actions/runs/48789039013) has since passed TypeScript/Vite build and Chromium setup; Playwright is currently in progress. Do not mark frontend CI green until it completes.
 
 Therefore:
-- TypeScript/Vite build: passed in this run.
-- Playwright browser acceptance: not completed in the recorded attempts; another retry is pending.
-- Frontend CI: not green; final retry conclusion unavailable.
+- Previous cancelled attempts: no completed browser acceptance result.
+- Latest-head TypeScript/Vite build and Chromium setup: passed.
+- Latest-head Playwright browser acceptance: in progress.
+- Frontend CI: not green until latest run completes.
 - Do not infer the full frontend suite is passing from the build result.
 
 ## Security interpretation
