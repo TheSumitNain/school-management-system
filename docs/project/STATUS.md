@@ -3819,3 +3819,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Added backend/scripts/assert_migration_object_ownership.sql to assert NOLOGIN/non-superuser owner identity, ownership of audit_events and Staff Substitution tables, and owner/SECURITY DEFINER attributes of selected migration functions.
 - Added a CI step to execute the new assertion after migrations. This new step is awaiting its own CI run and must not yet be marked PASS.
 - The integration suite still uses postgres as the runtime/test login; restricted runtime-role operation tests are not yet implemented. No persistent DB roles/grants changed.
+
+
+## 2026-12-11 — Protected-object ownership assertion CI passed (Batch 45)
+
+- Backend push CI run 48716135425 passed all steps, including the new read-only object ownership assertion, full Go/PostgreSQL integration suite, and go vet.
+- The assertion verified school_owner is NOLOGIN/non-superuser; owns audit_events and both Staff Substitution tables; and owns the selected V4/V13/V60/V105/V106/V107 functions with expected SECURITY DEFINER flags.
+- Important limitation: CI still authenticates migrations as postgres superuser before SET ROLE school_owner. Next gate is a non-superuser school_migrator login with explicit SET ROLE membership.
+- Frontend PR run 48716194153 has build and Chromium installation passed; Playwright remains in progress at note time.
