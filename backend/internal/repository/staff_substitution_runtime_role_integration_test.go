@@ -542,6 +542,8 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if finalLifecycleAuditCount!=4 { t.Fatalf("rejected repeat lifecycle operations must not add audit events; got %d",finalLifecycleAuditCount) }
 }
 
+// The same fixture also proves historical Cancel/Replace rejection, cross-tenant
+// denial, replacement rollback, narrow lifecycle writes, and audit immutability.
 // TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration proves a real
 // CreateStaffSubstitution succeeds through a separate school_runtime connection.
 // Only the privileged setup pool creates fixtures/grants and verifies audit output.
