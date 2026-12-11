@@ -707,6 +707,35 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
 		`UPDATE public.staff_substitution_uncovered_periods SET reason='rewritten history' WHERE id=%d`,uncoveredID),
 		"mutate resolved uncovered reason","23514")
+
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`UPDATE public.staff_substitution_uncovered_periods
+		 SET class_name_snapshot='Tampered Class',section_name_snapshot='Tampered Section',
+		     subject_name_snapshot='Tampered Subject',original_teacher_name_snapshot='Tampered Teacher',
+		     period_number_snapshot=99,period_name_snapshot='Tampered Period',
+		     period_starts_at_snapshot=TIME '10:00',period_ends_at_snapshot=TIME '10:40',
+		     room_snapshot='Tampered Room'
+		 WHERE id=%d`,uncoveredID),
+		"mutate resolved uncovered timetable snapshots","23514")
+	var snapshotClass,snapshotSection,snapshotSubject,snapshotTeacher string
+	var snapshotPeriodNumber int
+	var snapshotPeriod,snapshotStart,snapshotEnd string
+	var snapshotRoom *string
+	if err=setupPool.QueryRow(ctx,`SELECT class_name_snapshot,section_name_snapshot,subject_name_snapshot,
+		original_teacher_name_snapshot,period_number_snapshot,period_name_snapshot,
+		period_starts_at_snapshot::text,period_ends_at_snapshot::text,room_snapshot
+		FROM staff_substitution_uncovered_periods WHERE id=$1 AND school_id=$2`,uncoveredID,schoolID).Scan(
+		&snapshotClass,&snapshotSection,&snapshotSubject,&snapshotTeacher,&snapshotPeriodNumber,
+		&snapshotPeriod,&snapshotStart,&snapshotEnd,&snapshotRoom);err!=nil {
+		t.Fatalf("verify immutable uncovered timetable snapshots: %v",err)
+	}
+	if snapshotClass!=fmt.Sprintf("Runtime Class %d",suffix)||snapshotSection!="A"||
+		snapshotSubject!=fmt.Sprintf("Runtime Subject %d",suffix)||snapshotTeacher!="Runtime Original Teacher"||
+		snapshotPeriodNumber!=1||snapshotPeriod!="Runtime Period 1"||
+		snapshotStart!="09:00:00"||snapshotEnd!="09:40:00"||snapshotRoom==nil||*snapshotRoom!="Runtime Room" {
+		t.Fatalf("rejected snapshot mutation changed stored timetable context: class=%q section=%q subject=%q teacher=%q period=%d/%q time=%s-%s room=%v",
+			snapshotClass,snapshotSection,snapshotSubject,snapshotTeacher,snapshotPeriodNumber,snapshotPeriod,snapshotStart,snapshotEnd,snapshotRoom)
+	}
 	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
 		`UPDATE public.staff_substitution_uncovered_periods SET status='open',resolved_by_principal_id=NULL,resolved_at=NULL,resolved_substitution_id=NULL WHERE id=%d`,uncoveredID),
 		"reopen resolved uncovered decision","23514")
