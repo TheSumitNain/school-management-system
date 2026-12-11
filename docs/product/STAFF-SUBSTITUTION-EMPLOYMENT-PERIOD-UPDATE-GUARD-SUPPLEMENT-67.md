@@ -1,0 +1,43 @@
+# Staff Substitution — Employment-Period Update Guard Supplement 67
+
+## Gap closed
+
+V106 validated the original teacher's and substitute teacher's employment end dates when a substitution was inserted. That alone did not prevent a later edit to `staff_profiles.joining_date` or `employment_end_date` from making an already-active substitution invalid.
+
+V109 adds the inverse database guard on staff-profile date updates.
+
+## V109 contract
+
+Before updating either employment boundary, the trigger checks active substitution history for that staff principal in the same school. It rejects the update when any active cover date would become:
+
+- earlier than the new joining date; or
+- later than the new inclusive employment end date.
+
+The trigger raises SQLSTATE `23514` with the existing stable constraint name `staff_principal_active_substitutions_check`, preserving the repository's `ErrStaffProfileHasActiveSubstitutions` error mapping.
+
+The trigger function is owned by `school_owner`, runs as SECURITY DEFINER with fixed `search_path=pg_catalog,public`, and has PUBLIC execution revoked. The staff-profile UPDATE itself obtains the row lock before the trigger runs. V106 takes `FOR SHARE` on both teacher profiles during substitution creation, so the competing operations serialize: whichever obtains the profile row lock first commits before the other evaluates the final employment period.
+
+## Integration proof
+
+The restricted-runtime fixture creates a valid active substitution on **2027-01-04**, with both teachers' inclusive employment end dates set to that date.
+
+For each teacher independently, the privileged fixture connection then attempts:
+
+1. Shorten the employment end date to **2027-01-03**.
+2. Move the joining date to **2027-01-05**.
+
+Both updates must be rejected with SQLSTATE `23514`. The test verifies the original final working date remains **2027-01-04** after both attempts. Existing V106 Create tests prove that dates after either teacher's end date are rejected and equality is accepted.
+
+## Migration and rollback
+
+- Up: `000109_guard_active_substitution_employment_period_updates.up.sql`
+- Down: `000109_guard_active_substitution_employment_period_updates.down.sql`
+
+V109 asserts the migration owner, trigger installation, SECURITY DEFINER status, owner identity, and fixed search path. The down migration removes only the V109 trigger and function.
+
+## Scope and validation
+
+- The normal substitution Create path still runs through `school_runtime`.
+- Only disposable fixture profiles are changed in negative trigger probes.
+- No broad runtime UPDATE privilege is added.
+- Backend PostgreSQL integration, migration chain, runtime privilege audit, protected-object ownership checks, and `go vet` validation are pending CI for this batch.
