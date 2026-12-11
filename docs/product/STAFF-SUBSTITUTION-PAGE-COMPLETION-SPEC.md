@@ -51,6 +51,7 @@ These are product expectations, not permission to copy another product's workflo
 - Paginated history, staff/date filters and full CSV export.
 - While the complete CSV is being prepared, all history filters—including the debounced staff-search input and staff selector—remain disabled until export succeeds or fails.
 - Full CSV export must carry the currently selected from-date, to-date and staff principal filter unchanged on every paginated request; the browser acceptance test verifies both page 1 and page 2.
+- CSV export must fail closed without downloading partial data if page totals change, a record ID repeats, or a page contains fewer/more records than its expected size. The browser regression covers all three malformed multi-page responses.
 - Changing either history date boundary resets both substitution and uncovered-decision lists to page 1; each list sends the updated date range and its own 50-row pagination state to the server.
 - Timezone-aware school date handling and school-timezone mutation guards.
 - Shared Staff Management Playwright coverage includes assignment/no-candidate behavior and the explicit uncovered decision flow; responsive acceptance covers the Substitutions tab and its separate uncovered-history query.
