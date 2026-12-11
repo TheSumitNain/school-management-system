@@ -120,7 +120,7 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
       void queryClient.invalidateQueries({queryKey:staffSubstitutionQueryKeys.list({fromDate,toDate,staffPrincipalID:Number(filterStaffID)||undefined,page:lastPage,pageSize:substitutionPageSize}),exact:true,refetchType:"none"});
       setSubstitutionPage(lastPage);
     }
-  },[substitutionsQuery.data?.pagination?.total,substitutionPage,substitutionPageSize,queryClient]);
+  },[substitutionsQuery.data?.pagination?.total,substitutionPage,substitutionPageSize,fromDate,toDate,filterStaffID,queryClient]);
 
   useEffect(()=>{
     const total=uncoveredQuery.data?.pagination?.total;
@@ -130,7 +130,7 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
       void queryClient.invalidateQueries({queryKey:staffSubstitutionQueryKeys.uncovered({fromDate,toDate,page:lastPage,pageSize:substitutionPageSize}),exact:true,refetchType:"none"});
       setUncoveredPage(lastPage);
     }
-  },[uncoveredQuery.data?.pagination?.total,uncoveredPage,substitutionPageSize,queryClient]);
+  },[uncoveredQuery.data?.pagination?.total,uncoveredPage,substitutionPageSize,fromDate,toDate,queryClient]);
 
 
   const staffOptions=[{value:"0",label:"All staff"},...staff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No employee code")}))];
