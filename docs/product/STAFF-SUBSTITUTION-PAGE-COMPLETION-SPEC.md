@@ -141,6 +141,7 @@ Keep create, cancel and replacement as transactional commands. Replacement is im
 - Add only forward migrations if a genuinely new persisted workflow is approved.
 - Do not weaken historical snapshot, lifecycle, leave-overlap or concurrency guards to make the UI easier.
 - Substitution history is append-only: only `active -> cancelled` is permitted; cancelled rows cannot be reactivated or deleted. Employment-period edits must continue to cover every active substitution (V109).
+- Create-time database guards must enforce both teachers' employment interval: cover date is on/after each joining date (V110) and on/before each inclusive final working date (V106). Candidate filtering alone is not an integrity boundary.
 - Review query plans/indexes for candidate availability and history filters before adding indexes; avoid speculative indexes.
 
 ## UI, accessibility and responsive acceptance
