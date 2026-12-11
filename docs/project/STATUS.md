@@ -3667,3 +3667,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Existing actual-source review confirms school predicates on uncovered list/mark and candidate SQL, but this new test is authorization-order coverage only. Real foreign-school record-ID isolation remains pending; passing a foreign `schoolID` is not equivalent.
 - Latest PR checks for earlier route-test commit `bad88a5` were both cancelled. The next integration-test and documentation commits require their own CI verification; no green status is claimed.
 - No application runtime code, migrations, grants, database state, or CI configuration changed.
+
+
+## 2026-12-11 — Staff Substitution tenant-fixture feasibility checkpoint
+
+- Batch 30 inspected the existing rollback-scoped Staff Substitution workflow fixture and V13 school-role provisioning integration test.
+- Confirmed a valid second-tenant substitution requires a complete foreign-school graph (users/staff profiles, academic year, class/section/subject, period, assignments and timetable entry); a foreign school ID or fabricated record ID is not sufficient evidence.
+- The existing `schoolID + 999999` assertions remain wrong-school-scope argument checks, not actual foreign-record isolation tests.
+- Supplement 29 now records the concrete six-assertion foreign-ID test plan and corrects the route-matrix source status: all seven route cases and read/manage separation are present in source; execution remains pending.
+- Documentation commit: `a3d1bb76c0e0d0436793c96fa89a7a515c22f30d`.
+- `SUB-AUTH-02-TEST` remains PARTIAL until real foreign substitution and timetable IDs are exercised and verified. No speculative test code was added; no application code, database, migration, grant or CI configuration changed.
+- PR #8 remains Draft/unmerged. No test execution or green CI claim is made.
