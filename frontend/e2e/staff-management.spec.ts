@@ -5972,6 +5972,13 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
     auditReads += 1;
     await route.fulfill({ json: { events: [] } });
   });
+  const substitutionHistoryRequests: string[] = [];
+  const uncoveredHistoryRequests: string[] = [];
+  page.on("request", request => {
+    const requestURL = new URL(request.url());
+    if (requestURL.pathname.endsWith("/school/staff-substitutions")) substitutionHistoryRequests.push(requestURL.search);
+    if (requestURL.pathname.endsWith("/school/staff-substitutions/uncovered")) uncoveredHistoryRequests.push(requestURL.search);
+  });
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await page.getByRole("button", { name: "View profile for teacher.original" }).click();
   const originalProfile = page.getByRole("dialog", { name: "Original Teacher" });
@@ -6029,6 +6036,10 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   const nextMondayValue = [nextMonday.getFullYear(), String(nextMonday.getMonth() + 1).padStart(2, "0"), String(nextMonday.getDate()).padStart(2, "0")].join("-");
   await chooseDatePickerValue(page, "Substitution list from date", schoolDateValue());
   await chooseDatePickerValue(page, "Substitution list to date", nextMondayValue);
+  await expect.poll(() => substitutionHistoryRequests.length).toBeGreaterThan(0);
+  await expect.poll(() => uncoveredHistoryRequests.length).toBeGreaterThan(0);
+  let expectedHistoryReads = substitutionHistoryRequests.length;
+  let expectedUncoveredReads = uncoveredHistoryRequests.length;
   await page.getByLabel("Substitution cover date").click();
   const dateDialog = page.getByRole("dialog", { name: "Choose substitution cover date" });
   if (nextTuesday.getMonth() !== today.getMonth() || nextTuesday.getFullYear() !== today.getFullYear()) {
@@ -6066,6 +6077,10 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await expect(record).toContainText("Original Teacher");
   await expect(record).toContainText("Substitute Teacher");
   await expect(record).toContainText("Scheduled");
+  expectedHistoryReads += 1;
+  expectedUncoveredReads += 1;
+  await expect.poll(() => substitutionHistoryRequests.length).toBe(expectedHistoryReads);
+  await expect.poll(() => uncoveredHistoryRequests.length).toBe(expectedUncoveredReads);
   await expect.poll(() => lessonLookupRequests.length).toBe(1);
   await expect.poll(() => timetableYearRequests.length).toBe(1);
   await record.getByRole("button", { name: "Replace cover" }).click();
@@ -6079,6 +6094,10 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await expect(replacementConfirmation).toContainText("Original Teacher");
   await replacementConfirmation.getByRole("button", { name: "Replace substitute" }).click();
   await expect(page.locator(".staff-substitution-record").filter({ hasText: "Replacement Teacher" })).toContainText("Scheduled");
+  expectedHistoryReads += 1;
+  expectedUncoveredReads += 1;
+  await expect.poll(() => substitutionHistoryRequests.length).toBe(expectedHistoryReads);
+  await expect.poll(() => uncoveredHistoryRequests.length).toBe(expectedUncoveredReads);
   await expect.poll(() => lessonLookupRequests.length).toBe(1);
   await expect.poll(() => timetableYearRequests.length).toBe(1);
   const originalCoverRecord = page.locator(".staff-substitution-record").filter({ hasText: "Substitute Teacher" });
@@ -6089,6 +6108,10 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await page.getByRole("button", { name: "Cancel cover" }).last().click();
   await expect(replacementRecord).toContainText("Cancelled");
   await expect(replacementRecord.getByRole("button", { name: "Cancel cover" })).toHaveCount(0);
+  expectedHistoryReads += 1;
+  expectedUncoveredReads += 1;
+  await expect.poll(() => substitutionHistoryRequests.length).toBe(expectedHistoryReads);
+  await expect.poll(() => uncoveredHistoryRequests.length).toBe(expectedUncoveredReads);
   await expect.poll(() => lessonLookupRequests.length).toBe(1);
   await expect.poll(() => timetableYearRequests.length).toBe(1);
 
