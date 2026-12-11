@@ -1251,22 +1251,27 @@ func TestStaffLeaveAndSubstitutionRoutesEnforceDedicatedLivePermissions(t *testi
 		path        string
 		body        string
 		permission  string
+		otherPermission string
 	}{
-		{"leave types read", http.MethodGet, "/school/staff-leave/types", "", "staff.leave.read"},
-		{"leave types read from attendance", http.MethodGet, "/school/staff-leave/types", "", "staff.attendance.read"},
-		{"leave type create", http.MethodPost, "/school/staff-leave/types", `{"name":"Annual"}`, "staff.leave.manage_types"},
-		{"leave type update", http.MethodPatch, "/school/staff-leave/types/1", `{"name":"Annual"}`, "staff.leave.manage_types"},
-		{"leave requests read", http.MethodGet, "/school/staff-leave/requests", "", "staff.leave.read"},
-		{"leave request create", http.MethodPost, "/school/staff-leave/requests", `{"leave_type_id":1}`, "staff.leave.manage_requests"},
-		{"leave approve", http.MethodPost, "/school/staff-leave/requests/1/approve", `{}`, "staff.leave.decide"},
-		{"leave reject", http.MethodPost, "/school/staff-leave/requests/1/reject", `{"comment":"Not approved"}`, "staff.leave.decide"},
-		{"leave cancel", http.MethodPost, "/school/staff-leave/requests/1/cancel", "", "staff.leave.manage_requests"},
-		{"holidays read", http.MethodGet, "/school/holidays", "", "staff.holidays.read"},
-		{"holiday create", http.MethodPost, "/school/holidays", `{"name":"Holiday"}`, "staff.holidays.manage"},
-		{"holiday update", http.MethodPatch, "/school/holidays/1", `{"name":"Holiday"}`, "staff.holidays.manage"},
-		{"substitutions read", http.MethodGet, "/school/staff-substitutions", "", "staff.substitutions.read"},
-		{"substitution create", http.MethodPost, "/school/staff-substitutions", `{"original_teacher_id":41}`, "staff.substitutions.manage"},
-		{"substitution cancel", http.MethodPost, "/school/staff-substitutions/1/cancel", "", "staff.substitutions.manage"},
+		{"leave types read", http.MethodGet, "/school/staff-leave/types", "", "staff.leave.read", ""},
+		{"leave types read from attendance", http.MethodGet, "/school/staff-leave/types", "", "staff.attendance.read", ""},
+		{"leave type create", http.MethodPost, "/school/staff-leave/types", `{"name":"Annual"}`, "staff.leave.manage_types", ""},
+		{"leave type update", http.MethodPatch, "/school/staff-leave/types/1", `{"name":"Annual"}`, "staff.leave.manage_types", ""},
+		{"leave requests read", http.MethodGet, "/school/staff-leave/requests", "", "staff.leave.read", ""},
+		{"leave request create", http.MethodPost, "/school/staff-leave/requests", `{"leave_type_id":1}`, "staff.leave.manage_requests", ""},
+		{"leave approve", http.MethodPost, "/school/staff-leave/requests/1/approve", `{}`, "staff.leave.decide", ""},
+		{"leave reject", http.MethodPost, "/school/staff-leave/requests/1/reject", `{"comment":"Not approved"}`, "staff.leave.decide", ""},
+		{"leave cancel", http.MethodPost, "/school/staff-leave/requests/1/cancel", "", "staff.leave.manage_requests", ""},
+		{"holidays read", http.MethodGet, "/school/holidays", "", "staff.holidays.read", ""},
+		{"holiday create", http.MethodPost, "/school/holidays", `{"name":"Holiday"}`, "staff.holidays.manage", ""},
+		{"holiday update", http.MethodPatch, "/school/holidays/1", `{"name":"Holiday"}`, "staff.holidays.manage", ""},
+		{"substitutions read", http.MethodGet, "/school/staff-substitutions", "", "staff.substitutions.read", "staff.substitutions.manage"},
+		{"uncovered periods read", http.MethodGet, "/school/staff-substitutions/uncovered", "", "staff.substitutions.read", "staff.substitutions.manage"},
+		{"uncovered period mark", http.MethodPost, "/school/staff-substitutions/uncovered", `{"timetable_entry_id":1,"cover_date":"2026-12-11","reason":"No cover"}`, "staff.substitutions.manage", "staff.substitutions.read"},
+		{"eligible candidates", http.MethodGet, "/school/staff-substitutions/eligible-candidates?timetable_entry_id=1&cover_date=2026-12-11", "", "staff.substitutions.manage", "staff.substitutions.read"},
+		{"substitution create", http.MethodPost, "/school/staff-substitutions", `{"timetable_entry_id":1,"original_teacher_principal_id":41,"substitute_teacher_principal_id":42,"cover_date":"2026-12-11","reason":"Cover"}`, "staff.substitutions.manage", "staff.substitutions.read"},
+		{"substitution cancel", http.MethodPost, "/school/staff-substitutions/1/cancel", "", "staff.substitutions.manage", "staff.substitutions.read"},
+		{"substitution replace", http.MethodPost, "/school/staff-substitutions/1/replace", `{"substitute_teacher_principal_id":42,"reason":"Replacement"}`, "staff.substitutions.manage", "staff.substitutions.read"},
 	}
 
 	for _, tc := range cases {
@@ -1291,6 +1296,11 @@ func TestStaffLeaveAndSubstitutionRoutesEnforceDedicatedLivePermissions(t *testi
 
 			if denied := request(nil); denied.Code != http.StatusForbidden {
 				t.Fatalf("without %s status=%d body=%s want=403", tc.permission, denied.Code, denied.Body.String())
+			}
+			if tc.otherPermission != "" {
+				if denied := request([]string{tc.otherPermission}); denied.Code != http.StatusForbidden {
+					t.Fatalf("with only opposite permission %s status=%d body=%s want=403", tc.otherPermission, denied.Code, denied.Body.String())
+				}
 			}
 			if allowed := request([]string{tc.permission}); allowed.Code != http.StatusServiceUnavailable {
 				t.Fatalf("with %s route should reach unavailable handler, status=%d body=%s want=503", tc.permission, allowed.Code, allowed.Body.String())
