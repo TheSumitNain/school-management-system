@@ -719,6 +719,11 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 			t.Fatalf("V109 must accept inclusive cover-date employment end for principal %d: %v",principalID,err)
 		}
 	}
+	// Keep the profile-level date-range CHECK valid so the repository
+	// operation reaches V109's active-substitution guard rather than failing
+	// earlier on employment_end_date < joining_date.
+	repositoryProbeJoiningDate:=time.Date(2026,time.April,1,0,0,0,0,time.UTC)
+	substituteProfile.JoiningDate=&repositoryProbeJoiningDate
 	earlierEmploymentEnd:=time.Date(2027,time.January,3,0,0,0,0,time.UTC)
 	substituteProfile.EmploymentEndDate=&earlierEmploymentEnd
 	substituteProfile.EmploymentEndReason="relieved"
