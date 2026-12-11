@@ -993,6 +993,25 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,replacement.ID,schoolID).Scan(&finalStatus);err!=nil { t.Fatalf("verify cancelled replacement status: %v",err) }
 	if finalStatus!="cancelled" { t.Fatalf("replacement status=%q, want cancelled",finalStatus) }
 
+	// V60 history is append-only even for the privileged owner: a cancelled
+	// row cannot be reactivated or deleted to resurrect/rewrite a cover.
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`UPDATE public.staff_substitutions
+		 SET status='active',cancelled_by_principal_id=NULL,cancelled_at=NULL
+		 WHERE school_id=%d AND id=%d`,schoolID,replacement.ID),
+		"reactivate cancelled substitution history","23514")
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`DELETE FROM public.staff_substitutions WHERE school_id=%d AND id=%d`,schoolID,replacement.ID),
+		"delete cancelled substitution history","23514")
+	var retainedCancelledStatus string
+	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE school_id=$1 AND id=$2`,
+		schoolID,replacement.ID).Scan(&retainedCancelledStatus);err!=nil {
+		t.Fatalf("verify terminal substitution history after rejected mutation: %v",err)
+	}
+	if retainedCancelledStatus!="cancelled" {
+		t.Fatalf("V60 rejected terminal-history mutations left status %q",retainedCancelledStatus)
+	}
+
 	// Once both lifecycle rows are cancelled, the employment end date may be
 	// shortened: V109 protects active covers, not completed history.
 	for _,principalID:=range []int64{originalID,substituteID} {
