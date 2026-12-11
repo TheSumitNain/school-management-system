@@ -5823,6 +5823,10 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await expect(page.getByText("This date is not a Monday; choose a matching date.")).toHaveCount(0);
   await expect.poll(() => leaveLookupRequests.length).toBe(1);
   expect(leaveLookupRequests[0]).toContain("staff_principal_id=501");
+  expect(leaveLookupRequests[0]).toContain("page=1");
+  expect(leaveLookupRequests[0]).toContain("page_size=50");
+  expect(leaveLookupRequests[0]).toContain("from_date="+coverDate);
+  expect(leaveLookupRequests[0]).toContain("to_date="+coverDate);
   await page.getByRole("button", { name: "Substitute staff member" }).click();
   await page.getByRole("option", { name: /Substitute Teacher/ }).click();
   await page.getByRole("button", { name: "Assign substitute" }).click();
