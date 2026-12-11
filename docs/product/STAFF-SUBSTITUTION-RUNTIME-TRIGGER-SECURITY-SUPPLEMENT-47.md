@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Batch:** 62  
-**Status:** V108 migrations applied successfully; ownership-audit expectation corrected; backend CI rerun pending.
+**Status:** Validated — V108 boundary, ownership audit, and positive Create passed in backend CI run `48724952351`.
 
 ## Evidence driving the change
 
@@ -80,6 +80,6 @@ new, reviewed SECURITY DEFINER set and keep the audit mutation guard invoker-rig
 The ownership assertion passed after the expectation update. The first
 positive-create attempt with V108 is being followed by exact dependency
 validation; the fixture's read-only SELECT surface was extended for V88 and
-V71 trigger reads. The next backend run must pass ownership and positive Create.
+V71 trigger reads. Backend CI run `48724952351` passed migration application, restricted-runtime privilege audit, updated ownership assertions, the full Go/PostgreSQL integration suite, and `go vet ./...`. The positive Create test succeeded as `school_runtime` without UPDATE privileges on protected relations. The runtime read-only dependencies for V71/V88 were included. This proves the tested Create path; it does not yet prove runtime Cancel/Replace or all uncovered-period and rollback cases.
 
 No persistent production grants or production database changes were made.
