@@ -85,4 +85,4 @@ See [Staff Substitution Joining-Date Database Guard Supplement 70](../product/ST
 
 ## Concurrent teacher lock ordering
 
-V60 locks the timetable entry first, then acquires both original and substitute staff-profile row locks in ascending `principal_id` order (V111), before the role-specific eligibility checks. This avoids a deadlock when concurrent substitution requests use the same two teachers in opposite roles. The V60 trigger remains behind the migration-owner SECURITY DEFINER boundary; the runtime role receives no protected-table UPDATE grant.
+V60 locks the timetable entry first, then acquires both original and substitute staff-profile row locks in ascending `principal_id` order using `FOR SHARE` (V111), before the role-specific eligibility checks. This retains V92 compatibility with timetable teacher foreign-key `KEY SHARE` locks. This avoids a deadlock when concurrent substitution requests use the same two teachers in opposite roles. The V60 trigger remains behind the migration-owner SECURITY DEFINER boundary; the runtime role receives no protected-table UPDATE grant.
