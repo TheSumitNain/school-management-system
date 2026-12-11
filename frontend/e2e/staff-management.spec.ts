@@ -4485,6 +4485,70 @@ test("staff substitution export rejects a failed later page without downloading 
   await expect(page.getByRole("button",{name:"Export all CSV"})).toBeEnabled();
 });
 
+test("staff substitution CSV export rejects changing totals, duplicate records and incomplete pages", async ({ page }) => {
+  const rows = Array.from({ length: 50 }, (_, index) => ({
+    id: index + 1, timetable_entry_id: 700 + index, cover_date: "2026-11-16",
+    original_teacher_principal_id: 501, original_teacher_name: "Original Teacher",
+    substitute_teacher_principal_id: 502, substitute_teacher_name: "Substitute Teacher",
+    approved_leave_request_id: null, reason: "Export integrity fixture", status: "active",
+    section_name: "A", class_name: "Class 6", subject_name: "Mathematics",
+    period_number: 2, period_name: "Period 2", starts_at: "09:40", ends_at: "10:20",
+    room: "Room 12", created_by_principal_id: 101, created_at: "2026-11-15T10:00:00.000Z",
+  }));
+  let scenario: "stable" | "changed-total" | "duplicate-id" | "incomplete-page" = "stable";
+  let exporting = false;
+  await signInAndOpenStaff(page, [], undefined, ["staff.substitutions.read"]);
+  await page.route("**/api/school/staff-substitutions?*", async route => {
+    const url = new URL(route.request().url());
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    if (!exporting || pageNumber === 1) {
+      await route.fulfill({ json: {
+        substitutions: rows,
+        pagination: { page: pageNumber, page_size: 50, total: 51 },
+      } });
+      return;
+    }
+    if (scenario === "changed-total") {
+      await route.fulfill({ json: {
+        substitutions: [{ ...rows[0], id: 51, timetable_entry_id: 751 }],
+        pagination: { page: 2, page_size: 50, total: 52 },
+      } });
+      return;
+    }
+    if (scenario === "duplicate-id") {
+      await route.fulfill({ json: {
+        substitutions: [{ ...rows[0], timetable_entry_id: 751 }],
+        pagination: { page: 2, page_size: 50, total: 51 },
+      } });
+      return;
+    }
+    if (scenario === "incomplete-page") {
+      await route.fulfill({ json: {
+        substitutions: [],
+        pagination: { page: 2, page_size: 50, total: 51 },
+      } });
+      return;
+    }
+    await route.fulfill({ json: {
+      substitutions: [{ ...rows[0], id: 51, timetable_entry_id: 751 }],
+      pagination: { page: 2, page_size: 50, total: 51 },
+    } });
+  });
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await expect(page.getByText("Showing 1–50 of 51")).toBeVisible();
+
+  for (const invalidScenario of ["changed-total", "duplicate-id", "incomplete-page"] as const) {
+    scenario = invalidScenario;
+    exporting = true;
+    const noDownload = page.waitForEvent("download", { timeout: 500 }).then(() => false).catch(() => true);
+    await page.getByRole("button", { name: "Export all CSV" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "No partial CSV was created" })).toBeVisible();
+    expect(await noDownload).toBe(true);
+    exporting = false;
+    await expect(page.getByRole("button", { name: "Export all CSV" })).toBeEnabled();
+  }
+});
+
 test("staff substitution CSV neutralizes spreadsheet formulas in exported text fields", async ({ page }) => {
   const coverDate=schoolDateValue();
   const row={
