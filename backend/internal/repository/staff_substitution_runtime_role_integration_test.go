@@ -1185,8 +1185,14 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,created.ID,schoolID).Scan(&oldStatus);err!=nil { t.Fatalf("verify replaced substitution status: %v",err) }
 	if oldStatus!="cancelled" { t.Fatalf("replaced substitution status=%q, want cancelled",oldStatus) }
 	var replaceCancelAuditCount,replaceAssignAuditCount int
-	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='staff_substitution' AND resource_id=$3 AND action='staff.substitution.cancelled'`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&replaceCancelAuditCount);err!=nil { t.Fatalf("verify Replace cancellation audit event: %v",err) }
-	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='staff_substitution' AND resource_id=$3 AND action='staff.substitution.assigned'`,schoolID,actorID,fmt.Sprint(replacement.ID)).Scan(&replaceAssignAuditCount);err!=nil { t.Fatalf("verify Replace assignment audit event: %v",err) }
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2
+		AND resource_type='staff_substitution' AND resource_id=$3 AND action='staff.substitution.cancelled'
+		AND outcome='success' AND metadata->>'reason'='replaced' AND metadata->>'replacement_workflow'='true'`,
+		schoolID,actorID,fmt.Sprint(created.ID)).Scan(&replaceCancelAuditCount);err!=nil { t.Fatalf("verify Replace cancellation audit event: %v",err) }
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2
+		AND resource_type='staff_substitution' AND resource_id=$3 AND action='staff.substitution.assigned'
+		AND outcome='success' AND metadata->>'replaces_substitution_id'=$4`,
+		schoolID,actorID,fmt.Sprint(replacement.ID),fmt.Sprint(created.ID)).Scan(&replaceAssignAuditCount);err!=nil { t.Fatalf("verify Replace assignment audit event: %v",err) }
 	if replaceCancelAuditCount!=1||replaceAssignAuditCount!=1 { t.Fatalf("successful Replace must write exactly one cancellation and one assignment audit event; got cancel=%d assign=%d",replaceCancelAuditCount,replaceAssignAuditCount) }
 
 	// Cancellation must not depend on permission to create another
