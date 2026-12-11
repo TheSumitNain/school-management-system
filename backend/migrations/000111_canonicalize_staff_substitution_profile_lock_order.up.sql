@@ -27,6 +27,14 @@ DECLARE
   v_period_ends_at TIME;
   v_room VARCHAR(80);
 BEGIN
+  SELECT te.* INTO v_entry
+    FROM public.timetable_entries te
+   WHERE te.id=NEW.timetable_entry_id AND te.school_id=NEW.school_id
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'substitution timetable entry not found' USING ERRCODE='23503';
+  END IF;
+
   -- Acquire both teacher profile locks in one canonical order. Without this
   -- pre-lock, two concurrent substitutions with reversed teacher roles can
   -- lock original->substitute in opposite orders and deadlock.
@@ -39,14 +47,6 @@ BEGIN
      )
    ORDER BY sp.principal_id
    FOR UPDATE;
-
-  SELECT te.* INTO v_entry
-    FROM public.timetable_entries te
-   WHERE te.id=NEW.timetable_entry_id AND te.school_id=NEW.school_id
-   FOR UPDATE;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'substitution timetable entry not found' USING ERRCODE='23503';
-  END IF;
 
   v_period_id:=v_entry.period_id;
   v_academic_year_id:=v_entry.academic_year_id;
@@ -173,8 +173,13 @@ BEGIN
   END IF;
   IF POSITION('ORDER BY sp.principal_id' IN pg_catalog.pg_get_functiondef(
        'public.validate_v60_staff_substitution()'::regprocedure
-     ))=0 THEN
-    RAISE EXCEPTION 'V111 canonical staff-profile lock order was not installed';
+     ))=0
+     OR POSITION('WHERE te.id=NEW.timetable_entry_id' IN pg_catalog.pg_get_functiondef(
+       'public.validate_v60_staff_substitution()'::regprocedure
+     )) > POSITION('ORDER BY sp.principal_id' IN pg_catalog.pg_get_functiondef(
+       'public.validate_v60_staff_substitution()'::regprocedure
+     )) THEN
+    RAISE EXCEPTION 'V111 timetable-first/canonical staff-profile lock order was not installed';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_trigger t
