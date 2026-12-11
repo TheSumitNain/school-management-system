@@ -454,6 +454,20 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	var lifecycleAuditCount int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='staff_substitution' AND action IN ('staff.substitution.assigned','staff.substitution.cancelled') AND resource_id IN ($3,$4)`,schoolID,actorID,fmt.Sprint(created.ID),fmt.Sprint(replacement.ID)).Scan(&lifecycleAuditCount);err!=nil { t.Fatalf("verify lifecycle audit events: %v",err) }
 	if lifecycleAuditCount!=4 { t.Fatalf("create/replace/cancel lifecycle should emit four audit events, got %d",lifecycleAuditCount) }
+
+	// Repeated cancellation must be rejected without a second audit event.
+	if err=NewAcademicRepository(runtimePool).CancelStaffSubstitution(calendarCtx,actorID,schoolID,replacement.ID);!errors.Is(err,ErrStaffSubstitutionNotFound) {
+		t.Fatalf("repeated cancellation error=%v, want ErrStaffSubstitutionNotFound",err)
+	}
+	// Replacing a row that is no longer active must not create another row or audit.
+	if _,err=NewAcademicRepository(runtimePool).ReplaceStaffSubstitution(calendarCtx,actorID,schoolID,replacement.ID,substituteID,"Repeated replacement");!errors.Is(err,ErrStaffSubstitutionNotFound) {
+		t.Fatalf("replacement of cancelled row error=%v, want ErrStaffSubstitutionNotFound",err)
+	}
+	var finalSubstitutionCount,finalLifecycleAuditCount int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM staff_substitutions WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=DATE '2027-01-04'`,schoolID,entryID).Scan(&finalSubstitutionCount);err!=nil { t.Fatalf("verify no duplicate replacement row: %v",err) }
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='staff_substitution' AND action IN ('staff.substitution.assigned','staff.substitution.cancelled') AND resource_id IN ($3,$4)`,schoolID,actorID,fmt.Sprint(created.ID),fmt.Sprint(replacement.ID)).Scan(&finalLifecycleAuditCount);err!=nil { t.Fatalf("verify no duplicate lifecycle audit: %v",err) }
+	if finalSubstitutionCount!=2 { t.Fatalf("create/replace lifecycle should leave exactly two rows, got %d",finalSubstitutionCount) }
+	if finalLifecycleAuditCount!=4 { t.Fatalf("rejected repeat lifecycle operations must not add audit events; got %d",finalLifecycleAuditCount) }
 }
 
 // TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration proves a real
