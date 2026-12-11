@@ -3906,3 +3906,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - The test asserts `session_user=current_user` equals the dedicated runtime login. Fixture role seeding is privileged and isolated; no runtime operation uses trigger bypass or elevated identity.
 - The test is deliberately gated by `STAFF_SUBSTITUTION_RUNTIME_LIST_TEST=1`. The current CI workflow still provisions only CONNECT and schema USAGE; the relation-level SELECT grant update was blocked and was not applied. Therefore the positive list test has not run and is not claimed as passing.
 - Added [Restricted Runtime List-Path Test — Supplement 35](../product/STAFF-SUBSTITUTION-RUNTIME-LIST-TEST-SUPPLEMENT-35.md). No production or persistent database changes were made.
+
+
+## 2026-12-11 — Disposable runtime list grants and automatic test execution (Batch 53)
+
+- The restricted runtime list test now provisions only the required SELECT relation grants through its privileged fixture pool, after confirming the runtime login is exactly `school_runtime`. The existing fixture helper enforces `school_management_test` before any fixture creation.
+- The test no longer requires a separate opt-in flag; the backend CI step already supplies runtime credentials, so the positive list test runs automatically with the PostgreSQL integration suite.
+- No write/sequence/schema-create/database-create/ownership/migration-owner privileges are granted. The actual list repository call continues to use a separate `school_runtime` pgxpool.
+- Added [Restricted Runtime List Test — Disposable Grant Execution (Supplement 36)](../product/STAFF-SUBSTITUTION-RUNTIME-LIST-GRANT-SUPPLEMENT-36.md). CI completion is pending; no pass claimed yet.
