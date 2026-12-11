@@ -27,6 +27,8 @@ The test:
 4. Releases the second page and waits for the CSV download.
 5. Confirms both controls become enabled again after export completes.
 
+Extended the existing later-page failure regression to grant staff-search permission and verify that the staff-search input, staff selector and Export button are enabled again after the second page returns HTTP 503. The failed export still creates no download.
+
 The test also exercises the real multi-page export path and checks the expected download filename.
 
 ## Documentation contract
@@ -39,6 +41,7 @@ The test also exercises the real multi-page export path and checks the expected 
 ## Validation status
 
 - UI fix committed in `736df840`.
-- Playwright regression committed in `0054b0b4`.
+- Playwright pending-export regression committed in `0054b0b4`.
+- Failure-cleanup restoration assertions committed in `ef4412b7`.
 - Main completion specification updated.
 - Latest frontend CI must complete the Playwright suite before this regression is considered verified.
