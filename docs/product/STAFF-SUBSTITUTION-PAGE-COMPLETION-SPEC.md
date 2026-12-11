@@ -142,7 +142,7 @@ Keep create, cancel and replacement as transactional commands. Replacement is im
 - Do not weaken historical snapshot, lifecycle, leave-overlap or concurrency guards to make the UI easier.
 - Substitution history is append-only: only `active -> cancelled` is permitted; cancelled rows cannot be reactivated or deleted. Employment-period edits must continue to cover every active substitution (V109).
 - Create-time database guards must enforce both teachers' employment interval: cover date is on/after each joining date (V110) and on/before each inclusive final working date (V106). Candidate filtering alone is not an integrity boundary.
-- V60 must acquire both original/substitute staff-profile row locks in ascending principal-ID order before role-specific eligibility locks, preventing swapped-role concurrent Create requests from taking the same two locks in opposite order (V111).
+- V92 uses `FOR SHARE` for original/substitute staff profiles and the substitute user: these locks are mutually compatible across concurrent Create requests and remain compatible with timetable foreign-key `KEY SHARE` locks, while conflicting with employment/profile updates. V109 validates active substitutions before an incompatible date edit can commit.
 - Review query plans/indexes for candidate availability and history filters before adding indexes; avoid speculative indexes.
 
 ## UI, accessibility and responsive acceptance
