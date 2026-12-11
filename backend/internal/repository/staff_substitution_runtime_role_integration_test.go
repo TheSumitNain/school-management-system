@@ -1148,6 +1148,34 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='staff_substitution' AND action IN ('staff.substitution.assigned','staff.substitution.cancelled') AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&rollbackAuditCount);err!=nil { t.Fatalf("verify rollback audit count: %v",err) }
 	if rollbackRows!=1||rollbackAuditCount!=1 { t.Fatalf("failed replacement must leave one active row and its original assignment audit only; rows=%d audit=%d",rollbackRows,rollbackAuditCount) }
 
+	// Replace is the only lifecycle mutation that cancels an existing row and inserts a new row.
+	// Assert the exact least-privilege write boundary before exercising its transaction.
+	var replaceHasSubstitutionInsert,replaceHasAuditInsert,replaceHasTableUpdate bool
+	var replaceHasDelete,replaceHasTruncate bool
+	if err=runtimePool.QueryRow(ctx,`SELECT
+		has_table_privilege(current_user,'public.staff_substitutions','INSERT'),
+		has_table_privilege(current_user,'public.audit_events','INSERT'),
+		has_table_privilege(current_user,'public.staff_substitutions','UPDATE'),
+		has_table_privilege(current_user,'public.staff_substitutions','DELETE'),
+		has_table_privilege(current_user,'public.staff_substitutions','TRUNCATE')`).Scan(
+		&replaceHasSubstitutionInsert,&replaceHasAuditInsert,&replaceHasTableUpdate,
+		&replaceHasDelete,&replaceHasTruncate);err!=nil {
+		t.Fatalf("inspect Replace runtime table privileges: %v",err)
+	}
+	if !replaceHasSubstitutionInsert||!replaceHasAuditInsert||replaceHasTableUpdate||replaceHasDelete||replaceHasTruncate {
+		t.Fatalf("unexpected Replace runtime table privileges: substitution_insert=%v audit_insert=%v table_update=%v delete=%v truncate=%v",replaceHasSubstitutionInsert,replaceHasAuditInsert,replaceHasTableUpdate,replaceHasDelete,replaceHasTruncate)
+	}
+	for _,column:=range []string{"status","cancelled_by_principal_id","cancelled_at","updated_at"} {
+		var canUpdate bool
+		if err=runtimePool.QueryRow(ctx,`SELECT has_column_privilege(current_user,'public.staff_substitutions',$1,'UPDATE')`,column).Scan(&canUpdate);err!=nil { t.Fatalf("inspect Replace lifecycle UPDATE privilege on %s: %v",column,err) }
+		if !canUpdate { t.Fatalf("Replace requires lifecycle UPDATE privilege on staff_substitutions.%s",column) }
+	}
+	for _,column:=range []string{"school_id","timetable_entry_id","period_id","cover_date","original_teacher_principal_id","substitute_teacher_principal_id","approved_leave_request_id","reason","created_by_principal_id"} {
+		var canUpdate bool
+		if err=runtimePool.QueryRow(ctx,`SELECT has_column_privilege(current_user,'public.staff_substitutions',$1,'UPDATE')`,column).Scan(&canUpdate);err!=nil { t.Fatalf("inspect Replace immutable-column UPDATE privilege on %s: %v",column,err) }
+		if canUpdate { t.Fatalf("Replace runtime unexpectedly has UPDATE on immutable staff_substitutions.%s",column) }
+	}
+
 	replacement,err:=NewAcademicRepository(runtimePool).ReplaceStaffSubstitution(calendarCtx,actorID,schoolID,created.ID,replacementID,"Restricted runtime replacement")
 	if err!=nil { t.Fatalf("replace substitution as restricted runtime: %v",err) }
 	if replacement==nil||replacement.ID<=0||replacement.ID==created.ID||replacement.SubstituteTeacherPrincipalID!=replacementID||replacement.Status!="active" {
@@ -1156,6 +1184,10 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	var oldStatus string
 	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,created.ID,schoolID).Scan(&oldStatus);err!=nil { t.Fatalf("verify replaced substitution status: %v",err) }
 	if oldStatus!="cancelled" { t.Fatalf("replaced substitution status=%q, want cancelled",oldStatus) }
+	var replaceCancelAuditCount,replaceAssignAuditCount int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='staff_substitution' AND resource_id=$3 AND action='staff.substitution.cancelled'`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&replaceCancelAuditCount);err!=nil { t.Fatalf("verify Replace cancellation audit event: %v",err) }
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='staff_substitution' AND resource_id=$3 AND action='staff.substitution.assigned'`,schoolID,actorID,fmt.Sprint(replacement.ID)).Scan(&replaceAssignAuditCount);err!=nil { t.Fatalf("verify Replace assignment audit event: %v",err) }
+	if replaceCancelAuditCount!=1||replaceAssignAuditCount!=1 { t.Fatalf("successful Replace must write exactly one cancellation and one assignment audit event; got cancel=%d assign=%d",replaceCancelAuditCount,replaceAssignAuditCount) }
 
 	// Cancellation must not depend on permission to create another
 	// substitution. Keep audit INSERT and narrow lifecycle UPDATE, but revoke
