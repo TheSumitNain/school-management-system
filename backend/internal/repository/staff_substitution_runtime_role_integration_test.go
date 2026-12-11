@@ -449,6 +449,43 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	var auditCount int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='staff.substitution.assigned' AND resource_type='staff_substitution' AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&auditCount);err!=nil { t.Fatalf("verify create audit event: %v",err) }
 	if auditCount!=1 { t.Fatalf("successful restricted create must write exactly one assignment audit event, got %d",auditCount) }
+
+	// Seed a valid, previous-Monday row through the privileged fixture pool.
+	// The runtime lifecycle methods must reject historical coverage and leave
+	// both its active status and audit history unchanged.
+	todayText,err:=calendar.TodayDateAt(time.Now().UTC())
+	if err!=nil { t.Fatalf("resolve school-local date for historical fixture: %v",err) }
+	todayDate,err:=time.Parse("2006-01-02",todayText)
+	if err!=nil { t.Fatalf("parse school-local date %q: %v",todayText,err) }
+	daysSinceMonday:=(int(todayDate.Weekday())+6)%7
+	if daysSinceMonday==0 { daysSinceMonday=7 }
+	pastCoverDate:=todayDate.AddDate(0,0,-daysSinceMonday)
+	if pastCoverDate.Before(time.Date(2026,4,1,0,0,0,0,todayDate.Location())) {
+		t.Fatalf("previous Monday %s is outside the disposable 2026-27 academic-year fixture",pastCoverDate.Format("2006-01-02"))
+	}
+	var pastSubstitutionID int64
+	if err=setupPool.QueryRow(ctx,`INSERT INTO staff_substitutions
+		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
+		VALUES($1,$2,$3,$4::date,$5,$6,'Historical runtime lifecycle fixture',$7) RETURNING id`,
+		schoolID,entryID,periodID,pastCoverDate.Format("2006-01-02"),originalID,substituteID,actorID).Scan(&pastSubstitutionID);err!=nil {
+		t.Fatalf("create trigger-validated historical substitution fixture: %v",err)
+	}
+	if err=NewAcademicRepository(runtimePool).CancelStaffSubstitution(calendarCtx,actorID,schoolID,pastSubstitutionID);!errors.Is(err,ErrStaffSubstitutionNotCancellable) {
+		t.Fatalf("restricted runtime historical cancellation error=%v, want ErrStaffSubstitutionNotCancellable",err)
+	}
+	if _,err=NewAcademicRepository(runtimePool).ReplaceStaffSubstitution(calendarCtx,actorID,schoolID,pastSubstitutionID,replacementID,"Historical replacement probe");!errors.Is(err,ErrStaffSubstitutionNotCancellable) {
+		t.Fatalf("restricted runtime historical replacement error=%v, want ErrStaffSubstitutionNotCancellable",err)
+	}
+	var pastStatus string
+	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,pastSubstitutionID,schoolID).Scan(&pastStatus);err!=nil {
+		t.Fatalf("verify historical substitution status: %v",err)
+	}
+	if pastStatus!="active" { t.Fatalf("historical lifecycle attempts changed status to %q",pastStatus) }
+	var pastAuditCount int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND resource_type='staff_substitution' AND resource_id=$2`,schoolID,fmt.Sprint(pastSubstitutionID)).Scan(&pastAuditCount);err!=nil {
+		t.Fatalf("verify historical lifecycle audit count: %v",err)
+	}
+	if pastAuditCount!=0 { t.Fatalf("rejected historical lifecycle attempts must not write audit events, got %d",pastAuditCount) }
 	var secondTenantID int64
 	if err=setupPool.QueryRow(ctx,`INSERT INTO schools(name,code,status) VALUES($1,$2,'active') RETURNING id`,"Runtime lifecycle isolation school",fmt.Sprintf("RTLISO-%d",suffix)).Scan(&secondTenantID);err!=nil { t.Fatalf("create disposable isolation tenant: %v",err) }
 	if err=NewAcademicRepository(runtimePool).CancelStaffSubstitution(calendarCtx,actorID,secondTenantID,created.ID);!errors.Is(err,ErrStaffSubstitutionAccessDenied) { t.Fatalf("cross-tenant cancel error=%v",err) }
