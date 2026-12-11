@@ -3697,3 +3697,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Frontend CI run [48711315546](https://github.com/TheSumitNain/school-management-system/actions/runs/48711315546): TypeScript/Vite build passed; Playwright suite was still running at checkpoint.
 - Supplement 29 records the evidence and explicitly leaves final CI conclusion open; documentation commit: `1d47bf23f95550471fa9e81e716736f5a6f083e9`.
 - Do not claim full CI green until both workflows finish. Foreign actual-record-ID isolation and restricted `school_runtime` tests remain pending.
+
+
+## 2026-12-11 — Foreign-record isolation fixture schema gate (Batch 33)
+
+- Rechecked V4/V13/V17/V26/V28/V57/V60/V105 source. A valid second-school fixture can be built entirely inside a rollback-scoped integration transaction; V13 provisions the foreign school's system roles automatically.
+- Fixture requires two foreign teaching users/profiles, one AY/class/section/subject, two periods, matching assignments and two timetable entries. The foreign substitution and uncovered decision must use separate lesson periods to avoid V60/V105 same-lesson/date conflicts.
+- Next assertions use actual generated foreign record IDs: home list exclusion, cancel/replace foreign substitution rejection, uncovered list exclusion, foreign timetable ID mark rejection, and foreign timetable ID candidate lookup not-found.
+- Do not substitute fabricated IDs or wrong-school-parameter tests for record-level tenant isolation.
+- Supplement 29 Batch 33 documents exact source prerequisites and test assertions. Implementation and PostgreSQL execution remain pending.
+- Current PR CI for previous head `79fbf6fd3cbd7aa6a82b0ab58e23891a9833e918`: frontend build complete/pass with Playwright still running; backend migrations complete with Go/PostgreSQL tests running and vet pending. A documentation-only commit now follows, so final CI for the new head must be checked separately.
