@@ -97,7 +97,7 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
   const selectedEntry=entries.find(item=>String(item.id)===entryID);
   const originalTeacherID=selectedEntry?.teacher_principal_id??0;
   const candidateQuery=useStaffSubstitutionCandidatesQuery(selectedEntry?.id??0,coverDate,canManage&&canReadTimetable&&Boolean(selectedEntry)&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week,replaceTarget?.id??0);
-  const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:100},canManage&&canReadLeave&&Boolean(selectedEntry)&&originalTeacherID>0&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week);
+  const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:50},canManage&&canReadLeave&&Boolean(selectedEntry)&&originalTeacherID>0&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week);
   const eligibleLeaveRequests=canManage&&canReadLeave?(leaveQuery.data?.data??[]).filter(item=>item.status==="approved"&&item.duration_type==="full_day"&&item.start_date<=coverDate&&(item.effective_end_date||item.end_date)>=coverDate):[];
   const validRange=Boolean(fromDate&&toDate&&fromDate<=toDate);
   const filtersChanged=fromDate!==range.from||toDate!==range.to||filterStaffID!=="0";
