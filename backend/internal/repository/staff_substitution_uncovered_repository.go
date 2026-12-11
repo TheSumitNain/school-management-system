@@ -41,14 +41,7 @@ type StaffSubstitutionUncoveredPage struct {
 }
 
 func (r *AcademicRepository) MarkStaffSubstitutionUncovered(ctx context.Context, actorID, schoolID, timetableEntryID int64, coverDate, reason string) (*StaffSubstitutionUncoveredPeriod, error) {
-	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || timetableEntryID <= 0 {
-		return nil, ErrInvalidStaffSubstitution
-	}
-	if err := validateStaffSubstitutionDateRange(coverDate, coverDate); err != nil {
-		return nil, ErrInvalidStaffSubstitution
-	}
-	reason = strings.TrimSpace(reason)
-	if reason == "" || len([]rune(reason)) > 1000 {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
 		return nil, ErrInvalidStaffSubstitution
 	}
 	tx, err := r.db.Begin(ctx)
@@ -58,6 +51,15 @@ func (r *AcademicRepository) MarkStaffSubstitutionUncovered(ctx context.Context,
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := staffSubstitutionAuthorize(ctx, tx, actorID, schoolID, "staff.substitutions.manage"); err != nil {
 		return nil, err
+	}
+	// Match the other substitution operations: an unauthorized actor is denied
+	// before malformed workflow input can be distinguished from valid input.
+	if timetableEntryID <= 0 || validateStaffSubstitutionDateRange(coverDate, coverDate) != nil {
+		return nil, ErrInvalidStaffSubstitution
+	}
+	reason = strings.TrimSpace(reason)
+	if reason == "" || len([]rune(reason)) > 1000 {
+		return nil, ErrInvalidStaffSubstitution
 	}
 	var id int64
 	err = tx.QueryRow(ctx, `INSERT INTO staff_substitution_uncovered_periods
@@ -111,11 +113,7 @@ func scanStaffSubstitutionUncovered(row substitutionUncoveredScanner) (*StaffSub
 
 func (r *AcademicRepository) ListStaffSubstitutionUncoveredPage(ctx context.Context, actorID, schoolID int64, fromDate, toDate string, page, pageSize int) (StaffSubstitutionUncoveredPage, error) {
 	result := StaffSubstitutionUncoveredPage{Items: []StaffSubstitutionUncoveredPeriod{}}
-	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || page < 1 || pageSize < 1 || pageSize > 100 || page-1 > int(^uint(0)>>1)/pageSize {
-		return result, ErrInvalidStaffSubstitution
-	}
-	offset := (page - 1) * pageSize
-	if offset > 1000000 || validateStaffSubstitutionDateRange(fromDate, toDate) != nil {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
 		return result, ErrInvalidStaffSubstitution
 	}
 	tx, err := r.db.Begin(ctx)
@@ -130,6 +128,15 @@ func (r *AcademicRepository) ListStaffSubstitutionUncoveredPage(ctx context.Cont
 	}
 	if err := staffSubstitutionAuthorize(ctx, tx, actorID, schoolID, "staff.substitutions.read"); err != nil {
 		return result, err
+	}
+	// Authorize before validating filters/pagination, consistent with the
+	// substitution list and write paths; no history query runs before this gate.
+	if page < 1 || pageSize < 1 || pageSize > 100 || page-1 > int(^uint(0)>>1)/pageSize {
+		return result, ErrInvalidStaffSubstitution
+	}
+	offset := (page - 1) * pageSize
+	if offset > 1000000 || validateStaffSubstitutionDateRange(fromDate, toDate) != nil {
+		return result, ErrInvalidStaffSubstitution
 	}
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM staff_substitution_uncovered_periods
 		WHERE school_id=$1 AND cover_date BETWEEN $2::date AND $3::date`, schoolID, fromDate, toDate).Scan(&result.Total); err != nil {
