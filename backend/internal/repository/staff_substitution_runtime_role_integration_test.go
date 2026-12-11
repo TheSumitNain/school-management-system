@@ -449,6 +449,17 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	var auditCount int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='staff.substitution.assigned' AND resource_type='staff_substitution' AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&auditCount);err!=nil { t.Fatalf("verify create audit event: %v",err) }
 	if auditCount!=1 { t.Fatalf("successful restricted create must write exactly one assignment audit event, got %d",auditCount) }
+	var secondTenantID int64
+	if err=setupPool.QueryRow(ctx,`INSERT INTO schools(name,code,status) VALUES($1,$2,'active') RETURNING id`,"Runtime lifecycle isolation school",fmt.Sprintf("RTLISO-%d",suffix)).Scan(&secondTenantID);err!=nil { t.Fatalf("create disposable isolation tenant: %v",err) }
+	if err=NewAcademicRepository(runtimePool).CancelStaffSubstitution(calendarCtx,actorID,secondTenantID,created.ID);!errors.Is(err,ErrStaffSubstitutionAccessDenied) { t.Fatalf("cross-tenant cancel error=%v",err) }
+	if _,err=NewAcademicRepository(runtimePool).ReplaceStaffSubstitution(calendarCtx,actorID,secondTenantID,created.ID,replacementID,"Cross-tenant probe");!errors.Is(err,ErrStaffSubstitutionAccessDenied) { t.Fatalf("cross-tenant replace error=%v",err) }
+	var unchangedStatus string
+	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,created.ID,schoolID).Scan(&unchangedStatus);err!=nil { t.Fatalf("verify tenant isolation status: %v",err) }
+	if unchangedStatus!="active" { t.Fatalf("cross-tenant lifecycle attempts changed status to %q",unchangedStatus) }
+	var unchangedAuditCount int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='staff.substitution.assigned' AND resource_type='staff_substitution' AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&unchangedAuditCount);err!=nil { t.Fatalf("verify tenant isolation audit: %v",err) }
+	if unchangedAuditCount!=1 { t.Fatalf("cross-tenant lifecycle attempts added audit events: %d",unchangedAuditCount) }
+
 
 	// Force the replacement INSERT trigger to reject a non-teacher principal.
 	// The preceding cancellation UPDATE and cancellation audit must roll back.
