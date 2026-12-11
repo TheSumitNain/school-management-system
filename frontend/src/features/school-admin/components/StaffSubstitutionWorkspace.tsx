@@ -14,12 +14,12 @@ import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
 import { getStaffSubstitutions } from "../api";
 import type { StaffRecord, StaffSubstitution, StaffSubstitutionUncoveredPeriod } from "../api";
 import {
-  staffSubstitutionQueryKeys, useCancelStaffSubstitutionMutation, useCreateStaffSubstitutionMutation, useReplaceStaffSubstitutionMutation, useStaffSubstitutionsQuery,
+  staffSubstitutionQueryKeys, staffLeaveQueryKeys, useCancelStaffSubstitutionMutation, useCreateStaffSubstitutionMutation, useReplaceStaffSubstitutionMutation, useStaffSubstitutionsQuery,
   useStaffSubstitutionLessonOptionsQuery, useStaffSubstitutionTimetableYearQuery, useStaffLeaveRequestsQuery, useStaffSubstitutionCandidatesQuery, useStaffSubstitutionUncoveredQuery, useMarkStaffSubstitutionUncoveredMutation,
 } from "../queries";
 import "./StaffSubstitutionWorkspace.css";
 
-type Props={permissions:string[];staff:StaffRecord[];canSearchStaff:boolean;staffSearch:string;staffSearchPending:boolean;staffSearchError:boolean;onStaffSearchChange:(value:string)=>void;onRetryStaffSearch:()=>void};
+type Props={active:boolean;permissions:string[];staff:StaffRecord[];canSearchStaff:boolean;staffSearch:string;staffSearchPending:boolean;staffSearchError:boolean;onStaffSearchChange:(value:string)=>void;onRetryStaffSearch:()=>void};
 const weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 function monthRange(today:string){const parts=today.split("-").map(Number);const year=parts[0],month=parts[1];const last=new Date(Date.UTC(year,month,0)).getUTCDate();return {from:year+"-"+String(month).padStart(2,"0")+"-01",to:year+"-"+String(month).padStart(2,"0")+"-"+String(last).padStart(2,"0")};}
 function substitutionStatus(item:StaffSubstitution,today:string){return item.status==="cancelled"?"Cancelled":!today?"Unavailable":item.cover_date<today?"Completed":"Scheduled";}
@@ -48,7 +48,7 @@ function downloadSubstitutionCsv(rows:StaffSubstitution[],today:string){
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,staffSearch,staffSearchPending,staffSearchError,onStaffSearchChange,onRetryStaffSearch}:Props){
+export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchStaff,staffSearch,staffSearchPending,staffSearchError,onStaffSearchChange,onRetryStaffSearch}:Props){
   const {timeZone,configured}=useSchoolTimezone();
   const todayDate=configured&&timeZone?schoolDateValueForTimezone(timeZone):"";
   const canRead=permissions.includes("staff.substitutions.read");
@@ -91,22 +91,29 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
     if(!canReadLeave)setLeaveRequestID("");
   },[canManage,canReadTimetable,canReadLeave]);
 
-  const yearQuery=useStaffSubstitutionTimetableYearQuery(canManage&&canReadTimetable);
+  const yearQuery=useStaffSubstitutionTimetableYearQuery(active&&canManage&&canReadTimetable);
   const academicYearID=yearQuery.data?.academic_year?.id??0;
-  const timetableQuery=useStaffSubstitutionLessonOptionsQuery(academicYearID,debouncedLessonSearch,lessonPage,canManage&&canReadTimetable,replaceTarget?.timetable_entry_id??0);
+  const timetableQuery=useStaffSubstitutionLessonOptionsQuery(academicYearID,debouncedLessonSearch,lessonPage,active&&canManage&&canReadTimetable,replaceTarget?.timetable_entry_id??0);
   const entries=canManage&&canReadTimetable?(timetableQuery.data?.entries??[]):[];
   const selectedEntry=entries.find(item=>String(item.id)===entryID);
   const originalTeacherID=selectedEntry?.teacher_principal_id??0;
-  const candidateQuery=useStaffSubstitutionCandidatesQuery(selectedEntry?.id??0,coverDate,canManage&&canReadTimetable&&Boolean(selectedEntry)&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week,replaceTarget?.id??0);
-  const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:50},canManage&&canReadLeave&&Boolean(selectedEntry)&&originalTeacherID>0&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week);
+  const candidateQuery=useStaffSubstitutionCandidatesQuery(selectedEntry?.id??0,coverDate,active&&canManage&&canReadTimetable&&Boolean(selectedEntry)&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week,replaceTarget?.id??0);
+  const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:50},active&&canManage&&canReadLeave&&Boolean(selectedEntry)&&originalTeacherID>0&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week);
   const eligibleLeaveRequests=canManage&&canReadLeave?(leaveQuery.data?.data??[]).filter(item=>item.status==="approved"&&item.duration_type==="full_day"&&item.start_date<=coverDate&&(item.effective_end_date||item.end_date)>=coverDate):[];
   const validRange=Boolean(fromDate&&toDate&&fromDate<=toDate);
   const filtersChanged=fromDate!==range.from||toDate!==range.to||filterStaffID!=="0";
   const queryClient=useQueryClient();
-  const substitutionsQuery=useStaffSubstitutionsQuery({fromDate,toDate,staffPrincipalID:Number(filterStaffID)||undefined,page:substitutionPage,pageSize:substitutionPageSize},canRead&&validRange);
-  const uncoveredQuery=useStaffSubstitutionUncoveredQuery({fromDate,toDate,page:uncoveredPage,pageSize:substitutionPageSize},canRead&&validRange);
+  const substitutionsQuery=useStaffSubstitutionsQuery({fromDate,toDate,staffPrincipalID:Number(filterStaffID)||undefined,page:substitutionPage,pageSize:substitutionPageSize},active&&canRead&&validRange);
+  const uncoveredQuery=useStaffSubstitutionUncoveredQuery({fromDate,toDate,page:uncoveredPage,pageSize:substitutionPageSize},active&&canRead&&validRange);
   const substitutionPageOutOfRange=Boolean(substitutionsQuery.data?.pagination&&substitutionPage>Math.max(1,Math.ceil(substitutionsQuery.data.pagination.total/substitutionPageSize)));
   const uncoveredPageOutOfRange=Boolean(uncoveredQuery.data?.pagination&&uncoveredPage>Math.max(1,Math.ceil(uncoveredQuery.data.pagination.total/substitutionPageSize)));
+  useEffect(()=>{
+    if(active)return;
+    void queryClient.cancelQueries({queryKey:staffSubstitutionQueryKeys.all});
+    void queryClient.cancelQueries({queryKey:["school-admin","staff","substitutions","lesson-options"]});
+    void queryClient.cancelQueries({queryKey:staffLeaveQueryKeys.requestLists()});
+  },[active,queryClient]);
+
   const create=useCreateStaffSubstitutionMutation();
   const cancel=useCancelStaffSubstitutionMutation();
   const replace=useReplaceStaffSubstitutionMutation();
