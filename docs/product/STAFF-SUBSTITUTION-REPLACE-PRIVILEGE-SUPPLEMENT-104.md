@@ -30,7 +30,7 @@ The existing failure path remains: a trigger-rejected replacement leaves the old
 
 ## Validation boundary
 
-These assertions are disposable PostgreSQL integration evidence only. They do not change persistent grants or approve production provisioning. Backend CI must pass on the commit containing these assertions before this supplement can be marked validated. Frontend Playwright acceptance and production deployment provisioning remain separate exit gates.
+These assertions are disposable PostgreSQL integration evidence only. Backend CI run `48797727430` passed on source head `d7a8e4a`, including these assertions. They do not change persistent grants or approve production provisioning. Frontend Playwright acceptance and production deployment provisioning remain separate exit gates.
 
 ## Related documents
 
@@ -38,3 +38,10 @@ These assertions are disposable PostgreSQL integration evidence only. They do no
 - `STAFF-SUBSTITUTION-CANCEL-ONLY-PRIVILEGE-SUPPLEMENT-102.md`
 - `STAFF-SUBSTITUTION-RUNTIME-GRANT-DEPENDENCY-SUPPLEMENT-33.md`
 - `STAFF-SUBSTITUTION-RUNTIME-VALIDATION-EXIT-GATE-SUPPLEMENT-94.md`
+
+
+## Current source-head CI verification — 11 Dec 2026
+
+Backend CI run [48797727430](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727430) passed on source head `d7a8e4ae1805b7330bbdb83d2214aad3117508bd`. It validates the restricted-runtime Replace boundary and audit metadata assertions: only the four lifecycle UPDATE columns are granted; table-level UPDATE, DELETE, TRUNCATE and immutable/source-column UPDATE are denied; the old-row cancellation event has successful outcome and replacement metadata; and the new-row assignment event references the replaced substitution ID. The full backend PostgreSQL integration suite and `go vet ./...` passed.
+
+Frontend Playwright run [48797727527](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727527) remains in progress at this checkpoint. These are disposable CI proofs, not production grant approval. Deployment-equivalent provisioning and School Admin live acceptance remain open.

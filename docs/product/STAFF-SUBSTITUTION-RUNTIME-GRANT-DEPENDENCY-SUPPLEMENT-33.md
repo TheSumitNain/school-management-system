@@ -122,3 +122,12 @@ All candidate grants in runtime integration tests are applied only to the dispos
 ## Replace least-privilege assertion — Batch 104
 
 Batch 104 extends the restricted-runtime lifecycle test immediately before Replace. Through the actual runtime connection it requires substitution INSERT and audit INSERT, denies table-level UPDATE, DELETE and TRUNCATE, permits UPDATE only on `status`, `cancelled_by_principal_id`, `cancelled_at` and `updated_at`, and denies UPDATE on immutable/source columns. After successful Replace it asserts exactly one cancellation audit event for the old row and exactly one assignment audit event for the replacement. Existing failed-Replace rollback assertions remain. This is disposable test evidence only; the new assertions require a completed backend CI run and do not approve production grants.
+
+
+## Current source-head CI checkpoint — 11 Dec 2026
+
+The latest source head is `d7a8e4ae1805b7330bbdb83d2214aad3117508bd`. Backend CI run [48797727430](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727430) completed successfully: disposable PostgreSQL role provisioning, migrations/runtime privilege checks, `go test -count=1 ./cmd/migrate`, `go test -count=1 -p 1 ./...`, and `go vet ./...` passed. This includes the strengthened Cancel and Replace operation-specific privilege assertions.
+
+Frontend run [48797727527](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727527) has passed the TypeScript/Vite production build and Chromium installation; Playwright browser acceptance is still running at this checkpoint. Earlier pending/queued CI statements are historical checkpoints and are superseded for backend validation by the completed run cited here. Do not treat the frontend run as passed until its conclusion is success.
+
+No persistent database grants or production role changes are authorized. Deployment provisioning evidence, deployment-equivalent restricted-role validation, and School Admin live acceptance remain separate gates.

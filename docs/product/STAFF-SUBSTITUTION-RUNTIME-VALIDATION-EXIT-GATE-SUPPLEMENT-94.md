@@ -10,3 +10,10 @@
 ## Replace least-privilege checkpoint — Batch 104
 
 Batch 104 adds runtime-connection assertions for the Replace write boundary and exact old-row cancellation/new-row assignment audit events. The existing rollback path still verifies that a failed replacement preserves the original active row and its original assignment audit only. These assertions are implemented but pending backend CI on the new source commit. No production grants are approved.
+
+
+## Current source-head exit-gate checkpoint — 11 Dec 2026
+
+Source head: `d7a8e4ae1805b7330bbdb83d2214aad3117508bd`. Backend CI [48797727430](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727430) passed the complete PostgreSQL integration suite and `go vet ./...`, including the latest Cancel/Replace restricted-runtime privilege assertions. Frontend CI [48797727527](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727527) passed build and Chromium setup; Playwright remains in progress and is not yet accepted.
+
+Remaining exit gates: (1) Playwright completion on the final source head; (2) deployment owner supplies the actual production provisioning manifest/script or managed-database procedure; (3) review and test that procedure with a deployment-equivalent restricted role; (4) School Admin live acceptance; and (5) final consolidated release report and CI on the final documentation commit. No persistent grants, schema changes, or deployment-secret changes are approved by this test evidence.

@@ -53,7 +53,7 @@ Similarly, V105 may resolve an open uncovered decision from a trusted SECURITY D
 
 ## Release decision
 
-**Operation matrix status: reviewed, not approved for production.** Candidate lookup has a SELECT-only proof; Create succeeds without lifecycle UPDATE; Cancel succeeds without substitution INSERT. Replace now has an explicit least-privilege assertion in Batch 104, pending CI. The production deployment mechanism must also be inspected. The latest Cancel and Replace isolation assertions require completed CI runs. No persistent grant, migration, schema or deployment secret was changed.
+**Operation matrix status: reviewed, not approved for production.** Candidate lookup has a SELECT-only proof; Create succeeds without lifecycle UPDATE; Cancel succeeds without substitution INSERT. Replace has an explicit least-privilege assertion in Batch 104, validated by backend CI run `48797727430` on source head `d7a8e4a`. The production deployment mechanism must also be inspected. No persistent grant, migration, schema or deployment secret was changed.
 
 ## Source files reviewed
 
@@ -69,3 +69,11 @@ Similarly, V105 may resolve an open uncovered decision from a trusted SECURITY D
 ## CI state at review
 
 Latest known PR workflow run IDs remain Backend `48789039154` and Frontend `48789039013`; reruns were repeatedly cancelled/queued during this review. Do not claim latest source head has a completed green backend or Playwright result. Re-check GitHub Actions before closing the exit gate.
+
+## Current CI evidence — 11 Dec 2026
+
+Backend CI run [48797727430](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727430) passed on source head `d7a8e4ae1805b7330bbdb83d2214aad3117508bd`. Candidate lookup remains SELECT-only; Create succeeds without lifecycle UPDATE; Cancel succeeds without substitution INSERT and proves the exact four-column lifecycle UPDATE boundary with no table-level UPDATE, immutable-column UPDATE, DELETE or TRUNCATE, plus exactly one successful cancellation audit event. Replace proves the same narrow UPDATE boundary and its exact cancellation/replacement audit metadata. Mark/List uncovered remains covered by its separate restricted-runtime integration test and V105 SECURITY DEFINER audit path.
+
+The complete backend PostgreSQL integration suite and `go vet ./...` passed. Frontend run [48797727527](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727527) passed build and Chromium setup but Playwright is still running at this checkpoint.
+
+**Operation matrix: backend CI-validated for the disposable integration fixture; NOT approved for production.** Deployment provisioning, application-wide runtime grant surface, frontend browser acceptance, and School Admin live acceptance remain open. Do not apply persistent grants from this matrix.

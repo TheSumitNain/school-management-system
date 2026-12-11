@@ -35,7 +35,7 @@ This is an operation-level negative privilege proof, not a static grant inspecti
 
 ## Release decision
 
-**Cancel-only privilege proof: implemented. Replace privilege boundary: Batch 104 assertions added; CI pending.** Do not mark the runtime grant matrix production-approved until both operation-level proofs pass in CI and deployment provisioning is evidenced.
+**Cancel-only and Replace privilege proofs: backend CI-validated on source head `d7a8e4a`.** This validates disposable integration tests only. Do not mark the runtime grant matrix production-approved until deployment provisioning is evidenced and deployment-equivalent restricted-role validation is complete.
 
 ## Related evidence
 
@@ -43,3 +43,10 @@ This is an operation-level negative privilege proof, not a static grant inspecti
 - `STAFF-SUBSTITUTION-RUNTIME-GRANT-DEPENDENCY-SUPPLEMENT-33.md`
 - `STAFF-SUBSTITUTION-RUNTIME-VALIDATION-EXIT-GATE-SUPPLEMENT-94.md`
 - `backend/internal/repository/staff_substitution_runtime_role_integration_test.go`
+
+
+## Current source-head verification — 11 Dec 2026
+
+Backend CI run [48797727430](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727430) passed on source head `d7a8e4ae1805b7330bbdb83d2214aad3117508bd`. The restricted-runtime Cancel proof verifies: substitution INSERT is absent; table-level UPDATE, DELETE and TRUNCATE are absent; UPDATE is available only on `status`, `cancelled_by_principal_id`, `cancelled_at` and `updated_at`; immutable/source columns remain non-updatable; and exactly one successful cancellation audit event is written. The full backend PostgreSQL integration suite and `go vet ./...` passed.
+
+This validates the disposable integration test only. Frontend Playwright run [48797727527](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727527) is still in progress at this checkpoint. Deployment provisioning and School Admin live acceptance remain separate release gates. Production grants are not approved.

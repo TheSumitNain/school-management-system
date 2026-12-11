@@ -56,3 +56,9 @@ At document creation, latest PR head `a1fdfd9de8d509e2bfc2d24199be49d732768249` 
 - Frontend run [48789039013](https://github.com/TheSumitNain/school-management-system/actions/runs/48789039013): TypeScript/Vite build and Chromium setup passed; Playwright still running.
 
 Neither workflow is marked green in this checkpoint. No production grant, migration, schema, deployment manifest or secret was changed.
+
+## Latest CI checkpoint — 11 Dec 2026
+
+Latest source head: `d7a8e4ae1805b7330bbdb83d2214aad3117508bd`. Backend CI [48797727430](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727430) passed the disposable PostgreSQL integration suite and `go vet ./...`, including the current restricted-runtime Cancel/Replace grant assertions. Frontend CI [48797727527](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727527) passed the production build and Chromium installation; Playwright is still in progress at this checkpoint.
+
+**Deployment provisioning review remains NOT APPROVED / BLOCKED.** CI provisions disposable test roles only; it does not establish the production provisioning mechanism. The deployment owner must provide the actual provisioning artifact or managed-database procedure, which must be reviewed and exercised with a deployment-equivalent restricted role before any production grant approval. Frontend browser acceptance and School Admin live acceptance are separate gates. No persistent database grants, deployment secrets, schema, or production role configuration were changed.
