@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Batch:** 63  
-**Status:** Source-reviewed; no runtime Cancel/Replace execution or grants added.
+**Status:** Source dependency review completed; positive runtime Cancel/Replace execution is now covered in Supplement 48, pending CI confirmation.
 
 ## Why this review exists
 
@@ -78,7 +78,7 @@ Test matrix:
 
 ## Grant decision
 
-No new runtime UPDATE grant is authorized by this analysis. Next implementation step is a disposable PostgreSQL 18 experiment for the minimum column-level privilege that satisfies `SELECT ... FOR UPDATE` on `staff_substitutions`, followed by direct-DML denial checks. If PostgreSQL requires a broader grant than is acceptable, evaluate a narrow trusted trigger/procedure boundary rather than granting unrestricted table UPDATE. Do not alter protected-table grants speculatively.
+The disposable runtime fixture now uses a column-level UPDATE grant only for `staff_substitutions(status,cancelled_by_principal_id,cancelled_at,updated_at)`, matching the four columns written by Cancel/Replace. The test separately asserts that table-level UPDATE remains false and that protected timetable/staff/user/teacher-assignment/leave relations receive no UPDATE. This grant exists only in the disposable `school_management_test` integration setup; it is not a migration or production grant. See Supplement 48 for test details and pending CI evidence.
 
 ## Validation record
 
