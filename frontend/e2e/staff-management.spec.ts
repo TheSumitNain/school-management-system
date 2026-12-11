@@ -8678,6 +8678,70 @@ test("substitution staff lookup uses debounced 50-row directory search", async (
 });
 
 
+test("substitution history resets pagination when the staff filter narrows", async ({ page }) => {
+  const coverDate = schoolDateValue();
+  const rows = Array.from({ length: 51 }, (_, index) => ({
+    id: index + 1,
+    timetable_entry_id: 700 + index,
+    cover_date: coverDate,
+    original_teacher_principal_id: index === 50 ? 501 : 502,
+    original_teacher_name: index === 50 ? "Original Teacher" : "Other Teacher",
+    substitute_teacher_principal_id: 503,
+    substitute_teacher_name: "Substitute Teacher",
+    approved_leave_request_id: null,
+    reason: "Staff-filter pagination fixture " + (index + 1),
+    status: "cancelled",
+    section_name: "A",
+    class_name: "Class 6",
+    subject_name: "Mathematics",
+    period_number: 2,
+    period_name: "Period 2",
+    starts_at: "09:40",
+    ends_at: "10:20",
+    room: "Room 12",
+    created_by_principal_id: 101,
+    created_at: "2026-11-15T10:00:00.000Z",
+  }));
+  const staffRows = [
+    { id: 1, principal_id: 501, school_id: 10, username: "teacher.original", employee_code: "EMP-ORIGINAL", full_name: "Original Teacher", designation: "Mathematics Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+    { id: 2, principal_id: 502, school_id: 10, username: "teacher.other", employee_code: "EMP-OTHER", full_name: "Other Teacher", designation: "Mathematics Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+  ];
+  const requests: Array<{ page: number; staff: string; from: string; to: string }> = [];
+  await signInAndOpenStaff(page, staffRows, undefined, ["users.read", "staff.substitutions.read"]);
+  await page.route("**/api/school/staff-substitutions?*", async route => {
+    const url = new URL(route.request().url());
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+    const staff = url.searchParams.get("staff_principal_id") ?? "";
+    const from = url.searchParams.get("from_date") ?? "";
+    const to = url.searchParams.get("to_date") ?? "";
+    requests.push({ page: pageNumber, staff, from, to });
+    const matching = staff === "501" ? rows.filter(item => item.original_teacher_principal_id === 501) : rows;
+    const start = (pageNumber - 1) * pageSize;
+    await route.fulfill({ json: {
+      substitutions: matching.slice(start, start + pageSize),
+      pagination: { page: pageNumber, page_size: pageSize, total: matching.length },
+    } });
+  });
+
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  const pagination = page.locator('[aria-label="Substitution history pagination"]');
+  await expect(pagination.getByText("Showing 1–50 of 51")).toBeVisible();
+  await pagination.getByRole("button", { name: "Next" }).click();
+  await expect(pagination.getByText("Showing 51–51 of 51")).toBeVisible();
+  await page.getByRole("button", { name: "Filter substitutions by staff" }).click();
+  await page.getByRole("option", { name: /Original Teacher/ }).click();
+
+  await expect(pagination.getByText("Showing 1–1 of 1")).toBeVisible();
+  await expect(page.getByText("Staff-filter pagination fixture 51")).toBeVisible();
+  await expect(page.getByText("Staff-filter pagination fixture 1")).toHaveCount(0);
+  await expect.poll(() => requests.some(item => item.page === 1 && item.staff === "501")).toBe(true);
+  const filteredRequest = requests.find(item => item.page === 1 && item.staff === "501");
+  expect(filteredRequest).toEqual({ page: 1, staff: "501", from: coverDate.slice(0, 8) + "01", to: coverDate.slice(0, 7) + "-31" });
+  await expect(pagination.getByRole("button", { name: "Previous" })).toBeDisabled();
+  await expect(pagination.getByRole("button", { name: "Next" })).toBeDisabled();
+});
+
 test("substitution history resets to the first page when its date range narrows", async ({ page }) => {
   const [year, month] = schoolDateValue().split("-").map(Number);
   const monthPrefix = `${year}-${String(month).padStart(2, "0")}`;
