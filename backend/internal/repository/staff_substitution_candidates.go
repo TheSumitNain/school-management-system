@@ -17,14 +17,19 @@ type StaffSubstitutionCandidate struct {
 }
 
 func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context, actorID, schoolID, timetableEntryID, excludeSubstitutionID int64, coverDate string) ([]StaffSubstitutionCandidate, error) {
-	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || timetableEntryID <= 0 || excludeSubstitutionID < 0 {
-		return nil, ErrInvalidStaffSubstitution
-	}
-	if _, err := time.Parse("2006-01-02", coverDate); err != nil {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
 		return nil, ErrInvalidStaffSubstitution
 	}
 	if err := staffSubstitutionAuthorize(ctx, r.db, actorID, schoolID, "staff.substitutions.manage"); err != nil {
 		return nil, err
+	}
+	// Candidate availability is a management operation: deny unauthorized
+	// callers before exposing whether lesson/date/exclusion input is valid.
+	if timetableEntryID <= 0 || excludeSubstitutionID < 0 {
+		return nil, ErrInvalidStaffSubstitution
+	}
+	if _, err := time.Parse("2006-01-02", coverDate); err != nil {
+		return nil, ErrInvalidStaffSubstitution
 	}
 
 	// A single scoped query returns only candidates that satisfy the same
