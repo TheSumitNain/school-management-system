@@ -14,13 +14,16 @@ The exporter validates:
 
 ## Browser acceptance
 
-The regression test `staff substitution CSV export rejects changing totals, duplicate records and incomplete pages` exercises three malformed second-page responses:
+The regression test `staff substitution CSV export rejects malformed pagination metadata and records` exercises six malformed second-page responses:
 
 1. The reported total changes between page 1 and page 2.
 2. The second page repeats a record ID from page 1.
 3. The second page returns fewer records than the expected final-page count.
+4. The response reports the wrong page number.
+5. The response reports a page size different from the requested size.
+6. The second page contains a non-positive record ID.
 
-For every scenario, the test verifies a specific integrity error, the no-partial-CSV notification, absence of a download, and restoration of the Export button.
+For every scenario, the test verifies the corresponding integrity error, the no-partial-CSV notification, absence of a download, and restoration of the Export button.
 
 ## Implementation boundary
 
