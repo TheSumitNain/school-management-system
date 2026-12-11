@@ -49,6 +49,7 @@ These are product expectations, not permission to copy another product's workflo
 - Cancellation of today/future coverage; completed cover cannot be cancelled.
 - Immutable snapshots and append-only audit events; cancelled history is retained.
 - Paginated history, staff/date filters and full CSV export.
+- Changing either history date boundary resets both substitution and uncovered-decision lists to page 1; each list sends the updated date range and its own 50-row pagination state to the server.
 - Timezone-aware school date handling and school-timezone mutation guards.
 - Shared Staff Management Playwright coverage includes assignment/no-candidate behavior and the explicit uncovered decision flow; responsive acceptance covers the Substitutions tab and its separate uncovered-history query.
 
