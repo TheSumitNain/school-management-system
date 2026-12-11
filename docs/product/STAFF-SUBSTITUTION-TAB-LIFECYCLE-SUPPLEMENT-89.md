@@ -23,7 +23,7 @@ Returning to the tab reuses fresh cached data within the configured query stale 
 
 ## Browser acceptance
 
-The new Playwright scenario selects a staff filter, navigates to Overview, and returns to Substitutions. It asserts that the selected staff filter remains active and no extra substitution-history request is issued during tab exit or immediate return.
+The new Playwright scenario selects a staff filter and date boundary, navigates to page 2, switches to Overview, and returns to Substitutions. It asserts that both filters and the selected history page remain active, the page-2 record remains visible, and no extra substitution-history request is issued during tab exit or immediate return.
 
 ## Validation
 
