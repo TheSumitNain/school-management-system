@@ -106,6 +106,16 @@ func assertRuntimeTriggerRejected(t *testing.T,ctx context.Context,pool *pgxpool
 	}
 }
 
+func assertRuntimeConstraintRejected(t *testing.T,ctx context.Context,pool *pgxpool.Pool,statement,label,expectedCode,expectedConstraint string) {
+	t.Helper()
+	_,err:=pool.Exec(ctx,statement)
+	if err==nil { t.Errorf("%s unexpectedly succeeded",label); return }
+	var pgErr *pgconn.PgError
+	if !errors.As(err,&pgErr)||pgErr.Code!=expectedCode||pgErr.ConstraintName!=expectedConstraint {
+		t.Errorf("%s failed with %v; expected SQLSTATE %s constraint %s",label,err,expectedCode,expectedConstraint)
+	}
+}
+
 func assertRuntimeStatementDenied(t *testing.T,ctx context.Context,pool *pgxpool.Pool,statement,label string) {
 	t.Helper()
 	tx,err:=pool.Begin(ctx)
@@ -579,14 +589,14 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		{name:"original teacher",principalID:originalID},
 		{name:"substitute teacher",principalID:substituteID},
 	} {
-		assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		assertRuntimeConstraintRejected(t,ctx,setupPool,fmt.Sprintf(
 			`UPDATE public.staff_profiles SET employment_end_date=DATE '2027-01-03'
 			 WHERE school_id=%d AND principal_id=%d`,schoolID,employmentProbe.principalID),
-			"shorten "+employmentProbe.name+" employment beyond active substitution","23514")
-		assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+			"shorten "+employmentProbe.name+" employment beyond active substitution","23514","staff_principal_active_substitutions_check")
+		assertRuntimeConstraintRejected(t,ctx,setupPool,fmt.Sprintf(
 			`UPDATE public.staff_profiles SET joining_date=DATE '2027-01-05'
 			 WHERE school_id=%d AND principal_id=%d`,schoolID,employmentProbe.principalID),
-			"move "+employmentProbe.name+" joining date after active substitution","23514")
+			"move "+employmentProbe.name+" joining date after active substitution","23514","staff_principal_active_substitutions_check")
 		var retainedEndDate string
 		if err=setupPool.QueryRow(ctx,`SELECT COALESCE(employment_end_date::text,'')
 			FROM staff_profiles WHERE school_id=$1 AND principal_id=$2`,
