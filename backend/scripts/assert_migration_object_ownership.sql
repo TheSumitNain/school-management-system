@@ -88,9 +88,14 @@ BEGIN
             ('provision_school_system_roles', TRUE),
             ('grant_staff_substitution_permissions', TRUE),
             ('reject_audit_event_mutation', FALSE),
-            ('guard_v105_staff_substitution_uncovered_period', FALSE),
-            ('guard_v106_staff_substitution_employment_end_date', FALSE),
-            ('guard_v107_staff_substitution_effective_leave_end', FALSE)
+            ('lock_v61_staff_substitution_slot', TRUE),
+            ('validate_v60_staff_substitution', TRUE),
+            ('validate_v62_substitute_principal', TRUE),
+            ('guard_v105_staff_substitution_uncovered_period', TRUE),
+            ('audit_v105_staff_substitution_uncovered_period', TRUE),
+            ('resolve_v105_staff_substitution_uncovered_period', TRUE),
+            ('guard_v106_staff_substitution_employment_end_date', TRUE),
+            ('guard_v107_staff_substitution_effective_leave_end', TRUE)
           ) AS expected_functions(name, is_security_definer)
     LOOP
         SELECT pg_catalog.pg_get_userbyid(p.proowner), p.prosecdef
