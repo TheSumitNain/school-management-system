@@ -126,7 +126,7 @@ The test uses the ordinary staff fixture created by `newPostgresIntegrationRepos
 - `ListStaffSubstitutionUncoveredPage` (read permission).
 - `ListStaffSubstitutionCandidates` (manage permission).
 
-This closes the previously unverified authorization-order cases for uncovered mark/history and candidate lookup. It is not a foreign-record-ID tenant-isolation test: actual foreign school rows and identifiers remain a separate pending gate. Existing cross-school tests that pass a foreign `schoolID` are not equivalent to testing a real foreign record ID.
+This closes the previously unverified authorization-order cases for uncovered mark/history and candidate lookup. This is not the foreign-record-ID test; actual foreign identifiers are covered separately by `TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration` in `staff_substitution_tenant_isolation_integration_test.go`.
 
 **Integration-test commit:** `62fa72e512b5dcb647403df70bed3d72d9b65f68`.
 
@@ -159,12 +159,12 @@ Use the authorized home-school actor and home-school ID while passing actual for
 5. Mark uncovered using a real foreign timetable-entry ID under home-school scope → rejected; no home-school uncovered row created.
 6. Candidate lookup using a real foreign timetable-entry ID under home-school scope → `ErrStaffSubstitutionNotFound` and no foreign candidate data returned.
 
-The test should run in a rollback-scoped transaction and use real generated IDs. It must not substitute guessed IDs or rely on a foreign school ID alone.
+This test now exists and runs in a rollback-scoped transaction using real generated foreign-school IDs. The assertions cover home-school list exclusion, cancel/replace denial with foreign substitution ID, foreign row remaining active with no duplicate replacement, uncovered history exclusion, foreign timetable ID rejection for Mark (with no home-school row created), and foreign timetable ID rejection for candidate lookup.
 
 ### Batch 30 disposition
 
 - `SUB-AUTH-02-SQL`: DONE — source predicates and composite tenant constraints previously reviewed.
-- `SUB-AUTH-02-TEST`: PARTIAL — authorization-order tests exist; real foreign-record-ID test remains pending.
+- `SUB-AUTH-02-TEST`: DONE in source — actual second-school record-ID isolation test exists; latest integration execution must remain green.
 - `SUB-AUTH-03-COVERAGE`: source DONE; Go test execution pending.
 - `SUB-AUTH-03-READ-MANAGE`: source DONE; Go test execution pending.
 - `SUB-AUTH-03-AUTHN`: PENDING — no dedicated seven-route unauthenticated matrix confirmed.
