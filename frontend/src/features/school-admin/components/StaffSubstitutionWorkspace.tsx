@@ -119,6 +119,31 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
     return ()=>{exportAbortController.current?.abort();};
   },[active,queryClient]);
 
+  // Permission changes can disable observers without unmounting this retained tab.
+  // Explicitly cancel reads whose access has just been withdrawn so a late response
+  // cannot repopulate data that the current permission set no longer allows us to show.
+  useEffect(()=>{
+    if(!active)return;
+    if(!canRead){
+      void queryClient.cancelQueries({queryKey:staffSubstitutionQueryKeys.history()});
+      void queryClient.cancelQueries({queryKey:[...staffSubstitutionQueryKeys.all,"uncovered"]});
+    }
+    if(!canManage){
+      void queryClient.cancelQueries({queryKey:staffSubstitutionQueryKeys.timetableYear()});
+      void queryClient.cancelQueries({queryKey:["school-admin","staff","substitutions","lesson-options"]});
+      void queryClient.cancelQueries({queryKey:staffSubstitutionQueryKeys.candidateLists()});
+      void queryClient.cancelQueries({queryKey:staffLeaveQueryKeys.requestLists()});
+    }
+    if(!canReadTimetable){
+      void queryClient.cancelQueries({queryKey:staffSubstitutionQueryKeys.timetableYear()});
+      void queryClient.cancelQueries({queryKey:["school-admin","staff","substitutions","lesson-options"]});
+      void queryClient.cancelQueries({queryKey:staffSubstitutionQueryKeys.candidateLists()});
+    }
+    if(!canReadLeave){
+      void queryClient.cancelQueries({queryKey:staffLeaveQueryKeys.requestLists()});
+    }
+  },[active,canRead,canManage,canReadTimetable,canReadLeave,queryClient]);
+
   const create=useCreateStaffSubstitutionMutation();
   const cancel=useCancelStaffSubstitutionMutation();
   const replace=useReplaceStaffSubstitutionMutation();
