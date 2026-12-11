@@ -3960,3 +3960,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - The original V60 trigger body still needs complete inventory before the create grant matrix is final. No grants were added.
 - Added [Runtime Create Dependency Analysis — Supplement 42](../product/STAFF-SUBSTITUTION-RUNTIME-CREATE-DEPENDENCY-ANALYSIS-SUPPLEMENT-42.md).
 - Batch 56 corrected import CI is running separately; no positive non-empty list pass is claimed yet. No persistent or production DB was changed.
+
+
+## 2026-12-11 — Complete substitution create trigger inventory (Batch 58)
+
+- Completed source-level inspection of the original V60 INSERT guard and the V105/V106/V107 trigger bodies. The full relation/lock/write chain is recorded in [Runtime Create Trigger Inventory — Supplement 43](../product/STAFF-SUBSTITUTION-RUNTIME-CREATE-TRIGGER-INVENTORY-SUPPLEMENT-43.md).
+- V60 row-locks `timetable_entries`, `staff_profiles`, `users`, and `teacher_subject_assignments`; V105 also row-locks `timetable_entries`; V106 row-locks `staff_profiles`; V107 row-locks linked `staff_leave_requests`.
+- V105's AFTER INSERT resolver updates only `status`, `resolved_by_principal_id`, `resolved_at`, and `resolved_substitution_id` on a matching open uncovered-period declaration; its audit trigger writes to `audit_events`.
+- PostgreSQL row-locking SELECT requires UPDATE privilege on locked relations. Because a column-level UPDATE grant still permits direct mutation of that column, no lock-related UPDATE grants have been approved. The supplement records controlled SECURITY DEFINER options and required negative-DML/ownership tests.
+- No runtime grants, migrations, or database objects changed. Batch 56 corrected CI run `48720937003` has passed migration/role/ownership checks and is currently executing the full Go/PostgreSQL test step; non-empty list proof is not yet marked green.
