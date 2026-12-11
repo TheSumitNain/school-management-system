@@ -20,6 +20,7 @@ The existing V106 final-working-date upper bound remains inclusive. Together the
 ## Integration proof
 
 The restricted-runtime PostgreSQL fixture changes the original teacher's joining date to the day after the requested cover date and attempts Create through `school_runtime`. It repeats the probe for the substitute teacher. Both requests must map to `ErrInvalidStaffSubstitution`, and each rejection must leave zero substitution rows and zero assignment audit events. The fixture restores the original joining dates before proceeding to the existing V106/V109 lifecycle probes.
+The positive restricted-runtime Create then sets both teachers' joining dates to the exact cover date and succeeds, proving the lower bound is inclusive. Together with V106's exact final-working-date acceptance, the cover date is valid at both ends of the employment interval.
 
 The runtime trigger inventory checks V110 ownership, SECURITY DEFINER and fixed search path, and confirms `school_runtime` cannot directly execute the trigger function. The migration-owner audit independently checks V110 ownership and SECURITY DEFINER.
 
