@@ -75,7 +75,7 @@ No sequence grant is presumed for identity columns. PostgreSQL 18 CI must prove 
 
 ## Evidence boundary
 
-The analysis above is derived from the current repository implementation and previously recorded V105–V107 trigger review. The current V105–V107 migration files still need to be loaded into the executable CI test design before grants are finalized. The current CI run's restricted-login privilege inventory has passed, but full backend tests and vet are still running.
+The analysis above is derived from the current repository implementation and previously recorded V105–V107 trigger review. The current V105–V107 migration files still need to be loaded into the executable CI test design before grants are finalized. Backend CI run 48718150003 has now passed: the restricted-login privilege inventory, migration-owner checks, full Go/PostgreSQL integration suite, and go vet all succeeded. This run does not yet prove successful Staff Substitution operations under school_runtime; those remain explicit acceptance tests.
 
 ## Safety
 
