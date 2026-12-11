@@ -525,7 +525,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		{name:"original teacher",principalID:originalID},
 		{name:"substitute teacher",principalID:substituteID},
 	} {
-		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET employment_end_date=DATE '2027-01-03'
+		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET employment_end_date=DATE '2027-01-03',employment_end_reason='relieved'
 			WHERE school_id=$1 AND principal_id=$2`,schoolID,employmentProbe.principalID);err!=nil {
 			t.Fatalf("set %s final working date for V106 probe: %v",employmentProbe.name,err)
 		}
@@ -537,7 +537,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 			t.Fatalf("V106 %s boundary returned item=%+v err=%v; want ErrInvalidStaffSubstitution",
 				employmentProbe.name,invalidEmploymentSubstitution,employmentErr)
 		}
-		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET employment_end_date=NULL
+		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET employment_end_date=NULL,employment_end_reason=NULL
 			WHERE school_id=$1 AND principal_id=$2`,schoolID,employmentProbe.principalID);err!=nil {
 			t.Fatalf("restore %s employment end date after V106 probe: %v",employmentProbe.name,err)
 		}
@@ -570,7 +570,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	// The final working date is inclusive for both teachers: a cover on the
 	// exact employment_end_date must still be accepted by V106.
 	for _,principalID:=range []int64{originalID,substituteID} {
-		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET employment_end_date=DATE '2027-01-04'
+		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET employment_end_date=DATE '2027-01-04',employment_end_reason='relieved'
 			WHERE school_id=$1 AND principal_id=$2`,schoolID,principalID);err!=nil {
 			t.Fatalf("set inclusive final working date for principal %d: %v",principalID,err)
 		}
@@ -590,7 +590,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		{name:"substitute teacher",principalID:substituteID},
 	} {
 		assertRuntimeConstraintRejected(t,ctx,setupPool,fmt.Sprintf(
-			`UPDATE public.staff_profiles SET employment_end_date=DATE '2027-01-03'
+			`UPDATE public.staff_profiles SET employment_end_date=DATE '2027-01-03',employment_end_reason='relieved'
 			 WHERE school_id=%d AND principal_id=%d`,schoolID,employmentProbe.principalID),
 			"shorten "+employmentProbe.name+" employment beyond active substitution","23514","staff_principal_active_substitutions_check")
 		assertRuntimeConstraintRejected(t,ctx,setupPool,fmt.Sprintf(
