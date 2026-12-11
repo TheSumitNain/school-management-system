@@ -658,6 +658,22 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if profileAuditAfter!=profileAuditBefore {
 		t.Fatalf("rejected V109 profile update wrote an audit event: before=%d after=%d",profileAuditBefore,profileAuditAfter)
 	}
+
+	// Exercise the remaining V109 branches directly: original-teacher final
+	// date, and joining-date lower bounds for both teachers. The repository
+	// probe above already covers substitute-teacher final-date mapping.
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`UPDATE public.staff_profiles SET employment_end_date=DATE '2027-01-03',
+		 employment_end_reason='relieved' WHERE school_id=%d AND principal_id=%d`,
+		schoolID,originalID),"shorten original teacher employment across active cover","23514")
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`UPDATE public.staff_profiles SET joining_date=DATE '2027-01-05'
+		 WHERE school_id=%d AND principal_id=%d`,
+		schoolID,originalID),"move original teacher joining date after active cover","23514")
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`UPDATE public.staff_profiles SET joining_date=DATE '2027-01-05'
+		 WHERE school_id=%d AND principal_id=%d`,
+		schoolID,substituteID),"move substitute teacher joining date after active cover","23514")
 	var auditCount int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='staff.substitution.assigned' AND resource_type='staff_substitution' AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&auditCount);err!=nil { t.Fatalf("verify create audit event: %v",err) }
 	if auditCount!=1 { t.Fatalf("successful restricted create must write exactly one assignment audit event, got %d",auditCount) }
