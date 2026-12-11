@@ -95,7 +95,7 @@ The passing integration suite includes:
 - Restricted-runtime uncovered Mark/List workflow, duplicate-open conflict and append-only audit/history checks.
 - Authorization-before-input-validation regressions for candidate lookup and uncovered Mark/List.
 
-The corresponding frontend PR run [48788094463](https://github.com/TheSumitNain/school-management-system/actions/runs/48788094463) has completed TypeScript/Vite build and Chromium setup, but Playwright is still running at the time of this update. Do not mark frontend CI green until the browser job completes successfully.
+Frontend run [48789039013](https://github.com/TheSumitNain/school-management-system/actions/runs/48789039013) on PR head `a1fdfd9de8d509e2bfc2d24199be49d732768249` has passed TypeScript/Vite build and Chromium setup; Playwright is in progress. Backend run [48789039154](https://github.com/TheSumitNain/school-management-system/actions/runs/48789039154) has passed migration-owner provisioning, migration-role separation, full migration application, runtime privilege audit SQL and protected-object ownership assertions; PostgreSQL integration tests are in progress.
 
 Candidate query direct read dependencies are now evidenced under `school_runtime`: `timetable_entries`, `academic_years`, `staff_profiles`, `users`, `teacher_subject_assignments`, `staff_substitutions`, `staff_leave_requests`, plus the shared authorization read surface. `academic_years` was added only to the disposable integration grant fixture after the real query exposed that dependency.
 
