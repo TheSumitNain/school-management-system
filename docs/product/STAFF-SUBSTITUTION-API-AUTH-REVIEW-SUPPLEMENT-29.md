@@ -350,3 +350,51 @@ The second school is inserted with a null timezone. V96's `school_local_date` de
 ### Next batch
 
 Inspect the fresh backend run for the corrected head. If the tenant-isolation test passes, continue to the isolated restricted-runtime role matrix; do not change the grant model until the exact object-owner/migrator/runtime identity design is documented and approved.
+
+
+
+## Batch 37 — PostgreSQL trigger execution and row-lock privilege boundaries
+
+**Date:** 2026-12-11  
+**Scope:** Static PostgreSQL privilege semantics and the Staff Substitution V60/V105/V106/V107 invoker-trigger inventory. No grant or database mutation.
+
+### Confirmed privilege distinctions
+
+1. **Trigger firing is not a normal function call.** PostgreSQL checks the creating role's EXECUTE privilege when a trigger is created. At DML time, the trigger fires as part of the statement; do not infer that the DML role must have EXECUTE on every trigger function merely because the trigger invokes it. The runtime audit query's can_execute column is useful inventory data, but it is not by itself a pass/fail requirement for already-installed triggers.
+2. **Invoker context is the default.** The Staff Substitution trigger functions reviewed in V60/V105/V106/V107 are not SECURITY DEFINER. Their SQL side effects therefore execute with the invoking database role's table privileges. A runtime-role test must exercise the trigger-bearing DML, not just call repository methods as a superuser.
+3. **Row locking is a separate ACL requirement.** PostgreSQL locking clauses such as FOR UPDATE/FOR SHARE require row-read privileges and UPDATE privilege on the locked table (the exact grant can be column-scoped where supported). A plain SELECT grant is not enough to conclude that a trigger's row-lock query will work. Review every lock target separately and prove it with the restricted identity.
+4. **Sequence access is independent.** INSERT permission on a table does not imply permission to call its backing sequence. Any INSERT path using nextval/serial/identity behavior must be checked against the actual sequence ACLs or identity-generation semantics.
+5. **Ownership is not a least-privilege grant.** Runtime must not own application tables, sequences, schemas, or trigger functions. Migration/object-owner and runtime identities must remain distinct; ownership conveys powers that ordinary table ACLs do not.
+
+### Staff Substitution lock/side-effect review checklist
+
+| Trigger path | Required proof under runtime identity |
+|---|---|
+| V60 substitution validation | Read and lock every referenced timetable/assignment/staff row; validate role, employment, active status and date constraints; prove any required UPDATE privilege for row locks. |
+| V105 uncovered insert | Read/lock the scoped timetable entry; read snapshot dependencies; insert the uncovered row; insert audit event; verify no DELETE/TRUNCATE capability. |
+| V105 automatic resolution after substitution insert | Update only the intended open uncovered decision; append audit event; verify ordinary substitution still succeeds when an open decision exists. |
+| V106 employment end-date guard | Read/lock both staff profile rows in deterministic principal order; prove lock ACLs and the expected concurrent-update serialization. |
+| V107 optional leave reference | Read/lock the referenced leave request and validate the released date suffix; prove lock ACLs and partial-cancellation behavior. |
+
+This is a test checklist, not a ready-to-apply GRANT script. Do not translate it into broad table UPDATE grants without reviewing the exact SQL, column-level ACL support, repository writes, and concurrent-lock behavior.
+
+### Restricted-role acceptance cases still required
+
+- As the intended runtime login, run each trigger-bearing INSERT/UPDATE path against a disposable migrated PostgreSQL cluster whose objects are owned by the intended migrator/object-owner identity.
+- Positive cases: substitution without uncovered history; substitution that resolves an open uncovered row; mark uncovered; resolve by substitution; original/substitute employment-end-date guards; optional leave-reference guard.
+- Negative cases: direct mutation/deletion/truncation of audit history; deletion/truncation of uncovered history; schema CREATE; object ownership changes; trigger disabling; unauthorized DDL; cross-tenant record IDs.
+- Inspect has_table_privilege, has_column_privilege, has_sequence_privilege, schema CREATE/USAGE, object ownership, role memberships and default privileges. Pair catalog inspection with actual SQL execution; catalog output alone is not behavioral proof.
+- Verify runtime login cannot SET ROLE to migrator/owner or inherit a role that supplies owner-level powers.
+
+### Batch 37 disposition
+
+- Trigger EXECUTE ACL interpretation: DOCUMENTED; do not treat can_execute=false alone as a runtime trigger failure.
+- Invoker-context side-effect requirement: DOCUMENTED from the reviewed trigger definitions.
+- Row-lock privilege as an explicit separate acceptance gate: ADDED.
+- Sequence, ownership, membership and default-privilege boundaries: ADDED to the acceptance checklist.
+- Actual restricted-role execution: PENDING; no school_runtime identity or live grant state is assumed.
+- No migration, permanent GRANT/REVOKE, application runtime behavior, or shared/production database changed.
+
+### Next batch
+
+Inspect CI run 48713763202 and 48713763383 to completion. Then derive the precise lock-target inventory from the trigger SQL and repository statements before building a disposable-cluster role test. Do not generate or apply grants until the owner/migrator/runtime model is explicit.
