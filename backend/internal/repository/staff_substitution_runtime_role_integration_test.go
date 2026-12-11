@@ -405,7 +405,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err := setupPool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='teacher' AND is_system AND scope_type='school' AND principal_type='staff'`,schoolID).Scan(&teacherRoleID); err != nil {
 		t.Fatalf("load Teacher role: %v",err)
 	}
-	if _,err:=setupPool.Exec(ctx,`GRANT SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions,timetable_entries,teacher_subject_assignments,staff_leave_requests TO school_runtime`);err!=nil {
+	if _,err:=setupPool.Exec(ctx,`GRANT SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions,timetable_entries,academic_years,teacher_subject_assignments,staff_leave_requests TO school_runtime`);err!=nil {
 		t.Fatalf("grant disposable runtime list read surface: %v",err)
 	}
 	if _,grantErr:=setupPool.Exec(ctx,`GRANT INSERT ON TABLE staff_substitutions,audit_events TO school_runtime`);grantErr!=nil {
@@ -476,6 +476,19 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err!=nil { t.Fatalf("construct authenticated school calendar: %v",err) }
 	calendarCtx,err:=schooltime.WithCalendar(ctx,calendar)
 	if err!=nil { t.Fatalf("attach authenticated school calendar: %v",err) }
+
+	// Prove the actual candidate-availability query through school_runtime.
+	// Its SELECT surface includes Academic Year bounds, live assignments,
+	// employment/login state, approved leave and existing cover workload.
+	candidates,candidateErr:=NewAcademicRepository(runtimePool).ListStaffSubstitutionCandidates(
+		ctx,actorID,schoolID,entryID,0,"2027-01-04",
+	)
+	if candidateErr!=nil { t.Fatalf("list eligible candidates as restricted runtime: %v",candidateErr) }
+	candidateIDs:=map[int64]bool{}
+	for _,candidate:=range candidates { candidateIDs[candidate.PrincipalID]=true }
+	if len(candidates)!=2||!candidateIDs[substituteID]||!candidateIDs[replacementID] {
+		t.Fatalf("restricted runtime candidate query should return both eligible teachers, got %+v",candidates)
+	}
 
 	// Create and approve a canonical full-day leave for the original teacher.
 	// The linked request proves V60/V107 validate the approved effective date
