@@ -5973,6 +5973,67 @@ test("staff substitution does not offer a partially cancelled leave request on a
 });
 
 
+test("staff substitution aborts obsolete candidate requests when the cover date changes", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [
+    { id: 1, principal_id: 501, school_id: 10, username: "teacher.original", employee_code: "EMP-ORIGINAL", full_name: "Original Teacher", designation: "Mathematics Teacher", mobile_number: "9876543215", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+    { id: 2, principal_id: 502, school_id: 10, username: "teacher.stale", employee_code: "EMP-STALE", full_name: "Stale Candidate", designation: "Mathematics Teacher", mobile_number: "9876543216", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+    { id: 3, principal_id: 503, school_id: 10, username: "teacher.current", employee_code: "EMP-CURRENT", full_name: "Current Candidate", designation: "Mathematics Teacher", mobile_number: "9876543217", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+  ];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.substitutions.read", "staff.substitutions.manage", "timetable.read"]);
+
+  let releaseFirstResponse: (() => void) | undefined;
+  const firstResponseGate = new Promise<void>(resolve => { releaseFirstResponse = resolve; });
+  const candidateQueries: string[] = [];
+  const abortedCandidateRequests: Array<{ url: string; failure: string | null }> = [];
+  page.on("requestfailed", request => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/staff-substitutions/eligible-candidates")) {
+      abortedCandidateRequests.push({ url: request.url(), failure: request.failure() });
+    }
+  });
+  await page.route("**/api/school/staff-substitutions/eligible-candidates**", async route => {
+    const url = new URL(route.request().url());
+    candidateQueries.push(url.search);
+    if (candidateQueries.length === 1) {
+      await firstResponseGate;
+      try {
+        await route.fulfill({ json: { candidates: [{
+          principal_id: 502, full_name: "Stale Candidate", designation: "Mathematics Teacher",
+          daily_cover_count: 0, weekly_cover_count: 0,
+        }] } });
+      } catch {
+        // The browser should have aborted this request after the query key changed.
+      }
+      return;
+    }
+    await route.fulfill({ json: { candidates: [{
+      principal_id: 503, full_name: "Current Candidate", designation: "Mathematics Teacher",
+      daily_cover_count: 0, weekly_cover_count: 0,
+    }] } });
+  });
+
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
+  await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
+  await chooseDatePickerValue(page, "Substitution cover date", "2027-01-04");
+  await expect.poll(() => candidateQueries.length).toBe(1);
+  expect(candidateQueries[0]).toContain("cover_date=2027-01-04");
+
+  await chooseDatePickerValue(page, "Substitution cover date", "2027-01-11");
+  await expect.poll(() => candidateQueries.length).toBe(2);
+  expect(candidateQueries[1]).toContain("cover_date=2027-01-11");
+  releaseFirstResponse?.();
+
+  await expect.poll(() => abortedCandidateRequests.length).toBe(1);
+  expect(abortedCandidateRequests[0].url).toContain("cover_date=2027-01-04");
+  expect(abortedCandidateRequests[0].failure).toContain("ERR_ABORTED");
+
+  await expect(page.getByText("Current Candidate")).toBeVisible();
+  await page.getByRole("button", { name: "Substitute staff member" }).click();
+  await expect(page.getByRole("option", { name: /Current Candidate/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /Stale Candidate/ })).toHaveCount(0);
+});
+
 test("staff substitution replacement clears a stale candidate after an availability race", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [
     { id: 1, principal_id: 501, school_id: 10, username: "teacher.original", employee_code: "EMP-ORIGINAL", full_name: "Original Teacher", designation: "Mathematics Teacher", mobile_number: "9876543215", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
