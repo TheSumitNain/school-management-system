@@ -3775,3 +3775,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - PostgreSQL 18 execution/syntax validation is still pending. Do not treat source addition as a successful audit run or restricted-role acceptance.
 - No role, grant, migration, application runtime code or database was changed.
 - Supplement 29 records the exact additions and verification boundary.
+
+
+## 2026-12-11 — CI execution gate for runtime privilege audit (Batch 41)
+
+- Added a backend CI step to execute backend/scripts/audit_runtime_db_privileges.sql against the ephemeral PostgreSQL 18 service after migrations.
+- The step uses the existing postgres CI identity strictly to validate SQL/catalog compatibility; it is not restricted-runtime testing and does not prove least-privilege acceptance.
+- Commit: 49157094f500f9053d3892eba49f2f15b14953a1. Fresh backend CI result is pending.
+- Backend CI on prior head 4db7500 passed migrations, Go/PostgreSQL tests and go vet. Frontend build passed; full Playwright remained in progress at last check.
+- No role, grant, migration or persistent database changed.
