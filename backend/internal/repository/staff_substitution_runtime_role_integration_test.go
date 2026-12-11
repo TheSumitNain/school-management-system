@@ -571,14 +571,14 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	// Seed a valid, previous-Monday row through the privileged fixture pool.
 	// The runtime lifecycle methods must reject historical coverage and leave
 	// both its active status and audit history unchanged.
-	todayText,err:=calendar.TodayDateAt(time.Now().UTC())
+	historicalTodayText,err:=calendar.TodayDateAt(time.Now().UTC())
 	if err!=nil { t.Fatalf("resolve school-local date for historical fixture: %v",err) }
-	todayDate,err:=time.Parse("2006-01-02",todayText)
-	if err!=nil { t.Fatalf("parse school-local date %q: %v",todayText,err) }
-	daysSinceMonday:=(int(todayDate.Weekday())+6)%7
+	historicalTodayDate,err:=time.Parse("2006-01-02",historicalTodayText)
+	if err!=nil { t.Fatalf("parse school-local date %q: %v",historicalTodayText,err) }
+	daysSinceMonday:=(int(historicalTodayDate.Weekday())+6)%7
 	if daysSinceMonday==0 { daysSinceMonday=7 }
-	pastCoverDate:=todayDate.AddDate(0,0,-daysSinceMonday)
-	if pastCoverDate.Before(time.Date(2026,4,1,0,0,0,0,todayDate.Location())) {
+	pastCoverDate:=historicalTodayDate.AddDate(0,0,-daysSinceMonday)
+	if pastCoverDate.Before(time.Date(2026,4,1,0,0,0,0,historicalTodayDate.Location())) {
 		t.Fatalf("previous Monday %s is outside the disposable 2026-27 academic-year fixture",pastCoverDate.Format("2006-01-02"))
 	}
 	var pastSubstitutionID int64
