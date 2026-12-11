@@ -1154,6 +1154,17 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='staff_substitution' AND action IN ('staff.substitution.assigned','staff.substitution.cancelled') AND resource_id IN ($3,$4)`,schoolID,actorID,fmt.Sprint(created.ID),fmt.Sprint(replacement.ID)).Scan(&finalLifecycleAuditCount);err!=nil { t.Fatalf("verify no duplicate lifecycle audit: %v",err) }
 	if finalSubstitutionCount!=2 { t.Fatalf("create/replace lifecycle should leave exactly two rows, got %d",finalSubstitutionCount) }
 	if finalLifecycleAuditCount!=4 { t.Fatalf("rejected repeat lifecycle operations must not add audit events; got %d",finalLifecycleAuditCount) }
+
+	// Revoke the School Admin role through the privileged assertion pool, then
+	// prove the already-authenticated runtime connection re-evaluates live RBAC
+	// instead of continuing to use a previously authorized permission snapshot.
+	if _,err=setupPool.Exec(ctx,`UPDATE principal_roles SET revoked_at=NOW()
+		WHERE principal_id=$1 AND role_id=$2 AND revoked_at IS NULL`,actorID,adminRoleID);err!=nil {
+		t.Fatalf("revoke fixture School Admin role: %v",err)
+	}
+	if _,err=NewAcademicRepository(runtimePool).ListStaffSubstitutions(calendarCtx,actorID,schoolID,"2027-01-04","2027-01-04",0);!errors.Is(err,ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("restricted runtime list after live School Admin role revocation error=%v, want ErrStaffSubstitutionAccessDenied",err)
+	}
 }
 
 // The same fixture also proves historical Cancel/Replace rejection, cross-tenant
