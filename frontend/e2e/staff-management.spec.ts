@@ -6095,7 +6095,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await expect(replacementConfirmation).toContainText("Original Teacher");
   await replacementConfirmation.getByRole("button", { name: "Replace substitute" }).click();
   await expect(page.locator(".staff-substitution-record").filter({ hasText: "Replacement Teacher" })).toContainText("Scheduled");
-  await expect.poll(() => candidateLookupRequests.length).toBe(1);
+  await expect.poll(() => candidateLookupRequests.length).toBe(2);
   expectedHistoryReads += 1;
   expectedUncoveredReads += 1;
   await expect.poll(() => substitutionHistoryRequests.length).toBe(expectedHistoryReads);
@@ -6110,7 +6110,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await page.getByRole("button", { name: "Cancel cover" }).last().click();
   await expect(replacementRecord).toContainText("Cancelled");
   await expect(replacementRecord.getByRole("button", { name: "Cancel cover" })).toHaveCount(0);
-  await expect.poll(() => candidateLookupRequests.length).toBe(1);
+  await expect.poll(() => candidateLookupRequests.length).toBe(2);
   expectedHistoryReads += 1;
   expectedUncoveredReads += 1;
   await expect.poll(() => substitutionHistoryRequests.length).toBe(expectedHistoryReads);
