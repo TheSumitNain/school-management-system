@@ -1,7 +1,7 @@
 # Staff Substitution Runtime Grant Dependency Analysis — Supplement 33
 
 **Date:** 2026-12-11  
-**Batch:** 50, amended in Batch 92  
+**Batch:** 50, amended in Batch 92 and refreshed in Batch 93  
 **Scope:** Derive candidate PostgreSQL object privileges from repository SQL and V60–V110 trigger definitions. This is a dependency analysis, not a grant script.
 
 ## Decision
@@ -74,13 +74,28 @@ No identity-sequence grant is presumed. PostgreSQL 18 CI must prove the actual I
 - Verify no cross-school data is returned or changed.
 - Verify permission revocation / DENY override immediately blocks the same runtime actor.
 
-## Latest implementation evidence — Batch 92
+## Authorization evidence — existing coverage (Batch 93 review)
+
+The requested permission-revocation and explicit-DENY concern is already represented in the existing repository integration suite; no duplicate test was added.
+
+- `role_repository_integration_test.go` exercises live effective permission resolution after an ALLOW override, replacement with an explicit DENY override, deletion of that override, and immediate denial after revoking the exact delegation backing an ALLOW override. The test also checks cross-school override isolation and protected School Admin override behavior.
+- `exact_delegation_revocation_v16_integration_test.go` independently proves that revoking an exact delegation does not reactivate a custom-role grant or ALLOW override when a new delegation for the same permission is created; explicit rebinding is required.
+- `authorizeAcademic` reloads the actor and calls the shared `loadEffectivePermissions` on each repository operation. The resolver loads current role/delegation/override rows and removes explicitly denied permissions. This is a live DB check, not a token-cached permission decision.
+
+This establishes shared RBAC behavior and source-level wiring. It does **not** by itself prove that every Staff Substitution operation is denied after revocation while connected as `school_runtime`; that end-to-end restricted-login proof remains an explicit acceptance item unless the runtime lifecycle test demonstrates it.
+
+## Latest implementation evidence — Batch 93
 
 The added `TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration` uses a separate `school_runtime` pool for the actual Mark and List repository calls. Its disposable-only candidate grants are SELECT on the RBAC read surface and uncovered history, plus INSERT on uncovered history. It asserts the connection identity, exact returned history, duplicate-open conflict, one audit event, and denial of UPDATE/DELETE on uncovered history and UPDATE/DELETE/TRUNCATE on audit history.
 
-The fixture's School Admin role assignment is seeded in a separate privileged transaction with the trigger bypass scoped only to that seed. User/auth-principal and timetable fixtures are then created in a fresh transaction with normal triggers enabled. This distinction matters: disabling triggers for the complete fixture transaction would bypass auth-principal provisioning.
+The fixture's School Admin role assignment is seeded in a separate privileged transaction with the trigger bypass scoped only to that seed. User/auth-principal and timetable fixtures are then created in a fresh transaction with normal triggers enabled. The username uses a bounded lowercase hexadecimal suffix to satisfy the database's 3–32 character username constraint.
 
-**Validation:** Corrected commit `c7142c3f` is undergoing Backend CI run `48779087644`. Migration-owner separation, complete migrations, read-only runtime privilege audit, and protected-object ownership steps passed; PostgreSQL integration and `go vet` are not yet complete. Do not mark this acceptance test validated until the run completes successfully.
+The first corrected test attempt exposed that username fixture constraint and was cancelled before test execution in the subsequent superseded PR attempt. The current feature head at this review is `e8dacffe0427abf6570394c37d5044259b59389f`. Latest CI evidence:
+- Backend push run `48779606837`: PostgreSQL integration currently running after migration/ownership/privilege-audit steps passed.
+- Backend PR run `48779612375`: PostgreSQL integration currently running after the same prerequisite steps passed.
+- Frontend PR run `48779612398`: TypeScript/Vite build passed; Playwright acceptance suite currently running.
+
+Do not mark the uncovered runtime test or overall exit gate validated until the latest-head runs complete successfully. These are duplicate push/PR checks for the same source head, not independent feature coverage.
 
 ## Safety
 
