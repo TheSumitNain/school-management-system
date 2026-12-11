@@ -6429,7 +6429,7 @@ test("substitution list staff filter can be reset without changing the default d
 });
 
 test("substitution filters persist across tab switches without background history requests", async ({ page }) => {
-  const rows: Array<Record<string, unknown>> = [
+  const staffRows: Array<Record<string, unknown>> = [
     { id: 1, principal_id: 501, school_id: 10, username: "teacher.original", employee_code: "EMP-ORIGINAL", full_name: "Original Teacher", designation: "Mathematics Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
     { id: 2, principal_id: 502, school_id: 10, username: "teacher.substitute", employee_code: "EMP-SUBSTITUTE", full_name: "Substitute Teacher", designation: "Mathematics Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
   ];
@@ -6443,7 +6443,7 @@ test("substitution filters persist across tab switches without background histor
     period_number: 2, period_name: "Period 2", starts_at: "09:40", ends_at: "10:20", room: "Room 12",
     created_by_principal_id: 101, created_at: "2026-11-15T10:00:00.000Z",
   }));
-  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.substitutions.read"]);
+  await signInAndOpenStaff(page, staffRows, undefined, ["users.read", "staff.substitutions.read"]);
   await page.route("**/api/school/staff-substitutions?*", async route => {
     if (route.request().method() !== "GET") return route.fallback();
     const url = new URL(route.request().url());
@@ -6451,7 +6451,10 @@ test("substitution filters persist across tab switches without background histor
     const pageNumber = Number(url.searchParams.get("page") ?? 1);
     const pageSize = Number(url.searchParams.get("page_size") ?? 50);
     const matching = url.searchParams.get("staff_principal_id") === "501" ? substitutionRows : [];
-    await route.fulfill({ json: { substitutions: matching.slice((pageNumber - 1) * pageSize, pageNumber * pageSize), pagination: { page: pageNumber, page_size: pageSize, total: matching.length } } });
+    await route.fulfill({ json: {
+      substitutions: matching.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+      pagination: { page: pageNumber, page_size: pageSize, total: matching.length },
+    } });
   });
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
@@ -6460,12 +6463,12 @@ test("substitution filters persist across tab switches without background histor
   await page.getByRole("option", { name: /Original Teacher/ }).click();
   await expect.poll(() => historyRequests.length).toBe(2);
   expect(historyRequests[1]).toContain("staff_principal_id=501");
+
   await chooseDatePickerValue(page, "Substitution list from date", "2026-12-03");
-  await expect.poll(() => historyRequests.length).toBe(4);
-  await expect(pagination.getByText("Showing 51–51 of 51")).toBeVisible();
-  await expect(page.getByText("Substitution tab fixture 51")).toBeVisible();
+  await expect.poll(() => historyRequests.length).toBe(3);
   expect(historyRequests[2]).toContain("from_date=2026-12-03");
   expect(historyRequests[2]).toContain("staff_principal_id=501");
+
   const pagination = page.locator('[aria-label="Substitution history pagination"]');
   await expect(pagination.getByText("Showing 1–50 of 51")).toBeVisible();
   await pagination.getByRole("button", { name: "Next" }).click();
@@ -6479,7 +6482,9 @@ test("substitution filters persist across tab switches without background histor
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect(page.getByRole("button", { name: "Filter substitutions by staff" })).toBeVisible();
-  await expect.poll(() => historyRequests.length).toBe(3);
+  await expect(pagination.getByText("Showing 51–51 of 51")).toBeVisible();
+  await expect(page.getByText("Substitution tab fixture 51")).toBeVisible();
+  await expect.poll(() => historyRequests.length).toBe(4);
   expect(historyRequests[2]).toContain("staff_principal_id=501");
   expect(historyRequests[2]).toContain("from_date=2026-12-03");
 });
