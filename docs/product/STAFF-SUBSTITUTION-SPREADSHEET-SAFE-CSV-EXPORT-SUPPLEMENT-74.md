@@ -32,6 +32,11 @@ The test reads the downloaded CSV and asserts both cells are apostrophe-prefixed
 - No partial CSV is created if a later page fails, changes its total, returns an incomplete page, or repeats/returns an invalid record ID.
 - This is an export-format safeguard; it does not alter stored names, reasons, or other source data.
 
+## Empty-history export contract
+
+- An empty substitution history still produces a valid UTF-8-BOM CSV with the complete header row and no data rows.
+- A first-page response with `total=0` terminates export immediately; it must not request additional pages or create a partial/empty malformed file.
+
 ## Validation status
 
 The new Playwright test is committed. Frontend CI must complete the browser acceptance suite on the latest branch head before the change is considered validated. Backend behavior and database migrations are unchanged.
