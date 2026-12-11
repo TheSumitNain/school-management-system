@@ -3723,3 +3723,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Review of `newPostgresIntegrationRepository` confirmed it creates a user/principal but no `staff_profiles` row.
 - Added a same-school active staff profile for the home test actor before assigning the School Admin role, ensuring the repository authorization path can proceed to tenant-scope assertions.
 - Supplement 29 records the finding and correction. Latest CI for the corrected source is pending; do not treat earlier CI for the prior source revision as proof of this correction.
+
+
+## 2026-12-11 — CI role-assignment fixture correction (Batch 35)
+
+- Backend CI run `48712441860` executed the new tenant-isolation integration test and failed during fixture setup because a Platform Admin attempted to assign routine Teacher roles; V24 correctly requires a same-school School Admin for routine staff-role assignments.
+- Corrected fixture: Platform Admin with `platform.school_admins.create` assigns the foreign School Admin role; that foreign School Admin assigns Teacher roles to the two foreign teaching principals.
+- Corrected the Platform Admin lookup to require the exact permission and aligned the bootstrap skip reason.
+- This is a fixture-only correction. Latest corrected test still awaits fresh CI execution. Earlier frontend Playwright run was cancelled after its production build passed.
