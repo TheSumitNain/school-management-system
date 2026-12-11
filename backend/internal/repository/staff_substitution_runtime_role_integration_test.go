@@ -1163,15 +1163,30 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if _,err=setupPool.Exec(ctx,`REVOKE INSERT ON TABLE staff_substitutions FROM school_runtime`);err!=nil {
 		t.Fatalf("revoke substitution INSERT before cancel-only proof: %v",err)
 	}
-	var cancelHasSubstitutionInsert bool
-	if err=runtimePool.QueryRow(ctx,`SELECT has_table_privilege(current_user,'public.staff_substitutions','INSERT')`).Scan(&cancelHasSubstitutionInsert);err!=nil {
-		t.Fatalf("inspect cancel-only substitution INSERT privilege: %v",err)
+	var cancelHasSubstitutionInsert,cancelHasAuditInsert,cancelHasLifecycleUpdate bool
+	if err=runtimePool.QueryRow(ctx,`SELECT
+		has_table_privilege(current_user,'public.staff_substitutions','INSERT'),
+		has_table_privilege(current_user,'public.audit_events','INSERT'),
+		has_column_privilege(current_user,'public.staff_substitutions','status','UPDATE')`).Scan(
+		&cancelHasSubstitutionInsert,&cancelHasAuditInsert,&cancelHasLifecycleUpdate);err!=nil {
+		t.Fatalf("inspect cancel-only runtime write privileges: %v",err)
 	}
-	if cancelHasSubstitutionInsert {
-		t.Fatal("school_runtime unexpectedly has staff_substitutions INSERT during the cancel-only proof")
+	if cancelHasSubstitutionInsert||!cancelHasAuditInsert||!cancelHasLifecycleUpdate {
+		t.Fatalf("unexpected cancel-only write privileges: substitution_insert=%v audit_insert=%v lifecycle_update=%v",
+			cancelHasSubstitutionInsert,cancelHasAuditInsert,cancelHasLifecycleUpdate)
 	}
 	if err=NewAcademicRepository(runtimePool).CancelStaffSubstitution(calendarCtx,actorID,schoolID,replacement.ID);err!=nil {
 		t.Fatalf("cancel replacement without substitution INSERT privilege: %v",err)
+	}
+	var cancelAuditCount int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='staff_substitution'
+		AND resource_id=$3 AND action='staff.substitution.cancelled'`,
+		schoolID,actorID,fmt.Sprint(replacement.ID)).Scan(&cancelAuditCount);err!=nil {
+		t.Fatalf("verify cancel-only audit event: %v",err)
+	}
+	if cancelAuditCount!=1 {
+		t.Fatalf("successful cancel without substitution INSERT must write exactly one cancellation audit event, got %d",cancelAuditCount)
 	}
 	var finalStatus string
 	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,replacement.ID,schoolID).Scan(&finalStatus);err!=nil { t.Fatalf("verify cancelled replacement status: %v",err) }
