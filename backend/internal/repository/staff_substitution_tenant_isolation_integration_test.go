@@ -105,17 +105,40 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 			t.Fatalf("create foreign staff profile %s: %v", staff.name, err)
 		}
 	}
-	var foreignTeacherRoleID int64
+	var foreignTeacherRoleID, foreignAdminRoleID int64
 	if err := tx.QueryRow(ctx, `SELECT id FROM roles
 		WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
 		  AND role_key='teacher' AND is_system=TRUE`, foreignSchoolID).Scan(&foreignTeacherRoleID); err != nil {
 		t.Fatalf("load foreign Teacher role: %v", err)
 	}
+	if err := tx.QueryRow(ctx, `SELECT id FROM roles
+		WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
+		  AND role_key='school_admin' AND is_system=TRUE`, foreignSchoolID).Scan(&foreignAdminRoleID); err != nil {
+		t.Fatalf("load foreign School Admin role: %v", err)
+	}
 	for _, principalID := range []int64{foreignOriginalID, foreignSubstituteID} {
 		if _, err := tx.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by)
-			VALUES($1,$2,$3)`, principalID, foreignTeacherRoleID, foreignOriginalID); err != nil {
+			VALUES($1,$2,$3)`, principalID, foreignTeacherRoleID, platformAdminID); err != nil {
 			t.Fatalf("assign foreign Teacher role to principal %d: %v", principalID, err)
 		}
+	}
+	// V17 validates the assignment actor as a same-school School Admin with
+	// teacher_assignments.manage, so create a real foreign admin identity too.
+	var foreignAdminID int64
+	if err := tx.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status)
+		VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,
+		foreignSchoolID, fmt.Sprintf("foreign-admin-%d", suffix)).Scan(&foreignAdminID); err != nil {
+		t.Fatalf("create foreign School Admin user: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO staff_profiles
+		(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type)
+		VALUES($1,$2,$3,'Foreign School Admin','School Administrator','9876543211','non_teaching')`,
+		foreignAdminID, foreignSchoolID, fmt.Sprintf("FA-%d", suffix)); err != nil {
+		t.Fatalf("create foreign School Admin profile: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by)
+		VALUES($1,$2,$3)`, foreignAdminID, foreignAdminRoleID, platformAdminID); err != nil {
+		t.Fatalf("assign foreign School Admin role: %v", err)
 	}
 
 	var yearID, classID, sectionID, subjectID, periodOneID, periodTwoID int64
@@ -157,13 +180,13 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 	if err := tx.QueryRow(ctx, `INSERT INTO teacher_subject_assignments
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
 		VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01') RETURNING id`,
-		foreignSchoolID, yearID, sectionID, subjectID, foreignOriginalID, foreignOriginalID).Scan(&originalAssignmentID); err != nil {
+		foreignSchoolID, yearID, sectionID, subjectID, foreignOriginalID, foreignAdminID).Scan(&originalAssignmentID); err != nil {
 		t.Fatalf("create foreign original teacher assignment: %v", err)
 	}
 	if err := tx.QueryRow(ctx, `INSERT INTO teacher_subject_assignments
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
 		VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01') RETURNING id`,
-		foreignSchoolID, yearID, sectionID, subjectID, foreignSubstituteID, foreignOriginalID).Scan(&substituteAssignmentID); err != nil {
+		foreignSchoolID, yearID, sectionID, subjectID, foreignSubstituteID, foreignAdminID).Scan(&substituteAssignmentID); err != nil {
 		t.Fatalf("create foreign substitute assignment: %v", err)
 	}
 
