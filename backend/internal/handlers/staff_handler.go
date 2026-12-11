@@ -508,7 +508,7 @@ func (h *StaffHandler) Update(c *gin.Context) {
 	case errors.Is(err, repository.ErrStaffProfileHasActiveAssignments):
 		c.JSON(http.StatusConflict, gin.H{"status": "error", "code": "staff_has_active_teaching_assignments", "message": "Reassign or remove this employee’s active teaching and class in-charge assignments before changing Staff Type to Non-teaching or Employment Status to Inactive."})
 	case errors.Is(err, repository.ErrStaffProfileHasActiveSubstitutions):
-		c.JSON(http.StatusConflict, gin.H{"status": "error", "code": "staff_has_active_substitutions", "message": "Cancel or reassign this employee’s active substitutions before changing their employment dates or making them inactive."})
+		c.JSON(http.StatusConflict, gin.H{"status": "error", "code": "staff_has_active_substitutions", "message": "Employment dates must cover every active substitution. Cancel or reassign eligible future substitutions before changing the employment period or making this employee inactive."})
 	case errors.Is(err, repository.ErrStaffProfileHasConflictingLeaveRequests):
 		c.JSON(http.StatusConflict, gin.H{"status": "error", "code": "staff_has_conflicting_leave_requests", "message": "Resolve or cancel pending/approved leave outside the new employment dates before saving the employment period."})
 	case errors.Is(err, repository.ErrStaffTeacherRoleMustBeRevoked):
