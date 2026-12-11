@@ -3731,3 +3731,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Corrected fixture: Platform Admin with `platform.school_admins.create` assigns the foreign School Admin role; that foreign School Admin assigns Teacher roles to the two foreign teaching principals.
 - Corrected the Platform Admin lookup to require the exact permission and aligned the bootstrap skip reason.
 - This is a fixture-only correction. Latest corrected test still awaits fresh CI execution. Earlier frontend Playwright run was cancelled after its production build passed.
+
+
+## 2026-12-11 — Staff Substitution tenant-isolation fixture correction (Batch 36)
+
+- Inspected backend CI run [48713034798](https://github.com/TheSumitNain/school-management-system/actions/runs/48713034798) for PR head `abcf184bbe3a335cdd9ba6684ab7f1e27b758dc3`. The only failing Go test was `TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration`; it failed while creating a foreign timetable entry with SQLSTATE PZ002, “school timezone is not configured.”
+- Root cause: the newly inserted foreign school has a null timezone. V96 date-sensitive trigger logic correctly fails closed; the integration calendar context only represents the home school and does not configure the foreign tenant.
+- Batch 36 correction: explicitly set the foreign fixture school's timezone to `Asia/Kolkata` inside the rollback-scoped transaction before creating foreign assignments/timetable entries. No migration, permanent grant, production/shared DB, or runtime application behavior changed.
+- Evidence and validation boundary are recorded in Supplement 29, Batch 36. Fresh backend CI is required; foreign-record isolation remains unverified until the corrected test passes. `go vet` was skipped in the failed workflow.
+- Next: inspect fresh CI, then proceed to isolated restricted-runtime role validation without repeating completed migration/trigger inventories or adding unapproved grants.
