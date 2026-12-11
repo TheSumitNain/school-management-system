@@ -460,9 +460,9 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	// Seed a legacy-approved leave spanning yesterday through the cover date,
 	// then partially cancel it. Its immutable end_date still includes the
 	// cover date, but generated effective_end_date must not.
-	todayText,err=calendar.TodayDateAt(time.Now().UTC())
+	todayText,err:=calendar.TodayDateAt(time.Now().UTC())
 	if err!=nil { t.Fatalf("resolve school-local date for partial leave fixture: %v",err) }
-	todayDate,err=time.Parse("2006-01-02",todayText)
+	todayDate,err:=time.Parse("2006-01-02",todayText)
 	if err!=nil { t.Fatalf("parse school-local date: %v",err) }
 	partialStart:=todayDate.AddDate(0,0,-1).Format("2006-01-02")
 	var partialLeaveID int64
