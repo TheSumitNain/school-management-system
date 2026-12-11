@@ -117,3 +117,8 @@ Source commit `9cd20fc0ded06c6e476fdf3a28eec1828eebfd6b` strengthens `TestStaffS
 ## Safety
 
 All candidate grants in runtime integration tests are applied only to the disposable `school_management_test` database. No persistent role grants, production schema changes, or deployment configuration changes were made.
+
+
+## Replace least-privilege assertion — Batch 104
+
+Batch 104 extends the restricted-runtime lifecycle test immediately before Replace. Through the actual runtime connection it requires substitution INSERT and audit INSERT, denies table-level UPDATE, DELETE and TRUNCATE, permits UPDATE only on `status`, `cancelled_by_principal_id`, `cancelled_at` and `updated_at`, and denies UPDATE on immutable/source columns. After successful Replace it asserts exactly one cancellation audit event for the old row and exactly one assignment audit event for the replacement. Existing failed-Replace rollback assertions remain. This is disposable test evidence only; the new assertions require a completed backend CI run and do not approve production grants.
