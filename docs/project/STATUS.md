@@ -3855,3 +3855,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - A second attempt was explicitly queued for the cancelled frontend job; inspect its final result before claiming Playwright acceptance.
 - Batch 47 added the API runtime identity boundary in Supplement 30 and this status record. Documentation-only updates do not change the backend code checkpoint.
 - PR #8 remains Draft and unmerged. Restricted API runtime-role operations and the approved minimum grant matrix remain pending.
+
+
+## 2026-12-11 — Restricted API runtime role boundary test (Batch 48)
+
+- Added an opt-in PostgreSQL integration test that connects independently as `school_runtime`, while existing integration fixture setup remains on the privileged CI identity.
+- CI provisions disposable `school_runtime` with LOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, database CONNECT and schema USAGE only; no table grants or migration-owner membership.
+- The restricted connection asserts `session_user/current_user`, role flags, database/schema CREATE denial, no public object ownership, no MEMBER/SET path to `school_owner`, and denial of audit UPDATE/DELETE/TRUNCATE, schema CREATE and SET ROLE to owner.
+- Added [Restricted Runtime Role Supplement 31](../product/STAFF-SUBSTITUTION-RESTRICTED-RUNTIME-ROLE-SUPPLEMENT-31.md).
+- Backend CI for code commit `c663d1370239bff35c6e5c8bdd9b7ab1a4663527` is in progress. Do not mark the test passed until the full Go/PostgreSQL suite and vet finish.
+- This is negative privilege-boundary proof only. Successful Staff Substitution operations, trigger execution under runtime identity, and the complete minimum grant matrix remain pending. No production/persistent database changed.
