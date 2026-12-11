@@ -673,3 +673,20 @@ This is a full successful backend CI run on the workflow version that provisions
 - Backend integration tests still run using the bootstrap postgres login; they are not restricted-runtime tests.
 - Runtime login role, exact table/column/sequence/function grants, default privileges, and SET ROLE reachability remain unresolved.
 - No production or persistent database roles/grants were changed.
+
+
+### Batch 45 CI result update
+
+Backend CI run `48716135425` completed successfully with the new protected-object assertion enabled:
+
+- Owner role NOLOGIN/non-superuser check: PASS.
+- Protected table ownership assertions: PASS.
+- Selected V4/V13/V60/V105/V106/V107 function owner and SECURITY DEFINER assertions: PASS.
+- Full Go/PostgreSQL integration suite: PASS.
+- `go vet ./...`: PASS.
+
+The PR-triggered duplicate backend run was superseded/cancelled by concurrency; the push run above is the completed successful evidence. Frontend PR run `48716194153` is still executing Playwright at the time of this update.
+
+### Additional identity limitation found
+
+The migration CI still authenticates as the PostgreSQL `postgres` superuser and then SET ROLEs to `school_owner`. This proves effective object ownership but does not prove that an ordinary non-superuser migration login can assume the owner role. The next CI improvement is a dedicated `school_migrator LOGIN NOINHERIT` membership with explicit SET ROLE permission, used by the existing end-to-end test and full migration run.
