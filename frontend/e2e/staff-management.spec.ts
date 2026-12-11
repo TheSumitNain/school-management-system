@@ -149,7 +149,7 @@ async function switchStaffAttendanceView(page: Page, target: "daily" | "monthly"
   if ((await toggle.textContent())?.trim() === destination) await toggle.click();
 }
 
-async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, unknown>>, onStaffMutation?: (path: string, route: Route) => Promise<void>, permissions = ["users.read", "users.create", "users.update"], onStaffRecordMutation?: (collection: string, route: Route) => Promise<void>, leaveRequestRows?: Array<Record<string, unknown>>, staffRecordRows?: Record<"qualifications" | "certifications" | "experience", Array<Record<string, unknown>>>, onStaffCredentialDecision?: (collection: "qualifications" | "certifications", recordID: number, route: Route) => Promise<void>) {
+async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, unknown>>, onStaffMutation?: (path: string, route: Route) => Promise<void>, permissions = ["users.read", "users.create", "users.update"], onStaffRecordMutation?: (collection: string, route: Route) => Promise<void>, leaveRequestRows?: Array<Record<string, unknown>>, staffRecordRows?: Record<"qualifications" | "certifications" | "experience", Array<Record<string, unknown>>>, onStaffCredentialDecision?: (collection: "qualifications" | "certifications", recordID: number, route: Route) => Promise<void>, timezoneConfigured = true) {
   const staffRecords: Record<string, Array<Record<string, unknown>>> = staffRecordRows ?? { qualifications: [], certifications: [], experience: [] };
   const leaveTypes: Array<Record<string, unknown>> = [
     { id: 1, code: "CL", name: "Casual Leave", is_paid: true, requires_approval: true, is_active: true },
@@ -188,6 +188,8 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
       await route.fulfill({
         json: {
           ...staffUser,
+          timezone: timezoneConfigured ? staffUser.timezone : null,
+          timezone_configured: timezoneConfigured,
           username: "staff-e2e-admin",
           permissions,
         },
@@ -5699,6 +5701,37 @@ test("staff workload requests only the selected teacher timetable and explains u
   await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
 });
 
+
+test("substitution history shows an unavailable status when school timezone is unresolved", async ({ page }) => {
+  await signInAndOpenStaff(
+    page, [], undefined, ["users.read", "staff.substitutions.read"],
+    undefined, undefined, undefined, undefined, false,
+  );
+  const coverDate = schoolDateValue();
+  await page.route("**/api/school/staff-substitutions?*", async route => {
+    await route.fulfill({ json: {
+      substitutions: [{
+        id: 91, timetable_entry_id: 11, cover_date: coverDate,
+        original_teacher_principal_id: 501, original_teacher_name: "Original Teacher",
+        substitute_teacher_principal_id: 502, substitute_teacher_name: "Substitute Teacher",
+        reason: "Original teacher unavailable", status: "active",
+        section_name: "A", class_name: "Class 6", subject_name: "Mathematics",
+        period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45",
+        room: null, created_by_principal_id: 101, created_at: "2026-12-10T08:00:00Z",
+        approved_leave_request_id: null,
+      }],
+      pagination: { page: 1, page_size: 50, total: 1 },
+    } });
+  });
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await chooseDatePickerValue(page, "Substitution list from date", coverDate);
+  await chooseDatePickerValue(page, "Substitution list to date", coverDate);
+  const record = page.locator(".staff-substitution-record").filter({ hasText: "Original Teacher" });
+  await expect(record).toContainText("Unavailable");
+  await expect(record).not.toContainText("Active");
+  await expect(record.getByRole("button", { name: "Cancel cover" })).toHaveCount(0);
+  await expect(page.getByText(/active\/completed status .* unavailable/i)).toBeVisible();
+});
 
 test("staff substitution assigns a dated cover, validates the timetable weekday and retains cancellation history", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [
