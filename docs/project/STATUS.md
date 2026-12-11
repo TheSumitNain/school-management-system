@@ -3740,3 +3740,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Batch 36 correction: explicitly set the foreign fixture school's timezone to `Asia/Kolkata` inside the rollback-scoped transaction before creating foreign assignments/timetable entries. No migration, permanent grant, production/shared DB, or runtime application behavior changed.
 - Evidence and validation boundary are recorded in Supplement 29, Batch 36. Fresh backend CI is required; foreign-record isolation remains unverified until the corrected test passes. `go vet` was skipped in the failed workflow.
 - Next: inspect fresh CI, then proceed to isolated restricted-runtime role validation without repeating completed migration/trigger inventories or adding unapproved grants.
+
+
+## 2026-12-11 — Staff Substitution privilege semantics checkpoint (Batch 37)
+
+- Added Supplement 29 Batch 37: distinguish trigger creation-time EXECUTE checks from runtime trigger firing; document invoker-context trigger side effects, row-lock ACL requirements, independent sequence privileges, object ownership, memberships and default privileges.
+- Runtime role acceptance checklist now requires actual DML under a restricted login against a disposable migrated cluster; catalog privilege output alone is not sufficient. Explicit negative cases include audit/uncovered history mutation, DDL, ownership changes, trigger disabling, cross-tenant IDs and SET ROLE/inherited owner powers.
+- No grants, roles, migrations, production/shared DB or application behavior changed. Do not treat trigger-function EXECUTE ACL=false by itself as a runtime failure; installed trigger firing is distinct from a direct function call.
+- Fresh CI for head 096ceaa326118656501c6fbd22ba50b5c5a301d9 was in progress at checkpoint (backend run 48713763202; frontend run 48713763383). Follow up for final results before advancing tenant-isolation or Playwright acceptance state.
