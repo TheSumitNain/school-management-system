@@ -546,3 +546,48 @@ Extend the read-only audit script to report the missing ACL and membership dimen
 - SQL execution result for the new step: PENDING fresh CI.
 - Restricted runtime acceptance: NOT TESTED.
 - No database migration, role, grant, production/shared database or application behavior changed.
+
+
+## Batch 42 — restricted-role test harness prerequisites from existing integration fixtures
+
+**Date:** 2026-12-11  
+**Files inspected:** backend/internal/repository/refresh_session_repository_integration_test.go, school_calendar_integration_test_helper_test.go, and the existing Staff Substitution PostgreSQL integration suites.
+
+### Existing integration harness facts
+
+- newPostgresIntegrationRepository loads backend/.env when present, then uses config.Load() and connects a single pgxpool using DB_USER / DB_PASSWORD.
+- It explicitly refuses any DB_NAME other than school_management_test. Preserve this safety guard.
+- The helper creates school, timezone, user/principal fixtures through that same connection identity. Many Staff Substitution tests then perform fixture INSERT/UPDATE operations directly through the returned pool and construct repositories over that same pool.
+- Current backend CI applies migrations and runs all integration tests with DB_USER=postgres. The audit SQL CI step also currently uses that same login.
+- There is no existing DB_RUNTIME_USER / DB_RUNTIME_PASSWORD configuration or restricted-role integration-test gate in the inspected helper/workflow.
+- Staff Substitution integration coverage already includes rollback-scoped fixtures, real second-school IDs, trigger/constraint paths, authorization ordering, concurrency races, and audit-failure rollback scenarios. These should be reused rather than duplicated.
+
+### Consequence for a safe least-privilege test design
+
+A single-identity substitution of postgres with a restricted login would break fixture provisioning and cleanup, and could obscure whether failures come from test setup or actual repository operations. The harness must separate:
+
+1. **Setup/owner connection:** creates isolated fixtures and performs cleanup with an explicitly privileged test identity.
+2. **Runtime connection:** opens a second pool using a separately provisioned non-superuser login and is the only pool passed to the repository operation under test.
+3. **Assertions:** use the setup connection for read-only verification of persisted state, audit rows and rollback outcomes.
+4. **Role provisioning:** occurs only in the disposable PostgreSQL CI service, never in a developer's persistent school_management database. It must be explicit, reproducible and aligned with a reviewed ownership/default-privilege model.
+
+### Runtime test cases to reuse
+
+- Positive: create a valid substitution; resolve an existing open uncovered-period row through the V105 trigger; mark a period uncovered; validate employment-end-date and effective approved-leave dependencies.
+- Negative: cross-school identifiers, direct UPDATE/DELETE/TRUNCATE of append-only audit and uncovered-history records, unauthorized DDL/schema CREATE, ownership changes, trigger disabling, and attempts to assume migrator/object-owner roles.
+- Transactional: force audit insert failure and confirm the application operation rolls back; confirm trigger-side uncovered-period updates are visible only on successful commit.
+- The runtime pool must not be used for fixture setup, cleanup, or privileged assertions. Each test must prove it actually connected as the intended runtime login (current_user/session_user and non-superuser attributes).
+
+### Decision and remaining prerequisites
+
+- Do not add a test role or grant list in this batch: the repository does not yet define a deployable owner/migrator/runtime role model.
+- Before role provisioning, determine whether migrations execute as a dedicated object owner, whether runtime connects directly as that owner or via membership, and how deployment tooling sets default privileges for future objects.
+- The read-only audit script now executes successfully in the ephemeral PostgreSQL 18 CI service (Batch 41 step). That execution used postgres and validates SQL compatibility only.
+- No application code, test helper, role, grant, migration or database was changed in Batch 42.
+
+### Batch 42 disposition
+
+- Existing single-identity fixture coupling: CONFIRMED.
+- Safe two-pool test architecture: SPECIFIED, not implemented.
+- Exact production role names / owner model: NOT ESTABLISHED.
+- Restricted-role positive/negative execution: PENDING.
