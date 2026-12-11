@@ -632,6 +632,14 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		schoolID,entryID,actorID).Scan(&uncoveredID);err!=nil {
 		t.Fatalf("create trigger-validated uncovered-period fixture: %v",err)
 	}
+	// Joining date is inclusive too: both teachers may begin employment
+	// on the exact cover date and the restricted-runtime Create must succeed.
+	for _,principalID:=range []int64{originalID,substituteID} {
+		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET joining_date=DATE '2027-01-04'
+			WHERE school_id=$1 AND principal_id=$2`,schoolID,principalID);err!=nil {
+			t.Fatalf("set inclusive joining date for principal %d: %v",principalID,err)
+		}
+	}
 	// The final working date is inclusive for both teachers: a cover on the
 	// exact employment_end_date must still be accepted by V106.
 	for _,principalID:=range []int64{originalID,substituteID} {
