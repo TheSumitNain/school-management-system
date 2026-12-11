@@ -40,4 +40,5 @@ V109 asserts the migration owner, trigger installation, SECURITY DEFINER status,
 - The normal substitution Create path still runs through `school_runtime`.
 - Only disposable fixture profiles are changed in negative trigger probes. Test setup keeps `employment_end_date` and `employment_end_reason` paired to satisfy V81's existing profile consistency CHECK.
 - No broad runtime UPDATE privilege is added.
+- The restricted-runtime integration also verifies `school_runtime` has no direct EXECUTE privilege on the V109 trigger-only SECURITY DEFINER function; trigger invocation remains database-controlled.
 - Backend PostgreSQL integration, migration chain, runtime privilege audit, protected-object ownership checks, and `go vet` validation are pending CI for this batch.
