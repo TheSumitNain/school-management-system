@@ -3836,3 +3836,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Extended protected-object assertions to validate migrator attributes and membership SET/INHERIT flags.
 - Bootstrap postgres remains for ephemeral role provisioning and read-only catalog assertions only.
 - CI for the new gate is pending. This still does not implement or prove the API runtime role's least-privilege permissions. No persistent database changed.
+
+
+## 2026-12-11 — API runtime identity boundary (Batch 47)
+
+- Confirmed the API uses `DB_USER` / `DB_PASSWORD` directly through `database.Connect`; it does not apply `DB_MIGRATION_ROLE`.
+- The migration CLI separately uses `DB_USER` as the authenticating migrator login and optionally assumes `DB_MIGRATION_ROLE` as the NOLOGIN object owner. Use process-specific environment/secret sets; do not add a redundant `DB_RUNTIME_USER` setting.
+- Confirmed the shared PostgreSQL integration fixture creates fixtures and runs operations through one pool, so changing the entire suite to a restricted login would incorrectly require fixture/cleanup privileges from runtime.
+- Defined the two-pool contract for a focused restricted-runtime test: privileged setup/assertion pool, isolated runtime pool, explicit `session_user` / `current_user` assertions, trigger-path operations, and negative DDL/audit mutation/SET ROLE checks.
+- Added [Staff Substitution API Runtime Identity Supplement 30](../product/STAFF-SUBSTITUTION-API-RUNTIME-IDENTITY-SUPPLEMENT-30.md).
+- No application code, migration, role, grant, production setting, or persistent database changed. The least-privilege grant matrix and runtime execution proof remain pending.
