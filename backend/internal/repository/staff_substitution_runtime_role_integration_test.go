@@ -359,7 +359,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err := setupPool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='teacher' AND is_system AND scope_type='school' AND principal_type='staff'`,schoolID).Scan(&teacherRoleID); err != nil {
 		t.Fatalf("load Teacher role: %v",err)
 	}
-	if _,err:=setupPool.Exec(ctx,`GRANT SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions,timetable_entries TO school_runtime`);err!=nil {
+	if _,err:=setupPool.Exec(ctx,`GRANT SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions,timetable_entries,teacher_subject_assignments,staff_leave_requests TO school_runtime`);err!=nil {
 		t.Fatalf("grant disposable runtime list read surface: %v",err)
 	}
 	if _,grantErr:=setupPool.Exec(ctx,`GRANT INSERT ON TABLE staff_substitutions,audit_events TO school_runtime`);grantErr!=nil {
