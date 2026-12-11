@@ -625,6 +625,30 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		t.Fatalf("closed-year rejection left state: rows=%d audits=%d",closedYearRows,closedYearAudits)
 	}
 
+	// 2027-04-05 is also Monday, but falls after the fixture Academic Year's
+	// 2027-03-31 end date. The date-range half of the same V105 guard must reject it.
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`INSERT INTO public.staff_substitution_uncovered_periods
+		 (school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
+		 VALUES(%d,%d,DATE '2027-04-05','Outside Academic Year uncovered fixture',%d)`,
+		schoolID,entryID,actorID),
+		"mark uncovered lesson outside Academic Year date range","23514")
+	var outsideYearRows,outsideYearAudits int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM staff_substitution_uncovered_periods
+		WHERE school_id=$1 AND timetable_entry_id=$2
+		AND reason='Outside Academic Year uncovered fixture'`,schoolID,entryID).Scan(&outsideYearRows);err!=nil {
+		t.Fatalf("verify out-of-year uncovered row rejection: %v",err)
+	}
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='staff_substitution_uncovered_period'
+		AND action='staff.substitution.uncovered.marked'
+		AND metadata->>'reason'='Outside Academic Year uncovered fixture'`,schoolID).Scan(&outsideYearAudits);err!=nil {
+		t.Fatalf("verify out-of-year uncovered audit rejection: %v",err)
+	}
+	if outsideYearRows!=0||outsideYearAudits!=0 {
+		t.Fatalf("out-of-year rejection left state: rows=%d audits=%d",outsideYearRows,outsideYearAudits)
+	}
+
 	var uncoveredStatus string
 	var resolvedSubstitutionID *int64
 	if err=setupPool.QueryRow(ctx,`SELECT status,resolved_substitution_id FROM staff_substitution_uncovered_periods WHERE id=$1 AND school_id=$2`,uncoveredID,schoolID).Scan(&uncoveredStatus,&resolvedSubstitutionID);err!=nil {
