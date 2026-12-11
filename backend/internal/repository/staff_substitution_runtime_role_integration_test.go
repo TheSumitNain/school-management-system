@@ -339,6 +339,18 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 		t.Fatal("school_runtime must not directly execute the trigger-only V110 SECURITY DEFINER function")
 	}
 
+	var v60Definition string
+	if err=runtimePool.QueryRow(ctx,`SELECT pg_get_functiondef('public.validate_v60_staff_substitution()'::regprocedure)`).Scan(&v60Definition);err!=nil {
+		t.Fatalf("inspect V60 substitution trigger lock protocol: %v",err)
+	}
+	sortedProfileLock:=strings.Index(v60Definition,"ORDER BY sp.principal_id")
+	originalEligibilityLock:=strings.Index(v60Definition,"original_sp.employment_status='active'")
+	substituteEligibilityLock:=strings.Index(v60Definition,"sp.employment_status='active'")
+	if sortedProfileLock<0||originalEligibilityLock<0||substituteEligibilityLock<0||
+		sortedProfileLock>originalEligibilityLock||sortedProfileLock>substituteEligibilityLock {
+		t.Fatalf("V60 must lock both staff profiles in principal-ID order before role-specific eligibility locks")
+	}
+
 	triggerFunctions:=[]string{
 		"lock_v61_staff_substitution_slot",
 		"validate_v60_staff_substitution",
