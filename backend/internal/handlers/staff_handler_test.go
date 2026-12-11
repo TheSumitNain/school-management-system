@@ -706,7 +706,7 @@ func TestStaffHandlerMapsActiveSubstitutionConflictsForDisableAndProfileChanges(
 				!strings.Contains(rec.Body.String(), "Cancel or reassign") {
 				t.Fatalf("profile active-substitution response status=%d body=%s", rec.Code, rec.Body.String())
 			}
-			if operation == "employment-period" && !strings.Contains(rec.Body.String(), "employment dates") {
+			if operation == "employment-period" && !strings.Contains(strings.ToLower(rec.Body.String()), "employment dates") {
 				t.Fatalf("employment-period conflict must explain the date restriction, body=%s", rec.Body.String())
 			}
 		})
