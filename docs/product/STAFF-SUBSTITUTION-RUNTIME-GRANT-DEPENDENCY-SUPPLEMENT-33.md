@@ -1,3 +1,7 @@
+## Cancel-only privilege isolation — Batch 102
+
+`STAFF-SUBSTITUTION-CANCEL-ONLY-PRIVILEGE-SUPPLEMENT-102.md` records the new negative-privilege proof: the restricted runtime test revokes `INSERT` on `staff_substitutions`, confirms the absence through the runtime connection, retains audit INSERT and narrow cancellation UPDATE, then executes the real Cancel path successfully. This proves Cancel does not require substitution INSERT. Source commit `f3a056146988008456a61417815fe158d79a0591`; backend CI for this assertion remains unverified.
+
 # Staff Substitution Runtime Grant Dependency Analysis — Supplement 33
 
 **Date:** 2026-12-11  
