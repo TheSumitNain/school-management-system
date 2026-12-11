@@ -8806,9 +8806,9 @@ test("substitution history refresh recovers to the last valid page when the tota
   holdRecoveryPageOne = true;
   await page.getByRole("button", { name: "Refresh" }).click();
   await recoveryPageOneReached;
-  await expect(page.getByText("Updating history page…")).toBeVisible();
+  await expect(page.getByText("Refresh pagination fixture 1")).toBeVisible();
+  await expect(page.getByText("Refresh pagination fixture 51")).toHaveCount(0);
   await expect(page.getByText("No substitute coverage records in this date range.")).toHaveCount(0);
-  await expect(pagination.getByText(/Showing/)).toHaveCount(0);
   releaseRecoveryPageOne?.();
   holdRecoveryPageOne = false;
 
