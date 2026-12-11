@@ -22,6 +22,6 @@ The fixture uses 2027-01-04, a Monday inside academic year 2026–27. This keeps
 
 ## Validation status
 
-Code commit: `98cf7e2`. CI validation is pending. A successful CI run will prove non-empty row visibility through the restricted identity; it will not prove successful runtime writes or audit INSERT.
+Code commit: `98cf7e2`. Backend CI run `48720937003` completed successfully, including migration-owner setup/separation, all migrations, restricted-runtime privilege audit, protected-object ownership assertions, the full Go/PostgreSQL integration suite, and `go vet ./...`. The non-empty row visibility assertion therefore passed through the separate `school_runtime` identity. This does not prove successful runtime writes or audit INSERT.
 
 No persistent database grants or production changes were made.
