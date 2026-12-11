@@ -3898,3 +3898,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Specified the required two-pool harness: privileged setup/assertion pool for fixtures/grant provisioning/assertions/cleanup; dedicated `school_runtime` pool used exclusively by `NewAcademicRepository(runtimePool)` for list/create/cancel/replace and trigger workflows. Live RBAC authorization must execute normally under runtime identity.
 - Added [Staff Substitution Restricted Runtime Test Harness Design — Supplement 34](../product/STAFF-SUBSTITUTION-RESTRICTED-RUNTIME-HARNESS-SUPPLEMENT-34.md).
 - No grants, migrations, production settings, or persistent DB changes were made. Successful runtime DML remains pending.
+
+
+## 2026-12-11 — Restricted runtime list-path test scaffold (Batch 52)
+
+- Added an opt-in two-pool integration test. The privileged pool creates the school/user/role fixture; a distinct `school_runtime` pgxpool is passed to `NewAcademicRepository` for `ListStaffSubstitutions` and its live RBAC authorization queries.
+- The test asserts `session_user=current_user` equals the dedicated runtime login. Fixture role seeding is privileged and isolated; no runtime operation uses trigger bypass or elevated identity.
+- The test is deliberately gated by `STAFF_SUBSTITUTION_RUNTIME_LIST_TEST=1`. The current CI workflow still provisions only CONNECT and schema USAGE; the relation-level SELECT grant update was blocked and was not applied. Therefore the positive list test has not run and is not claimed as passing.
+- Added [Restricted Runtime List-Path Test — Supplement 35](../product/STAFF-SUBSTITUTION-RUNTIME-LIST-TEST-SUPPLEMENT-35.md). No production or persistent database changes were made.
