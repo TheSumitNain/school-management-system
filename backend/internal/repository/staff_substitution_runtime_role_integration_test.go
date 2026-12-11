@@ -393,10 +393,11 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err!=nil { t.Fatalf("begin timetable/substitution fixture: %v",err) }
 	defer func(){ _=tx.Rollback(ctx) }()
 	suffix:=time.Now().UnixNano()
-	var originalID,substituteID int64
+	var originalID,substituteID,replacementID int64
 	for _,staff:=range []struct{username,code,name string; target *int64}{
 		{fmt.Sprintf("rt-orig-%d",suffix),fmt.Sprintf("RTO-%d",suffix),"Runtime Original Teacher",&originalID},
 		{fmt.Sprintf("rt-sub-%d",suffix),fmt.Sprintf("RTS-%d",suffix),"Runtime Substitute Teacher",&substituteID},
+		{fmt.Sprintf("rt-repl-%d",suffix),fmt.Sprintf("RTR-%d",suffix),"Runtime Replacement Teacher",&replacementID},
 	} {
 		if err=tx.QueryRow(ctx,`INSERT INTO users(school_id,username,password_hash,status) VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,schoolID,staff.username).Scan(staff.target);err!=nil { t.Fatalf("create %s user: %v",staff.name,err) }
 		if _,err=tx.Exec(ctx,`INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type) VALUES($1,$2,$3,$4,'Teacher','9876543210','teaching')`,*staff.target,schoolID,staff.code,staff.name);err!=nil { t.Fatalf("create %s profile: %v",staff.name,err) }
@@ -410,6 +411,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err=tx.QueryRow(ctx,`INSERT INTO timetable_periods(school_id,academic_year_id,period_number,name,starts_at,ends_at) VALUES($1,$2,1,'Runtime Period 1',TIME '09:00',TIME '09:40') RETURNING id`,schoolID,yearID).Scan(&periodID);err!=nil { t.Fatalf("create timetable period: %v",err) }
 	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from) VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01') RETURNING id`,schoolID,yearID,sectionID,subjectID,originalID,actorID).Scan(&assignmentID);err!=nil { t.Fatalf("assign original teacher: %v",err) }
 	if _,err=tx.Exec(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from) VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01')`,schoolID,yearID,sectionID,subjectID,substituteID,actorID);err!=nil { t.Fatalf("assign substitute teacher: %v",err) }
+	if _,err=tx.Exec(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from) VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01')`,schoolID,yearID,sectionID,subjectID,replacementID,actorID);err!=nil { t.Fatalf("assign replacement teacher: %v",err) }
 	if err=tx.QueryRow(ctx,`INSERT INTO timetable_entries(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,room,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,$4,$5,$6,$7,1,'Runtime Room',$8,$8) RETURNING id`,schoolID,yearID,sectionID,subjectID,originalID,assignmentID,periodID,actorID).Scan(&entryID);err!=nil { t.Fatalf("create recurring timetable entry: %v",err) }
 
 	if err=tx.Commit(ctx);err!=nil { t.Fatalf("commit timetable/create fixture: %v",err) }
