@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Batch:** 62  
-**Status:** Migration and integration assertions committed; backend CI pending.
+**Status:** V108 migrations applied successfully; ownership-audit expectation corrected; backend CI rerun pending.
 
 ## Evidence driving the change
 
@@ -68,5 +68,12 @@ nested V105 resolution path. It does not yet prove positive runtime Cancel or
 Replace, nor the complete uncovered-period lifecycle. Direct-DML denial,
 audit immutability, tenant isolation, permission revocation, and rollback
 remain explicit regression requirements.
+
+The first V108 CI attempt applied the migration and passed the restricted-runtime
+privilege audit. The ownership assertion then correctly flagged that its legacy
+expectation still required V105/V106/V107 trigger functions to remain invoker-rights.
+The read-only assertion matrix was updated in commit `474aa215` to require the
+new, reviewed SECURITY DEFINER set and keep the audit mutation guard invoker-rights.
+The next backend run must pass the ownership assertion and positive Create test.
 
 No persistent production grants or production database changes were made.
