@@ -3922,3 +3922,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Batch 54 extends the same runtime list test: a principal from the fixture school must receive `ErrStaffSubstitutionAccessDenied` when attempting to list against a second disposable tenant. The new assertion is committed and awaits CI validation.
 - Added [Restricted Runtime Tenant-Isolation Check (Supplement 37)](../product/STAFF-SUBSTITUTION-RUNTIME-TENANT-ISOLATION-SUPPLEMENT-37.md).
 - This proves only authorized empty-list access in Batch 53; Batch 54 tests tenant authorization denial. Non-empty tenant row isolation, runtime writes, audit INSERT/immutability, trigger dependencies, and permission revocation remain unproven.
+
+
+## 2026-12-11 — Audit INSERT baseline denial added (Batch 55)
+
+- Added a negative assertion that the current SELECT-only `school_runtime` baseline cannot INSERT into `audit_events` (expects SQLSTATE `42501`). Existing UPDATE/DELETE/TRUNCATE denial checks remain.
+- This is intentionally a baseline restriction; later positive workflow tests must grant only the required INSERT capability and then prove UPDATE/DELETE/TRUNCATE remain denied.
+- Added [Runtime Audit Insert Baseline Denial (Supplement 38)](../product/STAFF-SUBSTITUTION-RUNTIME-AUDIT-INSERT-BASELINE-SUPPLEMENT-38.md). CI validation pending.
