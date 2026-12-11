@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Batch:** 61  
-**Status:** Initial restricted-runtime test exposed a trigger privilege gap; V108 boundary added; corrected backend CI pending.
+**Status:** Validated — restricted-runtime Create passed in backend CI run `48724952351`.
 
 ## Scope
 
