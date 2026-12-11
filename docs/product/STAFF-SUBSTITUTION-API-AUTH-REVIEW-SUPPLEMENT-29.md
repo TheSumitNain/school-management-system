@@ -690,3 +690,24 @@ The PR-triggered duplicate backend run was superseded/cancelled by concurrency; 
 ### Additional identity limitation found
 
 The migration CI still authenticates as the PostgreSQL `postgres` superuser and then SET ROLEs to `school_owner`. This proves effective object ownership but does not prove that an ordinary non-superuser migration login can assume the owner role. The next CI improvement is a dedicated `school_migrator LOGIN NOINHERIT` membership with explicit SET ROLE permission, used by the existing end-to-end test and full migration run.
+
+
+## Batch 46 — replace superuser migration login with dedicated NOINHERIT migrator
+
+**Date:** 2026-12-11
+
+### CI changes
+
+- Added disposable `school_migrator LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION`.
+- Granted it database CONNECT and membership in `school_owner NOLOGIN`. With the member role's NOINHERIT attribute, the membership is expected to be INHERIT FALSE; SET ROLE remains permitted.
+- The existing `RUN_MIGRATION_ROLE_INTEGRATION_TESTS=1` end-to-end test now authenticates as `school_migrator`, sets effective role to `school_owner`, and asserts `session_user=school_migrator` / `current_user=school_owner`.
+- The complete migration chain now runs with the same non-superuser login and owner startup role.
+- Extended `assert_migration_object_ownership.sql` to assert migrator attributes and the exact membership's SET/INHERIT flags.
+- Bootstrap postgres remains limited to disposable CI role provisioning and read-only catalog assertions. It is no longer the migration login.
+
+### Safety and status
+
+- Static migration password exists only in ephemeral GitHub Actions PostgreSQL service; no production secret or persistent database is touched.
+- This remains a migration identity test, not the API runtime least-privilege test. The API still uses DB_USER and has no separate runtime role configuration in the inspected code.
+- Backend CI for the new non-superuser migrator workflow is pending; do not mark it passed until the full run completes.
+- Deployment configuration/adoption of school_migrator + school_owner is still not established.
