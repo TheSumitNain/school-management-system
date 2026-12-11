@@ -84,17 +84,22 @@ The requested permission-revocation and explicit-DENY concern is already represe
 
 The shared RBAC tests above establish ALLOW/DENY/delegation behavior. Batch 94 adds a feature-specific live-revocation assertion to `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration`: after create/replace/cancel and lifecycle/audit checks, the privileged setup pool revokes the fixture School Admin role. The same still-open `school_runtime` pool then attempts a fresh history read and must receive `ErrStaffSubstitutionAccessDenied`. This checks that feature authorization is re-evaluated against live role state on the same runtime pool.
 
-## Latest restricted-runtime validation — Batch 94
+## Latest restricted-runtime validation — Batches 94–96
 
-The corrected uncovered Mark/List workflow and the live role-revocation assertion are now covered by successful backend CI on the current PR head:
+Latest completed backend validation is PR run [48788094336](https://github.com/TheSumitNain/school-management-system/actions/runs/48788094336) on PR head `3d58604d075e8960077c1eea91d20bc1fadb26d2`. It passed disposable migration-owner provisioning, role separation, full migration application, restricted-runtime privilege audit SQL, protected-object ownership assertions, backend tests including PostgreSQL integration, and `go vet`.
 
-- Backend PR run [48780206015](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206015): **success**. Its single job completed migration-owner separation, full disposable migration application, restricted-runtime privilege audit SQL, protected-object ownership assertions, backend tests including PostgreSQL integration, and `go vet`.
-- Backend push run [48780174178](https://github.com/TheSumitNain/school-management-system/actions/runs/48780174178): **success** with the same backend job stages. This is a duplicate workflow validation, not separate feature coverage.
-- Frontend PR run [48780206000](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206000): **cancelled**. TypeScript/Vite build passed, but Playwright was cancelled before the browser suite completed. Frontend acceptance is therefore not green on this head.
+The passing integration suite includes:
+- Same-open-pool live School Admin role revocation denial.
+- Restricted-runtime create, replace and cancel lifecycle, lifecycle audit assertions and terminal-history trigger protections.
+- Restricted-runtime candidate availability query with `academic_years` read dependency; expected eligible teachers are returned.
+- Restricted-runtime uncovered Mark/List workflow, duplicate-open conflict and append-only audit/history checks.
+- Authorization-before-input-validation regressions for candidate lookup and uncovered Mark/List.
 
-The successful PR backend job is the authoritative latest-head backend evidence. The earlier Batch 93 run references below are historical and must not be used as current validation.
+The corresponding frontend PR run [48788094463](https://github.com/TheSumitNain/school-management-system/actions/runs/48788094463) has completed TypeScript/Vite build and Chromium setup, but Playwright is still running at the time of this update. Do not mark frontend CI green until the browser job completes successfully.
 
-`school_runtime` grants remain confined to disposable integration fixtures. This evidence does not authorize persistent grants or close deployment provisioning, full effective-grant review, or authenticated School Admin acceptance.
+Candidate query direct read dependencies are now evidenced under `school_runtime`: `timetable_entries`, `academic_years`, `staff_profiles`, `users`, `teacher_subject_assignments`, `staff_substitutions`, `staff_leave_requests`, plus the shared authorization read surface. `academic_years` was added only to the disposable integration grant fixture after the real query exposed that dependency.
+
+These tests remain disposable-DB evidence. No persistent grants are approved. The candidate matrix above still needs operation-by-operation review of the deployment provisioning mechanism, exact column-level lifecycle UPDATE, every route/tenant boundary, and School Admin acceptance.
 ## Safety
 
 All candidate grants in runtime integration tests are applied only to the disposable `school_management_test` database. No persistent role grants, production schema changes, or deployment configuration changes were made.
