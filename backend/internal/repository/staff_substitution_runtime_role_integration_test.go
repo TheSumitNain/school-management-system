@@ -537,6 +537,43 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	}
 	if uncoveredAuditCount!=2 { t.Fatalf("uncovered decision must write marked+resolved audit events, got %d",uncoveredAuditCount) }
 
+	// V105 must not resolve a decision using an active substitution for a
+	// different cover date, even when the timetable lesson and school match.
+	var mismatchedUncoveredID int64
+	if err=setupPool.QueryRow(ctx,`INSERT INTO staff_substitution_uncovered_periods
+		(school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
+		VALUES($1,$2,DATE '2027-01-11','Mismatched substitution link fixture',$3) RETURNING id`,
+		schoolID,entryID,actorID).Scan(&mismatchedUncoveredID);err!=nil {
+		t.Fatalf("create mismatched-date uncovered decision fixture: %v",err)
+	}
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`UPDATE public.staff_substitution_uncovered_periods
+		 SET status='resolved',resolved_by_principal_id=%d,resolved_at=NOW(),resolved_substitution_id=%d
+		 WHERE id=%d`,actorID,created.ID,mismatchedUncoveredID),
+		"resolve uncovered decision with substitution from a different cover date","23514")
+	var mismatchedStatus string
+	var mismatchedResolver,mismatchedSubstitution *int64
+	var mismatchedResolvedAt *time.Time
+	if err=setupPool.QueryRow(ctx,`SELECT status,resolved_by_principal_id,resolved_at,resolved_substitution_id
+		FROM staff_substitution_uncovered_periods WHERE id=$1 AND school_id=$2`,
+		mismatchedUncoveredID,schoolID).Scan(&mismatchedStatus,&mismatchedResolver,&mismatchedResolvedAt,&mismatchedSubstitution);err!=nil {
+		t.Fatalf("verify rejected mismatched-date resolution: %v",err)
+	}
+	if mismatchedStatus!="open"||mismatchedResolver!=nil||mismatchedResolvedAt!=nil||mismatchedSubstitution!=nil {
+		t.Fatalf("wrong-date link rejection changed uncovered decision: status=%q resolver=%v resolved_at=%v substitution=%v",
+			mismatchedStatus,mismatchedResolver,mismatchedResolvedAt,mismatchedSubstitution)
+	}
+	var mismatchedAuditCount int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='staff_substitution_uncovered_period' AND resource_id=$2
+		AND action IN ('staff.substitution.uncovered.marked','staff.substitution.uncovered.resolved')`,
+		schoolID,fmt.Sprint(mismatchedUncoveredID)).Scan(&mismatchedAuditCount);err!=nil {
+		t.Fatalf("verify mismatched-date uncovered audit events: %v",err)
+	}
+	if mismatchedAuditCount!=1 {
+		t.Fatalf("rejected wrong-date resolution must retain only its marked event; got %d audit events",mismatchedAuditCount)
+	}
+
 	// V105 permits only the single open-to-resolved transition. Once resolved,
 	// the decision's reason and lifecycle state are immutable and deletion is
 	// prohibited. Use the privileged setup connection so these assertions reach
