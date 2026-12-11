@@ -439,6 +439,23 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	calendarCtx,err:=schooltime.WithCalendar(ctx,calendar)
 	if err!=nil { t.Fatalf("attach authenticated school calendar: %v",err) }
 
+	// Create and approve a canonical full-day leave for the original teacher.
+	// The linked request proves V60/V107 validate the approved effective date
+	// while the substitution is created through the restricted runtime login.
+	var leaveTypeID int64
+	if err=setupPool.QueryRow(ctx,`SELECT id FROM staff_leave_types WHERE school_id=$1 AND system_code='CL' AND is_active=TRUE`,schoolID).Scan(&leaveTypeID);err!=nil {
+		t.Fatalf("load canonical Casual Leave mapping for substitution fixture: %v",err)
+	}
+	leaveRepo:=NewStaffLeaveRepository(setupPool)
+	leaveRequest,leaveErr:=leaveRepo.CreateRequest(calendarCtx,actorID,schoolID,StaffLeaveRequest{
+		StaffPrincipalID:originalID,LeaveTypeID:leaveTypeID,StartDate:"2027-01-04",EndDate:"2027-01-04",
+		DurationType:"full_day",Reason:"Approved leave linked to restricted runtime substitution",
+	})
+	if leaveErr!=nil { t.Fatalf("create original-teacher leave request fixture: %v",leaveErr) }
+	if leaveErr=leaveRepo.Decide(calendarCtx,actorID,schoolID,leaveRequest.ID,true,nil);leaveErr!=nil {
+		t.Fatalf("approve original-teacher leave request fixture: %v",leaveErr)
+	}
+	approvedLeaveID:=leaveRequest.ID
 	// Seed an explicit uncovered decision before assignment creation. The
 	// V105 AFTER INSERT trigger must resolve it atomically under school_runtime.
 	var uncoveredID int64
@@ -449,7 +466,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		t.Fatalf("create trigger-validated uncovered-period fixture: %v",err)
 	}
 	created,err:=NewAcademicRepository(runtimePool).CreateStaffSubstitution(
-		calendarCtx,actorID,schoolID,entryID,originalID,substituteID,"2027-01-04",nil,"Restricted runtime positive create",
+		calendarCtx,actorID,schoolID,entryID,originalID,substituteID,"2027-01-04",&approvedLeaveID,"Restricted runtime positive create",
 	)
 	if err!=nil { t.Fatalf("create substitution as restricted runtime: %v",err) }
 	if created==nil||created.ID<=0||created.TimetableEntryID!=entryID||created.OriginalTeacherPrincipalID!=originalID||created.SubstituteTeacherPrincipalID!=substituteID||created.Status!="active" {
