@@ -70,7 +70,7 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 			t.Fatalf("check Platform Admin bootstrap state: %v", checkErr)
 		}
 		if bootstrapExists {
-			t.Skip("Platform Admin bootstrap exists but no active administrator has platform.permissions.delegate")
+			t.Skip("Platform Admin bootstrap exists but no active administrator has platform.school_admins.create")
 		}
 		platformAdminID, err = NewPlatformAdminRepository(pool).bootstrapFirstInTx(
 			ctx, tx, fmt.Sprintf("substitution-tenant-test-%d@example.invalid", time.Now().UnixNano()),
