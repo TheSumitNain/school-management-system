@@ -24,3 +24,8 @@ Remaining exit gates: (1) Playwright completion on the final source head; (2) de
 The latest documentation reconciliation head is `bf214dcfdbdc34746f9ebff7b7b3cb9f1b406265`. Backend CI run [48808332392](https://github.com/TheSumitNain/school-management-system/actions/runs/48808332392) and frontend CI run [48808332175](https://github.com/TheSumitNain/school-management-system/actions/runs/48808332175) were in progress at the time this checkpoint was written; neither is recorded as a pass. The previous source-head backend evidence remains valid for its tested source head, but final exit-gate closure requires successful CI on the final documentation head as well.
 
 Open gates remain: (1) full Playwright completion on final head; (2) deployment owner supplies actual production provisioning manifest/script or managed-database procedure; (3) inspect and exercise it in a deployment-equivalent disposable environment with the restricted runtime role; (4) School Admin live acceptance; and (5) final consolidated release report after all gates are evidenced. Production provisioning remains NOT APPROVED / BLOCKED.
+
+
+## Final documentation reconciliation note — 11 Dec 2026
+
+The previous checkpoint `bf214dcfdbdc34746f9ebff7b7b3cb9f1b406265` was superseded by a final documentation reconciliation commit. CI must be rechecked against that final PR head; the earlier implementation-code backend pass does not replace final-head CI. Playwright completion, deployment-owner provisioning evidence, deployment-equivalent restricted-role testing and School Admin live acceptance remain open. Production provisioning remains blocked.
