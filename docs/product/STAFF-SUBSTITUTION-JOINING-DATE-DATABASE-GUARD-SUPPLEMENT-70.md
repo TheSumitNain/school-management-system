@@ -17,6 +17,19 @@ Migration `000110_guard_staff_substitution_joining_date` adds a `BEFORE INSERT O
 
 The existing V106 final-working-date upper bound remains inclusive. Together the database guards enforce the full employment interval at substitution creation.
 
+
+## Concurrency boundary with employment-period edits
+
+The write ordering is protected by the existing V60 trigger, not by relying on application timing:
+
+- A substitution INSERT reaches V60, which takes `FOR UPDATE` locks on the original and substitute `staff_profiles` rows before accepting their active employment state.
+- A staff-profile UPDATE obtains its row lock before the V109 BEFORE UPDATE trigger checks active substitutions.
+- If Create owns the profile lock first, the profile edit waits; after Create commits, V109 sees the active substitution and rejects an incompatible date change.
+- If the profile edit owns the row lock first, Create waits in V60; after the edit commits, V106/V110 evaluate the committed employment dates and reject an out-of-range cover.
+- V106 and V110 also take their own ordered `FOR SHARE` locks as local guard invariants. PostgreSQL row-lock compatibility means they do not weaken the stronger V60 serialization.
+
+This is the intended serialization protocol: neither interleaving can commit a substitution outside the teacher's employment interval.
+
 ## Integration proof
 
 The restricted-runtime PostgreSQL fixture changes the original teacher's joining date to the day after the requested cover date and attempts Create through `school_runtime`. It repeats the probe for the substitute teacher. Both requests must map to `ErrInvalidStaffSubstitution`, and each rejection must leave zero substitution rows and zero assignment audit events. The fixture restores the original joining dates before proceeding to the existing V106/V109 lifecycle probes.
