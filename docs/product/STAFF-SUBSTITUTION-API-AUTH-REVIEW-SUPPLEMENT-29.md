@@ -257,3 +257,37 @@ The test must not use `schoolID + 999999`, fabricated IDs, or a foreign-school-I
 - Foreign fixture construction: PENDING implementation.
 - Actual foreign record ID assertions: PENDING implementation and PostgreSQL execution.
 - No migration, grant, schema, CI, or production database changes.
+
+
+## Actual foreign-record tenant-isolation integration test added — Batch 34
+
+**Date:** 2026-12-11  
+**Test:** `backend/internal/repository/staff_substitution_tenant_isolation_integration_test.go`  
+**Function:** `TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration`
+
+### Fixture and assertions added
+
+- Uses the standard PostgreSQL integration helper and a rollback-scoped transaction.
+- Creates a real second school; V13 provisions its system roles and V60 grants the substitution permissions to its School Admin role.
+- Creates two foreign teaching identities and a foreign School Admin identity. The latter is required by V17's database guard for teacher-subject assignment creation; the fixture uses that same-school admin as the assignment actor.
+- Creates a foreign academic year, class, section, subject, two periods, two matching assignments and two actual timetable entry IDs.
+- Creates a real future foreign substitution on period 1 and a real open uncovered decision on period 2 for the same date. Separate periods avoid the same-lesson/date conflict.
+- Uses the actual generated foreign IDs to assert:
+  1. Home-school substitution list excludes foreign substitution.
+  2. Cancel and replace by foreign substitution ID return `ErrStaffSubstitutionNotFound`.
+  3. Home-school uncovered list excludes foreign uncovered decision.
+  4. Mark-uncovered with foreign timetable entry ID is rejected as `ErrInvalidStaffSubstitution` by the scoped FK/trigger path.
+  5. Candidate lookup with foreign timetable entry ID returns `ErrStaffSubstitutionNotFound`.
+
+### Source-level review notes
+
+- Rechecked V17 assignment guard: a teacher assignment must be created by an active same-school School Admin with `teacher_assignments.manage`; fixture now provisions a foreign admin rather than using a teacher as the assignment actor.
+- Rechecked V60: substitution requires active original/substitute staff, matching teacher assignment, active user and valid date; fixture supplies those prerequisites.
+- Rechecked V105: uncovered insert derives the lesson snapshot from the school-scoped timetable entry and requires the recorder's same-school user identity; fixture uses the foreign original teacher as recorder.
+
+### Batch 34 disposition
+
+- Actual second-school fixture source: ADDED.
+- Actual foreign record-ID tenant-isolation assertions: ADDED.
+- Go formatting/compilation and PostgreSQL execution: PENDING CI.
+- Runtime-role privilege acceptance: STILL PENDING; this test runs with the existing integration DB identity and does not prove restricted `school_runtime` grants.
