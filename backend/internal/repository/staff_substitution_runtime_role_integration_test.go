@@ -572,6 +572,29 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		t.Fatalf("pre-resolved insert rejection left state: rows=%d audits=%d",preResolvedRows,preResolvedAudits)
 	}
 
+	// The recurring lesson is Monday. A Tuesday uncovered declaration must
+	// fail weekday validation even though it remains inside the same Academic Year.
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`INSERT INTO public.staff_substitution_uncovered_periods
+		 (school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
+		 VALUES(%d,%d,DATE '2027-01-05','Wrong weekday uncovered fixture',%d)`,
+		schoolID,entryID,actorID),
+		"mark recurring lesson uncovered on a different weekday","23514")
+	var wrongWeekdayRows,wrongWeekdayAudits int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM staff_substitution_uncovered_periods
+		WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=DATE '2027-01-05'`,schoolID,entryID).Scan(&wrongWeekdayRows);err!=nil {
+		t.Fatalf("verify wrong-weekday uncovered row rejection: %v",err)
+	}
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='staff_substitution_uncovered_period'
+		AND action='staff.substitution.uncovered.marked'
+		AND metadata->>'reason'='Wrong weekday uncovered fixture'`,schoolID).Scan(&wrongWeekdayAudits);err!=nil {
+		t.Fatalf("verify wrong-weekday uncovered audit rejection: %v",err)
+	}
+	if wrongWeekdayRows!=0||wrongWeekdayAudits!=0 {
+		t.Fatalf("wrong-weekday rejection left state: rows=%d audits=%d",wrongWeekdayRows,wrongWeekdayAudits)
+	}
+
 	var uncoveredStatus string
 	var resolvedSubstitutionID *int64
 	if err=setupPool.QueryRow(ctx,`SELECT status,resolved_substitution_id FROM staff_substitution_uncovered_periods WHERE id=$1 AND school_id=$2`,uncoveredID,schoolID).Scan(&uncoveredStatus,&resolvedSubstitutionID);err!=nil {
