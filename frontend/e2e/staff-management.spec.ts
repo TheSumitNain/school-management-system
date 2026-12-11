@@ -6448,8 +6448,12 @@ test("substitution filters persist across tab switches without background histor
   await expect.poll(() => historyRequests.length).toBe(1);
   await page.getByRole("button", { name: "Filter substitutions by staff" }).click();
   await page.getByRole("option", { name: /Original Teacher/ }).click();
-  await expect.poll(() => historyRequests.length).toBe(2);
+  await expect.poll(() => historyRequests.length).toBe(3);
   expect(historyRequests[1]).toContain("staff_principal_id=501");
+  await chooseDatePickerValue(page, "Substitution list from date", "2026-12-03");
+  await expect.poll(() => historyRequests.length).toBe(3);
+  expect(historyRequests[2]).toContain("from_date=2026-12-03");
+  expect(historyRequests[2]).toContain("staff_principal_id=501");
 
   await page.getByRole("button", { name: "Overview", exact: true }).click();
   await expect(page.getByRole("heading", { name: "People at a glance" })).toBeVisible();
@@ -6458,7 +6462,8 @@ test("substitution filters persist across tab switches without background histor
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect(page.getByRole("button", { name: "Filter substitutions by staff" })).toBeVisible();
   await expect.poll(() => historyRequests.length).toBe(2);
-  expect(historyRequests[1]).toContain("staff_principal_id=501");
+  expect(historyRequests[2]).toContain("staff_principal_id=501");
+  expect(historyRequests[2]).toContain("from_date=2026-12-03");
 });
 
 test("completed substitute coverage remains visible without a cancellation action", async ({ page }) => {
