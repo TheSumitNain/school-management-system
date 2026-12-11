@@ -3874,3 +3874,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - The full Go/PostgreSQL integration suite continues to use the privileged fixture identity; the focused restricted-runtime test continues to use its own connection. No broad DB_USER swap, production setting, permanent grant, role, migration, or persistent database change.
 - Added [Staff Substitution Runtime Audit Identity Correction — Supplement 32](../product/STAFF-SUBSTITUTION-RUNTIME-AUDIT-IDENTITY-SUPPLEMENT-32.md).
 - Fresh backend CI is required for the workflow change. Positive V60/V105/V106/V107 runtime workflows, legitimate API grants, and audit immutability after those grants remain pending.
+
+
+## 2026-12-11 — Runtime grant dependency analysis (Batch 50)
+
+- Derived candidate runtime object dependencies from `staff_substitution_repository.go`, `academic_repository.go`, `principal_authorization_repository.go`, `timetable_repository.go`, and V60 migration SQL.
+- Confirmed the runtime path includes live RBAC reads (principals/users/schools, roles and permission/delegation/override relations), feature writes to `staff_substitutions`, audit INSERT, and trigger-side row-lock/read dependencies across timetable, staff profile, users, teacher assignments, academic year, leave request, section/class/subject and period relations.
+- Recorded V105 uncovered-period update and V106/V107 row-share dependencies as acceptance paths that must be proven under the runtime login. Candidate grant shape is explicitly not a grant script; no privileges have been granted.
+- Added [Staff Substitution Runtime Grant Dependency Analysis — Supplement 33](../product/STAFF-SUBSTITUTION-RUNTIME-GRANT-DEPENDENCY-SUPPLEMENT-33.md).
+- Batch 49 CI: restricted runtime login completed the privilege audit; full Go/PostgreSQL suite was still running at the latest poll and go vet remained pending. No pass claim until final run conclusion.
