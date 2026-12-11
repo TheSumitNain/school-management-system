@@ -109,12 +109,14 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
   const substitutionPageOutOfRange=Boolean(substitutionsQuery.data?.pagination&&substitutionPage>Math.max(1,Math.ceil(substitutionsQuery.data.pagination.total/substitutionPageSize)));
   const uncoveredPageOutOfRange=Boolean(uncoveredQuery.data?.pagination&&uncoveredPage>Math.max(1,Math.ceil(uncoveredQuery.data.pagination.total/substitutionPageSize)));
   useEffect(()=>{
-    if(active)return;
-    exportAbortController.current?.abort();
-    exportAbortController.current=null;
-    void queryClient.cancelQueries({queryKey:staffSubstitutionQueryKeys.all});
-    void queryClient.cancelQueries({queryKey:["school-admin","staff","substitutions","lesson-options"]});
-    void queryClient.cancelQueries({queryKey:staffLeaveQueryKeys.requestLists()});
+    if(!active){
+      exportAbortController.current?.abort();
+      exportAbortController.current=null;
+      void queryClient.cancelQueries({queryKey:staffSubstitutionQueryKeys.all});
+      void queryClient.cancelQueries({queryKey:["school-admin","staff","substitutions","lesson-options"]});
+      void queryClient.cancelQueries({queryKey:staffLeaveQueryKeys.requestLists()});
+    }
+    return ()=>{exportAbortController.current?.abort();};
   },[active,queryClient]);
 
   const create=useCreateStaffSubstitutionMutation();
