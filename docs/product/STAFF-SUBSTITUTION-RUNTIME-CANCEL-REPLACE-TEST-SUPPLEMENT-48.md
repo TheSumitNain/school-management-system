@@ -1,0 +1,58 @@
+# Restricted Runtime Cancel and Replace Integration Tests (Supplement 48)
+
+**Date:** 2026-12-11  
+**Batch:** 64  
+**Status:** Test implementation committed; backend CI validation pending.
+
+## Scope
+
+Extend the existing two-pool positive Create integration fixture to exercise the real Cancel and Replace repository methods using the separate `school_runtime` login. The privileged setup pool remains responsible only for fixtures, disposable grants, and post-operation assertions. Repository operations execute through the runtime pool and use the authenticated school calendar.
+
+## Exact runtime grants
+
+The fixture grants the runtime role:
+- SELECT on the authorization/read dependencies, `staff_profiles`, `staff_substitutions`, `timetable_entries`, `teacher_subject_assignments`, and `staff_leave_requests`.
+- INSERT on `staff_substitutions` and append-only `audit_events`.
+- Column-level UPDATE on `staff_substitutions(status,cancelled_by_principal_id,cancelled_at,updated_at)`, the exact four lifecycle columns changed by Cancel/Replace.
+
+It does not grant table-level UPDATE on `staff_substitutions`, UPDATE on protected timetable/staff/user/teacher-assignment/leave/uncovered-period relations, or UPDATE/DELETE/TRUNCATE on `audit_events`. No schema/database CREATE, object ownership, or `school_owner` membership is granted.
+
+The integration assertions separately inspect:
+- No table-level UPDATE on protected relations.
+- No column-level UPDATE on protected relations.
+- The four allowed lifecycle columns are the only UPDATE columns on `staff_substitutions`.
+- Audit immutability and trigger SECURITY DEFINER owner/search_path boundary.
+
+## Positive workflow exercised
+
+Within one real runtime fixture:
+1. Create an active substitution using `CreateStaffSubstitution`; verify the returned row and exactly one assignment audit event.
+2. Replace it using `ReplaceStaffSubstitution`; verify the old row is cancelled and the new row is active with the new substitute.
+3. Cancel the replacement using `CancelStaffSubstitution`; verify its final status is cancelled.
+4. Verify the full workflow emitted exactly four expected assignment/cancellation audit events.
+
+## Idempotency / duplicate-operation checks
+
+After successful cancellation:
+- Repeating Cancel must return `ErrStaffSubstitutionNotFound`.
+- Replacing the now-cancelled row must return `ErrStaffSubstitutionNotFound`.
+- The fixture must still contain exactly two substitution rows for the timetable/date.
+- The lifecycle audit count must remain exactly four; rejected repeats must not create audit events.
+
+These assertions verify that repeated requests do not silently duplicate lifecycle transitions or audit records.
+
+## Important limits
+
+This batch does not yet prove:
+- rollback after a forced failure in the replacement INSERT trigger or second audit INSERT;
+- past-date Cancel/Replace rejection through the restricted runtime path;
+- cross-tenant Cancel/Replace denial;
+- approved-leave and V105 uncovered-period resolution in a replacement fixture.
+
+Those remain separate follow-up cases; do not describe them as covered by this test.
+
+## Validation
+
+- Code commit: `6c40ceae94b82abb69196c5416e2eefd1cb3f8b9`.
+- Backend CI run for this commit must execute the restricted runtime tests with the workflow-provisioned `school_runtime` login before this supplement is marked validated.
+- No production grants or persistent database changes.
