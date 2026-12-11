@@ -5973,6 +5973,84 @@ test("staff substitution does not offer a partially cancelled leave request on a
 });
 
 
+test("staff substitution replacement clears a stale candidate after an availability race", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [
+    { id: 1, principal_id: 501, school_id: 10, username: "teacher.original", employee_code: "EMP-ORIGINAL", full_name: "Original Teacher", designation: "Mathematics Teacher", mobile_number: "9876543215", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+    { id: 2, principal_id: 502, school_id: 10, username: "teacher.substitute", employee_code: "EMP-SUBSTITUTE", full_name: "Substitute Teacher", designation: "Mathematics Teacher", mobile_number: "9876543216", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+    { id: 3, principal_id: 503, school_id: 10, username: "teacher.replacement", employee_code: "EMP-REPLACEMENT", full_name: "Replacement Teacher", designation: "Mathematics Teacher", mobile_number: "9876543217", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+  ];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.substitutions.read", "staff.substitutions.manage", "timetable.read"]);
+  const coverDate = schoolDateValue();
+  const originalCover = {
+    id: 91, timetable_entry_id: 81, cover_date: coverDate,
+    original_teacher_principal_id: 501, original_teacher_name: "Original Teacher",
+    substitute_teacher_principal_id: 502, substitute_teacher_name: "Substitute Teacher",
+    approved_leave_request_id: null, reason: "Original teacher unavailable", status: "active",
+    section_name: "A", class_name: "Class 6", subject_name: "Mathematics",
+    period_number: 2, period_name: "Period 2", starts_at: "09:40", ends_at: "10:20",
+    room: "Room 12", created_by_principal_id: 101, created_at: "2026-12-10T08:00:00.000Z",
+  };
+  await page.route("**/api/school/staff-substitutions?*", async route => {
+    const url = new URL(route.request().url());
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+    await route.fulfill({ json: {
+      substitutions: pageNumber === 1 ? [originalCover] : [],
+      pagination: { page: pageNumber, page_size: pageSize, total: 1 },
+    } });
+  });
+
+  let availabilityChanged = false;
+  let candidateReads = 0;
+  const candidateQueries: string[] = [];
+  await page.route("**/api/school/staff-substitutions/eligible-candidates**", async route => {
+    candidateReads += 1;
+    const url = new URL(route.request().url());
+    candidateQueries.push(url.search);
+    await route.fulfill({ json: { candidates: availabilityChanged ? [] : [{
+      principal_id: 503, full_name: "Replacement Teacher", designation: "Mathematics Teacher",
+      daily_cover_count: 0, weekly_cover_count: 0,
+    }] } });
+  });
+  let replacementWrites = 0;
+  await page.route("**/api/school/staff-substitutions/91/replace", async route => {
+    replacementWrites += 1;
+    availabilityChanged = true;
+    await route.fulfill({ status: 409, json: {
+      status: "error", code: "staff_substitution_conflict",
+      message: "The substitute is unavailable because of an existing class, approved leave, or another active coverage assignment in this period.",
+    } });
+  });
+
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  const originalRecord = page.locator(".staff-substitution-record").filter({ hasText: "Substitute Teacher" });
+  await expect(originalRecord).toContainText("Scheduled");
+  await originalRecord.getByRole("button", { name: "Replace cover" }).click();
+  await expect.poll(() => candidateReads).toBe(1);
+  expect(candidateQueries[0]).toContain("timetable_entry_id=81");
+  expect(candidateQueries[0]).toContain("exclude_substitution_id=91");
+  expect(candidateQueries[0]).toContain("cover_date=" + coverDate);
+
+  await page.getByRole("button", { name: "Substitute staff member" }).click();
+  await page.getByRole("option", { name: /Replacement Teacher/ }).click();
+  await page.getByRole("button", { name: "Replace substitute" }).click();
+  const confirmation = page.getByRole("dialog", { name: "Confirm substitute replacement?" });
+  await expect(confirmation).toContainText("Substitute Teacher");
+  await expect(confirmation).toContainText("Replacement Teacher");
+  await confirmation.getByRole("button", { name: "Replace substitute" }).click();
+
+  await expect(page.getByText(/The substitute is unavailable because of an existing class/i)).toBeVisible();
+  await expect(page.getByText("Availability changed. Select an updated eligible substitute.")).toBeVisible();
+  await expect.poll(() => candidateReads).toBe(2);
+  expect(candidateQueries[1]).toContain("exclude_substitution_id=91");
+  expect(replacementWrites).toBe(1);
+  await expect(originalRecord).toContainText("Scheduled");
+  await expect(originalRecord).toContainText("Substitute Teacher");
+  await expect(originalRecord).not.toContainText("Replacement Teacher");
+  await expect(page.locator(".staff-substitution-record")).toHaveCount(1);
+  await expect(page.getByRole("dialog", { name: "Confirm substitute replacement?" })).toHaveCount(0);
+});
+
 test("staff substitution clears a stale candidate after the server rejects an availability race", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [
     { id: 1, principal_id: 501, school_id: 10, username: "teacher.original", employee_code: "EMP-ORIGINAL", full_name: "Original Teacher", designation: "Mathematics Teacher", mobile_number: "9876543215", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
