@@ -591,3 +591,36 @@ A single-identity substitution of postgres with a restricted login would break f
 - Safe two-pool test architecture: SPECIFIED, not implemented.
 - Exact production role names / owner model: NOT ESTABLISHED.
 - Restricted-role positive/negative execution: PENDING.
+
+
+## Batch 43 — existing migration-owner role mechanism discovered
+
+**Date:** 2026-12-11
+
+### New repository evidence
+
+- backend/cmd/migrate/main.go already supports optional DB_MIGRATION_ROLE. It authenticates using DB_USER, then sends PostgreSQL startup option `-c role=<DB_MIGRATION_ROLE>`. The authenticated login and effective migration role are intentionally distinct.
+- backend/cmd/migrate/main_test.go contains TestMigrationDatabaseURLSetsOnlyMigrationStartupRole and TestMigrationStartupRoleEndToEnd.
+- The opt-in end-to-end test is gated by RUN_MIGRATION_ROLE_INTEGRATION_TESTS=1. It creates a uniquely named probe schema/table through golang-migrate and verifies:
+  - current_user equals DB_MIGRATION_ROLE;
+  - session_user equals the authenticated DB_USER;
+  - the probe table and golang-migrate versions table are owned by DB_MIGRATION_ROLE.
+- The test cleans up its probe schema and versions table. It is currently not enabled by the inspected backend CI workflow.
+- Migration V4 explicitly states that audit_events must be owned by a separate migration/administrative role; application role should receive only required INSERT/SELECT and must not own the table.
+- V13 and V60 contain SECURITY DEFINER school-provisioning/permission-trigger functions and explicitly REVOKE ALL ... FROM PUBLIC. When migrations are executed with DB_MIGRATION_ROLE set, these objects are created under that effective role; verify actual function owner in the disposable database before relying on that assumption.
+- No migration in the inspected set provisions the owner/migrator/runtime roles or establishes runtime default privileges. DB_MIGRATION_ROLE is a mechanism, not role provisioning or runtime grant configuration.
+
+### Revised role-model finding
+
+- A migration login + NOLOGIN owner role is already supported by application migration code and has an opt-in end-to-end ownership test. This is stronger evidence than the previous statement that no owner model exists at all.
+- Still not proven: deployment actually provisions/uses this mechanism; production runtime identity; membership/SET ROLE ACLs; grants/default privileges for runtime; and restricted-role repository behavior.
+- Backend CI currently applies all migrations with DB_USER=postgres and does not set DB_MIGRATION_ROLE or RUN_MIGRATION_ROLE_INTEGRATION_TESTS. Thus current CI still does not exercise the split-identity path.
+- Next safe step is to enable the existing migration-role integration test only against the ephemeral CI PostgreSQL service, with disposable role/schema setup, then migrate a fresh CI database under the owner role and audit object/function owners. Do not alter production deployment settings or add permanent grants in this step.
+
+### Batch 43 disposition
+
+- Migration login/effective owner-role mechanism: CONFIRMED IN SOURCE.
+- End-to-end test implementation: EXISTS, OPT-IN, NOT YET CI-EXECUTED.
+- Production deployment adoption: NOT ESTABLISHED.
+- Runtime least-privilege grants and actual application operations: PENDING.
+- No application code, migrations, role, grant, or persistent database changed.
