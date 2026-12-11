@@ -67,7 +67,7 @@ These are product expectations, not permission to copy another product's workflo
 - Show class, section, subject, period/time, room and original teacher after lesson selection.
 - If an approved full-day leave request exists for the original teacher and date, allow linking it. Linking is optional because absences may be recorded outside the leave workflow.
 - Do not allow the original teacher to be selected as their own substitute.
-- Empty, loading, error and retry states are required for timetable and leave reads.
+- Empty, loading, error and retry states are required for timetable and leave reads. Approved-leave lookup must be scoped to the selected original teacher and exact cover date, only after lesson-weekday validation, and use the standard 50-row page cap.
 
 ### B. Eligible substitute candidates
 The UI must not treat all active staff as eligible. Provide a server-authoritative candidate result for the selected lesson/date. During replacement, the lookup may exclude only the exact active source cover being replaced. A candidate is assignable only when all of these hold:
