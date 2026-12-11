@@ -30,6 +30,8 @@ the direct timetable lookup, and create readback:
 - RBAC/authentication relations and `staff_profiles`
 - `staff_substitutions`
 - `timetable_entries`
+- `teacher_subject_assignments` (V88 effective-date guard)
+- `staff_leave_requests` (V71 approved-leave guard)
 
 It additionally grants INSERT only on `staff_substitutions` and
 `audit_events`. It does not grant runtime UPDATE/DELETE on protected
