@@ -24,7 +24,7 @@ Returning to the tab reuses fresh cached data within the configured query stale 
 
 ## Browser acceptance
 
-The new Playwright scenario selects a staff filter and date boundary, navigates to page 2, switches to Overview, and returns to Substitutions. It asserts that both filters and the selected history page remain active, the page-2 record remains visible, and no extra substitution-history request is issued during tab exit or immediate return.
+The Playwright tab-retention scenario selects a staff filter and date boundary, navigates to page 2, switches to Overview, and returns to Substitutions. It asserts that both filters and the selected history page remain active, the page-2 record remains visible, and no extra substitution-history request is issued during tab exit or immediate return. A second browser scenario holds the export's page-2 request, leaves the tab, and verifies that the request is aborted, no download occurs, and export controls recover when the tab is reopened.
 
 ## Validation
 
