@@ -64,6 +64,9 @@ jobs:
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE ROLE school_migrator LOGIN PASSWORD 'ci-migration-only' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION"
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT CONNECT ON DATABASE school_management_test TO school_migrator"
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT school_owner TO school_migrator"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE ROLE school_runtime LOGIN PASSWORD 'ci-runtime-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT CONNECT ON DATABASE school_management_test TO school_runtime"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO school_runtime"
 
       - name: Verify migration login and owner role separation
         working-directory: backend
@@ -92,6 +95,9 @@ jobs:
 
       - name: Run backend tests including PostgreSQL integration
         working-directory: backend
+        env:
+          STAFF_SUBSTITUTION_RUNTIME_DB_USER: school_runtime
+          STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD: ci-runtime-only
         run: go test -count=1 -p 1 ./...
 
       - name: Run go vet
