@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Batch:** 64  
-**Status:** Test implementation committed; backend CI validation pending.
+**Status:** Test implementation committed; latest backend CI trigger not yet visible in GitHub run records.
 
 ## Scope
 
@@ -53,6 +53,8 @@ Those remain separate follow-up cases; do not describe them as covered by this t
 
 ## Validation
 
-- Code commit: `6c40ceae94b82abb69196c5416e2eefd1cb3f8b9`.
-- Backend CI run for this commit must execute the restricted runtime tests with the workflow-provisioned `school_runtime` login before this supplement is marked validated.
+- Positive lifecycle test extension: `6c40ceae94b82abb69196c5416e2eefd1cb3f8b9`.
+- Runtime direct-DML denial assertions: `0b5cb0665259b442272f193a38c66ea31b93e50f`.
+- Assertions explicitly deny UPDATE of substitution reason/teacher fields, DELETE on substitutions, and UPDATE/DELETE/TRUNCATE on audit events. They execute against the runtime pool before the repository lifecycle calls.
+- GitHub has not yet returned a workflow run for the latest code commit. Do not mark the batch validated until the backend CI run executes the disposable runtime tests and `go vet`.
 - No production grants or persistent database changes.
