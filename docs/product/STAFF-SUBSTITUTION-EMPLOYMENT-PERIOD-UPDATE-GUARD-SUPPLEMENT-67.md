@@ -13,7 +13,7 @@ Before updating either employment boundary, the trigger checks active substituti
 - earlier than the new joining date; or
 - later than the new inclusive employment end date.
 
-The trigger raises SQLSTATE `23514` with the existing stable constraint name `staff_principal_active_substitutions_check`, preserving the repository's `ErrStaffProfileHasActiveSubstitutions` error mapping.
+The trigger raises SQLSTATE `23514` with the exact stable constraint name `staff_principal_active_substitutions_check`, preserving the repository's `ErrStaffProfileHasActiveSubstitutions` error mapping. The integration helper asserts both SQLSTATE and constraint name, so a different profile CHECK failure cannot accidentally satisfy this test.
 
 The trigger function is owned by `school_owner`, runs as SECURITY DEFINER with fixed `search_path=pg_catalog,public`, and has PUBLIC execution revoked. The staff-profile UPDATE itself obtains the row lock before the trigger runs. V106 takes `FOR SHARE` on both teacher profiles during substitution creation, so the competing operations serialize: whichever obtains the profile row lock first commits before the other evaluates the final employment period.
 
@@ -38,6 +38,6 @@ V109 asserts the migration owner, trigger installation, SECURITY DEFINER status,
 ## Scope and validation
 
 - The normal substitution Create path still runs through `school_runtime`.
-- Only disposable fixture profiles are changed in negative trigger probes.
+- Only disposable fixture profiles are changed in negative trigger probes. Test setup keeps `employment_end_date` and `employment_end_reason` paired to satisfy V81's existing profile consistency CHECK.
 - No broad runtime UPDATE privilege is added.
 - Backend PostgreSQL integration, migration chain, runtime privilege audit, protected-object ownership checks, and `go vet` validation are pending CI for this batch.
