@@ -84,4 +84,4 @@ No new runtime UPDATE grant is authorized by this analysis. Next implementation 
 
 - Repository source reviewed at branch `feature/academic-assignment-lifecycle`.
 - No migration, grant, production DB, or runtime test behavior changed in this batch.
-- Backend run `48724952351` passed the general backend/PostgreSQL suite and `go vet ./...`; however, the job did not supply `STAFF_SUBSTITUTION_RUNTIME_DB_USER` / `STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD`, so opt-in restricted-runtime tests skipped. See Supplement 46 for the corrected evidence distinction.
+- Backend run `48724952351` passed the full backend/PostgreSQL suite and `go vet ./...`. The workflow explicitly supplies `school_runtime` and its disposable password to the backend integration-test step, alongside `RUN_POSTGRES_INTEGRATION_TESTS=1`; restricted-runtime tests therefore execute in this run. The positive Create proof is recorded in Supplement 46. Cancel/Replace remain source-reviewed only; no runtime Cancel/Replace test has been added or claimed.
