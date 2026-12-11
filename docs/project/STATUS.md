@@ -3846,3 +3846,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Defined the two-pool contract for a focused restricted-runtime test: privileged setup/assertion pool, isolated runtime pool, explicit `session_user` / `current_user` assertions, trigger-path operations, and negative DDL/audit mutation/SET ROLE checks.
 - Added [Staff Substitution API Runtime Identity Supplement 30](../product/STAFF-SUBSTITUTION-API-RUNTIME-IDENTITY-SUPPLEMENT-30.md).
 - No application code, migration, role, grant, production setting, or persistent database changed. The least-privilege grant matrix and runtime execution proof remain pending.
+
+
+## 2026-12-11 — Batch 46 CI result and frontend rerun
+
+- Backend push CI run [48716514988](https://github.com/TheSumitNain/school-management-system/actions/runs/48716514988) completed **PASS**: disposable non-superuser migrator login, migration-owner separation, all migrations, read-only privilege audit SQL, protected-object ownership assertions, full Go/PostgreSQL integration suite, and `go vet`.
+- Frontend run [48716563084](https://github.com/TheSumitNain/school-management-system/actions/runs/48716563084) completed with production build and Chromium installation passed, but the Playwright step was **cancelled**. It is not a frontend acceptance pass.
+- A second attempt was explicitly queued for the cancelled frontend job; inspect its final result before claiming Playwright acceptance.
+- Batch 47 added the API runtime identity boundary in Supplement 30 and this status record. Documentation-only updates do not change the backend code checkpoint.
+- PR #8 remains Draft and unmerged. Restricted API runtime-role operations and the approved minimum grant matrix remain pending.
