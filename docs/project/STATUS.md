@@ -3979,3 +3979,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - A runtime Create test must attach a calendar using schooltime.NewCalendar + schooltime.WithCalendar; a context without the authenticated calendar must fail before SQL writes. No timezone should be inferred from DB or environment.
 - No migration, grant, code, or database object changed in this batch. No UPDATE grant was given to school_runtime.
 - Details: [Runtime Create Trigger Inventory — Supplement 43](../product/STAFF-SUBSTITUTION-RUNTIME-CREATE-TRIGGER-INVENTORY-SUPPLEMENT-43.md). The next implementation batch should first add the dedicated create test fixture with the authenticated calendar context, then introduce the narrowly scoped trigger-function privilege migration only after negative-DML acceptance cases are specified.
+
+
+## 2026-12-11 — Restricted runtime create calendar gate (Batch 60)
+
+- Added a separate-identity PostgreSQL integration test that calls the real `CreateStaffSubstitution` method as `school_runtime` without an authenticated school calendar and expects `ErrSchoolTimezoneNotConfigured`.
+- The test grants only the RBAC SELECT relations required to reach the calendar gate. It does not grant runtime INSERT/UPDATE/DELETE or change any migration/database object.
+- This is a fail-closed context proof only; it does not establish a successful create, trigger execution under runtime, or audit INSERT.
+- Code commit: `d9a8c2db12eeab2a831bf9cdb0e7f02f6fb6f180`. Documentation: [Restricted Runtime Create Calendar Gate Test — Supplement 45](../product/STAFF-SUBSTITUTION-RUNTIME-CREATE-CALENDAR-GATE-SUPPLEMENT-45.md).
+- Backend CI validation is pending; do not count this test as passed until the Go/PostgreSQL suite and `go vet ./...` complete successfully. No production or persistent DB was changed.
