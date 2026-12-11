@@ -142,3 +142,79 @@ FROM pg_catalog.pg_proc p
 JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
 WHERE p.proowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = :'runtime_role')
 ORDER BY 1,2,3;
+
+
+\echo '=== Current database privileges and ownership ==='
+SELECT d.datname AS database_name,
+       pg_catalog.pg_get_userbyid(d.datdba) AS database_owner,
+       pg_catalog.has_database_privilege(:'runtime_role', d.oid, 'CONNECT') AS can_connect,
+       pg_catalog.has_database_privilege(:'runtime_role', d.oid, 'CREATE') AS can_create,
+       pg_catalog.has_database_privilege(:'runtime_role', d.oid, 'TEMP') AS can_temp,
+       d.datacl AS database_acl
+FROM pg_catalog.pg_database d
+WHERE d.datname = current_database();
+
+\echo '=== Column-level effective privileges ==='
+SELECT n.nspname AS schema_name,
+       c.relname AS relation_name,
+       a.attname AS column_name,
+       pg_catalog.has_column_privilege(:'runtime_role', c.oid, a.attnum, 'SELECT') AS can_select,
+       pg_catalog.has_column_privilege(:'runtime_role', c.oid, a.attnum, 'INSERT') AS can_insert,
+       pg_catalog.has_column_privilege(:'runtime_role', c.oid, a.attnum, 'UPDATE') AS can_update,
+       pg_catalog.has_column_privilege(:'runtime_role', c.oid, a.attnum, 'REFERENCES') AS can_references
+FROM pg_catalog.pg_attribute a
+JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE a.attnum > 0
+  AND NOT a.attisdropped
+  AND c.relkind IN ('r','p','v','m','f')
+  AND n.nspname NOT IN ('pg_catalog','information_schema')
+  AND n.nspname NOT LIKE 'pg_toast%'
+ORDER BY n.nspname, c.relname, a.attnum;
+
+\echo '=== Schema ownership and effective schema privileges ==='
+SELECT n.nspname AS schema_name,
+       pg_catalog.pg_get_userbyid(n.nspowner) AS owner,
+       (n.nspowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = :'runtime_role')) AS directly_owned_by_runtime,
+       pg_catalog.has_schema_privilege(:'runtime_role', n.oid, 'USAGE') AS can_usage,
+       pg_catalog.has_schema_privilege(:'runtime_role', n.oid, 'CREATE') AS can_create
+FROM pg_catalog.pg_namespace n
+WHERE n.nspname NOT LIKE 'pg_temp_%'
+  AND n.nspname NOT LIKE 'pg_toast_temp_%'
+  AND n.nspname NOT IN ('information_schema')
+ORDER BY n.nspname;
+
+\echo '=== Transitive role membership and SET ROLE reachability ==='
+WITH RECURSIVE membership_paths AS (
+    SELECT am.member AS origin_oid,
+           am.roleid AS reached_oid,
+           ARRAY[am.member, am.roleid]::oid[] AS oid_path,
+           ARRAY[member.rolname, granted.rolname]::text[] AS role_path,
+           am.inherit_option AS inherits_privileges,
+           am.set_option AS can_set_role,
+           1 AS depth
+    FROM pg_catalog.pg_auth_members am
+    JOIN pg_catalog.pg_roles member ON member.oid = am.member
+    JOIN pg_catalog.pg_roles granted ON granted.oid = am.roleid
+    WHERE member.rolname = :'runtime_role'
+  UNION ALL
+    SELECT mp.origin_oid,
+           am.roleid,
+           mp.oid_path || am.roleid,
+           mp.role_path || granted.rolname,
+           mp.inherits_privileges AND am.inherit_option,
+           mp.can_set_role AND am.set_option,
+           mp.depth + 1
+    FROM membership_paths mp
+    JOIN pg_catalog.pg_auth_members am ON am.member = mp.reached_oid
+    JOIN pg_catalog.pg_roles granted ON granted.oid = am.roleid
+    WHERE NOT am.roleid = ANY(mp.oid_path)
+      AND mp.depth < 32
+)
+SELECT role_path,
+       depth,
+       inherits_privileges AS inherited_privilege_path,
+       can_set_role AS set_role_path_reachable
+FROM membership_paths
+ORDER BY depth, role_path;
+
