@@ -110,6 +110,7 @@ Show useful workload context (for example, current day's and current week's acti
 
 ### F. History
 - Keep the existing 50-row page size, date range and staff filters, chronological ordering, stable pagination and full CSV export.
+- CSV exports must neutralize spreadsheet-formula prefixes (`=`, `+`, `-`, `@`, including leading whitespace) in every exported text cell while preserving valid CSV quoting and Unicode content.
 - Show original teacher → substitute, class/section, subject, period/time, cover date, reason, status, created/cancelled actor and timestamps where available.
 - Status semantics: Scheduled (active future), Completed (active past), Cancelled (cancelled record). These are derived from school-local date plus persisted status; do not add redundant status columns.
 - History remains available after staff profile changes, timetable edits and cancellation through immutable snapshots.
