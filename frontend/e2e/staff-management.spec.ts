@@ -8745,6 +8745,67 @@ test("substitution history resets pagination when the staff filter narrows", asy
   await expect(pagination.getByRole("button", { name: "Next" })).toBeDisabled();
 });
 
+test("substitution history refresh recovers to the last valid page when the total shrinks", async ({ page }) => {
+  const coverDate = schoolDateValue();
+  const rows = Array.from({ length: 51 }, (_, index) => ({
+    id: index + 1,
+    timetable_entry_id: 700 + index,
+    cover_date: coverDate,
+    original_teacher_principal_id: 501,
+    original_teacher_name: "Original Teacher",
+    substitute_teacher_principal_id: 502,
+    substitute_teacher_name: "Substitute Teacher",
+    approved_leave_request_id: null,
+    reason: "Refresh pagination fixture " + (index + 1),
+    status: "cancelled",
+    section_name: "A",
+    class_name: "Class 6",
+    subject_name: "Mathematics",
+    period_number: 2,
+    period_name: "Period 2",
+    starts_at: "09:40",
+    ends_at: "10:20",
+    room: "Room 12",
+    created_by_principal_id: 101,
+    created_at: "2026-11-15T10:00:00.000Z",
+  }));
+  let total = 51;
+  let shrinkOnRefresh = false;
+  const requests: Array<{ page: number; total: number }> = [];
+  await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.substitutions.read"]);
+  await page.route("**/api/school/staff-substitutions?*", async route => {
+    const url = new URL(route.request().url());
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+    if (shrinkOnRefresh) total = 50;
+    requests.push({ page: pageNumber, total });
+    const matching = rows.slice(0, total);
+    const start = (pageNumber - 1) * pageSize;
+    await route.fulfill({ json: {
+      substitutions: matching.slice(start, start + pageSize),
+      pagination: { page: pageNumber, page_size: pageSize, total },
+    } });
+  });
+
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  const pagination = page.locator('[aria-label="Substitution history pagination"]');
+  await expect(pagination.getByText("Showing 1–50 of 51")).toBeVisible();
+  await pagination.getByRole("button", { name: "Next" }).click();
+  await expect(pagination.getByText("Showing 51–51 of 51")).toBeVisible();
+  await expect(page.getByText("Refresh pagination fixture 51")).toBeVisible();
+
+  shrinkOnRefresh = true;
+  await page.getByRole("button", { name: "Refresh" }).click();
+
+  await expect(pagination.getByText("Showing 1–50 of 50")).toBeVisible();
+  await expect(page.getByText("Refresh pagination fixture 1")).toBeVisible();
+  await expect(page.getByText("Refresh pagination fixture 51")).toHaveCount(0);
+  await expect(pagination.getByRole("button", { name: "Previous" })).toBeDisabled();
+  await expect(pagination.getByRole("button", { name: "Next" })).toBeDisabled();
+  expect(requests.some(item => item.page === 2 && item.total === 50)).toBe(true);
+  expect(requests.some(item => item.page === 1 && item.total === 50)).toBe(true);
+});
+
 test("substitution history resets to the first page when its date range narrows", async ({ page }) => {
   const [year, month] = schoolDateValue().split("-").map(Number);
   const monthPrefix = `${year}-${String(month).padStart(2, "0")}`;
