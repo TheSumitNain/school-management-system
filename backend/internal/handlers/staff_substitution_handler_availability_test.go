@@ -162,6 +162,10 @@ func TestStaffSubstitutionEligibleCandidatesHandler(t *testing.T){
 		{name:"excludes current cover during replacement",path:"/candidates?timetable_entry_id=42&cover_date=2026-12-10&exclude_substitution_id=77",excludeID:77,wantStatus:http.StatusOK,want:`"candidates":[]`},
 		{name:"rejects missing entry",path:"/candidates?cover_date=2026-12-10",wantStatus:http.StatusBadRequest,want:"timetable_entry_id"},
 		{name:"rejects invalid entry",path:"/candidates?timetable_entry_id=nope&cover_date=2026-12-10",wantStatus:http.StatusBadRequest,want:"timetable_entry_id"},
+		{name:"rejects non-positive entry",path:"/candidates?timetable_entry_id=-1&cover_date=2026-12-10",wantStatus:http.StatusBadRequest,want:"timetable_entry_id"},
+		{name:"rejects missing cover date",path:"/candidates?timetable_entry_id=42",wantStatus:http.StatusBadRequest,want:"cover_date"},
+		{name:"rejects invalid excluded substitution",path:"/candidates?timetable_entry_id=42&cover_date=2026-12-10&exclude_substitution_id=nope",wantStatus:http.StatusBadRequest,want:"exclude_substitution_id"},
+		{name:"rejects negative excluded substitution",path:"/candidates?timetable_entry_id=42&cover_date=2026-12-10&exclude_substitution_id=-77",wantStatus:http.StatusBadRequest,want:"exclude_substitution_id"},
 	}
 	for _,tt:=range tests{t.Run(tt.name,func(t *testing.T){
 		svc:=&staffSubstitutionCandidateTestService{candidates:tt.candidates}
