@@ -3929,3 +3929,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Added a negative assertion that the current SELECT-only `school_runtime` baseline cannot INSERT into `audit_events` (expects SQLSTATE `42501`). Existing UPDATE/DELETE/TRUNCATE denial checks remain.
 - This is intentionally a baseline restriction; later positive workflow tests must grant only the required INSERT capability and then prove UPDATE/DELETE/TRUNCATE remain denied.
 - Added [Runtime Audit Insert Baseline Denial (Supplement 38)](../product/STAFF-SUBSTITUTION-RUNTIME-AUDIT-INSERT-BASELINE-SUPPLEMENT-38.md). CI validation pending.
+
+
+## 2026-12-11 — Non-empty restricted runtime list test added (Batch 56)
+
+- Added a separate two-pool PostgreSQL integration test that seeds a real, V60-trigger-validated substitution using the privileged setup pool and verifies exactly that row is returned through the `school_runtime` pool.
+- The runtime login receives only the existing SELECT surface. No runtime write grants were added.
+- CI validation is pending. This extends the earlier empty-list proof but does not yet prove create/cancel/replace or audit INSERT.
+- Details: [Non-empty Restricted Runtime List Proof (Supplement 39)](../product/STAFF-SUBSTITUTION-RUNTIME-NONEMPTY-LIST-SUPPLEMENT-39.md).
