@@ -3803,3 +3803,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - V4 explicitly requires audit_events ownership to remain separate from the application runtime role. V13/V60 also define SECURITY DEFINER trigger functions with PUBLIC EXECUTE revoked.
 - This establishes an existing owner-role mechanism, but not its deployment adoption, runtime membership/grants, or least-privilege repository execution. Backend CI still migrates and tests as postgres.
 - Recorded the corrected finding and next CI-only validation step in Supplement 29. No production role, grant, migration, application code, or persistent database changed.
+
+
+## 2026-12-11 — CI migration owner-role exercise (Batch 44)
+
+- Backend CI now provisions a disposable NOLOGIN school_owner role, executes the existing migration login/owner separation integration test, and applies all migrations with DB_MIGRATION_ROLE=school_owner.
+- Corrected privilege grants: CREATE on database, USAGE/CREATE on public schema, and TEMP on database. TEMP is not a schema privilege.
+- Initial workflow attempt was superseded before reaching role setup; corrected commit b48b8d41a33e1f184497f2efec73583f11a629d0. Backend CI run 48715811957 is pending/queued at note time.
+- No persistent database or production role/grant changed. Runtime-role repository tests remain pending.
