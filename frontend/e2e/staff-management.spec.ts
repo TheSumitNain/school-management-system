@@ -8639,7 +8639,7 @@ test("uncovered history resets to the first page when its date filter changes", 
     starts_at: "09:40",
     ends_at: "10:20",
     room: "Room 12",
-    reason: "No substitute accepted the cover",
+    reason: "Uncovered filter fixture " + (index + 1),
     status: "open",
     recorded_by_principal_id: 101,
     recorded_at: "2026-12-01T08:00:00.000Z",
@@ -8648,6 +8648,13 @@ test("uncovered history resets to the first page when its date filter changes", 
     resolved_substitution_id: null,
   }));
   const requests: Array<{ page: number; from: string }> = [];
+  let releaseSecondPage: (() => void) | undefined;
+  let secondPageStarted = false;
+  let secondPageAborted = false;
+  page.on("requestfailed", request => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/school/staff-substitutions/uncovered") && url.searchParams.get("page") === "2") secondPageAborted = true;
+  });
   await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.substitutions.read"]);
   await page.route("**/api/school/staff-substitutions/uncovered?*", async route => {
     const url = new URL(route.request().url());
@@ -8655,6 +8662,10 @@ test("uncovered history resets to the first page when its date filter changes", 
     const pageSize = Number(url.searchParams.get("page_size") ?? 50);
     const from = url.searchParams.get("from_date") ?? "";
     requests.push({ page: pageNumber, from });
+    if (pageNumber === 2) {
+      secondPageStarted = true;
+      await new Promise<void>(resolve => { releaseSecondPage = resolve; });
+    }
     const narrowed = from.endsWith("-02");
     const total = narrowed ? 1 : 51;
     await route.fulfill({ json: {
@@ -8666,13 +8677,17 @@ test("uncovered history resets to the first page when its date filter changes", 
   const uncoveredPagination = page.locator('[aria-label="Uncovered-period history pagination"]');
   await expect(uncoveredPagination.getByText("Showing 1–50 of 51")).toBeVisible();
   await uncoveredPagination.getByRole("button", { name: "Next" }).click();
-  await expect(uncoveredPagination.getByText("Showing 51–51 of 51")).toBeVisible();
+  await expect.poll(() => secondPageStarted).toBe(true);
 
   await page.getByRole("button", { name: "Substitution list from date" }).click();
   const calendar = page.getByRole("dialog", { name: "Choose substitution list from date" });
   await calendar.locator(".app-date-grid").getByRole("button", { name: /, 2 / }).click();
   await expect(uncoveredPagination.getByText("Showing 1–1 of 1")).toBeVisible();
+  await expect(page.getByText("Uncovered filter fixture 1")).toBeVisible();
+  await expect(page.getByText("Uncovered filter fixture 51")).toHaveCount(0);
   await expect.poll(() => requests.some(item => item.page === 1 && item.from.endsWith("-02"))).toBe(true);
+  await expect.poll(() => secondPageAborted).toBe(true);
+  releaseSecondPage?.();
   await expect(uncoveredPagination.getByRole("button", { name: "Previous" })).toBeDisabled();
   await expect(uncoveredPagination.getByRole("button", { name: "Next" })).toBeDisabled();
 });
