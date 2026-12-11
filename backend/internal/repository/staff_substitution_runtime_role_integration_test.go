@@ -595,6 +595,36 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		t.Fatalf("wrong-weekday rejection left state: rows=%d audits=%d",wrongWeekdayRows,wrongWeekdayAudits)
 	}
 
+	// A date may match the lesson weekday but still be ineligible when its
+	// Academic Year is closed. Toggle only this disposable fixture year.
+	if _,err=setupPool.Exec(ctx,`UPDATE academic_years SET status='closed' WHERE id=$1 AND school_id=$2`,yearID,schoolID);err!=nil {
+		t.Fatalf("close disposable Academic Year for V105 guard: %v",err)
+	}
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`INSERT INTO public.staff_substitution_uncovered_periods
+		 (school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
+		 VALUES(%d,%d,DATE '2027-01-04','Closed Academic Year uncovered fixture',%d)`,
+		schoolID,entryID,actorID),
+		"mark uncovered lesson inside a closed Academic Year","23514")
+	if _,err=setupPool.Exec(ctx,`UPDATE academic_years SET status='active' WHERE id=$1 AND school_id=$2`,yearID,schoolID);err!=nil {
+		t.Fatalf("restore disposable Academic Year after V105 guard: %v",err)
+	}
+	var closedYearRows,closedYearAudits int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM staff_substitution_uncovered_periods
+		WHERE school_id=$1 AND timetable_entry_id=$2
+		AND reason='Closed Academic Year uncovered fixture'`,schoolID,entryID).Scan(&closedYearRows);err!=nil {
+		t.Fatalf("verify closed-year uncovered row rejection: %v",err)
+	}
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='staff_substitution_uncovered_period'
+		AND action='staff.substitution.uncovered.marked'
+		AND metadata->>'reason'='Closed Academic Year uncovered fixture'`,schoolID).Scan(&closedYearAudits);err!=nil {
+		t.Fatalf("verify closed-year uncovered audit rejection: %v",err)
+	}
+	if closedYearRows!=0||closedYearAudits!=0 {
+		t.Fatalf("closed-year rejection left state: rows=%d audits=%d",closedYearRows,closedYearAudits)
+	}
+
 	var uncoveredStatus string
 	var resolvedSubstitutionID *int64
 	if err=setupPool.QueryRow(ctx,`SELECT status,resolved_substitution_id FROM staff_substitution_uncovered_periods WHERE id=$1 AND school_id=$2`,uncoveredID,schoolID).Scan(&uncoveredStatus,&resolvedSubstitutionID);err!=nil {
