@@ -8771,6 +8771,10 @@ test("substitution history refresh recovers to the last valid page when the tota
   }));
   let total = 51;
   let shrinkOnRefresh = false;
+  let holdRecoveryPageOne = false;
+  let releaseRecoveryPageOne: (() => void) | undefined;
+  let signalRecoveryPageOne: (() => void) | undefined;
+  const recoveryPageOneReached = new Promise<void>(resolve => { signalRecoveryPageOne = resolve; });
   const requests: Array<{ page: number; total: number }> = [];
   await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.substitutions.read"]);
   await page.route("**/api/school/staff-substitutions?*", async route => {
@@ -8779,6 +8783,10 @@ test("substitution history refresh recovers to the last valid page when the tota
     const pageSize = Number(url.searchParams.get("page_size") ?? 50);
     if (shrinkOnRefresh) total = 50;
     requests.push({ page: pageNumber, total });
+    if (holdRecoveryPageOne && pageNumber === 1 && total === 50) {
+      signalRecoveryPageOne?.();
+      await new Promise<void>(resolve => { releaseRecoveryPageOne = resolve; });
+    }
     const matching = rows.slice(0, total);
     const start = (pageNumber - 1) * pageSize;
     await route.fulfill({ json: {
@@ -8795,7 +8803,14 @@ test("substitution history refresh recovers to the last valid page when the tota
   await expect(page.getByText("Refresh pagination fixture 51")).toBeVisible();
 
   shrinkOnRefresh = true;
+  holdRecoveryPageOne = true;
   await page.getByRole("button", { name: "Refresh" }).click();
+  await recoveryPageOneReached;
+  await expect(page.getByText("Updating history page…")).toBeVisible();
+  await expect(page.getByText("No substitute coverage records in this date range.")).toHaveCount(0);
+  await expect(pagination.getByText(/Showing/)).toHaveCount(0);
+  releaseRecoveryPageOne?.();
+  holdRecoveryPageOne = false;
 
   await expect(pagination.getByText("Showing 1–50 of 50")).toBeVisible();
   await expect(page.getByText("Refresh pagination fixture 1")).toBeVisible();
