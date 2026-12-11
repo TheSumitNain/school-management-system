@@ -14,7 +14,7 @@ import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
 import { getStaffSubstitutions } from "../api";
 import type { StaffRecord, StaffSubstitution, StaffSubstitutionUncoveredPeriod } from "../api";
 import {
-  useCancelStaffSubstitutionMutation, useCreateStaffSubstitutionMutation, useReplaceStaffSubstitutionMutation, useStaffSubstitutionsQuery,
+  staffSubstitutionQueryKeys, useCancelStaffSubstitutionMutation, useCreateStaffSubstitutionMutation, useReplaceStaffSubstitutionMutation, useStaffSubstitutionsQuery,
   useStaffSubstitutionLessonOptionsQuery, useStaffSubstitutionTimetableYearQuery, useStaffLeaveRequestsQuery, useStaffSubstitutionCandidatesQuery, useStaffSubstitutionUncoveredQuery, useMarkStaffSubstitutionUncoveredMutation,
 } from "../queries";
 import "./StaffSubstitutionWorkspace.css";
@@ -117,7 +117,7 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
     if(total===undefined)return;
     const lastPage=Math.max(1,Math.ceil(total/substitutionPageSize));
     if(substitutionPage>lastPage){
-      void queryClient.invalidateQueries({queryKey:["school-admin","staff","substitutions"],refetchType:"none"});
+      void queryClient.invalidateQueries({queryKey:staffSubstitutionQueryKeys.list({fromDate,toDate,staffPrincipalID:Number(filterStaffID)||undefined,page:lastPage,pageSize:substitutionPageSize}),exact:true,refetchType:"none"});
       setSubstitutionPage(lastPage);
     }
   },[substitutionsQuery.data?.pagination?.total,substitutionPage,substitutionPageSize,queryClient]);
@@ -127,7 +127,7 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
     if(total===undefined)return;
     const lastPage=Math.max(1,Math.ceil(total/substitutionPageSize));
     if(uncoveredPage>lastPage){
-      void queryClient.invalidateQueries({queryKey:["school-admin","staff","substitutions","uncovered"],refetchType:"none"});
+      void queryClient.invalidateQueries({queryKey:staffSubstitutionQueryKeys.uncovered({fromDate,toDate,page:lastPage,pageSize:substitutionPageSize}),exact:true,refetchType:"none"});
       setUncoveredPage(lastPage);
     }
   },[uncoveredQuery.data?.pagination?.total,uncoveredPage,substitutionPageSize,queryClient]);
