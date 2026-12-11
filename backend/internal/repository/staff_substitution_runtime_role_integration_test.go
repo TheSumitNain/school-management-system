@@ -340,6 +340,7 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 		"resolve_v105_staff_substitution_uncovered_period",
 		"guard_v106_staff_substitution_employment_end_date",
 		"guard_v107_staff_substitution_effective_leave_end",
+		"guard_v109_staff_substitution_employment_period_update",
 	}
 	for _,functionName:=range triggerFunctions {
 		var isSecurityDefiner bool
@@ -971,6 +972,21 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	var finalStatus string
 	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,replacement.ID,schoolID).Scan(&finalStatus);err!=nil { t.Fatalf("verify cancelled replacement status: %v",err) }
 	if finalStatus!="cancelled" { t.Fatalf("replacement status=%q, want cancelled",finalStatus) }
+
+	// Once both lifecycle rows are cancelled, the employment end date may be
+	// shortened: V109 protects active covers, not completed history.
+	for _,principalID:=range []int64{originalID,substituteID} {
+		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles
+			SET employment_end_date=DATE '2027-01-03',employment_end_reason='relieved'
+			WHERE school_id=$1 AND principal_id=$2`,schoolID,principalID);err!=nil {
+			t.Fatalf("V109 should allow shortening employment after covers are cancelled for principal %d: %v",principalID,err)
+		}
+		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles
+			SET employment_end_date=DATE '2027-01-04',employment_end_reason='relieved'
+			WHERE school_id=$1 AND principal_id=$2`,schoolID,principalID);err!=nil {
+			t.Fatalf("restore employment end date after cancelled-history boundary probe for principal %d: %v",principalID,err)
+		}
+	}
 	var lifecycleAuditCount int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='staff_substitution' AND action IN ('staff.substitution.assigned','staff.substitution.cancelled') AND resource_id IN ($3,$4)`,schoolID,actorID,fmt.Sprint(created.ID),fmt.Sprint(replacement.ID)).Scan(&lifecycleAuditCount);err!=nil { t.Fatalf("verify lifecycle audit events: %v",err) }
 	if lifecycleAuditCount!=4 { t.Fatalf("create/replace/cancel lifecycle should emit four audit events, got %d",lifecycleAuditCount) }
