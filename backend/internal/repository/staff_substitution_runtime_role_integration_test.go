@@ -447,6 +447,48 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		t.Fatalf("load canonical Casual Leave mapping for substitution fixture: %v",err)
 	}
 	leaveRepo:=NewStaffLeaveRepository(setupPool)
+	// Seed a legacy-approved leave spanning yesterday through the cover date,
+	// then partially cancel it. Its immutable end_date still includes the
+	// cover date, but generated effective_end_date must not.
+	todayText,err:=calendar.TodayDateAt(time.Now().UTC())
+	if err!=nil { t.Fatalf("resolve school-local date for partial leave fixture: %v",err) }
+	todayDate,err:=time.Parse("2006-01-02",todayText)
+	if err!=nil { t.Fatalf("parse school-local date: %v",err) }
+	partialStart:=todayDate.AddDate(0,0,-1).Format("2006-01-02")
+	var partialLeaveID int64
+	if err=setupPool.QueryRow(ctx,`INSERT INTO staff_leave_requests
+		(school_id,staff_principal_id,leave_type_id,system_leave_type_id,start_date,end_date,duration_type,reason,status,decided_by_principal_id,decided_at,created_by_principal_id)
+		VALUES($1,$2,$3,(SELECT system_leave_type_id FROM staff_leave_types WHERE id=$3 AND school_id=$1),$4,DATE '2027-01-04','full_day','Partial cancellation V107 fixture','approved',$5,NOW(),$5)
+		RETURNING id`,schoolID,originalID,leaveTypeID,partialStart,actorID).Scan(&partialLeaveID);err!=nil {
+		t.Fatalf("seed approved leave spanning cover date for partial-cancellation guard: %v",err)
+	}
+	if leaveErr:=leaveRepo.Cancel(calendarCtx,actorID,schoolID,partialLeaveID,"Release future dates after today");leaveErr!=nil {
+		t.Fatalf("partially cancel approved original-teacher leave fixture: %v",leaveErr)
+	}
+	var partialStatus string
+	var partialEffectiveEnd string
+	if err=setupPool.QueryRow(ctx,`SELECT status,effective_end_date::text FROM staff_leave_requests WHERE id=$1 AND school_id=$2`,partialLeaveID,schoolID).Scan(&partialStatus,&partialEffectiveEnd);err!=nil {
+		t.Fatalf("read partially cancelled leave fixture: %v",err)
+	}
+	if partialStatus!="approved"||partialEffectiveEnd!=partialStart {
+		t.Fatalf("partial cancellation state status=%q effective_end=%q; want approved through %s",partialStatus,partialEffectiveEnd,partialStart)
+	}
+	rejected,partialErr:=NewAcademicRepository(runtimePool).CreateStaffSubstitution(
+		calendarCtx,actorID,schoolID,entryID,originalID,substituteID,"2027-01-04",&partialLeaveID,"Must reject shortened approved leave",
+	)
+	if partialErr==nil||rejected!=nil {
+		t.Fatalf("runtime substitution accepted partially cancelled leave: item=%+v err=%v",rejected,partialErr)
+	}
+	var rejectedRows,rejectedAudit int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM staff_substitutions WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=DATE '2027-01-04'`,schoolID,entryID).Scan(&rejectedRows);err!=nil {
+		t.Fatalf("count substitution rows after V107 rejection: %v",err)
+	}
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND resource_type='staff_substitution' AND action='staff.substitution.assigned' AND metadata->>'cover_date'='2027-01-04'`,schoolID).Scan(&rejectedAudit);err!=nil {
+		t.Fatalf("count assignment audit after V107 rejection: %v",err)
+	}
+	if rejectedRows!=0||rejectedAudit!=0 {
+		t.Fatalf("V107 rejection left partial substitution state: rows=%d audits=%d; want zero",rejectedRows,rejectedAudit)
+	}
 	leaveRequest,leaveErr:=leaveRepo.CreateRequest(calendarCtx,actorID,schoolID,StaffLeaveRequest{
 		StaffPrincipalID:originalID,LeaveTypeID:leaveTypeID,StartDate:"2027-01-04",EndDate:"2027-01-04",
 		DurationType:"full_day",Reason:"Approved leave linked to restricted runtime substitution",
