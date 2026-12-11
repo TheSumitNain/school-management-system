@@ -176,6 +176,9 @@ BEGIN
      ))=0
      OR POSITION('WHERE te.id=NEW.timetable_entry_id' IN pg_catalog.pg_get_functiondef(
        'public.validate_v60_staff_substitution()'::regprocedure
+     ))=0
+     OR POSITION('WHERE te.id=NEW.timetable_entry_id' IN pg_catalog.pg_get_functiondef(
+       'public.validate_v60_staff_substitution()'::regprocedure
      )) > POSITION('ORDER BY sp.principal_id' IN pg_catalog.pg_get_functiondef(
        'public.validate_v60_staff_substitution()'::regprocedure
      )) THEN
