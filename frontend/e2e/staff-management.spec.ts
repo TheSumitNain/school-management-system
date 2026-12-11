@@ -6428,6 +6428,39 @@ test("substitution list staff filter can be reset without changing the default d
   await expect.poll(() => requests.some(query => !query.includes("staff_principal_id"))).toBe(true);
 });
 
+test("substitution filters persist across tab switches without background history requests", async ({ page }) => {
+  const rows: Array<Record<string, unknown>> = [
+    { id: 1, principal_id: 501, school_id: 10, username: "teacher.original", employee_code: "EMP-ORIGINAL", full_name: "Original Teacher", designation: "Mathematics Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+    { id: 2, principal_id: 502, school_id: 10, username: "teacher.substitute", employee_code: "EMP-SUBSTITUTE", full_name: "Substitute Teacher", designation: "Mathematics Teacher", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+  ];
+  const historyRequests: string[] = [];
+  await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.substitutions.read"]);
+  await page.route("**/api/school/staff-substitutions?*", async route => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const url = new URL(route.request().url());
+    historyRequests.push(url.search);
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+    await route.fulfill({ json: { substitutions: [], pagination: { page: pageNumber, page_size: pageSize, total: 0 } } });
+  });
+
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await expect.poll(() => historyRequests.length).toBe(1);
+  await page.getByRole("button", { name: "Filter substitutions by staff" }).click();
+  await page.getByRole("option", { name: /Original Teacher/ }).click();
+  await expect.poll(() => historyRequests.length).toBe(2);
+  expect(historyRequests[1]).toContain("staff_principal_id=501");
+
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "People at a glance" })).toBeVisible();
+  await expect.poll(() => historyRequests.length).toBe(2);
+
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Filter substitutions by staff" })).toBeVisible();
+  await expect.poll(() => historyRequests.length).toBe(2);
+  expect(historyRequests[1]).toContain("staff_principal_id=501");
+});
+
 test("completed substitute coverage remains visible without a cancellation action", async ({ page }) => {
   const rows: Array<Record<string, unknown>> = [
     {
