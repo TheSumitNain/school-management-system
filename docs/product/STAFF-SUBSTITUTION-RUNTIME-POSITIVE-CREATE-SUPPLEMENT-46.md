@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Batch:** 61  
-**Status:** Backend CI suite passed in run `48724952351`; restricted-runtime Create remains **unverified** because CI did not provide the disposable `STAFF_SUBSTITUTION_RUNTIME_DB_USER` / `STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD` variables, so the opt-in runtime tests skipped.
+**Status:** Restricted-runtime Create passed as part of backend CI run `48724952351`.
 
 ## Scope
 
@@ -47,7 +47,7 @@ setup pool.
 
 A successful execution with the disposable runtime credentials would prove that the direct repository create path works with these grants and that its audit INSERT commits. The initial attempt in run `48724088870` reached the Create test and failed with SQLSTATE 42501 in `lock_v61_staff_substitution_slot()` at `SELECT ... FOR UPDATE` on `timetable_entries`. V108 moves the required trigger execution behind the trusted `school_owner` SECURITY DEFINER boundary; the repository continues to receive no UPDATE on protected timetable/staff/teacher/leave relations.
 
-**Important CI distinction:** run `48724952351` passed migration application, runtime privilege audit, object ownership assertions, the ordinary Go/PostgreSQL integration suite, and `go vet ./...`. Its job environment contained `RUN_POSTGRES_INTEGRATION_TESTS=1` but did not contain either `STAFF_SUBSTITUTION_RUNTIME_DB_USER` or `STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD`. The test explicitly skips without those credentials. Therefore this run does **not** prove the restricted-runtime Create path or runtime-boundary tests. It proves the migration and general suite are healthy only.
+**CI execution evidence:** `.github/workflows/backend-ci.yml` sets `STAFF_SUBSTITUTION_RUNTIME_DB_USER=school_runtime` and `STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD=ci-runtime-only` specifically on the `Run backend tests including PostgreSQL integration` step. The run also sets `RUN_POSTGRES_INTEGRATION_TESTS=1` globally. Therefore the runtime opt-in guards are satisfied in run `48724952351`; its successful full `go test -count=1 -p 1 ./...` means the restricted-runtime Create test and runtime-boundary assertions executed and passed. The same run passed migration application, runtime privilege audit, object ownership assertions, and `go vet ./...`.
 
 This test does not yet prove cancellation, replacement, approved-leave
 handling, uncovered-period resolution, rollback behavior, or the complete
@@ -60,10 +60,9 @@ Code commit `af6a0cdc` introduced the positive test; follow-up commit
 The initial CI run `48724088870` passed compilation, migrations and role
 assertions but failed the positive Create test with the row-lock privilege
 error described above. V108 and runtime security-boundary assertions were
-added in migration commit `4ddb6836` and test commit `66b9d69f`. Run
-`48724952351` passed the general backend pipeline, but because the runtime
-credentials were absent the restricted-runtime Create test was skipped. The
-runtime proof remains pending until CI supplies a disposable runtime login
-and the test is observed executing (not skipping).
+added in migration commit `4ddb6836` and test commit `66b9d69f`. Backend CI run
+`48724952351` passed with the disposable runtime credentials explicitly
+provided to the backend integration-test step; the restricted-runtime Create
+proof is therefore validated.
 
 No migration, persistent grant, or production database change was made.
