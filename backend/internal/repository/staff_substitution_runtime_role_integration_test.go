@@ -307,10 +307,6 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 }
 
 
-// TestStaffSubstitutionRuntimeCreateRequiresAuthenticatedCalendarPostgresIntegration
-// proves the restricted runtime create path fails closed before timezone/timetable
-// SQL when the authe
-
 func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) {
 	if os.Getenv("RUN_POSTGRES_INTEGRATION_TESTS") != "1" {
 		t.Skip("set RUN_POSTGRES_INTEGRATION_TESTS=1 to run PostgreSQL integration tests")
@@ -403,7 +399,10 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 // TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration proves a real
 // CreateStaffSubstitution succeeds through a separate school_runtime connection.
 // Only the privileged setup pool creates fixtures/grants and verifies audit output.
-nticated school calendar is absent from context.
+
+// TestStaffSubstitutionRuntimeCreateRequiresAuthenticatedCalendarPostgresIntegration
+// proves the restricted runtime create path fails closed before timezone/timetable
+// SQL when the authenticated school calendar is absent from context.
 func TestStaffSubstitutionRuntimeCreateRequiresAuthenticatedCalendarPostgresIntegration(t *testing.T) {
 	if os.Getenv("RUN_POSTGRES_INTEGRATION_TESTS") != "1" {
 		t.Skip("set RUN_POSTGRES_INTEGRATION_TESTS=1 to run PostgreSQL integration tests")
