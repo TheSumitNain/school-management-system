@@ -114,3 +114,20 @@ This closes the route test-matrix source-coverage gap, subject to actual test ex
 **Implementation commit:** `624763aca5d003628a08be697d3e2ffa49e8d16d`.
 
 **Verification:** fetched the updated branch file and confirmed all seven named cases, opposite-permission assertion, and no-permission assertion are present. Go tests and formatting have not yet been executed in this environment. Do not mark runtime test execution or CI green until the corresponding workflow result is inspected.
+
+
+## Follow-up integration coverage — 2026-12-11
+
+Added `TestStaffSubstitutionUncoveredAndCandidateOperationsAuthorizeBeforeDataAccessPostgresIntegration` to `backend/internal/repository/staff_substitution_authorization_order_integration_test.go`.
+
+The test uses the ordinary staff fixture created by `newPostgresIntegrationRepository` and verifies that all three repository operations reject the actor with `ErrStaffSubstitutionAccessDenied` before data lookup/write:
+
+- `MarkStaffSubstitutionUncovered` (manage permission).
+- `ListStaffSubstitutionUncoveredPage` (read permission).
+- `ListStaffSubstitutionCandidates` (manage permission).
+
+This closes the previously unverified authorization-order cases for uncovered mark/history and candidate lookup. It is not a foreign-record-ID tenant-isolation test: actual foreign school rows and identifiers remain a separate pending gate. Existing cross-school tests that pass a foreign `schoolID` are not equivalent to testing a real foreign record ID.
+
+**Integration-test commit:** `62fa72e512b5dcb647403df70bed3d72d9b65f68`.
+
+**Verification status:** source committed; PostgreSQL integration test not yet executed. The existing integration fixture is guarded by `RUN_POSTGRES_INTEGRATION_TESTS=1` and requires `school_management_test`; do not run against persistent `school_management`.
