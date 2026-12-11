@@ -630,10 +630,15 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		&substituteProfile.EmploymentEndReason,&substituteProfile.EmploymentStatus);err!=nil {
 		t.Fatalf("load substitute profile for repository V109 mapping: %v",err)
 	}
+	var substituteUserID int64
+	if err=setupPool.QueryRow(ctx,`SELECT id FROM users WHERE school_id=$1 AND principal_id=$2`,
+		schoolID,substituteID).Scan(&substituteUserID);err!=nil {
+		t.Fatalf("resolve substitute user ID for profile audit rollback assertion: %v",err)
+	}
 	var profileAuditBefore int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
 		WHERE school_id=$1 AND resource_type='staff_user' AND resource_id=$2 AND action='staff.profile.updated'`,
-		schoolID,fmt.Sprint(substituteID)).Scan(&profileAuditBefore);err!=nil {
+		schoolID,fmt.Sprint(substituteUserID)).Scan(&profileAuditBefore);err!=nil {
 		t.Fatalf("count profile audit before rejected V109 update: %v",err)
 	}
 	earlierEmploymentEnd:=time.Date(2027,time.January,3,0,0,0,0,time.UTC)
@@ -647,7 +652,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	var profileAuditAfter int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
 		WHERE school_id=$1 AND resource_type='staff_user' AND resource_id=$2 AND action='staff.profile.updated'`,
-		schoolID,fmt.Sprint(substituteID)).Scan(&profileAuditAfter);err!=nil {
+		schoolID,fmt.Sprint(substituteUserID)).Scan(&profileAuditAfter);err!=nil {
 		t.Fatalf("count profile audit after rejected V109 update: %v",err)
 	}
 	if profileAuditAfter!=profileAuditBefore {
