@@ -135,11 +135,21 @@ func TestStaffSubstitutionUncoveredAndCandidateOperationsAuthorizeBeforeDataAcce
 	); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
 		t.Fatalf("unauthorized uncovered mark error=%v; want access denied before timetable lookup", err)
 	}
+	if _, err := repo.MarkStaffSubstitutionUncovered(
+		ctx, actorPrincipalID, schoolID, 0, "not-a-date", "",
+	); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("unauthorized uncovered mark with invalid input error=%v; want access denied before input validation", err)
+	}
 
 	if _, err := repo.ListStaffSubstitutionUncoveredPage(
 		ctx, actorPrincipalID, schoolID, validDate, validDate, 1, 20,
 	); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
 		t.Fatalf("unauthorized uncovered history error=%v; want access denied before history query", err)
+	}
+	if _, err := repo.ListStaffSubstitutionUncoveredPage(
+		ctx, actorPrincipalID, schoolID, "not-a-date", "", 0, 0,
+	); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("unauthorized uncovered history with invalid filters/pagination error=%v; want access denied before input validation", err)
 	}
 
 	if _, err := repo.ListStaffSubstitutionCandidates(
