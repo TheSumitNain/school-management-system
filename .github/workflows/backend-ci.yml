@@ -61,10 +61,15 @@ jobs:
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT CREATE ON DATABASE school_management_test TO school_owner"
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT USAGE, CREATE ON SCHEMA public TO school_owner"
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT TEMP ON DATABASE school_management_test TO school_owner"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE ROLE school_migrator LOGIN PASSWORD 'ci-migration-only' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT CONNECT ON DATABASE school_management_test TO school_migrator"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT school_owner TO school_migrator"
 
       - name: Verify migration login and owner role separation
         working-directory: backend
         env:
+          DB_USER: school_migrator
+          DB_PASSWORD: ci-migration-only
           DB_MIGRATION_ROLE: school_owner
           RUN_MIGRATION_ROLE_INTEGRATION_TESTS: "1"
         run: go test -count=1 ./cmd/migrate
@@ -72,6 +77,8 @@ jobs:
       - name: Apply all migrations as the disposable owner role
         working-directory: backend
         env:
+          DB_USER: school_migrator
+          DB_PASSWORD: ci-migration-only
           DB_MIGRATION_ROLE: school_owner
         run: go run ./cmd/migrate
 
@@ -81,7 +88,7 @@ jobs:
 
       - name: Assert protected objects are owned by the migration role
         working-directory: backend
-        run: PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v migration_role=school_owner -f scripts/assert_migration_object_ownership.sql
+        run: PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v migration_role=school_owner -v migration_login=school_migrator -f scripts/assert_migration_object_ownership.sql
 
       - name: Run backend tests including PostgreSQL integration
         working-directory: backend
