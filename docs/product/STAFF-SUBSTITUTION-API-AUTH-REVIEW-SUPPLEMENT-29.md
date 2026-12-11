@@ -636,3 +636,40 @@ A single-identity substitution of postgres with a restricted login would break f
 - First workflow attempt was superseded before the role-provisioning step after correcting the SQL privilege target (TEMP moved from SCHEMA to DATABASE). Do not count that cancelled attempt as a pass.
 - Corrected workflow commit: `b48b8d41a33e1f184497f2efec73583f11a629d0`. Backend CI run `48715811957` is queued/pending at the time of this note.
 - Remaining acceptance: confirm the opt-in role test passes; confirm full migrations run as owner; inspect actual ownership of audit_events, substitution tables and SECURITY DEFINER functions; then design a separate restricted runtime login and exact operation grant tests.
+
+
+## Batch 45 — migration-owner CI proof and protected-object ownership assertions
+
+**Date:** 2026-12-11
+
+### Completed CI evidence
+
+Backend CI run `48715811957` completed successfully after the migration-owner workflow changes:
+
+- Disposable owner role provisioning: PASS.
+- Existing migration login/effective owner end-to-end test: PASS.
+- Complete migration set applied with `DB_MIGRATION_ROLE=school_owner`: PASS.
+- Read-only privilege audit SQL: PASS.
+- Full Go/PostgreSQL integration suite: PASS.
+- `go vet ./...`: PASS.
+
+This is a full successful backend CI run on the workflow version that provisions the disposable owner and migrates under that role.
+
+### Additional ownership assertion gate added
+
+- Added `backend/scripts/assert_migration_object_ownership.sql`, a read-only assertion script.
+- It requires the expected migration role to exist and be NOLOGIN + non-superuser.
+- It asserts ownership of `audit_events`, `staff_substitutions`, and `staff_substitution_uncovered_periods`.
+- It asserts the owner and SECURITY DEFINER flag for selected V4/V13/V60/V105/V106/V107 functions:
+  - V13 `provision_school_system_roles`: SECURITY DEFINER.
+  - V60 `grant_staff_substitution_permissions`: SECURITY DEFINER.
+  - V4 audit mutation guard and V105–V107 substitution guards: invoker functions.
+- Backend CI now executes this assertion immediately after migrations and before the ordinary privilege inventory.
+- This new assertion gate is not yet validated by CI; the preceding run predates its addition. Await the new workflow run before treating object-owner assertions as passed.
+
+### Remaining boundaries
+
+- The migration-owner role is now exercised in ephemeral CI, but actual deployment adoption is not established.
+- Backend integration tests still run using the bootstrap postgres login; they are not restricted-runtime tests.
+- Runtime login role, exact table/column/sequence/function grants, default privileges, and SET ROLE reachability remain unresolved.
+- No production or persistent database roles/grants were changed.
