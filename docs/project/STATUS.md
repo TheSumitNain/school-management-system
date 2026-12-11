@@ -3707,3 +3707,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Do not substitute fabricated IDs or wrong-school-parameter tests for record-level tenant isolation.
 - Supplement 29 Batch 33 documents exact source prerequisites and test assertions. Implementation and PostgreSQL execution remain pending.
 - Current PR CI for previous head `79fbf6fd3cbd7aa6a82b0ab58e23891a9833e918`: frontend build complete/pass with Playwright still running; backend migrations complete with Go/PostgreSQL tests running and vet pending. A documentation-only commit now follows, so final CI for the new head must be checked separately.
+
+
+## 2026-12-11 — Actual foreign-record tenant isolation test added (Batch 34)
+
+- Added `TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration` in `backend/internal/repository/staff_substitution_tenant_isolation_integration_test.go`.
+- The rollback-scoped fixture creates a real second school, two foreign teaching users/profiles, a foreign School Admin, valid academic/assignment/timetable records, one real foreign substitution ID and one real foreign uncovered-decision ID.
+- Assertions cover home-list exclusion, cancel/replace rejection by actual foreign substitution ID, uncovered-list exclusion, foreign timetable ID mark rejection, and foreign timetable ID candidate lookup not-found.
+- Source review corrected the fixture to use a foreign School Admin as the teacher-assignment actor, as required by V17.
+- Supplement 29 Batch 34 documents exact scope and test status. Source is added; Go compilation/formatting and PostgreSQL execution remain pending CI. This does not prove restricted `school_runtime` privileges.
