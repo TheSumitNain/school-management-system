@@ -4389,9 +4389,6 @@ test("staff substitution history exports every matching page", async ({ page }) 
 
 test("staff substitution CSV export preserves the selected date and staff filters across every page", async ({ page }) => {
   const coverDate = schoolDateValue();
-  const [year, month] = coverDate.split("-").map(Number);
-  const monthFrom = `${year}-${String(month).padStart(2, "0")}-01`;
-  const monthTo = `${year}-${String(month).padStart(2, "0")}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
   const rows = Array.from({ length: 51 }, (_, index) => ({
     id: index + 1, timetable_entry_id: 700 + index, cover_date: coverDate,
     original_teacher_principal_id: 501, original_teacher_name: "Original Teacher",
@@ -8683,6 +8680,9 @@ test("substitution staff lookup uses debounced 50-row directory search", async (
 
 test("substitution history resets pagination when the staff filter narrows", async ({ page }) => {
   const coverDate = schoolDateValue();
+  const [year, month] = coverDate.split("-").map(Number);
+  const monthFrom = `${year}-${String(month).padStart(2, "0")}-01`;
+  const monthTo = `${year}-${String(month).padStart(2, "0")}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
   const rows = Array.from({ length: 51 }, (_, index) => ({
     id: index + 1,
     timetable_entry_id: 700 + index,
