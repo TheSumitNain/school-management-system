@@ -96,6 +96,16 @@ func TestStaffSubstitutionRuntimeRoleBoundaryPostgresIntegration(t *testing.T) {
 	}
 }
 
+func assertRuntimeTriggerRejected(t *testing.T,ctx context.Context,pool *pgxpool.Pool,statement,label,expectedCode string) {
+	t.Helper()
+	_,err:=pool.Exec(ctx,statement)
+	if err==nil { t.Errorf("%s unexpectedly succeeded",label); return }
+	var pgErr *pgconn.PgError
+	if !errors.As(err,&pgErr)||pgErr.Code!=expectedCode {
+		t.Errorf("%s failed with %v; expected PostgreSQL SQLSTATE %s",label,err,expectedCode)
+	}
+}
+
 func assertRuntimeStatementDenied(t *testing.T,ctx context.Context,pool *pgxpool.Pool,statement,label string) {
 	t.Helper()
 	tx,err:=pool.Begin(ctx)
@@ -531,6 +541,32 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		t.Fatalf("verify uncovered-period lifecycle audit events: %v",err)
 	}
 	if uncoveredAuditCount!=2 { t.Fatalf("uncovered decision must write marked+resolved audit events, got %d",uncoveredAuditCount) }
+
+	// V105 permits only the single open-to-resolved transition. Once resolved,
+	// the decision's reason and lifecycle state are immutable and deletion is
+	// prohibited. Use the privileged setup connection so these assertions reach
+	// the trigger guard rather than stopping at school_runtime's missing UPDATE.
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`UPDATE public.staff_substitution_uncovered_periods SET reason='rewritten history' WHERE id=%d`,uncoveredID),
+		"mutate resolved uncovered reason","23514")
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`UPDATE public.staff_substitution_uncovered_periods SET status='open',resolved_by_principal_id=NULL,resolved_at=NULL,resolved_substitution_id=NULL WHERE id=%d`,uncoveredID),
+		"reopen resolved uncovered decision","23514")
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`DELETE FROM public.staff_substitution_uncovered_periods WHERE id=%d`,uncoveredID),
+		"delete resolved uncovered decision","23514")
+	var unchangedUncoveredStatus,unchangedUncoveredReason string
+	if err=setupPool.QueryRow(ctx,`SELECT status,reason FROM staff_substitution_uncovered_periods WHERE id=$1 AND school_id=$2`,uncoveredID,schoolID).Scan(&unchangedUncoveredStatus,&unchangedUncoveredReason);err!=nil {
+		t.Fatalf("verify rejected V105 history mutations: %v",err)
+	}
+	if unchangedUncoveredStatus!="resolved"||unchangedUncoveredReason!="Runtime resolver integration fixture" {
+		t.Fatalf("rejected V105 history mutations changed the decision: status=%q reason=%q",unchangedUncoveredStatus,unchangedUncoveredReason)
+	}
+	var unchangedUncoveredAuditCount int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND resource_type='staff_substitution_uncovered_period' AND resource_id=$2`,schoolID,fmt.Sprint(uncoveredID)).Scan(&unchangedUncoveredAuditCount);err!=nil {
+		t.Fatalf("verify V105 history mutation audit count: %v",err)
+	}
+	if unchangedUncoveredAuditCount!=2 { t.Fatalf("rejected V105 history mutations must not add audit events; got %d",unchangedUncoveredAuditCount) }
 
 	// Seed a valid, previous-Monday row through the privileged fixture pool.
 	// The runtime lifecycle methods must reject historical coverage and leave
