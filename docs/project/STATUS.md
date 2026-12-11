@@ -3889,3 +3889,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 - Backend workflow run [48718150003](https://github.com/TheSumitNain/school-management-system/actions/runs/48718150003) completed successfully. The restricted-login runtime privilege inventory, migration-owner role setup, migration execution, protected-object ownership assertions, full Go/PostgreSQL integration suite, and `go vet` all passed.
 - This confirms the read-only inventory works when authenticated as `school_runtime`; it does not yet prove successful feature DML or the final minimum API grant matrix. Those remain open and are documented in Supplement 33.
+
+
+## 2026-12-11 — Restricted runtime two-pool harness contract (Batch 51)
+
+- Inspected the current runtime boundary integration test: it proves login/ownership/schema/owner-role denials only; it does not perform successful Staff Substitution DML.
+- Confirmed the existing `newPostgresIntegrationRepository` helper wires fixture setup and repository operations to one privileged pool, so it cannot be reused directly as runtime acceptance proof.
+- Specified the required two-pool harness: privileged setup/assertion pool for fixtures/grant provisioning/assertions/cleanup; dedicated `school_runtime` pool used exclusively by `NewAcademicRepository(runtimePool)` for list/create/cancel/replace and trigger workflows. Live RBAC authorization must execute normally under runtime identity.
+- Added [Staff Substitution Restricted Runtime Test Harness Design — Supplement 34](../product/STAFF-SUBSTITUTION-RESTRICTED-RUNTIME-HARNESS-SUPPLEMENT-34.md).
+- No grants, migrations, production settings, or persistent DB changes were made. Successful runtime DML remains pending.
