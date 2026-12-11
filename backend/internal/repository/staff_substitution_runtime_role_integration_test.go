@@ -345,7 +345,7 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 	}
 	sortedProfileLock:=strings.Index(v60Definition,"ORDER BY sp.principal_id")
 	originalEligibilityLock:=strings.Index(v60Definition,"original_sp.employment_status='active'")
-	substituteEligibilityLock:=strings.Index(v60Definition,"sp.employment_status='active'")
+	substituteEligibilityLock:=strings.Index(v60Definition,"WHERE sp.principal_id=NEW.substitute_teacher_principal_id")
 	if sortedProfileLock<0||originalEligibilityLock<0||substituteEligibilityLock<0||
 		sortedProfileLock>originalEligibilityLock||sortedProfileLock>substituteEligibilityLock {
 		t.Fatalf("V60 must lock both staff profiles in principal-ID order before role-specific eligibility locks")
