@@ -30,6 +30,16 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 		t.Fatalf("load home actor fixture: %v", err)
 	}
 	ctx = integrationSchoolCalendarContextForSchool(t, ctx, pool, homeSchoolID)
+	// The shared integration helper creates a user/principal but deliberately
+	// does not create an HR profile. Repository authorization requires active
+	// staff employment, so complete the home actor fixture before assigning role.
+	suffix := time.Now().UnixNano()
+	if _, err := tx.Exec(ctx, `INSERT INTO staff_profiles
+		(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type)
+		VALUES($1,$2,$3,'Home School Admin','School Administrator','9876543212','non_teaching')`,
+		homeActorID, homeSchoolID, fmt.Sprintf("HA-%d", suffix)); err != nil {
+		t.Fatalf("create home actor staff profile: %v", err)
+	}
 
 	// The repository requires the normal School Admin permission path. Grant
 	// the helper-created home actor the provisioned system role as existing
@@ -75,7 +85,6 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 		t.Fatalf("grant home actor School Admin role: %v", err)
 	}
 
-	suffix := time.Now().UnixNano()
 	var foreignSchoolID int64
 	if err := tx.QueryRow(ctx, `INSERT INTO schools(name,code,status)
 		VALUES($1,$2,'pending_setup') RETURNING id`,
