@@ -97,3 +97,20 @@ For allowed cases, a nil service may continue to provide a controlled 503 provin
 - No Go tests were executed during this static review.
 - No application source, migration, database, grant, CI or runtime configuration was changed.
 - This document records verified source state and pending test work; it does not mark Staff Substitution authorization complete.
+
+
+## Follow-up implementation — 2026-12-11
+
+The route-level test table in `backend/cmd/api/main_test.go` was expanded after the static review:
+
+- Added the four previously missing routes: uncovered list, uncovered mark, eligible candidates, and replace.
+- All seven substitution routes now assert denial (403) with no effective permission.
+- Each read route now asserts that manage-only permission is insufficient.
+- Each manage route now asserts that read-only permission is insufficient.
+- Each exact route permission is asserted to pass the route middleware and reach the nil-service handler (503).
+
+This closes the route test-matrix source-coverage gap, subject to actual test execution. The 503 is intentionally a middleware reachability signal; it does not claim successful service behavior.
+
+**Implementation commit:** `624763aca5d003628a08be697d3e2ffa49e8d16d`.
+
+**Verification:** fetched the updated branch file and confirmed all seven named cases, opposite-permission assertion, and no-permission assertion are present. Go tests and formatting have not yet been executed in this environment. Do not mark runtime test execution or CI green until the corresponding workflow result is inspected.
