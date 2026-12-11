@@ -351,6 +351,10 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 		timetableEntryLock>sortedProfileLock||sortedProfileLock>originalEligibilityLock||sortedProfileLock>substituteEligibilityLock {
 		t.Fatalf("V60 must lock the timetable entry first, then both staff profiles in principal-ID order before role-specific eligibility locks")
 	}
+	if !strings.Contains(v60Definition,"ORDER BY sp.principal_id\n   FOR SHARE")||
+		!strings.Contains(v60Definition,"FOR SHARE OF sp,u") {
+		t.Fatal("V60 canonical profile pre-lock must preserve V92 SHARE/FK KEY SHARE compatibility")
+	}
 
 	triggerFunctions:=[]string{
 		"lock_v61_staff_substitution_slot",
