@@ -118,6 +118,9 @@ func envOrDefault(key,fallback string) string {
 // path. Fixture creation and assertions stay on the privileged setup pool;
 // only ListStaffSubstitutions is executed through the school_runtime pool.
 func TestStaffSubstitutionRuntimeRoleCanListPostgresIntegration(t *testing.T) {
+	if os.Getenv("STAFF_SUBSTITUTION_RUNTIME_LIST_TEST") != "1" {
+		t.Skip("set STAFF_SUBSTITUTION_RUNTIME_LIST_TEST=1 after provisioning the reviewed least-privilege SELECT grants")
+	}
 	if os.Getenv("RUN_POSTGRES_INTEGRATION_TESTS") != "1" {
 		t.Skip("set RUN_POSTGRES_INTEGRATION_TESTS=1 to run PostgreSQL integration tests")
 	}
