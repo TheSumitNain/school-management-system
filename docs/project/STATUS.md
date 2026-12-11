@@ -3935,7 +3935,7 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 - Added a separate two-pool PostgreSQL integration test that seeds a real, V60-trigger-validated substitution using the privileged setup pool and verifies exactly that row is returned through the `school_runtime` pool.
 - The runtime login receives only the existing SELECT surface. No runtime write grants were added.
-- CI validation is pending. This extends the earlier empty-list proof but does not yet prove create/cancel/replace or audit INSERT.
+- Backend CI run `48720937003` passed the corrected non-empty runtime list integration test, full Go/PostgreSQL suite, migration-owner checks, privilege audit, ownership assertions, and `go vet ./...`. It does not prove create/cancel/replace or audit INSERT.
 - Details: [Non-empty Restricted Runtime List Proof (Supplement 39)](../product/STAFF-SUBSTITUTION-RUNTIME-NONEMPTY-LIST-SUPPLEMENT-39.md).
 
 ## 2026-12-11 — Runtime non-empty list CI correction (Batch 56)
@@ -3959,7 +3959,7 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Identified that V105's automatic open-uncovered resolution requires limited UPDATE on `staff_substitution_uncovered_periods`; V106/V107 row locks may require narrowly scoped UPDATE privileges in addition to SELECT. Exact column grants remain unapproved pending actual restricted-role tests.
 - The original V60 trigger body still needs complete inventory before the create grant matrix is final. No grants were added.
 - Added [Runtime Create Dependency Analysis — Supplement 42](../product/STAFF-SUBSTITUTION-RUNTIME-CREATE-DEPENDENCY-ANALYSIS-SUPPLEMENT-42.md).
-- Batch 56 corrected import CI is running separately; no positive non-empty list pass is claimed yet. No persistent or production DB was changed.
+- Batch 56 later closed successfully in backend CI run `48720937003` as recorded in the closure entry above. No runtime write grants or production/persistent database changes were made.
 
 
 ## 2026-12-11 — Complete substitution create trigger inventory (Batch 58)
@@ -3969,3 +3969,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - V105's AFTER INSERT resolver updates only `status`, `resolved_by_principal_id`, `resolved_at`, and `resolved_substitution_id` on a matching open uncovered-period declaration; its audit trigger writes to `audit_events`.
 - PostgreSQL row-locking SELECT requires UPDATE privilege on locked relations. Because a column-level UPDATE grant still permits direct mutation of that column, no lock-related UPDATE grants have been approved. The supplement records controlled SECURITY DEFINER options and required negative-DML/ownership tests.
 - No runtime grants, migrations, or database objects changed. At the time this inventory was committed, corrected CI run `48720937003` was still executing; its later successful completion is recorded in the subsequent Batch 56 closure entry below.
+
+
+## 2026-12-11 — SECURITY DEFINER boundary review for substitution create (Batch 59)
+
+- Confirmed CreateStaffSubstitution attaches no implicit calendar: it requires an authenticated schooltime.Calendar already present in context, then locks the school timezone through V103's SECURITY DEFINER helper before reading the timetable entry.
+- Reviewed the full trigger bodies: V60 validation locks timetable/staff/user/teacher-subject rows; V106 and V107 take additional FOR SHARE locks; V105's resolver performs a narrowly constrained open-to-resolved UPDATE and its audit trigger inserts the resolution audit.
+- SECURITY DEFINER is technically viable for these trusted trigger functions because they are owned by the migration owner when migrations run under SET ROLE school_owner, and their bodies schema-qualify application relations and set search_path=pg_catalog,public. However, changing trigger functions to SECURITY DEFINER broadens the authority of every DML caller that can fire those triggers. The migration must therefore preserve immutable-transition checks, explicitly assert function ownership/security/search_path, and include negative direct-DML tests on all trigger target relations.
+- A runtime Create test must attach a calendar using schooltime.NewCalendar + schooltime.WithCalendar; a context without the authenticated calendar must fail before SQL writes. No timezone should be inferred from DB or environment.
+- No migration, grant, code, or database object changed in this batch. No UPDATE grant was given to school_runtime.
+- Details: [Runtime Create Trigger Inventory — Supplement 43](../product/STAFF-SUBSTITUTION-RUNTIME-CREATE-TRIGGER-INVENTORY-SUPPLEMENT-43.md). The next implementation batch should first add the dedicated create test fixture with the authenticated calendar context, then introduce the narrowly scoped trigger-function privilege migration only after negative-DML acceptance cases are specified.
