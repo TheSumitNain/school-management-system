@@ -82,7 +82,7 @@ The requested permission-revocation and explicit-DENY concern is already represe
 - `exact_delegation_revocation_v16_integration_test.go` independently proves that revoking an exact delegation does not reactivate a custom-role grant or ALLOW override when a new delegation for the same permission is created; explicit rebinding is required.
 - `authorizeAcademic` reloads the actor and calls the shared `loadEffectivePermissions` on each repository operation. The resolver loads current role/delegation/override rows and removes explicitly denied permissions. This is a live DB check, not a token-cached permission decision.
 
-This establishes shared RBAC behavior and source-level wiring. It does **not** by itself prove that every Staff Substitution operation is denied after revocation while connected as `school_runtime`; that end-to-end restricted-login proof remains an explicit acceptance item unless the runtime lifecycle test demonstrates it.
+This establishes shared RBAC behavior and source-level wiring. Batch 94 extends `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration`: after the runtime pool successfully completes create/replace/cancel and verifies lifecycle/audit invariants, the privileged setup pool revokes the fixture School Admin role. The same still-open `school_runtime` connection then attempts a fresh history read and must receive `ErrStaffSubstitutionAccessDenied`. This specifically tests that runtime authorization is re-evaluated against live RBAC state rather than a cached permission snapshot. The new assertion is awaiting latest-head Backend CI; it is not yet counted as passing.
 
 ## Latest implementation evidence — Batch 93
 
