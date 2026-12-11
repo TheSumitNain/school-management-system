@@ -1157,7 +1157,22 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,created.ID,schoolID).Scan(&oldStatus);err!=nil { t.Fatalf("verify replaced substitution status: %v",err) }
 	if oldStatus!="cancelled" { t.Fatalf("replaced substitution status=%q, want cancelled",oldStatus) }
 
-	if err=NewAcademicRepository(runtimePool).CancelStaffSubstitution(calendarCtx,actorID,schoolID,replacement.ID);err!=nil { t.Fatalf("cancel replacement as restricted runtime: %v",err) }
+	// Cancellation must not depend on permission to create another
+	// substitution. Keep audit INSERT and narrow lifecycle UPDATE, but revoke
+	// staff_substitutions INSERT before exercising the real Cancel path.
+	if _,err=setupPool.Exec(ctx,`REVOKE INSERT ON TABLE staff_substitutions FROM school_runtime`);err!=nil {
+		t.Fatalf("revoke substitution INSERT before cancel-only proof: %v",err)
+	}
+	var cancelHasSubstitutionInsert bool
+	if err=runtimePool.QueryRow(ctx,`SELECT has_table_privilege(current_user,'public.staff_substitutions','INSERT')`).Scan(&cancelHasSubstitutionInsert);err!=nil {
+		t.Fatalf("inspect cancel-only substitution INSERT privilege: %v",err)
+	}
+	if cancelHasSubstitutionInsert {
+		t.Fatal("school_runtime unexpectedly has staff_substitutions INSERT during the cancel-only proof")
+	}
+	if err=NewAcademicRepository(runtimePool).CancelStaffSubstitution(calendarCtx,actorID,schoolID,replacement.ID);err!=nil {
+		t.Fatalf("cancel replacement without substitution INSERT privilege: %v",err)
+	}
 	var finalStatus string
 	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,replacement.ID,schoolID).Scan(&finalStatus);err!=nil { t.Fatalf("verify cancelled replacement status: %v",err) }
 	if finalStatus!="cancelled" { t.Fatalf("replacement status=%q, want cancelled",finalStatus) }
