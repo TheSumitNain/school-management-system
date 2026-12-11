@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Batch:** 60  
-**Status:** Code committed; CI result pending.
+**Status:** Validated by backend CI (run 48723219281).
 
 ## Change
 
@@ -24,6 +24,6 @@ The repository maps a missing calendar from `schooltime.CalendarFromContext` to 
 
 ## Validation
 
-Commit `d9a8c2d` adds the test. The associated backend CI run has not yet been observed. Until the full PostgreSQL integration suite and `go vet ./...` pass, this batch is not considered validated. The positive create path, trigger privilege changes, and audit INSERT remain pending.
+Commit `d9a8c2d` adds the test. The retry backend CI run `48723219281` completed successfully. PostgreSQL integration tests and `go vet ./...` both passed. The calendar-gate test is therefore validated. The positive create path, trigger privilege changes, and audit INSERT remain pending.
 
 No migration, persistent grant, or production database change was made.
