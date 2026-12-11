@@ -1,0 +1,69 @@
+# Staff Substitution Operation-by-Operation Runtime Grant Matrix — Supplement 99
+
+**Date:** 2026-12-11  
+**Branch:** `feature/academic-assignment-lifecycle`  
+**Scope:** Consolidate the actual disposable `school_runtime` GRANT statements with repository SQL and SECURITY DEFINER trigger boundaries. This is a review matrix, not a production grant manifest.
+
+## Shared authorization read surface
+
+Every operation calls live `staffSubstitutionAuthorize` / `timetableAuthorize` before its protected workflow query. The restricted integration fixtures grant SELECT on:
+
+`auth_principals`, `users`, `schools`, `principal_roles`, `roles`, `role_permissions`, `permissions`, `role_permission_delegations`, `user_permission_overrides`, and `staff_profiles`.
+
+These grants support live principal/school state and effective role/delegation/override resolution. They are SELECT-only in the reviewed substitution fixture paths. The shared auth resolver is broader application infrastructure, so a production-wide grant must be reconciled with its complete query surface, not inferred solely from this feature's test list.
+
+## Operation matrix
+
+| Operation | Direct relation privileges evidenced in disposable fixture | Direct SQL purpose | Runtime integration evidence |
+|---|---|---|---|
+| Substitution list | `SELECT staff_substitutions` + shared authorization SELECT | Tenant/date/staff-filtered history read | `TestStaffSubstitutionRuntimeRoleCanListPostgresIntegration`; `TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration` |
+| Candidate availability | `SELECT timetable_entries`, `academic_years`, `staff_profiles`, `users`, `teacher_subject_assignments`, `staff_substitutions`, `staff_leave_requests` + shared authorization SELECT | One scoped lesson/candidate/workload query and invalid-lesson existence check | Candidate query executes through `school_runtime` in `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration`; expected eligible teachers are asserted |
+| Create substitution | `SELECT timetable_entries` and the candidate/validation relations above; `INSERT staff_substitutions`; `INSERT audit_events`; shared authorization SELECT | Read selected lesson, insert assignment, append direct lifecycle audit, read inserted snapshot | `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration` |
+| Cancel substitution | `SELECT staff_substitutions`; narrow column `UPDATE` on `status`, `cancelled_by_principal_id`, `cancelled_at`, `updated_at`; `INSERT audit_events`; shared authorization SELECT | Lock current assignment, update only terminal lifecycle fields, append direct cancellation audit | Same restricted lifecycle integration test; verify the exact columns and protected immutable columns |
+| Replace substitution | `SELECT staff_substitutions`; narrow lifecycle column `UPDATE`; `INSERT staff_substitutions`; `INSERT audit_events`; shared authorization SELECT | Atomically cancel old row, insert replacement snapshot, append both lifecycle audit events | Same restricted lifecycle integration test; rollback and terminal-state assertions |
+| Mark uncovered | `SELECT staff_substitution_uncovered_periods` + shared authorization SELECT; `INSERT staff_substitution_uncovered_periods` | Insert an open decision and read back its immutable snapshot | `TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration` |
+| List uncovered history | `SELECT staff_substitution_uncovered_periods` + shared authorization SELECT | Count and page the tenant/date-filtered immutable history | Same uncovered runtime integration test |
+
+## Privileges intentionally not required by these feature paths
+
+- No runtime `UPDATE`, `DELETE` or `TRUNCATE` on `staff_substitution_uncovered_periods`.
+- No runtime `UPDATE`, `DELETE` or `TRUNCATE` on `audit_events`.
+- No runtime `DELETE` or `TRUNCATE` on `staff_substitutions`.
+- No runtime UPDATE on immutable `staff_substitutions` columns: `school_id`, `timetable_entry_id`, `period_id`, `cover_date`, `original_teacher_principal_id`, `substitute_teacher_principal_id`, `reason`, `created_by_principal_id`.
+- No runtime UPDATE on timetable, staff profile, user, teacher-subject assignment, authorization or leave relations for substitution trigger side effects.
+- No direct runtime EXECUTE on trigger-only V109/V110 SECURITY DEFINER functions. Protected trigger functions are owned by `school_owner`, SECURITY DEFINER, fixed `search_path=pg_catalog, public`; trigger execution is validated by actual DML rather than granting the application role function execution.
+- No sequence privilege is presumed: PostgreSQL 18 disposable integration runs must prove identity-column inserts without adding a sequence grant.
+- No schema/database CREATE, object ownership, superuser, CREATEROLE, CREATEDB, migration role membership or `SET ROLE school_owner` capability.
+
+## Important distinction: repository writes vs trigger side effects
+
+Create/cancel/replace directly insert lifecycle audit events through repository SQL, so their test fixture explicitly grants `INSERT` on `audit_events`. The uncovered repository path does not directly insert an audit event; the V105 SECURITY DEFINER audit trigger appends it. The uncovered runtime fixture therefore grants INSERT only on `staff_substitution_uncovered_periods`, and the integration test asserts exactly one audit event appears. Do not add runtime audit INSERT solely because the trigger writes audit history.
+
+Similarly, V105 may resolve an open uncovered decision from a trusted SECURITY DEFINER trigger after substitution creation. That trusted trigger effect does not grant the application role UPDATE on uncovered history.
+
+## Evidence limitations / remaining proof
+
+1. The lifecycle integration fixture combines create, cancel and replacement grants. It proves the combined lifecycle path, but it is not yet a separately isolated least-privilege proof for each individual mutation. A final least-privilege test should start with the operation's exact grants and explicitly deny unrelated table/column privileges.
+2. Candidate lookup is exercised in the restricted create integration fixture, whose grant set is broader than a candidate-only grant set. The query's read dependencies are known, but a dedicated candidate-only least-privilege fixture is still desirable.
+3. The uncovered runtime test is the cleanest isolated grant fixture: it grants shared authorization SELECT, uncovered-history SELECT and uncovered-history INSERT only. It proves the trigger appends one audit event without a direct audit INSERT grant, and explicitly denies UPDATE/DELETE on uncovered history and UPDATE/DELETE/TRUNCATE on audit history.
+4. The feature tests do not constitute a complete application-wide runtime grant manifest. Authorization loaders and other API modules may need additional objects; do not use this matrix as a blanket role provisioning script.
+5. The deployment provisioning artifact remains unavailable in the reviewed repository locations. Production role provisioning and persistent grants remain blocked pending deployment-owner evidence and a deployment-equivalent disposable test.
+
+## Release decision
+
+**Operation matrix status: reviewed, not approved for production.** It is now sufficiently specific to guide isolated least-privilege tests, but lifecycle/candidate grants still need per-operation isolation and the production deployment mechanism must be inspected. No persistent grant, migration, schema or deployment secret was changed.
+
+## Source files reviewed
+
+- `backend/internal/repository/staff_substitution_repository.go`
+- `backend/internal/repository/staff_substitution_candidates.go`
+- `backend/internal/repository/staff_substitution_uncovered_repository.go`
+- `backend/internal/repository/staff_substitution_runtime_role_integration_test.go`
+- `backend/internal/repository/staff_substitution_runtime_uncovered_integration_test.go`
+- `backend/internal/repository/staff_substitution_authorization_order_integration_test.go`
+- `docs/product/STAFF-SUBSTITUTION-RUNTIME-GRANT-DEPENDENCY-SUPPLEMENT-33.md`
+- `docs/product/STAFF-SUBSTITUTION-DEPLOYMENT-ROLE-PROVISIONING-REVIEW-SUPPLEMENT-98.md`
+
+## CI state at review
+
+Latest known PR workflow run IDs remain Backend `48789039154` and Frontend `48789039013`; reruns were repeatedly cancelled/queued during this review. Do not claim latest source head has a completed green backend or Playwright result. Re-check GitHub Actions before closing the exit gate.
