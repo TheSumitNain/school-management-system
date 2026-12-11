@@ -83,6 +83,6 @@ The substitution write path enforces the teacher employment interval at the data
 See [Staff Substitution Joining-Date Database Guard Supplement 70](../product/STAFF-SUBSTITUTION-JOINING-DATE-DATABASE-GUARD-SUPPLEMENT-70.md) for the migration and restricted-runtime integration proof.
 
 
-## Concurrent teacher lock ordering
+## Concurrent eligibility locks
 
-V60 locks the timetable entry first, then acquires both original and substitute staff-profile row locks in ascending `principal_id` order using `FOR SHARE` (V111), before the role-specific eligibility checks. This retains V92 compatibility with timetable teacher foreign-key `KEY SHARE` locks. This avoids a deadlock when concurrent substitution requests use the same two teachers in opposite roles. The V60 trigger remains behind the migration-owner SECURITY DEFINER boundary; the runtime role receives no protected-table UPDATE grant.
+V92 keeps original/substitute staff-profile and substitute-user eligibility locks at `FOR SHARE`. These locks are mutually compatible across concurrent Create operations and compatible with timetable teacher foreign-key `KEY SHARE` locks, avoiding the assignment-end lock inversion V92 was designed to prevent. They still conflict with profile/status UPDATE locks, so V109 and the V60 eligibility trigger serialize employment-date changes against substitution creation. The V60 trigger remains behind the migration-owner SECURITY DEFINER boundary; the runtime role receives no protected-table UPDATE grant.
