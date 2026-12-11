@@ -4418,9 +4418,9 @@ test("staff substitution CSV neutralizes spreadsheet formulas in exported text f
     original_teacher_principal_id:501,original_teacher_name:"+cmd|' /C calc'!A0",
     substitute_teacher_principal_id:502,substitute_teacher_name:"Substitute Teacher",
     approved_leave_request_id:null,reason:"Operational reason",status:"active",
-    section_name:"A",class_name:"=1+1",subject_name:"Mathematics",
+    section_name:" -1+2",class_name:"=1+1",subject_name:"\t@SUM(1,1)",
     period_number:2,period_name:"Period 2",starts_at:"09:40",ends_at:"10:20",
-    room:"Room 12",created_by_principal_id:101,created_at:"2026-11-15T10:00:00.000Z",
+    room:'Room "A"',created_by_principal_id:101,created_at:"2026-11-15T10:00:00.000Z",
   };
   await signInAndOpenStaff(page,[],undefined,["staff.substitutions.read"]);
   await page.route("**/api/school/staff-substitutions?*",async route=>{
@@ -4439,7 +4439,10 @@ test("staff substitution CSV neutralizes spreadsheet formulas in exported text f
   expect(path).toBeTruthy();
   const csv=await readFile(path!,"utf8");
   expect(csv).toContain('"\'=1+1"');
+  expect(csv).toContain('"\' -1+2"');
+  expect(csv).toContain('"\t@SUM(1,1)"');
   expect(csv).toContain("\"'+cmd|' /C calc'!A0\"");
+  expect(csv).toContain('"Room ""A"""');
 });
 
 test("substitution-history-only permission opens read-only history without loading the staff directory", async ({ page }) => {
