@@ -1,3 +1,11 @@
+## Latest create-only privilege checkpoint — Batch 101
+
+- Source commit: `1e027dc3a3c8b714ca9aa164cb48703726f69bff`.
+- The restricted runtime integration test now runs candidate lookup after revoking lifecycle writes, then restores only INSERT privileges and executes Create while explicitly asserting no UPDATE privilege on `staff_substitutions`. Narrow cancellation UPDATE columns are granted only before subsequent Cancel/Replace checks.
+- Backend run [48790302160](https://github.com/TheSumitNain/school-management-system/actions/runs/48790302160) was initially cancelled before job setup; rerun requested and currently pending.
+- Frontend run [48790302099](https://github.com/TheSumitNain/school-management-system/actions/runs/48790302099) was rerun after cancellation and is in progress/queued for its job.
+- New privilege assertions: implemented, not yet CI-validated. Do not close the backend gate until PostgreSQL integration and `go vet` finish successfully.
+
 ## Latest candidate grant-isolation test checkpoint — Batch 100
 
 - Source commit: `9cd20fc0ded06c6e476fdf3a28eec1828eebfd6b`.
