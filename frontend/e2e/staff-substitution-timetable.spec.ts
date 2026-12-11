@@ -64,10 +64,13 @@ test("teacher timetable shows only the authenticated teacher's dated substitute 
     expect(query).toContain("academic_year_id=2026");
     expect(query).not.toContain("teacher_principal_id");
   }
-  for (const width of [320, 390, 768, 1280]) {
+  for (const width of [320, 360, 390, 768, 1024, 1270, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const fits = await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1);
     expect(fits, `Teacher cover panel should fit at ${width}px`).toBe(true);
   }
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1), "Teacher cover panel should fit in landscape tablet orientation").toBe(true);
 });

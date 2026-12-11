@@ -196,5 +196,20 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
       () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       { message: `Staff Management ${section.tab} should not overflow in landscape` },
     ).toBe(true);
+    if (section.tab === "Substitutions") {
+      const workspace = page.locator(".staff-substitution-workspace");
+      await expect(workspace).toBeVisible();
+      expect(await workspace.evaluate(element => element.scrollWidth <= element.clientWidth + 1), "Staff Substitution workspace should fit in landscape").toBe(true);
+      for (const panel of await page.locator(".staff-substitution-panel").all()) {
+        expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1), "Staff Substitution history panels should fit in landscape").toBe(true);
+      }
+    }
+  }
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const tabletWorkspace = page.locator(".staff-substitution-workspace");
+  expect(await tabletWorkspace.evaluate(element => element.scrollWidth <= element.clientWidth + 1), "Staff Substitution workspace should fit on a landscape tablet").toBe(true);
+  for (const panel of await page.locator(".staff-substitution-panel").all()) {
+    expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1), "Staff Substitution history panels should fit on a landscape tablet").toBe(true);
   }
 });
