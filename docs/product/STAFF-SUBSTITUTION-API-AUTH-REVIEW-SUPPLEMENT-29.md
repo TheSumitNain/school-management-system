@@ -87,8 +87,8 @@ For allowed cases, a nil service may continue to provide a controlled 503 provin
 |---|---|---|
 | `SUB-AUTH-03-ROUTES` | All seven route registrations and exact permissions mapped from current branch source | DONE |
 | `SUB-AUTH-03-EXISTING` | Existing route-level HTTP permission tests inventoried | DONE |
-| `SUB-AUTH-03-COVERAGE` | Route-level test coverage for all seven routes | PARTIAL — 3 covered, 4 missing |
-| `SUB-AUTH-03-READ-MANAGE` | Explicit read-only/manage-only separation across all seven routes | PENDING |
+| `SUB-AUTH-03-COVERAGE` | Source test coverage for all seven routes | DONE — all seven cases added; execution pending |
+| `SUB-AUTH-03-READ-MANAGE` | Explicit read-only/manage-only separation across all seven routes | DONE in source; execution pending |
 | `SUB-AUTH-03-AUTHN` | Substitution-specific unauthenticated route matrix | PENDING; generic middleware tests exist |
 
 ## Change and verification boundary
@@ -131,3 +131,41 @@ This closes the previously unverified authorization-order cases for uncovered ma
 **Integration-test commit:** `62fa72e512b5dcb647403df70bed3d72d9b65f68`.
 
 **Verification status:** source committed; PostgreSQL integration test not yet executed. The existing integration fixture is guarded by `RUN_POSTGRES_INTEGRATION_TESTS=1` and requires `school_management_test`; do not run against persistent `school_management`.
+
+
+## Follow-up fixture feasibility — Batch 30
+
+**Date:** 2026-12-11  
+**Scope:** Determine whether the existing PostgreSQL integration fixtures can support genuine cross-tenant record-ID tests. No application, migration, grant or database changes were made.
+
+### Confirmed fixture building blocks
+
+- `staff_substitution_v60_workflow_integration_test.go` already creates a rollback-scoped transaction with an authorized School Admin actor, teaching staff, academic year, classes, sections, subjects, periods, teacher-subject assignments, timetable entries and real substitution records.
+- `school_system_role_provisioning_v13_integration_test.go` confirms that inserting a second `schools` row provisions that tenant's system School Admin and Teacher roles through the V13 trigger.
+- The existing workflow fixture's `schoolID + 999999` check remains a wrong-school-scope argument test, not a foreign-record test.
+
+### Constraints for a genuine foreign-record fixture
+
+A valid second-tenant substitution cannot be fabricated by inserting only a foreign `school_id`. V60/V105 composite foreign keys and validation triggers require a consistent tenant graph: foreign-school users and staff profiles, academic year, class/section/subject, period, teacher assignments and timetable entry. The foreign substitution must be inserted against that graph and its own valid teacher/creator principals. A separate foreign timetable entry/date is needed for an uncovered decision because an active substitution and an open uncovered declaration for the same lesson/date conflict by design.
+
+### Required assertions for the next implementation
+
+Use the authorized home-school actor and home-school ID while passing actual foreign identifiers:
+
+1. Cancel foreign substitution ID → `ErrStaffSubstitutionNotFound`; verify foreign row remains active.
+2. Replace foreign substitution ID → `ErrStaffSubstitutionNotFound`; verify no replacement/cancellation occurred.
+3. Home-school substitution list → no foreign substitution ID.
+4. Home-school uncovered history → no foreign uncovered ID.
+5. Mark uncovered using a real foreign timetable-entry ID under home-school scope → rejected; no home-school uncovered row created.
+6. Candidate lookup using a real foreign timetable-entry ID under home-school scope → `ErrStaffSubstitutionNotFound` and no foreign candidate data returned.
+
+The test should run in a rollback-scoped transaction and use real generated IDs. It must not substitute guessed IDs or rely on a foreign school ID alone.
+
+### Batch 30 disposition
+
+- `SUB-AUTH-02-SQL`: DONE — source predicates and composite tenant constraints previously reviewed.
+- `SUB-AUTH-02-TEST`: PARTIAL — authorization-order tests exist; real foreign-record-ID test remains pending.
+- `SUB-AUTH-03-COVERAGE`: source DONE; Go test execution pending.
+- `SUB-AUTH-03-READ-MANAGE`: source DONE; Go test execution pending.
+- `SUB-AUTH-03-AUTHN`: PENDING — no dedicated seven-route unauthenticated matrix confirmed.
+- No new test code was committed in this batch because the second-tenant graph must be complete and constraint-valid before its IDs can serve as reliable isolation evidence.
