@@ -18,6 +18,7 @@ On tab exit, the workspace cancels in-flight requests for:
 - The staff substitution query-key family.
 - Debounced timetable lesson-option queries.
 - Staff leave request queries scoped to the substitution form.
+- The direct, paginated CSV export uses its own `AbortController`; leaving the tab aborts the active page request and suppresses an expected abort error toast. No partial CSV is downloaded.
 
 Returning to the tab reuses fresh cached data within the configured query stale windows. Stale data is revalidated by the normal query lifecycle; no background polling or hidden-tab refresh is introduced.
 
