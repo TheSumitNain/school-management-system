@@ -140,6 +140,7 @@ Keep create, cancel and replacement as transactional commands. Replacement is im
 - Existing foreign keys, scoped constraints, uniqueness, triggers, advisory locks and audit transactions remain authoritative.
 - Add only forward migrations if a genuinely new persisted workflow is approved.
 - Do not weaken historical snapshot, lifecycle, leave-overlap or concurrency guards to make the UI easier.
+- Substitution history is append-only: only `active -> cancelled` is permitted; cancelled rows cannot be reactivated or deleted. Employment-period edits must continue to cover every active substitution (V109).
 - Review query plans/indexes for candidate availability and history filters before adding indexes; avoid speculative indexes.
 
 ## UI, accessibility and responsive acceptance
