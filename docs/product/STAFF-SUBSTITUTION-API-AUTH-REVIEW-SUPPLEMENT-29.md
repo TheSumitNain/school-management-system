@@ -398,3 +398,52 @@ This is a test checklist, not a ready-to-apply GRANT script. Do not translate it
 ### Next batch
 
 Inspect CI run 48713763202 and 48713763383 to completion. Then derive the precise lock-target inventory from the trigger SQL and repository statements before building a disposable-cluster role test. Do not generate or apply grants until the owner/migrator/runtime model is explicit.
+
+
+
+## Batch 38 — exact row-lock targets from V60/V105–V107
+
+**Date:** 2026-12-11  
+**Evidence:** Direct source review of migrations V60, V105, V106 and V107 on the feature branch. This inventory is limited to lock clauses visible in those trigger bodies; it is not a complete grant matrix.
+
+### Explicit lock targets
+
+| Migration/function | SQL lock clause | Exact locked relation(s) | Runtime ACL gate |
+|---|---|---|---|
+| V60 validate_v60_staff_substitution | SELECT te.* ... FOR UPDATE | public.timetable_entries | SELECT plus UPDATE privilege required for row locking |
+| V60 validate_v60_staff_substitution | PERFORM ... FROM staff_profiles ... FOR UPDATE | public.staff_profiles | SELECT plus UPDATE privilege required for row locking |
+| V60 validate_v60_staff_substitution | JOIN users ... FOR UPDATE OF sp,u | public.staff_profiles and public.users | SELECT plus UPDATE privilege on each explicitly locked relation |
+| V60 validate_v60_staff_substitution | PERFORM ... FROM teacher_subject_assignments ... FOR UPDATE | public.teacher_subject_assignments | SELECT plus UPDATE privilege required for row locking |
+| V105 guard_v105_staff_substitution_uncovered_period | SELECT te.* ... FOR UPDATE | public.timetable_entries | SELECT plus UPDATE privilege required for row locking |
+| V106 guard_v106_staff_substitution_employment_end_date | PERFORM ... FROM staff_profiles ... FOR SHARE | public.staff_profiles | SELECT plus UPDATE privilege required for row locking |
+| V107 guard_v107_staff_substitution_effective_leave_end | PERFORM ... FROM staff_leave_requests ... FOR SHARE | public.staff_leave_requests | SELECT plus UPDATE privilege required for row locking |
+
+The explicit V60 FOR UPDATE OF sp,u locks both named relations. Do not reduce this to a staff_profiles-only permission check. The lock clauses also do not prove that every other relation read by the trigger needs UPDATE: distinguish plain SELECT dependencies from actual lock targets.
+
+### Other direct trigger side effects to include
+
+- V60 snapshot reads: academic_years, sections, classes, subjects, staff_profiles and timetable_periods; the approved-leave validation reads staff_leave_requests when a reference is supplied.
+- V105 snapshot reads: sections, classes, subjects, staff_profiles, timetable_periods and academic_years; it reads staff_substitutions to prevent duplicate coverage.
+- V105 audit trigger inserts into audit_events.
+- V105 AFTER INSERT resolution trigger updates staff_substitution_uncovered_periods when a matching open decision exists. This UPDATE must be exercised with an open row present; the no-open-row happy path does not prove it.
+- V106 reads staff_profiles after acquiring its deterministic FOR SHARE locks.
+- V107 acquires the leave-request row lock and validates school, original teacher, approval status, full-day duration, start date and effective end date.
+
+### Boundary and unresolved items
+
+- This batch identifies SQL lock targets; it does not prove the effective grants of any actual login.
+- PostgreSQL column-level UPDATE grants may be sufficient for row-locking syntax, but the exact practical minimum must be demonstrated on the project's PostgreSQL version with the intended role and table definitions. Do not issue broad table UPDATE grants based solely on this inventory.
+- Foreign-key checks, unique/exclusion indexes, trigger chains on referenced tables, audit append-only guards, and identity/sequence behavior need separate execution coverage.
+- The full runtime matrix must also inspect role memberships, SET ROLE reachability, schema USAGE/CREATE, ownership, default privileges and DDL denial.
+
+### Batch 38 disposition
+
+- Explicit lock-target list for V60/V105/V106/V107: SOURCE-VERIFIED.
+- Plain SELECT dependencies and V105 audit/update side effects: SOURCE-VERIFIED.
+- Effective ACL state and minimum viable grants: NOT VERIFIED.
+- Restricted-role SQL execution: PENDING.
+- No role, grant, migration, application code or database was modified.
+
+### Next batch
+
+Check whether the fresh backend CI completed and whether the corrected foreign-record isolation fixture passed. Continue the runtime matrix only in a disposable PostgreSQL cluster; do not infer a role model from the current superuser-based integration workflow.
