@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Batch:** 64  
-**Status:** Test implementation committed; latest backend CI trigger not yet visible in GitHub run records.
+**Status:** Test implementation committed; first CI attempt exposed a fixture compile error; correction committed and revalidation pending.
 
 ## Scope
 
@@ -56,5 +56,8 @@ Those remain separate follow-up cases; do not describe them as covered by this t
 - Positive lifecycle test extension: `6c40ceae94b82abb69196c5416e2eefd1cb3f8b9`.
 - Runtime direct-DML denial assertions: `0b5cb0665259b442272f193a38c66ea31b93e50f`.
 - Assertions explicitly deny UPDATE of substitution reason/teacher fields, DELETE on substitutions, and UPDATE/DELETE/TRUNCATE on audit events. They execute against the runtime pool before the repository lifecycle calls.
-- GitHub has not yet returned a workflow run for the latest code commit. Do not mark the batch validated until the backend CI run executes the disposable runtime tests and `go vet`.
+- CI run `48727147764` executed migration-owner provisioning, migration login/owner separation, all migrations, runtime privilege audit, and protected-object ownership assertions successfully.
+- The backend test step then failed at compile time: `replacementID` was referenced in the Create/Cancel/Replace fixture without being declared/seeded in that fixture. No repository lifecycle assertion executed in that run; `go vet` was skipped.
+- Corrected the fixture to create a third replacement teacher and seed its teacher-subject assignment: commit `fb5a0a776d170bca780aef3ef81d679c335962e2`.
+- The corrected commit still requires a fresh backend CI run. Do not mark the batch validated until the disposable runtime tests and `go vet` pass.
 - No production grants or persistent database changes.
