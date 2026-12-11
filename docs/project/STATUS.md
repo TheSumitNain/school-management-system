@@ -3914,3 +3914,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - The test no longer requires a separate opt-in flag; the backend CI step already supplies runtime credentials, so the positive list test runs automatically with the PostgreSQL integration suite.
 - No write/sequence/schema-create/database-create/ownership/migration-owner privileges are granted. The actual list repository call continues to use a separate `school_runtime` pgxpool.
 - Added [Restricted Runtime List Test — Disposable Grant Execution (Supplement 36)](../product/STAFF-SUBSTITUTION-RUNTIME-LIST-GRANT-SUPPLEMENT-36.md). CI completion is pending; no pass claimed yet.
+
+
+## 2026-12-11 — Restricted runtime list CI pass and tenant-denial assertion (Batches 53–54)
+
+- Batch 53 backend CI run `48719010544` completed successfully: migration role setup/separation, migrations, restricted runtime privilege audit, protected ownership assertions, full PostgreSQL-backed Go tests, and `go vet ./...` all passed. The opt-in runtime list test ran automatically using the disposable `school_runtime` credentials.
+- Batch 54 extends the same runtime list test: a principal from the fixture school must receive `ErrStaffSubstitutionAccessDenied` when attempting to list against a second disposable tenant. The new assertion is committed and awaits CI validation.
+- Added [Restricted Runtime Tenant-Isolation Check (Supplement 37)](../product/STAFF-SUBSTITUTION-RUNTIME-TENANT-ISOLATION-SUPPLEMENT-37.md).
+- This proves only authorized empty-list access in Batch 53; Batch 54 tests tenant authorization denial. Non-empty tenant row isolation, runtime writes, audit INSERT/immutability, trigger dependencies, and permission revocation remain unproven.
