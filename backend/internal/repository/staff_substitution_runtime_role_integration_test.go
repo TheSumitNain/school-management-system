@@ -477,17 +477,49 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	calendarCtx,err:=schooltime.WithCalendar(ctx,calendar)
 	if err!=nil { t.Fatalf("attach authenticated school calendar: %v",err) }
 
+	// Isolate candidate lookup from lifecycle writes: temporarily remove the
+	// create/cancel grants from this already-provisioned runtime fixture. The
+	// candidate query must succeed with its SELECT surface alone.
+	if _,err=setupPool.Exec(ctx,`REVOKE INSERT ON TABLE staff_substitutions,audit_events FROM school_runtime`);err!=nil {
+		t.Fatalf("remove lifecycle INSERT grants before candidate-only proof: %v",err)
+	}
+	if _,err=setupPool.Exec(ctx,`REVOKE UPDATE(status,cancelled_by_principal_id,cancelled_at,updated_at) ON TABLE staff_substitutions FROM school_runtime`);err!=nil {
+		t.Fatalf("remove lifecycle UPDATE grants before candidate-only proof: %v",err)
+	}
+	var canInsertSubstitution,canInsertAudit,canUpdateLifecycle bool
+	if err=runtimePool.QueryRow(ctx,`SELECT
+		has_table_privilege(current_user,'public.staff_substitutions','INSERT'),
+		has_table_privilege(current_user,'public.audit_events','INSERT'),
+		has_column_privilege(current_user,'public.staff_substitutions','status','UPDATE')`).Scan(
+		&canInsertSubstitution,&canInsertAudit,&canUpdateLifecycle);err!=nil {
+		t.Fatalf("inspect candidate-only runtime write privileges: %v",err)
+	}
+	if canInsertSubstitution||canInsertAudit||canUpdateLifecycle {
+		t.Fatalf("candidate-only runtime still has lifecycle writes: substitution_insert=%v audit_insert=%v lifecycle_update=%v",
+			canInsertSubstitution,canInsertAudit,canUpdateLifecycle)
+	}
+
 	// Prove the actual candidate-availability query through school_runtime.
 	// Its SELECT surface includes Academic Year bounds, live assignments,
 	// employment/login state, approved leave and existing cover workload.
 	candidates,candidateErr:=NewAcademicRepository(runtimePool).ListStaffSubstitutionCandidates(
 		ctx,actorID,schoolID,entryID,0,"2027-01-04",
 	)
-	if candidateErr!=nil { t.Fatalf("list eligible candidates as restricted runtime: %v",candidateErr) }
+	if candidateErr!=nil { t.Fatalf("list eligible candidates as SELECT-only restricted runtime: %v",candidateErr) }
 	candidateIDs:=map[int64]bool{}
 	for _,candidate:=range candidates { candidateIDs[candidate.PrincipalID]=true }
 	if len(candidates)!=2||!candidateIDs[substituteID]||!candidateIDs[replacementID] {
-		t.Fatalf("restricted runtime candidate query should return both eligible teachers, got %+v",candidates)
+		t.Fatalf("SELECT-only runtime candidate query should return both eligible teachers, got %+v",candidates)
+	}
+
+	// Restore only the lifecycle privileges required by the following create,
+	// cancel and replace assertions; keep the SELECT-only candidate proof above
+	// independently meaningful.
+	if _,err=setupPool.Exec(ctx,`GRANT INSERT ON TABLE staff_substitutions,audit_events TO school_runtime`);err!=nil {
+		t.Fatalf("restore lifecycle INSERT grants after candidate-only proof: %v",err)
+	}
+	if _,err=setupPool.Exec(ctx,`GRANT UPDATE(status,cancelled_by_principal_id,cancelled_at,updated_at) ON TABLE staff_substitutions TO school_runtime`);err!=nil {
+		t.Fatalf("restore lifecycle UPDATE grants after candidate-only proof: %v",err)
 	}
 
 	// Create and approve a canonical full-day leave for the original teacher.
