@@ -334,8 +334,8 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if _,err:=setupPool.Exec(ctx,`GRANT SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions,timetable_entries TO school_runtime`);err!=nil {
 		t.Fatalf("grant disposable runtime list read surface: %v",err)
 	}
-	if _,err=setupPool.Exec(ctx,`GRANT INSERT ON TABLE staff_substitutions,audit_events TO school_runtime`);err!=nil {
-		t.Fatalf("grant disposable runtime create write surface: %v",err)
+	if _,grantErr:=setupPool.Exec(ctx,`GRANT INSERT ON TABLE staff_substitutions,audit_events TO school_runtime`);grantErr!=nil {
+		t.Fatalf("grant disposable runtime create write surface: %v",grantErr)
 	}
 
 
