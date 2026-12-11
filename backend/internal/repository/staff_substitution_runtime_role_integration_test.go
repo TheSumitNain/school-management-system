@@ -118,15 +118,15 @@ func envOrDefault(key,fallback string) string {
 // path. Fixture creation and assertions stay on the privileged setup pool;
 // only ListStaffSubstitutions is executed through the school_runtime pool.
 func TestStaffSubstitutionRuntimeRoleCanListPostgresIntegration(t *testing.T) {
-	if os.Getenv("STAFF_SUBSTITUTION_RUNTIME_LIST_TEST") != "1" {
-		t.Skip("set STAFF_SUBSTITUTION_RUNTIME_LIST_TEST=1 after provisioning the reviewed least-privilege SELECT grants")
-	}
 	if os.Getenv("RUN_POSTGRES_INTEGRATION_TESTS") != "1" {
 		t.Skip("set RUN_POSTGRES_INTEGRATION_TESTS=1 to run PostgreSQL integration tests")
 	}
 	runtimeUser := strings.TrimSpace(os.Getenv("STAFF_SUBSTITUTION_RUNTIME_DB_USER"))
 	runtimePassword := os.Getenv("STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD")
-	if runtimeUser == "" || runtimePassword == "" {
+	if runtimeUser != "school_runtime" {
+		t.Skip("restricted list proof requires the disposable school_runtime login")
+	}
+	if runtimePassword == "" {
 		t.Skip("set STAFF_SUBSTITUTION_RUNTIME_DB_USER and STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD for restricted runtime-role proof")
 	}
 
@@ -140,6 +140,17 @@ func TestStaffSubstitutionRuntimeRoleCanListPostgresIntegration(t *testing.T) {
 	}
 	if err := setupPool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='school_admin' AND is_system=TRUE AND scope_type='school' AND principal_type='staff'`, schoolID).Scan(&adminRoleID); err != nil {
 		t.Fatalf("load fixture School Admin role: %v", err)
+	}
+
+	// Grant only the read surface used by authorizeAcademic/loadEffectivePermissions
+	// and ListStaffSubstitutions. This is applied to the disposable integration DB
+	// by the privileged setup connection, never to a persistent environment.
+	if _, err := setupPool.Exec(ctx, `GRANT SELECT ON TABLE
+		auth_principals, users, schools, principal_roles, roles, role_permissions,
+		permissions, role_permission_delegations, user_permission_overrides,
+		staff_profiles, staff_substitutions
+		TO school_runtime`); err != nil {
+		t.Fatalf("grant disposable runtime list read surface: %v", err)
 	}
 	// This is a disposable test fixture only. The application role-assignment
 	// trigger correctly requires a Platform Admin for School Admin grants; the
