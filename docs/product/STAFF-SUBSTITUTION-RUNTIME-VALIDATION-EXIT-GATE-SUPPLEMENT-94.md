@@ -1,3 +1,10 @@
+## Latest candidate grant-isolation test checkpoint — Batch 100
+
+- Source commit: `9cd20fc0ded06c6e476fdf3a28eec1828eebfd6b`.
+- Added a SELECT-only candidate lookup phase by revoking lifecycle INSERT/narrow UPDATE grants during the existing restricted-runtime integration test, asserting their absence, executing the real candidate query, then restoring lifecycle grants for subsequent mutation checks.
+- Backend run [48790036892](https://github.com/TheSumitNain/school-management-system/actions/runs/48790036892) and frontend run [48790036735](https://github.com/TheSumitNain/school-management-system/actions/runs/48790036735) were rerun; both were queued at the latest check. No completed result is available yet.
+- Candidate grant-isolation test: implemented, CI pending. Do not count it as passed until the backend PostgreSQL integration suite and `go vet` complete successfully.
+
 # Staff Substitution Runtime Validation and Exit-Gate Update — Supplement 94
 
 **Date:** 2026-12-11  
