@@ -1,5 +1,5 @@
--- Restore the original V60 validation function body. V108's
--- SECURITY DEFINER owner and fixed search_path remain in force.
+-- Restore the V92 SHARE-lock implementation. Preserve V92's FK-lock
+-- compatibility while removing only V111's canonical pre-lock.
 DO $v111_down_owner_check$
 BEGIN
   IF current_user <> 'school_owner' THEN
@@ -12,7 +12,7 @@ CREATE OR REPLACE FUNCTION public.validate_v60_staff_substitution()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path=pg_catalog,public
-AS $v60$
+AS $v92$
 DECLARE
   v_entry public.timetable_entries%ROWTYPE;
   v_period_id BIGINT;
@@ -51,15 +51,21 @@ BEGIN
     RAISE EXCEPTION 'substitution must match the original teacher and timetable weekday' USING ERRCODE='23514';
   END IF;
 
+  -- SHARE is sufficient to prevent concurrent employment-status changes,
+  -- and is compatible with KEY SHARE taken by timetable-entry teacher FKs.
   PERFORM 1 FROM public.staff_profiles original_sp
    WHERE original_sp.principal_id=NEW.original_teacher_principal_id
      AND original_sp.school_id=NEW.school_id
      AND original_sp.employment_status='active'
-   FOR UPDATE;
+   FOR SHARE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'original teacher must have active employment' USING ERRCODE='23514';
   END IF;
 
+  -- Do not take FOR UPDATE on users here: assignment-end may already own the
+  -- replacement assignment row and need KEY SHARE on users while changing the
+  -- recurring timetable teacher. SHARE preserves status serialization without
+  -- forming the assignment-row -> users-row deadlock cycle.
   PERFORM 1
     FROM public.staff_profiles sp
     JOIN public.users u ON u.principal_id=sp.principal_id AND u.school_id=sp.school_id
@@ -67,7 +73,7 @@ BEGIN
      AND sp.school_id=NEW.school_id
      AND sp.employment_status='active'
      AND u.status='active'
-   FOR UPDATE OF sp,u;
+   FOR SHARE OF sp,u;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'substitute must be active staff with an enabled login' USING ERRCODE='23514';
   END IF;
@@ -137,7 +143,7 @@ BEGIN
     EXTRACT(ISODOW FROM NEW.cover_date)::integer::text||':'||v_period_id::text,0));
   RETURN NEW;
 END;
-$v60$;
+$v92$;
 
 ALTER FUNCTION public.validate_v60_staff_substitution() OWNER TO school_owner;
 ALTER FUNCTION public.validate_v60_staff_substitution() SECURITY DEFINER;
@@ -145,4 +151,4 @@ ALTER FUNCTION public.validate_v60_staff_substitution()
   SET search_path=pg_catalog,public;
 
 COMMENT ON FUNCTION public.validate_v60_staff_substitution() IS
-'Trigger-only SECURITY DEFINER boundary for V60/V92 eligibility locks and validation; runtime receives no protected-table UPDATE privilege.';
+'Validates dated substitution eligibility. Staff profile/user rows use SHARE locks, compatible with timetable teacher foreign-key KEY SHARE locks, to avoid assignment-end lock-order deadlocks.';
