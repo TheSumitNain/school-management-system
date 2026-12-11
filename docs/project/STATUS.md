@@ -3937,3 +3937,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - The runtime login receives only the existing SELECT surface. No runtime write grants were added.
 - CI validation is pending. This extends the earlier empty-list proof but does not yet prove create/cancel/replace or audit INSERT.
 - Details: [Non-empty Restricted Runtime List Proof (Supplement 39)](../product/STAFF-SUBSTITUTION-RUNTIME-NONEMPTY-LIST-SUPPLEMENT-39.md).
+
+## 2026-12-11 — Runtime non-empty list CI correction (Batch 56)
+
+- Backend run [48720166107](https://github.com/TheSumitNain/school-management-system/actions/runs/48720166107) passed database provisioning, migration-owner separation, migrations, restricted-runtime privilege audit, and protected-object ownership assertions, but the Go test step failed at compile time because the runtime integration test import block contained literal backslash characters. This was a source syntax error; PostgreSQL runtime behavior was not reached, and `go vet` was skipped.
+- Corrected the import block in commit `406f2c5aee1a40169fcce7100f4113c7c5ace9c3`. No test logic, grant, migration, or database setting changed.
+- Added [Runtime Non-Empty List CI Correction — Supplement 40](../product/STAFF-SUBSTITUTION-RUNTIME-NONEMPTY-LIST-CI-CORRECTION-SUPPLEMENT-40.md).
+- Fresh backend CI validation is required. Batch 56 remains pending until the corrected full Go/PostgreSQL suite and `go vet` pass; no production/persistent database was changed.
