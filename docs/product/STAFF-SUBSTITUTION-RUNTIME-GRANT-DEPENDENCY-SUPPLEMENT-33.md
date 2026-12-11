@@ -82,21 +82,19 @@ The requested permission-revocation and explicit-DENY concern is already represe
 - `exact_delegation_revocation_v16_integration_test.go` independently proves that revoking an exact delegation does not reactivate a custom-role grant or ALLOW override when a new delegation for the same permission is created; explicit rebinding is required.
 - `authorizeAcademic` reloads the actor and calls the shared `loadEffectivePermissions` on each repository operation. The resolver loads current role/delegation/override rows and removes explicitly denied permissions. This is a live DB check, not a token-cached permission decision.
 
-This establishes shared RBAC behavior and source-level wiring. Batch 94 extends `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration`: after the runtime pool successfully completes create/replace/cancel and verifies lifecycle/audit invariants, the privileged setup pool revokes the fixture School Admin role. The same still-open `school_runtime` connection then attempts a fresh history read and must receive `ErrStaffSubstitutionAccessDenied`. This specifically tests that runtime authorization is re-evaluated against live RBAC state rather than a cached permission snapshot. The new assertion is awaiting latest-head Backend CI; it is not yet counted as passing.
+The shared RBAC tests above establish ALLOW/DENY/delegation behavior. Batch 94 adds a feature-specific live-revocation assertion to `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration`: after create/replace/cancel and lifecycle/audit checks, the privileged setup pool revokes the fixture School Admin role. The same still-open `school_runtime` pool then attempts a fresh history read and must receive `ErrStaffSubstitutionAccessDenied`. This checks that feature authorization is re-evaluated against live role state on the same runtime pool.
 
-## Latest implementation evidence — Batch 93
+## Latest restricted-runtime validation — Batch 94
 
-The added `TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration` uses a separate `school_runtime` pool for the actual Mark and List repository calls. Its disposable-only candidate grants are SELECT on the RBAC read surface and uncovered history, plus INSERT on uncovered history. It asserts the connection identity, exact returned history, duplicate-open conflict, one audit event, and denial of UPDATE/DELETE on uncovered history and UPDATE/DELETE/TRUNCATE on audit history.
+The corrected uncovered Mark/List workflow and the live role-revocation assertion are now covered by successful backend CI on the current PR head:
 
-The fixture's School Admin role assignment is seeded in a separate privileged transaction with the trigger bypass scoped only to that seed. User/auth-principal and timetable fixtures are then created in a fresh transaction with normal triggers enabled. The username uses a bounded lowercase hexadecimal suffix to satisfy the database's 3–32 character username constraint.
+- Backend PR run [48780206015](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206015): **success**. Its single job completed migration-owner separation, full disposable migration application, restricted-runtime privilege audit SQL, protected-object ownership assertions, backend tests including PostgreSQL integration, and `go vet`.
+- Backend push run [48780174178](https://github.com/TheSumitNain/school-management-system/actions/runs/48780174178): **success** with the same backend job stages. This is a duplicate workflow validation, not separate feature coverage.
+- Frontend PR run [48780206000](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206000): **cancelled**. TypeScript/Vite build passed, but Playwright was cancelled before the browser suite completed. Frontend acceptance is therefore not green on this head.
 
-The first corrected test attempt exposed that username fixture constraint and was cancelled before test execution in the subsequent superseded PR attempt. The current feature head at this review is `e8dacffe0427abf6570394c37d5044259b59389f`. Latest CI evidence:
-- Backend push run `48779606837`: PostgreSQL integration currently running after migration/ownership/privilege-audit steps passed.
-- Backend PR run `48779612375`: PostgreSQL integration currently running after the same prerequisite steps passed.
-- Frontend PR run `48779612398`: TypeScript/Vite build passed; Playwright acceptance suite currently running.
+The successful PR backend job is the authoritative latest-head backend evidence. The earlier Batch 93 run references below are historical and must not be used as current validation.
 
-Do not mark the uncovered runtime test or overall exit gate validated until the latest-head runs complete successfully. These are duplicate push/PR checks for the same source head, not independent feature coverage.
-
+`school_runtime` grants remain confined to disposable integration fixtures. This evidence does not authorize persistent grants or close deployment provisioning, full effective-grant review, or authenticated School Admin acceptance.
 ## Safety
 
 All candidate grants in runtime integration tests are applied only to the disposable `school_management_test` database. No persistent role grants, production schema changes, or deployment configuration changes were made.
