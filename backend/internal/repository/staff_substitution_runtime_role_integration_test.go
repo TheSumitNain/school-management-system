@@ -420,6 +420,16 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err=runtimePool.QueryRow(ctx,`SELECT session_user,current_user`).Scan(&sessionUser,&currentUser);err!=nil { t.Fatalf("inspect runtime identity: %v",err) }
 	if sessionUser!="school_runtime"||currentUser!="school_runtime" { t.Fatalf("unexpected runtime identity session_user=%q current_user=%q",sessionUser,currentUser) }
 
+	// Runtime may update only lifecycle columns. These statements must fail
+	// even when their WHERE clauses match no rows, because privilege checks
+	// are independent of fixture contents.
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`UPDATE public.staff_substitutions SET reason=reason WHERE false`,"UPDATE protected substitution reason")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`UPDATE public.staff_substitutions SET substitute_teacher_principal_id=substitute_teacher_principal_id WHERE false`,"UPDATE protected substitution teacher")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`DELETE FROM public.staff_substitutions WHERE false`,"DELETE staff_substitutions")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`UPDATE public.audit_events SET outcome=outcome WHERE false`,"UPDATE audit_events")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`DELETE FROM public.audit_events WHERE false`,"DELETE audit_events")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`TRUNCATE TABLE public.audit_events`,"TRUNCATE audit_events")
+
 	var schoolTimezone string
 	if err=setupPool.QueryRow(ctx,`SELECT timezone FROM schools WHERE id=$1`,schoolID).Scan(&schoolTimezone);err!=nil { t.Fatalf("load authenticated fixture school timezone: %v",err) }
 	calendar,err:=schooltime.NewCalendar(schoolTimezone)
