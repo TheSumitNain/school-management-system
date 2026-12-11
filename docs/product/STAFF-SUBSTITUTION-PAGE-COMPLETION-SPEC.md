@@ -131,6 +131,7 @@ Proposed focused endpoint (final route naming must follow the existing router co
 - Return eligible candidates with principal ID, display name, workload summary and eligibility state.
 - Optionally return non-eligible candidates with concise reason codes only when the caller is authorized to see those staff records.
 - Use a bounded number of SQL statements, preferably one candidate query with joins/aggregates; no N+1 queries.
+- Candidate reads must forward the query library's `AbortSignal` through the API request. Changing the lesson, cover date or replacement exclusion key must not allow an obsolete in-flight response to repopulate the current candidate list; server-side write revalidation remains mandatory.
 - Avoid returning the full staff directory, full leave history or unrelated timetable data.
 - Candidate lookup must not reserve a slot. Create remains the final atomic validation boundary.
 
