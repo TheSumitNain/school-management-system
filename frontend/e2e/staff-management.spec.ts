@@ -8515,3 +8515,64 @@ test("substitution staff lookup uses debounced 50-row directory search", async (
   await page.getByRole("button", { name: "Filter substitutions by staff" }).click();
   await expect(page.getByRole("option", { name: /Teacher 57/ })).toBeVisible();
 });
+
+
+test("substitution history resets to the first page when its date range narrows", async ({ page }) => {
+  const [year, month] = schoolDateValue().split("-").map(Number);
+  const monthPrefix = `${year}-${String(month).padStart(2, "0")}`;
+  const earlierDate = monthPrefix + "-02";
+  const narrowedDate = monthPrefix + "-03";
+  const rows = Array.from({ length: 51 }, (_, index) => ({
+    id: index + 1,
+    timetable_entry_id: 700 + index,
+    cover_date: index === 50 ? narrowedDate : earlierDate,
+    original_teacher_principal_id: 501,
+    original_teacher_name: "Original Teacher",
+    substitute_teacher_principal_id: 502,
+    substitute_teacher_name: "Substitute Teacher",
+    approved_leave_request_id: null,
+    reason: "Date-filter fixture " + (index + 1),
+    status: "cancelled",
+    section_name: "A",
+    class_name: "Class 6",
+    subject_name: "Mathematics",
+    period_number: 2,
+    period_name: "Period 2",
+    starts_at: "09:40",
+    ends_at: "10:20",
+    room: "Room 12",
+    created_by_principal_id: 101,
+    created_at: "2026-12-01T10:00:00.000Z",
+  }));
+  const requests: Array<{ page: number; from: string; pageSize: number }> = [];
+  await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.substitutions.read"]);
+  await page.route("**/api/school/staff-substitutions?*", async route => {
+    const url = new URL(route.request().url());
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+    const from = url.searchParams.get("from_date") ?? "";
+    requests.push({ page: pageNumber, from, pageSize });
+    const matching = rows.filter(item => item.cover_date >= from);
+    await route.fulfill({
+      json: {
+        substitutions: matching.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+        pagination: { page: pageNumber, page_size: pageSize, total: matching.length },
+      },
+    });
+  });
+
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  const pagination = page.locator('[aria-label="Substitution history pagination"]');
+  await expect(pagination.getByText("Showing 1–50 of 51")).toBeVisible();
+  await pagination.getByRole("button", { name: "Next" }).click();
+  await expect(pagination.getByText("Showing 51–51 of 51")).toBeVisible();
+  await expect(page.getByText("Date-filter fixture 51")).toBeVisible();
+
+  await chooseDatePickerValue(page, "Substitution list from date", narrowedDate);
+  await expect(pagination.getByText("Showing 1–1 of 1")).toBeVisible();
+  await expect(page.getByText("Date-filter fixture 51")).toBeVisible();
+  await expect(page.getByText("Date-filter fixture 1")).toHaveCount(0);
+  await expect.poll(() => requests.some(item => item.page === 1 && item.from === narrowedDate && item.pageSize === 50)).toBe(true);
+  await expect(pagination.getByRole("button", { name: "Previous" })).toBeDisabled();
+  await expect(pagination.getByRole("button", { name: "Next" })).toBeDisabled();
+});
