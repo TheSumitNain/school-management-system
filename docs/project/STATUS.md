@@ -3646,3 +3646,15 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Local focused verification remains **8/8 Playwright passed**, and the user's full Go/PostgreSQL integration suite plus `go vet` passed. Frontend typecheck/build passed locally earlier.
 - Remaining Academic Assignments release gate: authenticated manual inspection of a real linked weekly timetable assignment's dependency preview and explicit replacement/removal choices, then cancel without mutation. Do not seed dummy timetable rows in persistent `school_management`.
 - PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
+
+
+## 2026-12-11 — Staff Substitution API authorization test checkpoint
+
+- Continued the Staff Substitution security audit on `feature/academic-assignment-lifecycle`; did not switch to Timetable.
+- Added all seven registered Staff Substitution routes to the live HTTP permission test matrix in `backend/cmd/api/main_test.go`: list substitutions, list uncovered, mark uncovered, eligible candidates, create, cancel and replace.
+- Each route now has assertions for no permission (403), exact permission reaching the handler (503 from the intentionally nil service), and the opposite read/manage permission being insufficient (403).
+- Implementation commit: `624763aca5d003628a08be697d3e2ffa49e8d16d`. Test source was fetched back from the feature branch and all seven cases plus opposite-permission assertions were confirmed.
+- Detailed route evidence and limitations are recorded in `docs/product/STAFF-SUBSTITUTION-API-AUTH-REVIEW-SUPPLEMENT-29.md`; follow-up documentation commit: `bad88a5ec7503f456d8f7ceaf76b3d443ceffd0a`.
+- **Not yet verified:** Go formatting, focused test execution, full backend CI and frontend CI for these commits. Do not mark test execution or CI green until workflow results are checked.
+- Remaining Staff Substitution gates: foreign actual-record-ID isolation tests, uncovered/candidate tenant negative tests, restricted `school_runtime` PostgreSQL integration acceptance, deployment-role provisioning, and real School Admin acceptance. Existing migration inventory and runtime findings remain in Supplement 28; do not repeat those scans.
+- PR #8 remains Draft/unmerged. No DB, migration, grant or CI configuration was changed.
