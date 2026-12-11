@@ -272,10 +272,11 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 	if err!=nil { t.Fatalf("begin timetable/substitution fixture: %v",err) }
 	defer func(){ _=tx.Rollback(ctx) }()
 	suffix:=time.Now().UnixNano()
-	var originalID,substituteID int64
+	var originalID,substituteID,replacementID int64
 	for _,staff:=range []struct{username,code,name string; target *int64}{
 		{fmt.Sprintf("rt-orig-%d",suffix),fmt.Sprintf("RTO-%d",suffix),"Runtime Original Teacher",&originalID},
 		{fmt.Sprintf("rt-sub-%d",suffix),fmt.Sprintf("RTS-%d",suffix),"Runtime Substitute Teacher",&substituteID},
+		{fmt.Sprintf("rt-repl-%d",suffix),fmt.Sprintf("RTR-%d",suffix),"Runtime Replacement Teacher",&replacementID},
 	} {
 		if err=tx.QueryRow(ctx,`INSERT INTO users(school_id,username,password_hash,status) VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,schoolID,staff.username).Scan(staff.target);err!=nil { t.Fatalf("create %s user: %v",staff.name,err) }
 		if _,err=tx.Exec(ctx,`INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type) VALUES($1,$2,$3,$4,'Teacher','9876543210','teaching')`,*staff.target,schoolID,staff.code,staff.name);err!=nil { t.Fatalf("create %s profile: %v",staff.name,err) }
@@ -289,6 +290,7 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 	if err=tx.QueryRow(ctx,`INSERT INTO timetable_periods(school_id,academic_year_id,period_number,name,starts_at,ends_at) VALUES($1,$2,1,'Runtime Period 1',TIME '09:00',TIME '09:40') RETURNING id`,schoolID,yearID).Scan(&periodID);err!=nil { t.Fatalf("create timetable period: %v",err) }
 	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from) VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01') RETURNING id`,schoolID,yearID,sectionID,subjectID,originalID,actorID).Scan(&assignmentID);err!=nil { t.Fatalf("assign original teacher: %v",err) }
 	if _,err=tx.Exec(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from) VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01')`,schoolID,yearID,sectionID,subjectID,substituteID,actorID);err!=nil { t.Fatalf("assign substitute teacher: %v",err) }
+	if _,err=tx.Exec(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from) VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01')`,schoolID,yearID,sectionID,subjectID,replacementID,actorID);err!=nil { t.Fatalf("assign replacement teacher: %v",err) }
 	if err=tx.QueryRow(ctx,`INSERT INTO timetable_entries(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,room,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,$4,$5,$6,$7,1,'Runtime Room',$8,$8) RETURNING id`,schoolID,yearID,sectionID,subjectID,originalID,assignmentID,periodID,actorID).Scan(&entryID);err!=nil { t.Fatalf("create recurring timetable entry: %v",err) }
 	var substitutionID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id) VALUES($1,$2,$3,DATE '2027-01-04',$4,$5,'Runtime non-empty visibility fixture',$6) RETURNING id`,schoolID,entryID,periodID,originalID,substituteID,actorID).Scan(&substitutionID);err!=nil { t.Fatalf("create trigger-validated substitution row: %v",err) }
@@ -365,6 +367,9 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if _,grantErr:=setupPool.Exec(ctx,`GRANT INSERT ON TABLE staff_substitutions,audit_events TO school_runtime`);grantErr!=nil {
 		t.Fatalf("grant disposable runtime create write surface: %v",grantErr)
 	}
+	if _,grantErr:=setupPool.Exec(ctx,`GRANT UPDATE(status,cancelled_by_principal_id,cancelled_at,updated_at) ON TABLE staff_substitutions TO school_runtime`);grantErr!=nil {
+		t.Fatalf("grant disposable runtime cancellation columns: %v",grantErr)
+	}
 
 
 	tx,err:=setupPool.Begin(ctx)
@@ -422,6 +427,23 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	var auditCount int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='staff.substitution.assigned' AND resource_type='staff_substitution' AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&auditCount);err!=nil { t.Fatalf("verify create audit event: %v",err) }
 	if auditCount!=1 { t.Fatalf("successful restricted create must write exactly one assignment audit event, got %d",auditCount) }
+
+	replacement,err:=NewAcademicRepository(runtimePool).ReplaceStaffSubstitution(calendarCtx,actorID,schoolID,created.ID,replacementID,"Restricted runtime replacement")
+	if err!=nil { t.Fatalf("replace substitution as restricted runtime: %v",err) }
+	if replacement==nil||replacement.ID<=0||replacement.ID==created.ID||replacement.SubstituteTeacherPrincipalID!=replacementID||replacement.Status!="active" {
+		t.Fatalf("restricted runtime replacement returned unexpected row: %+v",replacement)
+	}
+	var oldStatus string
+	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,created.ID,schoolID).Scan(&oldStatus);err!=nil { t.Fatalf("verify replaced substitution status: %v",err) }
+	if oldStatus!="cancelled" { t.Fatalf("replaced substitution status=%q, want cancelled",oldStatus) }
+
+	if err=NewAcademicRepository(runtimePool).CancelStaffSubstitution(calendarCtx,actorID,schoolID,replacement.ID);err!=nil { t.Fatalf("cancel replacement as restricted runtime: %v",err) }
+	var finalStatus string
+	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,replacement.ID,schoolID).Scan(&finalStatus);err!=nil { t.Fatalf("verify cancelled replacement status: %v",err) }
+	if finalStatus!="cancelled" { t.Fatalf("replacement status=%q, want cancelled",finalStatus) }
+	var lifecycleAuditCount int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='staff_substitution' AND action IN ('staff.substitution.assigned','staff.substitution.cancelled') AND resource_id IN ($3,$4)`,schoolID,actorID,fmt.Sprint(created.ID),fmt.Sprint(replacement.ID)).Scan(&lifecycleAuditCount);err!=nil { t.Fatalf("verify lifecycle audit events: %v",err) }
+	if lifecycleAuditCount!=4 { t.Fatalf("create/replace/cancel lifecycle should emit four audit events, got %d",lifecycleAuditCount) }
 }
 
 // TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration proves a real
