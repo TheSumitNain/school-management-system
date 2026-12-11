@@ -59,7 +59,7 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 		JOIN permissions p ON p.id=rp.permission_id
 		WHERE ap.principal_type='platform_admin' AND ap.status='active'
 		  AND r.role_key='platform_admin' AND r.scope_type='platform' AND r.is_system=TRUE
-		  AND p.permission_key='platform.permissions.delegate'
+		  AND p.permission_key='platform.school_admins.create'
 		LIMIT 1`).Scan(&platformAdminID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		var bootstrapExists bool
@@ -125,14 +125,8 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 		  AND role_key='school_admin' AND is_system=TRUE`, foreignSchoolID).Scan(&foreignAdminRoleID); err != nil {
 		t.Fatalf("load foreign School Admin role: %v", err)
 	}
-	for _, principalID := range []int64{foreignOriginalID, foreignSubstituteID} {
-		if _, err := tx.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by)
-			VALUES($1,$2,$3)`, principalID, foreignTeacherRoleID, platformAdminID); err != nil {
-			t.Fatalf("assign foreign Teacher role to principal %d: %v", principalID, err)
-		}
-	}
-	// V17 validates the assignment actor as a same-school School Admin with
-	// teacher_assignments.manage, so create a real foreign admin identity too.
+	// School Admin role assignment is the one staff-role bootstrap path that
+	// a Platform Admin with platform.school_admins.create may perform.
 	var foreignAdminID int64
 	if err := tx.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status)
 		VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,
@@ -148,6 +142,14 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 	if _, err := tx.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by)
 		VALUES($1,$2,$3)`, foreignAdminID, foreignAdminRoleID, platformAdminID); err != nil {
 		t.Fatalf("assign foreign School Admin role: %v", err)
+	}
+	// Routine Teacher role assignments must then be performed by that same-
+	// school School Admin, not by the Platform Admin.
+	for _, principalID := range []int64{foreignOriginalID, foreignSubstituteID} {
+		if _, err := tx.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by)
+			VALUES($1,$2,$3)`, principalID, foreignTeacherRoleID, foreignAdminID); err != nil {
+			t.Fatalf("assign foreign Teacher role to principal %d: %v", principalID, err)
+		}
 	}
 
 	var yearID, classID, sectionID, subjectID, periodOneID, periodTwoID int64
