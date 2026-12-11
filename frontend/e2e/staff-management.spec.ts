@@ -6036,8 +6036,8 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   const nextMondayValue = [nextMonday.getFullYear(), String(nextMonday.getMonth() + 1).padStart(2, "0"), String(nextMonday.getDate()).padStart(2, "0")].join("-");
   await chooseDatePickerValue(page, "Substitution list from date", schoolDateValue());
   await chooseDatePickerValue(page, "Substitution list to date", nextMondayValue);
-  await expect.poll(() => substitutionHistoryRequests.length).toBeGreaterThan(0);
-  await expect.poll(() => uncoveredHistoryRequests.length).toBeGreaterThan(0);
+  await expect.poll(() => substitutionHistoryRequests.some(query => query.includes("from_date="+schoolDateValue()) && query.includes("to_date="+nextMondayValue))).toBe(true);
+  await expect.poll(() => uncoveredHistoryRequests.some(query => query.includes("from_date="+schoolDateValue()) && query.includes("to_date="+nextMondayValue))).toBe(true);
   let expectedHistoryReads = substitutionHistoryRequests.length;
   let expectedUncoveredReads = uncoveredHistoryRequests.length;
   await page.getByLabel("Substitution cover date").click();
