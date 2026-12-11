@@ -1018,6 +1018,18 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	}
 	if unchangedUncoveredAuditCount!=2 { t.Fatalf("rejected V105 history mutations must not add audit events; got %d",unchangedUncoveredAuditCount) }
 
+	// Earlier Create-boundary probes deliberately move both teachers' joining
+	// dates to the cover date (2027-01-04). Once all active substitutions have
+	// been cancelled, restore the disposable profiles to the fixture Academic
+	// Year start so a previous-Monday historical row is still employment-valid.
+	for _,principalID:=range []int64{originalID,substituteID} {
+		if _,err=setupPool.Exec(ctx,\`UPDATE staff_profiles SET joining_date=DATE '2026-04-01'
+			WHERE school_id=$1 AND principal_id=$2\`,schoolID,principalID);err!=nil {
+			t.Fatalf("restore %s joining date for historical lifecycle fixture, principal %d: %v",
+				"Academic Year",principalID,err)
+		}
+	}
+
 	// Seed a valid, previous-Monday row through the privileged fixture pool.
 	// The runtime lifecycle methods must reject historical coverage and leave
 	// both its active status and audit history unchanged.
