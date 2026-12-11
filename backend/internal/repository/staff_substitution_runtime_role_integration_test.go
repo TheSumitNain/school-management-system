@@ -503,6 +503,47 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		t.Fatalf("approve original-teacher leave request fixture: %v",leaveErr)
 	}
 	approvedLeaveID:=leaveRequest.ID
+
+	// V106 checks the inclusive employment end date for both teachers at the
+	// database boundary. A date after either teacher's last working day must
+	// fail without leaving a substitution or assignment audit event.
+	for _,employmentProbe:=range []struct{name string; principalID int64}{
+		{name:"original teacher",principalID:originalID},
+		{name:"substitute teacher",principalID:substituteID},
+	} {
+		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET employment_end_date=DATE '2027-01-03'
+			WHERE school_id=$1 AND principal_id=$2`,schoolID,employmentProbe.principalID);err!=nil {
+			t.Fatalf("set %s final working date for V106 probe: %v",employmentProbe.name,err)
+		}
+		invalidEmploymentSubstitution,employmentErr:=NewAcademicRepository(runtimePool).CreateStaffSubstitution(
+			calendarCtx,actorID,schoolID,entryID,originalID,substituteID,"2027-01-04",&approvedLeaveID,
+			"Must reject substitution after employment end date",
+		)
+		if !errors.Is(employmentErr,ErrInvalidStaffSubstitution)||invalidEmploymentSubstitution!=nil {
+			t.Fatalf("V106 %s boundary returned item=%+v err=%v; want ErrInvalidStaffSubstitution",
+				employmentProbe.name,invalidEmploymentSubstitution,employmentErr)
+		}
+		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET employment_end_date=NULL
+			WHERE school_id=$1 AND principal_id=$2`,schoolID,employmentProbe.principalID);err!=nil {
+			t.Fatalf("restore %s employment end date after V106 probe: %v",employmentProbe.name,err)
+		}
+		var employmentRows,employmentAudits int
+		if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM staff_substitutions
+			WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=DATE '2027-01-04'`,
+			schoolID,entryID).Scan(&employmentRows);err!=nil {
+			t.Fatalf("verify %s V106 rejected substitution rows: %v",employmentProbe.name,err)
+		}
+		if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
+			WHERE school_id=$1 AND resource_type='staff_substitution'
+			AND action='staff.substitution.assigned' AND metadata->>'cover_date'='2027-01-04'`,
+			schoolID).Scan(&employmentAudits);err!=nil {
+			t.Fatalf("verify %s V106 rejected assignment audits: %v",employmentProbe.name,err)
+		}
+		if employmentRows!=0||employmentAudits!=0 {
+			t.Fatalf("V106 %s rejection left state: rows=%d audits=%d; want zero",
+				employmentProbe.name,employmentRows,employmentAudits)
+		}
+	}
 	// Seed an explicit uncovered decision before assignment creation. The
 	// V105 AFTER INSERT trigger must resolve it atomically under school_runtime.
 	var uncoveredID int64
