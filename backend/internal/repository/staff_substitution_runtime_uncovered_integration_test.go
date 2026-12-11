@@ -81,7 +81,7 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 	var teacherID int64
 	if err := tx.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status)
 		VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,
-		schoolID, fmt.Sprintf("runtime-uncovered-%d", suffix)).Scan(&teacherID); err != nil {
+		schoolID, fmt.Sprintf("ru-%x", suffix)).Scan(&teacherID); err != nil {
 		t.Fatalf("create fixture teacher principal: %v", err)
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO staff_profiles
