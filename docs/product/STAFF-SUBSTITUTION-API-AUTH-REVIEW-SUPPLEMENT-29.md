@@ -624,3 +624,15 @@ A single-identity substitution of postgres with a restricted login would break f
 - Production deployment adoption: NOT ESTABLISHED.
 - Runtime least-privilege grants and actual application operations: PENDING.
 - No application code, migrations, role, grant, or persistent database changed.
+
+
+## Batch 44 — CI-only migration owner-role exercise
+
+- Updated backend CI to provision a disposable `school_owner NOLOGIN` role in its ephemeral PostgreSQL database.
+- The workflow grants database CREATE and TEMP separately from schema USAGE/CREATE. This distinction matters: TEMP is a database privilege, not a schema privilege.
+- CI runs the existing `RUN_MIGRATION_ROLE_INTEGRATION_TESTS=1` test with `DB_MIGRATION_ROLE=school_owner`, then applies the complete migration set with that effective owner role.
+- Authenticated connection remains the CI bootstrap `postgres` login; migration SQL runs with `current_user=school_owner` while `session_user=postgres`.
+- This is a disposable CI validation only. It does not create roles or grants in any persistent/deployed database, and it does not yet test application repository operations under a restricted runtime identity.
+- First workflow attempt was superseded before the role-provisioning step after correcting the SQL privilege target (TEMP moved from SCHEMA to DATABASE). Do not count that cancelled attempt as a pass.
+- Corrected workflow commit: `b48b8d41a33e1f184497f2efec73583f11a629d0`. Backend CI run `48715811957` is queued/pending at the time of this note.
+- Remaining acceptance: confirm the opt-in role test passes; confirm full migrations run as owner; inspect actual ownership of audit_events, substitution tables and SECURITY DEFINER functions; then design a separate restricted runtime login and exact operation grant tests.
