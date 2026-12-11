@@ -111,3 +111,79 @@ func envOrDefault(key,fallback string) string {
 	return fallback
 }
 
+
+
+// TestStaffSubstitutionRuntimeRoleCanListPostgresIntegration proves the
+// restricted login can execute the real authorization and list repository
+// path. Fixture creation and assertions stay on the privileged setup pool;
+// only ListStaffSubstitutions is executed through the school_runtime pool.
+func TestStaffSubstitutionRuntimeRoleCanListPostgresIntegration(t *testing.T) {
+	if os.Getenv("RUN_POSTGRES_INTEGRATION_TESTS") != "1" {
+		t.Skip("set RUN_POSTGRES_INTEGRATION_TESTS=1 to run PostgreSQL integration tests")
+	}
+	runtimeUser := strings.TrimSpace(os.Getenv("STAFF_SUBSTITUTION_RUNTIME_DB_USER"))
+	runtimePassword := os.Getenv("STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD")
+	if runtimeUser == "" || runtimePassword == "" {
+		t.Skip("set STAFF_SUBSTITUTION_RUNTIME_DB_USER and STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD for restricted runtime-role proof")
+	}
+
+	_, setupPool, userID := newPostgresIntegrationRepository(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	var principalID, schoolID, adminRoleID int64
+	if err := setupPool.QueryRow(ctx, `SELECT principal_id, school_id FROM users WHERE id=$1`, userID).Scan(&principalID, &schoolID); err != nil {
+		t.Fatalf("load privileged fixture identity: %v", err)
+	}
+	if err := setupPool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='school_admin' AND is_system=TRUE AND scope_type='school' AND principal_type='staff'`, schoolID).Scan(&adminRoleID); err != nil {
+		t.Fatalf("load fixture School Admin role: %v", err)
+	}
+	if _, err := setupPool.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by_principal_id) VALUES($1,$2,$1)`, principalID, adminRoleID); err != nil {
+		t.Fatalf("assign School Admin role to fixture principal: %v", err)
+	}
+
+	runtimePool := newStaffSubstitutionRuntimePool(t, runtimeUser, runtimePassword)
+	defer runtimePool.Close()
+
+	var sessionUser, currentUser string
+	if err := runtimePool.QueryRow(ctx, `SELECT session_user,current_user`).Scan(&sessionUser, &currentUser); err != nil {
+		t.Fatalf("inspect restricted runtime session: %v", err)
+	}
+	if sessionUser != runtimeUser || currentUser != runtimeUser {
+		t.Fatalf("repository pool is not using restricted identity: session_user=%q current_user=%q expected=%q", sessionUser, currentUser, runtimeUser)
+	}
+
+	repo := NewAcademicRepository(runtimePool)
+	items, err := repo.ListStaffSubstitutions(ctx, principalID, schoolID, "2026-04-01", "2027-03-31", 0)
+	if err != nil {
+		t.Fatalf("list staff substitutions using restricted runtime identity: %v", err)
+	}
+	if len(items) != 0 {
+		t.Fatalf("new fixture school should have no substitutions, got %d", len(items))
+	}
+}
+
+func newStaffSubstitutionRuntimePool(t *testing.T, user, password string) *pgxpool.Pool {
+	t.Helper()
+	host := envOrDefault("DB_HOST", "127.0.0.1")
+	port := envOrDefault("DB_PORT", "5432")
+	name := envOrDefault("DB_NAME", "school_management_test")
+	if name != "school_management_test" {
+		t.Fatalf("unsafe runtime-role test database %q; expected school_management_test", name)
+	}
+	u := &url.URL{Scheme: "postgres", User: url.UserPassword(user, password), Host: net.JoinHostPort(host, port), Path: "/" + name}
+	q := u.Query()
+	q.Set("sslmode", envOrDefault("DB_SSLMODE", "disable"))
+	u.RawQuery = q.Encode()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, u.String())
+	if err != nil {
+		t.Fatalf("connect restricted runtime pool: %v", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		t.Fatalf("ping restricted runtime pool: %v", err)
+	}
+	return pool
+}
