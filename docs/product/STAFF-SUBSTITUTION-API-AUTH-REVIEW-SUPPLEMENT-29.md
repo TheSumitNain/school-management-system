@@ -89,7 +89,7 @@ For allowed cases, a nil service may continue to provide a controlled 503 provin
 | `SUB-AUTH-03-EXISTING` | Existing route-level HTTP permission tests inventoried | DONE |
 | `SUB-AUTH-03-COVERAGE` | Source test coverage for all seven routes | DONE — all seven cases added; execution pending |
 | `SUB-AUTH-03-READ-MANAGE` | Explicit read-only/manage-only separation across all seven routes | DONE in source; execution pending |
-| `SUB-AUTH-03-AUTHN` | Substitution-specific unauthenticated route matrix | PENDING; generic middleware tests exist |
+| `SUB-AUTH-03-AUTHN` | Missing/invalid token coverage across all seven substitution routes | Source DONE; execution pending |
 
 ## Change and verification boundary
 
@@ -169,3 +169,19 @@ The test should run in a rollback-scoped transaction and use real generated IDs.
 - `SUB-AUTH-03-READ-MANAGE`: source DONE; Go test execution pending.
 - `SUB-AUTH-03-AUTHN`: PENDING — no dedicated seven-route unauthenticated matrix confirmed.
 - No new test code was committed in this batch because the second-tenant graph must be complete and constraint-valid before its IDs can serve as reliable isolation evidence.
+
+
+## Follow-up authentication boundary tests — Batch 31
+
+**Date:** 2026-12-11
+
+Added `TestStaffSubstitutionRoutesRejectMissingAndInvalidAuthentication` to `backend/cmd/api/main_test.go`.
+
+- Exercises all seven registered Staff Substitution routes.
+- For every route, sends both a request with no Authorization header and a request with an invalid bearer token.
+- Expects HTTP 401 in both cases.
+- Uses the actual router setup with the shared authentication middleware, rather than invoking handlers directly.
+
+**Implementation commit:** `d575847b3b44b43c8672e6622c0a7f92724bc9c1`.
+
+**Verification boundary:** source was fetched back from the feature branch and the new test function was confirmed. Go formatting and execution have not been run here. This closes the source-coverage gap for `SUB-AUTH-03-AUTHN`, not the test-execution gate.
