@@ -58,7 +58,9 @@ runtime privilege matrix.
 
 Code commit `af6a0cdc` introduced the positive test; follow-up commit
 `d0c858a` restored the neighboring test declaration boundary after insertion.
-The current backend CI result must be checked before this batch is marked
-validated.
+The first CI attempt (`48723812900`) reached Go compilation and exposed a
+local test-variable declaration error in the new INSERT-grant setup. The
+error was corrected in commit `3a6e4fc7`. The corrected code's backend CI
+must pass before this batch is marked validated.
 
 No migration, persistent grant, or production database change was made.
