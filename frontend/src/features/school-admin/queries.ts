@@ -584,7 +584,7 @@ export function useStaffSubstitutionTimetableYearQuery(enabled=true){
 export function useStaffSubstitutionLessonOptionsQuery(academicYearID:number,search:string,page=1,enabled=true,entryID=0){
   return useQuery({queryKey:["school-admin","staff","substitutions","lesson-options",academicYearID,search,page,entryID],queryFn:({signal})=>getTimetableSubstitutionLessonOptions(academicYearID,search,page,50,entryID,signal),enabled:enabled&&academicYearID>0,staleTime:15000,retry:false});
 }
-type StaffSubstitutionInvalidationScope = {history?:boolean;uncovered?:boolean;candidates?:"active"|"stale"|false};
+type StaffSubstitutionInvalidationScope = {history?:boolean;uncovered?:boolean;candidates?:"active"|"none"|false};
 function useStaffSubstitutionMutation<T>(fn:(input:T)=>Promise<unknown>,scope:StaffSubstitutionInvalidationScope={history:true,uncovered:true,candidates:true}){
   const client=useQueryClient();
   return useMutation({mutationFn:fn,onSuccess:async()=>await Promise.all([
@@ -598,7 +598,7 @@ export function useMarkStaffSubstitutionUncoveredMutation(){
   return useStaffSubstitutionMutation(markStaffSubstitutionUncovered,{history:false,uncovered:true,candidates:false});
 }
 export function useCreateStaffSubstitutionMutation(){
-  return useStaffSubstitutionMutation(createStaffSubstitution,{history:true,uncovered:true,candidates:"stale"});
+  return useStaffSubstitutionMutation(createStaffSubstitution,{history:true,uncovered:true,candidates:"none"});
 }
 export function useCancelStaffSubstitutionMutation(){
   return useStaffSubstitutionMutation(cancelStaffSubstitution);
