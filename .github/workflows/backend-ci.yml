@@ -85,8 +85,11 @@ jobs:
           DB_MIGRATION_ROLE: school_owner
         run: go run ./cmd/migrate
 
-      - name: Validate read-only runtime privilege audit SQL
+      - name: Validate read-only runtime privilege audit SQL as restricted runtime login
         working-directory: backend
+        env:
+          DB_USER: school_runtime
+          DB_PASSWORD: ci-runtime-only
         run: PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v runtime_role="$DB_USER" -f scripts/audit_runtime_db_privileges.sql
 
       - name: Assert protected objects are owned by the migration role
