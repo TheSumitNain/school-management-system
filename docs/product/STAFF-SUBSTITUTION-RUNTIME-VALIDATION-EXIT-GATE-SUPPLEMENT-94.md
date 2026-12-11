@@ -6,9 +6,9 @@
 
 ## Verified backend result
 
-The current PR head at the start of this batch was `189f38cd82d741b0db909023bbb1e7a066fb0667`. It contains the runtime workflow tests and the documentation refresh describing the live role-revocation assertion.
+The PR head validated in the follow-on runtime candidate/authorization batch is `3d58604d075e8960077c1eea91d20bc1fadb26d2`. It includes the restricted-runtime candidate query proof and authorization-before-validation regressions.
 
-Backend PR run [48780206015](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206015) completed successfully. Its job completed all of these steps:
+Backend PR run [48788094336](https://github.com/TheSumitNain/school-management-system/actions/runs/48788094336) completed successfully. Its job completed all of these steps:
 
 1. Provisioned the disposable migration-owner role.
 2. Verified migration-login and owner-role separation.
@@ -18,18 +18,18 @@ Backend PR run [48780206015](https://github.com/TheSumitNain/school-management-s
 6. Ran backend tests, including PostgreSQL integration tests.
 7. Ran `go vet`.
 
-The associated backend push run [48780174178](https://github.com/TheSumitNain/school-management-system/actions/runs/48780174178) also succeeded. These are duplicate workflow checks for the same source work, not two independent feature proofs.
+This run validates the candidate-availability SQL under `school_runtime` (including its Academic Year and workload/leave dependencies), as well as the malformed-input authorization-order assertions for candidate lookup and uncovered Mark/List.
 
-This validates the corrected `TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration` fixture and the feature-specific live role-revocation assertion in `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration` as part of the backend integration suite.
+The integration suite also validates the corrected `TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration` fixture and the feature-specific live role-revocation assertion in `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration`.
 
 ## Frontend CI result
 
-Frontend PR run [48780206000](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206000) was cancelled. The TypeScript/Vite production build step passed, but the Playwright browser acceptance step was cancelled before completion.
+Frontend PR run [48788094463](https://github.com/TheSumitNain/school-management-system/actions/runs/48788094463) completed the TypeScript/Vite production build and Chromium setup; Playwright was still running at the time of this documentation update. Its final conclusion remains pending.
 
 Therefore:
 - TypeScript/Vite build: passed in this run.
-- Playwright browser acceptance: not completed.
-- Frontend CI: not green.
+- Playwright browser acceptance: in progress at update time.
+- Frontend CI: pending final conclusion.
 - Do not infer the full frontend suite is passing from the build result.
 
 ## Security interpretation
