@@ -186,6 +186,18 @@ func TestStaffSubstitutionRuntimeRoleCanListPostgresIntegration(t *testing.T) {
 	if len(items) != 0 {
 		t.Fatalf("new fixture school should have no substitutions, got %d", len(items))
 	}
+
+	// A valid School Admin from this tenant must not use the same runtime
+	// repository path to read another tenant's substitutions.
+	var otherSchoolID int64
+	if err := setupPool.QueryRow(ctx, `INSERT INTO schools(name,code,status)
+		VALUES($1,$2,'active') RETURNING id`,
+		"Runtime isolation school", "RTISO-"+strings.TrimSpace(time.Now().Format("150405.000000000"))).Scan(&otherSchoolID); err != nil {
+		t.Fatalf("create second disposable tenant: %v", err)
+	}
+	if _, err := repo.ListStaffSubstitutions(ctx, principalID, otherSchoolID, "2026-04-01", "2027-03-31", 0); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("runtime list must reject a different tenant before reading its rows; got %v", err)
+	}
 }
 
 func newStaffSubstitutionRuntimePool(t *testing.T, user, password string) *pgxpool.Pool {
