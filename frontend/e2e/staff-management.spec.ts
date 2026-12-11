@@ -5838,8 +5838,12 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   });
   const lessonSearch = page.getByRole("searchbox", { name: "Search recurring timetable lessons" });
   await lessonSearch.fill("Mathematics");
+  const lessonSelect = page.getByRole("button", { name: "Recurring timetable lesson" });
+  await expect(lessonSelect).toBeDisabled();
+  await expect(page.getByText("Searching lessons…")).toBeVisible();
   await expect.poll(() => lessonLookupRequests.filter(query => query.includes("search=Mathematics") && query.includes("page_size=50")).length).toBe(1);
   await expect.poll(() => lessonLookupRequests.filter(query => query.includes("search=Mathematics")).length).toBe(1);
+  await expect(lessonSelect).toBeEnabled();
 
   await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
   await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
