@@ -476,8 +476,8 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	rejected,partialErr:=NewAcademicRepository(runtimePool).CreateStaffSubstitution(
 		calendarCtx,actorID,schoolID,entryID,originalID,substituteID,"2027-01-04",&partialLeaveID,"Must reject shortened approved leave",
 	)
-	if partialErr==nil||rejected!=nil {
-		t.Fatalf("runtime substitution accepted partially cancelled leave: item=%+v err=%v",rejected,partialErr)
+	if !errors.Is(partialErr,ErrInvalidStaffSubstitution)||rejected!=nil {
+		t.Fatalf("runtime substitution against shortened effective leave returned item=%+v err=%v; want ErrInvalidStaffSubstitution",rejected,partialErr)
 	}
 	var rejectedRows,rejectedAudit int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM staff_substitutions WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=DATE '2027-01-04'`,schoolID,entryID).Scan(&rejectedRows);err!=nil {
