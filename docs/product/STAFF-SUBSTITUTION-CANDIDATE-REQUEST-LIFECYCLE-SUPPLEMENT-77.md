@@ -26,10 +26,13 @@ Candidate reads are advisory. Both create and replace handlers refresh eligibili
 - Replacement-flow stale-candidate conflict, preserved source cover, and exclusion-aware refresh (Supplement 76).
 - Backend invalid query parameter validation and replacement exclusion forwarding (Supplement 75).
 
-## Remaining test gap
+## Dedicated abort regression added
 
-The current code path forwards `AbortSignal`, but the existing Playwright suite does not yet explicitly hold an eligible-candidate response open, change the lesson/date/exclusion key, and assert that the obsolete request is aborted and cannot affect the new selection. This is a distinct transport-lifecycle test, not a missing production cancellation implementation.
+A Playwright test now holds the first eligible-candidate response open, changes the selected cover date from 2027-01-04 to 2027-01-11 for the same Monday lesson, and verifies:
 
-## Validation
+- A second candidate request is issued with the new date.
+- The first browser request fails with `net::ERR_ABORTED`, proving the query cancellation reaches the underlying fetch.
+- The current date's candidate is displayed and selectable.
+- The stale candidate from the obsolete response is not displayed.
 
-This supplement is an implementation audit and acceptance-contract clarification. It does not claim a new abort-specific browser test has passed. Frontend TypeScript/build and Playwright CI status must be checked against the latest branch head.
+The test is in `frontend/e2e/staff-management.spec.ts` as `staff substitution aborts obsolete candidate requests when the cover date changes`. CI validation is pending; this document does not claim the test has passed until the latest Playwright run completes.
