@@ -1310,6 +1310,62 @@ func TestStaffLeaveAndSubstitutionRoutesEnforceDedicatedLivePermissions(t *testi
 }
 
 
+func TestStaffSubstitutionRoutesRejectMissingAndInvalidAuthentication(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cases := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+	}{
+		{"substitutions read", http.MethodGet, "/school/staff-substitutions", ""},
+		{"uncovered periods read", http.MethodGet, "/school/staff-substitutions/uncovered", ""},
+		{"uncovered period mark", http.MethodPost, "/school/staff-substitutions/uncovered", `{"timetable_entry_id":1,"cover_date":"2026-12-11","reason":"No cover"}`},
+		{"eligible candidates", http.MethodGet, "/school/staff-substitutions/eligible-candidates?timetable_entry_id=1&cover_date=2026-12-11", ""},
+		{"substitution create", http.MethodPost, "/school/staff-substitutions", `{"timetable_entry_id":1,"original_teacher_principal_id":41,"substitute_teacher_principal_id":42,"cover_date":"2026-12-11","reason":"Cover"}`},
+		{"substitution cancel", http.MethodPost, "/school/staff-substitutions/1/cancel", ""},
+		{"substitution replace", http.MethodPost, "/school/staff-substitutions/1/replace", `{"substitute_teacher_principal_id":42,"reason":"Replacement"}`},
+	}
+
+	router, err := setupTestRouterWithHandlers(
+		fakeDatabase{}, nil, fakeTokenValidator{},
+		fakePrincipalLoader{}, fakePermissionLoader{},
+		nil, nil,
+		handlers.NewStaffLeaveHandler(nil),
+		handlers.NewStaffSubstitutionHandler(nil),
+	)
+	if err != nil {
+		t.Fatalf("setup unauthenticated substitution router: %v", err)
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, auth := range []struct {
+				name  string
+				value string
+			}{
+				{name: "missing token", value: ""},
+				{name: "invalid token", value: "Bearer invalid-test-token"},
+			} {
+				t.Run(auth.name, func(t *testing.T) {
+					req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+					if auth.value != "" {
+						req.Header.Set("Authorization", auth.value)
+					}
+					req.Header.Set("Content-Type", "application/json")
+					rec := httptest.NewRecorder()
+					router.ServeHTTP(rec, req)
+					if rec.Code != http.StatusUnauthorized {
+						t.Fatalf("%s %s with %s: status=%d body=%s; want=401",
+							tc.method, tc.path, auth.name, rec.Code, rec.Body.String())
+					}
+				})
+			}
+		})
+	}
+}
+
+
 func TestStaffRecordsRoutesEnforceDedicatedLivePermissions(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	validator := fakeTokenValidator{claims: &services.TokenClaims{
