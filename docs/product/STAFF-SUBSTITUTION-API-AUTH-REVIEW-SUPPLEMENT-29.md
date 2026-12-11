@@ -291,3 +291,12 @@ The test must not use `schoolID + 999999`, fabricated IDs, or a foreign-school-I
 - Actual foreign record-ID tenant-isolation assertions: ADDED.
 - Go formatting/compilation and PostgreSQL execution: PENDING CI.
 - Runtime-role privilege acceptance: STILL PENDING; this test runs with the existing integration DB identity and does not prove restricted `school_runtime` grants.
+
+
+### Batch 35 fixture hardening — home actor employment profile
+
+A source-level review of the shared `newPostgresIntegrationRepository` helper found that it creates a school, user and principal but intentionally does **not** create a `staff_profiles` row. Since repository authorization requires active staff employment, Batch 35 adds a valid home-school staff profile for the actor before assigning the School Admin role. Without this, the new test could stop at the employment authorization gate instead of exercising tenant isolation.
+
+- Home actor profile fixture: ADDED.
+- Test source formatting/compilation and PostgreSQL execution: PENDING latest CI.
+- No application runtime code, schema, migration, grants or deployment configuration changed.
