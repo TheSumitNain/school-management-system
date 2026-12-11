@@ -22,7 +22,7 @@ The existing V106 final-working-date upper bound remains inclusive. Together the
 
 The write ordering is protected by the existing V60 trigger, not by relying on application timing:
 
-- A substitution INSERT reaches V60, which takes `FOR UPDATE` locks on the original and substitute `staff_profiles` rows before accepting their active employment state.
+- A substitution INSERT reaches V60, which takes compatible `FOR SHARE` locks on the original and substitute `staff_profiles` rows before accepting their active employment state.
 - A staff-profile UPDATE obtains its row lock before the V109 BEFORE UPDATE trigger checks active substitutions.
 - If Create owns the profile lock first, the profile edit waits; after Create commits, V109 sees the active substitution and rejects an incompatible date change.
 - If the profile edit owns the row lock first, Create waits in V60; after the edit commits, V106/V110 evaluate the committed employment dates and reject an out-of-range cover.
