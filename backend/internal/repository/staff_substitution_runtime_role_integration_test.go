@@ -547,6 +547,31 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		t.Fatalf("active-coverage rejection left false uncovered state: rows=%d audits=%d",duplicateUncoveredRows,duplicateUncoveredAudits)
 	}
 
+	// New uncovered decisions must begin open; callers cannot insert a
+	// pre-resolved record that bypasses the explicit lifecycle transition.
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`INSERT INTO public.staff_substitution_uncovered_periods
+		 (school_id,timetable_entry_id,cover_date,reason,status,recorded_by_principal_id,
+		  resolved_by_principal_id,resolved_at,resolved_substitution_id)
+		 VALUES(%d,%d,DATE '2027-01-04','Pre-resolved decision must be rejected','resolved',%d,%d,NOW(),%d)`,
+		schoolID,entryID,actorID,actorID,created.ID),
+		"insert uncovered decision already resolved","23514")
+	var preResolvedRows,preResolvedAudits int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM staff_substitution_uncovered_periods
+		WHERE school_id=$1 AND timetable_entry_id=$2
+		AND reason='Pre-resolved decision must be rejected'`,schoolID,entryID).Scan(&preResolvedRows);err!=nil {
+		t.Fatalf("verify pre-resolved uncovered row rejection: %v",err)
+	}
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='staff_substitution_uncovered_period'
+		AND action='staff.substitution.uncovered.marked'
+		AND metadata->>'reason'='Pre-resolved decision must be rejected'`,schoolID).Scan(&preResolvedAudits);err!=nil {
+		t.Fatalf("verify pre-resolved uncovered audit rejection: %v",err)
+	}
+	if preResolvedRows!=0||preResolvedAudits!=0 {
+		t.Fatalf("pre-resolved insert rejection left state: rows=%d audits=%d",preResolvedRows,preResolvedAudits)
+	}
+
 	var uncoveredStatus string
 	var resolvedSubstitutionID *int64
 	if err=setupPool.QueryRow(ctx,`SELECT status,resolved_substitution_id FROM staff_substitution_uncovered_periods WHERE id=$1 AND school_id=$2`,uncoveredID,schoolID).Scan(&uncoveredStatus,&resolvedSubstitutionID);err!=nil {
