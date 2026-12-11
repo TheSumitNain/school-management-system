@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Batch:** 61  
-**Status:** Test committed; backend CI pending.
+**Status:** Initial restricted-runtime test exposed a trigger privilege gap; V108 boundary added; corrected backend CI pending.
 
 ## Scope
 
@@ -46,9 +46,13 @@ setup pool.
 A passing run will prove that the direct repository create path works with
 these disposable grants and that its audit INSERT commits. Trigger execution
 may expose additional privilege requirements (notably row-lock and nested
-V105 uncovered-period resolution behavior). Any such failure must be
-investigated from the exact PostgreSQL SQLSTATE/detail before changing
-migration functions or broadening grants.
+V105 uncovered-period resolution behavior). The first positive Create attempt failed with SQLSTATE 42501 in
+`lock_v61_staff_substitution_slot()` at its `SELECT ... FOR UPDATE` on
+`timetable_entries`. This proves that a plain SELECT grant is insufficient
+for the row-locking trigger and that granting UPDATE to the runtime role would
+expand its direct write surface. V108 therefore moves only the required
+trigger functions behind the trusted `school_owner` SECURITY DEFINER boundary;
+the repository continues to receive no UPDATE on protected tables.
 
 This test does not yet prove cancellation, replacement, approved-leave
 handling, uncovered-period resolution, rollback behavior, or the complete
@@ -58,9 +62,10 @@ runtime privilege matrix.
 
 Code commit `af6a0cdc` introduced the positive test; follow-up commit
 `d0c858a` restored the neighboring test declaration boundary after insertion.
-The first CI attempt (`48723812900`) reached Go compilation and exposed a
-local test-variable declaration error in the new INSERT-grant setup. The
-error was corrected in commit `3a6e4fc7`. The corrected code's backend CI
-must pass before this batch is marked validated.
+The initial CI run `48724088870` passed compilation, migrations and role
+assertions but failed the positive Create test with the row-lock privilege
+error described above. V108 and runtime security-boundary assertions were
+added in migration commit `4ddb6836` and test commit `66b9d69f`. The corrected
+backend CI must pass before this batch is marked validated.
 
 No migration, persistent grant, or production database change was made.
