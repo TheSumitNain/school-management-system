@@ -450,6 +450,18 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='staff.substitution.assigned' AND resource_type='staff_substitution' AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&auditCount);err!=nil { t.Fatalf("verify create audit event: %v",err) }
 	if auditCount!=1 { t.Fatalf("successful restricted create must write exactly one assignment audit event, got %d",auditCount) }
 
+	// Force the replacement INSERT trigger to reject a non-teacher principal.
+	// The preceding cancellation UPDATE and cancellation audit must roll back.
+	_,rollbackErr:=NewAcademicRepository(runtimePool).ReplaceStaffSubstitution(calendarCtx,actorID,schoolID,created.ID,actorID,"Rejected replacement rollback probe")
+	if rollbackErr==nil { t.Fatal("replacement with a non-teacher principal unexpectedly succeeded") }
+	var rollbackStatus string
+	if err=setupPool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE id=$1 AND school_id=$2`,created.ID,schoolID).Scan(&rollbackStatus);err!=nil { t.Fatalf("verify rollback original substitution status: %v",err) }
+	if rollbackStatus!="active" { t.Fatalf("failed replacement must roll back old-row cancellation; status=%q",rollbackStatus) }
+	var rollbackRows,rollbackAuditCount int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM staff_substitutions WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=DATE '2027-01-04'`,schoolID,entryID).Scan(&rollbackRows);err!=nil { t.Fatalf("verify rollback substitution row count: %v",err) }
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='staff_substitution' AND action IN ('staff.substitution.assigned','staff.substitution.cancelled') AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&rollbackAuditCount);err!=nil { t.Fatalf("verify rollback audit count: %v",err) }
+	if rollbackRows!=1||rollbackAuditCount!=1 { t.Fatalf("failed replacement must leave one active row and its original assignment audit only; rows=%d audit=%d",rollbackRows,rollbackAuditCount) }
+
 	replacement,err:=NewAcademicRepository(runtimePool).ReplaceStaffSubstitution(calendarCtx,actorID,schoolID,created.ID,replacementID,"Restricted runtime replacement")
 	if err!=nil { t.Fatalf("replace substitution as restricted runtime: %v",err) }
 	if replacement==nil||replacement.ID<=0||replacement.ID==created.ID||replacement.SubstituteTeacherPrincipalID!=replacementID||replacement.Status!="active" {
