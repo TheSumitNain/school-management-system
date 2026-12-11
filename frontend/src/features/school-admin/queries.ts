@@ -605,7 +605,7 @@ export function useCancelStaffSubstitutionMutation(){
 }
 export function useReplaceStaffSubstitutionMutation(){
   return useStaffSubstitutionMutation((input:{substitutionID:number;substituteTeacherPrincipalID:number;reason:string})=>
-    replaceStaffSubstitution(input.substitutionID,{substitute_teacher_principal_id:input.substituteTeacherPrincipalID,reason:input.reason}),{history:true,uncovered:true,candidates:"stale"});
+    replaceStaffSubstitution(input.substitutionID,{substitute_teacher_principal_id:input.substituteTeacherPrincipalID,reason:input.reason}),{history:true,uncovered:true,candidates:"none"});
 }
 
 export const teacherWorkloadReportQueryKeys = {
