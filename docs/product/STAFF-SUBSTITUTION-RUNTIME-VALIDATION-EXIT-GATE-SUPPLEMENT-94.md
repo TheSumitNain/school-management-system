@@ -1,0 +1,62 @@
+# Staff Substitution Runtime Validation and Exit-Gate Update — Supplement 94
+
+**Date:** 2026-12-11  
+**Branch:** `feature/academic-assignment-lifecycle`  
+**Scope:** Record the latest restricted-runtime backend CI result and keep remaining release gates explicit.
+
+## Verified backend result
+
+The current PR head at the start of this batch was `189f38cd82d741b0db909023bbb1e7a066fb0667`. It contains the runtime workflow tests and the documentation refresh describing the live role-revocation assertion.
+
+Backend PR run [48780206015](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206015) completed successfully. Its job completed all of these steps:
+
+1. Provisioned the disposable migration-owner role.
+2. Verified migration-login and owner-role separation.
+3. Applied the complete migration chain as the disposable owner.
+4. Validated the read-only runtime privilege-audit SQL using the restricted runtime login.
+5. Asserted protected application objects are owned by the migration role.
+6. Ran backend tests, including PostgreSQL integration tests.
+7. Ran `go vet`.
+
+The associated backend push run [48780174178](https://github.com/TheSumitNain/school-management-system/actions/runs/48780174178) also succeeded. These are duplicate workflow checks for the same source work, not two independent feature proofs.
+
+This validates the corrected `TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration` fixture and the feature-specific live role-revocation assertion in `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration` as part of the backend integration suite.
+
+## Frontend CI result
+
+Frontend PR run [48780206000](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206000) was cancelled. The TypeScript/Vite production build step passed, but the Playwright browser acceptance step was cancelled before completion.
+
+Therefore:
+- TypeScript/Vite build: passed in this run.
+- Playwright browser acceptance: not completed.
+- Frontend CI: not green.
+- Do not infer the full frontend suite is passing from the build result.
+
+## Security interpretation
+
+The restricted-role tests use disposable `school_management_test` infrastructure and candidate grants. They do not authorize any persistent GRANT, migration, deployment configuration change, or production database mutation.
+
+The runtime boundary remains:
+- Runtime identity is `school_runtime`, distinct from `school_owner`.
+- Runtime must not own application objects or reach the owner role through `SET ROLE`.
+- Uncovered history allows only the proven direct SELECT/INSERT workflow; runtime UPDATE/DELETE/TRUNCATE remain denied.
+- Audit history remains append-only for runtime; direct UPDATE/DELETE/TRUNCATE remain denied.
+- Role revocation is checked on a subsequent request through the same still-open runtime pool.
+
+## Remaining Staff Substitution exit gates
+
+Backend CI closes the current restricted-runtime test-validation gap, but does not close the feature release gate. Remaining work:
+
+1. Complete the effective minimum-grant matrix for every supported list/create/cancel/replace/uncovered operation, including all trigger and audit side effects.
+2. Review deployment provisioning against that proven matrix; do not apply candidate grants until every required path is covered and the deployment mechanism is understood.
+3. Finish route authorization and tenant-isolation review, including negative cross-school cases for every write/read workflow.
+4. Obtain a non-cancelled frontend CI run with the Playwright suite completed; resolve any genuine failures rather than treating cancellation as a pass.
+5. Complete authenticated School Admin acceptance for the full substitution workflow and permission-denial cases.
+6. Publish a final evidence-backed acceptance report and only then close the Staff Substitution gate.
+
+## Explicit non-goals for this batch
+
+- No persistent database grants were changed.
+- No migration or schema changes were made.
+- No production/deployment role configuration was changed.
+- Timetable main implementation remains blocked until the Staff Substitution exit gate is closed.
