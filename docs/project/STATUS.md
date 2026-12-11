@@ -3951,3 +3951,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Removed the invalid comma in commit `17d61d31eecc61cff8de94a8565b1e4fe478e33d`. No runtime behavior, grant, migration, or database setting changed.
 - Added [Second Runtime Import Correction — Supplement 41](../product/STAFF-SUBSTITUTION-RUNTIME-NONEMPTY-LIST-CI-CORRECTION-SUPPLEMENT-41.md).
 - Batch 56 remains pending fresh CI validation; do not count either failed compile run as a runtime list test result.
+
+## 2026-12-11 — Runtime create dependency inventory (Batch 57)
+
+- Traced `CreateStaffSubstitution` direct SQL and reviewed V103, V105, V106, and V107 trigger definitions. Recorded direct authorization/timezone/timetable/substitution/audit operations and trigger-side reads, row locks, uncovered-period update, and audit writes.
+- Confirmed V103 uses a narrowly scoped SECURITY DEFINER timezone-lock helper with PUBLIC EXECUTE revoked and conditional EXECUTE grant to `school_runtime`; direct `schools` UPDATE is not required by that helper.
+- Identified that V105's automatic open-uncovered resolution requires limited UPDATE on `staff_substitution_uncovered_periods`; V106/V107 row locks may require narrowly scoped UPDATE privileges in addition to SELECT. Exact column grants remain unapproved pending actual restricted-role tests.
+- The original V60 trigger body still needs complete inventory before the create grant matrix is final. No grants were added.
+- Added [Runtime Create Dependency Analysis — Supplement 42](../product/STAFF-SUBSTITUTION-RUNTIME-CREATE-DEPENDENCY-ANALYSIS-SUPPLEMENT-42.md).
+- Batch 56 corrected import CI is running separately; no positive non-empty list pass is claimed yet. No persistent or production DB was changed.
