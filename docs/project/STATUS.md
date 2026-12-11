@@ -3766,3 +3766,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - The read-only audit script's school_runtime example is an input placeholder, not role provisioning. The checked workflow does not create a distinct runtime login or establish an owner/migrator/runtime identity model.
 - Recorded audit-script gaps for database ACLs, column-level ACLs, schema ownership and transitive membership/SET ROLE reachability in Supplement 29 Batch 39.
 - No roles, grants, migrations, application code, or databases were changed. Restricted-role execution remains pending; do not claim runtime least-privilege acceptance.
+
+
+## 2026-12-11 — Staff Substitution audit-script expansion (Batch 40)
+
+- Extended backend/scripts/audit_runtime_db_privileges.sql with read-only database CONNECT/CREATE/TEMP and owner reporting, per-column effective ACLs, schema ownership, and recursive role-membership / SET ROLE path reporting.
+- The script remains non-mutating and requires an existing role supplied by the operator; it does not provision school_runtime or grant privileges.
+- PostgreSQL 18 execution/syntax validation is still pending. Do not treat source addition as a successful audit run or restricted-role acceptance.
+- No role, grant, migration, application runtime code or database was changed.
+- Supplement 29 records the exact additions and verification boundary.
