@@ -2,7 +2,7 @@ package repository
 
 import (
 	"context"
-	"errors"
+	"errors"\n\t"fmt"
 	"net"
 	"net/url"
 	"os"
@@ -224,4 +224,82 @@ func newStaffSubstitutionRuntimePool(t *testing.T, user, password string) *pgxpo
 		t.Fatalf("ping restricted runtime pool: %v", err)
 	}
 	return pool
+}
+
+
+// TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration proves the
+// restricted login can read a real, trigger-validated substitution row. All
+// fixture writes use the privileged setup pool; only the list operation uses
+// the restricted runtime pool.
+func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing.T) {
+	if os.Getenv("RUN_POSTGRES_INTEGRATION_TESTS") != "1" {
+		t.Skip("set RUN_POSTGRES_INTEGRATION_TESTS=1 to run PostgreSQL integration tests")
+	}
+	runtimeUser := strings.TrimSpace(os.Getenv("STAFF_SUBSTITUTION_RUNTIME_DB_USER"))
+	runtimePassword := os.Getenv("STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD")
+	if runtimeUser != "school_runtime" || runtimePassword == "" {
+		t.Skip("non-empty runtime list proof requires the disposable school_runtime credentials")
+	}
+
+	_, setupPool, actorUserID := newPostgresIntegrationRepository(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	var actorID, schoolID, adminRoleID, teacherRoleID int64
+	if err := setupPool.QueryRow(ctx, `SELECT principal_id,school_id FROM users WHERE id=$1`, actorUserID).Scan(&actorID,&schoolID); err != nil {
+		t.Fatalf("load privileged actor fixture: %v", err)
+	}
+	if err := setupPool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='school_admin' AND is_system AND scope_type='school' AND principal_type='staff'`,schoolID).Scan(&adminRoleID); err != nil {
+		t.Fatalf("load School Admin role: %v",err)
+	}
+	if err := setupPool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='teacher' AND is_system AND scope_type='school' AND principal_type='staff'`,schoolID).Scan(&teacherRoleID); err != nil {
+		t.Fatalf("load Teacher role: %v",err)
+	}
+	if _,err:=setupPool.Exec(ctx,`GRANT SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions TO school_runtime`);err!=nil {
+		t.Fatalf("grant disposable runtime list read surface: %v",err)
+	}
+
+	tx,err:=setupPool.Begin(ctx)
+	if err!=nil { t.Fatalf("begin privileged non-empty fixture: %v",err) }
+	defer func(){ _=tx.Rollback(ctx) }()
+	if _,err=tx.Exec(ctx,`SET LOCAL session_replication_role=replica`);err!=nil { t.Fatalf("enable fixture-only School Admin assignment bypass: %v",err) }
+	if _,err=tx.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$1)`,actorID,adminRoleID);err!=nil { t.Fatalf("assign fixture School Admin role: %v",err) }
+	if err=tx.Commit(ctx);err!=nil { t.Fatalf("commit School Admin fixture: %v",err) }
+
+	tx,err=setupPool.Begin(ctx)
+	if err!=nil { t.Fatalf("begin timetable/substitution fixture: %v",err) }
+	defer func(){ _=tx.Rollback(ctx) }()
+	suffix:=time.Now().UnixNano()
+	var originalID,substituteID int64
+	for _,staff:=range []struct{username,code,name string; target *int64}{
+		{fmt.Sprintf("rt-orig-%d",suffix),fmt.Sprintf("RTO-%d",suffix),"Runtime Original Teacher",&originalID},
+		{fmt.Sprintf("rt-sub-%d",suffix),fmt.Sprintf("RTS-%d",suffix),"Runtime Substitute Teacher",&substituteID},
+	} {
+		if err=tx.QueryRow(ctx,`INSERT INTO users(school_id,username,password_hash,status) VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,schoolID,staff.username).Scan(staff.target);err!=nil { t.Fatalf("create %s user: %v",staff.name,err) }
+		if _,err=tx.Exec(ctx,`INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type) VALUES($1,$2,$3,$4,'Teacher','9876543210','teaching')`,*staff.target,schoolID,staff.code,staff.name);err!=nil { t.Fatalf("create %s profile: %v",staff.name,err) }
+		if _,err=tx.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)`,*staff.target,teacherRoleID,actorID);err!=nil { t.Fatalf("assign Teacher role to %s: %v",staff.name,err) }
+	}
+	var yearID,classID,sectionID,subjectID,periodID,assignmentID,entryID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO academic_years(school_id,name,starts_on,ends_on,status) VALUES($1,$2,DATE '2026-04-01',DATE '2027-03-31','active') RETURNING id`,schoolID,fmt.Sprintf("Runtime AY %d",suffix)).Scan(&yearID);err!=nil { t.Fatalf("create academic year: %v",err) }
+	if err=tx.QueryRow(ctx,`INSERT INTO classes(school_id,name) VALUES($1,$2) RETURNING id`,schoolID,fmt.Sprintf("Runtime Class %d",suffix)).Scan(&classID);err!=nil { t.Fatalf("create class: %v",err) }
+	if err=tx.QueryRow(ctx,`INSERT INTO sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'A') RETURNING id`,schoolID,yearID,classID).Scan(&sectionID);err!=nil { t.Fatalf("create section: %v",err) }
+	if err=tx.QueryRow(ctx,`INSERT INTO subjects(school_id,name) VALUES($1,$2) RETURNING id`,schoolID,fmt.Sprintf("Runtime Subject %d",suffix)).Scan(&subjectID);err!=nil { t.Fatalf("create subject: %v",err) }
+	if err=tx.QueryRow(ctx,`INSERT INTO timetable_periods(school_id,academic_year_id,period_number,name,starts_at,ends_at) VALUES($1,$2,1,'Runtime Period 1',TIME '09:00',TIME '09:40') RETURNING id`,schoolID,yearID).Scan(&periodID);err!=nil { t.Fatalf("create timetable period: %v",err) }
+	if err=tx.QueryRow(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from) VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01') RETURNING id`,schoolID,yearID,sectionID,subjectID,originalID,actorID).Scan(&assignmentID);err!=nil { t.Fatalf("assign original teacher: %v",err) }
+	if _,err=tx.Exec(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from) VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01')`,schoolID,yearID,sectionID,subjectID,substituteID,actorID);err!=nil { t.Fatalf("assign substitute teacher: %v",err) }
+	if err=tx.QueryRow(ctx,`INSERT INTO timetable_entries(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,room,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,$4,$5,$6,$7,1,'Runtime Room',$8,$8) RETURNING id`,schoolID,yearID,sectionID,subjectID,originalID,assignmentID,periodID,actorID).Scan(&entryID);err!=nil { t.Fatalf("create recurring timetable entry: %v",err) }
+	var substitutionID int64
+	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id) VALUES($1,$2,$3,DATE '2027-01-04',$4,$5,'Runtime non-empty visibility fixture',$6) RETURNING id`,schoolID,entryID,periodID,originalID,substituteID,actorID).Scan(&substitutionID);err!=nil { t.Fatalf("create trigger-validated substitution row: %v",err) }
+	if err=tx.Commit(ctx);err!=nil { t.Fatalf("commit non-empty substitution fixture: %v",err) }
+
+	runtimePool:=newStaffSubstitutionRuntimePool(t,runtimeUser,runtimePassword)
+	defer runtimePool.Close()
+	var sessionUser,currentUser string
+	if err=runtimePool.QueryRow(ctx,`SELECT session_user,current_user`).Scan(&sessionUser,&currentUser);err!=nil { t.Fatalf("inspect runtime identity: %v",err) }
+	if sessionUser!="school_runtime"||currentUser!="school_runtime" { t.Fatalf("unexpected runtime identity session_user=%q current_user=%q",sessionUser,currentUser) }
+	items,err:=NewAcademicRepository(runtimePool).ListStaffSubstitutions(ctx,actorID,schoolID,"2027-01-04","2027-01-04",0)
+	if err!=nil { t.Fatalf("list non-empty substitutions as restricted runtime: %v",err) }
+	if len(items)!=1||items[0].ID!=substitutionID||items[0].OriginalTeacherPrincipalID!=originalID||items[0].SubstituteTeacherPrincipalID!=substituteID||items[0].Status!="active" {
+		t.Fatalf("runtime should return exactly the trigger-validated tenant row; got %+v",items)
+	}
 }
