@@ -102,6 +102,8 @@ Candidate query direct read dependencies are now evidenced under `school_runtime
 These tests remain disposable-DB evidence. No persistent grants are approved. The candidate matrix above still needs operation-by-operation review of the deployment provisioning mechanism, exact column-level lifecycle UPDATE, every route/tenant boundary, and School Admin acceptance.
 ## Candidate SELECT-only least-privilege proof — Batch 100
 
+The same test now also separates Create from lifecycle UPDATE: after candidate lookup it restores `INSERT` on `staff_substitutions` and `audit_events` only, executes the real Create path, and asserts `has_table_privilege(..., 'UPDATE')` on `staff_substitutions` is false. It grants the narrow cancellation columns only immediately before the subsequent Cancel/Replace assertions. Thus Create is independently shown not to depend on lifecycle UPDATE; the test still needs a completed backend run.
+
 Source commit `9cd20fc0ded06c6e476fdf3a28eec1828eebfd6b` strengthens `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration`: before candidate lookup, the test revokes lifecycle INSERT on `staff_substitutions`/`audit_events` and narrow lifecycle UPDATE on `staff_substitutions`, checks those privileges are absent via the restricted connection, runs the real candidate query and asserts both eligible teachers, then restores only the lifecycle grants required for the following mutation checks. This isolates candidate lookup from lifecycle write privileges without duplicating the full fixture. CI runs `48790036892` (backend) and `48790036735` (frontend) have been requested again for that source commit; both are queued at the latest check, so this test change is not yet CI-validated.
 
 ## Operation-by-operation matrix review — Batch 99
