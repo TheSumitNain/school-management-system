@@ -671,14 +671,14 @@ func TestStaffHandlerProfileUpdateRejectsActiveTeachingAssignmentConflict(t *tes
 	}
 }
 
-func TestStaffHandlerMapsActiveSubstitutionConflictsForDisableAndProfileInactivation(t *testing.T) {
+func TestStaffHandlerMapsActiveSubstitutionConflictsForDisableAndProfileChanges(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	auth := func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
 		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}
-	for _, operation := range []string{"disable", "profile"} {
+	for _, operation := range []string{"disable", "profile", "employment-period"} {
 		t.Run(operation, func(t *testing.T) {
 			service := &fakeStaffAccountService{err: repository.ErrStaffProfileHasActiveSubstitutions}
 			router := gin.New()
@@ -695,13 +695,19 @@ func TestStaffHandlerMapsActiveSubstitutionConflictsForDisableAndProfileInactiva
 			}
 			router.PATCH("/school/staff/:principalID", auth, handler.Update)
 			body := `{"employee_code":"EMP-042","full_name":"Substitute Teacher","designation":"Teacher","mobile_number":"9876543210","staff_type":"teaching","employment_status":"inactive","joining_date":"2026-04-01"}`
+			if operation == "employment-period" {
+				body = `{"employee_code":"EMP-042","full_name":"Substitute Teacher","designation":"Teacher","mobile_number":"9876543210","staff_type":"teaching","employment_status":"active","joining_date":"2026-04-01","employment_end_date":"2027-01-03","employment_end_reason":"relieved"}`
+			}
 			req := httptest.NewRequest(http.MethodPatch, "/school/staff/42", strings.NewReader(body))
 			req.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, req)
 			if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "staff_has_active_substitutions") ||
 				!strings.Contains(rec.Body.String(), "Cancel or reassign") {
-				t.Fatalf("profile inactivation active-substitution response status=%d body=%s", rec.Code, rec.Body.String())
+				t.Fatalf("profile active-substitution response status=%d body=%s", rec.Code, rec.Body.String())
+			}
+			if operation == "employment-period" && !strings.Contains(rec.Body.String(), "employment dates") {
+				t.Fatalf("employment-period conflict must explain the date restriction, body=%s", rec.Body.String())
 			}
 		})
 	}
