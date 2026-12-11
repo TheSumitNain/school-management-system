@@ -572,6 +572,31 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if created==nil||created.ID<=0||created.TimetableEntryID!=entryID||created.OriginalTeacherPrincipalID!=originalID||created.SubstituteTeacherPrincipalID!=substituteID||created.Status!="active" {
 		t.Fatalf("restricted runtime create returned unexpected substitution: %+v",created)
 	}
+
+	// V109 is the inverse of V106: once an active cover exists, neither
+	// teacher's employment dates may be edited so the cover falls outside them.
+	for _,employmentProbe:=range []struct{name string; principalID int64}{
+		{name:"original teacher",principalID:originalID},
+		{name:"substitute teacher",principalID:substituteID},
+	} {
+		assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+			`UPDATE public.staff_profiles SET employment_end_date=DATE '2027-01-03'
+			 WHERE school_id=%d AND principal_id=%d`,schoolID,employmentProbe.principalID),
+			"shorten "+employmentProbe.name+" employment beyond active substitution","23514")
+		assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+			`UPDATE public.staff_profiles SET joining_date=DATE '2027-01-05'
+			 WHERE school_id=%d AND principal_id=%d`,schoolID,employmentProbe.principalID),
+			"move "+employmentProbe.name+" joining date after active substitution","23514")
+		var retainedEndDate string
+		if err=setupPool.QueryRow(ctx,`SELECT COALESCE(employment_end_date::text,'')
+			FROM staff_profiles WHERE school_id=$1 AND principal_id=$2`,
+			schoolID,employmentProbe.principalID).Scan(&retainedEndDate);err!=nil {
+			t.Fatalf("verify %s employment period after rejected V109 updates: %v",employmentProbe.name,err)
+		}
+		if retainedEndDate!="2027-01-04" {
+			t.Fatalf("V109 rejected updates changed %s final working date to %q",employmentProbe.name,retainedEndDate)
+		}
+	}
 	var auditCount int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='staff.substitution.assigned' AND resource_type='staff_substitution' AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&auditCount);err!=nil { t.Fatalf("verify create audit event: %v",err) }
 	if auditCount!=1 { t.Fatalf("successful restricted create must write exactly one assignment audit event, got %d",auditCount) }
