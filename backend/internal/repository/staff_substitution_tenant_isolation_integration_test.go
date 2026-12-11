@@ -92,6 +92,13 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 	).Scan(&foreignSchoolID); err != nil {
 		t.Fatalf("create second school and provision its system roles: %v", err)
 	}
+	// Date-sensitive timetable triggers fail closed until each tenant has an
+	// explicitly configured timezone. Configure the foreign fixture school
+	// before creating timetable entries; the home-school context above does
+	// not configure or substitute for the foreign tenant's timezone.
+	if _, err := tx.Exec(ctx, `UPDATE schools SET timezone='Asia/Kolkata' WHERE id=$1`, foreignSchoolID); err != nil {
+		t.Fatalf("configure foreign school timezone: %v", err)
+	}
 
 	var foreignOriginalID, foreignSubstituteID int64
 	for _, staff := range []struct {
