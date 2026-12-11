@@ -322,6 +322,14 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 	var sessionUser,currentUser string
 	if err=runtimePool.QueryRow(ctx,`SELECT session_user,current_user`).Scan(&sessionUser,&currentUser);err!=nil { t.Fatalf("inspect runtime identity: %v",err) }
 	if sessionUser!="school_runtime"||currentUser!="school_runtime" { t.Fatalf("unexpected runtime identity session_user=%q current_user=%q",sessionUser,currentUser) }
+	var canExecuteV109 bool
+	if err=runtimePool.QueryRow(ctx,`SELECT has_function_privilege(current_user,
+		'public.guard_v109_staff_substitution_employment_period_update()','EXECUTE')`).Scan(&canExecuteV109);err!=nil {
+		t.Fatalf("inspect trigger-only V109 function execution privilege: %v",err)
+	}
+	if canExecuteV109 {
+		t.Fatal("school_runtime must not directly execute the trigger-only V109 SECURITY DEFINER function")
+	}
 
 	triggerFunctions:=[]string{
 		"lock_v61_staff_substitution_slot",
