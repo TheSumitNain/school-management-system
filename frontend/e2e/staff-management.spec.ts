@@ -4387,6 +4387,73 @@ test("staff substitution history exports every matching page", async ({ page }) 
   expect(requestedPages).toContain(2);
 });
 
+test("staff substitution CSV export preserves the selected date and staff filters across every page", async ({ page }) => {
+  const coverDate = schoolDateValue();
+  const rows = Array.from({ length: 51 }, (_, index) => ({
+    id: index + 1, timetable_entry_id: 700 + index, cover_date: coverDate,
+    original_teacher_principal_id: 501, original_teacher_name: "Original Teacher",
+    substitute_teacher_principal_id: 502, substitute_teacher_name: "Substitute Teacher",
+    approved_leave_request_id: null, reason: "Filtered export fixture", status: "active",
+    section_name: "A", class_name: "Class 6", subject_name: "Mathematics",
+    period_number: 2, period_name: "Period 2", starts_at: "09:40", ends_at: "10:20",
+    room: "Room 12", created_by_principal_id: 101, created_at: "2026-11-15T10:00:00.000Z",
+  }));
+  const staffRows = [{
+    id: 1, principal_id: 501, school_id: 10, username: "teacher.original",
+    employee_code: "EMP-ORIGINAL", full_name: "Original Teacher",
+    designation: "Mathematics Teacher", employment_status: "active",
+    profile_complete: true, status: "active", must_change_password: false,
+  }];
+  const exportRequests: Array<{ page: number; from: string; to: string; staff: string; pageSize: number }> = [];
+  let exportStarted = false;
+  await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.substitutions.read"]);
+  await page.route("**/api/school/staff?*", async route => {
+    const url = new URL(route.request().url());
+    const search = url.searchParams.get("search") ?? "";
+    await route.fulfill({ json: {
+      staff: staffRows.filter(item => !search || item.full_name.toLowerCase().includes(search.toLowerCase())),
+      total: staffRows.length,
+      limit: Number(url.searchParams.get("limit") ?? 50),
+      offset: Number(url.searchParams.get("offset") ?? 0),
+    } });
+  });
+  await page.route("**/api/school/staff-substitutions?*", async route => {
+    const url = new URL(route.request().url());
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+    if (exportStarted) exportRequests.push({
+      page: pageNumber,
+      from: url.searchParams.get("from_date") ?? "",
+      to: url.searchParams.get("to_date") ?? "",
+      staff: url.searchParams.get("staff_principal_id") ?? "",
+      pageSize,
+    });
+    await route.fulfill({ json: {
+      substitutions: rows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+      pagination: { page: pageNumber, page_size: pageSize, total: rows.length },
+    } });
+  });
+
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await chooseDatePickerValue(page, "Substitution list from date", coverDate);
+  await chooseDatePickerValue(page, "Substitution list to date", coverDate);
+  await page.getByRole("button", { name: "Filter substitutions by staff" }).click();
+  await page.getByRole("option", { name: /Original Teacher/ }).click();
+  await expect.poll(() => page.locator(".staff-substitution-record").count()).toBeGreaterThan(0);
+
+  exportStarted = true;
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export all CSV" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("staff-substitution-history.csv");
+  await expect.poll(() => exportRequests.some(item => item.page === 2)).toBe(true);
+  expect(exportRequests).toHaveLength(2);
+  for (const request of exportRequests) {
+    expect(request).toEqual({ page: request.page, from: coverDate, to: coverDate, staff: "501", pageSize: 50 });
+  }
+  expect(exportRequests.map(item => item.page)).toEqual([1, 2]);
+});
+
 test("staff substitution export rejects a failed later page without downloading partial CSV", async ({ page }) => {
   const rows=Array.from({length:50},(_,index)=>({
     id:index+1,timetable_entry_id:700+index,cover_date:"2026-11-16",
