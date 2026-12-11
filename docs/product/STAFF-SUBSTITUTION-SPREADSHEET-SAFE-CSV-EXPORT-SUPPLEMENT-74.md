@@ -18,7 +18,10 @@ This keeps the output structurally valid CSV while neutralizing spreadsheet form
 
 A focused Playwright acceptance test exports a row containing:
 - a class name beginning with `=1+1`;
-- an original teacher display name beginning with `+cmd`.
+- a section name beginning with a whitespace-prefixed `-`;
+- a subject beginning with a tab-prefixed `@`;
+- an original teacher display name beginning with `+cmd`;
+- a room value containing embedded double quotes.
 
 The test reads the downloaded CSV and asserts both cells are apostrophe-prefixed inside correctly quoted CSV cells. Existing tests continue to verify full multi-page export and that a failed later page creates no partial download.
 
