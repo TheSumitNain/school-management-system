@@ -9030,6 +9030,62 @@ test("substitution history resets to the first page when its date range narrows"
 });
 
 
+test("leaving the substitutions tab aborts an in-progress multi-page CSV export", async ({ page }) => {
+  const coverDate = schoolDateValue();
+  const rows = Array.from({ length: 51 }, (_, index) => ({
+    id: index + 1, timetable_entry_id: 700 + index, cover_date: coverDate,
+    original_teacher_principal_id: 501, original_teacher_name: "Original Teacher",
+    substitute_teacher_principal_id: 502, substitute_teacher_name: "Substitute Teacher",
+    approved_leave_request_id: null, reason: "Export cancellation fixture " + (index + 1), status: "cancelled",
+    section_name: "A", class_name: "Class 6", subject_name: "Mathematics",
+    period_number: 2, period_name: "Period 2", starts_at: "09:40", ends_at: "10:20",
+    room: "Room 12", created_by_principal_id: 101, created_at: "2026-11-15T10:00:00.000Z",
+  }));
+  let secondPageStarted = false;
+  let secondPageAborted = false;
+  let releaseSecondPage: (() => void) | undefined;
+  let downloadCount = 0;
+  page.on("download", () => { downloadCount += 1; });
+  page.on("requestfailed", request => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/school/staff-substitutions") && url.searchParams.get("page") === "2") secondPageAborted = true;
+  });
+  await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.substitutions.read"]);
+  await page.route("**/api/school/staff-substitutions?*", async route => {
+    const url = new URL(route.request().url());
+    const pageNumber = Number(url.searchParams.get("page") ?? 1);
+    const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+    if (pageNumber === 2) {
+      secondPageStarted = true;
+      await new Promise<void>(resolve => { releaseSecondPage = resolve; });
+    }
+    try {
+      await route.fulfill({
+        json: {
+          substitutions: rows.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+          pagination: { page: pageNumber, page_size: pageSize, total: rows.length },
+        },
+      });
+    } catch {
+      if (pageNumber !== 2) throw new Error("Unexpected substitution history route failure.");
+    }
+  });
+
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await expect(page.getByText("Showing 1–50 of 51")).toBeVisible();
+  await page.getByRole("button", { name: "Export all CSV" }).click();
+  await expect.poll(() => secondPageStarted).toBe(true);
+
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "People at a glance" })).toBeVisible();
+  await expect.poll(() => secondPageAborted).toBe(true);
+  releaseSecondPage?.();
+
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Export all CSV" })).toBeEnabled();
+  expect(downloadCount).toBe(0);
+});
+
 test("substitution history filters stay locked while the complete CSV is being prepared", async ({ page }) => {
   const coverDate = schoolDateValue();
   const rows = Array.from({ length: 51 }, (_, index) => ({
