@@ -3883,3 +3883,9 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Recorded V105 uncovered-period update and V106/V107 row-share dependencies as acceptance paths that must be proven under the runtime login. Candidate grant shape is explicitly not a grant script; no privileges have been granted.
 - Added [Staff Substitution Runtime Grant Dependency Analysis — Supplement 33](../product/STAFF-SUBSTITUTION-RUNTIME-GRANT-DEPENDENCY-SUPPLEMENT-33.md).
 - Batch 49 CI: restricted runtime login completed the privilege audit; full Go/PostgreSQL suite was still running at the latest poll and go vet remained pending. No pass claim until final run conclusion.
+
+
+## 2026-12-11 — Batch 49 CI completion
+
+- Backend workflow run [48718150003](https://github.com/TheSumitNain/school-management-system/actions/runs/48718150003) completed successfully. The restricted-login runtime privilege inventory, migration-owner role setup, migration execution, protected-object ownership assertions, full Go/PostgreSQL integration suite, and `go vet` all passed.
+- This confirms the read-only inventory works when authenticated as `school_runtime`; it does not yet prove successful feature DML or the final minimum API grant matrix. Those remain open and are documented in Supplement 33.
