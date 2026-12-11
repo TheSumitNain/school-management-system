@@ -641,6 +641,21 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		schoolID,fmt.Sprint(substituteUserID)).Scan(&profileAuditBefore);err!=nil {
 		t.Fatalf("count profile audit before rejected V109 update: %v",err)
 	}
+
+	// V109 uses an inclusive final working date: moving either teacher's
+	// end date to the exact cover date remains valid.
+	for _,principalID:=range []int64{originalID,substituteID} {
+		if _,err=setupPool.Exec(ctx,`UPDATE public.staff_profiles
+			SET employment_end_date=DATE '2027-01-05',employment_end_reason='relieved'
+			WHERE school_id=$1 AND principal_id=$2`,schoolID,principalID);err!=nil {
+			t.Fatalf("extend employment end date before inclusive V109 boundary for principal %d: %v",principalID,err)
+		}
+		if _,err=setupPool.Exec(ctx,`UPDATE public.staff_profiles
+			SET employment_end_date=DATE '2027-01-04',employment_end_reason='relieved'
+			WHERE school_id=$1 AND principal_id=$2`,schoolID,principalID);err!=nil {
+			t.Fatalf("V109 must accept inclusive cover-date employment end for principal %d: %v",principalID,err)
+		}
+	}
 	earlierEmploymentEnd:=time.Date(2027,time.January,3,0,0,0,0,time.UTC)
 	substituteProfile.EmploymentEndDate=&earlierEmploymentEnd
 	substituteProfile.EmploymentEndReason="relieved"
