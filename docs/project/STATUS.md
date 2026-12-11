@@ -3658,3 +3658,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **Not yet verified:** Go formatting, focused test execution, full backend CI and frontend CI for these commits. Do not mark test execution or CI green until workflow results are checked.
 - Remaining Staff Substitution gates: foreign actual-record-ID isolation tests, uncovered/candidate tenant negative tests, restricted `school_runtime` PostgreSQL integration acceptance, deployment-role provisioning, and real School Admin acceptance. Existing migration inventory and runtime findings remain in Supplement 28; do not repeat those scans.
 - PR #8 remains Draft/unmerged. No DB, migration, grant or CI configuration was changed.
+
+
+## 2026-12-11 — Staff Substitution authorization-order integration coverage
+
+- Added a PostgreSQL integration test for the previously unverified repository authorization-order paths: mark uncovered (manage), list uncovered history (read), and eligible-candidate lookup (manage). The ordinary staff fixture must be rejected with `ErrStaffSubstitutionAccessDenied` before timetable/history data access.
+- Test commit: `62fa72e512b5dcb647403df70bed3d72d9b65f68`; evidence recorded in Supplement 29, documentation commit `f5350ed566b2d2bc70763745f4d724245ba82a7a`.
+- Existing actual-source review confirms school predicates on uncovered list/mark and candidate SQL, but this new test is authorization-order coverage only. Real foreign-school record-ID isolation remains pending; passing a foreign `schoolID` is not equivalent.
+- Latest PR checks for earlier route-test commit `bad88a5` were both cancelled. The next integration-test and documentation commits require their own CI verification; no green status is claimed.
+- No application runtime code, migrations, grants, database state, or CI configuration changed.
