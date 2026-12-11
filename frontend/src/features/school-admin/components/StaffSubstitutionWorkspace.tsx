@@ -366,7 +366,7 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
       {validRange&&substitutionsQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load substitution records. <button type="button" onClick={()=>void substitutionsQuery.refetch()}>Retry</button></p>}
       {validRange&&substitutionPageOutOfRange&&<p className="staff-substitution-muted" role="status">Updating history page…</p>}
       {validRange&&substitutionsQuery.isSuccess&&!substitutionPageOutOfRange&&substitutionsQuery.data.substitutions.length===0&&<p className="staff-substitution-empty">No substitute coverage records in this date range.</p>}
-      {validRange&&substitutionsQuery.data?.substitutions.map(item=>{
+      {validRange&&!substitutionPageOutOfRange&&substitutionsQuery.data?.substitutions.map(item=>{
         const status=substitutionStatus(item,todayDate);
         const canCancel=Boolean(todayDate)&&canManage&&item.status==="active"&&item.cover_date>=todayDate;
         return <article className="staff-substitution-record" key={item.id}>
@@ -386,8 +386,9 @@ export function StaffSubstitutionWorkspace({permissions,staff,canSearchStaff,sta
       <div className="staff-substitution-list-heading"><h3><XCircle size={16}/> Uncovered lesson decisions</h3></div>
       {validRange&&uncoveredQuery.isLoading&&<p className="staff-substitution-muted">Loading uncovered-period history…</p>}
       {validRange&&uncoveredQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load uncovered-period history. <button type="button" onClick={()=>void uncoveredQuery.refetch()}>Retry</button></p>}
-      {validRange&&uncoveredQuery.isSuccess&&uncoveredQuery.data.uncovered_periods.length===0&&<p className="staff-substitution-empty">No uncovered-period decisions in this date range.</p>}
-      {validRange&&uncoveredQuery.data?.uncovered_periods.map((item:StaffSubstitutionUncoveredPeriod)=>(
+      {validRange&&uncoveredPageOutOfRange&&<p className="staff-substitution-muted" role="status">Updating uncovered-history page…</p>}
+      {validRange&&uncoveredQuery.isSuccess&&!uncoveredPageOutOfRange&&uncoveredQuery.data.uncovered_periods.length===0&&<p className="staff-substitution-empty">No uncovered-period decisions in this date range.</p>}
+      {validRange&&!uncoveredPageOutOfRange&&uncoveredQuery.data?.uncovered_periods.map((item:StaffSubstitutionUncoveredPeriod)=>( 
         <article className="staff-substitution-record" key={item.id}>
           <div className="staff-substitution-record-main">
             <div className="staff-substitution-record-title"><strong>{item.class_name} · {item.section_name} · {item.subject_name}</strong><span className={"staff-substitution-status "+item.status}>{item.status==="open"?"Uncovered":"Resolved"}</span></div>
