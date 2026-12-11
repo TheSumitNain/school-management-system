@@ -81,3 +81,8 @@ The substitution write path enforces the teacher employment interval at the data
 - These trigger-only functions run as `school_owner` with fixed `search_path=pg_catalog,public`; the API runtime role has no direct EXECUTE privilege and receives no broad UPDATE grant on staff profiles.
 
 See [Staff Substitution Joining-Date Database Guard Supplement 70](../product/STAFF-SUBSTITUTION-JOINING-DATE-DATABASE-GUARD-SUPPLEMENT-70.md) for the migration and restricted-runtime integration proof.
+
+
+## Concurrent teacher lock ordering
+
+V60 locks the timetable entry first, then acquires both original and substitute staff-profile row locks in ascending `principal_id` order (V111), before the role-specific eligibility checks. This avoids a deadlock when concurrent substitution requests use the same two teachers in opposite roles. The V60 trigger remains behind the migration-owner SECURITY DEFINER boundary; the runtime role receives no protected-table UPDATE grant.
