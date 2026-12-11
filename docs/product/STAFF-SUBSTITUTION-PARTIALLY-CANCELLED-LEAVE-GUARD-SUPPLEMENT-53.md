@@ -31,4 +31,5 @@ The fixture inserts the historical approved request directly because normal leav
 ## Validation
 
 - Test commit: `80ff4a7f94705152ef8d4088e2ad36e38a8b54ab`.
+- Error-mapping assertion commit: `767471c952ae0c1fb89970fd1db13e9b9f5d0755`.
 - Backend PostgreSQL integration and `go vet` are pending CI.
