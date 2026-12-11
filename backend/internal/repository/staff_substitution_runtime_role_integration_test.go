@@ -545,7 +545,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		{name:"substitute teacher",principalID:substituteID,originalTeacherID:originalID,substituteTeacherID:substituteID},
 	} {
 		var originalJoiningDate string
-		if err=setupPool.QueryRow(ctx,`SELECT joining_date::text FROM staff_profiles
+		if err=setupPool.QueryRow(ctx,`SELECT COALESCE(joining_date::text,'') FROM staff_profiles
 			WHERE school_id=$1 AND principal_id=$2`,schoolID,joiningProbe.principalID).Scan(&originalJoiningDate);err!=nil {
 			t.Fatalf("load %s joining date for V110 probe: %v",joiningProbe.name,err)
 		}
@@ -561,7 +561,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 			t.Fatalf("V110 %s boundary returned item=%+v err=%v; want ErrInvalidStaffSubstitution",
 				joiningProbe.name,invalidJoiningSubstitution,joiningErr)
 		}
-		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET joining_date=$3::date
+		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET joining_date=NULLIF($3,'')::date
 			WHERE school_id=$1 AND principal_id=$2`,schoolID,joiningProbe.principalID,originalJoiningDate);err!=nil {
 			t.Fatalf("restore %s joining date after V110 probe: %v",joiningProbe.name,err)
 		}
