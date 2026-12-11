@@ -520,3 +520,29 @@ Extend the read-only audit script to report the missing ACL and membership dimen
 - Schema ownership reporting: ADDED; execution pending.
 - Transitive membership / SET ROLE path reporting: ADDED; execution pending.
 - Restricted runtime acceptance: STILL PENDING.
+
+
+## Batch 41 — execute the read-only audit SQL in ephemeral PostgreSQL CI
+
+**Date:** 2026-12-11  
+**Change:** Added a backend CI step immediately after migrations to execute backend/scripts/audit_runtime_db_privileges.sql against the ephemeral PostgreSQL 18 service using the existing postgres CI login as the audit subject.
+
+### Why this validation is useful
+
+- The step executes every report query, catching SQL syntax, catalog-column and function-signature errors that source review cannot establish.
+- It runs only against the disposable CI service database created for the workflow.
+- The audit script is read-only; the new step does not create roles, grant/revoke privileges or mutate application data.
+- Using postgres as the subject validates query execution only. It does **not** simulate or certify a restricted runtime identity.
+
+### CI evidence boundary
+
+- Existing backend run 48714666685 passed migrations, the full Go/PostgreSQL integration suite and go vet before this workflow change.
+- The new workflow step is in commit 49157094f500f9053d3892eba49f2f15b14953a1. A fresh backend CI run is required to establish that the audit SQL executes successfully.
+- Restricted-role positive/negative SQL execution remains pending. No runtime role model or grants are introduced by this change.
+
+### Batch 41 disposition
+
+- Audit SQL execution step: ADDED to ephemeral PostgreSQL 18 backend CI.
+- SQL execution result for the new step: PENDING fresh CI.
+- Restricted runtime acceptance: NOT TESTED.
+- No database migration, role, grant, production/shared database or application behavior changed.
