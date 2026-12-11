@@ -3748,3 +3748,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Runtime role acceptance checklist now requires actual DML under a restricted login against a disposable migrated cluster; catalog privilege output alone is not sufficient. Explicit negative cases include audit/uncovered history mutation, DDL, ownership changes, trigger disabling, cross-tenant IDs and SET ROLE/inherited owner powers.
 - No grants, roles, migrations, production/shared DB or application behavior changed. Do not treat trigger-function EXECUTE ACL=false by itself as a runtime failure; installed trigger firing is distinct from a direct function call.
 - Fresh CI for head 096ceaa326118656501c6fbd22ba50b5c5a301d9 was in progress at checkpoint (backend run 48713763202; frontend run 48713763383). Follow up for final results before advancing tenant-isolation or Playwright acceptance state.
+
+
+## 2026-12-11 — Staff Substitution trigger lock-target inventory (Batch 38)
+
+- Re-read the actual V60, V105, V106 and V107 trigger SQL and documented each explicit row-lock target in Supplement 29.
+- Explicit locks: timetable_entries (V60/V105 FOR UPDATE); staff_profiles (V60 FOR UPDATE and V106 FOR SHARE); users (V60 FOR UPDATE OF sp,u); teacher_subject_assignments (V60 FOR UPDATE); staff_leave_requests (V107 FOR SHARE).
+- Added separate plain-SELECT dependencies and V105 audit_events INSERT / uncovered-period UPDATE side effects. The runtime test must include an existing open uncovered row to exercise the automatic UPDATE trigger path.
+- This is source-level inventory only. Effective ACLs, column-level minimum grants, sequence/FK/trigger-chain behavior and restricted-role execution remain unverified. No grants, roles, migrations or database changes.
+- Supplement 29 Batch 38 commit: aa0fa4aa0855c55da7e3f0a5c2a99d56ef9dc050.
