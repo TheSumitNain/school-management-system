@@ -518,9 +518,6 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if _,err=setupPool.Exec(ctx,`GRANT INSERT ON TABLE staff_substitutions,audit_events TO school_runtime`);err!=nil {
 		t.Fatalf("restore lifecycle INSERT grants after candidate-only proof: %v",err)
 	}
-	if _,err=setupPool.Exec(ctx,`GRANT UPDATE(status,cancelled_by_principal_id,cancelled_at,updated_at) ON TABLE staff_substitutions TO school_runtime`);err!=nil {
-		t.Fatalf("restore lifecycle UPDATE grants after candidate-only proof: %v",err)
-	}
 
 	// Create and approve a canonical full-day leave for the original teacher.
 	// The linked request proves V60/V107 validate the approved effective date
@@ -699,6 +696,16 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err!=nil { t.Fatalf("create substitution as restricted runtime: %v",err) }
 	if created==nil||created.ID<=0||created.TimetableEntryID!=entryID||created.OriginalTeacherPrincipalID!=originalID||created.SubstituteTeacherPrincipalID!=substituteID||created.Status!="active" {
 		t.Fatalf("restricted runtime create returned unexpected substitution: %+v",created)
+	}
+
+	// Create is a pure INSERT lifecycle operation: prove the runtime login
+	// succeeded without any UPDATE privilege on staff_substitutions.
+	var createHasLifecycleUpdate bool
+	if err=runtimePool.QueryRow(ctx,`SELECT has_table_privilege(current_user,'public.staff_substitutions','UPDATE')`).Scan(&createHasLifecycleUpdate);err!=nil {
+		t.Fatalf("inspect create-only substitution UPDATE privilege: %v",err)
+	}
+	if createHasLifecycleUpdate {
+		t.Fatal("school_runtime unexpectedly has staff_substitutions UPDATE during the create-only proof")
 	}
 
 	// V109 is the inverse of V106: once an active cover exists, neither
@@ -1073,6 +1080,12 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 			t.Fatalf("restore %s joining date for historical lifecycle fixture, principal %d: %v",
 				"Academic Year",principalID,err)
 		}
+	}
+
+	// Cancellation and replacement are the only paths that need the narrow
+	// lifecycle UPDATE columns. Grant them only after successful create.
+	if _,err=setupPool.Exec(ctx,`GRANT UPDATE(status,cancelled_by_principal_id,cancelled_at,updated_at) ON TABLE staff_substitutions TO school_runtime`);err!=nil {
+		t.Fatalf("grant narrow lifecycle UPDATE columns before cancel/replace: %v",err)
 	}
 
 	// Seed a valid, previous-Monday row through the privileged fixture pool.
