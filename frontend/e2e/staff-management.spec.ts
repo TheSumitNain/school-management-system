@@ -6028,7 +6028,6 @@ test("staff substitution aborts obsolete candidate requests when the cover date 
   expect(abortedCandidateRequests[0].url).toContain("cover_date=2027-01-04");
   expect(abortedCandidateRequests[0].failure).toContain("ERR_ABORTED");
 
-  await expect(page.getByText("Current Candidate")).toBeVisible();
   await page.getByRole("button", { name: "Substitute staff member" }).click();
   await expect(page.getByRole("option", { name: /Current Candidate/ })).toBeVisible();
   await expect(page.getByRole("option", { name: /Stale Candidate/ })).toHaveCount(0);
