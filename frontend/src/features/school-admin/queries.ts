@@ -552,6 +552,7 @@ export function useSaveSchoolHolidayMutation(){return useStaffLeaveMutation(save
 export const staffSubstitutionQueryKeys = {
   all: [...schoolAdminQueryKeys.staff(), "substitutions"] as const,
   list: (filters:{fromDate:string;toDate:string;staffPrincipalID?:number;page?:number;pageSize?:number}) => [...staffSubstitutionQueryKeys.all,filters] as const,
+  uncovered: (filters:{fromDate:string;toDate:string;page?:number;pageSize?:number}) => [...staffSubstitutionQueryKeys.all,"uncovered",filters] as const,
   timetableYear: () => [...staffSubstitutionQueryKeys.all,"timetable-year"] as const,
 };
 export function useStaffSubstitutionsQuery(filters:{fromDate:string;toDate:string;staffPrincipalID?:number;page?:number;pageSize?:number},enabled=true){
@@ -559,7 +560,7 @@ export function useStaffSubstitutionsQuery(filters:{fromDate:string;toDate:strin
 }
 export function useStaffSubstitutionUncoveredQuery(filters:{fromDate:string;toDate:string;page?:number;pageSize?:number},enabled=true){
   return useQuery({
-    queryKey:[...staffSubstitutionQueryKeys.all,"uncovered",filters] as const,
+    queryKey:staffSubstitutionQueryKeys.uncovered(filters),
     queryFn:({signal})=>getStaffSubstitutionUncoveredPeriods(filters,signal),
     enabled:enabled&&Boolean(filters.fromDate)&&Boolean(filters.toDate),
     staleTime:10000,
