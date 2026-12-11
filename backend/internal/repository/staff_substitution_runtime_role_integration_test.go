@@ -540,9 +540,9 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	// V110 validates joining-date lower bounds at the database boundary for
 	// both teacher roles. A replacement teacher whose joining date is after
 	// the cover date must not be accepted even if its candidate list is stale.
-	for _,joiningProbe:=range []struct{name string; principalID int64}{
-		{name:"original teacher",principalID:originalID},
-		{name:"substitute teacher",principalID:replacementID},
+	for _,joiningProbe:=range []struct{name string; principalID,originalTeacherID,substituteTeacherID int64}{
+		{name:"original teacher",principalID:originalID,originalTeacherID:originalID,substituteTeacherID:substituteID},
+		{name:"substitute teacher",principalID:substituteID,originalTeacherID:originalID,substituteTeacherID:substituteID},
 	} {
 		var originalJoiningDate string
 		if err=setupPool.QueryRow(ctx,`SELECT joining_date::text FROM staff_profiles
@@ -554,7 +554,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 			t.Fatalf("set future joining date for %s V110 probe: %v",joiningProbe.name,err)
 		}
 		invalidJoiningSubstitution,joiningErr:=NewAcademicRepository(runtimePool).CreateStaffSubstitution(
-			calendarCtx,actorID,schoolID,entryID,originalID,substituteID,"2027-01-04",&approvedLeaveID,
+			calendarCtx,actorID,schoolID,entryID,joiningProbe.originalTeacherID,joiningProbe.substituteTeacherID,"2027-01-04",&approvedLeaveID,
 			"Must reject substitution before teacher joining date",
 		)
 		if !errors.Is(joiningErr,ErrInvalidStaffSubstitution)||invalidJoiningSubstitution!=nil {
