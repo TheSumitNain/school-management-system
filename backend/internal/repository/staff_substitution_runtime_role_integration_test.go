@@ -138,9 +138,20 @@ func TestStaffSubstitutionRuntimeRoleCanListPostgresIntegration(t *testing.T) {
 	if err := setupPool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='school_admin' AND is_system=TRUE AND scope_type='school' AND principal_type='staff'`, schoolID).Scan(&adminRoleID); err != nil {
 		t.Fatalf("load fixture School Admin role: %v", err)
 	}
-	if _, err := setupPool.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by_principal_id) VALUES($1,$2,$1)`, principalID, adminRoleID); err != nil {
-		t.Fatalf("assign School Admin role to fixture principal: %v", err)
+	// This is a disposable test fixture only. The application role-assignment
+	// trigger correctly requires a Platform Admin for School Admin grants; the
+	// fixture is seeded by the privileged test administrator, never by runtime.
+	tx, err := setupPool.Begin(ctx)
+	if err != nil { t.Fatalf("begin privileged role fixture: %v", err) }
+	if _, err := tx.Exec(ctx, `SET LOCAL session_replication_role = replica`); err != nil {
+		_ = tx.Rollback(ctx)
+		t.Fatalf("enable fixture-only trigger bypass: %v", err)
 	}
+	if _, err := tx.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$1)`, principalID, adminRoleID); err != nil {
+		_ = tx.Rollback(ctx)
+		t.Fatalf("seed fixture School Admin role: %v", err)
+	}
+	if err := tx.Commit(ctx); err != nil { t.Fatalf("commit privileged role fixture: %v", err) }
 
 	runtimePool := newStaffSubstitutionRuntimePool(t, runtimeUser, runtimePassword)
 	defer runtimePool.Close()
