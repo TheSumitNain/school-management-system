@@ -3,7 +3,6 @@ package repository
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"net/url"
 	"os"
@@ -11,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -101,7 +100,7 @@ func assertRuntimeStatementDenied(t *testing.T,ctx context.Context,pool *pgxpool
 	defer func(){ _=tx.Rollback(ctx) }()
 	_,err=tx.Exec(ctx,statement)
 	if err==nil { t.Errorf("%s unexpectedly succeeded for restricted runtime role",label); return }
-	var pgErr *pgx.PgError
+	var pgErr *pgconn.PgError
 	if !errors.As(err,&pgErr) || pgErr.Code!="42501" {
 		t.Errorf("%s failed with %v; expected PostgreSQL insufficient_privilege (42501)",label,err)
 	}
@@ -112,4 +111,3 @@ func envOrDefault(key,fallback string) string {
 	return fallback
 }
 
-var _ = fmt.Sprintf
