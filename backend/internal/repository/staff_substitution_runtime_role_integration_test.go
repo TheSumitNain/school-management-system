@@ -740,7 +740,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	substituteProfile.EmploymentEndDate=&earlierEmploymentEnd
 	substituteProfile.EmploymentEndReason="relieved"
 	if _,profileErr:=NewUserRepository(setupPool).UpdateStaffProfile(
-		ctx,actorID,schoolID,substituteID,substituteProfile,
+		calendarCtx,actorID,schoolID,substituteID,substituteProfile,
 	);!errors.Is(profileErr,ErrStaffProfileHasActiveSubstitutions) {
 		t.Fatalf("profile repository V109 error=%v; want ErrStaffProfileHasActiveSubstitutions",profileErr)
 	}
