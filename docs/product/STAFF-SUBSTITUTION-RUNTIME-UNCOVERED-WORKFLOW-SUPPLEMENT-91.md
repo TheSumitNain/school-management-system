@@ -33,16 +33,13 @@ The School Admin role assignment is seeded in its own privileged transaction wit
 
 ## Validation findings and correction
 
-Backend CI run `48779087644` confirmed the migration-owner separation, complete migration application, runtime privilege audit SQL, and protected-object ownership checks. Its PostgreSQL suite then failed at the new fixture's username guard: `runtime-uncovered-<UnixNano>` exceeded the application's 3–32 character username limit. This was a test-fixture formatting defect, not a runtime grant or repository behavior failure.
+Backend CI run `48779087644` exposed the username fixture constraint: `runtime-uncovered-<UnixNano>` exceeded the database's 3–32 character username limit. The fixture was corrected to use `ru-%x`, a bounded lowercase-hex suffix.
 
-The fixture username now uses `ru-%x`, preserving a unique lowercase-hex suffix while staying within the database's username constraint. The correction is commit `b55540ed`.
+**Current validation (Batch 94):** the corrected test now passes as part of Backend PR run [48780206015](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206015). The job completed PostgreSQL integration tests and `go vet` successfully after the migration-owner, restricted-runtime privilege-audit and protected-object ownership checks. Backend push run [48780174178](https://github.com/TheSumitNain/school-management-system/actions/runs/48780174178) also succeeded on the associated source head.
 
-Latest-head PR CI was queued for commit `b55540ed`:
-- Backend CI run: `48779487407`
-- Frontend CI run: `48779487382`
+The matching Frontend PR run [48780206000](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206000) was cancelled after TypeScript/Vite build passed; Playwright did not complete. Do not describe frontend browser acceptance as green.
 
-At the time of this update, GitHub had returned no jobs for either queued run. The corrected integration test is therefore **not yet validated**. Poll the latest-head runs and inspect any failure before accepting this evidence.
-
+The restricted-runtime test is validated in disposable PostgreSQL CI. Production/deployment grants and the overall Staff Substitution exit gate remain open.
 ## Security boundary
 
 This test does **not** approve a production GRANT set. Its explicit fixture grants describe the minimum direct privileges required by these two repository paths and allow CI to expose missing trigger dependencies. Production/deployment grant provisioning remains a separate, evidence-led task; do not apply these grants to `school_management` or any persistent database from this test.
