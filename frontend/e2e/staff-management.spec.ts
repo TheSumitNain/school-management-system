@@ -5776,6 +5776,11 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
     const requestURL = new URL(request.url());
     if (requestURL.pathname.endsWith("/school/timetable/substitution-lesson-options")) lessonLookupRequests.push(requestURL.search);
   });
+  const leaveLookupRequests: string[] = [];
+  page.on("request", request => {
+    const requestURL = new URL(request.url());
+    if (requestURL.pathname.endsWith("/school/staff-leave/requests")) leaveLookupRequests.push(requestURL.search);
+  });
   const lessonSearch = page.getByRole("searchbox", { name: "Search recurring timetable lessons" });
   await lessonSearch.fill("Mathematics");
   await expect.poll(() => lessonLookupRequests.filter(query => query.includes("search=Mathematics") && query.includes("page_size=50")).length).toBe(1);
@@ -5807,6 +5812,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await page.getByLabel("Reason").fill("Original teacher unavailable");
   await page.getByRole("button", { name: "Assign substitute" }).click();
   await expect(page.getByText("This date is not a Monday; choose a matching date.")).toBeVisible();
+  expect(leaveLookupRequests).toEqual([]);
 
   await page.getByLabel("Substitution cover date").click();
   const mondayDialog = page.getByRole("dialog", { name: "Choose substitution cover date" });
@@ -5815,6 +5821,8 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   }
   await mondayDialog.getByRole("button", { name: schoolDateLabel(nextMonday) }).click();
   await expect(page.getByText("This date is not a Monday; choose a matching date.")).toHaveCount(0);
+  await expect.poll(() => leaveLookupRequests.length).toBe(1);
+  expect(leaveLookupRequests[0]).toContain("staff_principal_id=501");
   await page.getByRole("button", { name: "Substitute staff member" }).click();
   await page.getByRole("option", { name: /Substitute Teacher/ }).click();
   await page.getByRole("button", { name: "Assign substitute" }).click();
