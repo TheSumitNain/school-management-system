@@ -585,7 +585,7 @@ export function useStaffSubstitutionLessonOptionsQuery(academicYearID:number,sea
   return useQuery({queryKey:["school-admin","staff","substitutions","lesson-options",academicYearID,search,page,entryID],queryFn:({signal})=>getTimetableSubstitutionLessonOptions(academicYearID,search,page,50,entryID,signal),enabled:enabled&&academicYearID>0,staleTime:15000,retry:false});
 }
 type StaffSubstitutionInvalidationScope = {history?:boolean;uncovered?:boolean;candidates?:"active"|"none"|false};
-function useStaffSubstitutionMutation<T>(fn:(input:T)=>Promise<unknown>,scope:StaffSubstitutionInvalidationScope={history:true,uncovered:true,candidates:true}){
+function useStaffSubstitutionMutation<T>(fn:(input:T)=>Promise<unknown>,scope:StaffSubstitutionInvalidationScope={history:true,uncovered:true,candidates:"active"}){
   const client=useQueryClient();
   return useMutation({mutationFn:fn,onSuccess:async()=>await Promise.all([
  ...(scope.history?[client.invalidateQueries({queryKey:staffSubstitutionQueryKeys.history()} )]:[]),
