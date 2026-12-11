@@ -44,14 +44,14 @@ Similarly, V105 may resolve an open uncovered decision from a trusted SECURITY D
 ## Evidence limitations / remaining proof
 
 1. The lifecycle integration fixture combines create, cancel and replacement grants. It proves the combined lifecycle path, but it is not yet a separately isolated least-privilege proof for each individual mutation. A final least-privilege test should start with the operation's exact grants and explicitly deny unrelated table/column privileges.
-2. Candidate lookup is exercised in the restricted create integration fixture, whose grant set is broader than a candidate-only grant set. The query's read dependencies are known, but a dedicated candidate-only least-privilege fixture is still desirable.
+2. Candidate lookup now has an isolated SELECT-only proof inside `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration`: the test revokes lifecycle INSERT and narrow UPDATE grants, asserts those privileges are absent through the runtime connection, runs the candidate query and verifies the expected candidates, then restores only the lifecycle grants needed by subsequent create/cancel/replace assertions. This narrows the candidate path's privilege evidence without duplicating the large timetable fixture. The new assertion still requires a completed CI run.
 3. The uncovered runtime test is the cleanest isolated grant fixture: it grants shared authorization SELECT, uncovered-history SELECT and uncovered-history INSERT only. It proves the trigger appends one audit event without a direct audit INSERT grant, and explicitly denies UPDATE/DELETE on uncovered history and UPDATE/DELETE/TRUNCATE on audit history.
 4. The feature tests do not constitute a complete application-wide runtime grant manifest. Authorization loaders and other API modules may need additional objects; do not use this matrix as a blanket role provisioning script.
 5. The deployment provisioning artifact remains unavailable in the reviewed repository locations. Production role provisioning and persistent grants remain blocked pending deployment-owner evidence and a deployment-equivalent disposable test.
 
 ## Release decision
 
-**Operation matrix status: reviewed, not approved for production.** It is now sufficiently specific to guide isolated least-privilege tests, but lifecycle/candidate grants still need per-operation isolation and the production deployment mechanism must be inspected. No persistent grant, migration, schema or deployment secret was changed.
+**Operation matrix status: reviewed, not approved for production.** Candidate lookup now has a SELECT-only privilege proof; create/cancel/replace still share a combined lifecycle grant fixture and need more granular isolation. The production deployment mechanism must also be inspected. The latest test change requires a completed CI run. No persistent grant, migration, schema or deployment secret was changed.
 
 ## Source files reviewed
 
