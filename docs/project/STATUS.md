@@ -3784,3 +3784,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Commit: 49157094f500f9053d3892eba49f2f15b14953a1. Fresh backend CI result is pending.
 - Backend CI on prior head 4db7500 passed migrations, Go/PostgreSQL tests and go vet. Frontend build passed; full Playwright remained in progress at last check.
 - No role, grant, migration or persistent database changed.
+
+
+## 2026-12-11 — Restricted-role harness prerequisites (Batch 42)
+
+- Inspected the shared PostgreSQL integration helper and Staff Substitution integration suites. The helper enforces DB_NAME=school_management_test but provisions fixtures and runs repository calls through one DB_USER/DB_PASSWORD pool.
+- Existing Staff Substitution tests already cover tenant isolation, trigger paths, concurrency and audit rollback; reuse them rather than duplicating fixtures.
+- Recorded the required two-pool architecture in Supplement 29: privileged setup/assertion pool plus separately provisioned non-superuser runtime pool. Verify current_user/session_user on the runtime connection.
+- No runtime role model is defined by the inspected helper/workflow. No role or grants were created; do not guess a production grant matrix.
+- Batch 41 audit SQL execution step passed in the current PostgreSQL 18 CI run; full backend tests and vet are still running at last check.
+- No application code, test helper, migration or database changed.
