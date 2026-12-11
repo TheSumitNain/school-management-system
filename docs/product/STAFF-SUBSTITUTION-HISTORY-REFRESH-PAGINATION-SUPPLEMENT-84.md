@@ -2,7 +2,7 @@
 
 ## Contract
 
-Manual refresh must reconcile the current page with the server's latest total. If the current page no longer exists, the workspace must move to the last valid page and fetch that page before presenting the refreshed result.
+Manual refresh must reconcile the current page with the server's latest total. If the current page no longer exists, the workspace must move to the last valid page and fetch that page before presenting the refreshed result. While page recovery is pending, suppress the out-of-range rows, empty-state message and pagination range; show a neutral updating status instead. Apply the same guard to substitution history and uncovered-decision history.
 
 For a history total that shrinks from 51 to 50 while the user is on page 2, the workspace must recover to page 1, display records 1–50, and disable both pagination controls.
 
@@ -22,5 +22,6 @@ The existing query and pagination recovery effect remain responsible for the pag
 ## Verification
 
 - Playwright regression added to `frontend/e2e/staff-management.spec.ts`.
+- The workspace derives out-of-range state from the latest pagination total and suppresses stale rows/empty states/pagination while its page correction runs, for both history lists.
 - Main staff-substitution completion spec updated.
 - Confirm frontend CI on the final branch head before treating this regression as passing.
