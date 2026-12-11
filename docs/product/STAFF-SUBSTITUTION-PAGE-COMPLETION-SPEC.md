@@ -151,12 +151,13 @@ Keep create, cancel and replacement as transactional commands. Replacement is im
 - Keyboard accessible selection, dialogs and actions; visible focus and accessible names.
 - No horizontal page overflow at 320, 360, 390, 768, 1024, 1270 and 1440px; verify landscape tablet.
 - Loading, empty, error/retry, no-candidate, stale-candidate conflict, success, cancellation confirmation and permission-denied states.
+- If the school timezone is unresolved, do not infer Active/Scheduled/Completed from a missing date; show a neutral Unavailable status and keep date-dependent actions disabled.
 - Do not add a search box unless candidate volume requires it; if added, debounce it and filter server-side.
 
 ## Automated verification gate
 - Backend unit tests: input/date validation, permissions, candidate eligibility and reason codes, workload aggregates, service/repository errors. PostgreSQL integration also proves V106 rejects Create after either teacher's end date, accepts the inclusive final day, and V109 rejects profile-date edits that would invalidate an existing active cover.
 - PostgreSQL integration: tenant isolation; academic-year/weekday/date bounds; assignment coverage/effective dates; approved leave; partially cancelled leave released-date eligibility (candidate query and database guard); inclusive employment-end-date eligibility for both original and substitute teachers (candidate query and database guard); recurring timetable conflicts; active cover conflicts; concurrency races; stale candidate writes; immutable snapshots; audit rollback; replacement atomicity; cancellation boundaries.
-- Frontend component/query tests: query enablement, no unnecessary requests, candidate refresh on lesson/date changes, stale result clearing, mutation conflict handling and permission behavior.
+- Frontend component/query tests: query enablement, no unnecessary requests, leave lookup only for a selected lesson/date with a matching weekday, candidate refresh on lesson/date changes, stale result clearing, mutation conflict handling and permission behavior.
 - Playwright acceptance: admin substitution assignment, candidate eligibility, no-candidate/uncovered flow, stale availability conflict, replacement/cancel, history filters/pagination/export and permission gating in shared staff-management specs; teacher-owned cover read, query isolation, pagination and responsive widths in `staff-substitution-timetable.spec.ts`.
 - CI gate: all migrations apply; all Go/PostgreSQL tests pass; `go vet`; frontend typecheck/build; dedicated and full Playwright acceptance suites pass.
 
