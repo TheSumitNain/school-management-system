@@ -315,3 +315,38 @@ The database guard in V24 intentionally allows a Platform Admin with `platform.s
 - The skip reason now names the exact required bootstrap permission.
 
 This is a test-fixture correction, not a product authorization change. The corrected source is on the PR head after this CI run; its PostgreSQL execution remains pending a fresh backend CI run. The earlier frontend run was cancelled after build success and is not a completed Playwright result.
+
+
+## Batch 36 — foreign-tenant fixture timezone correction
+
+**Date:** 2026-12-11  
+**CI run inspected:** Backend [48713034798](https://github.com/TheSumitNain/school-management-system/actions/runs/48713034798) on PR head `abcf184bbe3a335cdd9ba6684ab7f1e27b758dc3`.
+
+### Failure evidence
+
+The only Go test reported as failed in this backend run was `TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration`. Fixture setup failed while inserting a foreign timetable entry:
+
+```text
+staff_substitution_tenant_isolation_integration_test.go:224:
+create foreign timetable lesson: ERROR: school timezone is not configured (SQLSTATE PZ002)
+```
+
+The second school is inserted with a null timezone. V96's `school_local_date` deliberately fails closed for a school without a configured timezone, and the timetable/assignment date-sensitive trigger path evaluates the foreign school's timezone. The integration calendar context attached to the test is for the home school only; it does not configure the foreign tenant.
+
+### Correction
+
+- Configure the newly inserted foreign fixture school to `Asia/Kolkata` inside the same rollback-scoped transaction, before creating foreign assignments/timetable entries.
+- Keep the tenant fixture and all generated IDs transaction-local; rollback still removes the entire second-school graph.
+- No migration, production database, permanent GRANT, application runtime behavior, or shared database is changed.
+
+### Validation boundary
+
+- Failure cause: CONFIRMED from the backend job log and V96 source.
+- Fixture correction: COMMITTED in source; fresh backend CI execution required.
+- Foreign-record isolation assertions: still NOT VERIFIED until the corrected test executes successfully.
+- Restricted `school_runtime` role validation: still a separate pending gate.
+- Do not claim backend CI green or run `go vet` green from this failed workflow; vet was skipped after the integration test failure.
+
+### Next batch
+
+Inspect the fresh backend run for the corrected head. If the tenant-isolation test passes, continue to the isolated restricted-runtime role matrix; do not change the grant model until the exact object-owner/migrator/runtime identity design is documented and approved.
