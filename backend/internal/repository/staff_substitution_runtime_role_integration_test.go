@@ -700,6 +700,31 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		t.Fatalf("rejected wrong-date resolution must retain only its marked event; got %d audit events",mismatchedAuditCount)
 	}
 
+	// The partial unique index allows only one open decision for a lesson/date.
+	// The first Jan 11 decision remains open after the rejected wrong-date link.
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`INSERT INTO public.staff_substitution_uncovered_periods
+		 (school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
+		 VALUES(%d,%d,DATE '2027-01-11','Duplicate open decision fixture',%d)`,
+		schoolID,entryID,actorID),
+		"insert a second open uncovered decision for the same lesson/date","23505")
+	var duplicateOpenRows,duplicateOpenAudits int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM staff_substitution_uncovered_periods
+		WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=DATE '2027-01-11' AND status='open'`,
+		schoolID,entryID).Scan(&duplicateOpenRows);err!=nil {
+		t.Fatalf("verify duplicate open uncovered decision row count: %v",err)
+	}
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='staff_substitution_uncovered_period'
+		AND action='staff.substitution.uncovered.marked'
+		AND metadata->>'reason'='Duplicate open decision fixture'`,schoolID).Scan(&duplicateOpenAudits);err!=nil {
+		t.Fatalf("verify duplicate open uncovered decision audit count: %v",err)
+	}
+	if duplicateOpenRows!=1||duplicateOpenAudits!=0 {
+		t.Fatalf("duplicate open decision rejection changed state: open_rows=%d duplicate_audits=%d; want 1,0",
+			duplicateOpenRows,duplicateOpenAudits)
+	}
+
 	// V105 permits only the single open-to-resolved transition. Once resolved,
 	// the decision's reason and lifecycle state are immutable and deletion is
 	// prohibited. Use the privileged setup connection so these assertions reach
