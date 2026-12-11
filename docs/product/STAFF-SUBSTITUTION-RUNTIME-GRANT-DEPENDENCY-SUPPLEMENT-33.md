@@ -131,3 +131,10 @@ The latest source head is `d7a8e4ae1805b7330bbdb83d2214aad3117508bd`. Backend CI
 Frontend run [48797727527](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727527) has passed the TypeScript/Vite production build and Chromium installation; Playwright browser acceptance is still running at this checkpoint. Earlier pending/queued CI statements are historical checkpoints and are superseded for backend validation by the completed run cited here. Do not treat the frontend run as passed until its conclusion is success.
 
 No persistent database grants or production role changes are authorized. Deployment provisioning evidence, deployment-equivalent restricted-role validation, and School Admin live acceptance remain separate gates.
+
+
+## PR-head verification checkpoint — 11 Dec 2026
+
+The responsive acceptance/doc alignment batch is on PR head `0d4dabaf54bc0c347d2e69e43b98b182f38f9a43`. Backend run [48807424519](https://github.com/TheSumitNain/school-management-system/actions/runs/48807424519) passed disposable migration-owner/runtime separation, full Go/PostgreSQL integration and `go vet`. Frontend run [48807424515](https://github.com/TheSumitNain/school-management-system/actions/runs/48807424515) passed TypeScript/Vite production build and Chromium setup, but its Playwright suite was not completed at that checkpoint. The earlier frontend run [48801644100](https://github.com/TheSumitNain/school-management-system/actions/runs/48801644100) was cancelled during Playwright and is not a pass.
+
+The follow-up documentation reconciliation produced PR head `bf214dcfdbdc34746f9ebff7b7b3cb9f1b406265`. Backend run [48808332392](https://github.com/TheSumitNain/school-management-system/actions/runs/48808332392) and frontend run [48808332175](https://github.com/TheSumitNain/school-management-system/actions/runs/48808332175) were active at the latest checkpoint; do not count either as passed until completed successfully. All runtime grants described here remain disposable-fixture evidence only. Deployment provisioning and live School Admin acceptance remain separate gates.

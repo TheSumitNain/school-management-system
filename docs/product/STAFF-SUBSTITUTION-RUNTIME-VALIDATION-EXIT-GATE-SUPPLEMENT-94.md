@@ -17,3 +17,10 @@ Batch 104 adds runtime-connection assertions for the Replace write boundary and 
 Source head: `d7a8e4ae1805b7330bbdb83d2214aad3117508bd`. Backend CI [48797727430](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727430) passed the complete PostgreSQL integration suite and `go vet ./...`, including the latest Cancel/Replace restricted-runtime privilege assertions. Frontend CI [48797727527](https://github.com/TheSumitNain/school-management-system/actions/runs/48797727527) passed build and Chromium setup; Playwright remains in progress and is not yet accepted.
 
 Remaining exit gates: (1) Playwright completion on the final source head; (2) deployment owner supplies the actual production provisioning manifest/script or managed-database procedure; (3) review and test that procedure with a deployment-equivalent restricted role; (4) School Admin live acceptance; and (5) final consolidated release report and CI on the final documentation commit. No persistent grants, schema changes, or deployment-secret changes are approved by this test evidence.
+
+
+## Documentation-head checkpoint — 11 Dec 2026
+
+The latest documentation reconciliation head is `bf214dcfdbdc34746f9ebff7b7b3cb9f1b406265`. Backend CI run [48808332392](https://github.com/TheSumitNain/school-management-system/actions/runs/48808332392) and frontend CI run [48808332175](https://github.com/TheSumitNain/school-management-system/actions/runs/48808332175) were in progress at the time this checkpoint was written; neither is recorded as a pass. The previous source-head backend evidence remains valid for its tested source head, but final exit-gate closure requires successful CI on the final documentation head as well.
+
+Open gates remain: (1) full Playwright completion on final head; (2) deployment owner supplies actual production provisioning manifest/script or managed-database procedure; (3) inspect and exercise it in a deployment-equivalent disposable environment with the restricted runtime role; (4) School Admin live acceptance; and (5) final consolidated release report after all gates are evidenced. Production provisioning remains NOT APPROVED / BLOCKED.
