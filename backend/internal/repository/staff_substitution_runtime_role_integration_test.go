@@ -330,6 +330,14 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 	if canExecuteV109 {
 		t.Fatal("school_runtime must not directly execute the trigger-only V109 SECURITY DEFINER function")
 	}
+	var canExecuteV110 bool
+	if err=runtimePool.QueryRow(ctx,`SELECT has_function_privilege(current_user,
+		'public.guard_v110_staff_substitution_joining_date()','EXECUTE')`).Scan(&canExecuteV110);err!=nil {
+		t.Fatalf("inspect trigger-only V110 function execution privilege: %v",err)
+	}
+	if canExecuteV110 {
+		t.Fatal("school_runtime must not directly execute the trigger-only V110 SECURITY DEFINER function")
+	}
 
 	triggerFunctions:=[]string{
 		"lock_v61_staff_substitution_slot",
@@ -341,6 +349,7 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 		"guard_v106_staff_substitution_employment_end_date",
 		"guard_v107_staff_substitution_effective_leave_end",
 		"guard_v109_staff_substitution_employment_period_update",
+		"guard_v110_staff_substitution_joining_date",
 	}
 	for _,functionName:=range triggerFunctions {
 		var isSecurityDefiner bool
@@ -527,6 +536,52 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		t.Fatalf("approve original-teacher leave request fixture: %v",leaveErr)
 	}
 	approvedLeaveID:=leaveRequest.ID
+
+	// V110 validates joining-date lower bounds at the database boundary for
+	// both teacher roles. A replacement teacher whose joining date is after
+	// the cover date must not be accepted even if its candidate list is stale.
+	for _,joiningProbe:=range []struct{name string; principalID int64}{
+		{name:"original teacher",principalID:originalID},
+		{name:"substitute teacher",principalID:replacementID},
+	} {
+		var originalJoiningDate string
+		if err=setupPool.QueryRow(ctx,`SELECT joining_date::text FROM staff_profiles
+			WHERE school_id=$1 AND principal_id=$2`,schoolID,joiningProbe.principalID).Scan(&originalJoiningDate);err!=nil {
+			t.Fatalf("load %s joining date for V110 probe: %v",joiningProbe.name,err)
+		}
+		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET joining_date=DATE '2027-01-05'
+			WHERE school_id=$1 AND principal_id=$2`,schoolID,joiningProbe.principalID);err!=nil {
+			t.Fatalf("set future joining date for %s V110 probe: %v",joiningProbe.name,err)
+		}
+		invalidJoiningSubstitution,joiningErr:=NewAcademicRepository(runtimePool).CreateStaffSubstitution(
+			calendarCtx,actorID,schoolID,entryID,originalID,substituteID,"2027-01-04",&approvedLeaveID,
+			"Must reject substitution before teacher joining date",
+		)
+		if !errors.Is(joiningErr,ErrInvalidStaffSubstitution)||invalidJoiningSubstitution!=nil {
+			t.Fatalf("V110 %s boundary returned item=%+v err=%v; want ErrInvalidStaffSubstitution",
+				joiningProbe.name,invalidJoiningSubstitution,joiningErr)
+		}
+		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET joining_date=$3::date
+			WHERE school_id=$1 AND principal_id=$2`,schoolID,joiningProbe.principalID,originalJoiningDate);err!=nil {
+			t.Fatalf("restore %s joining date after V110 probe: %v",joiningProbe.name,err)
+		}
+		var joiningRows,joiningAudits int
+		if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM staff_substitutions
+			WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=DATE '2027-01-04'`,
+			schoolID,entryID).Scan(&joiningRows);err!=nil {
+			t.Fatalf("verify %s V110 rejected substitution rows: %v",joiningProbe.name,err)
+		}
+		if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
+			WHERE school_id=$1 AND resource_type='staff_substitution'
+			AND action='staff.substitution.assigned' AND metadata->>'cover_date'='2027-01-04'`,
+			schoolID).Scan(&joiningAudits);err!=nil {
+			t.Fatalf("verify %s V110 rejected assignment audits: %v",joiningProbe.name,err)
+		}
+		if joiningRows!=0||joiningAudits!=0 {
+			t.Fatalf("V110 %s rejection left state: rows=%d audits=%d; want zero",
+				joiningProbe.name,joiningRows,joiningAudits)
+		}
+	}
 
 	// V106 checks the inclusive employment end date for both teachers at the
 	// database boundary. A date after either teacher's last working day must
