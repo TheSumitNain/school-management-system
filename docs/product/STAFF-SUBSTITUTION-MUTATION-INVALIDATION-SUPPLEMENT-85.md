@@ -1,0 +1,33 @@
+# Staff Substitution Mutation Invalidation — Supplement 85
+
+## Query groups
+
+The substitution query namespace separates:
+
+- `history`: paginated substitution history variants.
+- `uncovered`: paginated uncovered-decision history variants.
+- `eligible-candidates`: lesson/date/exclusion-specific candidate lookups.
+- `timetable-year`: current timetable-year metadata.
+- `lesson-options`: debounced, paginated lesson lookup.
+
+## Mutation-to-query contract
+
+| Mutation | History | Uncovered history | Eligible candidates | Audit | Timetable year / lesson options |
+|---|---:|---:|---:|---:|---:|
+| Create substitution | Invalidate | Invalidate | Invalidate active queries | Invalidate | Preserve |
+| Cancel substitution | Invalidate | Invalidate | Invalidate active queries | Invalidate | Preserve |
+| Replace substitute | Invalidate | Invalidate | Invalidate active queries | Invalidate | Preserve |
+| Mark period uncovered | Preserve | Invalidate | Preserve | Invalidate | Preserve |
+
+Create/cancel/replace can change both history lists and teacher availability for a lesson/date. Marking a period uncovered changes only the uncovered-decision history and audit trail; it does not change teacher availability.
+
+## Implementation
+
+`staffSubstitutionQueryKeys` exposes stable prefixes for history and eligible-candidate variants. Mutation hooks use explicit invalidation scopes rather than invalidating the entire substitution namespace. The history list key has its own `history` segment so it can be invalidated without touching candidate, timetable-year or lesson-option data.
+
+## Validation
+
+- Existing exact-page recovery invalidation continues to target the exact page query.
+- Candidate invalidation is restricted to active eligible-candidate query variants.
+- Timetable-year and lesson-option keys are outside the mutation invalidation prefixes.
+- Confirm frontend CI on the final branch head before treating the changes as validated.
