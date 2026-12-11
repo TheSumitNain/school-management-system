@@ -299,6 +299,34 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 	var sessionUser,currentUser string
 	if err=runtimePool.QueryRow(ctx,`SELECT session_user,current_user`).Scan(&sessionUser,&currentUser);err!=nil { t.Fatalf("inspect runtime identity: %v",err) }
 	if sessionUser!="school_runtime"||currentUser!="school_runtime" { t.Fatalf("unexpected runtime identity session_user=%q current_user=%q",sessionUser,currentUser) }
+
+	triggerFunctions:=[]string{
+		"lock_v61_staff_substitution_slot",
+		"validate_v60_staff_substitution",
+		"validate_v62_substitute_principal",
+		"guard_v105_staff_substitution_uncovered_period",
+		"audit_v105_staff_substitution_uncovered_period",
+		"resolve_v105_staff_substitution_uncovered_period",
+		"guard_v106_staff_substitution_employment_end_date",
+		"guard_v107_staff_substitution_effective_leave_end",
+	}
+	for _,functionName:=range triggerFunctions {
+		var isSecurityDefiner bool
+		var functionOwner,configuration string
+		if err=runtimePool.QueryRow(ctx,`SELECT p.prosecdef,pg_get_userbyid(p.proowner),COALESCE(array_to_string(p.proconfig,','),'')
+			FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+			WHERE n.nspname='public' AND p.proname=$1`,functionName).Scan(&isSecurityDefiner,&functionOwner,&configuration);err!=nil {
+			t.Fatalf("inspect protected trigger function %s: %v",functionName,err)
+		}
+		if !isSecurityDefiner||functionOwner!="school_owner"||!strings.Contains(configuration,"search_path=pg_catalog, public") {
+			t.Fatalf("trigger function %s has unsafe execution boundary: security_definer=%v owner=%q config=%q",functionName,isSecurityDefiner,functionOwner,configuration)
+		}
+	}
+	for _,table:=range []string{"timetable_entries","staff_profiles","users","teacher_subject_assignments","auth_principals","staff_leave_requests","staff_substitution_uncovered_periods","audit_events"} {
+		var canUpdate bool
+		if err=runtimePool.QueryRow(ctx,`SELECT has_table_privilege(current_user,$1,'UPDATE')`,table).Scan(&canUpdate);err!=nil { t.Fatalf("inspect runtime UPDATE privilege on %s: %v",table,err) }
+		if canUpdate { t.Fatalf("school_runtime unexpectedly has UPDATE on protected table %s",table) }
+	}
 	items,err:=NewAcademicRepository(runtimePool).ListStaffSubstitutions(ctx,actorID,schoolID,"2027-01-04","2027-01-04",0)
 	if err!=nil { t.Fatalf("list non-empty substitutions as restricted runtime: %v",err) }
 	if len(items)!=1||items[0].ID!=substitutionID||items[0].OriginalTeacherPrincipalID!=originalID||items[0].SubstituteTeacherPrincipalID!=substituteID||items[0].Status!="active" {
