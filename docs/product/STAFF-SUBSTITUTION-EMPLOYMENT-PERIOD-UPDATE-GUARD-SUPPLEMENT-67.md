@@ -44,3 +44,12 @@ V109 asserts the migration owner, trigger installation, SECURITY DEFINER status,
 - `backend/scripts/assert_migration_object_ownership.sql` now includes the V109 function in the protected-function owner/SECURITY DEFINER audit; the runtime integration additionally checks its fixed search path.
 - The staff handler maps the repository conflict to HTTP 409 (`staff_has_active_substitutions`) with actionable wording covering both employment-date changes and inactivation; a handler test exercises the employment-date response.
 - Backend PostgreSQL integration, migration chain, runtime privilege audit, protected-object ownership checks, and `go vet` validation are pending CI for this batch.
+
+
+## Create/update serialization
+
+The profile-update guard is safe against a concurrent substitution INSERT because V60's INSERT trigger locks the original and substitute `staff_profiles` rows with `FOR UPDATE`. A profile UPDATE holds a conflicting row lock before its V109 BEFORE UPDATE trigger checks active substitution rows. Therefore:
+- Create-first: the profile edit waits, then V109 observes the committed active cover and rejects an incompatible employment-period change.
+- Profile-edit-first: Create waits at V60, then V106/V110 validate the committed employment dates and reject an out-of-range cover.
+
+V109's existence check is therefore performed while the profile row is already protected by the UPDATE row lock; it does not depend on a best-effort application-level precheck.
