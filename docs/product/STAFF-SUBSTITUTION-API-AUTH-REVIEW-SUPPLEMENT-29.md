@@ -185,3 +185,36 @@ Added `TestStaffSubstitutionRoutesRejectMissingAndInvalidAuthentication` to `bac
 **Implementation commit:** `d575847b3b44b43c8672e6622c0a7f92724bc9c1`.
 
 **Verification boundary:** source was fetched back from the feature branch and the new test function was confirmed. Go formatting and execution have not been run here. This closes the source-coverage gap for `SUB-AUTH-03-AUTHN`, not the test-execution gate.
+
+
+## CI and authentication-test source revalidation — Batch 32
+
+**Date:** 2026-12-11  
+**Commit under validation:** `10dfe46e48c8e0422533e3ee0164f4f00f54d962`
+
+### Authentication test source review
+
+Re-fetched `backend/cmd/api/main_test.go` from the feature branch and checked the new test against the actual `fakeTokenValidator` implementation:
+
+- The fake validator accepts only the literal test token `valid-test-token`; every other bearer token returns an invalid-token error.
+- The new test passes no Authorization header for the missing-token case and `Bearer invalid-test-token` for the invalid-token case.
+- All seven registered substitution route paths are present in the test table.
+- Each route is expected to return 401 in both cases.
+
+This validates the test's intended inputs against the fake validator behavior at source level; it does not replace execution.
+
+### GitHub Actions snapshot
+
+- Backend run [48711315497](https://github.com/TheSumitNain/school-management-system/actions/runs/48711315497): ephemeral PostgreSQL initialization and all migrations completed successfully; backend Go/PostgreSQL integration test step was still running at the time of this checkpoint; `go vet` had not started.
+- Frontend run [48711315546](https://github.com/TheSumitNain/school-management-system/actions/runs/48711315546): TypeScript/Vite production build completed successfully; Playwright suite was still running.
+- No final workflow conclusion is available in this checkpoint. Do not report overall CI as passed.
+
+### Batch 32 disposition
+
+- Authentication test source semantics: DONE.
+- Seven-route missing/invalid authentication source coverage: DONE.
+- Backend test execution: RUNNING at checkpoint.
+- Backend vet: PENDING at checkpoint.
+- Frontend build: PASS.
+- Frontend Playwright: RUNNING at checkpoint.
+- Actual foreign-record isolation fixture and restricted runtime-role tests remain separate open gates.
