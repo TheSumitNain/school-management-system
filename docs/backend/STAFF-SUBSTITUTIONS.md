@@ -70,3 +70,14 @@ The uncovered workflow is implemented as `staff_substitution_uncovered_periods`,
 - The read-only Timetable page renders these date-specific covers separately from the recurring weekly grid. The original weekly timetable is never rewritten.
 - Repository integration coverage verifies the assigned substitute can read their own cover while the original teacher cannot see it in the substitute-cover list. Frontend E2E verifies the teacher-facing view and mobile/tablet/desktop layout.
 - Notification delivery remains deferred: the application currently provides transient browser toasts, not a persisted in-app notification inbox/delivery workflow. Do not treat a toast as a notification to the substitute or claim delivery.
+
+## Employment-date database enforcement
+
+The substitution write path enforces the teacher employment interval at the database boundary, not only in candidate discovery:
+
+- V110 rejects a cover date earlier than either the original teacher's or substitute teacher's `joining_date`.
+- V106 rejects a cover date after either teacher's inclusive `employment_end_date`.
+- V109 prevents later joining/final-working-date edits from moving either teacher's employment period outside an existing active cover.
+- These trigger-only functions run as `school_owner` with fixed `search_path=pg_catalog,public`; the API runtime role has no direct EXECUTE privilege and receives no broad UPDATE grant on staff profiles.
+
+See [Staff Substitution Joining-Date Database Guard Supplement 70](../product/STAFF-SUBSTITUTION-JOINING-DATE-DATABASE-GUARD-SUPPLEMENT-70.md) for the migration and restricted-runtime integration proof.
