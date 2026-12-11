@@ -16,7 +16,7 @@ A review of `StaffSubstitutionWorkspace` found two UI/API consistency gaps:
 ## Regression coverage
 
 - Playwright test covers timezone-unresolved history: it expects `Unavailable`, rejects a misleading `Active` label and confirms date-dependent Cancel actions are absent.
-- Existing assignment workflow test now records leave API requests: mismatched Tuesday for a Monday lesson must issue no leave lookup; selecting a valid Monday must issue the lookup for the original teacher.
+- Existing assignment workflow test now records leave API requests: mismatched Tuesday for a Monday lesson must issue no leave lookup; selecting a valid Monday must issue exactly the narrow first-page lookup for the original teacher and exact date, capped at 50 rows.
 - E2E helper supports an explicit timezone-configured fixture flag while preserving the existing default.
 
 ## Files
