@@ -1,34 +1,31 @@
-# Staff Substitution — Canonical Teacher Lock Order Supplement 71
+# Staff Substitution — V92 Eligibility Lock Concurrency Review Supplement 71
 
-## Deadlock risk
+## Existing lock protocol verified
 
-V60 previously acquired staff-profile row locks in role order:
-1. Original teacher.
-2. Substitute teacher.
+The active database function is not the original V60 function body. Migration V92 replaced the profile/user eligibility locks with `FOR SHARE` to avoid an assignment-end foreign-key lock inversion:
 
-Two concurrent Create operations with reversed teacher roles could therefore acquire the same two profile rows in opposite orders. If their timetable entries and substitute-slot advisory locks differ, neither request is guaranteed to serialize before the profile locks. PostgreSQL would detect a deadlock and abort one transaction.
+- Original teacher profile: `FOR SHARE`.
+- Substitute teacher profile and user: `FOR SHARE OF sp,u`.
+- Matching teacher-subject assignment: `FOR UPDATE`.
+- Timetable entry: `FOR UPDATE`.
+- Substitute slot serialization: V61 transaction-scoped advisory lock.
 
-This was a database concurrency correctness issue, not an eligibility-rule issue.
+PostgreSQL SHARE locks are mutually compatible across concurrent Create requests and compatible with foreign-key KEY SHARE locks. They conflict with profile/status UPDATE locks, preserving serialization against V109 employment-date edits and lifecycle changes.
 
-## V111 correction
+## Decision: no additional lock-order migration
 
-Migration `000111_canonicalize_staff_substitution_profile_lock_order` replaces the V60 trigger function body with one additional pre-lock:
+A proposed V111 migration was explored after reading the original V60 migration body. That was the wrong baseline: V92 had already replaced the relevant profile locks. Reintroducing V60's original `FOR UPDATE` profile locks caused the existing assignment-end concurrency integration test to deadlock, proving why V92's lock mode must be preserved.
 
-- Select both staff profiles in the same school.
-- Order rows by `principal_id`.
-- Acquire compatible `FOR SHARE` locks in that canonical order. This preserves V92's compatibility with foreign-key `KEY SHARE` locks on users while preventing profile UPDATE races.
-- Continue the existing original-teacher and substitute-teacher eligibility checks unchanged.
+The proposed V111 migration and its redundant pre-lock were removed. No production schema change is required for this concurrency concern. Keep V92's lock modes intact; do not replace them with `FOR UPDATE` or add redundant row-lock queries.
 
-The existing timetable-entry lock remains first. Existing role-specific checks remain in place and re-acquire locks already held by the transaction. No API runtime grants are added: V60 is already executed through its migration-owner SECURITY DEFINER boundary established by V108.
+## Employment-date race
 
-## Assertions and rollback
+V109's BEFORE UPDATE trigger runs after PostgreSQL has acquired the profile row's UPDATE lock. Create's V60/V92 eligibility path takes a conflicting SHARE lock:
+- Create-first: profile update waits, then V109 sees the committed active substitution and rejects an incompatible date change.
+- Profile-update-first: Create waits, then V106/V110 evaluate the committed employment dates and reject an out-of-range cover.
 
-- Migration asserts it runs as `school_owner`.
-- Migration reasserts owner, SECURITY DEFINER and fixed `search_path=pg_catalog,public`.
-- Migration verifies the deployed function contains the canonical `FOR SHARE` lock-order clause and that the V60 trigger is enabled.
-- Restricted-runtime integration test reads `pg_get_functiondef` and asserts the canonical lock occurs before both role-specific eligibility locks.
-- Down migration restores the original V60 function body while preserving V108's SECURITY DEFINER owner and fixed search path.
+This preserves the employment-period invariant without a second profile-lock query.
 
-## Validation
+## Validation notes
 
-The earlier CI run exposed two test-only issues in the V110 batch: nullable joining-date fixture restoration and case-sensitive message assertion. Both are corrected in the subsequent test commits. The latest cumulative backend run is tracked separately; do not treat the V111 migration as validated until PostgreSQL integration and `go vet` pass.
+The CI run using the original V60 `FOR UPDATE` body failed the existing assignment-end/substitution concurrency test with SQLSTATE `40P01`. The function was restored to the V92 `FOR SHARE` implementation; the V109 repository integration fixture was also corrected to pass authenticated school calendar context. Validate the corrected cumulative branch with PostgreSQL integration and `go vet` before considering this review closed.
