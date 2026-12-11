@@ -17,11 +17,12 @@ The regression test `substitution history refresh recovers to the last valid pag
 
 ## Implementation boundary
 
-The existing query and pagination recovery effect remain responsible for the page correction. No new endpoint, polling, or background request is introduced.
+The existing query and pagination recovery effect remain responsible for the page correction. Invalidate only the exact corrected page query key; do not invalidate unrelated lesson-option, candidate, timetable-year, or other history queries. No new endpoint, polling, or background request is introduced.
 
 ## Verification
 
 - Playwright regression added to `frontend/e2e/staff-management.spec.ts`.
 - The workspace derives out-of-range state from the latest pagination total and suppresses stale rows/empty states/pagination while its page correction runs, for both history lists.
+- Recovery invalidates only the exact target page query key, preserving unrelated cached substitution data.
 - Main staff-substitution completion spec updated.
 - Confirm frontend CI on the final branch head before treating this regression as passing.
