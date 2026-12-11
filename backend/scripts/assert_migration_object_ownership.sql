@@ -1,6 +1,7 @@
 -- Assert selected protected objects were created under the dedicated
 -- migration owner. Read-only; intended for the disposable PostgreSQL CI DB.
 SELECT set_config('app.expected_migration_owner', :'migration_role', false);
+SELECT set_config('app.expected_migration_login', :'migration_login', false);
 
 DO $ownership_check$
 DECLARE
@@ -12,6 +13,12 @@ DECLARE
     actual_security_definer BOOLEAN;
     role_is_superuser BOOLEAN;
     role_can_login BOOLEAN;
+    login_is_superuser BOOLEAN;
+    login_can_login BOOLEAN;
+    login_can_createdb BOOLEAN;
+    login_can_createrole BOOLEAN;
+    membership_can_set BOOLEAN;
+    membership_can_inherit BOOLEAN;
 BEGIN
     SELECT rolsuper, rolcanlogin
       INTO role_is_superuser, role_can_login
@@ -23,6 +30,33 @@ BEGIN
     END IF;
     IF role_is_superuser OR role_can_login THEN
         RAISE EXCEPTION 'migration owner % must be NOLOGIN and non-superuser', expected_owner;
+    END IF;
+
+    SELECT rolsuper, rolcanlogin, rolcreatedb, rolcreaterole
+      INTO login_is_superuser, login_can_login, login_can_createdb, login_can_createrole
+      FROM pg_catalog.pg_roles
+     WHERE rolname = current_setting('app.expected_migration_login');
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'expected migration login % does not exist',
+            current_setting('app.expected_migration_login');
+    END IF;
+    IF login_is_superuser OR NOT login_can_login OR login_can_createdb OR login_can_createrole THEN
+        RAISE EXCEPTION 'migration login % must be LOGIN, non-superuser, NOCREATEDB and NOCREATEROLE',
+            current_setting('app.expected_migration_login');
+    END IF;
+
+    SELECT m.set_option, m.inherit_option
+      INTO membership_can_set, membership_can_inherit
+      FROM pg_catalog.pg_auth_members m
+      JOIN pg_catalog.pg_roles granted_role ON granted_role.oid = m.roleid
+      JOIN pg_catalog.pg_roles member_role ON member_role.oid = m.member
+     WHERE granted_role.rolname = expected_owner
+       AND member_role.rolname = current_setting('app.expected_migration_login');
+
+    IF NOT FOUND OR NOT membership_can_set OR membership_can_inherit THEN
+        RAISE EXCEPTION 'migration login % must have SET TRUE and INHERIT FALSE membership for %',
+            current_setting('app.expected_migration_login'), expected_owner;
     END IF;
 
     FOREACH relation_name IN ARRAY ARRAY[
