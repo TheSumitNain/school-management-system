@@ -4445,7 +4445,7 @@ test("staff substitution CSV neutralizes spreadsheet formulas in exported text f
   expect(csv).toContain('"Room ""A"""');
 });
 
-test("staff substitution CSV exports a header-only report when history is empty", async ({ page }) => {
+test("staff substitution CSV export stays disabled when history is empty", async ({ page }) => {
   await signInAndOpenStaff(page, [], undefined, ["staff.substitutions.read"]);
   await page.route("**/api/school/staff-substitutions?*", async route => {
     const url = new URL(route.request().url());
@@ -4458,16 +4458,7 @@ test("staff substitution CSV exports a header-only report when history is empty"
     });
   });
   await expect(page.getByRole("heading", { name: "Substitute Teacher Coverage" })).toBeVisible();
-  const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export all CSV" }).click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("staff-substitution-history.csv");
-  const path = await download.path();
-  expect(path).toBeTruthy();
-  const csv = await readFile(path!, "utf8");
-  expect(csv.charCodeAt(0)).toBe(0xFEFF);
-  expect(csv.split("\\r\\n")).toHaveLength(1);
-  expect(csv).toContain('"Cover date","Class","Section","Subject","Period"');
+  await expect(page.getByRole("button", { name: "Export all CSV" })).toBeDisabled();
 });
 
 test("substitution-history-only permission opens read-only history without loading the staff directory", async ({ page }) => {
