@@ -30,4 +30,6 @@ Create/cancel/replace can change both history lists and teacher availability for
 - Existing exact-page recovery invalidation continues to target the exact page query.
 - Candidate invalidation is restricted to active eligible-candidate query variants.
 - Timetable-year and lesson-option keys are outside the mutation invalidation prefixes.
+- The existing assignment/replacement/cancellation Playwright flow asserts lesson-option and timetable-year lookups are not refetched by those mutations.
+- The no-eligible-candidate/uncovered-decision Playwright flow asserts marking a period uncovered does not refetch lesson options, timetable-year metadata or eligible candidates.
 - Confirm frontend CI on the final branch head before treating the changes as validated.
