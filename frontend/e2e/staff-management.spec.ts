@@ -4542,6 +4542,8 @@ test("staff substitution CSV export rejects changing totals, duplicate records a
     exporting = true;
     const noDownload = page.waitForEvent("download", { timeout: 500 }).then(() => false).catch(() => true);
     await page.getByRole("button", { name: "Export all CSV" }).click();
+    const expectedError = invalidScenario === "changed-total" ? "history changed while exporting" : invalidScenario === "duplicate-id" ? "duplicate or invalid record" : "incomplete page";
+    await expect(page.getByRole("alert").filter({ hasText: expectedError })).toBeVisible();
     await expect(page.getByRole("alert").filter({ hasText: "No partial CSV was created" })).toBeVisible();
     expect(await noDownload).toBe(true);
     exporting = false;
