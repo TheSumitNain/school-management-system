@@ -265,6 +265,20 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 	if _, err := homeRepo.ReplaceStaffSubstitution(ctx, homeActorID, homeSchoolID, foreignSubstitutionID, foreignSubstituteID, "Foreign record isolation"); !errors.Is(err, ErrStaffSubstitutionNotFound) {
 		t.Fatalf("replace using actual foreign substitution ID returned %v; want ErrStaffSubstitutionNotFound", err)
 	}
+	var foreignStatus string
+	if err := tx.QueryRow(ctx, `SELECT status FROM staff_substitutions WHERE school_id=$1 AND id=$2`, foreignSchoolID, foreignSubstitutionID).Scan(&foreignStatus); err != nil {
+		t.Fatalf("verify foreign substitution after rejected home-school mutations: %v", err)
+	}
+	if foreignStatus != "active" {
+		t.Fatalf("foreign substitution status changed after home-school cancel/replace attempts: %q", foreignStatus)
+	}
+	var foreignReplacementCount int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM staff_substitutions WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=$3::date`, foreignSchoolID, foreignSubstitutionEntryID, coverDate).Scan(&foreignReplacementCount); err != nil {
+		t.Fatalf("count foreign substitution rows after rejected replacement: %v", err)
+	}
+	if foreignReplacementCount != 1 {
+		t.Fatalf("foreign substitution rows=%d after rejected replacement; want original row only", foreignReplacementCount)
+	}
 
 	uncoveredPage, err := homeRepo.ListStaffSubstitutionUncoveredPage(ctx, homeActorID, homeSchoolID, coverDate, coverDate, 1, 50)
 	if err != nil {
@@ -277,6 +291,13 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 	}
 	if _, err := homeRepo.MarkStaffSubstitutionUncovered(ctx, homeActorID, homeSchoolID, foreignUncoveredEntryID, coverDate, "Must not cross school boundary"); !errors.Is(err, ErrInvalidStaffSubstitution) {
 		t.Fatalf("mark uncovered using actual foreign timetable ID returned %v; want ErrInvalidStaffSubstitution", err)
+	}
+	var homeUncoveredCount int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM staff_substitution_uncovered_periods WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=$3::date`, homeSchoolID, foreignUncoveredEntryID, coverDate).Scan(&homeUncoveredCount); err != nil {
+		t.Fatalf("verify no home-school uncovered row was created for foreign timetable ID: %v", err)
+	}
+	if homeUncoveredCount != 0 {
+		t.Fatalf("home-school uncovered rows created for foreign timetable ID: %d", homeUncoveredCount)
 	}
 	if _, err := homeRepo.ListStaffSubstitutionCandidates(ctx, homeActorID, homeSchoolID, foreignSubstitutionEntryID, 0, coverDate); !errors.Is(err, ErrStaffSubstitutionNotFound) {
 		t.Fatalf("candidate lookup using actual foreign timetable ID returned %v; want ErrStaffSubstitutionNotFound", err)
