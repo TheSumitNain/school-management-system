@@ -57,8 +57,11 @@ authenticated as `school_runtime`, that:
 - Runtime identity remains `session_user=current_user=school_runtime`.
 - The real repository Create operation writes the assignment audit event.
 
-Existing SELECT and INSERT grants remain scoped to the relations required by
-the repository path. No broad UPDATE, DELETE, TRUNCATE, schema CREATE,
+The invoker-rights V88 effective-assignment guard and V71 approved-leave
+guard still need read-only access to their own source relations. The fixture
+therefore grants SELECT (not UPDATE) on `teacher_subject_assignments` and
+`staff_leave_requests` in addition to the repository/authentication read set.
+Existing INSERT grants remain scoped to `staff_substitutions` and `audit_events`. No broad UPDATE, DELETE, TRUNCATE, schema CREATE,
 database CREATE, ownership, or migration-role membership is granted.
 
 ## Scope and limitations
@@ -74,6 +77,9 @@ privilege audit. The ownership assertion then correctly flagged that its legacy
 expectation still required V105/V106/V107 trigger functions to remain invoker-rights.
 The read-only assertion matrix was updated in commit `474aa215` to require the
 new, reviewed SECURITY DEFINER set and keep the audit mutation guard invoker-rights.
-The next backend run must pass the ownership assertion and positive Create test.
+The ownership assertion passed after the expectation update. The first
+positive-create attempt with V108 is being followed by exact dependency
+validation; the fixture's read-only SELECT surface was extended for V88 and
+V71 trigger reads. The next backend run must pass ownership and positive Create.
 
 No persistent production grants or production database changes were made.
