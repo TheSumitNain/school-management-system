@@ -79,6 +79,7 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
   const [replaceTarget,setReplaceTarget]=useState<StaffSubstitution|null>(null);
   const [replaceConfirmOpen,setReplaceConfirmOpen]=useState(false);
   const writeLocks=useRef({create:false,cancel:false,uncovered:false});
+  const exportAbortController=useRef<AbortController|null>(null);
   useEffect(()=>{
     if(todayDate&&!fromDate&&!toDate){
       setFromDate(range.from);
@@ -109,6 +110,8 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
   const uncoveredPageOutOfRange=Boolean(uncoveredQuery.data?.pagination&&uncoveredPage>Math.max(1,Math.ceil(uncoveredQuery.data.pagination.total/substitutionPageSize)));
   useEffect(()=>{
     if(active)return;
+    exportAbortController.current?.abort();
+    exportAbortController.current=null;
     void queryClient.cancelQueries({queryKey:staffSubstitutionQueryKeys.all});
     void queryClient.cancelQueries({queryKey:["school-admin","staff","substitutions","lesson-options"]});
     void queryClient.cancelQueries({queryKey:staffLeaveQueryKeys.requestLists()});
@@ -228,7 +231,9 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
   };
 
   const exportAllSubstitutions=async()=>{
-    if(!canRead||!todayDate||!validRange||isExporting||substitutionsQuery.isFetching)return;
+    if(!active||!canRead||!todayDate||!validRange||isExporting||substitutionsQuery.isFetching)return;
+    const controller=new AbortController();
+    exportAbortController.current=controller;
     setIsExporting(true);
     try{
       const collected:StaffSubstitution[]=[];
@@ -239,7 +244,7 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
         const response=await getStaffSubstitutions({
           fromDate,toDate,staffPrincipalID:Number(filterStaffID)||undefined,
           page,pageSize:substitutionPageSize,
-        });
+        },controller.signal);
         const pagination=response.pagination;
         if(!pagination||pagination.page!==page||pagination.page_size!==substitutionPageSize||
           !Number.isInteger(pagination.total)||pagination.total<0||
@@ -264,8 +269,11 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
       downloadSubstitutionCsv(collected,todayDate);
       notifyToast("success",collected.length+" substitution records exported.");
     }catch(error){
-      notifyToast("error","Unable to export substitution history. "+errorText(error,"The report could not be loaded.")+" No partial CSV was created.");
-    }finally{setIsExporting(false);}
+      if(!controller.signal.aborted)notifyToast("error","Unable to export substitution history. "+errorText(error,"The report could not be loaded.")+" No partial CSV was created.");
+    }finally{
+      if(exportAbortController.current===controller)exportAbortController.current=null;
+      setIsExporting(false);
+    }
   };
 
   const confirmMarkUncovered=async()=>{
