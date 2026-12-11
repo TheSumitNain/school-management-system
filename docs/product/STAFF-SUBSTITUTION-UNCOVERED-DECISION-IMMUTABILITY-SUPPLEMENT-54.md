@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Batch:** 70  
-**Status:** Test implementation committed; backend CI validation pending.
+**Status:** Compile correction committed; backend CI validation pending.
 
 ## Scope
 
@@ -39,4 +39,6 @@ This proves rejected mutations neither rewrite the historical decision nor emit 
 
 - Test commit: `41d4284aab2105865b3360edd3e9640d8a3e8873`.
 - Earlier CI run `48728811500` was cancelled during backend integration after migrations, runtime privilege audit, and protected-object ownership checks had passed. It did not validate this new commit.
-- A fresh backend CI run for this commit must complete PostgreSQL integration tests and `go vet` before this supplement is marked validated.
+- First CI attempt (`48729256197`) reached `go test` but failed to compile because two existing variables (`todayText`, `todayDate`) were redeclared with `:=` in the expanded fixture; `go vet` was skipped.
+- Corrective commit: `18b2c3d319b982671f9fab5d6a5940031fc2ddf0` changes those statements to assignments (`=`). This is a compile-only correction; no test semantics or database grants changed.
+- A fresh backend CI run for the corrective commit must complete PostgreSQL integration tests and `go vet` before this supplement is marked validated.
