@@ -80,6 +80,7 @@ func TestStaffSubstitutionRuntimeRoleBoundaryPostgresIntegration(t *testing.T) {
 	}
 	if ownedObjects!=0 { t.Fatalf("runtime role owns %d public application objects; expected none",ownedObjects) }
 
+	assertRuntimeStatementDenied(t,ctx,pool,`INSERT INTO public.audit_events DEFAULT VALUES`,"INSERT audit_events before workflow grant")
 	assertRuntimeStatementDenied(t,ctx,pool,`UPDATE public.audit_events SET outcome=outcome WHERE false`,"UPDATE audit_events")
 	assertRuntimeStatementDenied(t,ctx,pool,`DELETE FROM public.audit_events WHERE false`,"DELETE audit_events")
 	assertRuntimeStatementDenied(t,ctx,pool,`TRUNCATE TABLE public.audit_events`,"TRUNCATE audit_events")
