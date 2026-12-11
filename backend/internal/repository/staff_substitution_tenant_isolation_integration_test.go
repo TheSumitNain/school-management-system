@@ -89,8 +89,8 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 		username, code, name string
 		target *int64
 	}{
-		{fmt.Sprintf("foreign-original-%d", suffix), fmt.Sprintf("FO-%d", suffix), "Foreign Original Teacher", &foreignOriginalID},
-		{fmt.Sprintf("foreign-substitute-%d", suffix), fmt.Sprintf("FS-%d", suffix), "Foreign Substitute Teacher", &foreignSubstituteID},
+		{fmt.Sprintf("forig-%d", suffix), fmt.Sprintf("FO-%d", suffix), "Foreign Original Teacher", &foreignOriginalID},
+		{fmt.Sprintf("fsub-%d", suffix), fmt.Sprintf("FS-%d", suffix), "Foreign Substitute Teacher", &foreignSubstituteID},
 	} {
 		var userID int64
 		if err := tx.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status)
@@ -127,7 +127,7 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 	var foreignAdminID int64
 	if err := tx.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status)
 		VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,
-		foreignSchoolID, fmt.Sprintf("foreign-admin-%d", suffix)).Scan(&foreignAdminID); err != nil {
+		foreignSchoolID, fmt.Sprintf("fadmin-%d", suffix)).Scan(&foreignAdminID); err != nil {
 		t.Fatalf("create foreign School Admin user: %v", err)
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO staff_profiles
