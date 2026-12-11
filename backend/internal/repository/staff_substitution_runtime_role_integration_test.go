@@ -324,10 +324,20 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 			t.Fatalf("trigger function %s has unsafe execution boundary: security_definer=%v owner=%q config=%q",functionName,isSecurityDefiner,functionOwner,configuration)
 		}
 	}
-	for _,table:=range []string{"timetable_entries","staff_profiles","users","teacher_subject_assignments","auth_principals","staff_leave_requests","staff_substitution_uncovered_periods","audit_events"} {
+	for _,table:=range []string{"timetable_entries","staff_profiles","users","teacher_subject_assignments","auth_principals","staff_leave_requests","staff_substitution_uncovered_periods","audit_events","staff_substitutions"} {
 		var canUpdate bool
 		if err=runtimePool.QueryRow(ctx,`SELECT has_table_privilege(current_user,$1,'UPDATE')`,table).Scan(&canUpdate);err!=nil { t.Fatalf("inspect runtime UPDATE privilege on %s: %v",table,err) }
 		if canUpdate { t.Fatalf("school_runtime unexpectedly has UPDATE on protected table %s",table) }
+	}
+	for _,column:=range []string{"status","cancelled_by_principal_id","cancelled_at","updated_at"} {
+		var canUpdate bool
+		if err=runtimePool.QueryRow(ctx,`SELECT has_column_privilege(current_user,'public.staff_substitutions',$1,'UPDATE')`,column).Scan(&canUpdate);err!=nil { t.Fatalf("inspect runtime UPDATE privilege on staff_substitutions.%s: %v",column,err) }
+		if !canUpdate { t.Fatalf("school_runtime must have the narrow cancellation UPDATE privilege on staff_substitutions.%s",column) }
+	}
+	for _,column:=range []string{"school_id","timetable_entry_id","period_id","cover_date","original_teacher_principal_id","substitute_teacher_principal_id","reason","created_by_principal_id"} {
+		var canUpdate bool
+		if err=runtimePool.QueryRow(ctx,`SELECT has_column_privilege(current_user,'public.staff_substitutions',$1,'UPDATE')`,column).Scan(&canUpdate);err!=nil { t.Fatalf("inspect runtime UPDATE privilege on immutable staff_substitutions.%s: %v",column,err) }
+		if canUpdate { t.Fatalf("school_runtime unexpectedly has UPDATE on immutable staff_substitutions.%s",column) }
 	}
 	items,err:=NewAcademicRepository(runtimePool).ListStaffSubstitutions(ctx,actorID,schoolID,"2027-01-04","2027-01-04",0)
 	if err!=nil { t.Fatalf("list non-empty substitutions as restricted runtime: %v",err) }
