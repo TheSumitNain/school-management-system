@@ -1,0 +1,30 @@
+# Staff Substitution Tab Lifecycle — Supplement 89
+
+## State retention
+
+The Staff Management page keeps the Substitutions workspace mounted after its first render. Navigating to another staff tab hides the workspace instead of unmounting it, preserving:
+
+- Substitution history date range and staff filter.
+- Substitution and uncovered-history page positions.
+- In-progress form state and selected replacement/cancellation context.
+- Debounced staff and lesson search inputs.
+
+## Inactive query behavior
+
+The workspace receives an explicit `active` state. While inactive, all substitution reads are disabled: timetable year, lesson options, eligible candidates, approved leave lookup, substitution history and uncovered history.
+
+On tab exit, the workspace cancels in-flight requests for:
+
+- The staff substitution query-key family.
+- Debounced timetable lesson-option queries.
+- Staff leave request queries scoped to the substitution form.
+
+Returning to the tab reuses fresh cached data within the configured query stale windows. Stale data is revalidated by the normal query lifecycle; no background polling or hidden-tab refresh is introduced.
+
+## Browser acceptance
+
+The new Playwright scenario selects a staff filter, navigates to Overview, and returns to Substitutions. It asserts that the selected staff filter remains active and no extra substitution-history request is issued during tab exit or immediate return.
+
+## Validation
+
+Frontend CI must pass on the latest branch head, including the new tab lifecycle regression. This supplement records the expected behavior and does not independently assert CI success.
