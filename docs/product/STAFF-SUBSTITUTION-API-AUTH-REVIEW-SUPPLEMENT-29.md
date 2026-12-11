@@ -447,3 +447,41 @@ The explicit V60 FOR UPDATE OF sp,u locks both named relations. Do not reduce th
 ### Next batch
 
 Check whether the fresh backend CI completed and whether the corrected foreign-record isolation fixture passed. Continue the runtime matrix only in a disposable PostgreSQL cluster; do not infer a role model from the current superuser-based integration workflow.
+
+
+## Batch 39 — CI identity boundary and runtime audit-script completeness
+
+**Date:** 2026-12-11  
+**Evidence:** Current feature-branch CI workflow, completed backend workflow run 48714118361, workflow job steps/logs, and backend/scripts/audit_runtime_db_privileges.sql.
+
+### CI identity actually used
+
+The backend workflow provisions an ephemeral PostgreSQL 18 service with POSTGRES_USER=postgres and POSTGRES_DB=school_management_test. Its job environment sets DB_USER=postgres; the migration command and the complete Go/PostgreSQL integration suite therefore execute through the postgres login. The completed run reports success for migration application, backend tests and go vet.
+
+This is valid evidence that the current suite passes on the ephemeral PostgreSQL service and that the foreign-record fixture correction is included in a successful backend run. It is **not** evidence that the Staff Substitution paths work under a least-privilege application login: postgres is the bootstrap/superuser identity in this workflow. No restricted-role acceptance can be inferred from this CI pass.
+
+### Existing audit script boundary
+
+The checked-in audit script is explicitly read-only. Its header gives school_runtime as an example runtime_role value, but the script itself does not create or provision that role, grant membership, or establish ownership. The checked CI workflow likewise provisions only the postgres service login and does not create a distinct runtime login. The example role name must therefore not be treated as proof that a deployable role already exists.
+
+The script already inventories role attributes, direct memberships, schema USAGE/CREATE, relation-level privileges, sequence privileges, routine EXECUTE, trigger-to-function metadata, RLS policies, default ACLs and relation/routine ownership. The following coverage gaps were identified for the next audit-script batch:
+
+- Database-level CONNECT, CREATE and TEMP privileges, plus database owner and database ACL.
+- Column-level SELECT/INSERT/UPDATE/REFERENCES effective privileges. This matters because a narrow column UPDATE grant may satisfy a row-lock requirement without granting UPDATE on every column.
+- Schema ownership, plus explicit distinction between runtime direct ownership and inherited/SET ROLE access to owner roles.
+- Transitive membership paths, not only direct membership rows. Effective privilege functions may include inherited access; the report should make the membership path explainable.
+- Explicit SET ROLE reachability and whether a role can assume an owner/migrator identity, including indirect membership chains.
+
+These are audit-reporting gaps, not proof of a current privilege vulnerability. No GRANT/REVOKE or role changes should be proposed until the actual deployment identity model and owner/migrator separation are documented.
+
+### Batch 39 disposition
+
+- Corrected foreign-record tenant-isolation integration test: BACKEND CI PASS on head afa5beb (run 48714118361).
+- Backend CI least-privilege validation: NOT COVERED; workflow uses postgres.
+- Runtime role provisioning / owner model: NOT ESTABLISHED by the checked workflow or read-only audit script.
+- Audit script coverage: relation/sequence/routine baseline exists; database ACL, column ACL, schema ownership and transitive SET ROLE explanation remain to be added.
+- No role, grant, migration, application code or database was modified.
+
+### Next batch
+
+Extend the read-only audit script to report the missing ACL and membership dimensions, with PostgreSQL 18-compatible catalog queries. Keep it non-mutating. Then design a disposable-cluster test harness with distinct migrator/object-owner/runtime logins only after the repository's intended deployment model is agreed; do not silently invent production role names or privileges.
