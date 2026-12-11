@@ -1,0 +1,58 @@
+# Staff Substitution Deployment Database-Role Provisioning Review — Supplement 98
+
+**Date:** 2026-12-11  
+**Branch:** `feature/academic-assignment-lifecycle`  
+**Scope:** Review the checked-in application/migration configuration boundary and identify the deployment provisioning requirements for the restricted PostgreSQL runtime role. No deployment or database changes are made.
+
+## Source findings
+
+1. `backend/internal/config/config.go` loads a single `DB_USER` / `DB_PASSWORD` pair into the application configuration.
+2. `backend/cmd/api/main.go` calls `database.Connect(ctx, cfg)` using that configuration. The API connection path does not read or apply `DB_MIGRATION_ROLE`.
+3. `backend/internal/database/connection.go` builds the API pool directly from `DB_USER`, `DB_PASSWORD`, host, port and database name.
+4. `backend/cmd/migrate/main.go` is a separate process. It uses the same base DB connection settings and optionally applies `DB_MIGRATION_ROLE` as a PostgreSQL startup role; the setting is explicitly migration-process-only.
+5. `backend/.env.example` documents `DB_MIGRATION_ROLE` as migration-process-only and says not to set it for the API.
+6. `.github/workflows/backend-ci.yml` provisions `school_owner`, `school_migrator` and `school_runtime` only inside its disposable PostgreSQL service. This is CI fixture provisioning, not production provisioning.
+
+No checked-in deployment manifest or production provisioning script was found in the reviewed common locations (`Dockerfile`, Compose manifests, Render/Fly/Railway manifests, and backend runtime env template). Therefore the repository does not currently provide enough evidence to certify how production creates these roles or applies the feature-specific grants. Absence in these reviewed locations is not proof that no external deployment configuration exists.
+
+## Required deployment split (recommendation; not applied)
+
+| Process | Login (`DB_USER`) | Startup role | Purpose |
+|---|---|---|---|
+| API service | `school_runtime` | none | Normal application queries and feature operations under least privilege |
+| Migration job | `school_migrator` | `school_owner` via `DB_MIGRATION_ROLE` | Controlled schema migrations through the NOLOGIN owner |
+
+Requirements:
+- API secret store must provide only the runtime login credentials; never owner or migrator credentials.
+- Migration job credentials must be separate from API credentials and unavailable to the API process.
+- `school_migrator` must remain `NOINHERIT`, non-superuser and unable to perform owner DDL without explicitly setting the approved owner role.
+- `school_runtime` must not be a member of `school_owner` or `school_migrator`, must not own protected objects, and must not be able to `SET ROLE` to either.
+- Provisioning must be repeatable/idempotent and must fail deployment if role attributes, memberships, object ownership, or effective grants drift from the reviewed manifest.
+- Keep TLS verification enabled in production (`DB_SSLMODE=verify-full`) and use managed secrets; do not commit credentials.
+
+## Grant evidence boundary
+
+The integration tests prove selected operation paths using disposable grants, not a complete production grant manifest:
+
+- Read/list path: authorization read surface plus `staff_substitutions` SELECT.
+- Candidate path: authorization read surface plus `staff_profiles`, `users`, `timetable_entries`, `academic_years`, `teacher_subject_assignments`, `staff_substitutions` and `staff_leave_requests` SELECT.
+- Create path: SELECT dependencies, INSERT on `staff_substitutions` and `audit_events`.
+- Lifecycle cancel path: narrow UPDATE columns `status`, `cancelled_by_principal_id`, `cancelled_at`, `updated_at` on `staff_substitutions`.
+- Uncovered path: authorization/validation SELECT dependencies and `staff_substitution_uncovered_periods` SELECT + INSERT; no runtime UPDATE/DELETE/TRUNCATE.
+- Audit history remains append-only for runtime; no UPDATE/DELETE/TRUNCATE.
+
+These are candidate per-test grants and must still be consolidated into an operation-by-operation minimum effective-grant matrix, including the exact trigger and audit effects. Do not infer that the union of fixture grants is approved for production.
+
+## Release gate decision
+
+**Deployment provisioning review: NOT APPROVED / BLOCKED.** There is no reviewed production provisioning artifact to validate, and the full effective grant matrix is not yet signed off. Do not create/apply persistent grants or change deployment secrets from this supplement.
+
+To close this gate, the deployment owner must provide the actual provisioning manifest/script or managed-database procedure. Review it against the role split above, then run a disposable deployment-equivalent provisioning test and re-run all restricted-runtime integration tests against the exact resulting privileges.
+
+## CI checkpoint
+
+At document creation, latest PR head `a1fdfd9de8d509e2bfc2d24199be49d732768249` has:
+- Backend run [48789039154](https://github.com/TheSumitNain/school-management-system/actions/runs/48789039154): migration setup, role separation, migrations, runtime privilege audit and object ownership checks passed; PostgreSQL integration tests still running.
+- Frontend run [48789039013](https://github.com/TheSumitNain/school-management-system/actions/runs/48789039013): TypeScript/Vite build and Chromium setup passed; Playwright still running.
+
+Neither workflow is marked green in this checkpoint. No production grant, migration, schema, deployment manifest or secret was changed.
