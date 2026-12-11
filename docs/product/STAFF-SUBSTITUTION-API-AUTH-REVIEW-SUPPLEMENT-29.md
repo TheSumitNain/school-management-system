@@ -485,3 +485,38 @@ These are audit-reporting gaps, not proof of a current privilege vulnerability. 
 ### Next batch
 
 Extend the read-only audit script to report the missing ACL and membership dimensions, with PostgreSQL 18-compatible catalog queries. Keep it non-mutating. Then design a disposable-cluster test harness with distinct migrator/object-owner/runtime logins only after the repository's intended deployment model is agreed; do not silently invent production role names or privileges.
+
+
+## Batch 40 — extend read-only audit for database, column and role-path ACLs
+
+**Date:** 2026-12-11  
+**Scope:** Extend backend/scripts/audit_runtime_db_privileges.sql only. No GRANT/REVOKE, role creation, migration or database mutation.
+
+### Added report sections
+
+- Current database owner and effective CONNECT, CREATE and TEMP privileges for the supplied runtime role.
+- Effective column-level SELECT, INSERT, UPDATE and REFERENCES privileges for non-dropped columns in application relations. This complements relation-level ACLs and avoids assuming table-level UPDATE is the only possible row-lock permission.
+- Schema ownership, direct runtime ownership flag and effective USAGE/CREATE privileges.
+- Recursive membership paths from the supplied runtime role, including whether every edge in a path inherits privileges and whether every edge permits SET ROLE. The recursive path is cycle-protected and bounded.
+
+### Interpretation constraints
+
+- These are read-only catalog/effective-privilege reports. They do not create roles or validate actual DML.
+- Database ACL output includes the raw ACL for review; the boolean privilege checks are the effective answer for CONNECT/CREATE/TEMP.
+- Column privilege output is intentionally exhaustive and may be large in a mature schema; filter the output at the psql/reporting layer when reviewing a specific dependency set.
+- Membership paths show reachable chains. A path is marked SET ROLE reachable only when every membership edge on that path allows SET ROLE; it does not establish that the target role is safe to assume.
+- The script still requires an already-existing login/role supplied by the operator. It does not establish a deployment role model.
+
+### Verification boundary
+
+- SQL source was updated and reviewed for PostgreSQL 18 catalog fields already used by the existing script (including inherit_option and set_option).
+- The audit SQL has **not yet been executed** against a disposable PostgreSQL 18 database in this batch. Syntax/runtime validation remains pending.
+- No database was connected to or modified by this documentation/source-only change. No role or grant was created.
+
+### Batch 40 disposition
+
+- Database ACL reporting: ADDED; execution pending.
+- Column-level ACL reporting: ADDED; execution pending.
+- Schema ownership reporting: ADDED; execution pending.
+- Transitive membership / SET ROLE path reporting: ADDED; execution pending.
+- Restricted runtime acceptance: STILL PENDING.
