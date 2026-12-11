@@ -1023,8 +1023,8 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	// been cancelled, restore the disposable profiles to the fixture Academic
 	// Year start so a previous-Monday historical row is still employment-valid.
 	for _,principalID:=range []int64{originalID,substituteID} {
-		if _,err=setupPool.Exec(ctx,\`UPDATE staff_profiles SET joining_date=DATE '2026-04-01'
-			WHERE school_id=$1 AND principal_id=$2\`,schoolID,principalID);err!=nil {
+		if _,err=setupPool.Exec(ctx,`UPDATE staff_profiles SET joining_date=DATE '2026-04-01'
+			WHERE school_id=$1 AND principal_id=$2`,schoolID,principalID);err!=nil {
 			t.Fatalf("restore %s joining date for historical lifecycle fixture, principal %d: %v",
 				"Academic Year",principalID,err)
 		}
