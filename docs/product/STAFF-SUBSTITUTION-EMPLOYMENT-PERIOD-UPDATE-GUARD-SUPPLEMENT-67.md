@@ -26,7 +26,7 @@ For each teacher independently, the privileged fixture connection then attempts:
 1. Shorten the employment end date to **2027-01-03**.
 2. Move the joining date to **2027-01-05**.
 
-Both updates must be rejected with SQLSTATE `23514`. The test verifies the original final working date remains **2027-01-04** after both attempts. Existing V106 Create tests prove that dates after either teacher's end date are rejected and equality is accepted.
+Both updates must be rejected with SQLSTATE `23514`. The test verifies the original final working date remains **2027-01-04** after both attempts. It also calls the real `UserRepository.UpdateStaffProfile` path for the substitute teacher and verifies the database constraint is mapped to `ErrStaffProfileHasActiveSubstitutions` rather than leaking a raw PostgreSQL error. Existing V106 Create tests prove that dates after either teacher's end date are rejected and equality is accepted.
 
 ## Migration and rollback
 
