@@ -3865,3 +3865,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Added [Restricted Runtime Role Supplement 31](../product/STAFF-SUBSTITUTION-RESTRICTED-RUNTIME-ROLE-SUPPLEMENT-31.md).
 - Backend CI for code commit `c663d1370239bff35c6e5c8bdd9b7ab1a4663527` is in progress. Do not mark the test passed until the full Go/PostgreSQL suite and vet finish.
 - This is negative privilege-boundary proof only. Successful Staff Substitution operations, trigger execution under runtime identity, and the complete minimum grant matrix remain pending. No production/persistent database changed.
+
+
+## 2026-12-11 — Restricted runtime privilege audit identity correction (Batch 49)
+
+- Reviewed Batch 48's runtime-role test and identified an important interpretation boundary: `school_runtime` currently has only database CONNECT and public schema USAGE, so audit UPDATE/DELETE/TRUNCATE denial proves a deny-all baseline, not append-only behavior after legitimate API write grants are introduced.
+- Changed backend CI to execute the read-only `audit_runtime_db_privileges.sql` inventory by authenticating as `school_runtime`, rather than passing the bootstrap `postgres` login as the runtime role argument. The report now observes effective privileges from the restricted identity and validates catalog visibility under that login.
+- The full Go/PostgreSQL integration suite continues to use the privileged fixture identity; the focused restricted-runtime test continues to use its own connection. No broad DB_USER swap, production setting, permanent grant, role, migration, or persistent database change.
+- Added [Staff Substitution Runtime Audit Identity Correction — Supplement 32](../product/STAFF-SUBSTITUTION-RUNTIME-AUDIT-IDENTITY-SUPPLEMENT-32.md).
+- Fresh backend CI is required for the workflow change. Positive V60/V105/V106/V107 runtime workflows, legitimate API grants, and audit immutability after those grants remain pending.
