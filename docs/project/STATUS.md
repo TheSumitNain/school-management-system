@@ -3678,3 +3678,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Documentation commit: `a3d1bb76c0e0d0436793c96fa89a7a515c22f30d`.
 - `SUB-AUTH-02-TEST` remains PARTIAL until real foreign substitution and timetable IDs are exercised and verified. No speculative test code was added; no application code, database, migration, grant or CI configuration changed.
 - PR #8 remains Draft/unmerged. No test execution or green CI claim is made.
+
+
+## 2026-12-11 — Staff Substitution authentication route coverage
+
+- Added `TestStaffSubstitutionRoutesRejectMissingAndInvalidAuthentication` to `backend/cmd/api/main_test.go`.
+- The test covers all seven substitution routes with both a missing Authorization header and an invalid bearer token; each request must return HTTP 401 through the shared router authentication middleware.
+- Test-source commit: `d575847b3b44b43c8672e6622c0a7f92724bc9c1`.
+- Supplement 29 records the test and its execution limitation; documentation commit: `c2b663c41e44cbf83089cb35d781310b0c3bd5ab`.
+- Source was fetched back from GitHub. Go formatting, focused test execution and CI are still pending; no pass is claimed.
+- `SUB-AUTH-03-AUTHN` source coverage is now DONE; runtime execution remains pending. Foreign-record isolation and restricted-runtime DB gates remain open.
