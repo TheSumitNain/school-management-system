@@ -1,4 +1,4 @@
--- V111: canonicalize V60 staff-profile lock order to avoid swapped-role deadlocks.
+-- V111: canonicalize V60 staff-profile SHARE lock order without undoing V92.
 DO $v111_owner_check$
 BEGIN
   IF current_user <> 'school_owner' THEN
@@ -11,7 +11,7 @@ CREATE OR REPLACE FUNCTION public.validate_v60_staff_substitution()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path=pg_catalog,public
-AS $v60$
+AS $v92$
 DECLARE
   v_entry public.timetable_entries%ROWTYPE;
   v_period_id BIGINT;
@@ -35,9 +35,9 @@ BEGIN
     RAISE EXCEPTION 'substitution timetable entry not found' USING ERRCODE='23503';
   END IF;
 
-  -- Acquire both teacher profile locks in one canonical order. Without this
-  -- pre-lock, two concurrent substitutions with reversed teacher roles can
-  -- lock original->substitute in opposite orders and deadlock.
+  -- SHARE locks preserve V92's compatibility with FK KEY SHARE locks.
+  -- Both profile rows are acquired in canonical order so role-swapped
+  -- concurrent Create operations cannot form an original/substitute cycle.
   PERFORM 1
     FROM public.staff_profiles sp
    WHERE sp.school_id=NEW.school_id
@@ -46,7 +46,7 @@ BEGIN
        NEW.substitute_teacher_principal_id
      )
    ORDER BY sp.principal_id
-   FOR UPDATE;
+   FOR SHARE;
 
   v_period_id:=v_entry.period_id;
   v_academic_year_id:=v_entry.academic_year_id;
@@ -63,15 +63,21 @@ BEGIN
     RAISE EXCEPTION 'substitution must match the original teacher and timetable weekday' USING ERRCODE='23514';
   END IF;
 
+  -- SHARE is sufficient to prevent concurrent employment-status changes,
+  -- and is compatible with KEY SHARE taken by timetable-entry teacher FKs.
   PERFORM 1 FROM public.staff_profiles original_sp
    WHERE original_sp.principal_id=NEW.original_teacher_principal_id
      AND original_sp.school_id=NEW.school_id
      AND original_sp.employment_status='active'
-   FOR UPDATE;
+   FOR SHARE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'original teacher must have active employment' USING ERRCODE='23514';
   END IF;
 
+  -- Do not take FOR UPDATE on users here: assignment-end may already own the
+  -- replacement assignment row and need KEY SHARE on users while changing the
+  -- recurring timetable teacher. SHARE preserves status serialization without
+  -- forming the assignment-row -> users-row deadlock cycle.
   PERFORM 1
     FROM public.staff_profiles sp
     JOIN public.users u ON u.principal_id=sp.principal_id AND u.school_id=sp.school_id
@@ -79,7 +85,7 @@ BEGIN
      AND sp.school_id=NEW.school_id
      AND sp.employment_status='active'
      AND u.status='active'
-   FOR UPDATE OF sp,u;
+   FOR SHARE OF sp,u;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'substitute must be active staff with an enabled login' USING ERRCODE='23514';
   END IF;
@@ -149,7 +155,7 @@ BEGIN
     EXTRACT(ISODOW FROM NEW.cover_date)::integer::text||':'||v_period_id::text,0));
   RETURN NEW;
 END;
-$v60$;
+$v92$;
 
 ALTER FUNCTION public.validate_v60_staff_substitution() OWNER TO school_owner;
 ALTER FUNCTION public.validate_v60_staff_substitution() SECURITY DEFINER;
@@ -157,10 +163,18 @@ ALTER FUNCTION public.validate_v60_staff_substitution()
   SET search_path=pg_catalog,public;
 
 COMMENT ON FUNCTION public.validate_v60_staff_substitution() IS
-'Trigger-only SECURITY DEFINER boundary for V60 eligibility validation; locks original and substitute staff profiles in ascending principal ID order to prevent swapped-role deadlocks.';
+'Trigger-only SECURITY DEFINER boundary for V60/V92 eligibility validation; acquires original and substitute staff-profile SHARE locks in ascending principal ID order, preserving FK KEY SHARE compatibility.';
 
 DO $v111_assert$
+DECLARE
+  v_definition text;
+  v_timetable_lock integer;
+  v_sorted_lock integer;
+  v_original_check integer;
+  v_substitute_check integer;
 BEGIN
+  SELECT pg_catalog.pg_get_functiondef('public.validate_v60_staff_substitution()'::regprocedure)
+    INTO v_definition;
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_proc p
     JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
@@ -171,18 +185,18 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'V111 V60 owner/SECURITY DEFINER/search_path assertion failed';
   END IF;
-  IF POSITION('ORDER BY sp.principal_id' IN pg_catalog.pg_get_functiondef(
-       'public.validate_v60_staff_substitution()'::regprocedure
-     ))=0
-     OR POSITION('WHERE te.id=NEW.timetable_entry_id' IN pg_catalog.pg_get_functiondef(
-       'public.validate_v60_staff_substitution()'::regprocedure
-     ))=0
-     OR POSITION('WHERE te.id=NEW.timetable_entry_id' IN pg_catalog.pg_get_functiondef(
-       'public.validate_v60_staff_substitution()'::regprocedure
-     )) > POSITION('ORDER BY sp.principal_id' IN pg_catalog.pg_get_functiondef(
-       'public.validate_v60_staff_substitution()'::regprocedure
-     )) THEN
-    RAISE EXCEPTION 'V111 timetable-first/canonical staff-profile lock order was not installed';
+  v_timetable_lock:=POSITION('WHERE te.id=NEW.timetable_entry_id' IN v_definition);
+  v_sorted_lock:=POSITION('ORDER BY sp.principal_id' IN v_definition);
+  v_original_check:=POSITION('original_sp.employment_status=''active''' IN v_definition);
+  v_substitute_check:=POSITION('WHERE sp.principal_id=NEW.substitute_teacher_principal_id' IN v_definition);
+  IF v_timetable_lock=0 OR v_sorted_lock=0 OR v_original_check=0 OR v_substitute_check=0
+     OR v_timetable_lock>v_sorted_lock OR v_sorted_lock>v_original_check OR v_sorted_lock>v_substitute_check
+     OR POSITION('ORDER BY sp.principal_id' IN v_definition)=0
+     OR POSITION('ORDER BY sp.principal_id' IN v_definition)>POSITION('FOR SHARE' IN v_definition) THEN
+    RAISE EXCEPTION 'V111 timetable-first/canonical SHARE lock order was not installed';
+  END IF;
+  IF POSITION('FOR SHARE OF sp,u' IN v_definition)=0 THEN
+    RAISE EXCEPTION 'V111 must preserve V92 compatible SHARE locks on substitute user rows';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_trigger t
