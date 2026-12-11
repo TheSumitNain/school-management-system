@@ -439,6 +439,15 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	calendarCtx,err:=schooltime.WithCalendar(ctx,calendar)
 	if err!=nil { t.Fatalf("attach authenticated school calendar: %v",err) }
 
+	// Seed an explicit uncovered decision before assignment creation. The
+	// V105 AFTER INSERT trigger must resolve it atomically under school_runtime.
+	var uncoveredID int64
+	if err=setupPool.QueryRow(ctx,`INSERT INTO staff_substitution_uncovered_periods
+		(school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
+		VALUES($1,$2,DATE '2027-01-04','Runtime resolver integration fixture',$3) RETURNING id`,
+		schoolID,entryID,actorID).Scan(&uncoveredID);err!=nil {
+		t.Fatalf("create trigger-validated uncovered-period fixture: %v",err)
+	}
 	created,err:=NewAcademicRepository(runtimePool).CreateStaffSubstitution(
 		calendarCtx,actorID,schoolID,entryID,originalID,substituteID,"2027-01-04",nil,"Restricted runtime positive create",
 	)
@@ -449,6 +458,20 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	var auditCount int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='staff.substitution.assigned' AND resource_type='staff_substitution' AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&auditCount);err!=nil { t.Fatalf("verify create audit event: %v",err) }
 	if auditCount!=1 { t.Fatalf("successful restricted create must write exactly one assignment audit event, got %d",auditCount) }
+
+	var uncoveredStatus string
+	var resolvedSubstitutionID *int64
+	if err=setupPool.QueryRow(ctx,`SELECT status,resolved_substitution_id FROM staff_substitution_uncovered_periods WHERE id=$1 AND school_id=$2`,uncoveredID,schoolID).Scan(&uncoveredStatus,&resolvedSubstitutionID);err!=nil {
+		t.Fatalf("verify V105 uncovered-period resolution: %v",err)
+	}
+	if uncoveredStatus!="resolved"||resolvedSubstitutionID==nil||*resolvedSubstitutionID!=created.ID {
+		t.Fatalf("runtime assignment must resolve exact uncovered decision: status=%q resolved_substitution_id=%v created_id=%d",uncoveredStatus,resolvedSubstitutionID,created.ID)
+	}
+	var uncoveredAuditCount int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND resource_type='staff_substitution_uncovered_period' AND resource_id=$2 AND action IN ('staff.substitution.uncovered.marked','staff.substitution.uncovered.resolved')`,schoolID,fmt.Sprint(uncoveredID)).Scan(&uncoveredAuditCount);err!=nil {
+		t.Fatalf("verify uncovered-period lifecycle audit events: %v",err)
+	}
+	if uncoveredAuditCount!=2 { t.Fatalf("uncovered decision must write marked+resolved audit events, got %d",uncoveredAuditCount) }
 
 	// Seed a valid, previous-Monday row through the privileged fixture pool.
 	// The runtime lifecycle methods must reject historical coverage and leave
