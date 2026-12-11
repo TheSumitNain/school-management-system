@@ -100,6 +100,10 @@ On PR head `a1fdfd9de8d509e2bfc2d24199be49d732768249`, frontend run [48789039013
 Candidate query direct read dependencies are now evidenced under `school_runtime`: `timetable_entries`, `academic_years`, `staff_profiles`, `users`, `teacher_subject_assignments`, `staff_substitutions`, `staff_leave_requests`, plus the shared authorization read surface. `academic_years` was added only to the disposable integration grant fixture after the real query exposed that dependency.
 
 These tests remain disposable-DB evidence. No persistent grants are approved. The candidate matrix above still needs operation-by-operation review of the deployment provisioning mechanism, exact column-level lifecycle UPDATE, every route/tenant boundary, and School Admin acceptance.
+## Operation-by-operation matrix review — Batch 99
+
+`STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99.md` now consolidates the exact disposable test grants by operation. It distinguishes direct repository audit INSERTs for create/cancel/replace from the V105 SECURITY DEFINER audit trigger for uncovered Mark, and records the candidate query's direct SELECT relations. It also identifies the remaining proof gap: the lifecycle fixture currently bundles create/cancel/replace grants, and the candidate query is tested inside the broader create fixture rather than with a dedicated candidate-only least-privilege set. Therefore the matrix is reviewed but not approved for production.
+
 ## Safety
 
 All candidate grants in runtime integration tests are applied only to the disposable `school_management_test` database. No persistent role grants, production schema changes, or deployment configuration changes were made.
