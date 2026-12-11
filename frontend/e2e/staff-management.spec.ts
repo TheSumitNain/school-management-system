@@ -4389,6 +4389,9 @@ test("staff substitution history exports every matching page", async ({ page }) 
 
 test("staff substitution CSV export preserves the selected date and staff filters across every page", async ({ page }) => {
   const coverDate = schoolDateValue();
+  const [year, month] = coverDate.split("-").map(Number);
+  const monthFrom = `${year}-${String(month).padStart(2, "0")}-01`;
+  const monthTo = `${year}-${String(month).padStart(2, "0")}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
   const rows = Array.from({ length: 51 }, (_, index) => ({
     id: index + 1, timetable_entry_id: 700 + index, cover_date: coverDate,
     original_teacher_principal_id: 501, original_teacher_name: "Original Teacher",
@@ -8737,7 +8740,7 @@ test("substitution history resets pagination when the staff filter narrows", asy
   await expect(page.getByText("Staff-filter pagination fixture 1")).toHaveCount(0);
   await expect.poll(() => requests.some(item => item.page === 1 && item.staff === "501")).toBe(true);
   const filteredRequest = requests.find(item => item.page === 1 && item.staff === "501");
-  expect(filteredRequest).toEqual({ page: 1, staff: "501", from: coverDate.slice(0, 8) + "01", to: coverDate.slice(0, 7) + "-31" });
+  expect(filteredRequest).toEqual({ page: 1, staff: "501", from: monthFrom, to: monthTo });
   await expect(pagination.getByRole("button", { name: "Previous" })).toBeDisabled();
   await expect(pagination.getByRole("button", { name: "Next" })).toBeDisabled();
 });
