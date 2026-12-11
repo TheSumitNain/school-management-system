@@ -3811,3 +3811,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Corrected privilege grants: CREATE on database, USAGE/CREATE on public schema, and TEMP on database. TEMP is not a schema privilege.
 - Initial workflow attempt was superseded before reaching role setup; corrected commit b48b8d41a33e1f184497f2efec73583f11a629d0. Backend CI run 48715811957 is pending/queued at note time.
 - No persistent database or production role/grant changed. Runtime-role repository tests remain pending.
+
+
+## 2026-12-11 — Migration-owner CI passed; protected-object assertions added (Batch 45)
+
+- Backend CI run 48715811957 passed: disposable owner provisioning, migration role end-to-end test, all migrations under school_owner, read-only privilege audit SQL, full Go/PostgreSQL integration suite, and go vet.
+- Added backend/scripts/assert_migration_object_ownership.sql to assert NOLOGIN/non-superuser owner identity, ownership of audit_events and Staff Substitution tables, and owner/SECURITY DEFINER attributes of selected migration functions.
+- Added a CI step to execute the new assertion after migrations. This new step is awaiting its own CI run and must not yet be marked PASS.
+- The integration suite still uses postgres as the runtime/test login; restricted runtime-role operation tests are not yet implemented. No persistent DB roles/grants changed.
