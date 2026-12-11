@@ -436,6 +436,10 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	assertRuntimeStatementDenied(t,ctx,runtimePool,`UPDATE public.audit_events SET outcome=outcome WHERE false`,"UPDATE audit_events")
 	assertRuntimeStatementDenied(t,ctx,runtimePool,`DELETE FROM public.audit_events WHERE false`,"DELETE audit_events")
 	assertRuntimeStatementDenied(t,ctx,runtimePool,`TRUNCATE TABLE public.audit_events`,"TRUNCATE audit_events")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`UPDATE public.staff_profiles SET employment_end_date=employment_end_date WHERE false`,"UPDATE protected staff employment dates")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`UPDATE public.staff_leave_requests SET status=status WHERE false`,"UPDATE protected staff leave lifecycle")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`UPDATE public.timetable_entries SET room=room WHERE false`,"UPDATE protected recurring timetable")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`UPDATE public.teacher_subject_assignments SET revoked_at=revoked_at WHERE false`,"UPDATE protected teacher assignments")
 
 	var schoolTimezone string
 	if err=setupPool.QueryRow(ctx,`SELECT timezone FROM schools WHERE id=$1`,schoolID).Scan(&schoolTimezone);err!=nil { t.Fatalf("load authenticated fixture school timezone: %v",err) }
