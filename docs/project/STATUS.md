@@ -3944,3 +3944,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Corrected the import block in commit `406f2c5aee1a40169fcce7100f4113c7c5ace9c3`. No test logic, grant, migration, or database setting changed.
 - Added [Runtime Non-Empty List CI Correction — Supplement 40](../product/STAFF-SUBSTITUTION-RUNTIME-NONEMPTY-LIST-CI-CORRECTION-SUPPLEMENT-40.md).
 - Fresh backend CI validation is required. Batch 56 remains pending until the corrected full Go/PostgreSQL suite and `go vet` pass; no production/persistent database was changed.
+
+## 2026-12-11 — Second runtime import syntax correction (Batch 56)
+
+- Backend run [48720780807](https://github.com/TheSumitNain/school-management-system/actions/runs/48720780807) again passed database setup, migration-owner separation, migration application, restricted-runtime audit, and object-ownership assertions. Go compilation then identified a second import-block syntax issue: a trailing comma after the `errors` import path. `go vet` was skipped because tests did not compile.
+- Removed the invalid comma in commit `17d61d31eecc61cff8de94a8565b1e4fe478e33d`. No runtime behavior, grant, migration, or database setting changed.
+- Added [Second Runtime Import Correction — Supplement 41](../product/STAFF-SUBSTITUTION-RUNTIME-NONEMPTY-LIST-CI-CORRECTION-SUPPLEMENT-41.md).
+- Batch 56 remains pending fresh CI validation; do not count either failed compile run as a runtime list test result.
