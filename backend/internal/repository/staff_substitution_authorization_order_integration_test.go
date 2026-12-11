@@ -157,4 +157,9 @@ func TestStaffSubstitutionUncoveredAndCandidateOperationsAuthorizeBeforeDataAcce
 	); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
 		t.Fatalf("unauthorized candidate lookup error=%v; want access denied before timetable lookup", err)
 	}
+	if _, err := repo.ListStaffSubstitutionCandidates(
+		ctx, actorPrincipalID, schoolID, 0, -1, "not-a-date",
+	); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("unauthorized candidate lookup with invalid lesson/date/exclusion error=%v; want access denied before input validation", err)
+	}
 }
