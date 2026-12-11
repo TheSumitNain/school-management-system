@@ -218,3 +218,42 @@ This validates the test's intended inputs against the fake validator behavior at
 - Frontend build: PASS.
 - Frontend Playwright: RUNNING at checkpoint.
 - Actual foreign-record isolation fixture and restricted runtime-role tests remain separate open gates.
+
+
+## Actual second-school record isolation fixture — schema gate (Batch 33)
+
+**Date:** 2026-12-11
+
+### Source/schema facts rechecked
+
+- V13 school creation trigger provisions School Admin and Teacher roles for every inserted school; the school row can be inserted as `pending_setup`. A foreign School Admin assignment is not required to create valid foreign substitution fixture records.
+- V4 user insert provisions a staff `auth_principals` row when `principal_id` is omitted. The global canonical username check applies, so fixture usernames must be unique and valid.
+- V17 requires school-scoped academic year, class, section, subject and teacher-subject assignment records. Section links its class and academic year to the same school.
+- V26 timetable entries require the assignment, teacher, section, subject, period and creator to belong to the same school; each recurring lesson needs its own valid period/slot.
+- V28 staff profiles require a valid employee code, name, designation, mobile number and composite user-school identity. V57 adds the principal/school uniqueness needed by later composite references.
+- V60 substitution trigger requires active original/substitute staff profiles, active logins, an active matching substitute assignment, a future/valid AY date matching the timetable weekday, and no conflicting recurring lesson/cover.
+- V105 uncovered trigger locks and resolves the timetable entry using both `id` and `school_id`; its composite foreign keys enforce school scope.
+
+### Test fixture plan — no fake IDs
+
+The next integration test must create real IDs inside one rollback-scoped PostgreSQL transaction:
+
+1. Use the existing integration helper's home school and an authorized home School Admin actor.
+2. Insert a second school and rely on V13 to provision its system roles.
+3. Create two foreign teaching staff users/profiles, a foreign AY, class, section, subject, two periods, assignments and two timetable entries.
+4. Insert one valid foreign substitution on lesson/period 1 and one valid foreign open-uncovered decision on lesson/period 2 for the same valid cover date. Separate periods avoid the active-cover/open-uncovered conflict on a single lesson/date.
+5. Using the home actor and home school ID, assert:
+   - home substitution list excludes the foreign substitution ID;
+   - cancel and replace by actual foreign substitution ID return `ErrStaffSubstitutionNotFound`;
+   - home uncovered list excludes the foreign uncovered ID;
+   - mark-uncovered using the actual foreign timetable-entry ID is rejected;
+   - candidate lookup using the actual foreign timetable-entry ID returns `ErrStaffSubstitutionNotFound`.
+
+The test must not use `schoolID + 999999`, fabricated IDs, or a foreign-school-ID-only authorization test as a substitute for foreign record isolation.
+
+### Batch 33 disposition
+
+- Second-school trigger behavior and fixture prerequisites: SOURCE-VERIFIED.
+- Foreign fixture construction: PENDING implementation.
+- Actual foreign record ID assertions: PENDING implementation and PostgreSQL execution.
+- No migration, grant, schema, CI, or production database changes.
