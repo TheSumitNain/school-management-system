@@ -41,5 +41,6 @@ V109 asserts the migration owner, trigger installation, SECURITY DEFINER status,
 - Only disposable fixture profiles are changed in negative trigger probes. Test setup keeps `employment_end_date` and `employment_end_reason` paired to satisfy V81's existing profile consistency CHECK.
 - No broad runtime UPDATE privilege is added.
 - The restricted-runtime integration also verifies `school_runtime` has no direct EXECUTE privilege on the V109 trigger-only SECURITY DEFINER function; trigger invocation remains database-controlled.
+- `backend/scripts/assert_migration_object_ownership.sql` now includes the V109 function in the protected-function owner/SECURITY DEFINER audit; the runtime integration additionally checks its fixed search path.
 - The staff handler maps the repository conflict to HTTP 409 (`staff_has_active_substitutions`) with actionable wording covering both employment-date changes and inactivation; a handler test exercises the employment-date response.
 - Backend PostgreSQL integration, migration chain, runtime privilege audit, protected-object ownership checks, and `go vet` validation are pending CI for this batch.
