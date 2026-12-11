@@ -8879,7 +8879,7 @@ test("substitution history resets to the first page when its date range narrows"
   const rows = Array.from({ length: 51 }, (_, index) => ({
     id: index + 1,
     timetable_entry_id: 700 + index,
-    cover_date: index === 50 ? narrowedDate : earlierDate,
+    cover_date: index === 0 ? narrowedDate : earlierDate,
     original_teacher_principal_id: 501,
     original_teacher_name: "Original Teacher",
     substitute_teacher_principal_id: 502,
@@ -8899,6 +8899,13 @@ test("substitution history resets to the first page when its date range narrows"
     created_at: "2026-12-01T10:00:00.000Z",
   }));
   const requests: Array<{ page: number; from: string; pageSize: number }> = [];
+  let releaseSecondPage: (() => void) | undefined;
+  let secondPageStarted = false;
+  let secondPageAborted = false;
+  page.on("requestfailed", request => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/school/staff-substitutions") && url.searchParams.get("page") === "2") secondPageAborted = true;
+  });
   await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.substitutions.read"]);
   await page.route("**/api/school/staff-substitutions?*", async route => {
     const url = new URL(route.request().url());
@@ -8906,6 +8913,10 @@ test("substitution history resets to the first page when its date range narrows"
     const pageSize = Number(url.searchParams.get("page_size") ?? 50);
     const from = url.searchParams.get("from_date") ?? "";
     requests.push({ page: pageNumber, from, pageSize });
+    if (pageNumber === 2) {
+      secondPageStarted = true;
+      await new Promise<void>(resolve => { releaseSecondPage = resolve; });
+    }
     const matching = rows.filter(item => item.cover_date >= from);
     await route.fulfill({
       json: {
@@ -8919,13 +8930,13 @@ test("substitution history resets to the first page when its date range narrows"
   const pagination = page.locator('[aria-label="Substitution history pagination"]');
   await expect(pagination.getByText("Showing 1–50 of 51")).toBeVisible();
   await pagination.getByRole("button", { name: "Next" }).click();
-  await expect(pagination.getByText("Showing 51–51 of 51")).toBeVisible();
-  await expect(page.getByText("Date-filter fixture 51")).toBeVisible();
-
+  await expect.poll(() => secondPageStarted).toBe(true);
   await chooseDatePickerValue(page, "Substitution list from date", narrowedDate);
   await expect(pagination.getByText("Showing 1–1 of 1")).toBeVisible();
-  await expect(page.getByText("Date-filter fixture 51")).toBeVisible();
-  await expect(page.getByText("Date-filter fixture 1")).toHaveCount(0);
+  await expect(page.getByText("Date-filter fixture 1")).toBeVisible();
+  await expect(page.getByText("Date-filter fixture 51")).toHaveCount(0);
+  await expect.poll(() => secondPageAborted).toBe(true);
+  releaseSecondPage?.();
   await expect.poll(() => requests.some(item => item.page === 1 && item.from === narrowedDate && item.pageSize === 50)).toBe(true);
   await expect(pagination.getByRole("button", { name: "Previous" })).toBeDisabled();
   await expect(pagination.getByRole("button", { name: "Next" })).toBeDisabled();
