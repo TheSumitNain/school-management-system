@@ -3827,3 +3827,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - The assertion verified school_owner is NOLOGIN/non-superuser; owns audit_events and both Staff Substitution tables; and owns the selected V4/V13/V60/V105/V106/V107 functions with expected SECURITY DEFINER flags.
 - Important limitation: CI still authenticates migrations as postgres superuser before SET ROLE school_owner. Next gate is a non-superuser school_migrator login with explicit SET ROLE membership.
 - Frontend PR run 48716194153 has build and Chromium installation passed; Playwright remains in progress at note time.
+
+
+## 2026-12-11 — Non-superuser migration login CI gate added (Batch 46)
+
+- Replaced postgres-superuser migration authentication in CI with a disposable school_migrator LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE role.
+- Granted database CONNECT and membership in school_owner. The existing migration end-to-end test now verifies session_user=school_migrator and current_user=school_owner; full migrations use the same identity.
+- Extended protected-object assertions to validate migrator attributes and membership SET/INHERIT flags.
+- Bootstrap postgres remains for ephemeral role provisioning and read-only catalog assertions only.
+- CI for the new gate is pending. This still does not implement or prove the API runtime role's least-privilege permissions. No persistent database changed.
