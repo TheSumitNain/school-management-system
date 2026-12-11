@@ -14,6 +14,7 @@ V109 must protect active coverage without permanently freezing staff employment 
 The restricted-runtime lifecycle fixture first creates, replaces, and cancels valid substitutions through `school_runtime`. After the replacement row is confirmed as `cancelled`, the privileged fixture connection shortens the original teacher's and substitute teacher's employment end dates from **2027-01-04** to **2027-01-03**. Both updates must succeed. The test restores the dates to **2027-01-04** before continuing with the remaining historical and tenant-isolation probes.
 
 The test also adds `guard_v109_staff_substitution_employment_period_update` to the runtime trigger-function inventory, so the common ownership, SECURITY DEFINER, and fixed-search-path assertions cover V109 alongside V60/V105/V106/V107.
+The migration-owner CI audit in `backend/scripts/assert_migration_object_ownership.sql` now independently checks that V109 is owned by `school_owner` and remains SECURITY DEFINER.
 
 ## Security and scope
 
