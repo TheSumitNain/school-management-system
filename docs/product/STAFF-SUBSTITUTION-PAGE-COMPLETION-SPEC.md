@@ -40,6 +40,7 @@ These are product expectations, not permission to copy another product's workflo
 - Lesson selection uses `GET /school/timetable/substitution-lesson-options` with 300 ms debounced server-side search and 50-row pagination; replacement mode resolves the original lesson by exact entry ID. Verify no full-year timetable list is fetched by the substitution workspace.
 - Candidate workload context (daily and Monday–Sunday weekly active cover counts), used only for advisory deterministic ordering.
 - Candidate picker loading, retry/error and no-eligible-candidate states; changing lesson/date clears the previous selection.
+- While the 300 ms lesson-search debounce or its server request is pending, keep the previous result visible only as non-selectable context: disable the lesson selector and pagination, show the searching state, and suppress stale empty-result messaging until the latest query settles.
 - Transactional create guards remain authoritative if availability changes after the candidate read.
 - Atomic replacement endpoint/service/repository workflow: locks the existing active cover, cancels it, inserts the replacement and writes both audit events in one transaction; any failure rolls back to the original active cover. PostgreSQL integration now exercises simultaneous replacement attempts against the same source cover and expects one winner plus one clean conflict.
 - Replacement candidate lookup can exclude only the exact active cover being replaced; the exclusion is validated against school, lesson and cover date.
