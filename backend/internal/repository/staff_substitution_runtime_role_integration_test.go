@@ -304,3 +304,64 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 		t.Fatalf("runtime should return exactly the trigger-validated tenant row; got %+v",items)
 	}
 }
+
+
+// TestStaffSubstitutionRuntimeCreateRequiresAuthenticatedCalendarPostgresIntegration
+// proves the restricted runtime create path fails closed before timezone/timetable
+// SQL when the authenticated school calendar is absent from context.
+func TestStaffSubstitutionRuntimeCreateRequiresAuthenticatedCalendarPostgresIntegration(t *testing.T) {
+	if os.Getenv("RUN_POSTGRES_INTEGRATION_TESTS") != "1" {
+		t.Skip("set RUN_POSTGRES_INTEGRATION_TESTS=1 to run PostgreSQL integration tests")
+	}
+	runtimeUser := strings.TrimSpace(os.Getenv("STAFF_SUBSTITUTION_RUNTIME_DB_USER"))
+	runtimePassword := os.Getenv("STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD")
+	if runtimeUser != "school_runtime" || runtimePassword == "" {
+		t.Skip("calendar-context proof requires the disposable school_runtime credentials")
+	}
+
+	_, setupPool, actorUserID := newPostgresIntegrationRepository(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	var actorID, schoolID, adminRoleID int64
+	if err := setupPool.QueryRow(ctx, `SELECT principal_id,school_id FROM users WHERE id=$1`, actorUserID).Scan(&actorID, &schoolID); err != nil {
+		t.Fatalf("load privileged actor fixture: %v", err)
+	}
+	if err := setupPool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='school_admin' AND is_system AND scope_type='school' AND principal_type='staff'`, schoolID).Scan(&adminRoleID); err != nil {
+		t.Fatalf("load School Admin role: %v", err)
+	}
+	if _, err := setupPool.Exec(ctx, `GRANT SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles TO school_runtime`); err != nil {
+		t.Fatalf("grant disposable authorization read surface: %v", err)
+	}
+	fixtureTx, err := setupPool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin privileged School Admin fixture: %v", err)
+	}
+	defer func() { _ = fixtureTx.Rollback(ctx) }()
+	if _, err := fixtureTx.Exec(ctx, `SET LOCAL session_replication_role=replica`); err != nil {
+		t.Fatalf("enable fixture-only role-assignment bypass: %v", err)
+	}
+	if _, err := fixtureTx.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$1)`, actorID, adminRoleID); err != nil {
+		t.Fatalf("assign fixture School Admin role: %v", err)
+	}
+	if err := fixtureTx.Commit(ctx); err != nil {
+		t.Fatalf("commit School Admin fixture: %v", err)
+	}
+
+	runtimePool := newStaffSubstitutionRuntimePool(t, runtimeUser, runtimePassword)
+	defer runtimePool.Close()
+	var sessionUser, currentUser string
+	if err := runtimePool.QueryRow(ctx, `SELECT session_user,current_user`).Scan(&sessionUser, &currentUser); err != nil {
+		t.Fatalf("inspect restricted runtime identity: %v", err)
+	}
+	if sessionUser != "school_runtime" || currentUser != "school_runtime" {
+		t.Fatalf("unexpected runtime identity session_user=%q current_user=%q", sessionUser, currentUser)
+	}
+
+	_, err = NewAcademicRepository(runtimePool).CreateStaffSubstitution(
+		ctx, actorID, schoolID, 1, 1, 2, "2027-01-04", nil, "missing authenticated calendar",
+	)
+	if !errors.Is(err, ErrSchoolTimezoneNotConfigured) {
+		t.Fatalf("CreateStaffSubstitution without authenticated calendar error = %v; want ErrSchoolTimezoneNotConfigured", err)
+	}
+}
