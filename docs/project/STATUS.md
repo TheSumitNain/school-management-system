@@ -3716,3 +3716,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Assertions cover home-list exclusion, cancel/replace rejection by actual foreign substitution ID, uncovered-list exclusion, foreign timetable ID mark rejection, and foreign timetable ID candidate lookup not-found.
 - Source review corrected the fixture to use a foreign School Admin as the teacher-assignment actor, as required by V17.
 - Supplement 29 Batch 34 documents exact scope and test status. Source is added; Go compilation/formatting and PostgreSQL execution remain pending CI. This does not prove restricted `school_runtime` privileges.
+
+
+## 2026-12-11 — Home actor fixture hardening (Batch 35)
+
+- Review of `newPostgresIntegrationRepository` confirmed it creates a user/principal but no `staff_profiles` row.
+- Added a same-school active staff profile for the home test actor before assigning the School Admin role, ensuring the repository authorization path can proceed to tenant-scope assertions.
+- Supplement 29 records the finding and correction. Latest CI for the corrected source is pending; do not treat earlier CI for the prior source revision as proof of this correction.
