@@ -61,7 +61,7 @@ jobs:
 
       - name: Validate read-only runtime privilege audit SQL
         working-directory: backend
-        run: psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v runtime_role="$DB_USER" -f scripts/audit_runtime_db_privileges.sql
+        run: PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v runtime_role="$DB_USER" -f scripts/audit_runtime_db_privileges.sql
 
       - name: Run backend tests including PostgreSQL integration
         working-directory: backend
