@@ -16,7 +16,7 @@ Migration `000111_canonicalize_staff_substitution_profile_lock_order` replaces t
 
 - Select both staff profiles in the same school.
 - Order rows by `principal_id`.
-- Acquire `FOR UPDATE` locks in that canonical order.
+- Acquire compatible `FOR SHARE` locks in that canonical order. This preserves V92's compatibility with foreign-key `KEY SHARE` locks on users while preventing profile UPDATE races.
 - Continue the existing original-teacher and substitute-teacher eligibility checks unchanged.
 
 The existing timetable-entry lock remains first. Existing role-specific checks remain in place and re-acquire locks already held by the transaction. No API runtime grants are added: V60 is already executed through its migration-owner SECURITY DEFINER boundary established by V108.
@@ -25,7 +25,7 @@ The existing timetable-entry lock remains first. Existing role-specific checks r
 
 - Migration asserts it runs as `school_owner`.
 - Migration reasserts owner, SECURITY DEFINER and fixed `search_path=pg_catalog,public`.
-- Migration verifies the deployed function contains the canonical lock-order clause and that the V60 trigger is enabled.
+- Migration verifies the deployed function contains the canonical `FOR SHARE` lock-order clause and that the V60 trigger is enabled.
 - Restricted-runtime integration test reads `pg_get_functiondef` and asserts the canonical lock occurs before both role-specific eligibility locks.
 - Down migration restores the original V60 function body while preserving V108's SECURITY DEFINER owner and fixed search path.
 
