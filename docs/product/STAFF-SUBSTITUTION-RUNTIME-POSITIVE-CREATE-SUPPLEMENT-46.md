@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Batch:** 61  
-**Status:** Validated — restricted-runtime Create passed in backend CI run `48724952351`.
+**Status:** Backend CI suite passed in run `48724952351`; restricted-runtime Create remains **unverified** because CI did not provide the disposable `STAFF_SUBSTITUTION_RUNTIME_DB_USER` / `STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD` variables, so the opt-in runtime tests skipped.
 
 ## Scope
 
@@ -45,16 +45,9 @@ setup pool.
 
 ## What this proves — and does not prove
 
-A passing run will prove that the direct repository create path works with
-these disposable grants and that its audit INSERT commits. Trigger execution
-may expose additional privilege requirements (notably row-lock and nested
-V105 uncovered-period resolution behavior). The first positive Create attempt failed with SQLSTATE 42501 in
-`lock_v61_staff_substitution_slot()` at its `SELECT ... FOR UPDATE` on
-`timetable_entries`. This proves that a plain SELECT grant is insufficient
-for the row-locking trigger and that granting UPDATE to the runtime role would
-expand its direct write surface. V108 therefore moves only the required
-trigger functions behind the trusted `school_owner` SECURITY DEFINER boundary;
-the repository continues to receive no UPDATE on protected tables.
+A successful execution with the disposable runtime credentials would prove that the direct repository create path works with these grants and that its audit INSERT commits. The initial attempt in run `48724088870` reached the Create test and failed with SQLSTATE 42501 in `lock_v61_staff_substitution_slot()` at `SELECT ... FOR UPDATE` on `timetable_entries`. V108 moves the required trigger execution behind the trusted `school_owner` SECURITY DEFINER boundary; the repository continues to receive no UPDATE on protected timetable/staff/teacher/leave relations.
+
+**Important CI distinction:** run `48724952351` passed migration application, runtime privilege audit, object ownership assertions, the ordinary Go/PostgreSQL integration suite, and `go vet ./...`. Its job environment contained `RUN_POSTGRES_INTEGRATION_TESTS=1` but did not contain either `STAFF_SUBSTITUTION_RUNTIME_DB_USER` or `STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD`. The test explicitly skips without those credentials. Therefore this run does **not** prove the restricted-runtime Create path or runtime-boundary tests. It proves the migration and general suite are healthy only.
 
 This test does not yet prove cancellation, replacement, approved-leave
 handling, uncovered-period resolution, rollback behavior, or the complete
@@ -67,7 +60,10 @@ Code commit `af6a0cdc` introduced the positive test; follow-up commit
 The initial CI run `48724088870` passed compilation, migrations and role
 assertions but failed the positive Create test with the row-lock privilege
 error described above. V108 and runtime security-boundary assertions were
-added in migration commit `4ddb6836` and test commit `66b9d69f`. The corrected
-backend CI must pass before this batch is marked validated.
+added in migration commit `4ddb6836` and test commit `66b9d69f`. Run
+`48724952351` passed the general backend pipeline, but because the runtime
+credentials were absent the restricted-runtime Create test was skipped. The
+runtime proof remains pending until CI supplies a disposable runtime login
+and the test is observed executing (not skipping).
 
 No migration, persistent grant, or production database change was made.
