@@ -4440,7 +4440,7 @@ test("staff substitution CSV neutralizes spreadsheet formulas in exported text f
   const csv=await readFile(path!,"utf8");
   expect(csv).toContain('"\'=1+1"');
   expect(csv).toContain('"\' -1+2"');
-  expect(csv).toContain('"\t@SUM(1,1)"');
+  expect(csv).toContain("'\t@SUM(1,1)");
   expect(csv).toContain("\"'+cmd|' /C calc'!A0\"");
   expect(csv).toContain('"Room ""A"""');
 });
