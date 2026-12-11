@@ -3688,3 +3688,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Supplement 29 records the test and its execution limitation; documentation commit: `c2b663c41e44cbf83089cb35d781310b0c3bd5ab`.
 - Source was fetched back from GitHub. Go formatting, focused test execution and CI are still pending; no pass is claimed.
 - `SUB-AUTH-03-AUTHN` source coverage is now DONE; runtime execution remains pending. Foreign-record isolation and restricted-runtime DB gates remain open.
+
+
+## 2026-12-11 — Staff Substitution authentication CI checkpoint (Batch 32)
+
+- Revalidated the missing/invalid authentication test against the exact fake token validator: only `valid-test-token` is accepted; the test uses no header and `Bearer invalid-test-token` for its two denial cases across all seven substitution routes.
+- Backend CI run [48711315497](https://github.com/TheSumitNain/school-management-system/actions/runs/48711315497): ephemeral PostgreSQL setup and migration application completed; Go/PostgreSQL test step was still running and `go vet` was pending at checkpoint.
+- Frontend CI run [48711315546](https://github.com/TheSumitNain/school-management-system/actions/runs/48711315546): TypeScript/Vite build passed; Playwright suite was still running at checkpoint.
+- Supplement 29 records the evidence and explicitly leaves final CI conclusion open; documentation commit: `1d47bf23f95550471fa9e81e716736f5a6f083e9`.
+- Do not claim full CI green until both workflows finish. Foreign actual-record-ID isolation and restricted `school_runtime` tests remain pending.
