@@ -5980,7 +5980,9 @@ test("staff substitution replacement clears a stale candidate after an availabil
     { id: 3, principal_id: 503, school_id: 10, username: "teacher.replacement", employee_code: "EMP-REPLACEMENT", full_name: "Replacement Teacher", designation: "Mathematics Teacher", mobile_number: "9876543217", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
   ];
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.substitutions.read", "staff.substitutions.manage", "timetable.read"]);
-  const coverDate = schoolDateValue();
+  const today = schoolDateOffset(0);
+  const daysUntilMonday = (1 - today.getDay() + 7) % 7 || 7;
+  const coverDate = schoolDateISO(schoolDateOffset(daysUntilMonday));
   const originalCover = {
     id: 91, timetable_entry_id: 81, cover_date: coverDate,
     original_teacher_principal_id: 501, original_teacher_name: "Original Teacher",
@@ -6023,6 +6025,8 @@ test("staff substitution replacement clears a stale candidate after an availabil
   });
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await chooseDatePickerValue(page, "Substitution list from date", coverDate);
+  await chooseDatePickerValue(page, "Substitution list to date", coverDate);
   const originalRecord = page.locator(".staff-substitution-record").filter({ hasText: "Substitute Teacher" });
   await expect(originalRecord).toContainText("Scheduled");
   await originalRecord.getByRole("button", { name: "Replace cover" }).click();
