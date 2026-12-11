@@ -4397,7 +4397,11 @@ test("staff substitution export rejects a failed later page without downloading 
     period_number:2,period_name:"Period 2",starts_at:"09:40",ends_at:"10:20",
     room:"Room 12",created_by_principal_id:101,created_at:"2026-11-15T10:00:00.000Z",
   }));
-  await signInAndOpenStaff(page,[],undefined,["staff.substitutions.read"]);
+  await signInAndOpenStaff(page,[],undefined,["users.read","staff.substitutions.read"]);
+  await page.route("**/api/school/staff?*",async route=>{
+    const url=new URL(route.request().url());
+    await route.fulfill({json:{staff:[],total:0,limit:Number(url.searchParams.get("limit")??50),offset:Number(url.searchParams.get("offset")??0)}});
+  });
   await page.route("**/api/school/staff-substitutions?*",async route=>{
     const url=new URL(route.request().url());
     const pageNumber=Number(url.searchParams.get("page")??1);
@@ -4409,6 +4413,9 @@ test("staff substitution export rejects a failed later page without downloading 
   await page.getByRole("button",{name:"Export all CSV"}).click();
   await expect(page.getByRole("alert").filter({hasText:"No partial CSV was created"})).toBeVisible();
   expect(await noDownload).toBeNull();
+  await expect(page.getByRole("searchbox",{name:"Search staff for substitution filter"})).toBeEnabled();
+  await expect(page.getByRole("button",{name:"Filter substitutions by staff"})).toBeEnabled();
+  await expect(page.getByRole("button",{name:"Export all CSV"})).toBeEnabled();
 });
 
 test("staff substitution CSV neutralizes spreadsheet formulas in exported text fields", async ({ page }) => {
