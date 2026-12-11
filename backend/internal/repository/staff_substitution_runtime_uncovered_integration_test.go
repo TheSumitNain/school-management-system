@@ -77,6 +77,7 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	// Keep the generated username within the database 3–32 character guard.
 	suffix := time.Now().UnixNano()
 	var teacherID int64
 	if err := tx.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status)
