@@ -523,6 +523,30 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='staff.substitution.assigned' AND resource_type='staff_substitution' AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&auditCount);err!=nil { t.Fatalf("verify create audit event: %v",err) }
 	if auditCount!=1 { t.Fatalf("successful restricted create must write exactly one assignment audit event, got %d",auditCount) }
 
+	// An active substitution already covers this exact lesson/date. V105 must
+	// reject a second uncovered declaration rather than record a false gap.
+	assertRuntimeTriggerRejected(t,ctx,setupPool,fmt.Sprintf(
+		`INSERT INTO public.staff_substitution_uncovered_periods
+		 (school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
+		 VALUES(%d,%d,DATE '2027-01-04','Already covered lesson must not be marked uncovered',%d)`,
+		schoolID,entryID,actorID),
+		"mark an already-covered lesson as uncovered","23505")
+	var duplicateUncoveredRows,duplicateUncoveredAudits int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM staff_substitution_uncovered_periods
+		WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=DATE '2027-01-04'
+		AND reason='Already covered lesson must not be marked uncovered'`,schoolID,entryID).Scan(&duplicateUncoveredRows);err!=nil {
+		t.Fatalf("verify active-coverage uncovered rejection row count: %v",err)
+	}
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='staff_substitution_uncovered_period'
+		AND action='staff.substitution.uncovered.marked'
+		AND metadata->>'reason'='Already covered lesson must not be marked uncovered'`,schoolID).Scan(&duplicateUncoveredAudits);err!=nil {
+		t.Fatalf("verify active-coverage uncovered rejection audit count: %v",err)
+	}
+	if duplicateUncoveredRows!=0||duplicateUncoveredAudits!=0 {
+		t.Fatalf("active-coverage rejection left false uncovered state: rows=%d audits=%d",duplicateUncoveredRows,duplicateUncoveredAudits)
+	}
+
 	var uncoveredStatus string
 	var resolvedSubstitutionID *int64
 	if err=setupPool.QueryRow(ctx,`SELECT status,resolved_substitution_id FROM staff_substitution_uncovered_periods WHERE id=$1 AND school_id=$2`,uncoveredID,schoolID).Scan(&uncoveredStatus,&resolvedSubstitutionID);err!=nil {
