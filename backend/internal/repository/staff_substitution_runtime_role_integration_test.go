@@ -630,6 +630,12 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		&substituteProfile.EmploymentEndReason,&substituteProfile.EmploymentStatus);err!=nil {
 		t.Fatalf("load substitute profile for repository V109 mapping: %v",err)
 	}
+	var profileAuditBefore int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='staff_user' AND resource_id=$2 AND action='staff.profile.updated'`,
+		schoolID,fmt.Sprint(substituteID)).Scan(&profileAuditBefore);err!=nil {
+		t.Fatalf("count profile audit before rejected V109 update: %v",err)
+	}
 	earlierEmploymentEnd:=time.Date(2027,time.January,3,0,0,0,0,time.UTC)
 	substituteProfile.EmploymentEndDate=&earlierEmploymentEnd
 	substituteProfile.EmploymentEndReason="relieved"
@@ -637,6 +643,15 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		ctx,actorID,schoolID,substituteID,substituteProfile,
 	);!errors.Is(profileErr,ErrStaffProfileHasActiveSubstitutions) {
 		t.Fatalf("profile repository V109 error=%v; want ErrStaffProfileHasActiveSubstitutions",profileErr)
+	}
+	var profileAuditAfter int
+	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='staff_user' AND resource_id=$2 AND action='staff.profile.updated'`,
+		schoolID,fmt.Sprint(substituteID)).Scan(&profileAuditAfter);err!=nil {
+		t.Fatalf("count profile audit after rejected V109 update: %v",err)
+	}
+	if profileAuditAfter!=profileAuditBefore {
+		t.Fatalf("rejected V109 profile update wrote an audit event: before=%d after=%d",profileAuditBefore,profileAuditAfter)
 	}
 	var auditCount int
 	if err=setupPool.QueryRow(ctx,`SELECT count(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='staff.substitution.assigned' AND resource_type='staff_substitution' AND resource_id=$3`,schoolID,actorID,fmt.Sprint(created.ID)).Scan(&auditCount);err!=nil { t.Fatalf("verify create audit event: %v",err) }
