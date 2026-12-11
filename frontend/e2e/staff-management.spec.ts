@@ -4439,7 +4439,7 @@ test("staff substitution CSV neutralizes spreadsheet formulas in exported text f
   expect(path).toBeTruthy();
   const csv=await readFile(path!,"utf8");
   expect(csv).toContain('"\'=1+1"');
-  expect(csv).toContain('"\'+cmd|'' /C calc''!A0"');
+  expect(csv).toContain("\"'+cmd|' /C calc'!A0\"");
 });
 
 test("substitution-history-only permission opens read-only history without loading the staff directory", async ({ page }) => {
