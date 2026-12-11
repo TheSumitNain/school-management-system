@@ -53,3 +53,8 @@ The profile-update guard is safe against a concurrent substitution INSERT becaus
 - Profile-edit-first: Create waits at V60, then V106/V110 validate the committed employment dates and reject an out-of-range cover.
 
 V109's existence check is therefore performed while the profile row is already protected by the UPDATE row lock; it does not depend on a best-effort application-level precheck.
+
+
+## Repository probe fixture correction
+
+The first full PostgreSQL run reached the repository profile upsert but the fixture's requested end date (2027-01-03) was earlier than its joining date (2027-01-04). PostgreSQL correctly rejected the row at `staff_profiles_employment_date_range_check` before the test could assert V109's domain error mapping. The repository probe now explicitly uses a valid earlier joining date (2026-04-01), leaving only the active-substitution boundary violated. The test continues to require `ErrStaffProfileHasActiveSubstitutions` and unchanged audit count; no assertion was weakened.
