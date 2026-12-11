@@ -48,7 +48,7 @@ V109 asserts the migration owner, trigger installation, SECURITY DEFINER status,
 
 ## Create/update serialization
 
-The profile-update guard is safe against a concurrent substitution INSERT because V60's INSERT trigger locks the original and substitute `staff_profiles` rows with `FOR UPDATE`. A profile UPDATE holds a conflicting row lock before its V109 BEFORE UPDATE trigger checks active substitution rows. Therefore:
+The profile-update guard is safe against a concurrent substitution INSERT because V60's INSERT trigger takes compatible `FOR SHARE` locks on the original and substitute `staff_profiles` rows (V92). A profile UPDATE holds a conflicting row lock before its V109 BEFORE UPDATE trigger checks active substitution rows. Therefore:
 - Create-first: the profile edit waits, then V109 observes the committed active cover and rejects an incompatible employment-period change.
 - Profile-edit-first: Create waits at V60, then V106/V110 validate the committed employment dates and reject an out-of-range cover.
 
