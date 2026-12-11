@@ -300,3 +300,18 @@ A source-level review of the shared `newPostgresIntegrationRepository` helper fo
 - Home actor profile fixture: ADDED.
 - Test source formatting/compilation and PostgreSQL execution: PENDING latest CI.
 - No application runtime code, schema, migration, grants or deployment configuration changed.
+
+
+### Batch 35 CI finding — role assignment follows the real School Admin chain
+
+Backend CI for source head `fa8bde0a6ceb237179b6dbd8afd8e5a630bbd0ad` executed the new PostgreSQL integration test and failed at fixture setup:
+
+`only a same-school School Admin may assign routine staff roles`
+
+The database guard in V24 intentionally allows a Platform Admin with `platform.school_admins.create` to assign the School Admin system role, but routine Teacher role assignments must be performed by a same-school School Admin with `roles.assign`. The fixture was corrected accordingly:
+- Platform Admin selection now requires `platform.school_admins.create`.
+- Platform Admin assigns the foreign School Admin role.
+- The foreign School Admin then assigns both Teacher roles.
+- The skip reason now names the exact required bootstrap permission.
+
+This is a test-fixture correction, not a product authorization change. The corrected source is on the PR head after this CI run; its PostgreSQL execution remains pending a fresh backend CI run. The earlier frontend run was cancelled after build success and is not a completed Playwright result.
