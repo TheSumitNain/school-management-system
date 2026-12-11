@@ -1,0 +1,72 @@
+# Staff Substitution Trigger Security Boundary (Supplement 47)
+
+**Date:** 2026-12-11  
+**Batch:** 62  
+**Status:** Migration and integration assertions committed; backend CI pending.
+
+## Evidence driving the change
+
+Backend CI run `48724088870` applied migrations and passed the restricted
+runtime audit and ownership checks. The new positive Create test then failed
+with:
+
+```
+ERROR: permission denied for table timetable_entries
+SQLSTATE 42501
+PL/pgSQL function lock_v61_staff_substitution_slot()
+SELECT ... FOR UPDATE
+```
+
+This is a PostgreSQL row-lock privilege requirement. Granting UPDATE on
+`timetable_entries` to `school_runtime` would also permit direct timetable
+modification and is not an acceptable workaround.
+
+## V108 boundary
+
+Migration `000108_secure_staff_substitution_trigger_runtime_boundary`
+moves only trigger entry points that need protected row locks or nested
+writes to SECURITY DEFINER, owned by `school_owner`, with the fixed
+`pg_catalog, public` search path:
+
+- V61 slot lock: `lock_v61_staff_substitution_slot`
+- V60/V92 eligibility and locking: `validate_v60_staff_substitution`
+- V62 canonical principal lock: `validate_v62_substitute_principal`
+- V105 uncovered-period guard, audit and resolver
+- V106 employment-end-date guard
+- V107 effective-leave-end guard
+
+Their SQL remains schema-qualified and contains no dynamic SQL. The
+authoritative validation predicates, row/advisory lock order, constraints,
+and trigger bindings are unchanged. The V105 resolver can now perform its
+nested uncovered-period UPDATE and audit INSERT as the trusted owner inside
+the same transaction as substitution creation.
+
+The migration asserts that it runs as `school_owner` and verifies each
+function's SECURITY DEFINER flag, owner, and fixed search path.
+
+## Runtime test assertions
+
+The positive Create integration test now verifies, through a connection
+authenticated as `school_runtime`, that:
+
+- Each listed trigger function is SECURITY DEFINER, owned by
+  `school_owner`, and retains the fixed search path.
+- Runtime has no UPDATE privilege on timetable entries, staff profiles,
+  users, teacher-subject assignments, auth principals, leave requests,
+  uncovered-period declarations, or audit events.
+- Runtime identity remains `session_user=current_user=school_runtime`.
+- The real repository Create operation writes the assignment audit event.
+
+Existing SELECT and INSERT grants remain scoped to the relations required by
+the repository path. No broad UPDATE, DELETE, TRUNCATE, schema CREATE,
+database CREATE, ownership, or migration-role membership is granted.
+
+## Scope and limitations
+
+This boundary addresses trigger execution for substitution creation and the
+nested V105 resolution path. It does not yet prove positive runtime Cancel or
+Replace, nor the complete uncovered-period lifecycle. Direct-DML denial,
+audit immutability, tenant isolation, permission revocation, and rollback
+remain explicit regression requirements.
+
+No persistent production grants or production database changes were made.
