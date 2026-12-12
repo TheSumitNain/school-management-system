@@ -193,3 +193,11 @@ The dedicated admin responsive spec now exercises populated substitution and unc
 - Backend CI [48986172332](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172332) passed. Frontend CI [48986172195](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172195) completed 223 passed / 26 failed; all Staff Substitution-named scenarios passed, including the enhanced populated responsive test. Artifact [16621914699](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172195/artifacts/16621914699).
 - Local Windows sync to this head and focused responsive test: **1/1 PASS (13.6s)**, including phone/tablet landscape.
 - Full repository browser gate remains open due to failures in other feature/shared suites. Production provisioning remains blocked and authenticated School Admin acceptance remains open. See current-status ledger for the authoritative decision.
+
+
+## Latest documentation-head evidence pointer — 12 Dec 2026, `c8f25496`
+
+- PR #8 documentation head: `c8f254963a5e20fa6f70febb1096f6bd77d80f34`; application runtime source remains `d300f56f01bb70e610920eaadab656b81d071c8c`, and the CI-tested application/E2E code head remains `76b02aad9ae068269eaabf5e53cb82eb2fe834a0`.
+- Backend PR CI [48989020407](https://github.com/TheSumitNain/school-management-system/actions/runs/48989020407) passed. Frontend PR CI [48989020417](https://github.com/TheSumitNain/school-management-system/actions/runs/48989020417) completed 223 passed / 26 failed; no Staff Substitution-named test is in the failure list. Artifact [16623961140](https://github.com/TheSumitNain/school-management-system/actions/runs/48989020417/artifacts/16623961140).
+- Local Windows populated responsive test: **1/1 PASS (13.6s)** on `76b02aad`. Full browser-suite acceptance remains open. Production provisioning remains blocked; authenticated School Admin live acceptance remains open. PR #8 remains Draft.
+- The authoritative live gate matrix is [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md); this index is a navigation/evidence pointer only.
