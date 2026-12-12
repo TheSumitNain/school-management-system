@@ -397,3 +397,16 @@ This local result is separate from CI run [48969857038](https://github.com/TheSu
 - The run was performed after the user's Windows checkout fast-forwarded to `b5b3dec8698e3cad77d9f92c1480c8a1cccb0dcc`.
 - The passing test includes 320, 360, 390, 768, 1024, 1270 and 1440px plus 844×390 phone landscape and 1024×768 tablet landscape. It checks document horizontal overflow, substitution workspace fit and history panel fit.
 - The full frontend browser suite remains a separate open gate. The latest recorded frontend CI run [48977514423](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514423) was cancelled during Playwright; this local isolated test does not retroactively turn that workflow into a pass.
+
+
+## Current-head CI result — 12 Dec 2026, ff21f891
+
+This checkpoint supersedes the older frontend-CI cancellation notes above. Historical checkpoints remain for audit trail; the current-status ledger remains the live gate dashboard.
+
+- Backend PR workflow [48978514885](https://github.com/TheSumitNain/school-management-system/actions/runs/48978514885) passed on exact PR head ff21f891ff9b59c69b9c543e6e9fcf8121735de0: migration-owner/runtime-role separation, migrations, restricted-runtime privilege audit, protected-object ownership, PostgreSQL integration and go vet all passed.
+- Frontend PR workflow [48978514881](https://github.com/TheSumitNain/school-management-system/actions/runs/48978514881) completed 224 passed / 25 failed. Build and Chromium setup passed. The full frontend suite therefore remains open; this is not a pass.
+- All dedicated Staff Substitution functional scenarios passed, including dated cover lifecycle, leave eligibility, candidate availability races, history/export safety, pagination/filtering and uncovered decisions.
+- The dedicated e2e/staff-substitution-responsive.spec.ts passed in CI, covering 320, 360, 390, 768, 1024, 1270 and 1440px plus 844x390 phone landscape and 1024x768 tablet landscape. This independently closes substitution responsive/landscape acceptance in CI, in addition to the earlier local 1/1 pass.
+- The shared e2e/staff-responsive.spec.ts failed on a later Leave/Holiday assertion. It does not establish a substitution landscape failure; the isolated substitution responsive test passed. Do not change substitution source or weaken its tests based on this shared-flow failure.
+- Diagnostic artifact: [playwright-browser-acceptance-results (16619421726)](https://github.com/TheSumitNain/school-management-system/actions/runs/48978514881/artifacts/16619421726). Application source remains d300f56f01bb70e610920eaadab656b81d071c8c; PR/documentation head is ff21f891.
+- Production deployment-role provisioning and authenticated School Admin live acceptance remain separate release blockers. PR #8 remains Draft.

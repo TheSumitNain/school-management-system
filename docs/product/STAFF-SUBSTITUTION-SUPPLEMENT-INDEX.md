@@ -165,3 +165,11 @@ PR path filters are evaluated against the overall PR diff. Because this PR still
 - Current branch/PR #8 head before the replacement-query correction: `8dfaa802074da0e6b472ee360f1ee394288d6a72`; PR remains Draft.
 - Backend PR run [48960687351](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687351) and push run [48960682560](https://github.com/TheSumitNain/school-management-system/actions/runs/48960682560) passed on that head. Frontend [48960687382](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687382) passed build/Chromium but failed Playwright (222 passed / 26 failed); the single Staff Substitution failure is a duplicate exact-entry lesson lookup during replacement. The current-status ledger contains the artifact and trace finding.
 - Production provisioning remains blocked; authenticated School Admin acceptance and local Windows validation remain open. CI disposable roles are not production provisioning evidence.
+
+
+## Latest CI evidence pointer — 12 Dec 2026
+
+- Current PR/documentation head: ff21f891ff9b59c69b9c543e6e9fcf8121735de0; application source remains d300f56f01bb70e610920eaadab656b81d071c8c.
+- Backend CI [48978514885](https://github.com/TheSumitNain/school-management-system/actions/runs/48978514885) passed on the exact PR head. Frontend CI [48978514881](https://github.com/TheSumitNain/school-management-system/actions/runs/48978514881) completed 224 passed / 25 failed; all dedicated Staff Substitution functional and isolated responsive/landscape scenarios passed.
+- The full frontend-suite gate remains open due to the 25 failures, including the shared Staff Management responsive test's later Leave/Holiday assertion. This is not a substitution responsive defect; see the current-status ledger and completion specification.
+- Production provisioning remains blocked and authenticated School Admin acceptance remains open. No new numbered supplement was created.
