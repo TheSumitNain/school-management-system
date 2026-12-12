@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Branch / PR head before the latest documentation reconciliation commit:** `c6f134efdb3ae822f09700d100e10b5515d2bca8`  
+**Branch / PR head before the latest documentation reconciliation commit:** `0460953f8d65d60dccb32b42c85afa722de0fe04`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
@@ -167,3 +167,12 @@ For every future Staff Substitution batch:
 - Documentation commits: 65 `cdaf4b7211351353c1a22fbb875b74dc9a43edd7`; 70 `e065695213fcf49c43b17a2441dc55eb4bdcb5cf`; 73 `8e43672fbe68c7102d9c17117de2c48cbd22d894`; 53 `a2320e07a7f5c6c2f39b4b47ad21c4b909b65f77`; 68 `c6f134efdb3ae822f09700d100e10b5515d2bca8`; index `f42827c2194031f974f8aa40a2096bc472b1d456`.
 - Branch head was verified at `c6f134efdb3ae822f09700d100e10b5515d2bca8` before this ledger-only commit. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
 - Documentation-only. No source, tests, migrations, grants, deployment configuration or PR state changed. No release gate was closed.
+
+
+## Timezone and archived-head wording reconciliation batch — 12 Dec 2026
+
+- Cross-checked the V111/V112 school-timezone lifecycle contract in the backend document against the completion specification and this ledger. The technical contract is consistent: V111 applies the secured school-row lock and `school_local_date()` to the V70/V72 guards while preserving V94's overlapping-Academic-Year lock scope; V112 applies the same protocol to the legacy `users.status` guard. Backend CI on source head `528df224` remains the verified full-suite result.
+- Corrected two historical-head statements so the backend contract and completion specification no longer phrase the old `e576eec6` branch/PR checkpoint as current. Also labelled the completion-spec source checkpoint and its queued retry state as historical.
+- Documentation commits: backend contract `11fcc6a8737a38c67fc99b6b5fe221d002fe5c07`; completion spec `0460953f8d65d60dccb32b42c85afa722de0fe04`.
+- Branch head was verified at `0460953f8d65d60dccb32b42c85afa722de0fe04` before this ledger-only commit. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No migration, source, test, grant or deployment change. No release gate was closed; the current gate matrix above remains authoritative.
