@@ -158,3 +158,10 @@ The coordinated four-file documentation update is published at `53f1d230f283e4a9
 ## CI evidence correction — 12 Dec 2026
 
 PR path filters are evaluated against the overall PR diff. Because this PR still contains frontend/backend source changes, documentation-only PR-head updates may retrigger workflows and cancel an in-progress browser suite. The prior statement that the frontend workflow excludes docs-only changes was incorrect; the current-status ledger is authoritative for the corrected evidence and latest run state.
+
+
+## Current evidence pointer — 12 Dec 2026
+
+- Current branch/PR #8 head before the replacement-query correction: `8dfaa802074da0e6b472ee360f1ee394288d6a72`; PR remains Draft.
+- Backend PR run [48960687351](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687351) and push run [48960682560](https://github.com/TheSumitNain/school-management-system/actions/runs/48960682560) passed on that head. Frontend [48960687382](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687382) passed build/Chromium but failed Playwright (222 passed / 26 failed); the single Staff Substitution failure is a duplicate exact-entry lesson lookup during replacement. The current-status ledger contains the artifact and trace finding.
+- Production provisioning remains blocked; authenticated School Admin acceptance and local Windows validation remain open. CI disposable roles are not production provisioning evidence.
