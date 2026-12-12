@@ -1,5 +1,7 @@
 # Staff Substitution Candidate Request Lifecycle — Supplement 77
 
+> **Historical evidence note.** This supplement records a focused candidate/lesson lookup contract and the validation checkpoint available when it was written. The present backend/browser CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Pending or unverified wording below is not the live dashboard.
+
 ## Scope
 
 This audit follows eligible-candidate reads from the React Query key to the browser fetch. It focuses on avoiding obsolete requests and preventing a response for an earlier lesson/date/replacement target from becoming the current selection source.
