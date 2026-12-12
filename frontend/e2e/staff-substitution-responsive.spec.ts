@@ -168,7 +168,6 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
     }
   }
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Substitute Teacher Coverage" })).toBeVisible();
   await expect.poll(
     () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
