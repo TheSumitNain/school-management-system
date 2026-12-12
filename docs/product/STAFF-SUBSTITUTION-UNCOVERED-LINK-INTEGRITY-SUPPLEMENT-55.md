@@ -1,5 +1,7 @@
 # Staff Substitution — V105 Uncovered Decision Link Integrity Supplement 55
 
+> **Historical evidence note.** This supplement records a focused trigger/workflow test and the CI state available when it was written. The present backend CI result and overall release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Historical pending, cancelled or passed workflow references below must not be treated as the current dashboard.
+
 ## Purpose
 
 Prove that the V105 uncovered-period guard rejects a resolution that points to an otherwise active substitution for the wrong cover date. The check is intentionally exercised through the privileged integration setup connection so PostgreSQL reaches the trigger guard; it does not expand the API runtime role's privileges.
@@ -41,4 +43,4 @@ Both dates are Mondays within the disposable 2026–27 Academic Year fixture, so
 ## Validation status
 
 - Test and documentation are committed on `feature/academic-assignment-lifecycle`.
-- Backend PostgreSQL integration and `go vet` validation are pending the CI run for this commit.
+- At this supplement's checkpoint, backend PostgreSQL integration and `go vet` validation were pending. Consult the current-status ledger for later full-suite evidence.
