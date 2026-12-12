@@ -119,6 +119,8 @@
 - Supplements 102 and 104 record operation-specific Cancel/Replace least-privilege assertions. Their dated CI paragraphs are historical; the 12 Dec 2026 full backend pass on source head `528df224` is the current backend evidence in the status ledger. These are disposable-CI proofs, not production provisioning approval.
 - No Supplement 103 file is present in the repository inventory as of 12 Dec 2026. Treat the numbering gap as an inventory fact, not an assumed missing requirement or completed document; create a new supplement only when a distinct, evidenced topic requires it.
 
+- Runtime privilege supplements 33, 35–50 and 56 preserve staged analysis/test checkpoints. Their old pending-CI and next-step paragraphs are historical; use Supplement 99 for the consolidated disposable-fixture operation matrix and the current-status ledger for current CI/release gates. The scope notices explicitly avoid treating each old scenario as independently re-certified or as production grant approval.
+
 ## Maintenance rules
 
 - Add every new numbered supplement to this index in the same documentation batch that creates it.
