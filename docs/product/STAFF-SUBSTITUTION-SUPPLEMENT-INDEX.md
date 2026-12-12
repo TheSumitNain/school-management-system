@@ -111,6 +111,7 @@
 - [Supplement 28](STAFF-SUBSTITUTION-RUNTIME-PRIVILEGE-REVIEW-SUPPLEMENT-28.md) is a static review snapshot from 10 Dec 2026. Its migration count and pending-work statements must not be reused as current inventory.
 - Supplements 52, 58, 64 and 67 now label their original pending-CI statements as checkpoint-era status; use the current-status ledger for later backend-suite evidence. Their trigger contracts and test descriptions remain focused historical records, not independent live gate decisions.
 - Uncovered-period guard supplements 54–63 and restricted-runtime workflow supplement 91 now carry the same historical-evidence boundary; their dated pending/cancelled/passed CI notes are not the current gate dashboard.
+- Employment/leave boundary supplements 53, 65, 68, 70 and 73 now distinguish their dated focused-test checkpoints from the current backend CI result in the ledger.
 
 ## Maintenance rules
 
