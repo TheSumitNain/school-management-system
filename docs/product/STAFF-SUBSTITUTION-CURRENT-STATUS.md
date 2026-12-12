@@ -564,3 +564,12 @@ A docs-only commit can still retrigger workflows for this PR because GitHub eval
 - PR #8 remains open and Draft. Focused local Staff Substitution Playwright remains 26/26 PASS on local source `19f8369c`; landscape, full browser suite, production role provisioning and authenticated admin live acceptance remain open.
 
 - This ledger reconciliation itself was committed as `de40c3a1102904779118cc3b77a0bb0bedf52074`; no application source changed.
+
+
+## Isolated responsive test implementation batch — 12 Dec 2026
+
+- Added `frontend/e2e/staff-substitution-responsive.spec.ts` so the Staff Substitution landscape assertions no longer depend on reaching the landscape section after the shared Leave/Holiday fixture path.
+- It exercises the existing seven widths (320, 360, 390, 768, 1024, 1270, 1440px), then independent 844×390 landscape-phone and 1024×768 landscape-tablet checks for page overflow, substitution workspace fit and history-panel fit.
+- Commits: initial isolated test `3acec05ff0c2c1c545b2aa2c69ed1a4f4015693f`; small follow-up `c5796860f1f71c066bef24e2901e646290938c95`; completion spec updated in `0f608f3ec1ff680b9e9a19cd15decacaa420f777`.
+- **Validation is pending.** The new Playwright spec has not been run in this batch. Do not count it as a pass until the exact command `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts` completes successfully from `frontend`.
+- Existing focused Staff Substitution functional E2E remains 26/26 PASS on the user's local source SHA `19f8369c`; this is separate from the newly added responsive test. Current application source checkpoint remains `d300f56f01bb70e610920eaadab656b81d071c8c`; the new test is test-only. PR #8 remains Draft.
