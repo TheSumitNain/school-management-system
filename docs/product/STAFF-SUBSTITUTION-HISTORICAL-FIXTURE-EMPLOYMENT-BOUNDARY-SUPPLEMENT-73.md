@@ -1,5 +1,7 @@
 # Staff Substitution — Historical Fixture Employment Boundary Supplement 73
 
+> **Historical evidence note.** This supplement records a focused employment/leave guard scenario and the validation state available when it was written. The current backend CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Do not interpret dated pending-CI wording below as the current dashboard.
+
 ## Failure observed
 
 The restricted-runtime lifecycle integration test creates a valid historical substitution on the previous Monday in the disposable 2026–27 Academic Year. On the current CI date (2026-12-11), that historical date is in December 2026.
@@ -31,4 +33,4 @@ The historical row is still inserted through the privileged fixture connection a
 
 ## Validation
 
-The previous backend CI run reached the historical fixture and failed specifically because its date preceded the fixture teachers' joining dates. The corrected fixture is committed; a new backend CI run must complete PostgreSQL integration and `go vet` before this batch can be called green.
+The previous backend CI run reached the historical fixture and failed specifically because its date preceded the fixture teachers' joining dates. The corrected fixture is committed; at this supplement's checkpoint, a new backend CI run was required before this batch could be called green. Consult the current-status ledger for later full-suite evidence.
