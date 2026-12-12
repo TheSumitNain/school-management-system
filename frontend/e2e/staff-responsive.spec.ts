@@ -34,8 +34,8 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
         principal_id: 701,
         principal_type: "staff",
         school_id: 10,
-        timezone: "Asia/Kolkata",
-        timezone_configured: true,
+        school_timezone: "Asia/Kolkata",
+        school_timezone_configured: true,
         username: "staff-responsive-admin",
         permissions,
       } });
