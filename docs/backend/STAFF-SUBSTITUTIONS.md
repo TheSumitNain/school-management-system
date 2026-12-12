@@ -3,6 +3,8 @@
 > **Current status:** See [Staff Substitution current-status ledger](../product/STAFF-SUBSTITUTION-CURRENT-STATUS.md) for the authoritative release gates and current CI evidence. This file defines backend behavior/contracts; dated CI notes below are historical unless repeated in that ledger.
 
 
+> Product-to-backend-to-test navigation: see the [requirement-to-contract-to-verification traceability matrix](../product/STAFF-SUBSTITUTION-PAGE-COMPLETION-SPEC.md#requirement-to-contract-to-verification-traceability).
+
 ## Lifecycle and eligibility
 
 - A substitution is school-scoped and requires both the original teacher and substitute to be active staff principals with active Teaching profiles and active same-school staff accounts.
