@@ -27,3 +27,8 @@ The assignment/replacement/cancellation workflow asserts:
 ## Validation
 
 Confirm frontend CI and the targeted substitution workflow on the latest branch head before marking this acceptance check as passed.
+
+
+## Request-count assertion clarification — 12 Dec 2026
+
+The assignment/replacement/cancellation browser test now captures the lesson-options request count after the initial lesson has been selected. It asserts that successful create, replace and cancel mutations do not increase that settled count. Do not assert that the page's *total* lesson-options requests equal one: the page can legitimately issue initial/unfiltered reads before the debounced search. The separate assertion for the debounced Mathematics search remains exactly one request with `page_size=50`. The failing run [48957256715](https://github.com/TheSumitNain/school-management-system/actions/runs/48957256715) exposed this overly strict aggregate count (expected 1, observed 3); the corrected test requires a fresh successful frontend run before this browser gate can close.
