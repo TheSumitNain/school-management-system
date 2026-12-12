@@ -1,5 +1,8 @@
 # Staff Substitution API Runtime Identity Boundary — Supplement 30
 
+> **Runtime identity evidence update (12 Dec 2026):** The source-level process split below remains the deployment model: API uses process-specific `DB_USER`/`DB_PASSWORD`; migration CLI may use `DB_MIGRATION_ROLE`. The old statement that the full integration suite ran only as bootstrap identity is a historical CI limitation and was superseded by later disposable `school_runtime` operation tests and migration-owner/runtime fixture checks. Backend run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) passed on source head `528df2243cd37527968cf2b6a549af0f35ecda76`. This still does not prove production secret/config adoption: see deployment review Supplement 98 and the [current-status ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md).
+
+
 **Date:** 2026-12-11  
 **Branch:** `feature/academic-assignment-lifecycle`  
 **Scope:** Trace the API database identity separately from the migration-process identity and define a safe restricted-runtime integration-test boundary. Source review only; no runtime grants, migration SQL, application configuration, or database roles were changed.
