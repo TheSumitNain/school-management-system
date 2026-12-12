@@ -139,8 +139,8 @@ const staffUser = {
   principal_type: "staff",
   status: "active",
   school_id: 10,
-  timezone: "Asia/Kolkata",
-  timezone_configured: true,
+  school_timezone: "Asia/Kolkata",
+  school_timezone_configured: true,
 };
 
 async function switchStaffAttendanceView(page: Page, target: "daily" | "monthly") {
@@ -188,8 +188,8 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
       await route.fulfill({
         json: {
           ...staffUser,
-          timezone: timezoneConfigured ? staffUser.timezone : null,
-          timezone_configured: timezoneConfigured,
+          school_timezone: timezoneConfigured ? staffUser.school_timezone : null,
+          school_timezone_configured: timezoneConfigured,
           username: "staff-e2e-admin",
           permissions,
         },
