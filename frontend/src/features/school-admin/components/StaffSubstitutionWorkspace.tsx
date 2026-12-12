@@ -310,10 +310,7 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
       downloadSubstitutionCsv(collected,todayDate);
       notifyToast("success",collected.length+" substitution records exported.");
     }catch(error){
-      const details=error instanceof Error&&error.message.startsWith("Substitution history ")
-        ?error.message.replace(/\\s*No partial CSV was created\\.$/,"")
-        :errorText(error,"The report could not be loaded.");
-      if(!controller.signal.aborted)notifyToast("error","Unable to export substitution history. "+details+" No partial CSV was created.");
+      if(!controller.signal.aborted)notifyToast("error","Unable to export substitution history. "+errorText(error,"The report could not be loaded.")+" No partial CSV was created.");
     }finally{
       if(exportAbortController.current===controller)exportAbortController.current=null;
       setIsExporting(false);
