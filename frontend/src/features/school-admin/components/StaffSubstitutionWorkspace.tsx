@@ -277,23 +277,23 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
         if(!pagination||pagination.page!==page||pagination.page_size!==substitutionPageSize||
           !Number.isInteger(pagination.total)||pagination.total<0||
           (expectedTotal!==undefined&&pagination.total!==expectedTotal)){
-          throw new StaffSubstitutionExportError("Substitution history changed while exporting.");
+          throw new StaffSubstitutionExportError("Substitution history changed while exporting. No partial CSV was created.");
         }
         expectedTotal=pagination.total;
         if(response.substitutions.length>substitutionPageSize||
           response.substitutions.length!==Math.min(substitutionPageSize,Math.max(0,expectedTotal-collected.length))){
-          throw new StaffSubstitutionExportError("Substitution history returned an incomplete page.");
+          throw new StaffSubstitutionExportError("Substitution history returned an incomplete page. No partial CSV was created.");
         }
         for(const item of response.substitutions){
           if(!Number.isSafeInteger(item.id)||item.id<=0||ids.has(item.id)){
-            throw new StaffSubstitutionExportError("Substitution history contained a duplicate or invalid record.");
+            throw new StaffSubstitutionExportError("Substitution history contained a duplicate or invalid record. No partial CSV was created.");
           }
           ids.add(item.id);collected.push(item);
         }
         page+=1;
         if(expectedTotal===0)break;
       }
-      if(collected.length!==expectedTotal)throw new StaffSubstitutionExportError("Substitution history was incomplete.");
+      if(collected.length!==expectedTotal)throw new StaffSubstitutionExportError("Substitution history was incomplete. No partial CSV was created.");
       downloadSubstitutionCsv(collected,todayDate);
       notifyToast("success",collected.length+" substitution records exported.");
     }catch(error){
@@ -447,7 +447,7 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
       <p className="staff-substitution-footnote">A resolved decision remains in history. Cancelling a later cover does not silently reopen it; record a new uncovered decision when appropriate.</p>
     </section>}
     {!canRead&&!canManage&&<p className="staff-substitution-error" role="alert">You do not have permission to view or manage substitute coverage.</p>}
-    <ConfirmDialog open={replaceConfirmOpen&&replaceTarget!==null} title="Confirm substitute replacement?" description={replaceTarget&&selectedEntry?<>Replace cover #{replaceTarget.id} for {replaceTarget.class_name} {replaceTarget.section_name} · {replaceTarget.subject_name} on {formatDate(replaceTarget.cover_date)} (Period {replaceTarget.period_number})? <strong>{replaceTarget.substitute_teacher_name}</strong> will be replaced by <strong>{candidateQuery.data?.candidates.find(item=>item.principal_id===Number(substituteID))?.full_name||"the selected teacher"}</strong>. The original teacher and recurring timetable stay unchanged. Reason: {reason.trim()}</>:"Review the replacement details before confirming."} confirmLabel="Replace substitute" pending={replace.isPending} onCancel={()=>{if(!replace.isPending)setReplaceConfirmOpen(false);}} onConfirm={()=>void confirmReplace()}/>
+    <ConfirmDialog open={replaceConfirmOpen&&replaceTarget!==null} title="Confirm substitute replacement?" description={replaceTarget&&selectedEntry?<>Replace cover #{replaceTarget.id} for {replaceTarget.class_name} {replaceTarget.section_name} · {replaceTarget.subject_name} on {formatDate(replaceTarget.cover_date)} (Period {replaceTarget.period_number})? <strong>{replaceTarget.substitute_teacher_name}</strong> will be replaced by <strong>{candidateQuery.data?.candidates.find(item=>item.principal_id===Number(substituteID))?.full_name||"the selected teacher"}</strong>. Original teacher: {replaceTarget.original_teacher_name}. The recurring timetable stays unchanged. Reason: {reason.trim()}</>:"Review the replacement details before confirming."} confirmLabel="Replace substitute" pending={replace.isPending} onCancel={()=>{if(!replace.isPending)setReplaceConfirmOpen(false);}} onConfirm={()=>void confirmReplace()}/>
     <ConfirmDialog open={uncoveredConfirmOpen} title="Mark lesson as uncovered?" description={selectedEntry?<>Record that {selectedEntry.class_name} {selectedEntry.section_name} · {selectedEntry.subject_name} on {formatDate(coverDate)} (Period {selectedEntry.period_number}) will remain without a substitute. Reason: {reason.trim()}. This creates a separate audited decision; it does not mark attendance or payroll.</>:"Review the uncovered-period decision."} confirmLabel="Mark uncovered" pending={markUncovered.isPending} onCancel={()=>{if(!markUncovered.isPending)setUncoveredConfirmOpen(false);}} onConfirm={()=>void confirmMarkUncovered()}/>
     <ConfirmDialog open={cancelTarget!==null} title="Cancel substitute coverage?" description={cancelTarget?"Cancel the cover for "+cancelTarget.class_name+" "+cancelTarget.section_name+" on "+formatDate(cancelTarget.cover_date)+"? The original recurring timetable will remain unchanged and the cancellation will be audited.":""} confirmLabel="Cancel cover" pending={cancel.isPending} onCancel={()=>{if(!cancel.isPending){setCancelTarget(null);}}} onConfirm={()=>void confirmCancel()}/>
   </section>;

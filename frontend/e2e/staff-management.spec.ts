@@ -4578,8 +4578,8 @@ test("staff substitution CSV export rejects malformed pagination metadata and re
     const noDownload = page.waitForEvent("download", { timeout: 500 }).then(() => false).catch(() => true);
     await page.getByRole("button", { name: "Export all CSV" }).click();
     const expectedError = invalidScenario === "changed-total" || invalidScenario === "wrong-page" || invalidScenario === "wrong-page-size" ? "history changed while exporting" : invalidScenario === "duplicate-id" || invalidScenario === "invalid-id" ? "duplicate or invalid record" : "incomplete page";
-    await expect(page.getByRole("alert").filter({ hasText: expectedError })).toBeVisible();
-    await expect(page.getByRole("alert").filter({ hasText: "No partial CSV was created" })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: expectedError }).last()).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "No partial CSV was created" }).last()).toBeVisible();
     expect(await noDownload).toBe(true);
     exporting = false;
     await expect(page.getByRole("button", { name: "Export all CSV" })).toBeEnabled();
