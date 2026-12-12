@@ -325,7 +325,7 @@ The substitution-related PostgreSQL integration fixtures now share `integrationS
 The full Playwright run [48960687382](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687382) completed with 222 passed / 26 failed. Eight other Staff Substitution scenarios passed; the create/replace/cancel lifecycle scenario failed because opening replacement issued two exact-entry lesson-option reads: one with the old debounced search and one with the cleared search. The UI correction uses an empty search immediately whenever a replacement target exists; the E2E contract now permits exactly one exact-entry lookup and still prohibits mutation-triggered full lesson-list refetches. The browser gate remains open until fresh CI passes. The other 25 suite failures are outside this page.
 
 
-## Current-head browser and backend evidence — 12 Dec 2026, `d300f56f`
+## Historical source-head browser and backend evidence — 12 Dec 2026, `d300f56f`
 
 - PR #8 and `feature/academic-assignment-lifecycle` are aligned at `d300f56f01bb70e610920eaadab656b81d071c8c`; PR remains open and Draft.
 - Backend CI [48964838695](https://github.com/TheSumitNain/school-management-system/actions/runs/48964838695) completed **PASS** on this exact head. Migration-owner/runtime-role separation, clean migration application, restricted-runtime privilege audit, protected-object ownership assertions, full PostgreSQL integration tests and `go vet` all passed.
@@ -399,7 +399,7 @@ This local result is separate from CI run [48969857038](https://github.com/TheSu
 - The full frontend browser suite remains a separate open gate. The latest recorded frontend CI run [48977514423](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514423) was cancelled during Playwright; this local isolated test does not retroactively turn that workflow into a pass.
 
 
-## Current-head CI result — 12 Dec 2026, ff21f891
+## Historical CI result — 12 Dec 2026, ff21f891 (superseded by 469b469b)
 
 This checkpoint supersedes the older frontend-CI cancellation notes above. Historical checkpoints remain for audit trail; the current-status ledger remains the live gate dashboard.
 
@@ -412,6 +412,11 @@ This checkpoint supersedes the older frontend-CI cancellation notes above. Histo
 - Production deployment-role provisioning and authenticated School Admin live acceptance remain separate release blockers. PR #8 remains Draft.
 
 
-## Current-head browser CI evidence — 12 Dec 2026, `469b469b`
+## Historical browser CI evidence — 12 Dec 2026, `469b469b` (superseded by the populated responsive-fixture update)
 
 Frontend PR workflow [48980413782](https://github.com/TheSumitNain/school-management-system/actions/runs/48980413782) completed on exact PR head `469b469b8c6f05cc6279949a82de7a21242c316d`: TypeScript/Vite production build and Chromium installation passed; the full Playwright suite completed **223 passed / 25 failed / 1 flaky** in 18.0 minutes. Every Staff Substitution-named test in the run passed, including `staff-substitution-responsive.spec.ts`, `staff-substitution-timetable.spec.ts`, dated assignment/cancellation, stale-candidate and leave eligibility, history pagination/filtering, uncovered decisions and CSV export. The shared `staff-responsive.spec.ts` failure snapshot shows the Leave tab active before the Substitutions tab was reached; it is not a Staff Substitution responsive failure. The one flaky test is Staff experience form date-picker focus. Diagnostics: [artifact 16620475524](https://github.com/TheSumitNain/school-management-system/actions/runs/48980413782/artifacts/16620475524). Full browser-suite acceptance remains open because of failures in other page/workflow suites; do not infer a substitution defect or change its implementation without a reproduced substitution-specific failure. Backend CI [48980413764](https://github.com/TheSumitNain/school-management-system/actions/runs/48980413764) passed on the same exact PR head. Production DB-role provisioning and authenticated School Admin live acceptance remain independent open release gates. PR #8 remains Draft.
+
+
+## Responsive acceptance fixture enhancement — 12 Dec 2026
+
+The isolated admin responsive test now renders populated substitution and uncovered-history cards rather than only empty states. Long teacher names, class/section/subject labels, room names and reasons exercise real wrapping; an active cover also renders Replace/Cancel controls. The cover date is derived in the configured Asia/Kolkata timezone and stays within the default month filter. The spec checks each record and its details region for horizontal overflow at all seven standard widths plus phone/tablet landscape. This changes only E2E coverage, not application runtime behavior. Fresh full-head CI is required; the previous frontend run was cancelled during Playwright after the test file changed.

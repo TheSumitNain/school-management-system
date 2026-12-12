@@ -11,6 +11,57 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
     "staff.substitutions.manage",
     "timetable.read",
   ];
+  const localDateParts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  const coverDate = `${localDateParts.year}-${localDateParts.month}-${localDateParts.day}`;
+  const substitutionFixture = {
+    id: 901,
+    timetable_entry_id: 1101,
+    cover_date: coverDate,
+    original_teacher_principal_id: 501,
+    original_teacher_name: "Ananya Sharma — Senior Secondary Mathematics Department",
+    substitute_teacher_principal_id: 502,
+    substitute_teacher_name: "Rahul Verma — Senior Secondary Mathematics Department",
+    approved_leave_request_id: null,
+    reason: "Original teacher unavailable for the full school day; cover arranged for the senior secondary mathematics programme.",
+    status: "active",
+    section_name: "Advanced Learning Group A",
+    class_name: "Class 10 — Senior Secondary",
+    subject_name: "Mathematics, Statistics and Applied Problem Solving",
+    period_number: 4,
+    period_name: "Extended Mathematics Period",
+    starts_at: "11:15",
+    ends_at: "12:00",
+    room: "Senior Secondary Mathematics Laboratory — Room 204",
+    created_by_principal_id: 101,
+    created_at: "2026-12-12T05:30:00.000Z",
+  };
+  const uncoveredFixture = {
+    id: 902,
+    timetable_entry_id: 1102,
+    cover_date: coverDate,
+    class_name: "Class 10 — Senior Secondary",
+    section_name: "Advanced Learning Group A",
+    subject_name: "Physics and Applied Laboratory Practice",
+    original_teacher_principal_id: 503,
+    original_teacher_name: "Meera Kapoor — Senior Secondary Science Department",
+    period_number: 5,
+    period_name: "Practical Laboratory Period",
+    starts_at: "12:00",
+    ends_at: "12:45",
+    room: "Senior Secondary Physics Laboratory — Room 305",
+    reason: "No eligible substitute was available after checking the active teaching assignments, timetable conflicts and approved leave for this period.",
+    status: "open",
+    recorded_by_principal_id: 101,
+    recorded_at: "2026-12-12T05:35:00.000Z",
+    resolved_by_principal_id: null,
+    resolved_at: null,
+    resolved_substitution_id: null,
+  };
 
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -48,13 +99,13 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
     if (path === "/school/staff-substitutions/uncovered" && request.method() === "GET") {
       const pageNumber = Number(url.searchParams.get("page") ?? 1);
       const pageSize = Number(url.searchParams.get("page_size") ?? 50);
-      await route.fulfill({ json: { uncovered_periods: [], pagination: { page: pageNumber, page_size: pageSize, total: 0 } } });
+      await route.fulfill({ json: { uncovered_periods: [uncoveredFixture], pagination: { page: pageNumber, page_size: pageSize, total: 1 } } });
       return;
     }
     if (path === "/school/staff-substitutions" && request.method() === "GET") {
       const pageNumber = Number(url.searchParams.get("page") ?? 1);
       const pageSize = Number(url.searchParams.get("page_size") ?? 50);
-      await route.fulfill({ json: { substitutions: [], pagination: { page: pageNumber, page_size: pageSize, total: 0 } } });
+      await route.fulfill({ json: { substitutions: [substitutionFixture], pagination: { page: pageNumber, page_size: pageSize, total: 1 } } });
       return;
     }
     if (path === "/school/timetable/current-year" && request.method() === "GET") {
@@ -152,6 +203,9 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Substitute Teacher Coverage" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search staff for substitution filter" })).toBeVisible();
+  await expect(page.locator(".staff-substitution-record")).toHaveCount(2);
+  await expect(page.getByText("Mathematics, Statistics and Applied Problem Solving")).toBeVisible();
+  await expect(page.getByText("No eligible substitute was available after checking the active teaching assignments, timetable conflicts and approved leave for this period.")).toBeVisible();
   for (const width of [320, 360, 390, 768, 1024, 1270, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(
@@ -165,6 +219,13 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
     for (const panel of await page.locator(".staff-substitution-panel").all()) {
       const panelFits = await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1);
       expect(panelFits, `Substitution history panels should fit at ${width}px`).toBe(true);
+    }
+    for (const record of await workspace.locator(".staff-substitution-record").all()) {
+      const recordFits = await record.evaluate(element => element.scrollWidth <= element.clientWidth + 1);
+      expect(recordFits, `Substitution history records should fit at ${width}px`).toBe(true);
+      const main = record.locator(".staff-substitution-record-main");
+      const mainFits = await main.evaluate(element => element.scrollWidth <= element.clientWidth + 1);
+      expect(mainFits, `Substitution history record details should fit at ${width}px`).toBe(true);
     }
   }
   await page.setViewportSize({ width: 844, height: 390 });
