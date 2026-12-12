@@ -3476,8 +3476,9 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   await page.locator(".app-select-popup").getByRole("option", { name: "2026–27" }).click();
   await inchargeDialog.getByRole("button", { name: "Class in-charge section" }).click();
   await page.locator(".app-select-popup").getByRole("option", { name: "Class 6 · A" }).click();
-  await inchargeDialog.getByRole("button", { name: "Class in-charge teacher" }).click();
-  await page.locator(".app-select-popup").getByRole("option", { name: "teacher.alpha" }).click();
+  const inchargeTeacherInput = inchargeDialog.getByRole("combobox", { name: "Class in-charge teacher" });
+  await inchargeTeacherInput.fill("teacher.alpha");
+  await inchargeDialog.getByRole("option", { name: "teacher.alpha" }).click();
   await expect(inchargeDialog.getByLabel("Class in-charge Effective From")).toBeVisible();
   await expect(inchargeDialog.getByLabel("Class in-charge Effective From")).not.toHaveText("");
   await expect(inchargeDialog.getByLabel("Class in-charge Effective To")).toBeVisible();
