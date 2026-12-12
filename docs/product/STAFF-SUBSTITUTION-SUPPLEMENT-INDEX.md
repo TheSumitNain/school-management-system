@@ -113,6 +113,7 @@
 - Uncovered-period guard supplements 54–63 and restricted-runtime workflow supplement 91 now carry the same historical-evidence boundary; their dated pending/cancelled/passed CI notes are not the current gate dashboard.
 - Employment/leave boundary supplements 53, 65, 68, 70 and 73 now distinguish their dated focused-test checkpoints from the current backend CI result in the ledger.
 - History/export/request-lifecycle supplements 74, 79–87 and 89 now identify their focused UI/Playwright validation notes as historical checkpoints; current browser acceptance is determined only by the ledger.
+- Candidate/lesson lookup supplements 75–78 and 88 now identify focused backend/browser validation notes as historical checkpoints; current CI evidence remains in the ledger.
 
 ## Maintenance rules
 
