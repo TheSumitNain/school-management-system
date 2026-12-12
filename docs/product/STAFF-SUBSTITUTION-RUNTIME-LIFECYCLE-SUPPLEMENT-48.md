@@ -1,5 +1,8 @@
 # Restricted Runtime Substitution Lifecycle Dependencies (Supplement 48)
 
+> **Runtime privilege evidence reconciliation (12 Dec 2026):** This supplement's dated CI status, pending-work list and grant statements are a historical checkpoint, not the current release decision. The current backend evidence is run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680), PASS on application source head `528df2243cd37527968cf2b6a549af0f35ecda76`, including the full Go/PostgreSQL integration suite and `go vet`. For the consolidated operation-by-operation disposable-fixture privilege boundary, use [Supplement 99](STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99.md), together with the operation-specific Cancel/Replace proofs in [102](STAFF-SUBSTITUTION-CANCEL-ONLY-PRIVILEGE-SUPPLEMENT-102.md) and [104](STAFF-SUBSTITUTION-REPLACE-PRIVILEGE-SUPPLEMENT-104.md). Do not use this historical note as a production grant instruction or independent proof that every scenario in this supplement has been separately re-certified. Production provisioning, browser acceptance, School Admin live acceptance and Windows validation remain governed by the [current-status ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md).
+
+
 **Date:** 2026-12-11  
 **Batch:** 63  
 **Status:** Test extended; backend CI pending.
