@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Branch / PR head before this documentation batch's ledger commit:** `d312b0a37276eefac07f6ede42ce4f635b188816`  
+**Branch / PR head before this documentation batch's ledger commit:** `0507a535514b5cec52237b9ea9bd45b5a1d626a3`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
@@ -21,16 +21,16 @@ Do not publish a precise overall completion percentage as a measured fact. There
 - Source commit `528df2243cd37527968cf2b6a549af0f35ecda76` includes that test and the backend contract documentation.
 - Backend PR CI [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) completed **PASS** on exact source head `528df224`, including Go/PostgreSQL integration tests and `go vet`.
 - Subsequent commits through the documentation checkpoint `bba52d5d14d47ed0da851e88b7bc46f3f888aabb` are documentation-only. No application code changed after the backend-tested source head.
-- PR #8 and the working branch were most recently checked and both pointed to `d312b0a37276eefac07f6ede42ce4f635b188816`; PR is open and Draft.
+- PR #8 and the working branch were most recently checked and both pointed to `0507a535514b5cec52237b9ea9bd45b5a1d626a3`; PR is open and Draft. This is the pre-ledger documentation head, not the application source SHA.
 
 ## 3. Gate matrix
 
 | Gate | Current state | Evidence / closure condition |
 |---|---|---|
-| Backend Go + PostgreSQL integration + vet | **PASS** on source head `528df224` | CI run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680). Do not rerun without source/test changes. |
-| Migration-owner/runtime-role separation and CI runtime privilege audit | **PASS in CI fixture** | Included in backend workflow evidence. This is not production provisioning proof. |
-| Frontend typecheck / production build | **Not a final accepted gate** | Earlier run on the same source head reported build success, but the latest retry was cancelled during the build step. A successful final-head run is still required. |
-| Playwright browser acceptance | **OPEN — no pass** | Run [48932310900](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310900) was cancelled. Retry job `150498920976` was also cancelled during “Build frontend”; Chromium install and Playwright were skipped. Re-run the frontend workflow and retain the completed browser result/artifacts. |
+| Backend Go + PostgreSQL integration + vet | **PASS** on application source head `528df224`; docs-head revalidation **RUNNING** | Source-head run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) passed. Docs-head run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113): migration setup, migrations, restricted-runtime privilege audit and ownership checks passed; PostgreSQL integration tests are running and `go vet` is pending. No result is claimed yet. |
+| Migration-owner/runtime-role separation and CI runtime privilege audit | **PASS in CI fixture; re-running on docs head** | Source-head evidence is included in run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680). Docs-head run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113) has completed role separation, migrations, restricted-runtime audit SQL and ownership checks successfully so far. This is not production provisioning proof. |
+| Frontend typecheck / production build | **PASS step on current docs head; workflow still running** | Frontend run [48936493938](https://github.com/TheSumitNain/school-management-system/actions/runs/48936493938) completed TypeScript/Vite production build and Chromium installation successfully. Overall workflow has not completed because Playwright is still running. |
+| Playwright browser acceptance | **RUNNING — no pass yet** | Current docs-head frontend run [48936493938](https://github.com/TheSumitNain/school-management-system/actions/runs/48936493938) completed build and Chromium installation; Playwright browser acceptance is actively running. Earlier run [48932310900](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310900) and retry job `150498920976` were cancelled and do not count as passes. Await completed suite, test counts and diagnostics/artifacts. |
 | Production DB-role provisioning | **BLOCKED / NOT APPROVED** | Deployment owner must provide the real production provisioning manifest/script or managed-database procedure, then complete review and deployment-equivalent restricted-runtime testing. CI disposable roles do not satisfy this gate. |
 | Authenticated School Admin live acceptance | **OPEN** | Record who performed acceptance, environment/build, scenarios, results and defects. Do not claim based on automated fixtures. |
 | Local Windows focused validation | **OPEN** | Run focused checks in the actual Windows development environment and record exact commands/results. Do not infer from Linux CI. |
@@ -233,3 +233,13 @@ For every future Staff Substitution batch:
 - Added scope notices so old missing-route lists, bootstrap-only CI limitations and deny-all-only audit baselines are not mistaken for current implementation or validation status. Later authorization/tenant records 90 and 95–97, plus runtime grant records 99/102/104, are now cross-referenced from the index.
 - The API process continues to use its configured `DB_USER`/`DB_PASSWORD`; the migration process can use the separate `DB_MIGRATION_ROLE` startup role. CI's restricted runtime tests do not prove that production secret stores actually use `school_runtime` or that production provisioning has been applied.
 - Current backend CI remains PASS on application source head `528df2243cd37527968cf2b6a549af0f35ecda76` (run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680)). No source, tests, migrations, grants, deployment configuration or PR state changed. No release gate closed.
+
+
+## Live CI and pending-work checkpoint — 12 Dec 2026
+
+- Re-read the live GitHub branch and PR #8. Both were aligned at documentation head `0507a535514b5cec52237b9ea9bd45b5a1d626a3`; PR remains open and Draft. Application source head remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Backend run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113) is **IN PROGRESS** on the documentation head. Completed steps: disposable migration-owner provisioning, migration login/owner separation, all migrations, restricted-runtime privilege audit SQL and protected-object ownership checks. PostgreSQL integration tests are running; `go vet` has not started. No backend result is claimed for this run.
+- Frontend run [48936493938](https://github.com/TheSumitNain/school-management-system/actions/runs/48936493938) is **IN PROGRESS** on the documentation head. TypeScript/Vite production build and Chromium installation completed successfully; Playwright browser acceptance is running. No browser pass is claimed until the workflow completes successfully.
+- The earlier source-head backend PASS [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) remains valid for application source head `528df224`. The new documentation-head workflows are a fresh revalidation, not a reason to change the application source SHA.
+- Production database-role provisioning remains **BLOCKED / NOT APPROVED**: no deployment-owner provisioning artifact/procedure or deployment-equivalent restricted-runtime proof has been supplied. Authenticated School Admin live acceptance and local Windows focused validation also remain open.
+- This ledger update records live workflow state only. No application source, tests, migrations, grants, deployment settings, production secrets or PR state changed. PR #8 remains Draft. No release gate is closed by this checkpoint.
