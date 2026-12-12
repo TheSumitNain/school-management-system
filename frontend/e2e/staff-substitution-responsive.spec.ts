@@ -206,6 +206,8 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
   await expect(page.locator(".staff-substitution-record")).toHaveCount(2);
   await expect(page.getByText("Mathematics, Statistics and Applied Problem Solving")).toBeVisible();
   await expect(page.getByText("No eligible substitute was available after checking the active teaching assignments, timetable conflicts and approved leave for this period.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replace cover" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel cover" })).toBeVisible();
   for (const width of [320, 360, 390, 768, 1024, 1270, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(
@@ -226,6 +228,11 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
       const main = record.locator(".staff-substitution-record-main");
       const mainFits = await main.evaluate(element => element.scrollWidth <= element.clientWidth + 1);
       expect(mainFits, `Substitution history record details should fit at ${width}px`).toBe(true);
+      const actions = record.locator(".staff-substitution-record-actions");
+      if (await actions.count()) {
+        const actionsFit = await actions.evaluate(element => element.scrollWidth <= element.clientWidth + 1);
+        expect(actionsFit, `Substitution history actions should fit at ${width}px`).toBe(true);
+      }
     }
   }
   await page.setViewportSize({ width: 844, height: 390 });
@@ -246,6 +253,13 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
       "Staff Substitution history panels should fit in 844x390 landscape",
     ).toBe(true);
   }
+  for (const record of await phoneLandscapeWorkspace.locator(".staff-substitution-record").all()) {
+    expect(await record.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    const main = record.locator(".staff-substitution-record-main");
+    expect(await main.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    const actions = record.locator(".staff-substitution-record-actions");
+    if (await actions.count()) expect(await actions.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  }
 
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect.poll(
@@ -262,5 +276,12 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
       await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1),
       "Staff Substitution history panels should fit on a 1024x768 landscape tablet",
     ).toBe(true);
+  }
+  for (const record of await tabletLandscapeWorkspace.locator(".staff-substitution-record").all()) {
+    expect(await record.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    const main = record.locator(".staff-substitution-record-main");
+    expect(await main.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    const actions = record.locator(".staff-substitution-record-actions");
+    if (await actions.count()) expect(await actions.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   }
 });
