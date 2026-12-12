@@ -41,7 +41,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
     }
     if (path === "/auth/me") {
       await route.fulfill({ json: {
-        principal_id: 112, principal_type: "staff", school_id: 10,
+        principal_id: 112, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true,
         username: "e2e-timetable-admin",
         permissions: ["timetable.read", "timetable.manage", "academic_years.read", "classes.read", "teacher_assignments.read"],
       } });
@@ -49,6 +49,10 @@ test("timetable conflict preview checks the teacher across all sections despite 
     }
     if (path === "/school/academic-years" && method === "GET") {
       await route.fulfill({ json: { academic_years: [year, previousYear] } });
+      return;
+    }
+    if (path === "/school/timetable/my-substitution-covers" && method === "GET") {
+      await route.fulfill({ json: { substitutions: [], pagination: { page: 1, page_size: 50, total: 0 } } });
       return;
     }
     if (path === "/school/timetable/current-year") {
@@ -435,7 +439,7 @@ test("timetable read-only permission exposes the schedule without mutation contr
       principal: { principal_id: 113, principal_type: "staff", status: "active", school_id: 10 },
     } });
     if (path === "/auth/me") return route.fulfill({ json: {
-      principal_id: 113, principal_type: "staff", school_id: 10, username: "e2e-timetable-reader",
+      principal_id: 113, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-timetable-reader",
       permissions: ["timetable.read", "academic_years.read"],
     } });
     if (path === "/school/academic-years") return route.fulfill({ json: { academic_years: [
@@ -481,7 +485,7 @@ test("timetable load error can be retried without leaving stale partial data", a
       principal: { principal_id: 114, principal_type: "staff", status: "active", school_id: 10 },
     } });
     if (path === "/auth/me") return route.fulfill({ json: {
-      principal_id: 114, principal_type: "staff", school_id: 10, username: "e2e-timetable-retry",
+      principal_id: 114, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-timetable-retry",
       permissions: ["timetable.read", "academic_years.read"],
     } });
     if (path === "/school/academic-years") return route.fulfill({ json: { academic_years: [
@@ -529,7 +533,7 @@ test("timetable retry recovers when the initial academic-year request fails", as
       principal: { principal_id: 115, principal_type: "staff", status: "active", school_id: 10 },
     } });
     if (path === "/auth/me") return route.fulfill({ json: {
-      principal_id: 115, principal_type: "staff", school_id: 10, username: "e2e-timetable-year-retry",
+      principal_id: 115, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-timetable-year-retry",
       permissions: ["timetable.read", "academic_years.read"],
     } });
     if (path === "/school/academic-years") {

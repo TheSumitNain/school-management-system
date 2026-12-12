@@ -28,6 +28,8 @@ test("monthly staff report downloads attendance, approved leave and holidays as 
         principal_id: 702,
         principal_type: "staff",
         school_id: 10,
+        school_timezone: "Asia/Kolkata",
+        school_timezone_configured: true,
         username: "staff-report-admin",
         permissions,
       } });

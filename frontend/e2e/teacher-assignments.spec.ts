@@ -68,7 +68,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
       await route.fulfill({ json: { access_token: "e2e-teacher-assignments-token", token_type: "Bearer", principal: { principal_id: 121, principal_type: "staff", status: "active", school_id: 10 } } }); return;
     }
     if (path === "/auth/me") {
-      await route.fulfill({ json: { principal_id: 121, principal_type: "staff", school_id: 10, username: "e2e-teacher-assignments", permissions: ["academic_years.read","classes.read","subjects.read","teacher_assignments.read","teacher_assignments.manage","class_incharge_assignments.read","class_incharge_assignments.manage"] } }); return;
+      await route.fulfill({ json: { principal_id: 121, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-teacher-assignments", permissions: ["academic_years.read","classes.read","subjects.read","teacher_assignments.read","teacher_assignments.manage","class_incharge_assignments.read","class_incharge_assignments.manage"] } }); return;
     }
     if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: false }] } }); return; }
     if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
@@ -213,7 +213,7 @@ test("failed assignment refresh clears stale rows and disables new assignment ac
     const method = request.method();
     if (path === "/auth/refresh") { await route.fulfill({ status: 401, json: { message: "No active session" } }); return; }
     if (path === "/auth/login" && method === "POST") { await route.fulfill({ json: { access_token: "e2e-teacher-load-token", token_type: "Bearer", principal: { principal_id: 122, principal_type: "staff", status: "active", school_id: 10 } } }); return; }
-    if (path === "/auth/me") { await route.fulfill({ json: { principal_id: 122, principal_type: "staff", school_id: 10, username: "e2e-teacher-load", permissions: ["academic_years.read","classes.read","subjects.read","teacher_assignments.read","teacher_assignments.manage","class_incharge_assignments.read"] } }); return; }
+    if (path === "/auth/me") { await route.fulfill({ json: { principal_id: 122, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-teacher-load", permissions: ["academic_years.read","classes.read","subjects.read","teacher_assignments.read","teacher_assignments.manage","class_incharge_assignments.read"] } }); return; }
     if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return; }
     if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
     if (path === "/school/sections") { await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
@@ -261,7 +261,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
     const method = request.method();
     if (path === "/auth/refresh") { await route.fulfill({ status: 401, json: { message: "No active session" } }); return; }
     if (path === "/auth/login" && method === "POST") { await route.fulfill({ json: { access_token: "e2e-incharge-token", token_type: "Bearer", principal: { principal_id: 123, principal_type: "staff", status: "active", school_id: 10 } } }); return; }
-    if (path === "/auth/me") { await route.fulfill({ json: { principal_id: 123, principal_type: "staff", school_id: 10, username: "e2e-incharge", permissions: ["academic_years.read","classes.read","class_incharge_assignments.read","class_incharge_assignments.manage"] } }); return; }
+    if (path === "/auth/me") { await route.fulfill({ json: { principal_id: 123, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-incharge", permissions: ["academic_years.read","classes.read","class_incharge_assignments.read","class_incharge_assignments.manage"] } }); return; }
     if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: false }] } }); return; }
     if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
     if (path === "/school/sections") { await route.fulfill({ json: { sections: [{ id: 19, academic_year_id: 7, class_id: 8, name: "A", is_active: true }] } }); return; }
@@ -565,7 +565,7 @@ test("requires timetable management permission before resolving linked entries",
       await route.fulfill({ json: { access_token: "e2e-no-timetable-manage-token", token_type: "Bearer", principal: { principal_id: 125, principal_type: "staff", status: "active", school_id: 10 } } }); return;
     }
     if (path === "/auth/me") {
-      await route.fulfill({ json: { principal_id: 125, principal_type: "staff", school_id: 10, username: "e2e-no-timetable-manage", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "teacher_assignments.manage"] } }); return;
+      await route.fulfill({ json: { principal_id: 125, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-no-timetable-manage", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "teacher_assignments.manage"] } }); return;
     }
     if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return; }
     if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
@@ -622,7 +622,7 @@ test("read-only assignment users cannot see lifecycle actions or request depende
       await route.fulfill({ json: { access_token: "e2e-read-only-assignment-token", token_type: "Bearer", principal: { principal_id: 126, principal_type: "staff", status: "active", school_id: 10 } } }); return;
     }
     if (path === "/auth/me") {
-      await route.fulfill({ json: { principal_id: 126, principal_type: "staff", school_id: 10, username: "e2e-read-only-assignment", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "class_incharge_assignments.read"] } }); return;
+      await route.fulfill({ json: { principal_id: 126, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-read-only-assignment", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "class_incharge_assignments.read"] } }); return;
     }
     if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return; }
     if (path === "/school/classes") { classCalls += 1; await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
@@ -683,7 +683,7 @@ test("academic year filter resets both assignment lists to the first server page
     const method = request.method();
     if (path === "/auth/refresh") { await route.fulfill({ status: 401, json: { message: "No active session" } }); return; }
     if (path === "/auth/login" && method === "POST") { await route.fulfill({ json: { access_token: "e2e-assignment-pagination-token", token_type: "Bearer", principal: { principal_id: 124, principal_type: "staff", status: "active", school_id: 10 } } }); return; }
-    if (path === "/auth/me") { await route.fulfill({ json: { principal_id: 124, principal_type: "staff", school_id: 10, username: "e2e-assignment-pagination", permissions: ["academic_years.read","teacher_assignments.read","class_incharge_assignments.read"] } }); return; }
+    if (path === "/auth/me") { await route.fulfill({ json: { principal_id: 124, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-assignment-pagination", permissions: ["academic_years.read","teacher_assignments.read","class_incharge_assignments.read"] } }); return; }
     if (path === "/school/academic-years") {
       await route.fulfill({ json: { academic_years: [
         { id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
@@ -752,7 +752,7 @@ test("a delayed end preview cannot overwrite a newer revoke preview", async ({ p
       await route.fulfill({ json: { access_token: "e2e-preview-race-token", token_type: "Bearer", principal: { principal_id: 126, principal_type: "staff", status: "active", school_id: 10 } } }); return;
     }
     if (path === "/auth/me") {
-      await route.fulfill({ json: { principal_id: 126, principal_type: "staff", school_id: 10, username: "e2e-preview-race", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "teacher_assignments.manage"] } }); return;
+      await route.fulfill({ json: { principal_id: 126, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-preview-race", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "teacher_assignments.manage"] } }); return;
     }
     if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return; }
     if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
@@ -819,7 +819,7 @@ test("scheduled subject assignment uses cancellation wording and retains history
       await route.fulfill({ json: { access_token: "e2e-scheduled-subject-token", token_type: "Bearer", principal: { principal_id: 127, principal_type: "staff", status: "active", school_id: 10 } } }); return;
     }
     if (path === "/auth/me") {
-      await route.fulfill({ json: { principal_id: 127, principal_type: "staff", school_id: 10, username: "e2e-scheduled-subject", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "teacher_assignments.manage"] } }); return;
+      await route.fulfill({ json: { principal_id: 127, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-scheduled-subject", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "teacher_assignments.manage"] } }); return;
     }
     if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return; }
     if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
@@ -883,7 +883,7 @@ test("subject revoke can be retried after a dependency preview failure", async (
       await route.fulfill({ json: { access_token: "e2e-revoke-retry-token", token_type: "Bearer", principal: { principal_id: 128, principal_type: "staff", status: "active", school_id: 10 } } }); return;
     }
     if (path === "/auth/me") {
-      await route.fulfill({ json: { principal_id: 128, principal_type: "staff", school_id: 10, username: "e2e-revoke-retry", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "teacher_assignments.manage"] } }); return;
+      await route.fulfill({ json: { principal_id: 128, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-revoke-retry", permissions: ["academic_years.read", "classes.read", "subjects.read", "teacher_assignments.read", "teacher_assignments.manage"] } }); return;
     }
     if (path === "/school/academic-years") { await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return; }
     if (path === "/school/classes") { await route.fulfill({ json: { classes: [{ id: 8, name: "Class 4", is_active: true }] } }); return; }
@@ -997,7 +997,7 @@ test("assignment status respects inclusive effective dates for both assignment t
       await route.fulfill({ json: { access_token: "e2e-assignment-status-token", token_type: "Bearer", principal: { principal_id: 129, principal_type: "staff", status: "active", school_id: 10 } } }); return;
     }
     if (path === "/auth/me") {
-      await route.fulfill({ json: { principal_id: 129, principal_type: "staff", school_id: 10, username: "e2e-assignment-status", permissions: ["academic_years.read", "teacher_assignments.read", "class_incharge_assignments.read"] } }); return;
+      await route.fulfill({ json: { principal_id: 129, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-assignment-status", permissions: ["academic_years.read", "teacher_assignments.read", "class_incharge_assignments.read"] } }); return;
     }
     if (path === "/school/academic-years") {
       await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return;
@@ -1043,7 +1043,7 @@ test("read-only subject assignment access loads only required data", async ({ pa
       await route.fulfill({ json: { access_token: "e2e-read-only-subject-token", token_type: "Bearer", principal: { principal_id: 132, principal_type: "staff", status: "active", school_id: 10 } } }); return;
     }
     if (path === "/auth/me") {
-      await route.fulfill({ json: { principal_id: 132, principal_type: "staff", school_id: 10, username: "e2e-read-only-subject", permissions: ["academic_years.read", "teacher_assignments.read"] } }); return;
+      await route.fulfill({ json: { principal_id: 132, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-read-only-subject", permissions: ["academic_years.read", "teacher_assignments.read"] } }); return;
     }
     if (path === "/school/academic-years") {
       await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return;
@@ -1092,7 +1092,7 @@ test("class in-charge revoke can be retried after a server failure", async ({ pa
       await route.fulfill({ json: { access_token: "e2e-incharge-retry-token", token_type: "Bearer", principal: { principal_id: 131, principal_type: "staff", status: "active", school_id: 10 } } }); return;
     }
     if (path === "/auth/me") {
-      await route.fulfill({ json: { principal_id: 131, principal_type: "staff", school_id: 10, username: "e2e-incharge-retry", permissions: ["academic_years.read", "classes.read", "class_incharge_assignments.read", "class_incharge_assignments.manage"] } }); return;
+      await route.fulfill({ json: { principal_id: 131, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-incharge-retry", permissions: ["academic_years.read", "classes.read", "class_incharge_assignments.read", "class_incharge_assignments.manage"] } }); return;
     }
     if (path === "/school/academic-years") {
       await route.fulfill({ json: { academic_years: [{ id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } }); return;

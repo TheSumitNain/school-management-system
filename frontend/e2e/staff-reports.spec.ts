@@ -5,6 +5,8 @@ const schoolAdmin = {
   principal_type: "staff",
   status: "active",
   school_id: 10,
+  school_timezone: "Asia/Kolkata",
+  school_timezone_configured: true,
   username: "reports-admin",
   permissions: ["users.read"],
 };
