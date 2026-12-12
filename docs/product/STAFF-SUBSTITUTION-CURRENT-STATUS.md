@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Current branch / PR head after this documentation batch:** `8b8bf5b8e1aa2ecb9d059fcb8929b1e3f6dd76a1`  
+**Branch / PR head before the final ledger-only checkpoint commit:** `8b8bf5b8e1aa2ecb9d059fcb8929b1e3f6dd76a1`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
