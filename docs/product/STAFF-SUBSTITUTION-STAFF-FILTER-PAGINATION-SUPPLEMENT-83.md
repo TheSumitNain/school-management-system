@@ -1,5 +1,7 @@
 # Staff Substitution Staff Filter Pagination — Supplement 83
 
+> **Historical evidence note.** This supplement records a focused UI/query/export contract and the validation checkpoint available when it was written. The present browser CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Pending, queued, cancelled or in-progress wording below is not the live dashboard.
+
 ## Contract
 
 Changing the selected staff member changes the dated history query scope and resets its page to 1. The from-date and to-date remain unchanged.
