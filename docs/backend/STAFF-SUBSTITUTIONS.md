@@ -105,7 +105,7 @@ V92 keeps original/substitute staff-profile and substitute-user eligibility lock
 
 ## Current verification boundary — 12 Dec 2026
 
-This contract describes backend behavior and database invariants; it is not a live CI dashboard. The product requirement and verification map is maintained in [the completion specification](../product/STAFF-SUBSTITUTION-PAGE-COMPLETION-SPEC.md#requirement-to-contract-to-verification-traceability). Current pass/cancelled workflow evidence and external release gates are maintained only in [the current-status ledger](../product/STAFF-SUBSTITUTION-CURRENT-STATUS.md). The verified application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`; subsequent documentation-only commits do not alter the tested source. CI disposable-role success is not production provisioning approval.
+This contract describes backend behavior and database invariants; it is not a live CI dashboard. The product requirement and verification map is maintained in [the completion specification](../product/STAFF-SUBSTITUTION-PAGE-COMPLETION-SPEC.md#requirement-to-contract-to-verification-traceability). Current pass/cancelled workflow evidence and external release gates are maintained only in [the current-status ledger](../product/STAFF-SUBSTITUTION-CURRENT-STATUS.md). The latest source-changing commit is `d9e6a6792e25b70882ca8816922669c34db53cd4`; successful backend run `48932310680` ran on the subsequent docs-only commit `528df2243cd37527968cf2b6a549af0f35ecda76`, containing that source tree. Later branch commits are documentation-only. CI disposable-role success is not production provisioning approval.
 
 ## Historical CI and source-head checkpoint archive
 
