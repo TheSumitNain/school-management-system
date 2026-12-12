@@ -20,7 +20,7 @@ Do not publish a precise overall completion percentage as a measured fact. There
 - The V112 behavioral regression coverage was added in source commit `d9e6a6792e25b70882ca8816922669c34db53cd4`. The workflow integration test exercises disabling the substitute's legacy `users.status` while a future active cover exists and expects rejection.
 - Source commit `528df2243cd37527968cf2b6a549af0f35ecda76` includes that test and the backend contract documentation.
 - Backend PR CI [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) completed **PASS** on exact source head `528df224`, including Go/PostgreSQL integration tests and `go vet`.
-- Subsequent commits through current branch head `c1250670` are documentation-only. No application code changed after the backend-tested source head.
+- Subsequent commits through the documentation checkpoint `8af7d18d31f41e6d687eefc1b91b1ebf69d9ac26` are documentation-only. No application code changed after the backend-tested source head.
 - PR #8 and the working branch were checked and both pointed to `c125067011c3df239d0287ccc1a045c6ebb86357`; PR is open and Draft.
 
 ## 3. Gate matrix
@@ -84,7 +84,7 @@ For every future Staff Substitution batch:
 
 ## 7. Detailed references
 
-- [Staff Substitution completion specification](STAFF-SUBSTITUTION-PAGE-COMPLETION-SPEC.md) — product behavior, UI scope, acceptance criteria and historical implementation checkpoints.
+- [Staff Substitution completion specification](STAFF-SUBSTITUTION-PAGE-COMPLETION-SPEC.md) — product behavior, UI scope, acceptance criteria, requirement-to-contract-to-verification traceability matrix and historical implementation checkpoints.
 - [Backend Staff Substitutions contract](../backend/STAFF-SUBSTITUTIONS.md) — endpoints, authorization, persistence, locks, migrations and backend invariants.
 - [Deployment role provisioning review supplement 98](STAFF-SUBSTITUTION-DEPLOYMENT-ROLE-PROVISIONING-REVIEW-SUPPLEMENT-98.md) — production role model, grant review and required deployment-owner evidence.
 
@@ -103,3 +103,12 @@ For every future Staff Substitution batch:
 - Added explicit archive notices before the dated checkpoint sections in the completion specification, backend contract and deployment-role supplement. This prevents old queued/running/pending/cancelled CI states from being mistaken for current status.
 - Commits: completion spec `fdf3b27b671960fa746ffeb96778a66c5b660a0c`; backend contract `4fb9c98cf5e1bc12e34cc34b975a2f73fbc65557`; deployment supplement `d42a93070f611252fd0f62e84f7d6acc0b4b53e4`.
 - Documentation-only changes. No application source, test, migration, DB privilege, deployment or PR-state changes. No release gate was closed.
+
+
+## Requirement traceability documentation batch — 12 Dec 2026
+
+- Added a product requirement → backend contract → verification-layer matrix to the completion specification. It maps lesson lookup, candidate eligibility, create, replace, cancel/history, uncovered decisions, substitute-facing visibility, authorization/tenant boundaries, database invariants and UI acceptance. Deferred notifications, half-day precision and excluded-candidate explanations are explicitly identified as deferred rather than missing implementation.
+- Added a reciprocal navigation link from the backend contract to the matrix.
+- Product specification commit: `8af7d18d31f41e6d687eefc1b91b1ebf69d9ac26`. Backend contract link commit is recorded in this batch's Git history.
+- Rechecked branch/PR alignment before this ledger update; PR #8 remains open and Draft. The application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`; this documentation batch does not alter CI evidence or close any release gate.
+- Documentation-only. No source, tests, migrations, grants, deployment configuration or PR state changed.
