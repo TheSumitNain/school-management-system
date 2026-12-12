@@ -1,5 +1,8 @@
 # Staff Substitution Runtime Audit Identity Correction — Supplement 32
 
+> **Runtime audit evidence update (12 Dec 2026):** The deny-all baseline and pending-work table below are historical. Later operation-specific disposable-fixture tests grant the narrowly required writes and verify the Cancel/Replace lifecycle boundary; see [operation grant matrix 99](STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99.md), [Cancel proof 102](STAFF-SUBSTITUTION-CANCEL-ONLY-PRIVILEGE-SUPPLEMENT-102.md), and [Replace proof 104](STAFF-SUBSTITUTION-REPLACE-PRIVILEGE-SUPPLEMENT-104.md). Current backend CI run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) passed on source head `528df2243cd37527968cf2b6a549af0f35ecda76`. Disposable CI proof is not production provisioning approval; use the [ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md) for remaining gates.
+
+
 **Date:** 2026-12-11  
 **Branch:** `feature/academic-assignment-lifecycle`  
 **Batch:** 49  
