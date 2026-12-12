@@ -1,5 +1,7 @@
 # Staff Substitution History Date-Filter Pagination Supplement 79
 
+> **Historical evidence note.** This supplement records a focused UI/query/export contract and the validation checkpoint available when it was written. The present browser CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Pending, queued, cancelled or in-progress wording below is not the live dashboard.
+
 ## Purpose
 
 Record the regression contract for changing the date range while viewing a later page of dated substitution history.
