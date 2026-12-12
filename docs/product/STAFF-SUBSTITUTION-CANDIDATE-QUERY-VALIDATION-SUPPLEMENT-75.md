@@ -1,5 +1,7 @@
 # Staff Substitution Candidate Query Validation — Supplement 75
 
+> **Historical evidence note.** This supplement records a focused candidate/lesson lookup contract and the validation checkpoint available when it was written. The present backend/browser CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Pending or unverified wording below is not the live dashboard.
+
 ## Scope
 
 The eligible-substitute lookup is a read-only query scoped to the authenticated actor and school. Its required inputs are a positive timetable entry ID and a non-empty cover date. Replacement lookups may optionally exclude the current substitution from candidate-conflict calculations.
