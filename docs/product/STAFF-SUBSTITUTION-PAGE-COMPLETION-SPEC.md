@@ -220,7 +220,7 @@ This page is not complete until the requirements above are either implemented or
 
 ## Current evidence boundary — 12 Dec 2026
 
-The requirement-to-contract-to-verification matrix above maps intended behavior and test locations; it does not certify that the current browser/release gates passed. Backend PASS evidence, cancelled reruns, and the open external gates are recorded only in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). The backend contract at `../backend/STAFF-SUBSTITUTIONS.md` remains the authority for server/database invariants. The latest verified application source SHA is `528df2243cd37527968cf2b6a549af0f35ecda76`; later documentation commits do not change that source. Playwright, production role provisioning, authenticated School Admin acceptance and local Windows validation remain open per the ledger.
+The requirement-to-contract-to-verification matrix above maps intended behavior and test locations; it does not certify that the current browser/release gates passed. Backend PASS evidence, cancelled reruns, and the open external gates are recorded only in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). The backend contract at `../backend/STAFF-SUBSTITUTIONS.md` remains the authority for server/database invariants. The latest source-changing commit is `d9e6a6792e25b70882ca8816922669c34db53cd4`; backend PASS run `48932310680` ran on the subsequent docs-only commit `528df2243cd37527968cf2b6a549af0f35ecda76`, which contains that same source tree. Later branch commits are documentation-only. Playwright, production role provisioning, authenticated School Admin acceptance and local Windows validation remain open per the ledger.
 
 ## Historical CI and branch-checkpoint archive
 
