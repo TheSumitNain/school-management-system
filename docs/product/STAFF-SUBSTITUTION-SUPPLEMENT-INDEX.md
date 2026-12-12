@@ -110,6 +110,7 @@
 - [Supplements 31 and 34](STAFF-SUBSTITUTION-RESTRICTED-RUNTIME-ROLE-SUPPLEMENT-31.md) / [harness design](STAFF-SUBSTITUTION-RESTRICTED-RUNTIME-HARNESS-SUPPLEMENT-34.md) are early runtime-boundary/harness snapshots; later operation-level evidence is consolidated in Supplement 99.
 - [Supplement 28](STAFF-SUBSTITUTION-RUNTIME-PRIVILEGE-REVIEW-SUPPLEMENT-28.md) is a static review snapshot from 10 Dec 2026. Its migration count and pending-work statements must not be reused as current inventory.
 - Supplements 52, 58, 64 and 67 now label their original pending-CI statements as checkpoint-era status; use the current-status ledger for later backend-suite evidence. Their trigger contracts and test descriptions remain focused historical records, not independent live gate decisions.
+- Uncovered-period guard supplements 54–63 and restricted-runtime workflow supplement 91 now carry the same historical-evidence boundary; their dated pending/cancelled/passed CI notes are not the current gate dashboard.
 
 ## Maintenance rules
 
