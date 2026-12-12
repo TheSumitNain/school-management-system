@@ -195,3 +195,12 @@ Keep create, cancel and replacement as transactional commands. Replacement is im
 ## Completion rule
 
 This page is not complete until the requirements above are either implemented or explicitly deferred with a documented product decision, backend + database + UI behavior agree, dedicated automated coverage exists, and the relevant CI checks pass. Do not move on to the main Timetable page before then.
+
+
+## Final-head verification checkpoint — 12 Dec 2026 (07:xx IST)
+
+Source/documentation head: `fe776bdf1b2ba45ffbe6d31268c78c6ee315e9bc` (`fe776bd`). The latest backend PR workflow [48916609715](https://github.com/TheSumitNain/school-management-system/actions/runs/48916609715) completed **PASS** on this exact head. The latest frontend PR workflow [48916609565](https://github.com/TheSumitNain/school-management-system/actions/runs/48916609565) remains **PENDING** on the same head; its GitHub Actions run currently has no jobs assigned, so no Playwright result exists yet. Do not count this as a pass or infer a test failure from the queue state. The corrected auth fixtures in commits `b98108c`, `9a9c31e` and `2cc987d` remain unverified until this full browser run completes.
+
+A fresh recursive repository-tree review at this head found the CI workflows, runtime privilege audit SQL and integration-test role fixtures, but no checked-in production deployment manifest or provisioning script among the repository paths. This corroborates the evidence boundary in Supplement 98; it does not establish that external hosting configuration is absent. Production role provisioning remains **NOT APPROVED / BLOCKED** pending the deployment owner's actual manifest/script or managed-database procedure and a deployment-equivalent restricted-role test. No production grants, secrets or database settings were changed.
+
+**Open exit gates remain:** (1) final-head full Playwright acceptance; (2) deployment-owner provisioning artifact and deployment-equivalent restricted-role validation; (3) authenticated School Admin live acceptance; and (4) local Windows focused validation. Backend CI is green, but the page is **NOT COMPLETE** while these gates remain open. PR #8 remains Draft; do not start the main Timetable page until the Staff Substitution exit gate closes.
