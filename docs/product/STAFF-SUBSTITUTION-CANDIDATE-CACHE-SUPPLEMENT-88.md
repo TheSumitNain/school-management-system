@@ -1,5 +1,7 @@
 # Staff Substitution Candidate Cache — Supplement 88
 
+> **Historical evidence note.** This supplement records a focused candidate/lesson lookup contract and the validation checkpoint available when it was written. The present backend/browser CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Pending or unverified wording below is not the live dashboard.
+
 ## Avoid refetching a form that is immediately cleared
 
 Successful create and replace flows clear the selected lesson, cover date and substitute after the mutation resolves. Immediately refetching the active eligible-candidate query in `onSuccess` starts a request for a form that is about to become inactive.
