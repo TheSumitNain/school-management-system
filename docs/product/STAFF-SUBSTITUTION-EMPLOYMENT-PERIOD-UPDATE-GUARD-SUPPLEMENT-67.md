@@ -1,5 +1,7 @@
 # Staff Substitution — Employment-Period Update Guard Supplement 67
 
+> **Historical implementation / validation note.** The status statements in this supplement describe the evidence available when this batch was recorded; they are not the live CI or release-gate dashboard. The current source SHA, latest backend result and remaining release gates are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Do not interpret an old “pending CI” statement below as the present result.
+
 ## Gap closed
 
 V106 validated the original teacher's and substitute teacher's employment end dates when a substitution was inserted. That alone did not prevent a later edit to `staff_profiles.joining_date` or `employment_end_date` from making an already-active substitution invalid.
@@ -43,7 +45,7 @@ V109 asserts the migration owner, trigger installation, SECURITY DEFINER status,
 - The restricted-runtime integration also verifies `school_runtime` has no direct EXECUTE privilege on the V109 trigger-only SECURITY DEFINER function; trigger invocation remains database-controlled.
 - `backend/scripts/assert_migration_object_ownership.sql` now includes the V109 function in the protected-function owner/SECURITY DEFINER audit; the runtime integration additionally checks its fixed search path.
 - The staff handler maps the repository conflict to HTTP 409 (`staff_has_active_substitutions`) with actionable wording covering both employment-date changes and inactivation; a handler test exercises the employment-date response.
-- Backend PostgreSQL integration, migration chain, runtime privilege audit, protected-object ownership checks, and `go vet` validation are pending CI for this batch.
+- At this supplement's checkpoint, backend PostgreSQL integration, migration chain, runtime privilege audit, protected-object ownership checks, and `go vet` validation were pending CI for this batch. Consult the current-status ledger for later full-suite evidence.
 
 
 ## Create/update serialization
