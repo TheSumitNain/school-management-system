@@ -1,5 +1,7 @@
 # Staff Substitution Restricted Runtime Role Boundary — Supplement 31
 
+> **Historical implementation snapshot.** This early supplement records the initial negative-boundary-only runtime test and explicitly does not establish successful feature DML. Later runtime operation coverage is documented in [Supplement 99](STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99.md); current CI status and production approval remain governed by the [current-status ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Do not use this early pending checklist as the current implementation state.
+
 **Date:** 2026-12-11  
 **Branch:** `feature/academic-assignment-lifecycle`  
 **Batch:** 48  
