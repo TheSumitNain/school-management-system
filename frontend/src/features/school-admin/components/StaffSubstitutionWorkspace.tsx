@@ -95,7 +95,9 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
 
   const yearQuery=useStaffSubstitutionTimetableYearQuery(active&&canManage&&canReadTimetable);
   const academicYearID=yearQuery.data?.academic_year?.id??0;
-  const timetableQuery=useStaffSubstitutionLessonOptionsQuery(academicYearID,debouncedLessonSearch,lessonPage,active&&canManage&&canReadTimetable,replaceTarget?.timetable_entry_id??0);
+  // Resolve the persisted lesson with the cleared search immediately; do not issue a stale-debounce lookup first.
+  const timetableSearch=replaceTarget?"":debouncedLessonSearch;
+  const timetableQuery=useStaffSubstitutionLessonOptionsQuery(academicYearID,timetableSearch,lessonPage,active&&canManage&&canReadTimetable,replaceTarget?.timetable_entry_id??0);
   const entries=canManage&&canReadTimetable?(timetableQuery.data?.entries??[]):[];
   const selectedEntry=entries.find(item=>String(item.id)===entryID);
   const originalTeacherID=selectedEntry?.teacher_principal_id??0;

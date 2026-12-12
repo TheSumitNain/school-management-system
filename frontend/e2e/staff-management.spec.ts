@@ -6112,7 +6112,11 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await expect.poll(() => uncoveredHistoryRequests.length).toBe(expectedUncoveredReads);
   await expect.poll(() => lessonLookupRequests.length).toBe(lessonLookupRequestsAfterSelection);
   await expect.poll(() => timetableYearRequests.length).toBe(1);
+  const lessonLookupRequestsBeforeReplacement=lessonLookupRequests.length;
   await record.getByRole("button", { name: "Replace cover" }).click();
+  await expect.poll(() => lessonLookupRequests.length).toBe(lessonLookupRequestsBeforeReplacement+1);
+  expect(lessonLookupRequests.at(-1)).toContain("entry_id=81");
+  expect(lessonLookupRequests.at(-1)).toContain("search=");
   await expect(page.getByRole("button", { name: "Substitute staff member" })).toBeEnabled();
   await page.getByRole("button", { name: "Substitute staff member" }).click();
   await page.getByRole("option", { name: /Replacement Teacher/ }).click();
@@ -6128,7 +6132,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   expectedUncoveredReads += 1;
   await expect.poll(() => substitutionHistoryRequests.length).toBe(expectedHistoryReads);
   await expect.poll(() => uncoveredHistoryRequests.length).toBe(expectedUncoveredReads);
-  await expect.poll(() => lessonLookupRequests.length).toBe(lessonLookupRequestsAfterSelection);
+  await expect.poll(() => lessonLookupRequests.length).toBe(lessonLookupRequestsBeforeReplacement+1);
   await expect.poll(() => timetableYearRequests.length).toBe(1);
   const originalCoverRecord = page.locator(".staff-substitution-record").filter({ hasText: "Substitute Teacher" });
   await expect(originalCoverRecord).toContainText("Cancelled");
@@ -6143,7 +6147,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   expectedUncoveredReads += 1;
   await expect.poll(() => substitutionHistoryRequests.length).toBe(expectedHistoryReads);
   await expect.poll(() => uncoveredHistoryRequests.length).toBe(expectedUncoveredReads);
-  await expect.poll(() => lessonLookupRequests.length).toBe(lessonLookupRequestsAfterSelection);
+  await expect.poll(() => lessonLookupRequests.length).toBe(lessonLookupRequestsBeforeReplacement+1);
   await expect.poll(() => timetableYearRequests.length).toBe(1);
 
   await page.getByRole("button", { name: /Staff Directory/ }).click();
