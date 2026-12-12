@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Current branch / PR head at this checkpoint:** `c125067011c3df239d0287ccc1a045c6ebb86357`  
+**Current branch / PR head after this documentation batch:** `8b8bf5b8e1aa2ecb9d059fcb8929b1e3f6dd76a1`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
@@ -87,3 +87,12 @@ For every future Staff Substitution batch:
 - [Staff Substitution completion specification](STAFF-SUBSTITUTION-PAGE-COMPLETION-SPEC.md) — product behavior, UI scope, acceptance criteria and historical implementation checkpoints.
 - [Backend Staff Substitutions contract](../backend/STAFF-SUBSTITUTIONS.md) — endpoints, authorization, persistence, locks, migrations and backend invariants.
 - [Deployment role provisioning review supplement 98](STAFF-SUBSTITUTION-DEPLOYMENT-ROLE-PROVISIONING-REVIEW-SUPPLEMENT-98.md) — production role model, grant review and required deployment-owner evidence.
+
+
+## Documentation consolidation batch — 12 Dec 2026
+
+- Created this authoritative ledger in commit `9ebcd8e4804780a63e080e8ed8d91055de0a930c`.
+- Linked the completion specification, backend contract and deployment supplement to this ledger in commits `e8d0e659a3d3a0df0f2be25eb2ee5451d86ac447`, `9b695e095b1be2ad3b483f3099144cc45bb50ce5` and `8b8bf5b8e1aa2ecb9d059fcb8929b1e3f6dd76a1` respectively.
+- Re-verified that branch and PR #8 head matched at `8b8bf5b8e1aa2ecb9d059fcb8929b1e3f6dd76a1` and PR remains Draft. The documentation-only batch does not change the application source head `528df224` or its backend CI evidence.
+- Rechecked frontend run `48932310900`: completed **CANCELLED**. Retry job `150498920976` was cancelled during the frontend build step; Playwright was skipped. Browser acceptance remains open; no pass is claimed.
+- This batch is documentation-only. No application source, migrations, database grants, deployment secrets or PR state were changed. No release gate was closed by this documentation batch.
