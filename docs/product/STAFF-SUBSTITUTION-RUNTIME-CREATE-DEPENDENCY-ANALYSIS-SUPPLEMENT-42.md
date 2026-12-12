@@ -1,5 +1,8 @@
 # Staff Substitution Runtime Create Dependency Analysis — Supplement 42
 
+> **Historical analysis boundary (12 Dec 2026):** The proposed “next batch” steps and pending items below record the state when this source/trigger analysis was written. They must not be treated as today's implementation queue: subsequent restricted-runtime operation tests and the consolidated disposable-fixture matrix are documented in [Supplement 99](STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99.md), with current CI/release status in the [ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Backend CI run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) passed on source head `528df2243cd37527968cf2b6a549af0f35ecda76`. This does not approve production provisioning or certify each historical recommendation independently.
+
+
 Date: 2026-12-11
 
 ## Scope
