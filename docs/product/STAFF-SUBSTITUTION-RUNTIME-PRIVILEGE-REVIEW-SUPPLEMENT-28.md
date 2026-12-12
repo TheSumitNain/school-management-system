@@ -1,5 +1,7 @@
 # Staff Substitution V105 Runtime Privilege Review — Supplement 28
 
+> **Historical static-review snapshot.** Migration counts, privilege inventories and pending-work statements below describe the repository state on 10 Dec 2026 and are not current migration inventory. Later operation-level runtime evidence is in [Supplement 99](STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99.md); current CI and production provisioning status are in the [current-status ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Re-scan the current migration chain before relying on any count or privilege conclusion.
+
 **Date:** 2026-12-10  
 **Branch:** `feature/academic-assignment-lifecycle`  
 **Scope:** Reconcile the existing runtime privilege inventory with migrations V103–V105 and the Staff Substitution uncovered-period repository. Static source review only; no live database grants were changed.
