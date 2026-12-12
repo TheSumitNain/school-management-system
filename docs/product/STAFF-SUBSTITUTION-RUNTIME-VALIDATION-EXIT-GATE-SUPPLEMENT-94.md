@@ -1,3 +1,5 @@
+> **Historical evidence log — not the live gate dashboard.** The dated workflow/source checkpoints in this file are snapshots from their recording time and are superseded for present pass/fail decisions by [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). In particular, use the ledger for the current application source SHA, browser result, production provisioning decision, School Admin acceptance and Windows validation. Do not infer current status from the latest dated paragraph in this supplement.
+
 ## Latest cancel-only privilege checkpoint — Batch 102
 
 - Source commit: `f3a056146988008456a61417815fe158d79a0591` adds a restricted-runtime Cancel proof after revoking `INSERT` on `staff_substitutions`; the test asserts the privilege is absent, retains audit INSERT and narrow lifecycle UPDATE, and successfully cancels the replacement row.
