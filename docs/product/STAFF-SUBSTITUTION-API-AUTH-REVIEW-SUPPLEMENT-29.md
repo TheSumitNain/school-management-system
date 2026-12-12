@@ -1,5 +1,8 @@
 # Staff Substitution API Authorization Review — Supplement 29
 
+> **Historical review boundary (12 Dec 2026):** The route-level test gaps and static-review findings below describe the source checkpoint when this review was written. Later route/tenant evidence is indexed in Supplements 90 and 95–97, while current product-to-contract-to-verification coverage is in the [completion specification](STAFF-SUBSTITUTION-PAGE-COMPLETION-SPEC.md#requirement-to-contract-to-verification-traceability). Current backend suite status is in the [ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Do not treat the old “missing” list as today's open gate without checking those later records; live School Admin acceptance remains separate.
+
+
 **Date:** 2026-12-11  
 **Branch:** `feature/academic-assignment-lifecycle`  
 **Scope:** Route-level permission registration and existing HTTP authorization test coverage for Staff Substitution. Static source review only. No application code or database changes were made.
