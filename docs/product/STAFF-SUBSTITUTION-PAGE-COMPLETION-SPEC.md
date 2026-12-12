@@ -387,5 +387,13 @@ This local result is separate from CI run [48969857038](https://github.com/TheSu
 
 - Added `frontend/e2e/staff-substitution-responsive.spec.ts` to isolate the School Admin Substitution responsive acceptance from the unrelated Leave/Holiday fixture path.
 - The test authenticates using the existing responsive fixture, checks the seven established widths (320, 360, 390, 768, 1024, 1270 and 1440px), then checks 844×390 landscape-phone and 1024×768 landscape-tablet page/workspace/history-panel overflow.
-- The test file was created in commit `3acec05ff0c2c1c545b2aa2c69ed1a4f4015693f` and refined in `c5796860f1f71c066bef24e2901e646290938c95`. No test execution result is available yet; this is not a PASS. Run it from `frontend` with `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts`.
+- The test file was created in commit `3acec05ff0c2c1c545b2aa2c69ed1a4f4015693f` and refined in `c5796860f1f71c066bef24e2901e646290938c95`. User executed it from `frontend` with `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts`: **1 passed / 1, 0 failed**, test duration 8.0s and total duration 13.1s. This closes the isolated responsive/landscape acceptance gate on local checkout `b5b3dec8`.
 - The existing shared `staff-responsive.spec.ts` remains unchanged and still covers the broader Staff Management flow. PR #8 remains Draft; full Playwright, production DB-role provisioning and authenticated admin live acceptance remain open.
+
+
+## Responsive acceptance result — 12 Dec 2026
+
+- **PASS:** `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts` — 1/1 passed, 0 failed (8.0s test; 13.1s total).
+- The run was performed after the user's Windows checkout fast-forwarded to `b5b3dec8698e3cad77d9f92c1480c8a1cccb0dcc`.
+- The passing test includes 320, 360, 390, 768, 1024, 1270 and 1440px plus 844×390 phone landscape and 1024×768 tablet landscape. It checks document horizontal overflow, substitution workspace fit and history panel fit.
+- The full frontend browser suite remains a separate open gate. The latest recorded frontend CI run [48977514423](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514423) was cancelled during Playwright; this local isolated test does not retroactively turn that workflow into a pass.
