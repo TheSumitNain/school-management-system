@@ -373,7 +373,7 @@ This local result is separate from CI run [48969857038](https://github.com/TheSu
 
 - The current shared admin responsive test is `frontend/e2e/staff-responsive.spec.ts`. Its Staff Substitution workspace and history panels are checked at 320, 360, 390, 768, 1024, 1270 and 1440px before it navigates to Leave & Holidays.
 - The 844×390 landscape-phone and 1024×768 landscape-tablet checks for Staff Substitution are in the later shared landscape loop, after a Holiday row assertion. The prior shared responsive run failed at that Holiday assertion, so the substitution landscape assertions were not reached. Do not treat landscape as passed or as a product defect; it is currently an unexecuted acceptance check.
-- The next responsive test batch should isolate the Staff Substitution landscape assertions from the Leave/Holiday fixture path (or move them before that path) and then run the targeted responsive test. Keep the full shared responsive result separately classified; a later unrelated Holiday failure must not mask whether substitution landscape assertions executed.
+- A dedicated `frontend/e2e/staff-substitution-responsive.spec.ts` has now been added. It reuses the authenticated staff fixture, validates the seven existing mobile/tablet/desktop widths, then independently checks 844×390 landscape-phone and 1024×768 landscape-tablet workspace/panel fit without navigating through Leave/Holidays. The new spec is not yet executed; treat it as added coverage, not a pass. Keep the full shared responsive result separately classified; a later unrelated Holiday failure must not mask whether substitution landscape assertions executed.
 - Focused Staff Substitution functional E2E remains 26/26 PASS on local source SHA `19f8369c`. The PR/documentation head at the time of this spec update is `71a5247eac373f5fd6d0a6d46b8ff4cae51bfe5d`; subsequent documentation-only commits do not change application source `d300f56f01bb70e610920eaadab656b81d071c8c`.
 - PR-head CI runs [48977514431](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514431) (backend) and [48977514423](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514423) have both ended **CANCELLED**. Backend PostgreSQL integration and `go vet` steps individually completed successfully, but the overall backend job was cancelled; frontend build/Chromium setup passed but Playwright was cancelled. Neither workflow is counted as a complete pass. Earlier frontend run [48977128431](https://github.com/TheSumitNain/school-management-system/actions/runs/48977128431) was cancelled during Playwright and is not a pass. See the current-status ledger for live state.
 
@@ -381,3 +381,11 @@ This local result is separate from CI run [48969857038](https://github.com/TheSu
 
 
 - Final status recheck: both workflows above are cancelled overall. Backend test and vet steps individually succeeded; frontend Playwright did not complete. Current PR #8 is open and Draft at the time of this documentation update. Current-status ledger controls the latest documentation SHA and remaining gates.
+
+
+## Isolated admin responsive test added — 12 Dec 2026
+
+- Added `frontend/e2e/staff-substitution-responsive.spec.ts` to isolate the School Admin Substitution responsive acceptance from the unrelated Leave/Holiday fixture path.
+- The test authenticates using the existing responsive fixture, checks the seven established widths (320, 360, 390, 768, 1024, 1270 and 1440px), then checks 844×390 landscape-phone and 1024×768 landscape-tablet page/workspace/history-panel overflow.
+- The test file was created in commit `3acec05ff0c2c1c545b2aa2c69ed1a4f4015693f` and refined in `c5796860f1f71c066bef24e2901e646290938c95`. No test execution result is available yet; this is not a PASS. Run it from `frontend` with `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts`.
+- The existing shared `staff-responsive.spec.ts` remains unchanged and still covers the broader Staff Management flow. PR #8 remains Draft; full Playwright, production DB-role provisioning and authenticated admin live acceptance remain open.
