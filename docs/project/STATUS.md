@@ -1,3 +1,15 @@
+# Current continuation — Staff Substitution (2026-12-12)
+
+- Current focused workstream remains Staff Substitution; continue from the existing migration/runtime-security work rather than reopening completed UI or base substitution workflows.
+- Foundational workflow already recorded in the Staff Management roadmap: dated substitution backend, coverage workspace, cancellation, snapshots, conflict protections and workload reporting were previously implemented. These are not being rebuilt.
+- Latest CI evidence inspected during this continuation: Backend CI run [48731851142](https://github.com/TheSumitNain/school-management-system/actions/runs/48731851142) failed while applying V60 to a clean ephemeral PostgreSQL database. The migration's composite staff-profile foreign keys referenced `(principal_id, school_id)`, but V28 only guaranteed uniqueness of `principal_id`.
+- Corrected V60 up to create `ux_staff_profiles_principal_school` before the substitution table and V60 down to drop it after the table. Details: [Staff Substitution Migration-Chain CI Fix Supplement 67](../product/STAFF-SUBSTITUTION-MIGRATION-CHAIN-CI-FIX-SUPPLEMENT-67.md).
+- **Running / pending:** rerun backend CI on the corrected branch head; confirm migration application, then full Go/PostgreSQL integration tests and `go vet`. Any next failure becomes the next batch; do not report success until the workflow is green.
+- **Not done by this batch:** full restricted-runtime privilege proof, remaining trigger/lifecycle and tenant-boundary checks, frontend browser/responsive acceptance, and final Staff Substitution page sign-off.
+- No persistent database was migrated and no production grants or credentials were changed.
+
+---
+
 ## 2026-12-09 — Executable runtime DB privilege audit
 
 - Added `backend/scripts/audit_runtime_db_privileges.sql`, a read-only psql catalog report for runtime role flags/memberships, schema/table/sequence/routine privileges, ownership, trigger function execution context, RLS policies and default ACLs.
