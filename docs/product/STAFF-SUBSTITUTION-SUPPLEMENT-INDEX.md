@@ -133,3 +133,11 @@
 - Before changing a gate, inspect the exact referenced artifact or CI evidence; a topic label alone is not acceptance proof.
 
 **Indexed documents:** 73. **Unclassified by current filename rules:** 0.
+
+
+## Deployment/runtime evidence pointer refresh — 12 Dec 2026
+
+- Supplements 98 (deployment-role provisioning review), 99 (operation grant matrix), 30 (API runtime identity) and 32 (runtime audit identity) now distinguish the latest source-changing commit `d9e6a679` from the docs-only backend-contract checkpoint `528df224`.
+- All four point to backend PASS run [48937608053](https://github.com/TheSumitNain/school-management-system/actions/runs/48937608053), which passed migration-owner/runtime setup, migrations, restricted-runtime privilege audit, ownership checks, PostgreSQL integration and `go vet` on the unchanged source tree.
+- These are disposable-CI results only. They do not establish production DB role provisioning, production secrets/configuration, or authorization to apply persistent grants. Supplement 98 remains the deployment-owner evidence gate; the current-status ledger is authoritative for release status.
+- Updated supplements: 98 commit `b1cb8dd4a90c985803372bb32a7ce4783105ef7c`; 99 `a99fb7ef4a568014ca67ab01cd80007f1057d120`; 30 `5bb1301bdc3afeb5dde112cd3100f366aafc404d`; 32 `08fce24dde8753f9408dbacef377e970005825a2`.
