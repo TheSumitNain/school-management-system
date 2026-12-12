@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Branch / PR head before the final ledger-only checkpoint commit:** `8b8bf5b8e1aa2ecb9d059fcb8929b1e3f6dd76a1`  
+**Branch / PR head before the final ledger-only checkpoint commit:** `27e9caca1b2c316d90f85eeeab3fcfb39b4a9fea`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
@@ -20,8 +20,8 @@ Do not publish a precise overall completion percentage as a measured fact. There
 - The V112 behavioral regression coverage was added in source commit `d9e6a6792e25b70882ca8816922669c34db53cd4`. The workflow integration test exercises disabling the substitute's legacy `users.status` while a future active cover exists and expects rejection.
 - Source commit `528df2243cd37527968cf2b6a549af0f35ecda76` includes that test and the backend contract documentation.
 - Backend PR CI [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) completed **PASS** on exact source head `528df224`, including Go/PostgreSQL integration tests and `go vet`.
-- Subsequent commits through the documentation checkpoint `8af7d18d31f41e6d687eefc1b91b1ebf69d9ac26` are documentation-only. No application code changed after the backend-tested source head.
-- PR #8 and the working branch were checked and both pointed to `c125067011c3df239d0287ccc1a045c6ebb86357`; PR is open and Draft.
+- Subsequent commits through the documentation checkpoint `27e9caca1b2c316d90f85eeeab3fcfb39b4a9fea` are documentation-only. No application code changed after the backend-tested source head.
+- PR #8 and the working branch were checked and both pointed to `27e9caca1b2c316d90f85eeeab3fcfb39b4a9fea`; PR is open and Draft.
 
 ## 3. Gate matrix
 
@@ -85,6 +85,7 @@ For every future Staff Substitution batch:
 ## 7. Detailed references
 
 - [Staff Substitution completion specification](STAFF-SUBSTITUTION-PAGE-COMPLETION-SPEC.md) — product behavior, UI scope, acceptance criteria, requirement-to-contract-to-verification traceability matrix and historical implementation checkpoints.
+- [Staff Substitution supplement index](STAFF-SUBSTITUTION-SUPPLEMENT-INDEX.md) — filename-indexed map of 73 numbered product supplements across security, runtime roles, candidate lifecycle, create/replace/cancel, uncovered periods, history/export, employment/leave and UI lifecycle.
 - [Backend Staff Substitutions contract](../backend/STAFF-SUBSTITUTIONS.md) — endpoints, authorization, persistence, locks, migrations and backend invariants.
 - [Deployment role provisioning review supplement 98](STAFF-SUBSTITUTION-DEPLOYMENT-ROLE-PROVISIONING-REVIEW-SUPPLEMENT-98.md) — production role model, grant review and required deployment-owner evidence.
 
@@ -119,3 +120,11 @@ For every future Staff Substitution batch:
 - Aligned the traceability matrix heading with the product specification's existing section hierarchy; the matrix remains a peer subsection of the implementation audit and remaining-gaps list.
 - Recorded the exact backend reciprocal-link commit `ed73c29e87f99f48b6497c3e9858ce098b08d804`.
 - The branch and PR #8 were aligned at `c5f6286eef6040916f2d3aae31780a5777df2b2f` before this ledger-only commit. PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`; no CI or release gate status changed.
+
+
+## Documentation inventory and checkpoint correction batch — 12 Dec 2026
+
+- Added [STAFF-SUBSTITUTION-SUPPLEMENT-INDEX.md](STAFF-SUBSTITUTION-SUPPLEMENT-INDEX.md), indexing all 73 numbered Staff Substitution product supplements into eight topic groups. Grouping is based on filenames; the index explicitly warns that an entry is not current-status or acceptance evidence.
+- Corrected stale branch/source-checkpoint wording in this ledger. Branch and PR #8 were read immediately before this ledger update and both pointed to `27e9caca1b2c316d90f85eeeab3fcfb39b4a9fea`; PR state: open, Draft: true. This is the pre-ledger documentation checkpoint, not the post-commit branch head.
+- Application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`. No application code, tests, migrations, DB grants, deployment configuration or PR state changed. No acceptance/release gate was closed.
+- The product supplements were inventoried by filename; their individual historical claims were not re-certified in this batch. Use the current-status ledger and exact linked evidence for any gate decision.
