@@ -328,3 +328,10 @@ For every future Staff Substitution batch:
 - Fresh CI was discovered on that current docs head: backend run [48937608053](https://github.com/TheSumitNain/school-management-system/actions/runs/48937608053) is running PostgreSQL integration after successful migration-owner/runtime setup, migrations, restricted-runtime privilege audit and ownership checks; `go vet` has not started. Frontend run [48937608033](https://github.com/TheSumitNain/school-management-system/actions/runs/48937608033) has passed dependency install, TypeScript/Vite build and Chromium installation; Playwright is in progress. Neither workflow has a final result yet.
 - These running workflows supersede the older statement that no workflow was returned for the latest docs head. The older cancelled runs remain cancelled historical results, not passes.
 - Release gates remain open: successful completed Playwright run, deployment-owner production provisioning artifact plus deployment-equivalent restricted-runtime proof, authenticated School Admin live acceptance, and local Windows focused validation. PR #8 remains Draft. No source, tests, migrations, grants, deployment settings or production secrets changed in this documentation-only correction.
+
+
+## Source-SHA cross-reference synchronization — 12 Dec 2026
+
+- Corrected the completion specification and backend contract so they distinguish the latest source-changing commit `d9e6a6792e25b70882ca8816922669c34db53cd4` from successful backend workflow commit `528df2243cd37527968cf2b6a549af0f35ecda76` (a docs-only commit containing the same source tree). This avoids mislabelling a documentation commit as the application source head.
+- Completion specification commit: `d0abb977adbc433559e59b99fe75386f9eb1eddf`; backend contract commit: `ef575334115052fd129b688cc893d4ee5794de89`.
+- These are documentation-only changes; no application code or tests changed. The latest source-changing commit remains `d9e6a679`.
