@@ -52,6 +52,10 @@ These are candidate per-test grants and must still be consolidated into an opera
 
 To close this gate, the deployment owner must provide the actual provisioning manifest/script or managed-database procedure. Review it against the role split above, then run a disposable deployment-equivalent provisioning test and re-run all restricted-runtime integration tests against the exact resulting privileges.
 
+## Historical CI and review checkpoint archive
+
+> The dated checkpoints below preserve the evidence available at each review point. They are not a live status feed and older entries may be superseded. The current production-provisioning decision and release gate matrix are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Production provisioning remains unapproved unless that ledger records new deployment-owner evidence and restricted-runtime validation.
+
 ## CI checkpoint
 
 At document creation, latest PR head `a1fdfd9de8d509e2bfc2d24199be49d732768249` has:
