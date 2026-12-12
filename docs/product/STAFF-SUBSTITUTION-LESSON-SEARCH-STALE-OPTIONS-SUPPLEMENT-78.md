@@ -1,5 +1,7 @@
 # Staff Substitution Lesson Search — Stale Option Guard (Supplement 78)
 
+> **Historical evidence note.** This supplement records a focused candidate/lesson lookup contract and the validation checkpoint available when it was written. The present backend/browser CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Pending or unverified wording below is not the live dashboard.
+
 ## Finding
 
 The lesson search already used the shared 300 ms `useDebouncedValue` hook and queried the server with a bounded page size of 50. However, between a raw input change and the debounced query update, the previous query's lesson options remained enabled. A user could select an option from the prior search during that debounce window.
