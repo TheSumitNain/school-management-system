@@ -1,5 +1,8 @@
 # Staff Substitution Operation-by-Operation Runtime Grant Matrix — Supplement 99
 
+> **Current evidence pointer (12 Dec 2026):** Operation-specific assertions described in this matrix have subsequently been included in the full backend PostgreSQL integration suite that passed in run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) on application source head `528df2243cd37527968cf2b6a549af0f35ecda76`. The older `48797727430` and `48807424519` paragraphs below are historical checkpoints, not the latest backend status. This remains disposable-CI fixture evidence only; production approval is still blocked by the deployment-owner provisioning artifact/procedure and deployment-equivalent restricted-runtime validation. Consult the current-status ledger for all release gates.
+
+
 > **Scope and evidence boundary.** This is an operation-by-operation least-privilege review matrix for the disposable CI runtime fixture, not a production provisioning manifest or approval. Its dated CI references are historical; the authoritative current CI and release-gate status is [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Production grants must not be applied from this document alone; the deployment owner artifact/procedure and deployment-equivalent restricted-runtime proof remain mandatory.
 
 **Date:** 2026-12-11  
