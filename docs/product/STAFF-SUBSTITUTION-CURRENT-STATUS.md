@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Branch / PR head before the final ledger-only checkpoint commit:** `27e9caca1b2c316d90f85eeeab3fcfb39b4a9fea`  
+**Branch / PR head before the final ledger-only checkpoint commit:** `bba52d5d14d47ed0da851e88b7bc46f3f888aabb`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
@@ -20,8 +20,8 @@ Do not publish a precise overall completion percentage as a measured fact. There
 - The V112 behavioral regression coverage was added in source commit `d9e6a6792e25b70882ca8816922669c34db53cd4`. The workflow integration test exercises disabling the substitute's legacy `users.status` while a future active cover exists and expects rejection.
 - Source commit `528df2243cd37527968cf2b6a549af0f35ecda76` includes that test and the backend contract documentation.
 - Backend PR CI [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) completed **PASS** on exact source head `528df224`, including Go/PostgreSQL integration tests and `go vet`.
-- Subsequent commits through the documentation checkpoint `27e9caca1b2c316d90f85eeeab3fcfb39b4a9fea` are documentation-only. No application code changed after the backend-tested source head.
-- PR #8 and the working branch were checked and both pointed to `27e9caca1b2c316d90f85eeeab3fcfb39b4a9fea`; PR is open and Draft.
+- Subsequent commits through the documentation checkpoint `bba52d5d14d47ed0da851e88b7bc46f3f888aabb` are documentation-only. No application code changed after the backend-tested source head.
+- PR #8 and the working branch were checked and both pointed to `bba52d5d14d47ed0da851e88b7bc46f3f888aabb`; PR is open and Draft.
 
 ## 3. Gate matrix
 
@@ -128,3 +128,12 @@ For every future Staff Substitution batch:
 - Corrected stale branch/source-checkpoint wording in this ledger. Branch and PR #8 were read immediately before this ledger update and both pointed to `27e9caca1b2c316d90f85eeeab3fcfb39b4a9fea`; PR state: open, Draft: true. This is the pre-ledger documentation checkpoint, not the post-commit branch head.
 - Application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`. No application code, tests, migrations, DB grants, deployment configuration or PR state changed. No acceptance/release gate was closed.
 - The product supplements were inventoried by filename; their individual historical claims were not re-certified in this batch. Use the current-status ledger and exact linked evidence for any gate decision.
+
+
+## Supplement evidence-boundary reconciliation batch — 12 Dec 2026
+
+- Added explicit evidence-scope notices to Supplement 94 (historical exit-gate log), Supplement 99 (disposable-CI operation grant matrix, not production approval), Supplements 31 and 34 (early runtime boundary/harness snapshots), and Supplement 28 (historical static migration/privilege inventory).
+- Added a caution section to the supplement index so readers do not mistake those dated snapshots for current CI, migration inventory or production approval.
+- Supplement commits: 94 `03a50c5a5a0318f49dcc34392385a3fb317c5881`; 99 `732d2890c0060b9846472fd41ba0847e36cbb281`; 31 `b4adeb2dcc95ecb944f447b149454674913a6852`; 34 `99141ffb3298db1bf8cb10797e29f53213a09726`; 28 `accb3364d26c6f022d8bfed4b85d6d04ca8f80c9`; index `bba52d5d14d47ed0da851e88b7bc46f3f888aabb`.
+- Branch and PR #8 were checked before this ledger update at `bba52d5d14d47ed0da851e88b7bc46f3f888aabb`; PR state is open, Draft: true. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- This was documentation-only. No grants were applied, no production approval was issued, no source/tests/migrations changed, and no release gate was closed. The five historical supplements were scope-labelled, not fully re-audited line by line.
