@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Branch / PR head before the final ledger-only checkpoint commit:** `bba52d5d14d47ed0da851e88b7bc46f3f888aabb`  
+**Branch / PR head before this documentation batch's final ledger commit:** `88324fea91d3857f7ed4d85fbab1dee7559b23c7`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
@@ -137,3 +137,13 @@ For every future Staff Substitution batch:
 - Supplement commits: 94 `03a50c5a5a0318f49dcc34392385a3fb317c5881`; 99 `732d2890c0060b9846472fd41ba0847e36cbb281`; 31 `b4adeb2dcc95ecb944f447b149454674913a6852`; 34 `99141ffb3298db1bf8cb10797e29f53213a09726`; 28 `accb3364d26c6f022d8bfed4b85d6d04ca8f80c9`; index `bba52d5d14d47ed0da851e88b7bc46f3f888aabb`.
 - Branch and PR #8 were checked before this ledger update at `bba52d5d14d47ed0da851e88b7bc46f3f888aabb`; PR state is open, Draft: true. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
 - This was documentation-only. No grants were applied, no production approval was issued, no source/tests/migrations changed, and no release gate was closed. The five historical supplements were scope-labelled, not fully re-audited line by line.
+
+
+## Guard-evidence cross-reference reconciliation batch — 12 Dec 2026
+
+- Audited the current supplement index against the focused runtime-grant, deployment-role, uncovered-period, employment-boundary and leave-resolution records. The operation grant matrix (99) remains disposable-CI evidence only; the deployment-role review (98) still requires an actual deployment-owner provisioning artifact/procedure and deployment-equivalent restricted-runtime proof.
+- Added checkpoint-era evidence notices to Supplements 52, 58, 64 and 67. Their original “pending CI” statements are now explicitly historical and direct readers to this ledger for later backend-suite evidence; the underlying trigger contracts and test scenarios were not rewritten or re-certified individually.
+- Updated the supplement index evidence cautions so readers can find those scope notices.
+- Documentation commits: Supplement 52 `fe92336b4f80002198ce071c1fd8ba4fd0201994`; Supplement 58 `ec5b6804e356bd34bed0f6c8617ecfd25669f77b`; Supplement 64 `a9b42f0cb15563d187008f0468b7d3e7ca5c52ea`; Supplement 67 `88324fea91d3857f7ed4d85fbab1dee7559b23c7`; index `d6152b261b9a3f4f003d35681649d22671d377d6`.
+- Branch and PR #8 were verified aligned at `88324fea91d3857f7ed4d85fbab1dee7559b23c7` before this ledger-only commit; PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No application source, tests, migrations, database grants, deployment settings or PR state changed. No release gate was closed. Historical supplement claims were scope-labelled, not fully re-audited line by line.
