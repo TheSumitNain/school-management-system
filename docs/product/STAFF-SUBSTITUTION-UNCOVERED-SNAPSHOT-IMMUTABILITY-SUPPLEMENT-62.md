@@ -1,5 +1,7 @@
 # Staff Substitution — V105 Timetable Snapshot Immutability Supplement 62
 
+> **Historical evidence note.** This supplement records a focused trigger/workflow test and the CI state available when it was written. The present backend CI result and overall release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Historical pending, cancelled or passed workflow references below must not be treated as the current dashboard.
+
 ## Purpose
 
 Prove that the timetable context captured when an uncovered-period decision is recorded cannot be rewritten during or after its lifecycle transition.
@@ -37,4 +39,4 @@ The existing reason, lifecycle-transition, delete, and audit immutability assert
 ## Validation status
 
 - Test and documentation committed on `feature/academic-assignment-lifecycle`.
-- Backend PostgreSQL integration and `go vet` validation are pending CI.
+- At this supplement's checkpoint, backend PostgreSQL integration and `go vet` validation were pending. Consult the current-status ledger for later full-suite evidence.
