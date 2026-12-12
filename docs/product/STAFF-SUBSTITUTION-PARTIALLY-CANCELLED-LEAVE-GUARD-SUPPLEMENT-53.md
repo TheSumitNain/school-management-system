@@ -1,8 +1,10 @@
 # Partially Cancelled Approved Leave Guard (Supplement 53)
 
+> **Historical evidence note.** This supplement records a focused employment/leave guard scenario and the validation state available when it was written. The current backend CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Do not interpret dated pending-CI wording below as the current dashboard.
+
 **Date:** 2026-12-11  
 **Batch:** 69  
-**Status:** Runtime PostgreSQL integration test committed; CI validation pending.
+**Status at the time of this supplement:** Runtime PostgreSQL integration test committed; CI validation was pending. Consult the current-status ledger for later full-suite evidence.
 
 ## Guard under test
 
@@ -32,4 +34,4 @@ The fixture inserts the historical approved request directly because normal leav
 
 - Test commit: `80ff4a7f94705152ef8d4088e2ad36e38a8b54ab`.
 - Error-mapping assertion commit: `767471c952ae0c1fb89970fd1db13e9b9f5d0755`.
-- Backend PostgreSQL integration and `go vet` are pending CI.
+- At this supplement's checkpoint, backend PostgreSQL integration and `go vet` were pending CI. Consult the current-status ledger for later full-suite evidence.
