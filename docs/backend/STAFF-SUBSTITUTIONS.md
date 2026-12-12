@@ -101,6 +101,10 @@ V92 keeps original/substitute staff-profile and substitute-user eligibility lock
 - The migration includes catalog assertions that the three updated trigger functions use the timezone helper and contain no fixed `Asia/Kolkata` date conversion.
 
 
+## Historical CI and source-head checkpoint archive
+
+> The dated CI notes below are historical snapshots and may refer to superseded source or documentation heads. They are retained for traceability, not as the current status dashboard. Use [Staff Substitution current-status ledger](../product/STAFF-SUBSTITUTION-CURRENT-STATUS.md) for the authoritative current evidence and release gates.
+
 ## Final-head CI checkpoint — 12 Dec 2026, `c2bbb808`
 
 - Backend PR run [48931510328](https://github.com/TheSumitNain/school-management-system/actions/runs/48931510328) and backend push run [48931506433](https://github.com/TheSumitNain/school-management-system/actions/runs/48931506433) completed **PASS** on exact source head `c2bbb808271154cacc25bf9777baee7d375552ab`. This includes the full Go/PostgreSQL integration suite, migration-owner/runtime-role separation, runtime privilege audit and `go vet`.
