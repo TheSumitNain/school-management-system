@@ -1,5 +1,7 @@
 # Staff Substitution Restricted-Runtime Uncovered Workflow — Supplement 91
 
+> **Historical evidence note.** This supplement records a focused trigger/workflow test and the CI state available when it was written. The present backend CI result and overall release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Historical pending, cancelled or passed workflow references below must not be treated as the current dashboard.
+
 **Date:** 2026-12-11  
 **Branch:** `feature/academic-assignment-lifecycle`  
 **Scope:** Prove the School Admin uncovered-decision write/read path using the actual disposable `school_runtime` login.
