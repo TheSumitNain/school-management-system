@@ -1,6 +1,5 @@
--- V111 down: restore the previous fixed-IST lifecycle guard definitions.
--- This rollback is only for migration reversal; reapplying V111 is required
--- before operating schools outside Asia/Kolkata.
+-- V111 down: restore fixed-IST date comparisons while retaining V94's
+-- overlapping-academic-year lock scope. V111 did not supersede V94's lock optimization.
 
 CREATE OR REPLACE FUNCTION public.guard_v60_substitution_principal_lifecycle()
 RETURNS trigger
@@ -77,7 +76,13 @@ BEGIN
                NEW.end_date::timestamp,
                interval '1 day'
              ) AS calendar(cover_day)
-        CROSS JOIN public.timetable_periods tp
+        JOIN public.academic_years ay
+          ON ay.school_id=NEW.school_id
+         AND ay.starts_on<=NEW.end_date
+         AND ay.ends_on>=NEW.start_date
+        JOIN public.timetable_periods tp
+          ON tp.school_id=ay.school_id
+         AND tp.academic_year_id=ay.id
        WHERE tp.school_id=NEW.school_id
        ORDER BY day_of_week,tp.id
     LOOP

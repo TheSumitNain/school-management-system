@@ -43,3 +43,12 @@ Backend CI run `48920624985` passed on the same source head. This does not close
 At source head `d73ebbc80cd338844a436beb524f8580fd3cb323`, V111 migrates the V70 staff principal-disable/profile-inactivation guards and V72 approved-leave overlap guard from fixed IST to `lock_school_timezone_row()` + `school_local_date()`. V93 was already school-timezone aware under V101. The frontend run [48927760232](https://github.com/TheSumitNain/school-management-system/actions/runs/48927760232) failed after build success; trace review confirmed two substitution issues, corrected in `f567f12`: restore the no-partial-CSV assurance in validation toasts and show the original teacher name in replacement confirmation. Latest-head CI was pending when this note was written; no green status is assumed.
 
 The runtime role boundary remains a separate deployment gate. V111 does not grant runtime DDL, direct school timezone UPDATE, or protected-table UPDATE privileges. Production provisioning remains **NOT APPROVED / BLOCKED** pending the actual deployment-owner artifact/procedure and deployment-equivalent restricted-role test.
+
+
+## Migration regression and timezone-login checkpoint — 12 Dec 2026
+
+At source head `7c8705ad1b5dcf8059c9478d8343727f0f34768b`, backend run [48930364522](https://github.com/TheSumitNain/school-management-system/actions/runs/48930364522) failed because V111 had reverted V94's academic-year-overlap lock scope in the approved-leave guard. V111 DOWN had the same rollback defect. The V67 legacy login-disable guard also retained fixed `Asia/Kolkata` date handling.
+
+The corrective batch preserves V94's `academic_years` overlap join in both V111 UP and DOWN, adds V112 for the legacy `users.status` guard using the secured school-timezone row lock and `school_local_date()`, and updates the V67 integration assertion. These changes require fresh backend CI; no pass is assumed until that run completes.
+
+Frontend build passed and Playwright remained in progress in run [48930364539](https://github.com/TheSumitNain/school-management-system/actions/runs/48930364539) at checkpoint time. Production provisioning remains **NOT APPROVED / BLOCKED**; deployment-owner artifact, deployment-equivalent restricted-role proof, School Admin live acceptance and local Windows focused validation remain open.
