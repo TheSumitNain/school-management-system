@@ -116,6 +116,9 @@
 - Candidate/lesson lookup supplements 75–78 and 88 now identify focused backend/browser validation notes as historical checkpoints; current CI evidence remains in the ledger.
 - Authorization/tenant-security supplements 90 and 95–97 now identify their focused permission and foreign-record evidence as checkpoint-era records; current backend CI and release gates remain in the ledger.
 
+- Supplements 102 and 104 record operation-specific Cancel/Replace least-privilege assertions. Their dated CI paragraphs are historical; the 12 Dec 2026 full backend pass on source head `528df224` is the current backend evidence in the status ledger. These are disposable-CI proofs, not production provisioning approval.
+- No Supplement 103 file is present in the repository inventory as of 12 Dec 2026. Treat the numbering gap as an inventory fact, not an assumed missing requirement or completed document; create a new supplement only when a distinct, evidenced topic requires it.
+
 ## Maintenance rules
 
 - Add every new numbered supplement to this index in the same documentation batch that creates it.
