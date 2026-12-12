@@ -108,7 +108,7 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
     candidateTimetableEntryID,
     candidateCoverDate,
     active&&canManage&&canReadTimetable&&candidateTimetableEntryID>0&&Boolean(candidateCoverDate)&&
-      (Boolean(replaceTarget)||(Boolean(selectedEntry)&&weekdayOf(coverDate)===selectedEntry.day_of_week)),
+      (Boolean(replaceTarget)||(selectedEntry!==undefined&&weekdayOf(coverDate)===selectedEntry.day_of_week)),
     replaceTarget?.id??0,
   );
   const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:50},active&&canManage&&canReadLeave&&Boolean(selectedEntry)&&originalTeacherID>0&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week);
