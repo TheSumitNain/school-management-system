@@ -1,5 +1,8 @@
 # Staff Substitution Deployment Database-Role Provisioning Review — Supplement 98
 
+> **Current status:** See [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md) for the authoritative release decision and gate matrix. This supplement records deployment-role requirements and evidence boundaries; it does not certify production provisioning.
+
+
 **Date:** 2026-12-11  
 **Branch:** `feature/academic-assignment-lifecycle`  
 **Scope:** Review the checked-in application/migration configuration boundary and identify the deployment provisioning requirements for the restricted PostgreSQL runtime role. No deployment or database changes are made.
