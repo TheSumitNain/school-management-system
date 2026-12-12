@@ -299,3 +299,11 @@ For every future Staff Substitution batch:
 - Commits: Supplement 30 `31f344b1518c60f78b0def2848a2270b074ca0ac`; Supplement 32 `aef364975e4755b0429709aa5604a9032cac6016`; Supplement 99 `05991a89603a0d3dcf78622250360f5960fba521`.
 - The backend PASS on source `528df224` and docs checkpoint `0507a535` remains valid. Later docs-only rerun [48936797762](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797762) was cancelled during PostgreSQL integration; `go vet` was skipped. The frontend run [48936797737](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797737) was cancelled before Playwright completed. No new completed workflow was returned for the then-current docs head when checked.
 - Production provisioning remains BLOCKED / NOT APPROVED. Authenticated School Admin acceptance, Playwright browser acceptance and local Windows validation remain OPEN. No application code, tests, migrations, grants, deployment settings, production secrets or PR state changed. No release gate advanced.
+
+
+## Privilege evidence pointer synchronization — 12 Dec 2026
+
+- Refreshed the top evidence pointers in Supplements 98, 102 and 104 to include successful backend docs-checkpoint run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113), alongside the original application-source run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680). Both completed the Go/PostgreSQL integration suite and `go vet`; docs-checkpoint run revalidated unchanged application source `528df224`.
+- Commits: Supplement 102 `e5677895ddd2d090870e8476a8287619a929d593`; Supplement 104 `9a07cd0e69e277f0946bc6752b2f36ccd8f0645a`; deployment review Supplement 98 `a774931d8e898cec62f25eaa8cb976a3741cbdd9`.
+- This update was prepared against pre-batch branch/PR head `797f0b6846b5665a493bca56c59dff31511758b7`. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- The latest known frontend Playwright runs remain cancelled before suite completion. Production deployment provisioning, authenticated School Admin acceptance and local Windows focused validation remain open. No source, tests, migrations, grants, deployment configuration or production secrets changed; PR #8 remains Draft.
