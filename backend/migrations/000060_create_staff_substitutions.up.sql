@@ -4,6 +4,11 @@ VALUES
  ('staff.substitutions.read','Read dated substitute-teacher coverage', 'school', FALSE),
  ('staff.substitutions.manage','Assign and cancel dated substitute-teacher coverage', 'school', FALSE);
 
+-- staff_profiles is keyed by principal_id alone; PostgreSQL needs this exact
+-- composite unique key before the tenant-scoped substitution FKs can reference it.
+CREATE UNIQUE INDEX ux_staff_profiles_principal_school
+  ON public.staff_profiles(principal_id,school_id);
+
 CREATE TABLE public.staff_substitutions (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     school_id BIGINT NOT NULL,
