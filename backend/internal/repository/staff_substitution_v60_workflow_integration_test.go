@@ -369,6 +369,14 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if rollbackErr:=disabled.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback substitute login savepoint: %v",rollbackErr)}
 	if disabledErr==nil{t.Fatal("substitute login was disabled while future coverage remained active")}
 
+	// V112 specifically protects the legacy users.status login lifecycle.
+	// Exercise that trigger separately from the auth_principals status guard
+	// above so the school-local date check is behaviorally covered.
+	legacyLoginDisable,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin legacy users.status login guard savepoint: %v",err)}
+	_,legacyLoginDisableErr:=legacyLoginDisable.Exec(ctx,`UPDATE users SET status='disabled' WHERE id=$1`,substituteUserID)
+	if rollbackErr:=legacyLoginDisable.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback legacy users.status login savepoint: %v",rollbackErr)}
+	if legacyLoginDisableErr==nil{t.Fatal("legacy substitute users.status login was disabled while a future cover remained active")}
+
 	reasonEdit,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin immutable reason savepoint: %v",err)}
 	_,reasonErr:=reasonEdit.Exec(ctx,`UPDATE staff_substitutions SET reason='Changed reason' WHERE id=$1`,substitutionID)
 	if rollbackErr:=reasonEdit.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback immutable reason savepoint: %v",rollbackErr)}
