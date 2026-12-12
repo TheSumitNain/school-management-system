@@ -2,6 +2,9 @@
 
 # Staff Substitution Operation-by-Operation Runtime Grant Matrix — Supplement 99
 
+> **Current source/CI reconciliation (12 Dec 2026):** This matrix has been cross-checked against current branch repository source and the restricted-runtime integration fixtures at code/test head `bd6c3819cb8b46f4e3284e9f8f2dd99974b766c9`. Backend PR CI [48993131150](https://github.com/TheSumitNain/school-management-system/actions/runs/48993131150) passed the full Go/PostgreSQL integration suite and `go vet` on that exact head. The operation-level matrix is therefore consolidated and CI-validated for the disposable fixture. It remains **NOT APPROVED for production** until the actual deployment-owner provisioning artifact/procedure, complete application-wide authorization grants and deployment-equivalent restricted-runtime evidence are reviewed.
+
+
 > **Current evidence pointer (12 Dec 2026):** Operation-specific assertions described in this matrix have subsequently been included in the full backend PostgreSQL integration suite that passed in run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) on application source head `528df2243cd37527968cf2b6a549af0f35ecda76`. The later docs-head backend run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113) also completed PASS, including the PostgreSQL integration suite and `go vet`; it revalidated the same unchanged application source `528df224`. The older `48797727430` and `48807424519` paragraphs below are historical checkpoints, not the latest backend status. This remains disposable-CI fixture evidence only; production approval is still blocked by the deployment-owner provisioning artifact/procedure and deployment-equivalent restricted-runtime validation. Consult the current-status ledger for all release gates.
 
 
@@ -30,6 +33,21 @@ These grants support live principal/school state and effective role/delegation/o
 | Replace substitution | `SELECT staff_substitutions`; narrow lifecycle column `UPDATE`; `INSERT staff_substitutions`; `INSERT audit_events`; shared authorization SELECT | Atomically cancel old row, insert replacement snapshot, append both lifecycle audit events | Same restricted lifecycle integration test; rollback and terminal-state assertions |
 | Mark uncovered | `SELECT staff_substitution_uncovered_periods` + shared authorization SELECT; `INSERT staff_substitution_uncovered_periods` | Insert an open decision and read back its immutable snapshot | `TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration` |
 | List uncovered history | `SELECT staff_substitution_uncovered_periods` + shared authorization SELECT | Count and page the tenant/date-filtered immutable history | Same uncovered runtime integration test |
+
+
+## Trigger and audit-effect matrix — source cross-check
+
+| Operation | Direct repository write | Trusted trigger effect | Audit behavior | Runtime privilege boundary |
+|---|---|---|---|---|
+| List substitutions | None | None required by list query | No audit write | SELECT on `staff_substitutions` plus shared authorization SELECT |
+| Candidate availability | None | No write trigger | No audit write | SELECT-only candidate relations; no lifecycle INSERT/UPDATE |
+| Create substitution | INSERT `staff_substitutions`; direct INSERT `audit_events` | Eligibility/employment/leave/timetable guards validate insert; V105 may resolve a matching open uncovered decision | One direct `staff.substitution.assigned` event; uncovered resolution event is trigger-side | Substitution INSERT + audit INSERT; no lifecycle UPDATE, DELETE or TRUNCATE |
+| Cancel substitution | UPDATE four lifecycle columns; direct INSERT `audit_events` | Lifecycle guards validate terminal transition | One direct `staff.substitution.cancelled` event | Narrow column UPDATE only; no substitution INSERT, table-level UPDATE, DELETE or TRUNCATE |
+| Replace substitution | UPDATE four lifecycle columns; INSERT replacement row; two direct INSERTs into `audit_events` | New-row guards revalidate eligibility; V105 may resolve matching open uncovered decision | One cancellation event for old row and one assignment event for replacement, in same transaction | Narrow lifecycle UPDATE + substitution INSERT + audit INSERT; no immutable-column UPDATE, DELETE or TRUNCATE |
+| Mark uncovered | INSERT and read-back SELECT on `staff_substitution_uncovered_periods` | V105 snapshots the lesson and validates school/year/weekday/link constraints | V105 SECURITY DEFINER audit trigger appends one marked event | Uncovered SELECT + INSERT; no direct audit INSERT and no UPDATE/DELETE/TRUNCATE |
+| List uncovered history | SELECT count + paginated SELECT on `staff_substitution_uncovered_periods` | None | No audit write | Uncovered SELECT only; no INSERT/UPDATE/DELETE/TRUNCATE |
+
+The trigger-produced audit/resolution writes run through trusted SECURITY DEFINER functions; they are not a reason to grant the runtime direct UPDATE on uncovered history or direct EXECUTE on trigger-only functions. Create/Cancel/Replace audit rows are direct repository writes and therefore require audit INSERT. The separate uncovered integration fixture explicitly demonstrates Mark + List with no audit INSERT grant and denies UPDATE/DELETE on uncovered history plus UPDATE/DELETE/TRUNCATE on audit history.
 
 ## Privileges intentionally not required by these feature paths
 
@@ -84,3 +102,15 @@ Historical backend CI run [48797727430](https://github.com/TheSumitNain/school-m
 The complete backend PostgreSQL integration suite and `go vet ./...` passed again on PR head `0d4dabaf54bc0c347d2e69e43b98b182f38f9a43` in run [48807424519](https://github.com/TheSumitNain/school-management-system/actions/runs/48807424519), including disposable migration-owner/runtime separation. Frontend run [48807424515](https://github.com/TheSumitNain/school-management-system/actions/runs/48807424515) passed TypeScript/Vite production build and Chromium installation; Playwright remained in progress at the latest checkpoint. Earlier run [48801644100](https://github.com/TheSumitNain/school-management-system/actions/runs/48801644100) was cancelled before Playwright completed and is not counted as a pass.
 
 **Operation matrix: backend CI-validated for the disposable integration fixture; NOT approved for production.** Deployment provisioning, application-wide runtime grant surface, frontend browser acceptance, and School Admin live acceptance remain open. Do not apply persistent grants from this matrix.
+
+
+## Current-source audit — 12 Dec 2026
+
+The current branch source was re-read after the last CI run:
+- `staff_substitution_repository.go`: Create, Cancel and Replace direct SQL write paths and their audit statements.
+- `staff_substitution_candidates.go`: bounded candidate SELECT and conflict/leave/assignment reads.
+- `staff_substitution_uncovered_repository.go`: Mark INSERT plus read-back SELECT; List count/page SELECT.
+- `staff_substitution_runtime_role_integration_test.go`: shared authorization SELECT, candidate-only privilege revocation, Create/Cancel/Replace write assertions, narrow four-column UPDATE checks, and denied protected writes.
+- `staff_substitution_runtime_uncovered_integration_test.go`: isolated uncovered SELECT/INSERT grants, SECURITY DEFINER audit observation, and denied UPDATE/DELETE/TRUNCATE checks.
+
+**Result:** CI-fixture operation matrix consolidation and source cross-check are complete. Production grant approval is still open because the deployment-owner artifact/procedure and full application-wide authorization grant surface are not available for review. No production grants, migrations, secrets or deployment settings changed.

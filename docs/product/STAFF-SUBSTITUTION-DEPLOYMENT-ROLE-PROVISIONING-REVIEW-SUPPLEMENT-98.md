@@ -48,9 +48,11 @@ The integration tests prove selected operation paths using disposable grants, no
 - Uncovered path: authorization/validation SELECT dependencies and `staff_substitution_uncovered_periods` SELECT + INSERT; no runtime UPDATE/DELETE/TRUNCATE.
 - Audit history remains append-only for runtime; no UPDATE/DELETE/TRUNCATE.
 
-These are candidate per-test grants and must still be consolidated into an operation-by-operation minimum effective-grant matrix, including the exact trigger and audit effects. Do not infer that the union of fixture grants is approved for production.
+These candidate per-test grants are now consolidated at the disposable-CI evidence level in [Supplement 99](STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99.md), including the operation-specific relation reads/writes, exact four-column lifecycle UPDATE boundary, direct audit writes, SECURITY DEFINER audit/resolution effects, and denied mutation privileges. The production effective-grant review remains open: the deployment artifact/procedure and complete shared authorization resolver surface must be inspected before any production approval. Do not infer that the union of fixture grants is approved for production.
 
-## Deployment-owner evidence intake checklist
+## Operation-matrix reconciliation — 12 Dec 2026\n\n> **Operation-matrix reconciliation (12 Dec 2026):** The operation-by-operation minimum-privilege matrix for the **disposable CI fixture** is now consolidated and source-cross-checked in [Supplement 99](STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99.md). It covers List, Candidate, Create, Cancel, Replace, Mark Uncovered and List Uncovered, including the direct repository writes, narrow cancellation UPDATE columns, direct versus SECURITY DEFINER audit effects, and denied mutation privileges. This resolves the earlier documentation gap at the CI-fixture evidence level only. It does **not** sign off production effective grants: the actual deployment artifact/procedure, application-wide shared authorization query surface, deployment-equivalent proof and reviewer approval are still missing. Backend CI [48993131150](https://github.com/TheSumitNain/school-management-system/actions/runs/48993131150) passed on exact code/test head `bd6c3819`; disposable CI is not production approval.
+
+\n## Deployment-owner evidence intake checklist
 
 The following is the minimum evidence package to request from the deployment owner. It is a review checklist, not an authorization to provision roles or grants.
 
