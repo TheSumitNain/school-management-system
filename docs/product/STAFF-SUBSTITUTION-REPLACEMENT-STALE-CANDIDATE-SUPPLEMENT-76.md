@@ -1,5 +1,7 @@
 # Staff Substitution Replacement Stale-Candidate Recovery — Supplement 76
 
+> **Historical evidence note.** This supplement records a focused candidate/lesson lookup contract and the validation checkpoint available when it was written. The present backend/browser CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Pending or unverified wording below is not the live dashboard.
+
 ## Scope
 
 This supplement records the UI regression contract when a substitute becomes unavailable after the administrator has selected a candidate for an existing cover replacement.
