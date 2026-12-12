@@ -420,3 +420,15 @@ Frontend PR workflow [48980413782](https://github.com/TheSumitNain/school-manage
 ## Responsive acceptance fixture enhancement — 12 Dec 2026
 
 The isolated admin responsive test now renders populated substitution and uncovered-history cards rather than only empty states. Long teacher names, class/section/subject labels, room names and reasons exercise real wrapping; an active cover also renders Replace/Cancel controls. The cover date is derived in the configured Asia/Kolkata timezone and stays within the default month filter. The spec checks each record and its details region for horizontal overflow at all seven standard widths plus phone/tablet landscape. This changes only E2E coverage, not application runtime behavior. Fresh full-head CI is required; the previous frontend run was cancelled during Playwright after the test file changed.
+
+
+## Current PR-head verification checkpoint — 12 Dec 2026, tested code head `23a95aa8`
+
+The authoritative live release status is maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). This checkpoint separates the tested code head from subsequent documentation-only commits so that CI evidence is not misattributed.
+
+- Backend PR workflow [48983997591](https://github.com/TheSumitNain/school-management-system/actions/runs/48983997591) completed **PASS** on exact tested code/documentation head `23a95aa8cb4469292400d36933b30835a00e4878`.
+- Frontend PR workflow [48983997605](https://github.com/TheSumitNain/school-management-system/actions/runs/48983997605) passed TypeScript/Vite production build and Chromium installation; the serial full Playwright browser acceptance job remained **IN PROGRESS** at the time of this checkpoint. No final browser result is claimed.
+- The responsive test enhancement in this branch adds populated cover and uncovered-history records with long content and record/details/action fit assertions at standard widths and landscape sizes. The currently running Playwright job is the first full CI execution intended to validate this strengthened fixture.
+- Documentation-only status reconciliation was committed after the tested code head; it does not alter application runtime or E2E test source. Do not treat the documentation commit as a new browser-tested head.
+- The prior completed full Playwright run [48980413782](https://github.com/TheSumitNain/school-management-system/actions/runs/48980413782) remains **223 passed / 25 failed / 1 flaky**. Every substitution-named test passed, but the overall full-suite gate remains open.
+- Production deployment-role provisioning remains **BLOCKED / NOT APPROVED** pending the deployment owner's actual provisioning artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. PR #8 remains Draft.
