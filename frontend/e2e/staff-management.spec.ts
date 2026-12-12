@@ -8777,7 +8777,7 @@ test("uncovered history resets to the first page when its date filter changes", 
 
   await page.getByRole("button", { name: "Substitution list from date" }).click();
   const calendar = page.getByRole("dialog", { name: "Choose substitution list from date" });
-  await calendar.locator(".app-date-grid").getByRole("button", { name: /\\b2, \\d{4}$/ }).click();
+  await calendar.locator(".app-date-grid").getByRole("button", { name: /\b2, \d{4}$/ }).click();
   await expect(uncoveredPagination.getByText("Showing 1–1 of 1")).toBeVisible();
   await expect(page.getByText("Uncovered filter fixture 1")).toBeVisible();
   await expect(page.getByText("Uncovered filter fixture 51")).toHaveCount(0);
