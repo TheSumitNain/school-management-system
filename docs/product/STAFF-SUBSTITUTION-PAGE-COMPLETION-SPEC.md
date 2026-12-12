@@ -432,3 +432,13 @@ The authoritative live release status is maintained in [STAFF-SUBSTITUTION-CURRE
 - Documentation-only status reconciliation was committed after the tested code head; it does not alter application runtime or E2E test source. Do not treat the documentation commit as a new browser-tested head.
 - The prior completed full Playwright run [48980413782](https://github.com/TheSumitNain/school-management-system/actions/runs/48980413782) remains **223 passed / 25 failed / 1 flaky**. Every substitution-named test passed, but the overall full-suite gate remains open.
 - Production deployment-role provisioning remains **BLOCKED / NOT APPROVED** pending the deployment owner's actual provisioning artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. PR #8 remains Draft.
+
+
+## Current-head verification checkpoint — 12 Dec 2026, code/test head `76b02aad`
+
+The authoritative live release decision and gate matrix remain in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md).
+
+- Backend PR CI [48986172332](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172332) completed **PASS** on exact code/test head `76b02aad9ae068269eaabf5e53cb82eb2fe834a0`.
+- Frontend PR CI [48986172195](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172195) passed TypeScript/Vite build and Chromium setup; full Playwright completed **223 passed / 26 failed**. No Staff Substitution-named test appears in the failure list. The populated responsive scenario, dated cover lifecycle, replacement stale-candidate handling, history/filter/pagination, uncovered decision and CSV export scenarios passed. Full repository browser acceptance remains open due to other feature/shared-suite failures. Artifact: [16621914699](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172195/artifacts/16621914699).
+- User synced the local Windows checkout to `76b02aad` and ran `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts`: **1/1 PASS (13.6s)**, including phone/tablet landscape with populated long-content records. This is the first local pass of the enhanced fixture; do not rerun unchanged.
+- This checkpoint does not close production DB-role provisioning (**BLOCKED / NOT APPROVED**) or authenticated School Admin live acceptance (**OPEN**). PR #8 remains Draft.

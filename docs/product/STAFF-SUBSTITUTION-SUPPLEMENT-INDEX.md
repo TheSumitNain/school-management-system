@@ -185,3 +185,11 @@ PR path filters are evaluated against the overall PR diff. Because this PR still
 ## Responsive acceptance fixture enhancement — 12 Dec 2026
 
 The dedicated admin responsive spec now exercises populated substitution and uncovered-history cards with long text and active-cover actions, and asserts record/detail fit at every required viewport. This is a test-only change; runtime application source is unchanged. Previous frontend run [48982704209](https://github.com/TheSumitNain/school-management-system/actions/runs/48982704209) was cancelled during Playwright when the test file changed; fresh CI is required. See the current-status ledger for the release gates.
+
+
+## Current PR-head evidence pointer — 12 Dec 2026, `76b02aad`
+
+- Code/test head: `76b02aad9ae068269eaabf5e53cb82eb2fe834a0`; application runtime source checkpoint remains `d300f56f01bb70e610920eaadab656b81d071c8c`.
+- Backend CI [48986172332](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172332) passed. Frontend CI [48986172195](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172195) completed 223 passed / 26 failed; all Staff Substitution-named scenarios passed, including the enhanced populated responsive test. Artifact [16621914699](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172195/artifacts/16621914699).
+- Local Windows sync to this head and focused responsive test: **1/1 PASS (13.6s)**, including phone/tablet landscape.
+- Full repository browser gate remains open due to failures in other feature/shared suites. Production provisioning remains blocked and authenticated School Admin acceptance remains open. See current-status ledger for the authoritative decision.
