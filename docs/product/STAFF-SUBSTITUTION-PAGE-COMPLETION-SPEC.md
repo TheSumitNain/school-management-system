@@ -442,3 +442,16 @@ The authoritative live release decision and gate matrix remain in [STAFF-SUBSTIT
 - Frontend PR CI [48986172195](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172195) passed TypeScript/Vite build and Chromium setup; full Playwright completed **223 passed / 26 failed**. No Staff Substitution-named test appears in the failure list. The populated responsive scenario, dated cover lifecycle, replacement stale-candidate handling, history/filter/pagination, uncovered decision and CSV export scenarios passed. Full repository browser acceptance remains open due to other feature/shared-suite failures. Artifact: [16621914699](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172195/artifacts/16621914699).
 - User synced the local Windows checkout to `76b02aad` and ran `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts`: **1/1 PASS (13.6s)**, including phone/tablet landscape with populated long-content records. This is the first local pass of the enhanced fixture; do not rerun unchanged.
 - This checkpoint does not close production DB-role provisioning (**BLOCKED / NOT APPROVED**) or authenticated School Admin live acceptance (**OPEN**). PR #8 remains Draft.
+
+
+## Latest documentation-head CI checkpoint — 12 Dec 2026, PR head `c8f25496`
+
+The authoritative gate matrix is in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). The latest workflow ran against the unchanged application/E2E code head `76b02aad9ae068269eaabf5e53cb82eb2fe834a0`; `c8f25496` is a documentation head, not a new runtime/test source revision.
+
+- Backend CI [48989020407](https://github.com/TheSumitNain/school-management-system/actions/runs/48989020407): **PASS**.
+- Frontend CI [48989020417](https://github.com/TheSumitNain/school-management-system/actions/runs/48989020417): build and Chromium setup **PASS**; full Playwright **223 passed / 26 failed**. Diagnostics: [artifact 16623961140](https://github.com/TheSumitNain/school-management-system/actions/runs/48989020417/artifacts/16623961140).
+- Failure list covers Platform Admin, Academic Assignments/Staff Management, staff reports/responsive, Student Management, Teacher Assignments, Timetable retry and workspace-responsive suites. No Staff Substitution-named test appears in the failures; no substitution code change is justified by this run.
+- The dedicated local Windows populated responsive test remains **1/1 PASS (13.6s)** on code/test head `76b02aad`. Do not rerun unchanged.
+- Full browser acceptance remains open. Production deployment-role provisioning remains **BLOCKED / NOT APPROVED**; authenticated School Admin live acceptance remains **OPEN**. PR #8 remains Draft.
+
+This is a later documentation-head checkpoint than the `76b02aad` entry above; all earlier entries are retained as historical evidence.
