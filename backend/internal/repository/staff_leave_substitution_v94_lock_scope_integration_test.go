@@ -15,8 +15,10 @@ func TestStaffLeaveApprovalDoesNotLockPeriodsFromNonOverlappingAcademicYearsPost
 	f := newStaffLeaveIntegrationFixture(t)
 	ctx, cancel := context.WithTimeout(f.ctx, 20*time.Second)
 	defer cancel()
+	ctx = integrationSchoolCalendarContextForSchool(t, ctx, f.pool, f.schoolID)
 
-	leaveDate := time.Now().In(time.FixedZone("IST", 5*60*60+30*60)).AddDate(0, 0, 30).Format("2006-01-02")
+	schoolToday, _ := integrationSchoolCalendarDateAt(t, ctx, time.Now())
+	leaveDate := schoolToday.AddDate(0, 0, 30).Format("2006-01-02")
 	if _, err := f.pool.Exec(ctx, `UPDATE academic_years
 		SET starts_on=$2::date-30,ends_on=$2::date+30
 		WHERE id=$1 AND school_id=$3`, f.academicYearID, leaveDate, f.schoolID); err != nil {

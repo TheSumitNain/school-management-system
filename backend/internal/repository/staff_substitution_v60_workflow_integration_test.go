@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"school-management-system/internal/schooltime"
 )
 
 func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
@@ -89,18 +90,24 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 	if err=tx.QueryRow(ctx,`INSERT INTO timetable_entries(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,room,created_by_principal_id,updated_by_principal_id)
 		VALUES($1,$2,$3,$4,$5,$6,$7,1,'Original room',$8,$8) RETURNING id`,schoolID,yearID,sectionID,subjectID,originalID,originalAssignmentID,periodID,originalID).Scan(&timetableEntryID);err!=nil{t.Fatalf("create recurring timetable entry: %v",err)}
 
-	// Use the next Monday in the school's IST calendar so this remains a
-	// future substitution regardless of when CI runs.
-	nowIST:=time.Now().In(time.FixedZone("IST",5*60*60+30*60))
-	daysUntilMonday:=(int(time.Monday)-int(nowIST.Weekday())+7)%7
-	if daysUntilMonday==0{daysUntilMonday=7}
-	coverDate:=nowIST.AddDate(0,0,daysUntilMonday).Format("2006-01-02")
+	// Derive all fixture dates from the authenticated school's configured
+	// calendar. A fixed IST offset would make this integration test pass only
+	// for schools in one timezone and could hide school-local date regressions.
+	calendar,calendarErr:=schooltime.CalendarFromContext(ctx)
+	if calendarErr!=nil { t.Fatalf("load school calendar from integration context: %v",calendarErr) }
+	schoolToday,calendarErr:=calendar.TodayDateAt(time.Now())
+	if calendarErr!=nil { t.Fatalf("derive school-local fixture date: %v",calendarErr) }
+	today,todayParseErr:=time.Parse("2006-01-02",schoolToday)
+	if todayParseErr!=nil { t.Fatalf("parse school-local fixture date %q: %v",schoolToday,todayParseErr) }
+	daysUntilMonday:=(int(time.Monday)-int(today.Weekday())+7)%7
+	if daysUntilMonday==0 { daysUntilMonday=7 }
+	coverDateValue:=today.AddDate(0,0,daysUntilMonday)
+	coverDate:=coverDateValue.Format("2006-01-02")
+	pastCoverDate:=coverDateValue.AddDate(0,0,-14).Format("2006-01-02")
 	candidateRepo:=NewAcademicRepository(tx)
 
 	// An inclusive final working date must not be exceeded by either side of
 	// a dated cover, even while employment_status remains active.
-	coverDateValue,coverDateParseErr:=time.Parse("2006-01-02",coverDate)
-	if coverDateParseErr!=nil { t.Fatalf("parse cover date for employment-end checks: %v",coverDateParseErr) }
 	afterFinalWorkDate:=coverDateValue.AddDate(0,0,-1).Format("2006-01-02")
 	if _,err=tx.Exec(ctx,"UPDATE staff_profiles SET employment_end_date=$2::date,employment_end_reason='relieved' WHERE school_id=$1 AND principal_id=$3",schoolID,afterFinalWorkDate,substituteID);err!=nil { t.Fatalf("set substitute final working date: %v",err) }
 	expiredSubstituteCandidates,expiredCandidateErr:=candidateRepo.ListStaffSubstitutionCandidates(ctx,actorPrincipalID,schoolID,timetableEntryID,0,coverDate)
@@ -247,7 +254,7 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 		VALUES($1,$2,$3,$4::date,$5,$6,'Second period cover',$5) RETURNING id`,schoolID,secondTimetableEntryID,secondPeriodID,coverDate,originalID,substituteID).Scan(&secondSubstitutionID);err!=nil{t.Fatalf("create second-period substitution: %v",err)}
 	// Keep the alternate-assignment fixture on the following Monday so it
 	// does not change the two-row pagination fixture for coverDate.
-	alternateCoverDate := nowIST.AddDate(0, 0, daysUntilMonday+7).Format("2006-01-02")
+	alternateCoverDate := coverDateValue.AddDate(0, 0, 7).Format("2006-01-02")
 	// A later assignment for the same teacher/scope can keep a future cover valid
 	// after an older, non-overlapping assignment row is revoked.
 	var alternateSectionID,alternateOriginalAssignmentID,expiredSubstituteAssignmentID,eligibleSubstituteAssignmentID,alternateTimetableEntryID int64
@@ -488,8 +495,8 @@ func TestStaffSubstitutionV60DatabaseGuardsPostgresIntegration(t *testing.T) {
 		VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$8) RETURNING id`,schoolID,yearID,secondSectionID,subjectID,secondOriginalID,secondOriginalAssignmentID,fourthPeriodID,actorPrincipalID).Scan(&pastEntryID);err!=nil{t.Fatalf("create original teacher's third-period timetable entry: %v",err)}
 	var pastSubstitutionID int64
 	err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
-		VALUES($1,$2,$3,(date_trunc('week',CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date-7),$4,$5,'Completed cover history',$4) RETURNING id`,
-		schoolID,pastEntryID,fourthPeriodID,secondOriginalID,substituteID).Scan(&pastSubstitutionID)
+		VALUES($1,$2,$3,$6::date,$4,$5,'Completed cover history',$4) RETURNING id`,
+		schoolID,pastEntryID,fourthPeriodID,secondOriginalID,substituteID,pastCoverDate).Scan(&pastSubstitutionID)
 	if err!=nil{t.Fatalf("create past dated substitution history: %v",err)}
 	if cancelErr:=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID,schoolID,pastSubstitutionID);!errors.Is(cancelErr,ErrStaffSubstitutionNotCancellable){
 		t.Fatalf("completed substitution cancellation error=%v want ErrStaffSubstitutionNotCancellable",cancelErr)
@@ -657,7 +664,7 @@ if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID
 	if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID,schoolID,alternateSubstitutionID);err!=nil{t.Fatalf("cancel active alternate-assignment fixture substitution: %v",err)}
 
 	// Replacement candidate lookup excludes only the source cover and its current substitute.
-	replacementDate:=nowIST.AddDate(0,0,daysUntilMonday+7).Format("2006-01-02")
+	replacementDate:=coverDateValue.AddDate(0,0,7).Format("2006-01-02")
 	var replacementOldID int64
 	if err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
 		VALUES($1,$2,$3,$4::date,$5,$6,'Initial replacement fixture',$5) RETURNING id`,schoolID,timetableEntryID,thirdPeriodID,replacementDate,originalID,substituteID).Scan(&replacementOldID);err!=nil{t.Fatalf("create replacement source cover: %v",err)}
@@ -689,7 +696,7 @@ if err=(&AcademicRepository{db:tx}).CancelStaffSubstitution(ctx,actorPrincipalID
 	if _,err=tx.Exec(ctx,`UPDATE auth_principals SET status='disabled' WHERE id=$1`,substituteID);err!=nil{t.Fatalf("disable canonical substitute principal after completed cover: %v",err)}
 	canonicalStatus,err:=tx.Begin(ctx);if err!=nil{t.Fatalf("begin canonical principal validation savepoint: %v",err)}
 	_,canonicalStatusErr:=canonicalStatus.Exec(ctx,`INSERT INTO staff_substitutions(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
-		VALUES($1,$2,$3,(date_trunc('week',CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date+7),$4,$5,'Disabled principal must not be assignable',$4)`,schoolID,pastEntryID,fourthPeriodID,originalID,substituteID)
+		VALUES($1,$2,$3,$6::date,$4,$5,'Disabled principal must not be assignable',$4)`,schoolID,pastEntryID,fourthPeriodID,originalID,substituteID,coverDate)
 	if rollbackErr:=canonicalStatus.Rollback(ctx);rollbackErr!=nil{t.Fatalf("rollback canonical principal validation savepoint: %v",rollbackErr)}
 	if canonicalStatusErr==nil{t.Fatal("disabled canonical auth principal was accepted as a substitute while legacy users.status remained active")}
 }

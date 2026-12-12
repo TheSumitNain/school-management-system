@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"school-management-system/internal/schooltime"
 )
 
 // TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration
@@ -96,7 +97,7 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 	// explicitly configured timezone. Configure the foreign fixture school
 	// before creating timetable entries; the home-school context above does
 	// not configure or substitute for the foreign tenant's timezone.
-	if _, err := tx.Exec(ctx, `UPDATE schools SET timezone='Asia/Kolkata' WHERE id=$1`, foreignSchoolID); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE schools SET timezone='America/Los_Angeles' WHERE id=$1`, foreignSchoolID); err != nil {
 		t.Fatalf("configure foreign school timezone: %v", err)
 	}
 
@@ -208,12 +209,15 @@ func TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration(t
 		t.Fatalf("create foreign substitute assignment: %v", err)
 	}
 
-	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
-	daysUntilMonday := (int(time.Monday) - int(nowIST.Weekday()) + 7) % 7
-	if daysUntilMonday == 0 {
-		daysUntilMonday = 7
-	}
-	coverDate := nowIST.AddDate(0, 0, daysUntilMonday).Format("2006-01-02")
+	foreignCalendar, calendarErr := schooltime.NewCalendar("America/Los_Angeles")
+	if calendarErr != nil { t.Fatalf("create foreign-school calendar: %v", calendarErr) }
+	foreignTodayValue, calendarErr := foreignCalendar.TodayDateAt(time.Now())
+	if calendarErr != nil { t.Fatalf("derive foreign-school date: %v", calendarErr) }
+	foreignToday, calendarErr := time.Parse("2006-01-02", foreignTodayValue)
+	if calendarErr != nil { t.Fatalf("parse foreign-school date %q: %v", foreignTodayValue, calendarErr) }
+	daysUntilMonday := (int(time.Monday) - int(foreignToday.Weekday()) + 7) % 7
+	if daysUntilMonday == 0 { daysUntilMonday = 7 }
+	coverDate := foreignToday.AddDate(0, 0, daysUntilMonday).Format("2006-01-02")
 	var foreignSubstitutionEntryID, foreignUncoveredEntryID int64
 	for _, lesson := range []struct {
 		periodID, assignmentID int64

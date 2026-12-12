@@ -39,19 +39,19 @@ func TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgr
 		t.Fatalf("grant School Admin role to integration actor: %v", err)
 	}
 	suffix := fmt.Sprintf("%x", time.Now().UnixNano())
-	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
-	todayIST := nowIST.Format("2006-01-02")
-	daysUntilMonday := (int(time.Monday) - int(nowIST.Weekday()) + 7) % 7
+	now := time.Now()
+	schoolToday, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, now)
+	daysUntilMonday := (int(time.Monday) - int(schoolToday.Weekday()) + 7) % 7
 	if daysUntilMonday == 0 {
 		daysUntilMonday = 7
 	}
-	coverDate := nowIST.AddDate(0, 0, daysUntilMonday+14).Format("2006-01-02")
+	coverDate := schoolToday.AddDate(0, 0, daysUntilMonday+14).Format("2006-01-02")
 
 	var yearID, classID, sectionID, subjectID, periodID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years
 		(school_id,name,starts_on,ends_on,status)
 		VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`,
-		schoolID, "Assignment Substitution Race "+suffix, todayIST).Scan(&yearID); err != nil {
+		schoolID, "Assignment Substitution Race "+suffix, schoolTodayDate).Scan(&yearID); err != nil {
 		t.Fatalf("create race academic year: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO classes(school_id,name)
@@ -162,7 +162,7 @@ func TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgr
 	endResults := make(chan endOutcome, 1)
 	go func() {
 		result, endErr := NewAcademicRepository(pool).EndTeacherSubjectAssignmentWithResolutions(
-			ctx, actorPrincipalID, schoolID, endingAssignmentID, nowIST,
+			ctx, actorPrincipalID, schoolID, endingAssignmentID, now,
 			[]TeacherAssignmentTimetableResolution{{
 				TimetableEntryID: entryID,
 				ReplacementAssignmentID: &replacementAssignmentID,
@@ -302,14 +302,16 @@ func TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresInt
 	}
 
 	suffix := fmt.Sprintf("%x", time.Now().UnixNano())
-	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
-	todayIST := nowIST.Format("2006-01-02")
-	daysUntilWednesday := (int(time.Wednesday) - int(nowIST.Weekday()) + 7) % 7
-	if daysUntilWednesday == 0 { daysUntilWednesday = 7 }
-	coverDate := nowIST.AddDate(0, 0, daysUntilWednesday+14).Format("2006-01-02")
+	now := time.Now()
+	schoolToday, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, now)
+	daysUntilWednesday := (int(time.Wednesday) - int(schoolToday.Weekday()) + 7) % 7
+	if daysUntilWednesday == 0 {
+		daysUntilWednesday = 7
+	}
+	coverDate := schoolToday.AddDate(0, 0, daysUntilWednesday+14).Format("2006-01-02")
 
 	var yearID, classID, sectionID, subjectID, periodID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status) VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`, schoolID, "Assignment Replacement Race "+suffix, todayIST).Scan(&yearID); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status) VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`, schoolID, "Assignment Replacement Race "+suffix, schoolTodayDate).Scan(&yearID); err != nil {
 		t.Fatalf("create race academic year: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO classes(school_id,name) VALUES($1,$2) RETURNING id`, schoolID, "Assignment Replacement Race "+suffix).Scan(&classID); err != nil {
@@ -414,7 +416,7 @@ func TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresInt
 	endResults := make(chan endOutcome, 1)
 	go func() {
 		result, endErr := NewAcademicRepository(pool).EndTeacherSubjectAssignmentWithResolutions(
-			ctx, actorPrincipalID, schoolID, endingAssignmentID, nowIST,
+			ctx, actorPrincipalID, schoolID, endingAssignmentID, now,
 			[]TeacherAssignmentTimetableResolution{
 				{TimetableEntryID: entryIDs[0], ReplacementAssignmentID: &replacementAssignmentID},
 				{TimetableEntryID: entryIDs[1], ReplacementAssignmentID: &replacementAssignmentID},
@@ -526,14 +528,16 @@ func TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgr
 	}
 
 	suffix := fmt.Sprintf("%x", time.Now().UnixNano())
-	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
-	todayIST := nowIST.Format("2006-01-02")
-	daysUntilWednesday := (int(time.Wednesday) - int(nowIST.Weekday()) + 7) % 7
-	if daysUntilWednesday == 0 { daysUntilWednesday = 7 }
-	coverDate := nowIST.AddDate(0, 0, daysUntilWednesday+14).Format("2006-01-02")
+	now := time.Now()
+	schoolToday, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, now)
+	daysUntilWednesday := (int(time.Wednesday) - int(schoolToday.Weekday()) + 7) % 7
+	if daysUntilWednesday == 0 {
+		daysUntilWednesday = 7
+	}
+	coverDate := schoolToday.AddDate(0, 0, daysUntilWednesday+14).Format("2006-01-02")
 
 	var yearID, classID, sectionID, subjectID, periodID int64
-	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status) VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`, schoolID, "Assignment Replacement Race "+suffix, todayIST).Scan(&yearID); err != nil {
+	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status) VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`, schoolID, "Assignment Replacement Race "+suffix, schoolTodayDate).Scan(&yearID); err != nil {
 		t.Fatalf("create race academic year: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO classes(school_id,name) VALUES($1,$2) RETURNING id`, schoolID, "Assignment Replacement Race "+suffix).Scan(&classID); err != nil {
@@ -613,7 +617,7 @@ func TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgr
 	type endOutcome struct { result *EndTeacherSubjectAssignmentResult; err error }
 	endResults := make(chan endOutcome, 1)
 	go func() {
-		result, endErr := NewAcademicRepository(pool).EndTeacherSubjectAssignmentWithResolutions(ctx, actorPrincipalID, schoolID, endingAssignmentID, nowIST,
+		result, endErr := NewAcademicRepository(pool).EndTeacherSubjectAssignmentWithResolutions(ctx, actorPrincipalID, schoolID, endingAssignmentID, now,
 			[]TeacherAssignmentTimetableResolution{
 				{TimetableEntryID: entryIDs[0], ReplacementAssignmentID: &replacementAssignmentID},
 				{TimetableEntryID: entryIDs[1], ReplacementAssignmentID: &replacementAssignmentID},
@@ -728,19 +732,19 @@ func TestSubstitutionCreationSerializesWithTimetableEntryDeletionPostgresIntegra
 	}
 
 	suffix := fmt.Sprintf("%x", time.Now().UnixNano())
-	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
-	todayIST := nowIST.Format("2006-01-02")
-	daysUntilMonday := (int(time.Monday) - int(nowIST.Weekday()) + 7) % 7
+	now := time.Now()
+	schoolToday, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, now)
+	daysUntilMonday := (int(time.Monday) - int(schoolToday.Weekday()) + 7) % 7
 	if daysUntilMonday == 0 {
 		daysUntilMonday = 7
 	}
-	coverDate := nowIST.AddDate(0, 0, daysUntilMonday+14).Format("2006-01-02")
+	coverDate := schoolToday.AddDate(0, 0, daysUntilMonday+14).Format("2006-01-02")
 
 	var yearID, classID, sectionID, subjectID, periodID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years
 		(school_id,name,starts_on,ends_on,status)
 		VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`,
-		schoolID, "Substitution Entry Delete Race "+suffix, todayIST).Scan(&yearID); err != nil {
+		schoolID, "Substitution Entry Delete Race "+suffix, schoolTodayDate).Scan(&yearID); err != nil {
 		t.Fatalf("create race academic year: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO classes(school_id,name)
@@ -969,19 +973,19 @@ func TestSubstitutionCreationSerializesWithTimetableEntryUpdatePostgresIntegrati
 	}
 
 	suffix := fmt.Sprintf("%x", time.Now().UnixNano())
-	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
-	todayIST := nowIST.Format("2006-01-02")
-	daysUntilMonday := (int(time.Monday) - int(nowIST.Weekday()) + 7) % 7
+	now := time.Now()
+	schoolToday, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, now)
+	daysUntilMonday := (int(time.Monday) - int(schoolToday.Weekday()) + 7) % 7
 	if daysUntilMonday == 0 {
 		daysUntilMonday = 7
 	}
-	coverDate := nowIST.AddDate(0, 0, daysUntilMonday+14).Format("2006-01-02")
+	coverDate := schoolToday.AddDate(0, 0, daysUntilMonday+14).Format("2006-01-02")
 
 	var yearID, classID, sectionID, subjectID, periodID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years
 		(school_id,name,starts_on,ends_on,status)
 		VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`,
-		schoolID, "Substitution Entry Update Race "+suffix, todayIST).Scan(&yearID); err != nil {
+		schoolID, "Substitution Entry Update Race "+suffix, schoolTodayDate).Scan(&yearID); err != nil {
 		t.Fatalf("create race academic year: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO classes(school_id,name)
@@ -1233,12 +1237,13 @@ func TestTimetableEntryUpdateBeforeSubstitutionCreationRejectsStaleEntryPostgres
 	}
 
 	suffix := fmt.Sprintf("%08x", uint32(time.Now().UnixNano()))
-	todayIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60)).Format("2006-01-02")
+	now := time.Now()
+	_, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, now)
 	var yearID, classID, sectionID, subjectID, oldPeriodID, newPeriodID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years
 		(school_id,name,starts_on,ends_on,status)
 		VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`,
-		schoolID, "Stale Substitution Request "+suffix, todayIST).Scan(&yearID); err != nil {
+		schoolID, "Stale Substitution Request "+suffix, schoolTodayDate).Scan(&yearID); err != nil {
 		t.Fatalf("create race academic year: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO classes(school_id,name)
@@ -1346,7 +1351,7 @@ func TestTimetableEntryUpdateBeforeSubstitutionCreationRejectsStaleEntryPostgres
 	// update. The repository must not attach it to the newly assigned entry.
 	_, createErr := NewAcademicRepository(pool).CreateStaffSubstitution(
 		ctx, actorPrincipalID, schoolID, entryID, originalTeacherID,
-		substituteTeacherID, todayIST, nil, "Stale request after timetable update",
+		substituteTeacherID, schoolTodayDate, nil, "Stale request after timetable update",
 	)
 	if !errors.Is(createErr, ErrStaffSubstitutionNotFound) {
 		t.Fatalf("stale substitution request error=%v; want %v", createErr, ErrStaffSubstitutionNotFound)
@@ -1415,13 +1420,13 @@ func TestConcurrentTeacherAssignmentEndsSerializeOnSharedReplacementAssignmentPo
 	}
 
 	suffix := fmt.Sprintf("%x", time.Now().UnixNano())
-	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
-	todayIST := nowIST.Format("2006-01-02")
+	now := time.Now()
+	_, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, now)
 	var yearID, classID, sectionID, subjectID, periodID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years
 		(school_id,name,starts_on,ends_on,status)
 		VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`,
-		schoolID, "Shared Replacement Assignment Race "+suffix, todayIST).Scan(&yearID); err != nil {
+		schoolID, "Shared Replacement Assignment Race "+suffix, schoolTodayDate).Scan(&yearID); err != nil {
 		t.Fatalf("create race academic year: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO classes(school_id,name)
@@ -1540,7 +1545,7 @@ func TestConcurrentTeacherAssignmentEndsSerializeOnSharedReplacementAssignmentPo
 		entryID := entryIDs[i]
 		go func(sourceAssignmentID, sourceEntryID int64) {
 			result, endErr := NewAcademicRepository(pool).EndTeacherSubjectAssignmentWithResolutions(
-				ctx, actorPrincipalID, schoolID, sourceAssignmentID, nowIST,
+				ctx, actorPrincipalID, schoolID, sourceAssignmentID, now,
 				[]TeacherAssignmentTimetableResolution{{
 					TimetableEntryID: sourceEntryID,
 					ReplacementAssignmentID: &replacementAssignment,
@@ -1593,7 +1598,7 @@ func TestConcurrentTeacherAssignmentEndsSerializeOnSharedReplacementAssignmentPo
 	var endedAssignments, assignmentEndAudits, entryReplacementAudits int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM teacher_subject_assignments
 		WHERE school_id=$1 AND id=ANY($2::bigint[]) AND effective_to=$3::date`,
-		schoolID, []int64{assignmentA, assignmentB}, todayIST).Scan(&endedAssignments); err != nil {
+		schoolID, []int64{assignmentA, assignmentB}, schoolTodayDate).Scan(&endedAssignments); err != nil {
 		t.Fatalf("verify both source assignments ended: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE action='school.teacher_subject_assignment.ended'),

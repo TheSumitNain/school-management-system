@@ -26,12 +26,12 @@ func runStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLock(t *testing.T, f
 	defer cancel()
 	ctx = integrationSchoolCalendarContextForSchool(t, ctx, f.pool, f.schoolID)
 
-	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
-	daysUntilMonday := (int(time.Monday) - int(nowIST.Weekday()) + 7) % 7
+	schoolToday, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, time.Now())
+	daysUntilMonday := (int(time.Monday) - int(schoolToday.Weekday()) + 7) % 7
 	if daysUntilMonday == 0 {
 		daysUntilMonday = 7
 	}
-	coverDate := nowIST.AddDate(0, 0, daysUntilMonday+14).Format("2006-01-02")
+	coverDate := schoolToday.AddDate(0, 0, daysUntilMonday+14).Format("2006-01-02")
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 
 	var teacherRoleID int64
@@ -69,8 +69,8 @@ func runStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLock(t *testing.T, f
 	var yearID, classID, sectionID, subjectID, periodID, assignmentID, entryID int64
 	if err := f.pool.QueryRow(ctx, `INSERT INTO academic_years
 		(school_id,name,starts_on,ends_on,status)
-		VALUES($1,$2,CURRENT_DATE-30,CURRENT_DATE+365,'active') RETURNING id`,
-		f.schoolID, "Leave Substitution Race "+suffix).Scan(&yearID); err != nil {
+		VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`,
+		f.schoolID, "Leave Substitution Race "+suffix, schoolTodayDate).Scan(&yearID); err != nil {
 		t.Fatalf("create academic year: %v", err)
 	}
 	if err := f.pool.QueryRow(ctx, `INSERT INTO classes(school_id,name)

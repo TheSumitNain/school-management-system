@@ -31,6 +31,7 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 		AND scope_type='school' AND role_key='school_admin' AND is_system=TRUE`,schoolID).Scan(&schoolAdminRoleID);err!=nil { t.Fatalf("load School Admin role: %v",err) }
 
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	schoolToday, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, time.Now())
 	setupTx, err := pool.Begin(ctx)
 	if err != nil { t.Fatalf("begin concurrent substitution fixture: %v", err) }
 	defer func() { _ = setupTx.Rollback(context.Background()) }()
@@ -83,7 +84,7 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 
 	var yearID,classID,sectionOne,sectionTwo,subjectID,periodID int64
 	if err := setupTx.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status)
-		VALUES($1,$2,CURRENT_DATE-30,CURRENT_DATE+365,'active') RETURNING id`,schoolID,"substitution-race-"+suffix).Scan(&yearID); err != nil { t.Fatalf("create race academic year: %v",err) }
+		VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`,schoolID,"substitution-race-"+suffix,schoolTodayDate).Scan(&yearID); err != nil { t.Fatalf("create race academic year: %v",err) }
 	if err := setupTx.QueryRow(ctx, `INSERT INTO classes(school_id,name) VALUES($1,$2) RETURNING id`,schoolID,"Substitution Race "+suffix).Scan(&classID); err != nil { t.Fatalf("create race class: %v",err) }
 	for i,target := range []*int64{&sectionOne,&sectionTwo} {
 		if err := setupTx.QueryRow(ctx,`INSERT INTO sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,$4) RETURNING id`,schoolID,yearID,classID,fmt.Sprintf("S%d",i+1)).Scan(target); err != nil { t.Fatalf("create race section %d: %v",i,err) }
@@ -108,10 +109,9 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	}
 	if err:=setupTx.Commit(ctx);err!=nil { t.Fatalf("commit concurrent substitution fixture: %v",err) }
 
-	nowIST:=time.Now().In(time.FixedZone("IST",5*60*60+30*60))
-	daysUntilMonday:=(int(time.Monday)-int(nowIST.Weekday())+7)%7
-	if daysUntilMonday==0 { daysUntilMonday=7 }
-	coverDate:=nowIST.AddDate(0,0,daysUntilMonday).Format("2006-01-02")
+	daysUntilMonday := (int(time.Monday) - int(schoolToday.Weekday()) + 7) % 7
+	if daysUntilMonday == 0 { daysUntilMonday = 7 }
+	coverDate := schoolToday.AddDate(0, 0, daysUntilMonday).Format("2006-01-02")
 
 	// Hold the exact V61 advisory lock before launching either insert. Both
 	// independent transactions must reach the real V61 trigger and wait there.

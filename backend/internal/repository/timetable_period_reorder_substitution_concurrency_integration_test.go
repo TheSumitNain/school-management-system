@@ -38,16 +38,17 @@ func TestTimetablePeriodReorderSerializesBehindSubstitutionCreationPostgresInteg
 	}
 
 	suffix := fmt.Sprintf("%x", time.Now().UnixNano())
-	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
-	daysUntilMonday := (int(time.Monday)-int(nowIST.Weekday())+7)%7
+	now := time.Now()
+	schoolToday, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, now)
+	daysUntilMonday := (int(time.Monday)-int(schoolToday.Weekday())+7)%7
 	if daysUntilMonday == 0 { daysUntilMonday = 7 }
-	coverDate := nowIST.AddDate(0, 0, daysUntilMonday+14).Format("2006-01-02")
+	coverDate := schoolToday.AddDate(0, 0, daysUntilMonday+14).Format("2006-01-02")
 	weekday := int(time.Monday)
 
 	var yearID, classID, sectionID, subjectID, periodID, neighbourPeriodID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status)
 		VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`,
-		schoolID, "Period Reorder Substitution Race "+suffix, nowIST.Format("2006-01-02")).Scan(&yearID); err != nil {
+		schoolID, "Period Reorder Substitution Race "+suffix, schoolTodayDate).Scan(&yearID); err != nil {
 		t.Fatalf("create academic year: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO classes(school_id,name) VALUES($1,$2) RETURNING id`,
