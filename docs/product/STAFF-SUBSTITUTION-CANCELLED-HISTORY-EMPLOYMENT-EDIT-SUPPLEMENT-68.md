@@ -1,5 +1,7 @@
 # Staff Substitution — Cancelled-History Employment Edit Boundary Supplement 68
 
+> **Historical evidence note.** This supplement records a focused employment/leave guard scenario and the validation state available when it was written. The current backend CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Do not interpret dated pending-CI wording below as the current dashboard.
+
 ## Purpose
 
 V109 must protect active coverage without permanently freezing staff employment dates because of completed substitution history.
