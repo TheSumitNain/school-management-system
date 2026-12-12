@@ -1,5 +1,7 @@
 # Staff Substitution — V106 Inclusive Final Working Date Supplement 65
 
+> **Historical evidence note.** This supplement records a focused employment/leave guard scenario and the validation state available when it was written. The current backend CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Do not interpret dated pending-CI wording below as the current dashboard.
+
 ## Purpose
 
 Complement the negative V106 tests by proving that the final working date is inclusive for both teachers.
@@ -30,4 +32,4 @@ The same successful creation continues to exercise the V105 uncovered-period res
 ## Validation status
 
 - Test and documentation committed on `feature/academic-assignment-lifecycle`.
-- Backend PostgreSQL integration and `go vet` validation are pending CI.
+- At this supplement's checkpoint, backend PostgreSQL integration and `go vet` validation were pending. Consult the current-status ledger for later full-suite evidence.
