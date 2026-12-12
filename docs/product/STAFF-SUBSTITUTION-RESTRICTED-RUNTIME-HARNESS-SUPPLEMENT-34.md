@@ -1,5 +1,7 @@
 # Staff Substitution Restricted Runtime Test Harness Design — Supplement 34
 
+> **Historical harness-design snapshot.** This document describes the earlier boundary-only two-pool harness proposal. Later operation-level runtime evidence is consolidated in [Supplement 99](STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99.md). The current release decision, CI status and production provisioning gate are maintained in the [current-status ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md); this design note is not evidence that those gates remain pending or have passed.
+
 **Date:** 2026-12-11  
 **Batch:** 51  
 **Scope:** Lock the test harness boundary before adding successful runtime DML tests.
