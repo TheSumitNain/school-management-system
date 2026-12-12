@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Branch / PR head before this documentation batch's ledger commit:** `d7d574ed5e2d90ccd93870c31d4b49262883adb6`  
+**Branch / PR head before this documentation batch's ledger commit:** `c9268b066c2f81feab4bae08a6adb3128cd9f1b7`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
@@ -279,3 +279,12 @@ For every future Staff Substitution batch:
 - Current CI evidence remains bounded to completed successful backend runs [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) and [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113). Later backend run [48936797762](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797762) was cancelled during PostgreSQL integration; `go vet` was skipped. Frontend runs [48936493938](https://github.com/TheSumitNain/school-management-system/actions/runs/48936493938) and [48936797737](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797737) were cancelled before Playwright completed. Browser acceptance remains OPEN.
 - Production DB-role provisioning remains BLOCKED / NOT APPROVED; authenticated School Admin live acceptance and local Windows focused validation remain OPEN. PR #8 remains Draft.
 - Documentation-only. No source, tests, migrations, grants, deployment configuration, production secrets or PR state changed. No release gate advanced in this batch.
+
+
+## Documentation cross-reference synchronization — 12 Dec 2026
+
+- Added a current-evidence boundary to the completion specification so the requirements/verification matrix cannot be mistaken for a current pass report; it points readers to this ledger and identifies the verified application source SHA.
+- Added the reciprocal current-verification boundary to the backend contract; it points to the completion matrix and this ledger and explicitly distinguishes disposable-CI role evidence from production provisioning approval.
+- Commits: completion specification `9ceafd045700aed1222fd8dcc64c82e6e8a1dedf`; backend contract `c9268b066c2f81feab4bae08a6adb3128cd9f1b7`.
+- This ledger update was prepared against the verified pre-update branch/PR head `c9268b066c2f81feab4bae08a6adb3128cd9f1b7`. Application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- No requirement or backend invariant was changed because no mismatch was established. No application code, tests, migrations, grants, deployment settings, production secrets or PR state changed. No release gate advanced. Browser acceptance, production provisioning, authenticated School Admin acceptance and local Windows validation remain open.
