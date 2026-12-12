@@ -1,0 +1,89 @@
+# Staff Substitution — Current Status and Work Ledger
+
+**Status date:** 12 Dec 2026  
+**Repository:** `TheSumitNain/school-management-system`  
+**Working branch:** `feature/academic-assignment-lifecycle`  
+**Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
+**Current branch / PR head at this checkpoint:** `c125067011c3df239d0287ccc1a045c6ebb86357`  
+**Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
+
+> This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
+
+## 1. Current decision
+
+**Staff Substitution is NOT COMPLETE and PR #8 must remain Draft.** The implementation and backend verification are substantially advanced, but browser acceptance and external release evidence are still open. Do not start the main Timetable page until the exit gates in section 4 are closed or explicitly accepted as deferred by the product owner.
+
+Do not publish a precise overall completion percentage as a measured fact. There is no agreed weighted checklist that makes a percentage reproducible. Report progress by the gate matrix below instead.
+
+## 2. Verified implementation baseline
+
+- The V112 behavioral regression coverage was added in source commit `d9e6a6792e25b70882ca8816922669c34db53cd4`. The workflow integration test exercises disabling the substitute's legacy `users.status` while a future active cover exists and expects rejection.
+- Source commit `528df2243cd37527968cf2b6a549af0f35ecda76` includes that test and the backend contract documentation.
+- Backend PR CI [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) completed **PASS** on exact source head `528df224`, including Go/PostgreSQL integration tests and `go vet`.
+- Subsequent commits through current branch head `c1250670` are documentation-only. No application code changed after the backend-tested source head.
+- PR #8 and the working branch were checked and both pointed to `c125067011c3df239d0287ccc1a045c6ebb86357`; PR is open and Draft.
+
+## 3. Gate matrix
+
+| Gate | Current state | Evidence / closure condition |
+|---|---|---|
+| Backend Go + PostgreSQL integration + vet | **PASS** on source head `528df224` | CI run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680). Do not rerun without source/test changes. |
+| Migration-owner/runtime-role separation and CI runtime privilege audit | **PASS in CI fixture** | Included in backend workflow evidence. This is not production provisioning proof. |
+| Frontend typecheck / production build | **Not a final accepted gate** | Earlier run on the same source head reported build success, but the latest retry was cancelled during the build step. A successful final-head run is still required. |
+| Playwright browser acceptance | **OPEN — no pass** | Run [48932310900](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310900) was cancelled. Retry job `150498920976` was also cancelled during “Build frontend”; Chromium install and Playwright were skipped. Re-run the frontend workflow and retain the completed browser result/artifacts. |
+| Production DB-role provisioning | **BLOCKED / NOT APPROVED** | Deployment owner must provide the real production provisioning manifest/script or managed-database procedure, then complete review and deployment-equivalent restricted-runtime testing. CI disposable roles do not satisfy this gate. |
+| Authenticated School Admin live acceptance | **OPEN** | Record who performed acceptance, environment/build, scenarios, results and defects. Do not claim based on automated fixtures. |
+| Local Windows focused validation | **OPEN** | Run focused checks in the actual Windows development environment and record exact commands/results. Do not infer from Linux CI. |
+
+## 4. Exit checklist — close with evidence
+
+### Automated browser acceptance
+- [ ] Frontend workflow completes successfully on the current application source.
+- [ ] Full Playwright browser suite passes; no cancellation is counted as a pass.
+- [ ] Any failure is diagnosed from its trace/log and fixed only when reproduced; focused tests then full suite.
+- [ ] Record exact workflow run, source SHA, test counts and artifact/trace reference.
+
+### Production deployment-role proof
+- [ ] Deployment owner supplies the actual provisioning artifact or managed-database procedure.
+- [ ] Review effective grants operation-by-operation against the documented minimum privilege matrix.
+- [ ] Verify API connects as `school_runtime`, without owner/migrator membership or DDL rights.
+- [ ] Verify migration job uses the separate migrator/owner path.
+- [ ] Run deployment-equivalent tests proving protected tables/functions cannot be mutated directly by runtime.
+- [ ] Record reviewer, environment, artifact revision and test evidence. Until then, status remains **NOT APPROVED**.
+
+### Live and local acceptance
+- [ ] Authenticated School Admin completes create, replace, cancel, uncovered-period, history/filter and permission scenarios; record results.
+- [ ] Local Windows focused validation is run and recorded with exact commands and outcomes.
+
+### Release decision
+- [ ] All required gates above are closed or the product owner explicitly approves a documented deferral.
+- [ ] Completion spec and backend contract agree with shipped behavior.
+- [ ] PR #8 is no longer Draft only after all required evidence is reviewed.
+
+## 5. Work already completed — do not repeat without a reason
+
+- Core Staff Substitution UI/API/database lifecycle implementation and associated eligibility, employment-date, leave, concurrency and timezone guards are documented in the completion spec and backend contract.
+- V111 preserves the V94 academic-year overlap lock scope in both migration directions.
+- V112 migrates the legacy `users.status` login-disable guard to school-local date handling.
+- V112 behavioral integration coverage was added in `d9e6a679` and backend CI passed on `528df224`.
+- CI migration-owner/runtime-role fixture and runtime privilege audit passed in the backend workflow on `528df224`.
+- Do not rerun already-passing backend suites merely to create activity. Rerun only after relevant source, migration, test or workflow changes.
+
+## 6. Documentation ownership and no-repeat workflow
+
+For every future Staff Substitution batch:
+
+1. Read this file first, then the completion spec, backend contract and deployment supplement.
+2. Select the first genuinely open item from section 4; do not revisit a completed item unless new evidence invalidates it.
+3. Work only on documentation when the user has instructed that documentation is the sole scope. Do not make application-code changes, alter DB grants, run deployment actions or change PR state under that instruction.
+4. Update this ledger's gate matrix and evidence links, plus the relevant detailed document, in the same documentation batch.
+5. Keep historical checkpoints labelled as historical. Do not describe an old source SHA as the current branch head.
+6. Verify branch head and PR head after documentation commits; state separately the current documentation head and the application source SHA to which CI applies.
+7. Never report a cancelled, queued or in-progress workflow as a pass. Never convert an external blocker into a claimed completion.
+8. End each batch with: files changed, commit SHA(s), exact gate advanced (if any), and remaining blockers. If no gate advanced, say so plainly.
+
+## 7. Detailed references
+
+- [Staff Substitution completion specification](STAFF-SUBSTITUTION-PAGE-COMPLETION-SPEC.md) — product behavior, UI scope, acceptance criteria and historical implementation checkpoints.
+- [Backend Staff Substitutions contract](../backend/STAFF-SUBSTITUTIONS.md) — endpoints, authorization, persistence, locks, migrations and backend invariants.
+- [Deployment role provisioning review supplement 98](STAFF-SUBSTITUTION-DEPLOYMENT-ROLE-PROVISIONING-REVIEW-SUPPLEMENT-98.md) — production role model, grant review and required deployment-owner evidence.
