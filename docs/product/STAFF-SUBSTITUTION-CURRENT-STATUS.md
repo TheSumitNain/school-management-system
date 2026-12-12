@@ -4,10 +4,11 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Current branch / PR head:** `d300f56f01bb70e610920eaadab656b81d071c8c`  
-**Latest backend CI:** [48964838695](https://github.com/TheSumitNain/school-management-system/actions/runs/48964838695) — **PASS** on exact current head; migration-owner/runtime separation, all migrations, runtime privilege audit, protected-object ownership, PostgreSQL integration tests and `go vet` passed.  
-**Latest frontend CI:** [48964838721](https://github.com/TheSumitNain/school-management-system/actions/runs/48964838721) — build and Chromium setup **PASS**; full Playwright **FAILED** with **223 passed / 25 failed**. All dedicated Staff Substitution functional tests passed; the shared Staff Management responsive test also passed its Substitution tab narrow/tablet/desktop width checks before failing later in the Leave/Holiday portion.
-
+**Current documentation branch / PR head:** `32ec2704e6a49c64e4552c711103fd41040c0d81`  
+**Application source head:** `d300f56f01bb70e610920eaadab656b81d071c8c` (the later commits through `32ec2704` are documentation-only).  
+**Latest backend CI:** [48969856963](https://github.com/TheSumitNain/school-management-system/actions/runs/48969856963) — **PASS** on documentation head `32ec2704` (application source remains `d300f56f`); migrations, runtime-role audit, PostgreSQL integration and `go vet` passed.  
+**Latest frontend CI:** [48969857038](https://github.com/TheSumitNain/school-management-system/actions/runs/48969857038) — TypeScript/Vite build and Chromium setup **PASS**; Playwright **FAILED** with **223 passed / 25 failed**. The 25 failures listed by CI do not include a dedicated Staff Substitution functional test; the shared Staff Management responsive test fails later in its Leave/Holiday path.
+**Latest supplied Windows validation:** `npm run typecheck` and `npm run build` **PASS**; backend `go vet ./...` returned without diagnostics; `go test` packages reported `ok` but ended with a Windows `unlinkat ... api.test.exe` file-lock cleanup error; combined Playwright run **FAILED (99 passed / 65 failed)**. The pasted log does not include the local Git SHA, so this result is recorded separately and is not attributed to `d300f56f` or `32ec2704`.
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints below are historical evidence, not current status. Update this ledger whenever a gate changes; never leave an older checkpoint labelled as the current state.
 
 ## 1. Current decision
@@ -20,25 +21,54 @@ Do not publish a precise overall completion percentage as a measured fact. There
 
 ## 2. Verified implementation and repository baseline
 
-- Application UI/API behavior is unchanged since `9766054741e3e12ae6dad111752c5cf52f1714dd`; this batch changes only substitution integration-test fixture date derivation across workflow and concurrency suites, not production runtime behavior. E2E instrumentation commits `f3416179` and `db107b64` followed the application-source commit.
-- Backend run [48960687351](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687351) completed **PASS** on `8dfaa802`: disposable migration-owner/runtime-role setup, migrations, restricted-runtime privilege audit, protected-object ownership checks, PostgreSQL integration tests and `go vet`.
-- Frontend run [48960687382](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687382) completed on `8dfaa802`: build and Chromium passed; full Playwright failed with 222 passed / 26 failed. The only Staff Substitution failure is the create/replace/cancel lifecycle test; eight other substitution scenarios passed. The prior run [48957256715](https://github.com/TheSumitNain/school-management-system/actions/runs/48957256715) completed with 222 passed / 26 failed; one substitution test failed because total lesson-option reads expected 1 while legitimate initial reads made it 3.
-- Commit `b76e7605` fixes the substitution E2E assertion by capturing the settled lesson-lookup count after lesson selection and asserting create/replace/cancel do not increase it. The full rerun must complete before this browser gate is closed.
-- Branch and PR #8 were aligned at `b76e760551777337243eff8765be619677f3825d` before this batch; PR remains open and Draft.
-- A fresh, non-truncated recursive repository-tree audit found no checked-in production deployment manifest, runtime provisioning script or managed-database procedure in the branch. This is limited to checked-in repository content; it does not prove that external hosting configuration does not exist.
-- CI's disposable PostgreSQL roles are test-fixture evidence only. They do not authorize production grants or close the deployment-owner provisioning gate.
+- The current application source checkpoint is `d300f56f01bb70e610920eaadab656b81d071c8c`. The documentation-only branch checkpoint at the time of this ledger refresh is `32ec2704e6a49c64e4552c711103fd41040c0d81`; do not treat the docs SHA as a new application-code revision.
+- Backend CI [48969856963](https://github.com/TheSumitNain/school-management-system/actions/runs/48969856963) completed **PASS** on docs head `32ec2704`, with application source unchanged from `d300f56f`. It passed migration-owner/runtime-role separation, migrations, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration and `go vet`.
+- Frontend CI [48969857038](https://github.com/TheSumitNain/school-management-system/actions/runs/48969857038) completed **FAILED**: TypeScript/Vite build and Chromium setup passed; Playwright reported **223 passed / 25 failed**. Its failed-test list contains no dedicated Staff Substitution functional test. The shared Staff Management responsive test failed in its later Leave/Holiday flow, so it does not certify the whole responsive test or landscape path.
+- The separately supplied local Windows run is recorded below. Its source SHA is absent from the pasted terminal output. Therefore its **99 passed / 65 failed** Playwright result must not be merged with or attributed to either CI checkpoint. Nine Staff Substitution-related tests are listed among its failures; these require diagnosis/reproduction before classifying them as implementation defects.
+- The checked-in repository audit found no production deployment manifest, runtime provisioning script or managed-database procedure. This finding is limited to checked-in repository content and does not prove external hosting configuration is absent.
+- CI disposable PostgreSQL roles and local lab role checks are test/lab evidence only. They do not authorize production grants or close the deployment-owner provisioning gate.
 
 ## 3. Gate matrix
 
 | Gate | Current state | Evidence / closure condition |
 |---|---|---|
-| Backend Go + PostgreSQL integration + vet | **PASS on `8dfaa802`** | [48960687351](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687351) passed migrations, restricted-runtime audit, PostgreSQL integration and `go vet` on the school-calendar fixture batch. |
-| Migration-owner/runtime-role separation and CI runtime privilege audit | **PASS on `8dfaa802`** | [48960687351](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687351) passed role separation, migrations, restricted-runtime audit and ownership assertions. This is not production provisioning proof. |
-| Frontend typecheck / production build | **PASS on `8dfaa802`** | [48960687382](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687382) passed TypeScript/Vite production build and Chromium installation. |
-| Playwright browser acceptance | **OPEN — latest full run FAILED (222 passed / 26 failed)** | [48960687382](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687382) uploaded artifact `16611327878`. One Staff Substitution lifecycle test failed because replacement triggered two exact-entry lesson-option reads (old debounced search then cleared search); targeted UI/E2E correction is prepared. Other 25 failures are outside this page. |
+| Backend Go + PostgreSQL integration + vet | **PASS on docs head `32ec2704` / source `d300f56f`** | [48969856963](https://github.com/TheSumitNain/school-management-system/actions/runs/48969856963) passed migrations, restricted-runtime audit, PostgreSQL integration and `go vet`. Separate Windows `go test` reported package successes but ended with a file-lock cleanup error; local clean completion is not yet established. |
+| Migration-owner/runtime-role separation and CI runtime privilege audit | **PASS on docs head `32ec2704`** | [48969856963](https://github.com/TheSumitNain/school-management-system/actions/runs/48969856963) passed role separation, migrations, restricted-runtime audit and ownership assertions. This is not production provisioning proof. |
+| Frontend typecheck / production build | **PASS in CI and supplied Windows run** | CI [48969857038](https://github.com/TheSumitNain/school-management-system/actions/runs/48969857038) passed build/Chromium setup; local `npm run typecheck` and `npm run build` also passed. |
+| Playwright browser acceptance | **OPEN — CI FAILED (223 passed / 25 failed); local FAILED (99 passed / 65 failed)** | CI [48969857038](https://github.com/TheSumitNain/school-management-system/actions/runs/48969857038), artifact `16615731625`: no dedicated substitution functional test in the 25-failure list; shared responsive test fails later in Leave/Holiday. Local Windows log has no source SHA and lists nine substitution-related failures (see local evidence section); diagnose these before closing the page gate. |
 | Production DB-role provisioning | **BLOCKED / NOT APPROVED** | No checked-in production provisioning artifact/procedure was found in the complete repository tree audit. Deployment owner must provide the real manifest/script or managed-database procedure, then complete review and deployment-equivalent restricted-runtime testing. |
 | Authenticated School Admin live acceptance | **OPEN** | Record who performed acceptance, environment/build, scenarios, results and defects. Automated fixtures do not substitute for this. |
-| Local Windows focused validation | **OPEN** | Run focused checks in the actual Windows development environment and record exact commands/results. Do not infer from Linux CI. |
+| Local Windows focused validation | **PARTIAL / NOT CLEAN** | Supplied run: frontend typecheck/build pass; `go vet` returned without diagnostics; `go test` ended with `unlinkat ... api.test.exe` file-lock cleanup error; Playwright 99/164 passed. Record the exact local HEAD and resolve/reproduce the failures before marking complete. |
+
+## Local Windows validation — supplied terminal log, 12 Dec 2026
+
+The user supplied the following local run output. The source commit SHA was not included in the log; keep this evidence separate from CI results until the local checkout SHA is recorded.
+
+| Command | Observed result |
+|---|---|
+| `go test -count=1 -p 1 ./...` | Every printed Go package reported `ok` or `[no test files]`, but Go then failed to remove `api.test.exe`: Windows reported that the file was being used by another process. Treat the command as **not cleanly completed**, not as a full PASS. |
+| `go vet ./...` | Command returned to the prompt with no diagnostics shown. |
+| `npm run typecheck` | **PASS**, including the centralized design-token check and TypeScript build. |
+| `npm run build` | **PASS**, including design-token check and Vite production build (1706 modules). |
+| `npm run test:e2e -- e2e/staff-management.spec.ts e2e/staff-responsive.spec.ts e2e/staff-substitution-timetable.spec.ts` | **FAILED: 99 passed / 65 failed** out of 164 tests (24.3 minutes). |
+
+### Staff Substitution failures in that local Playwright run
+
+The failed-test list includes these nine substitution scenarios:
+
+- `staff substitution history exports every matching page` — expected 51-row pagination text was not present.
+- `staff substitution export rejects a failed later page without downloading partial CSV` — export button remained disabled while the workspace was still loading.
+- `staff substitution assigns a dated cover, validates the timetable weekday and retains cancellation history` — timed out waiting for the assignment action to become available.
+- `staff substitution clears a stale candidate after the server rejects an availability race` — listed as failed; inspect its attached error context/trace before classifying the cause.
+- `substitution history clamps to the last valid page when the server-side total shrinks` — listed as failed; inspect trace.
+- `substitution list staff filter can be reset without changing the default date window` — listed as failed; inspect trace.
+- `completed substitute coverage remains visible without a cancellation action` — listed as failed; inspect trace.
+- `staff substitution explains when no eligible substitute is available` — expected the exact `Uncovered` text after the explicit decision but it was not found.
+- `uncovered history resets to the first page when its date filter changes` — expected 51-row pagination text was not present.
+
+These are test-run observations, not yet proven product defects. Several errors show disabled actions or missing fixture/pagination expectations; the pasted log alone does not establish whether the root cause is application behavior, fixture state, asynchronous loading, local environment or stale data. Do not change production code or weaken assertions based only on this output. First capture the local HEAD and inspect the corresponding Playwright traces/error contexts, then reproduce only the affected substitution tests.
+
+The same run also has failures in Leave, Academic Assignments, Staff Directory, Attendance, reports and the shared responsive test. The shared responsive test times out on the Leave/Holiday button before its remaining viewport checks; it does not establish a Staff Substitution landscape failure.
 
 ## 4. Exit checklist — close with evidence
 
