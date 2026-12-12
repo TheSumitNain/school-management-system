@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11  
 **Batch:** 68  
-**Status:** Integration implementation committed; backend CI validation pending.
+**Status at the time of this supplement:** Integration implementation committed; backend CI validation was pending. Later CI state is recorded only in the current-status ledger.
 
 ## Scope
 
