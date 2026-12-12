@@ -110,8 +110,8 @@
 - [Supplements 31 and 34](STAFF-SUBSTITUTION-RESTRICTED-RUNTIME-ROLE-SUPPLEMENT-31.md) / [harness design](STAFF-SUBSTITUTION-RESTRICTED-RUNTIME-HARNESS-SUPPLEMENT-34.md) are early runtime-boundary/harness snapshots; later operation-level evidence is consolidated in Supplement 99.
 - [Supplement 28](STAFF-SUBSTITUTION-RUNTIME-PRIVILEGE-REVIEW-SUPPLEMENT-28.md) is a static review snapshot from 10 Dec 2026. Its migration count and pending-work statements must not be reused as current inventory.
 - Supplements 52, 58, 64 and 67 now label their original pending-CI statements as checkpoint-era status; use the current-status ledger for later backend-suite evidence. Their trigger contracts and test descriptions remain focused historical records, not independent live gate decisions.
-- Uncovered-period guard supplements 54–63 and restricted-runtime workflow supplement 91 now carry the same historical-evidence boundary; their dated pending/cancelled/passed CI notes are not the current gate dashboard.
-- Employment/leave boundary supplements 53, 65, 68, 70 and 73 now distinguish their dated focused-test checkpoints from the current backend CI result in the ledger.
+- Uncovered-period guard supplements 54–63 and restricted-runtime workflow supplement 91 carry historical-evidence boundaries; Supplement 91 now explicitly points to the later full backend pass. Their dated pending/cancelled/passed CI notes are not the current gate dashboard.
+- Employment/leave boundary supplements 53, 64–70 and 73 retain their focused guard contracts and dated checkpoints; use the current-status ledger for the later cumulative backend pass. Supplement 69 now explicitly points to that pass for terminal-history trigger coverage.
 - History/export/request-lifecycle supplements 74, 79–87 and 89 now identify their focused UI/Playwright validation notes as historical checkpoints; current browser acceptance is determined only by the ledger.
 - Candidate/lesson lookup supplements 75–78 and 88 now identify focused backend/browser validation notes as historical checkpoints; current CI evidence remains in the ledger.
 - Authorization/tenant-security supplements 90 and 95–97 now identify their focused permission and foreign-record evidence as checkpoint-era records; current backend CI and release gates remain in the ledger.
@@ -121,6 +121,8 @@
 
 - Runtime privilege supplements 33, 35–50 and 56 preserve staged analysis/test checkpoints. Their old pending-CI and next-step paragraphs are historical; use Supplement 99 for the consolidated disposable-fixture operation matrix and the current-status ledger for current CI/release gates. The scope notices explicitly avoid treating each old scenario as independently re-certified or as production grant approval.
 
+- Supplement 71 preserves the V92 `FOR SHARE` teacher-profile lock rationale; its earlier deadlock/fix history is not a reason to restore V60 `FOR UPDATE` locks. V111/V112 school-timezone guard changes do not supersede this concurrency contract.
+- The School Timezone Rollout Design is a staged V102-era design checkpoint. Its opening fixed-IST blocker summary is superseded for Staff Substitution by V111/V112; do not read that old status as the current substitution timezone implementation.
 - Supplements 29, 30 and 32 are source/identity/audit-boundary reviews from earlier checkpoints. Their original pending-test and bootstrap-identity statements are historical; Supplements 30 and 32 now carry a 12 Dec 2026 correction pointing to later focused two-connection runtime tests and operation-specific privilege assertions (99, 102, 104). Route/tenant evidence (90, 95–97) remains a separate application authorization boundary. None of these CI artifacts approves production provisioning; use the current-status ledger for live gates.
 
 ## Maintenance rules
