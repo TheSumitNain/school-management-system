@@ -103,6 +103,13 @@
 - [STAFF-SUBSTITUTION-TAB-LIFECYCLE-SUPPLEMENT-89](STAFF-SUBSTITUTION-TAB-LIFECYCLE-SUPPLEMENT-89.md)
 - [STAFF-SUBSTITUTION-UI-DATE-CONTEXT-QUERY-EFFICIENCY-SUPPLEMENT-72](STAFF-SUBSTITUTION-UI-DATE-CONTEXT-QUERY-EFFICIENCY-SUPPLEMENT-72.md)
 
+## Evidence-scope cautions for frequently referenced supplements
+
+- [Supplement 94](STAFF-SUBSTITUTION-RUNTIME-VALIDATION-EXIT-GATE-SUPPLEMENT-94.md) is a dated exit-gate evidence log. The current-status ledger, not its latest historical paragraph, decides present gate state.
+- [Supplement 99](STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99.md) documents operation-level grants in the disposable CI fixture. It is not a production grant manifest or approval.
+- [Supplements 31 and 34](STAFF-SUBSTITUTION-RESTRICTED-RUNTIME-ROLE-SUPPLEMENT-31.md) / [harness design](STAFF-SUBSTITUTION-RESTRICTED-RUNTIME-HARNESS-SUPPLEMENT-34.md) are early runtime-boundary/harness snapshots; later operation-level evidence is consolidated in Supplement 99.
+- [Supplement 28](STAFF-SUBSTITUTION-RUNTIME-PRIVILEGE-REVIEW-SUPPLEMENT-28.md) is a static review snapshot from 10 Dec 2026. Its migration count and pending-work statements must not be reused as current inventory.
+
 ## Maintenance rules
 
 - Add every new numbered supplement to this index in the same documentation batch that creates it.
