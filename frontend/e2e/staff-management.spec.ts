@@ -8671,7 +8671,13 @@ test("staff substitution explains when no eligible substitute is available", asy
     const requestURL = new URL(request.url());
     if (requestURL.pathname.endsWith("/school/timetable/substitution-lesson-options")) lessonLookupRequests.push(requestURL.search);
     if (requestURL.pathname.endsWith("/school/timetable/current-year")) timetableYearRequests.push(requestURL.pathname);
-    if (requestURL.pathname.endsWith("/school/staff-substitutions/eligible-candidates")) candidateLookupResponses.push(requestURL.search);
+  });
+  page.on("response", response => {
+    const request = response.request();
+    const responseURL = new URL(response.url());
+    if (request.method() === "GET" && responseURL.pathname.endsWith("/school/staff-substitutions/eligible-candidates")) {
+      candidateLookupResponses.push(responseURL.search);
+    }
   });
   await page.route("**/api/school/staff-substitutions/eligible-candidates**", route => route.fulfill({ json: { candidates: [] } }));
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
