@@ -225,3 +225,11 @@ For every future Staff Substitution batch:
 - Current backend evidence remains run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680), PASS on application source head `528df2243cd37527968cf2b6a549af0f35ecda76`, including full Go/PostgreSQL integration and `go vet`. Historical supplement notices do not independently re-certify every assertion described in each old record.
 - Updated the supplement index to identify the 33/35–50/56 evidence boundary. No application source, tests, migrations, database grants, deployment configuration or PR state changed. No release gate closed.
 - PR #8 remains Draft; production provisioning, final browser acceptance, authenticated School Admin live acceptance and local Windows focused validation remain open.
+
+
+## API identity and authorization evidence reconciliation — 12 Dec 2026
+
+- Audited Supplements 29 (route authorization source review), 30 (API/migration identity split) and 32 (runtime audit identity baseline) against later route/tenant-security evidence, the operation grant matrix and current CI.
+- Added scope notices so old missing-route lists, bootstrap-only CI limitations and deny-all-only audit baselines are not mistaken for current implementation or validation status. Later authorization/tenant records 90 and 95–97, plus runtime grant records 99/102/104, are now cross-referenced from the index.
+- The API process continues to use its configured `DB_USER`/`DB_PASSWORD`; the migration process can use the separate `DB_MIGRATION_ROLE` startup role. CI's restricted runtime tests do not prove that production secret stores actually use `school_runtime` or that production provisioning has been applied.
+- Current backend CI remains PASS on application source head `528df2243cd37527968cf2b6a549af0f35ecda76` (run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680)). No source, tests, migrations, grants, deployment configuration or PR state changed. No release gate closed.
