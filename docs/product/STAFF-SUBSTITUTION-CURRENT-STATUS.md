@@ -206,3 +206,13 @@ For every future Staff Substitution batch:
 - Documentation commits: 90 `460417c4461f35c85245083b52436e7dc15699e8`; 95 `63a45fa833ad0ccad6cce3d634d38afb8f500f60`; 96 `a5a0226dd7ae9e504c7ed4dde6eedbebdbe70c28`; 97 `d312b0a37276eefac07f6ede42ce4f635b188816`; index `ce379eee898d8bf0d9b0d0febff55f3c971cfdef`.
 - Branch and PR #8 were verified aligned at `d312b0a37276eefac07f6ede42ce4f635b188816` before this ledger-only commit; PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
 - Documentation-only. No source, tests, migrations, grants, deployment settings or PR state changed. No release gate advanced. The four security supplements were scope-labelled, not fully re-audited line by line.
+
+
+## Runtime privilege supplement evidence reconciliation — 12 Dec 2026
+
+- Audited Supplements 102 (Cancel-only privilege proof), 104 (Replace privilege proof), 99 (operation grant matrix), and 98 (deployment-role provisioning review) against the current ledger, backend contract and indexed supplement inventory.
+- Added explicit current-evidence pointers to Supplements 102 and 104: their earlier source-head CI paragraphs remain historical; the current backend evidence is run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680), PASS on application source head `528df2243cd37527968cf2b6a549af0f35ecda76`, including full Go/PostgreSQL integration and `go vet`. This is CI fixture evidence only, not production provisioning approval.
+- Clarified Supplements 98 and 99 so their dated workflow checkpoints cannot be mistaken for current CI or production approval. Production role provisioning remains blocked pending the deployment owner's actual artifact/procedure and deployment-equivalent restricted-runtime validation.
+- Updated the supplement index with the 102/104 evidence boundary and recorded that no Supplement 103 file exists in the repository inventory at this checkpoint. The numbering gap is not treated as an inferred missing requirement.
+- This batch is documentation-only. No source, tests, migrations, grants, deployment settings or PR state changed; no release gate closed. Frontend browser acceptance, production provisioning, authenticated School Admin acceptance and local Windows validation remain open.
+- Pre-batch branch and PR #8 head were verified aligned at `e46f2f1b1e7b33a997a243d8aeb79e68171edf18`; PR was open and Draft. Application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`. Post-batch branch/PR alignment is verified after the final documentation commit below.
