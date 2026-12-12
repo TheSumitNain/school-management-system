@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Branch / PR head before the latest documentation reconciliation commit:** `0460953f8d65d60dccb32b42c85afa722de0fe04`  
+**Branch / PR head before this documentation batch's ledger commit:** `567c008318ef244a12a562f694ba234d5e43cb2a`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
@@ -21,7 +21,7 @@ Do not publish a precise overall completion percentage as a measured fact. There
 - Source commit `528df2243cd37527968cf2b6a549af0f35ecda76` includes that test and the backend contract documentation.
 - Backend PR CI [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) completed **PASS** on exact source head `528df224`, including Go/PostgreSQL integration tests and `go vet`.
 - Subsequent commits through the documentation checkpoint `bba52d5d14d47ed0da851e88b7bc46f3f888aabb` are documentation-only. No application code changed after the backend-tested source head.
-- PR #8 and the working branch were checked and both pointed to `bba52d5d14d47ed0da851e88b7bc46f3f888aabb`; PR is open and Draft.
+- PR #8 and the working branch were most recently checked and both pointed to `567c008318ef244a12a562f694ba234d5e43cb2a`; PR is open and Draft.
 
 ## 3. Gate matrix
 
@@ -176,3 +176,13 @@ For every future Staff Substitution batch:
 - Documentation commits: backend contract `11fcc6a8737a38c67fc99b6b5fe221d002fe5c07`; completion spec `0460953f8d65d60dccb32b42c85afa722de0fe04`.
 - Branch head was verified at `0460953f8d65d60dccb32b42c85afa722de0fe04` before this ledger-only commit. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
 - Documentation-only. No migration, source, test, grant or deployment change. No release gate was closed; the current gate matrix above remains authoritative.
+
+
+## History, export and request-lifecycle evidence reconciliation batch — 12 Dec 2026
+
+- Reviewed the indexed history/export/UI lifecycle records: spreadsheet-safe CSV (74), date-filter pagination (79), CSV filter-lock (80), CSV filter consistency (81), CSV pagination integrity (82), staff-filter pagination (83), history refresh pagination (84), mutation invalidation (85), history refresh count (86), history request cancellation (87), tab lifecycle (89), and date-context/query efficiency (72).
+- Added a historical-evidence notice to all 12 supplements. Their focused browser-test and pending-validation wording now directs readers to this ledger; no historical test result was upgraded and no live browser acceptance gate was closed.
+- Updated the supplement index evidence cautions.
+- Documentation commits: 80 `3500ba90b4947f0924c7a76380b73be03f3b5a72`; 81 `2f73e8717e4a825aed84c371ce96a9b5d941444b`; 82 `457a05e32ebb6dd64b14b761a7f7415901793471`; 79 `b29991851de29d093ef1c6b0802fbc13962d2621`; 86 `ea8e4eeb325639ce2a9241c4543f5159065247cf`; 84 `81dd544e11409bec11a245a331523d0dbed812ad`; 74 `985217b032166a90dd74cbf9d586a574ec053ffa`; 83 `284d8de051d13b11315813bd4c4bb7f624467dea`; 87 `c3452473ac31824adf6c0efabe2958d30d7ec755`; 89 `ed63da938ceb438aeff3052215c7f4d9fe83220b`; 72 `c397580a6b53def5ebdbafe6a1c1363b9426e9b4`; 85 `567c008318ef244a12a562f694ba234d5e43cb2a`; index `409604839946edefdc16041f7b5a5bbabad53dd1`.
+- Branch and PR #8 were verified aligned at `567c008318ef244a12a562f694ba234d5e43cb2a` before this ledger-only commit; PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No source, tests, migrations, grants, deployment settings or PR state changed. No release gate advanced. Historical UI/export supplements were scope-labelled, not fully re-audited line by line.
