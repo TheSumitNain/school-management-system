@@ -218,6 +218,10 @@ Keep create, cancel and replacement as transactional commands. Replacement is im
 This page is not complete until the requirements above are either implemented or explicitly deferred with a documented product decision, backend + database + UI behavior agree, dedicated automated coverage exists, and the relevant CI checks pass. Do not move on to the main Timetable page before then.
 
 
+## Current evidence boundary — 12 Dec 2026
+
+The requirement-to-contract-to-verification matrix above maps intended behavior and test locations; it does not certify that the current browser/release gates passed. Backend PASS evidence, cancelled reruns, and the open external gates are recorded only in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). The backend contract at `../backend/STAFF-SUBSTITUTIONS.md` remains the authority for server/database invariants. The latest verified application source SHA is `528df2243cd37527968cf2b6a549af0f35ecda76`; later documentation commits do not change that source. Playwright, production role provisioning, authenticated School Admin acceptance and local Windows validation remain open per the ledger.
+
 ## Historical CI and branch-checkpoint archive
 
 > The dated checkpoint entries from this heading to the end of this file are retained as an audit trail. Their queued, running, pending, failed or cancelled states describe only the time they were recorded and are **not the current release status**. For current branch/PR SHA, latest verified CI, open gates and the release decision, use [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Never infer current status from the last historical paragraph alone.
