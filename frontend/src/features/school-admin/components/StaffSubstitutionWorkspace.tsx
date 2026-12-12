@@ -99,7 +99,18 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
   const entries=canManage&&canReadTimetable?(timetableQuery.data?.entries??[]):[];
   const selectedEntry=entries.find(item=>String(item.id)===entryID);
   const originalTeacherID=selectedEntry?.teacher_principal_id??0;
-  const candidateQuery=useStaffSubstitutionCandidatesQuery(selectedEntry?.id??0,coverDate,active&&canManage&&canReadTimetable&&Boolean(selectedEntry)&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week,replaceTarget?.id??0);
+  // Keep replacement eligibility keyed to the persisted cover while the lesson-options query refreshes.
+  // Clearing the disabled lesson search can briefly remove selectedEntry; deriving the candidate
+  // query from that transient list state would disable/re-enable it and issue a duplicate lookup.
+  const candidateTimetableEntryID=replaceTarget?.timetable_entry_id??selectedEntry?.id??0;
+  const candidateCoverDate=replaceTarget?.cover_date??coverDate;
+  const candidateQuery=useStaffSubstitutionCandidatesQuery(
+    candidateTimetableEntryID,
+    candidateCoverDate,
+    active&&canManage&&canReadTimetable&&candidateTimetableEntryID>0&&Boolean(candidateCoverDate)&&
+      (Boolean(replaceTarget)||(Boolean(selectedEntry)&&weekdayOf(coverDate)===selectedEntry.day_of_week)),
+    replaceTarget?.id??0,
+  );
   const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:50},active&&canManage&&canReadLeave&&Boolean(selectedEntry)&&originalTeacherID>0&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week);
   const eligibleLeaveRequests=canManage&&canReadLeave?(leaveQuery.data?.data??[]).filter(item=>item.status==="approved"&&item.duration_type==="full_day"&&item.start_date<=coverDate&&(item.effective_end_date||item.end_date)>=coverDate):[];
   const validRange=Boolean(fromDate&&toDate&&fromDate<=toDate);
