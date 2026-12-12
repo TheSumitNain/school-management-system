@@ -96,3 +96,10 @@ For every future Staff Substitution batch:
 - Re-verified that branch and PR #8 head matched at `8b8bf5b8e1aa2ecb9d059fcb8929b1e3f6dd76a1` and PR remains Draft. The documentation-only batch does not change the application source head `528df224` or its backend CI evidence.
 - Rechecked frontend run `48932310900`: completed **CANCELLED**. Retry job `150498920976` was cancelled during the frontend build step; Playwright was skipped. Browser acceptance remains open; no pass is claimed.
 - This batch is documentation-only. No application source, migrations, database grants, deployment secrets or PR state were changed. No release gate was closed by this documentation batch.
+
+
+## Historical-checkpoint clarification batch — 12 Dec 2026
+
+- Added explicit archive notices before the dated checkpoint sections in the completion specification, backend contract and deployment-role supplement. This prevents old queued/running/pending/cancelled CI states from being mistaken for current status.
+- Commits: completion spec `fdf3b27b671960fa746ffeb96778a66c5b660a0c`; backend contract `4fb9c98cf5e1bc12e34cc34b975a2f73fbc65557`; deployment supplement `d42a93070f611252fd0f62e84f7d6acc0b4b53e4`.
+- Documentation-only changes. No application source, test, migration, DB privilege, deployment or PR-state changes. No release gate was closed.
