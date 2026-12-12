@@ -1,3 +1,5 @@
+> **Current evidence boundary (12 Dec 2026):** The historical deadlock and correction narrative below remains relevant to why V92 `FOR SHARE` lock modes must be preserved. The corrected cumulative backend suite passed in run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113) on docs checkpoint `0507a535`, with source unchanged at `528df224`; consult the current-status ledger for present gates. V111/V112 school-timezone guards do not authorize reverting V92 profile locks to `FOR UPDATE` or adding redundant pre-locks.
+
 # Staff Substitution — V92 Eligibility Lock Concurrency Review Supplement 71
 
 ## Existing lock protocol verified
