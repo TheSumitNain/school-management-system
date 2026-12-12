@@ -4361,7 +4361,7 @@ test("staff substitution history exports every matching page", async ({ page }) 
   }));
   const requestedPages: number[] = [];
   await signInAndOpenStaff(page, [], undefined, ["staff.substitutions.read"]);
-  await page.route("**/api/school/staff-substitutions?*", async route => {
+  await page.route("**/api/school/staff-substitutions**", async route => {
     const url = new URL(route.request().url());
     const pageNumber = Number(url.searchParams.get("page") ?? 1);
     const pageSize = Number(url.searchParams.get("page_size") ?? 50);
@@ -4475,6 +4475,7 @@ test("staff substitution export rejects a failed later page without downloading 
     if(pageNumber===2){await route.fulfill({status:503,json:{message:"Temporary report failure"}});return;}
     await route.fulfill({json:{substitutions:rows,pagination:{page:1,page_size:50,total:51}}});
   });
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect(page.getByRole("heading",{name:"Substitute Teacher Coverage"})).toBeVisible();
   const noDownload=page.waitForEvent("download",{timeout:1000}).catch(()=>null);
   await page.getByRole("button",{name:"Export all CSV"}).click();
@@ -6034,6 +6035,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   const nextMonday = new Date(today);
   nextMonday.setDate(today.getDate() + daysUntil(1));
   const nextMondayValue = [nextMonday.getFullYear(), String(nextMonday.getMonth() + 1).padStart(2, "0"), String(nextMonday.getDate()).padStart(2, "0")].join("-");
+  const coverDate = nextMondayValue;
   await chooseDatePickerValue(page, "Substitution list from date", schoolDateValue());
   await chooseDatePickerValue(page, "Substitution list to date", nextMondayValue);
   await expect.poll(() => substitutionHistoryRequests.some(query => query.includes("from_date="+schoolDateValue()) && query.includes("to_date="+nextMondayValue))).toBe(true);
@@ -6187,7 +6189,7 @@ test("staff substitution aborts obsolete candidate requests when the cover date 
   let releaseFirstResponse: (() => void) | undefined;
   const firstResponseGate = new Promise<void>(resolve => { releaseFirstResponse = resolve; });
   const candidateQueries: string[] = [];
-  const abortedCandidateRequests: Array<{ url: string; failure: string | null }> = [];
+  const abortedCandidateRequests: Array<{ url: string; failure: { errorText: string } | null }> = [];
   page.on("requestfailed", request => {
     const url = new URL(request.url());
     if (url.pathname.endsWith("/staff-substitutions/eligible-candidates")) {
@@ -6229,7 +6231,7 @@ test("staff substitution aborts obsolete candidate requests when the cover date 
 
   await expect.poll(() => abortedCandidateRequests.length).toBe(1);
   expect(abortedCandidateRequests[0].url).toContain("cover_date=2027-01-04");
-  expect(abortedCandidateRequests[0].failure).toContain("ERR_ABORTED");
+  expect(abortedCandidateRequests[0].failure?.errorText).toContain("ERR_ABORTED");
 
   await page.getByRole("button", { name: "Substitute staff member" }).click();
   await expect(page.getByRole("option", { name: /Current Candidate/ })).toBeVisible();
@@ -6322,6 +6324,7 @@ test("staff substitution clears a stale candidate after the server rejects an av
   const rows: Array<Record<string, unknown>> = [
     { id: 1, principal_id: 501, school_id: 10, username: "teacher.original", employee_code: "EMP-ORIGINAL", full_name: "Original Teacher", designation: "Mathematics Teacher", mobile_number: "9876543215", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
     { id: 2, principal_id: 502, school_id: 10, username: "teacher.substitute", employee_code: "EMP-SUBSTITUTE", full_name: "Substitute Teacher", designation: "Mathematics Teacher", mobile_number: "9876543216", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
+    { id: 3, principal_id: 503, school_id: 10, username: "teacher.refreshed", employee_code: "EMP-REFRESHED", full_name: "Refreshed Substitute", designation: "Mathematics Teacher", mobile_number: "9876543217", employment_status: "active", profile_complete: true, status: "active", must_change_password: false },
   ];
   const permissions = ["users.read", "staff.substitutions.read", "staff.substitutions.manage", "timetable.read"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
@@ -6329,7 +6332,10 @@ test("staff substitution clears a stale candidate after the server rejects an av
   let candidateReads = 0;
   await page.route("**/api/school/staff-substitutions/eligible-candidates**", async route => {
     candidateReads += 1;
-    const candidates = availabilityChanged ? [] : [{
+    const candidates = availabilityChanged ? [{
+      principal_id: 503, full_name: "Refreshed Substitute", designation: "Mathematics Teacher",
+      daily_cover_count: 0, weekly_cover_count: 0,
+    }] : [{
       principal_id: 502, full_name: "Substitute Teacher", designation: "Mathematics Teacher",
       daily_cover_count: 0, weekly_cover_count: 0,
     }];
@@ -6368,8 +6374,11 @@ test("staff substitution clears a stale candidate after the server rejects an av
 
   await expect(page.getByText(/selected teacher is no longer available; choose from the refreshed list/i)).toBeVisible();
   await expect(page.getByText("Availability changed. Select an updated eligible substitute.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Substitute staff member" })).toBeEnabled();
   await expect.poll(() => candidateReads).toBeGreaterThan(1);
+  await expect(page.getByRole("button", { name: "Substitute staff member" })).toBeEnabled();
+  await page.getByRole("button", { name: "Substitute staff member" }).click();
+  await expect(page.getByRole("option", { name: /Refreshed Substitute/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /Substitute Teacher/ })).toHaveCount(0);
   await expect(page.locator(".staff-substitution-record")).toHaveCount(0);
 });
 
@@ -8665,7 +8674,7 @@ test("staff substitution explains when no eligible substitute is available", asy
     starts_at: "09:00", ends_at: "09:40", reason: "No eligible teacher accepted this cover",
     status: "open", recorded_by_principal_id: 900, recorded_at: "2026-12-10T05:00:00Z",
   };
-  await page.route("**/api/school/staff-substitutions/uncovered?*", route => route.fulfill({
+  await page.route("**/api/school/staff-substitutions/uncovered**", route => route.fulfill({
     json: { uncovered_periods: [uncoveredItem], pagination: { page: 1, page_size: 50, total: 1 } },
   }));
   await page.route("**/api/school/staff-substitutions/uncovered", async route => {
