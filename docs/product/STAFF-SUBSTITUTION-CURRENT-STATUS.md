@@ -4,16 +4,17 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Branch / PR head before this correction batch:** `8dfaa802074da0e6b472ee360f1ee394288d6a72`  
-**Application source before this batch:** `9766054741e3e12ae6dad111752c5cf52f1714dd`; this batch adds school-calendar-derived integration fixture dates.  
-**Latest completed backend CI:** [48960687351](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687351) — **PASS** on `8dfaa802`, including migrations, restricted-runtime audit, PostgreSQL integration and `go vet`.  
-**Latest frontend CI:** [48960687382](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687382) — TypeScript/Vite build and Chromium setup **PASS**; Playwright **FAILED** with 222 passed / 26 failed. One Staff Substitution lifecycle assertion failed; its trace shows duplicate exact-entry lesson-option reads during replacement.
+**Current branch / PR head:** `d300f56f01bb70e610920eaadab656b81d071c8c`  
+**Latest backend CI:** [48964838695](https://github.com/TheSumitNain/school-management-system/actions/runs/48964838695) — **PASS** on exact current head; migration-owner/runtime separation, all migrations, runtime privilege audit, protected-object ownership, PostgreSQL integration tests and `go vet` passed.  
+**Latest frontend CI:** [48964838721](https://github.com/TheSumitNain/school-management-system/actions/runs/48964838721) — build and Chromium setup **PASS**; full Playwright **FAILED** with **223 passed / 25 failed**. All dedicated Staff Substitution functional tests passed; the shared Staff Management responsive test also passed its Substitution tab narrow/tablet/desktop width checks before failing later in the Leave/Holiday portion.
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints below are historical evidence, not current status. Update this ledger whenever a gate changes; never leave an older checkpoint labelled as the current state.
 
 ## 1. Current decision
 
-**Staff Substitution is NOT COMPLETE and PR #8 must remain Draft.** The school-calendar integration fixture batch is verified by backend CI `48960687351` on `8dfaa802`. Full Playwright `48960687382` completed with 222 passed / 26 failed. One Staff Substitution lifecycle test exposed duplicate exact-entry lesson-option reads: replacement first queried with the previous debounced search and then with the cleared search. The other 25 failures are outside Staff Substitution. A targeted UI query-key correction and matching E2E assertion update are prepared in the current correction batch. Production DB-role provisioning, authenticated School Admin acceptance and local Windows focused validation remain open.
+**Staff Substitution is NOT COMPLETE and PR #8 must remain Draft.** Backend CI is green on exact current head `d300f56f`. The latest full Playwright run is not green overall (223 passed / 25 failed), but log review confirms all dedicated substitution tests passed, including create/replace/cancel, export safeguards, uncovered history, filters, pagination and teacher-facing cover display. In `staff-responsive.spec.ts`, the Substitution workspace and history panels passed their internal-fit checks at widths 320, 360, 390, 768, 1024, 1270 and 1440px. That shared test then failed later because its Leave/Holiday step could not find the `Holiday calendar` button; consequently its subsequent landscape checks were not reached. The other 24 failures are in unrelated platform, student, academic-assignment, attendance, reports and timetable scenarios; the responsive failure is in the shared Staff Management test after the substitution width checks.
+
+The substitution browser work is therefore functionally green on the latest run, with narrow/tablet/desktop fit evidence, but full suite acceptance and the unexecuted landscape portion remain open. Production DB-role provisioning, authenticated School Admin acceptance and local Windows focused validation also remain open.
 
 Do not publish a precise overall completion percentage as a measured fact. There is no agreed weighted checklist that makes a percentage reproducible. Report progress by the gate matrix below.
 
