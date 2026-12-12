@@ -1,5 +1,7 @@
 # Staff Substitution Permission-Downgrade Request Lifecycle — Supplement 90
 
+> **Historical evidence note.** This supplement records a focused authorization/tenant-security scenario and the evidence checkpoint available when it was written. Current backend CI and release-gate decisions are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Dated pending-validation wording below must not be treated as the live dashboard.
+
 ## Context
 
 The Substitutions workspace remains mounted while another staff tab is active so that its filters and form state survive tab navigation. The workspace can therefore remain mounted while its permission props change. React Query's `enabled: false` prevents new automatic fetches, but is not used as a substitute for explicitly cancelling an already-running request.
