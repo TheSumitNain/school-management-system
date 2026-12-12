@@ -121,6 +121,8 @@
 
 - Runtime privilege supplements 33, 35–50 and 56 preserve staged analysis/test checkpoints. Their old pending-CI and next-step paragraphs are historical; use Supplement 99 for the consolidated disposable-fixture operation matrix and the current-status ledger for current CI/release gates. The scope notices explicitly avoid treating each old scenario as independently re-certified or as production grant approval.
 
+- Supplements 29, 30 and 32 are source/identity/audit-boundary reviews from earlier checkpoints. Their pending-test and bootstrap-identity statements are historical; later route/tenant evidence (90, 95–97), operation grants (99, 102, 104) and the current-status ledger govern present interpretation. Production provisioning is still a separate blocked gate.
+
 ## Maintenance rules
 
 - Add every new numbered supplement to this index in the same documentation batch that creates it.
