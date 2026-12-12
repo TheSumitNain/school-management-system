@@ -103,6 +103,10 @@ V92 keeps original/substitute staff-profile and substitute-user eligibility lock
 - The migration includes catalog assertions that the three updated trigger functions use the timezone helper and contain no fixed `Asia/Kolkata` date conversion.
 
 
+## Current verification boundary — 12 Dec 2026
+
+This contract describes backend behavior and database invariants; it is not a live CI dashboard. The product requirement and verification map is maintained in [the completion specification](../product/STAFF-SUBSTITUTION-PAGE-COMPLETION-SPEC.md#requirement-to-contract-to-verification-traceability). Current pass/cancelled workflow evidence and external release gates are maintained only in [the current-status ledger](../product/STAFF-SUBSTITUTION-CURRENT-STATUS.md). The verified application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`; subsequent documentation-only commits do not alter the tested source. CI disposable-role success is not production provisioning approval.
+
 ## Historical CI and source-head checkpoint archive
 
 > The dated CI notes below are historical snapshots and may refer to superseded source or documentation heads. They are retained for traceability, not as the current status dashboard. Use [Staff Substitution current-status ledger](../product/STAFF-SUBSTITUTION-CURRENT-STATUS.md) for the authoritative current evidence and release gates.
