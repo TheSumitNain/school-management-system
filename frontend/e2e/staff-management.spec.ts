@@ -6025,10 +6025,13 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
     const requestURL = new URL(request.url());
     if (requestURL.pathname.endsWith("/school/staff-leave/requests")) leaveLookupRequests.push(requestURL.search);
   });
-  const candidateLookupRequests: string[] = [];
-  page.on("request", request => {
-    const requestURL = new URL(request.url());
-    if (requestURL.pathname.endsWith("/school/staff-substitutions/eligible-candidates")) candidateLookupRequests.push(requestURL.search);
+  const candidateLookupResponses: string[] = [];
+  page.on("response", response => {
+    const request = response.request();
+    const responseURL = new URL(response.url());
+    if (request.method() === "GET" && responseURL.pathname.endsWith("/school/staff-substitutions/eligible-candidates")) {
+      candidateLookupResponses.push(responseURL.search);
+    }
   });
   const lessonSearch = page.getByRole("searchbox", { name: "Search recurring timetable lessons" });
   await lessonSearch.fill("Mathematics");
@@ -6071,7 +6074,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await page.getByRole("button", { name: "Assign substitute" }).click();
   await expect(page.getByText("This date is not a Monday; choose a matching date.")).toBeVisible();
   expect(leaveLookupRequests).toEqual([]);
-  expect(candidateLookupRequests).toEqual([]);
+  expect(candidateLookupResponses).toEqual([]);
 
   await page.getByLabel("Substitution cover date").click();
   const mondayDialog = page.getByRole("dialog", { name: "Choose substitution cover date" });
@@ -6081,9 +6084,9 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await mondayDialog.getByRole("button", { name: schoolDateLabel(nextMonday) }).click();
   await expect(page.getByText("This date is not a Monday; choose a matching date.")).toHaveCount(0);
   await expect.poll(() => leaveLookupRequests.length).toBe(1);
-  await expect.poll(() => candidateLookupRequests.length).toBe(1);
-  expect(candidateLookupRequests[0]).toContain("timetable_entry_id=81");
-  expect(candidateLookupRequests[0]).toContain("cover_date="+nextMondayValue);
+  await expect.poll(() => candidateLookupResponses.length).toBe(1);
+  expect(candidateLookupResponses[0]).toContain("timetable_entry_id=81");
+  expect(candidateLookupResponses[0]).toContain("cover_date="+nextMondayValue);
   expect(leaveLookupRequests[0]).toContain("staff_principal_id=501");
   expect(leaveLookupRequests[0]).toContain("page=1");
   expect(leaveLookupRequests[0]).toContain("page_size=50");
@@ -6098,7 +6101,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await expect(record).toContainText("Original Teacher");
   await expect(record).toContainText("Substitute Teacher");
   await expect(record).toContainText("Scheduled");
-  await expect.poll(() => candidateLookupRequests.length).toBe(1);
+  await expect.poll(() => candidateLookupResponses.length).toBe(1);
   expectedHistoryReads += 1;
   expectedUncoveredReads += 1;
   await expect.poll(() => substitutionHistoryRequests.length).toBe(expectedHistoryReads);
@@ -6116,7 +6119,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await expect(replacementConfirmation).toContainText("Original Teacher");
   await replacementConfirmation.getByRole("button", { name: "Replace substitute" }).click();
   await expect(page.locator(".staff-substitution-record").filter({ hasText: "Replacement Teacher" })).toContainText("Scheduled");
-  await expect.poll(() => candidateLookupRequests.length).toBe(2);
+  await expect.poll(() => candidateLookupResponses.length).toBe(2);
   expectedHistoryReads += 1;
   expectedUncoveredReads += 1;
   await expect.poll(() => substitutionHistoryRequests.length).toBe(expectedHistoryReads);
@@ -6131,7 +6134,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await page.getByRole("button", { name: "Cancel cover" }).last().click();
   await expect(replacementRecord).toContainText("Cancelled");
   await expect(replacementRecord.getByRole("button", { name: "Cancel cover" })).toHaveCount(0);
-  await expect.poll(() => candidateLookupRequests.length).toBe(2);
+  await expect.poll(() => candidateLookupResponses.length).toBe(2);
   expectedHistoryReads += 1;
   expectedUncoveredReads += 1;
   await expect.poll(() => substitutionHistoryRequests.length).toBe(expectedHistoryReads);
@@ -8663,12 +8666,12 @@ test("staff substitution explains when no eligible substitute is available", asy
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.substitutions.manage", "staff.substitutions.read", "timetable.read"]);
   const lessonLookupRequests: string[] = [];
   const timetableYearRequests: string[] = [];
-  const candidateLookupRequests: string[] = [];
+  const candidateLookupResponses: string[] = [];
   page.on("request", request => {
     const requestURL = new URL(request.url());
     if (requestURL.pathname.endsWith("/school/timetable/substitution-lesson-options")) lessonLookupRequests.push(requestURL.search);
     if (requestURL.pathname.endsWith("/school/timetable/current-year")) timetableYearRequests.push(requestURL.pathname);
-    if (requestURL.pathname.endsWith("/school/staff-substitutions/eligible-candidates")) candidateLookupRequests.push(requestURL.search);
+    if (requestURL.pathname.endsWith("/school/staff-substitutions/eligible-candidates")) candidateLookupResponses.push(requestURL.search);
   });
   await page.route("**/api/school/staff-substitutions/eligible-candidates**", route => route.fulfill({ json: { candidates: [] } }));
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
@@ -8683,7 +8686,7 @@ test("staff substitution explains when no eligible substitute is available", asy
   await chooseDatePickerValue(page, "Substitution cover date", coverDate);
   await expect(page.getByText("No eligible substitute is available for this lesson on the selected date.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Substitute staff member" })).toBeDisabled();
-  await expect.poll(() => candidateLookupRequests.length).toBe(1);
+  await expect.poll(() => candidateLookupResponses.length).toBe(1);
   const lessonLookupCountBeforeDecision = lessonLookupRequests.length;
 
   const uncoveredItem = {
@@ -8711,7 +8714,7 @@ test("staff substitution explains when no eligible substitute is available", asy
   await expect(page.getByText("No eligible teacher accepted this cover")).toBeVisible();
   await expect.poll(() => lessonLookupRequests.length).toBe(lessonLookupCountBeforeDecision);
   await expect.poll(() => timetableYearRequests.length).toBe(1);
-  await expect.poll(() => candidateLookupRequests.length).toBe(1);
+  await expect.poll(() => candidateLookupResponses.length).toBe(1);
 });
 
 test("uncovered history resets to the first page when its date filter changes", async ({ page }) => {
