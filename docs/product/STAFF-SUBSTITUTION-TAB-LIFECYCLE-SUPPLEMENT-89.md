@@ -1,5 +1,7 @@
 # Staff Substitution Tab Lifecycle — Supplement 89
 
+> **Historical evidence note.** This supplement records a focused UI/query lifecycle contract and the validation checkpoint available when it was written. The present browser CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Pending, queued, cancelled or in-progress wording below is not the live dashboard.
+
 ## State retention
 
 The Staff Management page keeps the Substitutions workspace mounted after its first render. Navigating to another staff tab hides the workspace instead of unmounting it, preserving:
