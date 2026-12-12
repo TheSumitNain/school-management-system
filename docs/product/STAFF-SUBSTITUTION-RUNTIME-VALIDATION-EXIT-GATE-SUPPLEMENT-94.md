@@ -29,3 +29,10 @@ Open gates remain: (1) full Playwright completion on final head; (2) deployment 
 ## Final documentation reconciliation note — 11 Dec 2026
 
 The previous checkpoint `bf214dcfdbdc34746f9ebff7b7b3cb9f1b406265` was superseded by a final documentation reconciliation commit. CI must be rechecked against that final PR head; the earlier implementation-code backend pass does not replace final-head CI. Playwright completion, deployment-owner provisioning evidence, deployment-equivalent restricted-role testing and School Admin live acceptance remain open. Production provisioning remains blocked.
+
+
+## Browser CI evidence update — 12 Dec 2026
+
+Run [48920625028](https://github.com/TheSumitNain/school-management-system/actions/runs/48920625028), source head `b2454cd36c848826dac773cb2486b7655f6370a3`: frontend build and production bundle passed; Playwright failed with 218 passed / 30 failed. Staff Substitution browser exit gate is therefore **OPEN**. Five substitution-specific failing tests cover export pagination, malformed export metadata, dated cover assignment/cancellation, uncovered-history date filtering, and history refresh after a shrinking total. At least two history requests hit Vite proxy `ECONNREFUSED 127.0.0.1:8081`; inspect route fixtures and traces before attributing these to runtime product code. The workspace-responsive failure shown in its snapshot is on Dashboard with a heading expectation mismatch, not a substitution overflow measurement.
+
+Backend CI run `48920624985` passed on the same source head. This does not close browser acceptance. Remaining non-browser gates remain production provisioning evidence + deployment-equivalent restricted-role proof, authenticated School Admin live acceptance, and local Windows focused validation. Production provisioning remains NOT APPROVED / BLOCKED.

@@ -74,3 +74,8 @@ The current PR documentation head is `bf214dcfdbdc34746f9ebff7b7b3cb9f1b406265`.
 ## Final documentation reconciliation note — 11 Dec 2026
 
 The previous documentation checkpoint `bf214dcfdbdc34746f9ebff7b7b3cb9f1b406265` was superseded by a final documentation reconciliation commit. CI must be checked against the final PR head. The backend pass on implementation-code head `0d4dabaf54bc0c347d2e69e43b98b182f38f9a43` remains valid for that tested head only; it does not validate later documentation commits or production provisioning. Deployment provisioning remains NOT APPROVED / BLOCKED until the deployment owner provides the actual artifact/procedure and it passes deployment-equivalent restricted-role testing. School Admin live acceptance remains open.
+
+
+## CI evidence update — 12 Dec 2026
+
+The current source head `b2454cd36c848826dac773cb2486b7655f6370a3` has backend CI run `48920624985` **PASS**. Frontend run `48920625028` built successfully but its Playwright suite failed (218 passed / 30 failed). This does not alter the production provisioning decision: no deployment-owner production manifest/script or managed-database procedure has been provided or validated, and CI disposable-role fixtures are not production evidence. **Production provisioning remains NOT APPROVED / BLOCKED.** Required next evidence is the actual deployment artifact/procedure followed by a deployment-equivalent restricted-runtime-role test. School Admin live acceptance and local Windows focused validation also remain open; PR #8 remains Draft.
