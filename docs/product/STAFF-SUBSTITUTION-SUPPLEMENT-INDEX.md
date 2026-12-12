@@ -112,6 +112,7 @@
 - Supplements 52, 58, 64 and 67 now label their original pending-CI statements as checkpoint-era status; use the current-status ledger for later backend-suite evidence. Their trigger contracts and test descriptions remain focused historical records, not independent live gate decisions.
 - Uncovered-period guard supplements 54–63 and restricted-runtime workflow supplement 91 now carry the same historical-evidence boundary; their dated pending/cancelled/passed CI notes are not the current gate dashboard.
 - Employment/leave boundary supplements 53, 65, 68, 70 and 73 now distinguish their dated focused-test checkpoints from the current backend CI result in the ledger.
+- History/export/request-lifecycle supplements 74, 79–87 and 89 now identify their focused UI/Playwright validation notes as historical checkpoints; current browser acceptance is determined only by the ledger.
 
 ## Maintenance rules
 
