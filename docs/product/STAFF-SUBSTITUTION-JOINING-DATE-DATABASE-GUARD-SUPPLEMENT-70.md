@@ -1,5 +1,7 @@
 # Staff Substitution — Joining-Date Database Guard Supplement 70
 
+> **Historical evidence note.** This supplement records a focused employment/leave guard scenario and the validation state available when it was written. The current backend CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Do not interpret dated pending-CI wording below as the current dashboard.
+
 ## Gap identified
 
 Candidate discovery filters teachers by joining date, but the Create repository path does not independently re-run that candidate query. V60 validates active employment and teacher eligibility; V106 validates the inclusive employment end date. Neither protects the lower bound of the employment period at the database boundary.
@@ -47,4 +49,4 @@ The runtime trigger inventory checks V110 ownership, SECURITY DEFINER and fixed 
 
 ## Validation
 
-Implementation and documentation are committed on `feature/academic-assignment-lifecycle`. Full backend PostgreSQL integration and `go vet` are pending the latest cumulative CI run.
+Implementation and documentation are committed on `feature/academic-assignment-lifecycle`. At this supplement's checkpoint, full backend PostgreSQL integration and `go vet` were pending the latest cumulative CI run. Consult the current-status ledger for later full-suite evidence.
