@@ -148,3 +148,8 @@
 - Current branch/PR #8 head at this checkpoint: `cf215ff27aa00d28f7576b4e14a05fb981c0b043`; PR remains open and Draft.
 - Backend [48938633189](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633189) passed on the exact head. Frontend [48938633184](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633184) has build and Chromium setup passed, while Playwright remains in progress.
 - The latest source-changing commit remains `d9e6a679`; the current evidence refresh is documentation-only. Production provisioning remains blocked pending actual deployment-owner evidence and deployment-equivalent restricted-runtime validation. Consult the current-status ledger for the authoritative gate decision.
+
+
+## Documentation publication pointer — 12 Dec 2026
+
+The coordinated four-file documentation update is published at `53f1d230f283e4a9d54dced94faeace19079788e`. It changes no application source or tests. The active Playwright run [48938633184](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633184) remains on the parent docs head with identical source; see the current-status ledger for live gate status.

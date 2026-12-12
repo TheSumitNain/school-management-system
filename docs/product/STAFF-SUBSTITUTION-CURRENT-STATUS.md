@@ -392,3 +392,11 @@ For every future Staff Substitution batch:
 - Latest source-changing commit remains `d9e6a6792e25b70882ca8816922669c34db53cd4`; this docs checkpoint does not change the tested application source.
 - A complete recursive tree response was not truncated and showed no checked-in production deployment manifest or provisioning procedure. External platform configuration was not inspected and must not be described as absent.
 - No application source, tests, migrations, database grants, deployment secrets/settings or PR state were changed in this documentation-only preparation.
+
+
+## Documentation-only publication — 12 Dec 2026
+
+- Published coordinated documentation commit `53f1d230f283e4a9d54dced94faeace19079788e` to `feature/academic-assignment-lifecycle`; PR #8 head was verified aligned and remains open/Draft.
+- Exactly four documentation files changed: this current-status ledger, the page completion specification, deployment-role provisioning Supplement 98, and the supplement index. No application source, automated tests, migrations, database grants, deployment settings/secrets or PR state were changed.
+- Workflow filter audit: Frontend CI triggers on `frontend/**` or its workflow file; Backend CI ignores `docs/**` and Markdown. This docs-only commit therefore does not create a new frontend/backend run or cancel the in-progress Playwright job. The running frontend job [48938633184](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633184) remains attached to pre-publication head `cf215ff27aa00d28f7576b4e14a05fb981c0b043`, which contains the identical application source tree. Backend run [48938633189](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633189) remains PASS on that same source tree.
+- This publication closes a documentation synchronization task only; it does not close browser acceptance, production provisioning, authenticated School Admin acceptance or local Windows validation.

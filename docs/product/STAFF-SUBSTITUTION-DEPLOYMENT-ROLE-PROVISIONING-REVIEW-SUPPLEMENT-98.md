@@ -149,3 +149,8 @@ The `528df224` value in the preceding checkpoint is the verified **application s
 ## Browser acceptance retry — 12 Dec 2026
 
 Frontend run [48932310900](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310900) was cancelled during Playwright after successful production build and Chromium installation. No browser pass is claimed. The job was rerun as `150498920976` and is **QUEUED**. Production provisioning remains independently blocked pending deployment-owner evidence and deployment-equivalent restricted-runtime proof.
+
+
+## Documentation publication pointer — 12 Dec 2026
+
+The current coordinated documentation checkpoint is `53f1d230f283e4a9d54dced94faeace19079788e`. It does not alter the source tree evaluated by backend run [48938633189](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633189) or frontend run [48938633184](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633184), both of which target the parent documentation head `cf215ff27aa00d28f7576b4e14a05fb981c0b043`. The frontend workflow excludes docs-only changes, so the browser run remains valid for the unchanged application source. Production approval remains blocked pending the actual deployment-owner evidence package and deployment-equivalent restricted-runtime test.
