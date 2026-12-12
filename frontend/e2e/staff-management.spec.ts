@@ -4361,7 +4361,13 @@ test("staff substitution history exports every matching page", async ({ page }) 
   }));
   const requestedPages: number[] = [];
   await signInAndOpenStaff(page, [], undefined, ["staff.substitutions.read"]);
-  await page.route("**/api/school/staff-substitutions**", async route => {
+  await page.route("**/api/school/staff-substitutions/uncovered**", async route => {
+    await route.fulfill({ json: {
+      uncovered_periods: [],
+      pagination: { page: 1, page_size: 50, total: 0 },
+    } });
+  });
+  await page.route("**/api/school/staff-substitutions?*", async route => {
     const url = new URL(route.request().url());
     const pageNumber = Number(url.searchParams.get("page") ?? 1);
     const pageSize = Number(url.searchParams.get("page_size") ?? 50);
@@ -4371,6 +4377,7 @@ test("staff substitution history exports every matching page", async ({ page }) 
       pagination: { page: pageNumber, page_size: pageSize, total: 51 },
     } });
   });
+  await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Substitute Teacher Coverage" })).toBeVisible();
   await expect(page.getByText("Showing 1–50 of 51")).toBeVisible();
   const downloadPromise = page.waitForEvent("download");
@@ -4499,6 +4506,12 @@ test("staff substitution CSV export rejects malformed pagination metadata and re
   let scenario: "stable" | "changed-total" | "duplicate-id" | "incomplete-page" | "wrong-page" | "wrong-page-size" | "invalid-id" = "stable";
   let exporting = false;
   await signInAndOpenStaff(page, [], undefined, ["staff.substitutions.read"]);
+  await page.route("**/api/school/staff-substitutions/uncovered**", async route => {
+    await route.fulfill({ json: {
+      uncovered_periods: [],
+      pagination: { page: 1, page_size: 50, total: 0 },
+    } });
+  });
   await page.route("**/api/school/staff-substitutions?*", async route => {
     const url = new URL(route.request().url());
     const pageNumber = Number(url.searchParams.get("page") ?? 1);
@@ -5968,6 +5981,12 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   ];
   const permissions = ["users.read", "staff.substitutions.read", "staff.substitutions.manage", "timetable.read", "staff.leave.read", "school.audit.read"];
   await signInAndOpenStaff(page, rows, undefined, permissions);
+  await page.route("**/api/school/staff-substitutions/uncovered**", async route => {
+    await route.fulfill({ json: {
+      uncovered_periods: [],
+      pagination: { page: 1, page_size: 50, total: 0 },
+    } });
+  });
   let auditReads = 0;
   await page.route("**/api/school/staff/501/audit-events**", async route => {
     auditReads += 1;
@@ -8758,7 +8777,7 @@ test("uncovered history resets to the first page when its date filter changes", 
 
   await page.getByRole("button", { name: "Substitution list from date" }).click();
   const calendar = page.getByRole("dialog", { name: "Choose substitution list from date" });
-  await calendar.locator(".app-date-grid").getByRole("button", { name: /, 2 / }).click();
+  await calendar.locator(".app-date-grid").getByRole("button", { name: /\\b2, \\d{4}$/ }).click();
   await expect(uncoveredPagination.getByText("Showing 1–1 of 1")).toBeVisible();
   await expect(page.getByText("Uncovered filter fixture 1")).toBeVisible();
   await expect(page.getByText("Uncovered filter fixture 51")).toHaveCount(0);
@@ -8919,6 +8938,12 @@ test("substitution history refresh recovers to the last valid page when the tota
   const recoveryPageOneReached = new Promise<void>(resolve => { signalRecoveryPageOne = resolve; });
   const requests: Array<{ page: number; total: number }> = [];
   await signInAndOpenStaff(page, [], undefined, ["users.read", "staff.substitutions.read"]);
+  await page.route("**/api/school/staff-substitutions/uncovered**", async route => {
+    await route.fulfill({ json: {
+      uncovered_periods: [],
+      pagination: { page: 1, page_size: 50, total: 0 },
+    } });
+  });
   await page.route("**/api/school/staff-substitutions?*", async route => {
     const url = new URL(route.request().url());
     const pageNumber = Number(url.searchParams.get("page") ?? 1);
@@ -8948,15 +8973,15 @@ test("substitution history refresh recovers to the last valid page when the tota
   holdRecoveryPageOne = true;
   await page.getByRole("button", { name: "Refresh" }).click();
   await recoveryPageOneReached;
-  await expect(page.getByText("Refresh pagination fixture 1")).toBeVisible();
-  await expect(page.getByText("Refresh pagination fixture 51")).toHaveCount(0);
+  await expect(page.getByText("Refresh pagination fixture 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Refresh pagination fixture 51", { exact: true })).toHaveCount(0);
   await expect(page.getByText("No substitute coverage records in this date range.")).toHaveCount(0);
   releaseRecoveryPageOne?.();
   holdRecoveryPageOne = false;
 
   await expect(pagination.getByText("Showing 1–50 of 50")).toBeVisible();
-  await expect(page.getByText("Refresh pagination fixture 1")).toBeVisible();
-  await expect(page.getByText("Refresh pagination fixture 51")).toHaveCount(0);
+  await expect(page.getByText("Refresh pagination fixture 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Refresh pagination fixture 51", { exact: true })).toHaveCount(0);
   await expect(pagination.getByRole("button", { name: "Previous" })).toBeDisabled();
   await expect(pagination.getByRole("button", { name: "Next" })).toBeDisabled();
   expect(requests.some(item => item.page === 2 && item.total === 50)).toBe(true);
