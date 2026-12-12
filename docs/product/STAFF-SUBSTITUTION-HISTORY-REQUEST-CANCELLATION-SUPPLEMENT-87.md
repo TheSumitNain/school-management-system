@@ -1,5 +1,7 @@
 # Staff Substitution History Request Cancellation — Supplement 87
 
+> **Historical evidence note.** This supplement records a focused UI/query lifecycle contract and the validation checkpoint available when it was written. The present browser CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Pending, queued, cancelled or in-progress wording below is not the live dashboard.
+
 ## Goal
 
 Changing a date filter while a later history page is still loading must cancel the obsolete request. A late response for the old filter/page must not appear in the new result.
