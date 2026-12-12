@@ -1,5 +1,7 @@
 # Staff Substitution — V105 Active-Coverage Guard Supplement 57
 
+> **Historical evidence note.** This supplement records a focused trigger/workflow test and the CI state available when it was written. The present backend CI result and overall release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Historical pending, cancelled or passed workflow references below must not be treated as the current dashboard.
+
 ## Purpose
 
 Prove that the uncovered-period workflow cannot record a lesson as uncovered when an active substitution already covers the exact same school, timetable entry, and date.
@@ -37,4 +39,4 @@ The test deliberately uses the privileged setup connection for this negative tri
 ## Validation status
 
 - Test committed on `feature/academic-assignment-lifecycle`.
-- Backend PostgreSQL integration and `go vet` validation are pending the latest CI run.
+- At this supplement's checkpoint, backend PostgreSQL integration and `go vet` validation were pending. Consult the current-status ledger for later full-suite evidence.
