@@ -455,3 +455,12 @@ The authoritative gate matrix is in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF
 - Full browser acceptance remains open. Production deployment-role provisioning remains **BLOCKED / NOT APPROVED**; authenticated School Admin live acceptance remains **OPEN**. PR #8 remains Draft.
 
 This is a later documentation-head checkpoint than the `76b02aad` entry above; all earlier entries are retained as historical evidence.
+
+
+## Current-head browser reconciliation — 12 Dec 2026, `bd6c3819`
+
+- Backend PR CI [48993131150](https://github.com/TheSumitNain/school-management-system/actions/runs/48993131150) passed on exact head `bd6c3819cb8b46f4e3284e9f8f2dd99974b766c9`.
+- Frontend PR CI [48993131111](https://github.com/TheSumitNain/school-management-system/actions/runs/48993131111) passed TypeScript/Vite build and Chromium installation, then completed Playwright with **237 passed / 11 failed / 1 flaky**. Artifact [16625400885](https://github.com/TheSumitNain/school-management-system/actions/runs/48993131111/artifacts/16625400885).
+- All logged Staff Substitution scenarios passed, including the populated responsive/landscape spec, dated cover lifecycle, candidate/leave races, uncovered/no-candidate behavior and CSV export. The failed tests are in other feature/shared suites; the full repository browser gate remains open.
+- The nine commits after `76b02aad` contain documentation and unrelated E2E fixture/selector changes; no Staff Substitution runtime source or dedicated responsive spec changed. PR #8 remains Draft.
+- Production DB-role provisioning remains NOT APPROVED / BLOCKED pending deployment-owner evidence and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains OPEN. Do not move to the main Timetable page until the Staff Substitution exit gate closes.
