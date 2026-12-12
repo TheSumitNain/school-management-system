@@ -216,3 +216,12 @@ For every future Staff Substitution batch:
 - Updated the supplement index with the 102/104 evidence boundary and recorded that no Supplement 103 file exists in the repository inventory at this checkpoint. The numbering gap is not treated as an inferred missing requirement.
 - This batch is documentation-only. No source, tests, migrations, grants, deployment settings or PR state changed; no release gate closed. Frontend browser acceptance, production provisioning, authenticated School Admin acceptance and local Windows validation remain open.
 - Pre-batch branch and PR #8 head were verified aligned at `e46f2f1b1e7b33a997a243d8aeb79e68171edf18`; PR was open and Draft. Application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`. Post-batch branch/PR alignment is verified after the final documentation commit below.
+
+
+## Historical runtime-grant supplement reconciliation — 12 Dec 2026
+
+- Reconciled the staged runtime privilege records: Supplements 33, 35–50 and 56, including list-only, tenant-isolation, create, trigger-boundary, Cancel/Replace dependency and audit-baseline checkpoints. Added evidence-scope notices so old pending-CI states and “next batch” plans are not mistaken for current work queues.
+- Supplement 38 is explicitly scoped as an earlier SELECT-only baseline denial; it is not the final write-workflow privilege state. Later operation-specific grants are consolidated in Supplement 99, with Cancel and Replace negative-privilege proofs in Supplements 102 and 104.
+- Current backend evidence remains run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680), PASS on application source head `528df2243cd37527968cf2b6a549af0f35ecda76`, including full Go/PostgreSQL integration and `go vet`. Historical supplement notices do not independently re-certify every assertion described in each old record.
+- Updated the supplement index to identify the 33/35–50/56 evidence boundary. No application source, tests, migrations, database grants, deployment configuration or PR state changed. No release gate closed.
+- PR #8 remains Draft; production provisioning, final browser acceptance, authenticated School Admin live acceptance and local Windows focused validation remain open.
