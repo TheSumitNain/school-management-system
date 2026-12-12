@@ -1,5 +1,7 @@
 # Staff Substitution — V106 Both-Teacher Employment End-Date Guard Supplement 64
 
+> **Historical implementation / validation note.** The status statements in this supplement describe the evidence available when this batch was recorded; they are not the live CI or release-gate dashboard. The current source SHA, latest backend result and remaining release gates are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Do not interpret an old “pending CI” statement below as the present result.
+
 ## Purpose
 
 Prove that a substitution cannot extend beyond the inclusive final working date of either the original teacher or the substitute teacher.
@@ -40,4 +42,4 @@ The approved leave link remains valid, isolating V106 from V107's leave-effectiv
 ## Validation status
 
 - Test and documentation committed on `feature/academic-assignment-lifecycle`.
-- Backend PostgreSQL integration and `go vet` validation are pending CI.
+- At this supplement's checkpoint, backend PostgreSQL integration and `go vet` validation were pending CI. Consult the current-status ledger for later full-suite evidence.
