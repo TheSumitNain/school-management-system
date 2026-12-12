@@ -1,3 +1,5 @@
+> **Current evidence boundary (12 Dec 2026):** The pending-CI sentence below is a historical checkpoint. The full backend Go/PostgreSQL integration suite and `go vet` passed in run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113) on docs checkpoint `0507a535`, with application source unchanged at `528df224`. This includes the cumulative integration suite; consult the current-status ledger for live release gates. The test's privileged SQL probes exercise trigger immutability, while application lifecycle operations use `school_runtime`; neither is production provisioning approval.
+
 # Staff Substitution — Terminal Lifecycle Immutability Supplement 69
 
 ## Purpose
