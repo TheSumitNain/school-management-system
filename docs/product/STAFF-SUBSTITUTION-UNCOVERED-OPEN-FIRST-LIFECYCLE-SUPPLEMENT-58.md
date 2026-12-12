@@ -1,5 +1,7 @@
 # Staff Substitution — V105 Open-First Lifecycle Supplement 58
 
+> **Historical implementation / validation note.** The status statements in this supplement describe the evidence available when this batch was recorded; they are not the live CI or release-gate dashboard. The current source SHA, latest backend result and remaining release gates are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Do not interpret an old “pending CI” statement below as the present result.
+
 ## Purpose
 
 Prove that an uncovered-period decision cannot be inserted directly in the `resolved` state. Every declaration must enter the lifecycle as `open` and can become `resolved` only through the guarded one-time transition.
@@ -36,4 +38,4 @@ The fixture uses valid school, timetable, date, recorder, and substitution refer
 ## Validation status
 
 - Test and documentation committed on `feature/academic-assignment-lifecycle`.
-- Backend PostgreSQL integration and `go vet` validation are pending CI.
+- At this supplement's checkpoint, backend PostgreSQL integration and `go vet` validation were pending CI. Consult the current-status ledger for later full-suite evidence.
