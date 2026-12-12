@@ -1,5 +1,8 @@
 # Staff Substitution Deployment Database-Role Provisioning Review — Supplement 98
 
+> **Current evidence pointer (12 Dec 2026):** The current-status ledger records backend run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) as PASS on application source head `528df2243cd37527968cf2b6a549af0f35ecda76`. The dated CI paragraphs below are historical snapshots. CI's disposable role setup does not establish production provisioning; this review remains NOT APPROVED / BLOCKED until the deployment owner supplies the actual provisioning artifact/procedure and deployment-equivalent restricted-runtime validation is completed. Browser, authenticated School Admin and Windows acceptance are independent gates.
+
+
 > **Current status:** See [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md) for the authoritative release decision and gate matrix. This supplement records deployment-role requirements and evidence boundaries; it does not certify production provisioning.
 
 
