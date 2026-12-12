@@ -114,3 +114,8 @@ The workflow integration test now exercises the legacy `users.status='disabled'`
 ## Source and documentation head clarification — 12 Dec 2026
 
 The V112 behavioral test source commit is `d9e6a6792e25b70882ca8816922669c34db53cd4`; backend CI [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) passed on source head `528df2243cd37527968cf2b6a549af0f35ecda76`. Subsequent commits `2ef44a14109c0c2e64ca9652c4fdc8fd9f568a08` and `e576eec6a3c7e4f2d4c9bad565491a207ab48ba4` update product/deployment documentation only. Current branch and PR #8 head is `e576eec6a3c7e4f2d4c9bad565491a207ab48ba4`; no application source changed after the backend pass. Frontend run [48932310900](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310900) is still running on the unchanged `528df224` source tree; Playwright has not completed.
+
+
+## Browser CI retry note — 12 Dec 2026
+
+Frontend run [48932310900](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310900) was cancelled while Playwright was running (build and Chromium setup had passed). It is not a pass. The cancelled job was rerun as job `150498920976`, currently **QUEUED**. Backend CI remains **PASS** on application source head `528df224`; intervening branch commits are documentation-only.
