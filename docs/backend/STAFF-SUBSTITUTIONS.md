@@ -5,7 +5,7 @@
 - A substitution is school-scoped and requires both the original teacher and substitute to be active staff principals with active Teaching profiles and active same-school staff accounts.
 - The original recurring timetable entry is not rewritten. A dated substitution is a separate, auditable record.
 - An optional original-teacher leave reference must be approved, full-day, same-school and cover the substitution date through `effective_end_date`; V107 locks the leave row and rejects dates released by partial cancellation rather than trusting immutable original `end_date`.
-- A staff account cannot be disabled while it is the original teacher or substitute on any active substitution dated today or later in Asia/Kolkata.
+- A staff account cannot be disabled while it is the original teacher or substitute on any active substitution dated today or later in that school's configured timezone. V111 applies `lock_school_timezone_row()` and `school_local_date()` to the V70 principal-disable and profile-inactivation guards, and the V72 approved-leave overlap guard.
 - The School Admin must first cancel or reassign every affected active substitution. Past-dated active rows do not block account disable because their coverage date has elapsed.
 - This rule is enforced by a database trigger on canonical principal status changes, not only by the UI or repository. It therefore also covers direct SQL and the staff-profile inactivation trigger.
 - The repository returns ErrStaffProfileHasActiveSubstitutions for the known lifecycle conflict so the UI can explain why disable/inactivation is blocked. Other database failures remain errors and must not be reported as successful disable operations.
@@ -15,7 +15,7 @@
 - New substitution inserts first take the same refresh-principal advisory locks used by account/profile lifecycle operations, in ascending principal-ID order, then lock both canonical principal rows in that order. They re-check that both canonical principals remain active staff before the V60 profile/assignment validators run. This preserves the established advisory → principal → profile lock order and prevents profile-inactivation deadlocks.
 - Disabling a principal takes the same database row lock. If substitution creation wins, the disable trigger sees the committed active substitution and rejects the disable; if disable wins, the later substitution insert sees the disabled principal and is rejected.
 - The trigger lock order is deterministic for both teachers to avoid opposite-direction teacher-pair deadlocks.
-- The V70 migration is additive and has a down migration that restores the previous V62 substitute-only trigger. No existing substitution rows are deleted or rewritten.
+- V70 extends principal-disable and profile-inactivation protection; V111 replaces its remaining fixed-IST date checks with the affected school's configured local date. The V111 down migration restores the prior fixed-IST definitions for rollback only. No existing substitution rows are deleted or rewritten.
 
 ## Audit and verification
 
@@ -86,3 +86,11 @@ See [Staff Substitution Joining-Date Database Guard Supplement 70](../product/ST
 ## Concurrent eligibility locks
 
 V92 keeps original/substitute staff-profile and substitute-user eligibility locks at `FOR SHARE`. These locks are mutually compatible across concurrent Create operations and compatible with timetable teacher foreign-key `KEY SHARE` locks, avoiding the assignment-end lock inversion V92 was designed to prevent. They still conflict with profile/status UPDATE locks, so V109 and the V60 eligibility trigger serialize employment-date changes against substitution creation. The V60 trigger remains behind the migration-owner SECURITY DEFINER boundary; the runtime role receives no protected-table UPDATE grant.
+
+
+## School-timezone lifecycle guards
+
+- V111 removes the remaining fixed-IST comparisons from the V70 staff principal-disable and profile-inactivation guards and the V72 approved-leave overlap guard.
+- Each trigger locks the affected school row through `lock_school_timezone_row(school_id)` and derives the current date through `school_local_date(school_id, statement_timestamp())`. A missing school fails with SQLSTATE `PZ001`; unresolved or invalid school timezone behavior remains fail-closed through the shared helper.
+- V93 assignment-end validation was already migrated to the school-local calendar by V101 and is not duplicated in V111.
+- The migration includes catalog assertions that the three updated trigger functions use the timezone helper and contain no fixed `Asia/Kolkata` date conversion.
