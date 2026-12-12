@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Branch / PR head before this documentation batch's ledger commit:** `c9268b066c2f81feab4bae08a6adb3128cd9f1b7`  
+**Branch / PR head before this documentation batch's ledger commit:** `05991a89603a0d3dcf78622250360f5960fba521`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
@@ -21,7 +21,7 @@ Do not publish a precise overall completion percentage as a measured fact. There
 - Source commit `528df2243cd37527968cf2b6a549af0f35ecda76` includes that test and the backend contract documentation.
 - Backend PR CI [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) completed **PASS** on exact source head `528df224`, including Go/PostgreSQL integration tests and `go vet`.
 - All commits after application source head `528df2243cd37527968cf2b6a549af0f35ecda76` through the current documentation checkpoint are documentation-only. No application code changed after the backend-tested source head.
-- PR #8 and the working branch were most recently checked and both pointed to `d7d574ed5e2d90ccd93870c31d4b49262883adb6`; PR is open and Draft. This is the pre-ledger documentation head, not the application source SHA.
+- PR #8 and the working branch were most recently checked and both pointed to `05991a89603a0d3dcf78622250360f5960fba521`; PR is open and Draft. This is the pre-ledger documentation head, not the application source SHA.
 
 ## 3. Gate matrix
 
@@ -288,3 +288,14 @@ For every future Staff Substitution batch:
 - Commits: completion specification `9ceafd045700aed1222fd8dcc64c82e6e8a1dedf`; backend contract `c9268b066c2f81feab4bae08a6adb3128cd9f1b7`.
 - This ledger update was prepared against the verified pre-update branch/PR head `c9268b066c2f81feab4bae08a6adb3128cd9f1b7`. Application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
 - No requirement or backend invariant was changed because no mismatch was established. No application code, tests, migrations, grants, deployment settings, production secrets or PR state changed. No release gate advanced. Browser acceptance, production provisioning, authenticated School Admin acceptance and local Windows validation remain open.
+
+
+## Runtime identity and operation-grant documentation audit — 12 Dec 2026
+
+- Re-read Supplements 98, 99, 102, 104, 30 and 32 against this ledger. Confirmed the current least-privilege evidence is operation-specific and confined to disposable CI: Candidate lookup is read-only; Create does not need lifecycle UPDATE; Cancel succeeds without substitution INSERT; Replace uses only the four lifecycle UPDATE columns plus required INSERTs; uncovered-period trigger effects use the SECURITY DEFINER path. None of these is a production grant manifest.
+- Updated Supplement 30 to distinguish the older shared/bootstrap integration-fixture limitation from the later focused two-connection runtime tests. The runtime connection is the one passed to the Staff Substitution repository operation; setup/assertion work remains privileged and separate.
+- Updated Supplement 32 to label its deny-all baseline and pending table as historical, and point to later positive-operation and negative-privilege assertions. Tenant record-ID authorization remains a separate application-level boundary.
+- Updated Supplement 99's current evidence pointer to include successful backend docs-head run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113), while retaining its explicit disposable-CI-only limitation.
+- Commits: Supplement 30 `31f344b1518c60f78b0def2848a2270b074ca0ac`; Supplement 32 `aef364975e4755b0429709aa5604a9032cac6016`; Supplement 99 `05991a89603a0d3dcf78622250360f5960fba521`.
+- The backend PASS on source `528df224` and docs checkpoint `0507a535` remains valid. Later docs-only rerun [48936797762](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797762) was cancelled during PostgreSQL integration; `go vet` was skipped. The frontend run [48936797737](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797737) was cancelled before Playwright completed. No new completed workflow was returned for the then-current docs head when checked.
+- Production provisioning remains BLOCKED / NOT APPROVED. Authenticated School Admin acceptance, Playwright browser acceptance and local Windows validation remain OPEN. No application code, tests, migrations, grants, deployment settings, production secrets or PR state changed. No release gate advanced.
