@@ -355,3 +355,15 @@ This local result is separate from CI run [48969857038](https://github.com/TheSu
 - The 25 suite failures are outside the dedicated substitution functional scenarios and include other platform pages, Academic Assignments, Attendance, Leave/Reports, Student Management, Teacher Assignments, Timetable and generic workspace responsiveness. Do not change substitution source or weaken assertions without a reproduced causal link.
 - Current conclusion: dedicated Staff Substitution functional browser scenarios and seven-width workspace/panel fit checks passed on this head; full-suite browser acceptance and substitution landscape checks remain open. Production deployment-role provisioning, authenticated School Admin acceptance and local Windows focused validation also remain open. PR #8 remains Draft.
 - The authoritative live gate matrix and subsequent evidence are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md).
+
+
+## Current Windows focused Staff Substitution acceptance — 12 Dec 2026, `19f8369c`
+
+- The user fast-forwarded the local Windows branch to exact PR head `19f8369c43b7a1758b4493b84a5813bb0b524d34` and ran the focused Playwright suite from `frontend`:
+  ```cmd
+  npm run test:e2e -- e2e/staff-management.spec.ts e2e/staff-substitution-timetable.spec.ts --grep "substitution|substitute|uncovered"
+  ```
+- Result: **26 passed / 26, 0 failed**, two workers, 1.8 minutes. Coverage includes the teacher timetable dated substitute-cover scenario plus substitution history/export/permission/timezone/dated assignment/cancellation/leave eligibility/candidate-race/debounce/pagination/uncovered-history scenarios.
+- This closes the focused local Windows Staff Substitution functional E2E gate. It is not a full Playwright suite pass, does not close responsive landscape acceptance, and is not production DB-role provisioning or authenticated School Admin live acceptance.
+- Backend CI [48977128388](https://github.com/TheSumitNain/school-management-system/actions/runs/48977128388) passed on exact PR head `19f8369c`. Frontend CI [48977128431](https://github.com/TheSumitNain/school-management-system/actions/runs/48977128431) had passed build/Chromium setup and was still running full Playwright at the time of the ledger update; no full-suite result is inferred.
+- See `STAFF-SUBSTITUTION-CURRENT-STATUS.md` for the live gate matrix. PR #8 remains Draft.
