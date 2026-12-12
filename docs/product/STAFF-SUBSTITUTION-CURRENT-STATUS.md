@@ -93,8 +93,8 @@ The same run also has failures in Leave, Academic Assignments, Staff Directory, 
 - [ ] Record reviewer, environment, artifact revision and test evidence. Until then, status remains **NOT APPROVED**.
 
 ### Live and local acceptance
-- [ ] Authenticated School Admin completes create, replace, cancel, uncovered-period, history/filter and permission scenarios; record results.
-- [ ] Local Windows focused validation is run and recorded with exact commands and outcomes.
+- [ ] Authenticated School Admin completes create, replace, cancel, uncovered-period, history/filter and permission scenarios; record results. This remains a separate live-acceptance gate; automated/local fixtures do not close it.
+- [x] Local Windows focused validation is run and recorded with exact commands and outcomes. Latest populated responsive fixture: `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts` — **1/1 PASS (13.6s)** on code/test head `76b02aad`; see the 12 Dec current-head evidence below.
 
 ### Release decision
 - [ ] All required gates above are closed or the product owner explicitly approves a documented deferral.
@@ -663,3 +663,12 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Backend PR CI [48986172332](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172332) passed on exact code/test head `76b02aad`.
 - Frontend PR CI [48986172195](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172195) completed build/Chromium successfully and Playwright **223 passed / 26 failed**. All Staff Substitution-named scenarios in the log passed, including enhanced responsive, dated cover lifecycle, replacement stale-candidate handling, history pagination/filtering, uncovered decisions and CSV export. The 26 failures are in other feature/shared suites; see artifact [16621914699](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172195/artifacts/16621914699). Full repository browser acceptance remains OPEN.
 - Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner evidence and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. PR #8 remains Draft.
+
+
+## Latest documentation-head CI result — 12 Dec 2026, PR head `c8f25496`
+
+- PR #8 remains open and Draft at documentation head `c8f254963a5e20fa6f70febb1096f6bd77d80f34`. Application runtime source remains `d300f56f01bb70e610920eaadab656b81d071c8c`; the CI-tested E2E/application code head remains `76b02aad9ae068269eaabf5e53cb82eb2fe834a0`. The intervening commits are documentation-only; do not attribute the run to a changed runtime/test source.
+- Backend PR workflow [48989020407](https://github.com/TheSumitNain/school-management-system/actions/runs/48989020407) completed **PASS**. Frontend PR workflow [48989020417](https://github.com/TheSumitNain/school-management-system/actions/runs/48989020417) completed **FAIL**: TypeScript/Vite build and Chromium setup passed; Playwright completed **223 passed / 26 failed** in 17.0 minutes. Diagnostics: [artifact 16623961140](https://github.com/TheSumitNain/school-management-system/actions/runs/48989020417/artifacts/16623961140).
+- The 26 failed tests are in Platform Admin onboarding, Academic Assignments/Staff Management attendance, staff reports/responsive, Student Management, Teacher Assignments, Timetable retry and workspace-responsive suites. **No `staff-substitution`-named test appears in the failure list.** This confirms no substitution-specific failure in this run; it does not close the full browser-suite gate. Do not patch Staff Substitution based on failures in other feature suites.
+- Local Windows focused responsive validation is **COMPLETE** for the current populated fixture: user-reported 1/1 PASS (13.6s) on code/test head `76b02aad`, including phone/tablet landscape. It is no longer grouped with authenticated School Admin live acceptance in the checklist.
+- Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. Full browser acceptance remains **OPEN**. No production grants, secrets or DB settings changed. PR #8 remains Draft.
