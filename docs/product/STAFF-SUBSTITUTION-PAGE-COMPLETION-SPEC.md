@@ -1,5 +1,8 @@
 # Staff Substitution — page completion specification
 
+> **Current status:** See [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md) for the authoritative Done / Pending / Blocked ledger, current source SHA, CI evidence and release checklist. Dated checkpoint sections below are historical evidence; do not use them as the latest status without checking the current-status ledger.
+
+
 Status: implementation audit and requirements baseline  
 Scope: School Admin → Staff → Staff Substitution  
 Branch: `feature/academic-assignment-lifecycle`
