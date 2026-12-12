@@ -1,5 +1,7 @@
 # Staff Substitution API Route Authorization and Tenant-Isolation Execution — Supplement 97
 
+> **Historical evidence note.** This supplement records a focused authorization/tenant-security scenario and the evidence checkpoint available when it was written. Current backend CI and release-gate decisions are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Dated pending-validation wording below must not be treated as the live dashboard.
+
 **Date:** 2026-12-11  
 **Branch:** `feature/academic-assignment-lifecycle`  
 **Scope:** Record execution evidence for route-level authorization and the existing real foreign-record isolation integration test, while separating the newest unvalidated postcondition additions.
