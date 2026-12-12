@@ -1,5 +1,7 @@
 # Staff Substitution — V105 Academic Year Date-Boundary Supplement 61
 
+> **Historical evidence note.** This supplement records a focused trigger/workflow test and the CI state available when it was written. The present backend CI result and overall release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Historical pending, cancelled or passed workflow references below must not be treated as the current dashboard.
+
 ## Purpose
 
 Prove that an uncovered-period decision is rejected when the cover date matches the recurring lesson weekday but falls outside the Academic Year's inclusive date range.
@@ -34,4 +36,4 @@ Using a Monday on both sides of the date boundary isolates Academic Year range v
 ## Validation status
 
 - Test and documentation committed on `feature/academic-assignment-lifecycle`.
-- Backend PostgreSQL integration and `go vet` validation are pending CI.
+- At this supplement's checkpoint, backend PostgreSQL integration and `go vet` validation were pending. Consult the current-status ledger for later full-suite evidence.
