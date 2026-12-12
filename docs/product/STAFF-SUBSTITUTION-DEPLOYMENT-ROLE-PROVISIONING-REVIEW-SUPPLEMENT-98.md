@@ -51,6 +51,25 @@ The integration tests prove selected operation paths using disposable grants, no
 
 These are candidate per-test grants and must still be consolidated into an operation-by-operation minimum effective-grant matrix, including the exact trigger and audit effects. Do not infer that the union of fixture grants is approved for production.
 
+## Deployment-owner evidence intake checklist
+
+The following is the minimum evidence package to request from the deployment owner. It is a review checklist, not an authorization to provision roles or grants.
+
+| Evidence item | Required contents | Review outcome |
+|---|---|---|
+| Deployment topology | Hosting/provider, API service identity, migration-job identity, database endpoint/database name, and which process receives each secret (secret values must never be copied into this document) | Confirm API and migration credentials are isolated. |
+| Actual provisioning artifact | Version-controlled SQL/IaC/automation or the provider's managed-database procedure, with its owner and revision | Confirm the artifact is the one actually used by the target environment. |
+| Role attributes and membership | Login/NOLOGIN, superuser/create-role/create-db flags, INHERIT/NOINHERIT, role memberships and ability to SET ROLE | Prove runtime cannot assume owner or migrator privileges. |
+| Ownership and grants | Schema/table/sequence/function ownership; table, column, sequence and function privileges; default privileges; grants on security-definer functions | Compare effective privileges with the approved operation-by-operation minimum matrix. |
+| Trigger and audit effects | Exact trigger functions, SECURITY DEFINER owner/search_path, audit insert behavior and indirect writes for create/cancel/replace/uncovered paths | Confirm the API runtime can invoke only intended paths and cannot directly mutate protected rows. |
+| Connection security | Production TLS mode/certificate verification and secret-manager references (not secret values) | Confirm verified TLS and no credentials committed or shared with the API beyond its runtime login. |
+| Repeatability and recovery | Idempotency behavior, drift detection, failure behavior, rollback/recovery procedure | Confirm provisioning fails closed on unexpected role/grant/ownership drift. |
+| Deployment-equivalent proof | Disposable environment using the same provisioning artifact/procedure and equivalent provider settings; captured role/ACL audit plus full restricted-runtime integration result | Verify the exact resulting privileges, not a hand-created approximation. |
+
+**Acceptance record:** record reviewer, deployment owner, target environment, artifact revision, execution date, effective-role/ACL audit reference, restricted-runtime test run, deviations and explicit approval decision. Redact credentials, tokens, private keys and secret values.
+
+Do not mark the gate approved if any artifact is missing, if the test uses broader privileges than production, or if the effective grants cannot be tied back to the supplied provisioning revision.
+
 ## Release gate decision
 
 **Deployment provisioning review: NOT APPROVED / BLOCKED.** There is no reviewed production provisioning artifact to validate, and the full effective grant matrix is not yet signed off. Do not create/apply persistent grants or change deployment secrets from this supplement.

@@ -296,3 +296,10 @@ The preceding `528df224` checkpoint identifies the **source-code/test head**, no
 ## Browser CI retry — 12 Dec 2026
 
 Frontend run [48932310900](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310900) was **CANCELLED** during Playwright; the production build and Chromium installation had passed, but this is not a browser acceptance pass. The cancelled job was explicitly rerun as job `150498920976`; its state at this checkpoint was **QUEUED**. Wait for this retry's Playwright result before closing the browser gate. The retry runs the same unchanged application source; the intervening commits are documentation-only.
+
+
+## Current-head evidence refresh — 12 Dec 2026, `cf215ff2`
+
+This is a current evidence pointer, not a new implementation claim. The latest source-changing commit remains `d9e6a6792e25b70882ca8816922669c34db53cd4`; all intervening branch commits through `cf215ff27aa00d28f7576b4e14a05fb981c0b043` are documentation-only. Backend workflow [48938633189](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633189) passed on the exact current documentation head, including PostgreSQL integration and `go vet`. Frontend workflow [48938633184](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633184) passed dependency installation, TypeScript/Vite production build and Chromium setup; its full Playwright suite remains in progress. Do not mark browser acceptance passed until the workflow completes successfully and its test summary is reviewed.
+
+The current release decision remains **NOT COMPLETE**. Production role provisioning is **NOT APPROVED / BLOCKED** pending the actual deployment-owner artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance and local Windows focused validation also remain open. The authoritative live gate matrix is the [current-status ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md).

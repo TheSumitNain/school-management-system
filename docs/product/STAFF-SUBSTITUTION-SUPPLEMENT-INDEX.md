@@ -141,3 +141,10 @@
 - All four point to backend PASS run [48937608053](https://github.com/TheSumitNain/school-management-system/actions/runs/48937608053), which passed migration-owner/runtime setup, migrations, restricted-runtime privilege audit, ownership checks, PostgreSQL integration and `go vet` on the unchanged source tree.
 - These are disposable-CI results only. They do not establish production DB role provisioning, production secrets/configuration, or authorization to apply persistent grants. Supplement 98 remains the deployment-owner evidence gate; the current-status ledger is authoritative for release status.
 - Updated supplements: 98 commit `b1cb8dd4a90c985803372bb32a7ce4783105ef7c`; 99 `a99fb7ef4a568014ca67ab01cd80007f1057d120`; 30 `5bb1301bdc3afeb5dde112cd3100f366aafc404d`; 32 `08fce24dde8753f9408dbacef377e970005825a2`.
+
+
+## Current evidence pointer — 12 Dec 2026
+
+- Current branch/PR #8 head at this checkpoint: `cf215ff27aa00d28f7576b4e14a05fb981c0b043`; PR remains open and Draft.
+- Backend [48938633189](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633189) passed on the exact head. Frontend [48938633184](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633184) has build and Chromium setup passed, while Playwright remains in progress.
+- The latest source-changing commit remains `d9e6a679`; the current evidence refresh is documentation-only. Production provisioning remains blocked pending actual deployment-owner evidence and deployment-equivalent restricted-runtime validation. Consult the current-status ledger for the authoritative gate decision.
