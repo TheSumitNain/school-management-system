@@ -13,7 +13,7 @@ test("teacher timetable shows only the authenticated teacher's dated substitute 
       await route.fulfill({ json: { access_token: "teacher-cover-token", token_type: "Bearer", principal: { principal_id: 77, principal_type: "staff", status: "active", school_id: 10 } } }); return;
     }
     if (path === "/auth/me") {
-      await route.fulfill({ json: { principal_id: 77, principal_type: "staff", school_id: 10, username: "cover-teacher", timezone: "Asia/Kolkata", timezone_configured: true, permissions } }); return;
+      await route.fulfill({ json: { principal_id: 77, principal_type: "staff", school_id: 10, username: "cover-teacher", school_timezone: "Asia/Kolkata", school_timezone_configured: true, permissions } }); return;
     }
     if (path === "/school/timetable/current-year" && method === "GET") {
       await route.fulfill({ json: { academic_year: { id: 2026, name: "2026–27", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true } } }); return;
