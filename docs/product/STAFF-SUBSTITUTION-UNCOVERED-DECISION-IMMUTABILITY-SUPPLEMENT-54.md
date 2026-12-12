@@ -1,5 +1,7 @@
 # Uncovered-Period Decision Immutability (Supplement 54)
 
+> **Historical evidence note.** This supplement records a focused trigger/workflow test and the CI state available when it was written. The present backend CI result and overall release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Historical pending, cancelled or passed workflow references below must not be treated as the current dashboard.
+
 **Date:** 2026-12-11  
 **Batch:** 70  
 **Status:** Historical-fixture date-variable collision corrected; backend CI validation pending.
@@ -43,4 +45,4 @@ This proves rejected mutations neither rewrite the historical decision nor emit 
 - Corrective commit: `18b2c3d319b982671f9fab5d6a5940031fc2ddf0` initially changed those statements to assignments (`=`), but CI then exposed that the variables had not been declared earlier in this function. Follow-up commit `3fd8cfa4744f59feb42ab3d5925628bef8c5edf5` correctly restores short declarations (`:=`), which declare the new date variables while reusing the existing `err`. No test semantics or database grants changed.
 - Backend CI run `48729779474` completed migration provisioning, all migrations, the restricted runtime privilege audit, and protected-object ownership assertions successfully. Its `go test -count=1 -p 1 ./...` step failed at compile time because the historical-fixture block redeclared `todayText` and `todayDate` already declared by the partially-cancelled-leave fixture (Go errors: `no new variables on left side of :=` at lines 574 and 576). PostgreSQL integration assertions and `go vet` therefore did not execute.
 - Corrective commit `cb48446818f5752036bee99932b0081dc804bf17` gives the historical block its own `historicalTodayText` and `historicalTodayDate` identifiers. This is a compile-scope-only correction; test semantics, trigger probes, and database grants are unchanged.
-- A fresh backend CI run must complete PostgreSQL integration tests and `go vet` before this supplement is marked validated.
+- At this supplement's checkpoint, a fresh backend CI run was still required before it could be marked validated. Consult the current-status ledger for later full-suite evidence.
