@@ -108,3 +108,8 @@ The workflow integration test now exercises the legacy `users.status='disabled'`
 - Frontend CI [48932310900](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310900) remains **IN PROGRESS**: production build and Chromium installation passed; Playwright is still running.
 - No production provisioning manifest, script, managed-database procedure, or deployment-owner sign-off has been supplied/verified in this checkpoint. Therefore production provisioning remains **NOT APPROVED / BLOCKED**. The next required evidence is the actual production provisioning artifact/procedure, its review, and a deployment-equivalent test proving the API runtime principal is restricted and cannot mutate protected objects directly.
 - Authenticated School Admin live acceptance and local Windows focused validation remain separate open gates. Do not treat CI fixtures as substitutes for either. No production grants, secrets, or database settings were changed. PR #8 remains Draft.
+
+
+## Documentation-head correction — 12 Dec 2026
+
+The `528df224` value in the preceding checkpoint is the verified **application source head**, not the current branch head after docs-only updates. The completion-spec sync commit is `2ef44a14109c0c2e64ca9652c4fdc8fd9f568a08`; this supplement sync commit is `e576eec6a3c7e4f2d4c9bad565491a207ab48ba4`. Current branch and PR #8 head: `e576eec6a3c7e4f2d4c9bad565491a207ab48ba4`. No application source changed in these commits. Backend CI passed on source head `528df224`; frontend Playwright remains in progress on that same unchanged source tree. Production provisioning remains blocked; no production grant or secret was changed.
