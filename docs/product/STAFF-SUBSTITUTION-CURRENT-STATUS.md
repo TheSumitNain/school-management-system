@@ -109,6 +109,13 @@ For every future Staff Substitution batch:
 
 - Added a product requirement → backend contract → verification-layer matrix to the completion specification. It maps lesson lookup, candidate eligibility, create, replace, cancel/history, uncovered decisions, substitute-facing visibility, authorization/tenant boundaries, database invariants and UI acceptance. Deferred notifications, half-day precision and excluded-candidate explanations are explicitly identified as deferred rather than missing implementation.
 - Added a reciprocal navigation link from the backend contract to the matrix.
-- Product specification commit: `8af7d18d31f41e6d687eefc1b91b1ebf69d9ac26`. Backend contract link commit is recorded in this batch's Git history.
+- Product specification commit: `8af7d18d31f41e6d687eefc1b91b1ebf69d9ac26`. Backend contract reciprocal-link commit: `ed73c29e87f99f48b6497c3e9858ce098b08d804`.
 - Rechecked branch/PR alignment before this ledger update; PR #8 remains open and Draft. The application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`; this documentation batch does not alter CI evidence or close any release gate.
 - Documentation-only. No source, tests, migrations, grants, deployment configuration or PR state changed.
+
+
+## Traceability hierarchy and evidence-reference correction — 12 Dec 2026
+
+- Aligned the traceability matrix heading with the product specification's existing section hierarchy; the matrix remains a peer subsection of the implementation audit and remaining-gaps list.
+- Recorded the exact backend reciprocal-link commit `ed73c29e87f99f48b6497c3e9858ce098b08d804`.
+- The branch and PR #8 were aligned at `c5f6286eef6040916f2d3aae31780a5777df2b2f` before this ledger-only commit. PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`; no CI or release gate status changed.
