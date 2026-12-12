@@ -1,3 +1,5 @@
+> **Current evidence boundary (12 Dec 2026):** The Batch 94 result above is historical. The full backend Go/PostgreSQL integration suite and `go vet` subsequently passed in run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113) on docs checkpoint `0507a535`, with application source unchanged at `528df224`. This validates the cumulative backend suite, not browser acceptance or production provisioning. Use the current-status ledger for live release gates.
+
 # Staff Substitution Restricted-Runtime Uncovered Workflow — Supplement 91
 
 > **Historical evidence note.** This supplement records a focused trigger/workflow test and the CI state available when it was written. The present backend CI result and overall release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Historical pending, cancelled or passed workflow references below must not be treated as the current dashboard.
@@ -37,7 +39,7 @@ The School Admin role assignment is seeded in its own privileged transaction wit
 
 Backend CI run `48779087644` exposed the username fixture constraint: `runtime-uncovered-<UnixNano>` exceeded the database's 3–32 character username limit. The fixture was corrected to use `ru-%x`, a bounded lowercase-hex suffix.
 
-**Current validation (Batch 94):** the corrected test now passes as part of Backend PR run [48780206015](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206015). The job completed PostgreSQL integration tests and `go vet` successfully after the migration-owner, restricted-runtime privilege-audit and protected-object ownership checks. Backend push run [48780174178](https://github.com/TheSumitNain/school-management-system/actions/runs/48780174178) also succeeded on the associated source head.
+**Historical validation (Batch 94):** Backend PR run [48780206015](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206015) passed the corrected focused test on its then-current source head. This is not the current CI dashboard; the later full backend pass is recorded in the current-status ledger.
 
 The matching Frontend PR run [48780206000](https://github.com/TheSumitNain/school-management-system/actions/runs/48780206000) was cancelled after TypeScript/Vite build passed; Playwright did not complete. Do not describe frontend browser acceptance as green.
 
