@@ -113,3 +113,8 @@ The workflow integration test now exercises the legacy `users.status='disabled'`
 ## Documentation-head correction — 12 Dec 2026
 
 The `528df224` value in the preceding checkpoint is the verified **application source head**, not the current branch head after docs-only updates. The completion-spec sync commit is `2ef44a14109c0c2e64ca9652c4fdc8fd9f568a08`; this supplement sync commit is `e576eec6a3c7e4f2d4c9bad565491a207ab48ba4`. Current branch and PR #8 head: `e576eec6a3c7e4f2d4c9bad565491a207ab48ba4`. No application source changed in these commits. Backend CI passed on source head `528df224`; frontend Playwright remains in progress on that same unchanged source tree. Production provisioning remains blocked; no production grant or secret was changed.
+
+
+## Browser acceptance retry — 12 Dec 2026
+
+Frontend run [48932310900](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310900) was cancelled during Playwright after successful production build and Chromium installation. No browser pass is claimed. The job was rerun as `150498920976` and is **QUEUED**. Production provisioning remains independently blocked pending deployment-owner evidence and deployment-equivalent restricted-runtime proof.
