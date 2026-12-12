@@ -25,7 +25,8 @@ function monthRange(today:string){const parts=today.split("-").map(Number);const
 function substitutionStatus(item:StaffSubstitution,today:string){return item.status==="cancelled"?"Cancelled":!today?"Unavailable":item.cover_date<today?"Completed":"Scheduled";}
 function weekdayOf(value:string){const day=new Date(value+"T00:00:00Z").getUTCDay();return day===0?7:day;}
 function formatDate(value:string){return new Date(value+"T00:00:00Z").toLocaleDateString("en-IN",{timeZone:"UTC",day:"2-digit",month:"short",year:"numeric"});}
-function errorText(error:unknown,fallback:string){return error instanceof ApiError?error.message:fallback;}
+class StaffSubstitutionExportError extends Error{constructor(message:string){super(message);this.name="StaffSubstitutionExportError";}}
+function errorText(error:unknown,fallback:string){return error instanceof ApiError?error.message:error instanceof StaffSubstitutionExportError?error.message:fallback;}
 function substitutionCsvCell(value:string|number|null|undefined){
   const raw=String(value??"");
   const safe=/^\s*(?:=|\+|-|@)/.test(raw)?"'"+raw:raw;
@@ -276,23 +277,23 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
         if(!pagination||pagination.page!==page||pagination.page_size!==substitutionPageSize||
           !Number.isInteger(pagination.total)||pagination.total<0||
           (expectedTotal!==undefined&&pagination.total!==expectedTotal)){
-          throw new Error("Substitution history changed while exporting. No partial CSV was created.");
+          throw new StaffSubstitutionExportError("Substitution history changed while exporting.");
         }
         expectedTotal=pagination.total;
         if(response.substitutions.length>substitutionPageSize||
           response.substitutions.length!==Math.min(substitutionPageSize,Math.max(0,expectedTotal-collected.length))){
-          throw new Error("Substitution history returned an incomplete page. No partial CSV was created.");
+          throw new StaffSubstitutionExportError("Substitution history returned an incomplete page.");
         }
         for(const item of response.substitutions){
           if(!Number.isSafeInteger(item.id)||item.id<=0||ids.has(item.id)){
-            throw new Error("Substitution history contained a duplicate or invalid record. No partial CSV was created.");
+            throw new StaffSubstitutionExportError("Substitution history contained a duplicate or invalid record.");
           }
           ids.add(item.id);collected.push(item);
         }
         page+=1;
         if(expectedTotal===0)break;
       }
-      if(collected.length!==expectedTotal)throw new Error("Substitution history was incomplete. No partial CSV was created.");
+      if(collected.length!==expectedTotal)throw new StaffSubstitutionExportError("Substitution history was incomplete.");
       downloadSubstitutionCsv(collected,todayDate);
       notifyToast("success",collected.length+" substitution records exported.");
     }catch(error){

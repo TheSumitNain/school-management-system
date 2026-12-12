@@ -5996,8 +5996,8 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   const uncoveredHistoryRequests: string[] = [];
   page.on("request", request => {
     const requestURL = new URL(request.url());
-    if (requestURL.pathname.endsWith("/school/staff-substitutions")) substitutionHistoryRequests.push(requestURL.search);
-    if (requestURL.pathname.endsWith("/school/staff-substitutions/uncovered")) uncoveredHistoryRequests.push(requestURL.search);
+    if (request.method() === "GET" && requestURL.pathname.endsWith("/school/staff-substitutions")) substitutionHistoryRequests.push(requestURL.search);
+    if (request.method() === "GET" && requestURL.pathname.endsWith("/school/staff-substitutions/uncovered")) uncoveredHistoryRequests.push(requestURL.search);
   });
   await page.getByRole("button", { name: /Staff Directory/ }).click();
   await page.getByRole("button", { name: "View profile for teacher.original" }).click();

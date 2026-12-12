@@ -21,7 +21,7 @@
 .staff-substitution-error{margin:0;color:var(--color-danger);font-size:11px;line-height:1.5}
 .staff-substitution-error button{border:0;background:transparent;color:var(--color-primary);text-decoration:underline}
 .staff-substitution-muted,.staff-substitution-empty{padding:12px 0;color:var(--color-text-muted);font-size:11px}
-.staff-substitution-list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.staff-substitution-list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .staff-substitution-list-heading h3{margin:0}
 .staff-substitution-refresh{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:6px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-text-muted);font-size:10px}
 .staff-substitution-refresh:disabled{opacity:.55}
