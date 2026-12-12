@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Branch / PR head before the latest documentation reconciliation commit:** `fed2a791349135e200d48db5313501f66cb55ea5`  
+**Branch / PR head before the latest documentation reconciliation commit:** `c6f134efdb3ae822f09700d100e10b5515d2bca8`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
@@ -157,3 +157,13 @@ For every future Staff Substitution batch:
 - Documentation commits: 57 `4662f5dc5c43f01bdc4c307dad852dc73d2ca30f`; 54 `62cc17f54abfb166179316d510bcd0075c2515b0`; 55 `c3beefd8064af7430fa7a87e0e15559385e54d95`; 59 `ab2b7f408e030d2e544a40a677b1cc781e3d17f6`; 60 `bae089fc56e0c068015873479e554c058ab3ba81`; 61 `e0a36e68a70641778910973984ecfc09fc2a1388`; 62 `1c3f2d407c98fda02b01b8b168d993619d012f07`; 63 `c75cbbc7aacc29f14a611b3c8d08cd74a24e8bd6`; 91 `fed2a791349135e200d48db5313501f66cb55ea5`; index `19911611d2488a481718b63f13faf141b190c019`.
 - Branch head was verified at `fed2a791349135e200d48db5313501f66cb55ea5` before this ledger-only commit. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
 - Documentation-only. No application source, tests, migrations, grants, deployment configuration or PR state changed. No release gate was closed. The nine supplements were scope-labelled, not fully re-audited line by line.
+
+
+## Employment and leave boundary evidence reconciliation batch — 12 Dec 2026
+
+- Reviewed the indexed employment/leave boundary records: inclusive final working date (65), joining-date database guard (70), historical-fixture employment boundary (73), partially-cancelled approved leave (53), and cancelled-history employment edit (68).
+- Added historical-evidence notices and clarified checkpoint-era pending-CI statements. The documented contract remains unchanged: both teachers' employment interval is inclusive, joining-date lower bounds are enforced at the database boundary, cancelled/replaced history does not freeze employment dates, and approved leave validation uses its effective end date after partial cancellation.
+- Updated the supplement index to point readers to the ledger for current CI state. The individual historical test descriptions and prior failure narratives were not re-certified line by line.
+- Documentation commits: 65 `cdaf4b7211351353c1a22fbb875b74dc9a43edd7`; 70 `e065695213fcf49c43b17a2441dc55eb4bdcb5cf`; 73 `8e43672fbe68c7102d9c17117de2c48cbd22d894`; 53 `a2320e07a7f5c6c2f39b4b47ad21c4b909b65f77`; 68 `c6f134efdb3ae822f09700d100e10b5515d2bca8`; index `f42827c2194031f974f8aa40a2096bc472b1d456`.
+- Branch head was verified at `c6f134efdb3ae822f09700d100e10b5515d2bca8` before this ledger-only commit. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No source, tests, migrations, grants, deployment configuration or PR state changed. No release gate was closed.
