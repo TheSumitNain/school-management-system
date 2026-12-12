@@ -153,3 +153,8 @@
 ## Documentation publication pointer — 12 Dec 2026
 
 The coordinated four-file documentation update is published at `53f1d230f283e4a9d54dced94faeace19079788e`. It changes no application source or tests. The active Playwright run [48938633184](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633184) remains on the parent docs head with identical source; see the current-status ledger for live gate status.
+
+
+## CI evidence correction — 12 Dec 2026
+
+PR path filters are evaluated against the overall PR diff. Because this PR still contains frontend/backend source changes, documentation-only PR-head updates may retrigger workflows and cancel an in-progress browser suite. The prior statement that the frontend workflow excludes docs-only changes was incorrect; the current-status ledger is authoritative for the corrected evidence and latest run state.

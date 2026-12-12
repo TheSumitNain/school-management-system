@@ -308,3 +308,8 @@ The current release decision remains **NOT COMPLETE**. Production role provision
 ## Documentation-only checkpoint after CI launch — 12 Dec 2026
 
 Documentation commit `53f1d230f283e4a9d54dced94faeace19079788e` publishes the synchronized current-status ledger, this completion specification, deployment-role Supplement 98 and supplement index. It changes no frontend/backend source, tests or migrations. Frontend run [48938633184](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633184) continues to validate the unchanged application source at parent docs head `cf215ff27aa00d28f7576b4e14a05fb981c0b043`; frontend workflow path filters exclude documentation-only changes. Backend run [48938633189](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633189) passed on that same source tree. The current live gate decision remains in the [status ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md).
+
+
+## PR workflow path-filter correction — 12 Dec 2026
+
+The earlier assumption that docs-only commits could not retrigger PR workflows was incorrect. GitHub evaluates PR path filters against the overall PR diff; this PR still includes frontend/backend paths, so a docs-only PR-head update can start new workflows and supersede an in-progress browser run. Frontend run [48938633184](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633184) was cancelled before Playwright completed. The current-status ledger records the new current-head workflow pair and is authoritative. Do not treat build/Chromium success or a cancelled Playwright job as browser acceptance.
