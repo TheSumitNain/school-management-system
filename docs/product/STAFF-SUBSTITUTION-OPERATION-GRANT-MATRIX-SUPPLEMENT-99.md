@@ -1,5 +1,7 @@
 # Staff Substitution Operation-by-Operation Runtime Grant Matrix — Supplement 99
 
+> **Scope and evidence boundary.** This is an operation-by-operation least-privilege review matrix for the disposable CI runtime fixture, not a production provisioning manifest or approval. Its dated CI references are historical; the authoritative current CI and release-gate status is [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Production grants must not be applied from this document alone; the deployment owner artifact/procedure and deployment-equivalent restricted-runtime proof remain mandatory.
+
 **Date:** 2026-12-11  
 **Branch:** `feature/academic-assignment-lifecycle`  
 **Scope:** Consolidate the actual disposable `school_runtime` GRANT statements with repository SQL and SECURITY DEFINER trigger boundaries. This is a review matrix, not a production grant manifest.
