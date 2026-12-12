@@ -96,3 +96,11 @@ V92 keeps original/substitute staff-profile and substitute-user eligibility lock
 - V112 applies the same helper/lock pattern to the legacy `users.status` trigger. Its integration assertion rejects fixed `Asia/Kolkata` and session `CURRENT_DATE` expressions.
 - V93 assignment-end validation was already migrated to the school-local calendar by V101 and is not duplicated in V111.
 - The migration includes catalog assertions that the three updated trigger functions use the timezone helper and contain no fixed `Asia/Kolkata` date conversion.
+
+
+## Final-head CI checkpoint — 12 Dec 2026, `c2bbb808`
+
+- Backend PR run [48931510328](https://github.com/TheSumitNain/school-management-system/actions/runs/48931510328) and backend push run [48931506433](https://github.com/TheSumitNain/school-management-system/actions/runs/48931506433) completed **PASS** on exact source head `c2bbb808271154cacc25bf9777baee7d375552ab`. This includes the full Go/PostgreSQL integration suite, migration-owner/runtime-role separation, runtime privilege audit and `go vet`.
+- Frontend PR run [48931510287](https://github.com/TheSumitNain/school-management-system/actions/runs/48931510287) is still **IN PROGRESS** on the same source head. TypeScript/Vite production build and Chromium installation passed; the serial Playwright browser acceptance step has not completed. No browser pass/fail is claimed. Do not reuse older-head Playwright results as evidence for this commit.
+- V112 login-disable guard source review confirms the school-row timezone lock, school-local date helper and fail-closed missing-school branch. Current V112 integration coverage inspects the stored function definition; it does not yet exercise the trigger's allow/block behavior against a dated active cover. Treat that as a test-strengthening item, not as a reported production defect.
+- PR #8 remains Draft. Staff Substitution is **NOT COMPLETE** until final-head Playwright, deployment-owner provisioning artifact plus deployment-equivalent restricted-runtime validation, authenticated School Admin live acceptance and local Windows focused validation are all closed. No production grants, secrets or database settings were changed.
