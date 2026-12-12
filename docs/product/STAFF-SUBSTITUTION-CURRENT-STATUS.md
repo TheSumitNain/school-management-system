@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Branch / PR head before this documentation batch's ledger commit:** `8fd9117b453029243da7c8be561af65d1dcacf52`  
+**Branch / PR head before this documentation batch's ledger commit:** `d312b0a37276eefac07f6ede42ce4f635b188816`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
@@ -21,7 +21,7 @@ Do not publish a precise overall completion percentage as a measured fact. There
 - Source commit `528df2243cd37527968cf2b6a549af0f35ecda76` includes that test and the backend contract documentation.
 - Backend PR CI [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) completed **PASS** on exact source head `528df224`, including Go/PostgreSQL integration tests and `go vet`.
 - Subsequent commits through the documentation checkpoint `bba52d5d14d47ed0da851e88b7bc46f3f888aabb` are documentation-only. No application code changed after the backend-tested source head.
-- PR #8 and the working branch were most recently checked and both pointed to `8fd9117b453029243da7c8be561af65d1dcacf52`; PR is open and Draft.
+- PR #8 and the working branch were most recently checked and both pointed to `d312b0a37276eefac07f6ede42ce4f635b188816`; PR is open and Draft.
 
 ## 3. Gate matrix
 
@@ -196,3 +196,13 @@ For every future Staff Substitution batch:
 - Documentation commits: 75 `d64320bbccb8c543a826716861c6af827fcaf956`; 76 `faaf1da4047820d186ac0472775a47f951a39a26`; 77 `867f6c6fc0681d93896441af174f519fb31da680`; 78 `fd679d2ed64c46fc73cf2ea6e1909edf198c34c7`; 88 `8fd9117b453029243da7c8be561af65d1dcacf52`; index `2b6908fd0a0eb46ce2ed1c590e22be052bac7ea4`.
 - Branch and PR #8 were verified aligned at `8fd9117b453029243da7c8be561af65d1dcacf52` before this ledger-only commit; PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
 - Documentation-only. No source, tests, migrations, grants, deployment settings or PR state changed. No release gate advanced. Focused candidate/lesson supplements were scope-labelled, not fully re-audited line by line.
+
+
+## Authorization and tenant-isolation evidence reconciliation batch — 12 Dec 2026
+
+- Reviewed permission-downgrade request cancellation (90), uncovered authorization ordering (95), actual foreign-record isolation (96), and API route/tenant-security execution (97).
+- Added historical-evidence notices to all four records. This makes the boundary explicit between the old focused CI checkpoint and the current backend PASS recorded in the ledger; Batch 96's additional foreign-record no-side-effect assertions must not be mistaken as individually proven by the older run 48788094336.
+- Updated the supplement index evidence cautions.
+- Documentation commits: 90 `460417c4461f35c85245083b52436e7dc15699e8`; 95 `63a45fa833ad0ccad6cce3d634d38afb8f500f60`; 96 `a5a0226dd7ae9e504c7ed4dde6eedbebdbe70c28`; 97 `d312b0a37276eefac07f6ede42ce4f635b188816`; index `ce379eee898d8bf0d9b0d0febff55f3c971cfdef`.
+- Branch and PR #8 were verified aligned at `d312b0a37276eefac07f6ede42ce4f635b188816` before this ledger-only commit; PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No source, tests, migrations, grants, deployment settings or PR state changed. No release gate advanced. The four security supplements were scope-labelled, not fully re-audited line by line.
