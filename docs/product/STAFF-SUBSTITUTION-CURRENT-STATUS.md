@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Current documentation branch / PR head:** `32ec2704e6a49c64e4552c711103fd41040c0d81`  
+**Documentation CI evidence checkpoint:** `32ec2704e6a49c64e4552c711103fd41040c0d81` (the branch has since advanced through documentation-only evidence refresh commits; the CI results below are attached to this checkpoint, not the final docs commit)  
 **Application source head:** `d300f56f01bb70e610920eaadab656b81d071c8c` (the later commits through `32ec2704` are documentation-only).  
 **Latest backend CI:** [48969856963](https://github.com/TheSumitNain/school-management-system/actions/runs/48969856963) — **PASS** on documentation head `32ec2704` (application source remains `d300f56f`); migrations, runtime-role audit, PostgreSQL integration and `go vet` passed.  
 **Latest frontend CI:** [48969857038](https://github.com/TheSumitNain/school-management-system/actions/runs/48969857038) — TypeScript/Vite build and Chromium setup **PASS**; Playwright **FAILED** with **223 passed / 25 failed**. The 25 failures listed by CI do not include a dedicated Staff Substitution functional test; the shared Staff Management responsive test fails later in its Leave/Holiday path.
@@ -465,3 +465,12 @@ A docs-only commit can still retrigger workflows for this PR because GitHub eval
 - Artifact [16611327878](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687382/artifacts/16611327878) was inspected. Its trace shows replacement opening issues two GETs for exact timetable entry `81`: first with the previous `search=Mathematics`, then with `search=` after debounce settles. Clearing the search on replacement is intentional; the stale-debounce query is redundant. The UI correction uses an empty query immediately when `replaceTarget` exists, and the E2E now asserts exactly one exact-entry lookup while still prohibiting mutation-triggered lesson-list refetches.
 - The other 25 failures are outside Staff Substitution and are not counted as defects in this page. Full browser acceptance remains open until a fresh full run passes.
 - Production provisioning remains **BLOCKED / NOT APPROVED**; authenticated School Admin acceptance and local Windows focused validation remain **OPEN**. PR #8 remains Draft.
+
+
+## Windows evidence documentation batch — 12 Dec 2026
+
+- Reconciled the gate matrix and current decision with completed CI on docs checkpoint `32ec2704`: backend [48969856963](https://github.com/TheSumitNain/school-management-system/actions/runs/48969856963) **PASS**; frontend [48969857038](https://github.com/TheSumitNain/school-management-system/actions/runs/48969857038) **FAILED, 223 passed / 25 failed** (build and Chromium passed).
+- Added the supplied Windows command output as a separate, unpinned local evidence record because the terminal log did not contain the local Git SHA. It records typecheck/build pass, Go test cleanup error, and Playwright **99 passed / 65 failed**, including nine substitution-related scenarios requiring trace review.
+- Updated the completion specification with the same local validation checkpoint and explicit non-attribution of root cause.
+- Documentation commits in this batch: ledger `9fe4c0f49e4209d7a172dd0e3d46b058adec511d`; completion specification `ccc7a3998938648213bdac3708ad60f96da0d9c2`. Both are documentation-only. The second commit is the last recorded commit from this batch; confirm the branch/PR head before any further write.
+- No application code, tests, migrations, database grants, deployment settings or PR state changed. No release gate was closed. PR #8 remains Draft.
