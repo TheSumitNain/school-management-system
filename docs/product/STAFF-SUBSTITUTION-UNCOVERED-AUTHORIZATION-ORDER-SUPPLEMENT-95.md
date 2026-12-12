@@ -1,5 +1,7 @@
 # Staff Substitution Uncovered Authorization-Order Correction — Supplement 95
 
+> **Historical evidence note.** This supplement records a focused authorization/tenant-security scenario and the evidence checkpoint available when it was written. Current backend CI and release-gate decisions are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Dated pending-validation wording below must not be treated as the live dashboard.
+
 **Date:** 2026-12-11  
 **Branch:** `feature/academic-assignment-lifecycle`  
 **Scope:** Ensure uncovered-period Mark and List follow the feature's authorization-before-input-validation contract.
