@@ -200,6 +200,10 @@ Keep create, cancel and replacement as transactional commands. Replacement is im
 This page is not complete until the requirements above are either implemented or explicitly deferred with a documented product decision, backend + database + UI behavior agree, dedicated automated coverage exists, and the relevant CI checks pass. Do not move on to the main Timetable page before then.
 
 
+## Historical CI and branch-checkpoint archive
+
+> The dated checkpoint entries from this heading to the end of this file are retained as an audit trail. Their queued, running, pending, failed or cancelled states describe only the time they were recorded and are **not the current release status**. For current branch/PR SHA, latest verified CI, open gates and the release decision, use [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Never infer current status from the last historical paragraph alone.
+
 ## Final-head verification checkpoint — 12 Dec 2026
 
 Source/documentation head: `fe776bdf1b2ba45ffbe6d31268c78c6ee315e9bc` (`fe776bd`). The latest backend PR workflow [48916609715](https://github.com/TheSumitNain/school-management-system/actions/runs/48916609715) completed **PASS** on this exact head. The latest frontend PR workflow [48916609565](https://github.com/TheSumitNain/school-management-system/actions/runs/48916609565) remains **PENDING** on the same head; its GitHub Actions run currently has no jobs assigned, so no Playwright result exists yet. Do not count this as a pass or infer a test failure from the queue state. The corrected auth fixtures in commits `b98108c`, `9a9c31e` and `2cc987d` remain unverified until this full browser run completes.
