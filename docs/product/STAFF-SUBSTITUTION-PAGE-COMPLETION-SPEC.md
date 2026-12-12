@@ -62,7 +62,7 @@ These are product expectations, not permission to copy another product's workflo
 - Timezone-aware school date handling and school-timezone mutation guards.
 - Shared Staff Management Playwright coverage includes assignment/no-candidate behavior and the explicit uncovered decision flow; responsive acceptance covers the Substitutions tab and its separate uncovered-history query.
 
-## Requirement-to-contract-to-verification traceability
+### Requirement-to-contract-to-verification traceability
 
 Use this matrix to navigate from each product promise to its backend contract and the verification layer. The detailed requirements above remain normative; the backend contract defines server/database enforcement. A listed test layer is coverage location, not a claim that the currently open browser/release gates have passed. Current pass/fail evidence is maintained only in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md).
 
