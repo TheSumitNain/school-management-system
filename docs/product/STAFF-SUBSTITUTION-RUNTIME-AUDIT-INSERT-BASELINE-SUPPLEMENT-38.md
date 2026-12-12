@@ -1,5 +1,8 @@
 # Runtime Audit Insert Baseline Denial (Supplement 38)
 
+> **Runtime privilege evidence reconciliation (12 Dec 2026):** The denial recorded here is specifically the earlier SELECT-only baseline fixture. It is not the desired final write-workflow privilege state: later operation fixtures deliberately grant narrowly scoped audit INSERT where repository Create/Cancel/Replace paths require it, while preserving audit UPDATE/DELETE/TRUNCATE denial. See the consolidated [operation grant matrix, Supplement 99](STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99.md), and the [current-status ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md). The current backend suite passed in run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) on source head `528df2243cd37527968cf2b6a549af0f35ecda76`; no production grant approval follows from that disposable-fixture result.
+
+
 **Date:** 2026-12-11  
 **Batch:** 55
 
