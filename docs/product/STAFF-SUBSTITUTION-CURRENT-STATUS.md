@@ -1,0 +1,713 @@
+# Staff Substitution — Current Status and Work Ledger
+
+**Status date:** 12 Dec 2026  
+**Repository:** `TheSumitNain/school-management-system`  
+**Working branch:** `feature/academic-assignment-lifecycle`  
+**Current PR/documentation head at this checkpoint:** `c5da239e024dabe38e883562d854014329dc5b64`; PR #8 remains open and Draft. Exact-head backend run `48995883424` passed. Exact-head frontend run `48995883332` completed with build/Chromium PASS and Playwright 237 passed / 11 failed / 1 flaky; no Staff Substitution-specific test appears in the failure/flaky list.  
+**Application runtime source checkpoint:** `d300f56f01bb70e610920eaadab656b81d071c8c`. The latest CI head changes after the tested runtime source did not change Staff Substitution runtime code. The dedicated substitution responsive test and its related feature scenarios were included in the CI suite and passed.
+**Latest completed backend PR CI:** [48994755158](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755158) — **PASS** on exact CI head `79c7e59e`, including PostgreSQL integration and `go vet`. Disposable-CI evidence only; not production provisioning approval.  
+**Latest completed frontend PR CI:** [48994755172](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172) — TypeScript/Vite production build and Chromium installation **PASS**; Playwright **236 passed / 11 failed / 2 flaky**. The complete log was reviewed: every Staff Substitution-specific scenario passed, including dedicated phone/tablet-landscape responsive, dated cover lifecycle, teacher-owned cover visibility, leave eligibility, stale-candidate recovery, uncovered history, lookup debounce, history/pagination and CSV safeguards. No Staff Substitution-specific failure or flaky test appears. The failures are in Platform Admin, Staff Management attendance/shared responsive, Student Management, Teacher Assignments and Timetable.  
+**Latest browser diagnostics:** [artifact 16625633571](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172/artifacts/16625633571).  
+**Local Windows focused responsive evidence:** user-supplied **1/1 PASS (13.6s)** on code/test head `76b02aad`, including phone/tablet landscape with populated long-content fixtures. Do not rerun unchanged.  
+**Staff Substitution decision:** implementation and dedicated current-run browser scenarios are verified; overall page/release remains **NOT COMPLETE**. Full repository Playwright, production DB-role provisioning and authenticated School Admin live acceptance remain open.
+> This file is the single current-status index for Staff Substitution. Older dated checkpoints below are historical evidence, not current status. Update this ledger whenever a gate changes; never leave an older checkpoint labelled as the current state.
+
+## 1. Current decision
+
+**Staff Substitution implementation and its dedicated browser scenarios are verified; the overall page/release is NOT COMPLETE and PR #8 must remain Draft.** Backend PR CI [48994755158](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755158) passed on exact CI head `79c7e59e`. Frontend PR CI [48994755172](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172) passed TypeScript/Vite build and Chromium setup, then completed Playwright with **236 passed / 11 failed / 2 flaky**. The full log confirms every Staff Substitution-specific test passed, including the dedicated responsive spec. Artifact: [16625633571](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172/artifacts/16625633571).
+
+The 11 failures are in Platform Admin school onboarding, Staff Management attendance draft color/date behavior, shared Staff Management responsive navigation, Student Management, Teacher Assignments and Timetable retry/error handling. The two flaky tests are Staff profile education/experience and Teacher Assignment preview race. No Staff Substitution-specific failure or flaky test appears. Do not patch Staff Substitution based on these unrelated failures.
+
+Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending the deployment owner's actual provisioning artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. No production grants, secrets or database settings were changed.
+
+Do not publish a precise overall completion percentage as a measured fact. There is no agreed weighted checklist that makes a percentage reproducible. Report progress by the gate matrix below.
+
+## 2. Verified implementation and repository baseline
+
+- Application runtime source checkpoint remains `d300f56f01bb70e610920eaadab656b81d071c8c`; current documentation/PR head is `51d3c009`.
+- Backend CI [48994755158](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755158) completed **PASS** on exact CI head `79c7e59e`. This is disposable-CI evidence, not production provisioning proof.
+- Frontend CI [48994755172](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172) passed TypeScript/Vite production build and Chromium installation; Playwright completed **236 passed / 11 failed / 2 flaky**. All Staff Substitution-specific scenarios passed; artifact [16625633571](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172/artifacts/16625633571).
+- Passed Staff Substitution coverage includes dedicated phone/tablet-landscape responsive, teacher-owned dated cover visibility, create/cancel and retained history, partially-cancelled leave eligibility, obsolete candidate request cancellation, replacement stale-candidate recovery, timezone-unresolved history state, no-eligible-candidate explanation, uncovered-history pagination, debounced 50-row staff lookup, history filters/pagination, CSV full-page export, malformed/failed-page safeguards, formula neutralization, empty-history disabled state, read-only history permission and export abort/lock behavior.
+- User's local Windows focused responsive spec passed **1/1 (13.6s)** on code/test head `76b02aad`. Do not rerun unchanged.
+- CI disposable PostgreSQL roles and local lab role checks are test/lab evidence only. They do not authorize production grants or close deployment-owner provisioning.
+- New documentation-head workflows [Frontend 48995754664](https://github.com/TheSumitNain/school-management-system/actions/runs/48995754664) and [Backend 48995754662](https://github.com/TheSumitNain/school-management-system/actions/runs/48995754662) were triggered by the documentation commits and are currently running; reconcile their final results before changing the top summary again.
+
+## 3. Gate matrix
+
+| Gate | Current state | Evidence / closure condition |
+|---|---|---|
+| Backend Go + PostgreSQL integration + vet | **PASS on CI head 79c7e59e** | [48994755158](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755158) passed. Disposable CI only; production provisioning remains blocked. |
+| Migration-owner/runtime-role separation and CI runtime privilege audit | **PASS on CI head 79c7e59e** | Included in backend run [48994755158](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755158). Not production provisioning proof. |
+| Frontend typecheck / production build | **PASS on CI head 79c7e59e** | Frontend run [48994755172](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172): TypeScript/Vite build and Chromium installation passed. |
+| Staff Substitution dedicated browser scenarios | **PASS in current completed full run** | All logged substitution scenarios passed in [48994755172](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172), including populated responsive/landscape and functional lifecycle/history/export flows. Artifact [16625633571](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172/artifacts/16625633571). |
+| Full repository Playwright browser acceptance | **OPEN — 236 passed / 11 failed / 2 flaky** | [48994755172](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172). Failures/flaky tests are outside dedicated Staff Substitution scenarios; do not mark full browser gate green. |
+| Production DB-role provisioning | **BLOCKED / NOT APPROVED** | Deployment owner must provide actual provisioning artifact/script or managed-database procedure, followed by review and deployment-equivalent restricted-runtime testing. |
+| Authenticated School Admin live acceptance | **OPEN** | Record actor, environment/build, create/replace/cancel/uncovered/history/filter/permission scenarios, results and defects. Automated fixtures do not substitute. |
+| Local Windows focused responsive validation | **PASS** | User-supplied 1/1 PASS (13.6s) on code/test head `76b02aad`; do not rerun unless source/test changes. |
+
+## Local Windows validation — supplied terminal log, 12 Dec 2026
+
+The user supplied the following local run output. The source commit SHA was later supplied as `b7d9dc222df1faabedf3b4aa8c014a5cd1a6ea7f`. GitHub commit ancestry confirms it is 467 commits before the `/auth/me` school-timezone fixture correction `b98108c` and 667 commits before current application source `d300f56f`. This strongly explains why the local test run's date-dependent UI state diverged, but the nine failures remain unclassified until rerun against the current branch; do not patch the current code based on this stale run. The terminal output exposes Playwright trace ZIP paths and shows disabled history/export/assignment controls plus missing pagination/filter requests. The trace ZIP was subsequently attached and inspected; see the later **Trace archive inspection** section. The two inspected traces confirm the stale `/auth/me` timezone fixture contract in the old checkout. The current branch fixture fix [b98108c](https://github.com/TheSumitNain/school-management-system/commit/b98108c8b35178b4cea46352a5856f87a86c24e6) changed `/auth/me` fixture fields from legacy `timezone` / `timezone_configured` to `school_timezone` / `school_timezone_configured`; this fix is an ancestor of application source `d300f56f`. The confirmed local checkout is before that fix by 467 commits, making stale fixture/API contract a strong explanation for the disabled/date-dependent cluster. The trace ZIP was subsequently inspected as recorded below; the old failures are not current-code defects unless reproduced after syncing.
+
+| Command | Observed result |
+|---|---|
+| `go test -count=1 -p 1 ./...` | Every printed Go package reported `ok` or `[no test files]`, but Go then failed to remove `api.test.exe`: Windows reported that the file was being used by another process. Treat the command as **not cleanly completed**, not as a full PASS. |
+| `go vet ./...` | Command returned to the prompt with no diagnostics shown. |
+| `npm run typecheck` | **PASS**, including the centralized design-token check and TypeScript build. |
+| `npm run build` | **PASS**, including design-token check and Vite production build (1706 modules). |
+| `npm run test:e2e -- e2e/staff-management.spec.ts e2e/staff-responsive.spec.ts e2e/staff-substitution-timetable.spec.ts` | **FAILED: 99 passed / 65 failed** out of 164 tests (24.3 minutes). |
+
+### Staff Substitution failures in that local Playwright run
+
+The failed-test list includes these nine substitution scenarios:
+
+- `staff substitution history exports every matching page` — expected 51-row pagination text was not present.
+- `staff substitution export rejects a failed later page without downloading partial CSV` — export button remained disabled while the workspace was still loading.
+- `staff substitution assigns a dated cover, validates the timetable weekday and retains cancellation history` — timed out waiting for the assignment action to become available.
+- `staff substitution clears a stale candidate after the server rejects an availability race` — listed as failed; inspect its attached error context/trace before classifying the cause.
+- `substitution history clamps to the last valid page when the server-side total shrinks` — listed as failed; inspect trace.
+- `substitution list staff filter can be reset without changing the default date window` — listed as failed; inspect trace.
+- `completed substitute coverage remains visible without a cancellation action` — listed as failed; inspect trace.
+- `staff substitution explains when no eligible substitute is available` — expected the exact `Uncovered` text after the explicit decision but it was not found.
+- `uncovered history resets to the first page when its date filter changes` — expected 51-row pagination text was not present.
+
+These are test-run observations, not yet proven product defects. Several errors show disabled actions or missing fixture/pagination expectations; the pasted log alone does not establish whether the root cause is application behavior, fixture state, asynchronous loading, local environment or stale data. Do not change production code or weaken assertions based only on this output. First capture the local HEAD and inspect the corresponding Playwright traces/error contexts, then reproduce only the affected substitution tests.
+
+The same run also has failures in Leave, Academic Assignments, Staff Directory, Attendance, reports and the shared responsive test. The shared responsive test times out on the Leave/Holiday button before its remaining viewport checks; it does not establish a Staff Substitution landscape failure.
+
+## 4. Exit checklist — close with evidence
+
+### Automated browser acceptance
+- [ ] Frontend workflow completes successfully on the current application source.
+- [ ] Full Playwright browser suite passes; no cancellation is counted as a pass.
+- [ ] Any failure is diagnosed from its trace/log and fixed only when reproduced; focused tests then full suite.
+- [ ] Record exact workflow run, source SHA, test counts and artifact/trace reference.
+
+### Production deployment-role proof
+- [ ] Deployment owner supplies the actual provisioning artifact or managed-database procedure.
+- [ ] Review effective grants operation-by-operation against the documented minimum privilege matrix.
+- [ ] Verify API connects as `school_runtime`, without owner/migrator membership or DDL rights.
+- [ ] Verify migration job uses the separate migrator/owner path.
+- [ ] Run deployment-equivalent tests proving protected tables/functions cannot be mutated directly by runtime.
+- [ ] Record reviewer, environment, artifact revision and test evidence. Until then, status remains **NOT APPROVED**.
+
+### Live and local acceptance
+- [ ] Authenticated School Admin completes create, replace, cancel, uncovered-period, history/filter and permission scenarios; record results. This remains a separate live-acceptance gate; automated/local fixtures do not close it.
+- [x] Local Windows focused validation is run and recorded with exact commands and outcomes. Latest populated responsive fixture: `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts` — **1/1 PASS (13.6s)** on code/test head `76b02aad`; see the 12 Dec current-head evidence below.
+
+### Release decision
+- [ ] All required gates above are closed or the product owner explicitly approves a documented deferral.
+- [ ] Completion spec and backend contract agree with shipped behavior.
+- [ ] PR #8 is no longer Draft only after all required evidence is reviewed.
+
+## 5. Work already completed — do not repeat without a reason
+
+- Core Staff Substitution UI/API/database lifecycle implementation and associated eligibility, employment-date, leave, concurrency and timezone guards are documented in the completion spec and backend contract.
+- V111 preserves the V94 academic-year overlap lock scope in both migration directions.
+- V112 migrates the legacy `users.status` login-disable guard to school-local date handling.
+- V112 behavioral integration coverage was added in `d9e6a679` and backend CI passed on `528df224`.
+- CI migration-owner/runtime-role fixture and runtime privilege audit passed in the backend workflow on `528df224`.
+- Do not rerun already-passing backend suites merely to create activity. Rerun only after relevant source, migration, test or workflow changes.
+
+## 6. Documentation ownership and no-repeat workflow
+
+For every future Staff Substitution batch:
+
+1. Read this file first, then the completion spec, backend contract and deployment supplement.
+2. Select the first genuinely open item from section 4; do not revisit a completed item unless new evidence invalidates it.
+3. Work only on documentation when the user has instructed that documentation is the sole scope. Do not make application-code changes, alter DB grants, run deployment actions or change PR state under that instruction.
+4. Update this ledger's gate matrix and evidence links, plus the relevant detailed document, in the same documentation batch.
+5. Keep historical checkpoints labelled as historical. Do not describe an old source SHA as the current branch head.
+6. Verify branch head and PR head after documentation commits; state separately the current documentation head and the application source SHA to which CI applies.
+7. Never report a cancelled, queued or in-progress workflow as a pass. Never convert an external blocker into a claimed completion.
+8. End each batch with: files changed, commit SHA(s), exact gate advanced (if any), and remaining blockers. If no gate advanced, say so plainly.
+
+## 7. Detailed references
+
+- [Staff Substitution completion specification](STAFF-SUBSTITUTION-PAGE-COMPLETION-SPEC.md) — product behavior, UI scope, acceptance criteria, requirement-to-contract-to-verification traceability matrix and historical implementation checkpoints.
+- [Staff Substitution supplement index](STAFF-SUBSTITUTION-SUPPLEMENT-INDEX.md) — filename-indexed map of 73 numbered product supplements across security, runtime roles, candidate lifecycle, create/replace/cancel, uncovered periods, history/export, employment/leave and UI lifecycle.
+- [Backend Staff Substitutions contract](../backend/STAFF-SUBSTITUTIONS.md) — endpoints, authorization, persistence, locks, migrations and backend invariants.
+- [Deployment role provisioning review supplement 98](STAFF-SUBSTITUTION-DEPLOYMENT-ROLE-PROVISIONING-REVIEW-SUPPLEMENT-98.md) — production role model, grant review and required deployment-owner evidence.
+
+
+## Documentation consolidation batch — 12 Dec 2026
+
+- Created this authoritative ledger in commit `9ebcd8e4804780a63e080e8ed8d91055de0a930c`.
+- Linked the completion specification, backend contract and deployment supplement to this ledger in commits `e8d0e659a3d3a0df0f2be25eb2ee5451d86ac447`, `9b695e095b1be2ad3b483f3099144cc45bb50ce5` and `8b8bf5b8e1aa2ecb9d059fcb8929b1e3f6dd76a1` respectively.
+- Re-verified that branch and PR #8 head matched at `8b8bf5b8e1aa2ecb9d059fcb8929b1e3f6dd76a1` and PR remains Draft. The documentation-only batch does not change the application source head `528df224` or its backend CI evidence.
+- Rechecked frontend run `48932310900`: completed **CANCELLED**. Retry job `150498920976` was cancelled during the frontend build step; Playwright was skipped. Browser acceptance remains open; no pass is claimed.
+- This batch is documentation-only. No application source, migrations, database grants, deployment secrets or PR state were changed. No release gate was closed by this documentation batch.
+
+
+## Historical-checkpoint clarification batch — 12 Dec 2026
+
+- Added explicit archive notices before the dated checkpoint sections in the completion specification, backend contract and deployment-role supplement. This prevents old queued/running/pending/cancelled CI states from being mistaken for current status.
+- Commits: completion spec `fdf3b27b671960fa746ffeb96778a66c5b660a0c`; backend contract `4fb9c98cf5e1bc12e34cc34b975a2f73fbc65557`; deployment supplement `d42a93070f611252fd0f62e84f7d6acc0b4b53e4`.
+- Documentation-only changes. No application source, test, migration, DB privilege, deployment or PR-state changes. No release gate was closed.
+
+
+## Requirement traceability documentation batch — 12 Dec 2026
+
+- Added a product requirement → backend contract → verification-layer matrix to the completion specification. It maps lesson lookup, candidate eligibility, create, replace, cancel/history, uncovered decisions, substitute-facing visibility, authorization/tenant boundaries, database invariants and UI acceptance. Deferred notifications, half-day precision and excluded-candidate explanations are explicitly identified as deferred rather than missing implementation.
+- Added a reciprocal navigation link from the backend contract to the matrix.
+- Product specification commit: `8af7d18d31f41e6d687eefc1b91b1ebf69d9ac26`. Backend contract reciprocal-link commit: `ed73c29e87f99f48b6497c3e9858ce098b08d804`.
+- Rechecked branch/PR alignment before this ledger update; PR #8 remains open and Draft. The application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`; this documentation batch does not alter CI evidence or close any release gate.
+- Documentation-only. No source, tests, migrations, grants, deployment configuration or PR state changed.
+
+
+## Traceability hierarchy and evidence-reference correction — 12 Dec 2026
+
+- Aligned the traceability matrix heading with the product specification's existing section hierarchy; the matrix remains a peer subsection of the implementation audit and remaining-gaps list.
+- Recorded the exact backend reciprocal-link commit `ed73c29e87f99f48b6497c3e9858ce098b08d804`.
+- The branch and PR #8 were aligned at `c5f6286eef6040916f2d3aae31780a5777df2b2f` before this ledger-only commit. PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`; no CI or release gate status changed.
+
+
+## Documentation inventory and checkpoint correction batch — 12 Dec 2026
+
+- Added [STAFF-SUBSTITUTION-SUPPLEMENT-INDEX.md](STAFF-SUBSTITUTION-SUPPLEMENT-INDEX.md), indexing all 73 numbered Staff Substitution product supplements into eight topic groups. Grouping is based on filenames; the index explicitly warns that an entry is not current-status or acceptance evidence.
+- Corrected stale branch/source-checkpoint wording in this ledger. Branch and PR #8 were read immediately before this ledger update and both pointed to `27e9caca1b2c316d90f85eeeab3fcfb39b4a9fea`; PR state: open, Draft: true. This is the pre-ledger documentation checkpoint, not the post-commit branch head.
+- Application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`. No application code, tests, migrations, DB grants, deployment configuration or PR state changed. No acceptance/release gate was closed.
+- The product supplements were inventoried by filename; their individual historical claims were not re-certified in this batch. Use the current-status ledger and exact linked evidence for any gate decision.
+
+
+## Supplement evidence-boundary reconciliation batch — 12 Dec 2026
+
+- Added explicit evidence-scope notices to Supplement 94 (historical exit-gate log), Supplement 99 (disposable-CI operation grant matrix, not production approval), Supplements 31 and 34 (early runtime boundary/harness snapshots), and Supplement 28 (historical static migration/privilege inventory).
+- Added a caution section to the supplement index so readers do not mistake those dated snapshots for current CI, migration inventory or production approval.
+- Supplement commits: 94 `03a50c5a5a0318f49dcc34392385a3fb317c5881`; 99 `732d2890c0060b9846472fd41ba0847e36cbb281`; 31 `b4adeb2dcc95ecb944f447b149454674913a6852`; 34 `99141ffb3298db1bf8cb10797e29f53213a09726`; 28 `accb3364d26c6f022d8bfed4b85d6d04ca8f80c9`; index `bba52d5d14d47ed0da851e88b7bc46f3f888aabb`.
+- Branch and PR #8 were checked before this ledger update at `bba52d5d14d47ed0da851e88b7bc46f3f888aabb`; PR state is open, Draft: true. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- This was documentation-only. No grants were applied, no production approval was issued, no source/tests/migrations changed, and no release gate was closed. The five historical supplements were scope-labelled, not fully re-audited line by line.
+
+
+## Guard-evidence cross-reference reconciliation batch — 12 Dec 2026
+
+- Audited the current supplement index against the focused runtime-grant, deployment-role, uncovered-period, employment-boundary and leave-resolution records. The operation grant matrix (99) remains disposable-CI evidence only; the deployment-role review (98) still requires an actual deployment-owner provisioning artifact/procedure and deployment-equivalent restricted-runtime proof.
+- Added checkpoint-era evidence notices to Supplements 52, 58, 64 and 67. Their original “pending CI” statements are now explicitly historical and direct readers to this ledger for later backend-suite evidence; the underlying trigger contracts and test scenarios were not rewritten or re-certified individually.
+- Updated the supplement index evidence cautions so readers can find those scope notices.
+- Documentation commits: Supplement 52 `fe92336b4f80002198ce071c1fd8ba4fd0201994`; Supplement 58 `ec5b6804e356bd34bed0f6c8617ecfd25669f77b`; Supplement 64 `a9b42f0cb15563d187008f0468b7d3e7ca5c52ea`; Supplement 67 `88324fea91d3857f7ed4d85fbab1dee7559b23c7`; index `d6152b261b9a3f4f003d35681649d22671d377d6`.
+- Branch and PR #8 were verified aligned at `88324fea91d3857f7ed4d85fbab1dee7559b23c7` before this ledger-only commit; PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No application source, tests, migrations, database grants, deployment settings or PR state changed. No release gate was closed. Historical supplement claims were scope-labelled, not fully re-audited line by line.
+
+
+## Uncovered-period evidence checkpoint reconciliation batch — 12 Dec 2026
+
+- Extended the evidence-boundary audit across the V105 uncovered-period trigger records: active-coverage guard (57), open-first lifecycle (58), weekday guard (59), closed-Academic-Year guard (60), Academic-Year date boundary (61), snapshot immutability (62), single-open-decision constraint (63), decision immutability (54), link integrity (55), and restricted-runtime workflow (91).
+- Added historical-evidence notices to all nine records. Focused “pending CI” statements now explicitly describe the checkpoint at which they were written and direct readers to this ledger for current full-suite evidence. No trigger contract, expected SQLSTATE, test assertion or historical result was changed or re-certified individually.
+- Updated the supplement index to expose this evidence boundary.
+- Documentation commits: 57 `4662f5dc5c43f01bdc4c307dad852dc73d2ca30f`; 54 `62cc17f54abfb166179316d510bcd0075c2515b0`; 55 `c3beefd8064af7430fa7a87e0e15559385e54d95`; 59 `ab2b7f408e030d2e544a40a677b1cc781e3d17f6`; 60 `bae089fc56e0c068015873479e554c058ab3ba81`; 61 `e0a36e68a70641778910973984ecfc09fc2a1388`; 62 `1c3f2d407c98fda02b01b8b168d993619d012f07`; 63 `c75cbbc7aacc29f14a611b3c8d08cd74a24e8bd6`; 91 `fed2a791349135e200d48db5313501f66cb55ea5`; index `19911611d2488a481718b63f13faf141b190c019`.
+- Branch head was verified at `fed2a791349135e200d48db5313501f66cb55ea5` before this ledger-only commit. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No application source, tests, migrations, grants, deployment configuration or PR state changed. No release gate was closed. The nine supplements were scope-labelled, not fully re-audited line by line.
+
+
+## Employment and leave boundary evidence reconciliation batch — 12 Dec 2026
+
+- Reviewed the indexed employment/leave boundary records: inclusive final working date (65), joining-date database guard (70), historical-fixture employment boundary (73), partially-cancelled approved leave (53), and cancelled-history employment edit (68).
+- Added historical-evidence notices and clarified checkpoint-era pending-CI statements. The documented contract remains unchanged: both teachers' employment interval is inclusive, joining-date lower bounds are enforced at the database boundary, cancelled/replaced history does not freeze employment dates, and approved leave validation uses its effective end date after partial cancellation.
+- Updated the supplement index to point readers to the ledger for current CI state. The individual historical test descriptions and prior failure narratives were not re-certified line by line.
+- Documentation commits: 65 `cdaf4b7211351353c1a22fbb875b74dc9a43edd7`; 70 `e065695213fcf49c43b17a2441dc55eb4bdcb5cf`; 73 `8e43672fbe68c7102d9c17117de2c48cbd22d894`; 53 `a2320e07a7f5c6c2f39b4b47ad21c4b909b65f77`; 68 `c6f134efdb3ae822f09700d100e10b5515d2bca8`; index `f42827c2194031f974f8aa40a2096bc472b1d456`.
+- Branch head was verified at `c6f134efdb3ae822f09700d100e10b5515d2bca8` before this ledger-only commit. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No source, tests, migrations, grants, deployment configuration or PR state changed. No release gate was closed.
+
+
+## Timezone and archived-head wording reconciliation batch — 12 Dec 2026
+
+- Cross-checked the V111/V112 school-timezone lifecycle contract in the backend document against the completion specification and this ledger. The technical contract is consistent: V111 applies the secured school-row lock and `school_local_date()` to the V70/V72 guards while preserving V94's overlapping-Academic-Year lock scope; V112 applies the same protocol to the legacy `users.status` guard. Backend CI on source head `528df224` remains the verified full-suite result.
+- Corrected two historical-head statements so the backend contract and completion specification no longer phrase the old `e576eec6` branch/PR checkpoint as current. Also labelled the completion-spec source checkpoint and its queued retry state as historical.
+- Documentation commits: backend contract `11fcc6a8737a38c67fc99b6b5fe221d002fe5c07`; completion spec `0460953f8d65d60dccb32b42c85afa722de0fe04`.
+- Branch head was verified at `0460953f8d65d60dccb32b42c85afa722de0fe04` before this ledger-only commit. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No migration, source, test, grant or deployment change. No release gate was closed; the current gate matrix above remains authoritative.
+
+
+## History, export and request-lifecycle evidence reconciliation batch — 12 Dec 2026
+
+- Reviewed the indexed history/export/UI lifecycle records: spreadsheet-safe CSV (74), date-filter pagination (79), CSV filter-lock (80), CSV filter consistency (81), CSV pagination integrity (82), staff-filter pagination (83), history refresh pagination (84), mutation invalidation (85), history refresh count (86), history request cancellation (87), tab lifecycle (89), and date-context/query efficiency (72).
+- Added a historical-evidence notice to all 12 supplements. Their focused browser-test and pending-validation wording now directs readers to this ledger; no historical test result was upgraded and no live browser acceptance gate was closed.
+- Updated the supplement index evidence cautions.
+- Documentation commits: 80 `3500ba90b4947f0924c7a76380b73be03f3b5a72`; 81 `2f73e8717e4a825aed84c371ce96a9b5d941444b`; 82 `457a05e32ebb6dd64b14b761a7f7415901793471`; 79 `b29991851de29d093ef1c6b0802fbc13962d2621`; 86 `ea8e4eeb325639ce2a9241c4543f5159065247cf`; 84 `81dd544e11409bec11a245a331523d0dbed812ad`; 74 `985217b032166a90dd74cbf9d586a574ec053ffa`; 83 `284d8de051d13b11315813bd4c4bb7f624467dea`; 87 `c3452473ac31824adf6c0efabe2958d30d7ec755`; 89 `ed63da938ceb438aeff3052215c7f4d9fe83220b`; 72 `c397580a6b53def5ebdbafe6a1c1363b9426e9b4`; 85 `567c008318ef244a12a562f694ba234d5e43cb2a`; index `409604839946edefdc16041f7b5a5bbabad53dd1`.
+- Branch and PR #8 were verified aligned at `567c008318ef244a12a562f694ba234d5e43cb2a` before this ledger-only commit; PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No source, tests, migrations, grants, deployment settings or PR state changed. No release gate advanced. Historical UI/export supplements were scope-labelled, not fully re-audited line by line.
+
+
+## Candidate and lesson lookup evidence reconciliation batch — 12 Dec 2026
+
+- Reviewed the candidate/lesson lookup records: candidate query validation (75), replacement stale-candidate recovery (76), candidate request lifecycle (77), lesson-search stale-option guard (78), and candidate cache invalidation (88).
+- Added historical-evidence notices to all five supplements. Their focused backend/Playwright validation notes now direct readers to this ledger; no old pending or unverified status was converted into a pass, and no live release gate was closed.
+- Updated the supplement index evidence cautions.
+- Documentation commits: 75 `d64320bbccb8c543a826716861c6af827fcaf956`; 76 `faaf1da4047820d186ac0472775a47f951a39a26`; 77 `867f6c6fc0681d93896441af174f519fb31da680`; 78 `fd679d2ed64c46fc73cf2ea6e1909edf198c34c7`; 88 `8fd9117b453029243da7c8be561af65d1dcacf52`; index `2b6908fd0a0eb46ce2ed1c590e22be052bac7ea4`.
+- Branch and PR #8 were verified aligned at `8fd9117b453029243da7c8be561af65d1dcacf52` before this ledger-only commit; PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No source, tests, migrations, grants, deployment settings or PR state changed. No release gate advanced. Focused candidate/lesson supplements were scope-labelled, not fully re-audited line by line.
+
+
+## Authorization and tenant-isolation evidence reconciliation batch — 12 Dec 2026
+
+- Reviewed permission-downgrade request cancellation (90), uncovered authorization ordering (95), actual foreign-record isolation (96), and API route/tenant-security execution (97).
+- Added historical-evidence notices to all four records. This makes the boundary explicit between the old focused CI checkpoint and the current backend PASS recorded in the ledger; Batch 96's additional foreign-record no-side-effect assertions must not be mistaken as individually proven by the older run 48788094336.
+- Updated the supplement index evidence cautions.
+- Documentation commits: 90 `460417c4461f35c85245083b52436e7dc15699e8`; 95 `63a45fa833ad0ccad6cce3d634d38afb8f500f60`; 96 `a5a0226dd7ae9e504c7ed4dde6eedbebdbe70c28`; 97 `d312b0a37276eefac07f6ede42ce4f635b188816`; index `ce379eee898d8bf0d9b0d0febff55f3c971cfdef`.
+- Branch and PR #8 were verified aligned at `d312b0a37276eefac07f6ede42ce4f635b188816` before this ledger-only commit; PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No source, tests, migrations, grants, deployment settings or PR state changed. No release gate advanced. The four security supplements were scope-labelled, not fully re-audited line by line.
+
+
+## Runtime privilege supplement evidence reconciliation — 12 Dec 2026
+
+- Audited Supplements 102 (Cancel-only privilege proof), 104 (Replace privilege proof), 99 (operation grant matrix), and 98 (deployment-role provisioning review) against the current ledger, backend contract and indexed supplement inventory.
+- Added explicit current-evidence pointers to Supplements 102 and 104: their earlier source-head CI paragraphs remain historical; the current backend evidence is run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680), PASS on application source head `528df2243cd37527968cf2b6a549af0f35ecda76`, including full Go/PostgreSQL integration and `go vet`. This is CI fixture evidence only, not production provisioning approval.
+- Clarified Supplements 98 and 99 so their dated workflow checkpoints cannot be mistaken for current CI or production approval. Production role provisioning remains blocked pending the deployment owner's actual artifact/procedure and deployment-equivalent restricted-runtime validation.
+- Updated the supplement index with the 102/104 evidence boundary and recorded that no Supplement 103 file exists in the repository inventory at this checkpoint. The numbering gap is not treated as an inferred missing requirement.
+- This batch is documentation-only. No source, tests, migrations, grants, deployment settings or PR state changed; no release gate closed. Frontend browser acceptance, production provisioning, authenticated School Admin acceptance and local Windows validation remain open.
+- Pre-batch branch and PR #8 head were verified aligned at `e46f2f1b1e7b33a997a243d8aeb79e68171edf18`; PR was open and Draft. Application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`. Post-batch branch/PR alignment is verified after the final documentation commit below.
+
+
+## Historical runtime-grant supplement reconciliation — 12 Dec 2026
+
+- Reconciled the staged runtime privilege records: Supplements 33, 35–50 and 56, including list-only, tenant-isolation, create, trigger-boundary, Cancel/Replace dependency and audit-baseline checkpoints. Added evidence-scope notices so old pending-CI states and “next batch” plans are not mistaken for current work queues.
+- Supplement 38 is explicitly scoped as an earlier SELECT-only baseline denial; it is not the final write-workflow privilege state. Later operation-specific grants are consolidated in Supplement 99, with Cancel and Replace negative-privilege proofs in Supplements 102 and 104.
+- Current backend evidence remains run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680), PASS on application source head `528df2243cd37527968cf2b6a549af0f35ecda76`, including full Go/PostgreSQL integration and `go vet`. Historical supplement notices do not independently re-certify every assertion described in each old record.
+- Updated the supplement index to identify the 33/35–50/56 evidence boundary. No application source, tests, migrations, database grants, deployment configuration or PR state changed. No release gate closed.
+- PR #8 remains Draft; production provisioning, final browser acceptance, authenticated School Admin live acceptance and local Windows focused validation remain open.
+
+
+## API identity and authorization evidence reconciliation — 12 Dec 2026
+
+- Audited Supplements 29 (route authorization source review), 30 (API/migration identity split) and 32 (runtime audit identity baseline) against later route/tenant-security evidence, the operation grant matrix and current CI.
+- Added scope notices so old missing-route lists, bootstrap-only CI limitations and deny-all-only audit baselines are not mistaken for current implementation or validation status. Later authorization/tenant records 90 and 95–97, plus runtime grant records 99/102/104, are now cross-referenced from the index.
+- The API process continues to use its configured `DB_USER`/`DB_PASSWORD`; the migration process can use the separate `DB_MIGRATION_ROLE` startup role. CI's restricted runtime tests do not prove that production secret stores actually use `school_runtime` or that production provisioning has been applied.
+- Current backend CI remains PASS on application source head `528df2243cd37527968cf2b6a549af0f35ecda76` (run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680)). No source, tests, migrations, grants, deployment configuration or PR state changed. No release gate closed.
+
+
+## Live CI and pending-work checkpoint — 12 Dec 2026
+
+- Re-read the live GitHub branch and PR #8. Both were aligned at documentation head `0507a535514b5cec52237b9ea9bd45b5a1d626a3`; PR remains open and Draft. Application source head remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Backend run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113) completed **SUCCESS** on the documentation head. All steps passed: disposable migration-owner provisioning, migration login/owner separation, all migrations, restricted-runtime privilege audit SQL, protected-object ownership checks, Go/PostgreSQL integration tests and `go vet`.
+- Frontend run [48936493938](https://github.com/TheSumitNain/school-management-system/actions/runs/48936493938) is **IN PROGRESS** on the documentation head. TypeScript/Vite production build and Chromium installation completed successfully; Playwright browser acceptance is running. No browser pass is claimed until the workflow completes successfully.
+- The earlier source-head backend PASS [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) remains valid for application source head `528df224`. The new documentation-head workflows are a fresh revalidation, not a reason to change the application source SHA.
+- Production database-role provisioning remains **BLOCKED / NOT APPROVED**: no deployment-owner provisioning artifact/procedure or deployment-equivalent restricted-runtime proof has been supplied. Authenticated School Admin live acceptance and local Windows focused validation also remain open.
+- This ledger update records live workflow state only. No application source, tests, migrations, grants, deployment settings, production secrets or PR state changed. PR #8 remains Draft. No release gate is closed by this checkpoint.
+
+
+## Backend docs-head revalidation completion — 12 Dec 2026
+
+- Rechecked backend run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113) after the prior in-progress checkpoint. It completed **SUCCESS**; the PostgreSQL integration test step and `go vet` both passed, as did disposable migration-owner/runtime separation, all migrations, restricted-runtime privilege audit SQL and protected-object ownership checks.
+- This is CI fixture evidence on the documentation head; it does not close production provisioning, browser acceptance, authenticated School Admin live acceptance or local Windows validation.
+- Frontend run [48936493938](https://github.com/TheSumitNain/school-management-system/actions/runs/48936493938) completed its build and Chromium setup, but was subsequently **CANCELLED** when a newer documentation-only push superseded its head; Playwright did not complete. New runs [48936797737](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797737) (Frontend) and [48936797762](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797762) (Backend) were queued on docs head `66b8de2e`. This ledger update creates a new docs head and triggers a fresh pair; the final live run state must be read from Actions after the push.
+- No source, tests, migrations, grants, deployment settings or PR state changed. PR #8 remains Draft.
+
+
+## Frontend supersession and latest queued workflow checkpoint — 12 Dec 2026
+
+- Frontend run [48936493938](https://github.com/TheSumitNain/school-management-system/actions/runs/48936493938), on documentation head `0507a535`, was observed in progress after build and Chromium setup, then completed **CANCELLED** after a subsequent documentation-only push. Playwright did not complete; it is not a browser pass.
+- Backend run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113), also on `0507a535`, completed **SUCCESS**, including Go/PostgreSQL integration and `go vet`.
+- On documentation head `66b8de2e`, fresh Frontend run [48936797737](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797737) and Backend run [48936797762](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797762) were observed **QUEUED**. This ledger-only update creates another docs head and will trigger a fresh workflow pair; do not treat these superseded run IDs as final-head evidence.
+- The application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`. No source, test, migration, database grant, deployment setting, production secret or PR state changed. PR #8 remains Draft.
+
+
+## Final workflow-state correction — 12 Dec 2026
+
+- Rechecked jobs for docs-head run [48936797737](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797737): TypeScript/Vite build and Chromium installation passed, but Playwright was **CANCELLED**. No browser suite result or pass is available.
+- Rechecked docs-head backend run [48936797762](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797762): migration-owner/runtime separation, migrations, restricted-runtime audit and object-ownership steps passed, but the PostgreSQL integration step was **CANCELLED** and `go vet` was skipped. It is not a backend pass.
+- The preceding docs-head backend run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113) remains **SUCCESS**, including PostgreSQL integration and `go vet`. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`; the later commits were documentation-only.
+- No new workflow run was returned for the then-current documentation head `1b029f5e` when checked. Therefore the final browser gate remains open; do not interpret the cancelled runs as pending or passed.
+- Immediately before this final ledger-only correction, branch and PR #8 were aligned at `1b029f5e88b995b7991cc815d9e6d0b98c76dace`. After the correction commit, branch and PR #8 were rechecked and aligned at `3b12efb77d1606b89e4e84b6b00293e6ba712bfa`; PR remains open and Draft. No source, tests, migrations, database grants, deployment settings or production secrets changed. No release gate closed.
+
+
+## Completion-spec / backend-contract cross-check batch — 12 Dec 2026
+
+- Re-read the current-status ledger, the full product completion specification, the backend contract and the supplement index before selecting this batch. Confirmed the authority chain is consistent: ledger decides live gates; completion spec defines product scope and acceptance; backend contract defines endpoint/database behavior; supplements provide focused historical evidence.
+- Verified the completion spec's requirement-to-contract-to-verification matrix explicitly says test locations are not proof of current pass, and directs live CI status to this ledger. Verified the backend contract links back to the matrix and documents the V111/V112 school-local timezone behavior, V94 overlap-lock preservation, atomic replacement, eligibility, uncovered decisions and employment-date guards.
+- No product/backend contract mismatch was established from these documents. No contract behavior was rewritten or inferred. The explicit deferred boundaries remain: period-level half-day leave compatibility, persisted notification delivery, and other items already called out in the spec.
+- Corrected this ledger's branch/PR checkpoint to the verified pre-update head `d7d574ed5e2d90ccd93870c31d4b49262883adb6`. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Current CI evidence remains bounded to completed successful backend runs [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) and [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113). Later backend run [48936797762](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797762) was cancelled during PostgreSQL integration; `go vet` was skipped. Frontend runs [48936493938](https://github.com/TheSumitNain/school-management-system/actions/runs/48936493938) and [48936797737](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797737) were cancelled before Playwright completed. Browser acceptance remains OPEN.
+- Production DB-role provisioning remains BLOCKED / NOT APPROVED; authenticated School Admin live acceptance and local Windows focused validation remain OPEN. PR #8 remains Draft.
+- Documentation-only. No source, tests, migrations, grants, deployment configuration, production secrets or PR state changed. No release gate advanced in this batch.
+
+
+## Documentation cross-reference synchronization — 12 Dec 2026
+
+- Added a current-evidence boundary to the completion specification so the requirements/verification matrix cannot be mistaken for a current pass report; it points readers to this ledger and identifies the verified application source SHA.
+- Added the reciprocal current-verification boundary to the backend contract; it points to the completion matrix and this ledger and explicitly distinguishes disposable-CI role evidence from production provisioning approval.
+- Commits: completion specification `9ceafd045700aed1222fd8dcc64c82e6e8a1dedf`; backend contract `c9268b066c2f81feab4bae08a6adb3128cd9f1b7`.
+- This ledger update was prepared against the verified pre-update branch/PR head `c9268b066c2f81feab4bae08a6adb3128cd9f1b7`. Application source SHA remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- No requirement or backend invariant was changed because no mismatch was established. No application code, tests, migrations, grants, deployment settings, production secrets or PR state changed. No release gate advanced. Browser acceptance, production provisioning, authenticated School Admin acceptance and local Windows validation remain open.
+
+
+## Runtime identity and operation-grant documentation audit — 12 Dec 2026
+
+- Re-read Supplements 98, 99, 102, 104, 30 and 32 against this ledger. Confirmed the current least-privilege evidence is operation-specific and confined to disposable CI: Candidate lookup is read-only; Create does not need lifecycle UPDATE; Cancel succeeds without substitution INSERT; Replace uses only the four lifecycle UPDATE columns plus required INSERTs; uncovered-period trigger effects use the SECURITY DEFINER path. None of these is a production grant manifest.
+- Updated Supplement 30 to distinguish the older shared/bootstrap integration-fixture limitation from the later focused two-connection runtime tests. The runtime connection is the one passed to the Staff Substitution repository operation; setup/assertion work remains privileged and separate.
+- Updated Supplement 32 to label its deny-all baseline and pending table as historical, and point to later positive-operation and negative-privilege assertions. Tenant record-ID authorization remains a separate application-level boundary.
+- Updated Supplement 99's current evidence pointer to include successful backend docs-head run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113), while retaining its explicit disposable-CI-only limitation.
+- Commits: Supplement 30 `31f344b1518c60f78b0def2848a2270b074ca0ac`; Supplement 32 `aef364975e4755b0429709aa5604a9032cac6016`; Supplement 99 `05991a89603a0d3dcf78622250360f5960fba521`.
+- The backend PASS on source `528df224` and docs checkpoint `0507a535` remains valid. Later docs-only rerun [48936797762](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797762) was cancelled during PostgreSQL integration; `go vet` was skipped. The frontend run [48936797737](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797737) was cancelled before Playwright completed. No new completed workflow was returned for the then-current docs head when checked.
+- Production provisioning remains BLOCKED / NOT APPROVED. Authenticated School Admin acceptance, Playwright browser acceptance and local Windows validation remain OPEN. No application code, tests, migrations, grants, deployment settings, production secrets or PR state changed. No release gate advanced.
+
+
+## Privilege evidence pointer synchronization — 12 Dec 2026
+
+- Refreshed the top evidence pointers in Supplements 98, 102 and 104 to include successful backend docs-checkpoint run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113), alongside the original application-source run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680). Both completed the Go/PostgreSQL integration suite and `go vet`; docs-checkpoint run revalidated unchanged application source `528df224`.
+- Commits: Supplement 102 `e5677895ddd2d090870e8476a8287619a929d593`; Supplement 104 `9a07cd0e69e277f0946bc6752b2f36ccd8f0645a`; deployment review Supplement 98 `a774931d8e898cec62f25eaa8cb976a3741cbdd9`.
+- This update was prepared against pre-batch branch/PR head `797f0b6846b5665a493bca56c59dff31511758b7`. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- The latest known frontend Playwright runs remain cancelled before suite completion. Production deployment provisioning, authenticated School Admin acceptance and local Windows focused validation remain open. No source, tests, migrations, grants, deployment configuration or production secrets changed; PR #8 remains Draft.
+
+
+## Timezone, employment and uncovered-lifecycle documentation audit — 12 Dec 2026
+
+- Re-read the actual contents of Supplements 53–73 (present files only), Supplement 91, Supplement 94, the backend substitution contract and the School Timezone Rollout Design. Cross-checked V105 uncovered-decision guards, V106 inclusive employment end date, V107 effective leave end date, V109 employment-period update guard, V110 joining-date lower bound, V92 lock ordering, and V111/V112 school-local lifecycle date guards.
+- No trigger-contract contradiction was established. The important lock invariant remains V92's profile/user FOR SHARE eligibility locks; Supplement 71 explains why restoring V60's original FOR UPDATE profile locks caused an assignment-end concurrency deadlock. V111/V112 timezone work must not change that lock contract.
+- The School Timezone Rollout Design opening status was stale: it described the earlier V102-era state as though fixed-IST substitution guards were still pending. Updated its status boundary to identify that paragraph as historical and record V111 (V70 principal/profile + V72 leave-overlap guards) and V112 (V67 legacy users.status guard), while explicitly avoiding a claim that the whole-app timezone rollout is complete.
+- Updated Supplement 69 with the later cumulative backend pass for terminal lifecycle immutability; updated Supplement 71 with the passing cumulative backend evidence while preserving the V92 lock rationale; updated Supplement 91 to label Batch 94 validation as historical and point to the later cumulative backend pass.
+- Updated the supplement index to make these evidence boundaries discoverable. Commits: timezone rollout design 938c2fafa71dd18726817d2d6b9422662cc45269; Supplement 69 69cd83c67db951168092df9b33745d25c5e76375; Supplement 71 ee5c768d29d7d55a9be9dcd02092b750a386f6e3; Supplement 91 33715e9e4b881c41a5440fea4e6b2cabc6017d12; supplement index 0881660407717e1c95283cae51aab36557bf6949.
+- Backend run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113) remains the latest completed full backend PASS in the verified evidence set: migrations, disposable restricted-runtime privilege audit, ownership checks, PostgreSQL integration suite and go vet; it ran on docs checkpoint 0507a535 with unchanged application source 528df224. Later docs-only backend run [48936797762](https://github.com/TheSumitNain/school-management-system/actions/runs/48936797762) was cancelled during integration and is not a pass. The later frontend runs remain cancelled before Playwright completion.
+- No application code, tests, migrations, grants, deployment settings, production secrets or PR state changed. Browser acceptance, production provisioning artifact/deployment-equivalent restricted-role proof, authenticated School Admin acceptance and local Windows validation remain open. PR #8 remains Draft.
+
+
+## Latest source / documentation head and live CI correction — 12 Dec 2026
+
+- A commit-level audit corrected the source-SHA label: `d9e6a6792e25b70882ca8816922669c34db53cd4` is the latest source-changing commit (V112 legacy `users.status` behavior test). `528df2243cd37527968cf2b6a549af0f35ecda76` is the subsequent documentation-only backend-contract commit; backend run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) passed on that commit and therefore tested the source tree containing `d9e6a679`. The successful docs-checkpoint run [48936494113](https://github.com/TheSumitNain/school-management-system/actions/runs/48936494113) likewise revalidated the unchanged source tree.
+- Current branch and PR #8 head before this ledger update: `be6e670f3f70169fa39d5bd9f10ca0bfaccce35a`; PR open, Draft. All commits after `d9e6a679` are documentation-only.
+- Fresh CI was discovered on that current docs head: backend run [48937608053](https://github.com/TheSumitNain/school-management-system/actions/runs/48937608053) is running PostgreSQL integration after successful migration-owner/runtime setup, migrations, restricted-runtime privilege audit and ownership checks; `go vet` has not started. Frontend run [48937608033](https://github.com/TheSumitNain/school-management-system/actions/runs/48937608033) has passed dependency install, TypeScript/Vite build and Chromium installation; Playwright is in progress. Neither workflow has a final result yet.
+- These running workflows supersede the older statement that no workflow was returned for the latest docs head. The older cancelled runs remain cancelled historical results, not passes.
+- Release gates remain open: successful completed Playwright run, deployment-owner production provisioning artifact plus deployment-equivalent restricted-runtime proof, authenticated School Admin live acceptance, and local Windows focused validation. PR #8 remains Draft. No source, tests, migrations, grants, deployment settings or production secrets changed in this documentation-only correction.
+
+
+## Source-SHA cross-reference synchronization — 12 Dec 2026
+
+- Corrected the completion specification and backend contract so they distinguish the latest source-changing commit `d9e6a6792e25b70882ca8816922669c34db53cd4` from successful backend workflow commit `528df2243cd37527968cf2b6a549af0f35ecda76` (a docs-only commit containing the same source tree). This avoids mislabelling a documentation commit as the application source head.
+- Completion specification commit: `d0abb977adbc433559e59b99fe75386f9eb1eddf`; backend contract commit: `ef575334115052fd129b688cc893d4ee5794de89`.
+- These are documentation-only changes; no application code or tests changed. The latest source-changing commit remains `d9e6a679`.
+
+
+## CI completion refresh — 12 Dec 2026
+
+- Backend run [48937608053](https://github.com/TheSumitNain/school-management-system/actions/runs/48937608053) on docs head `be6e670f` has now completed **SUCCESS**. PostgreSQL integration and `go vet` both passed after migration-owner/runtime separation, migrations, restricted-runtime privilege audit and ownership checks. This revalidates source tree through `d9e6a679`; intervening commits were documentation-only.
+- Frontend run [48937608033](https://github.com/TheSumitNain/school-management-system/actions/runs/48937608033) on the same docs head completed **CANCELLED**: TypeScript/Vite build and Chromium setup passed, but Playwright was cancelled. It is not a browser pass.
+- New frontend PR run [48937916936](https://github.com/TheSumitNain/school-management-system/actions/runs/48937916936) has started on the next documentation head; at the time of this ledger update, the build and Playwright steps were still pending. This run must finish successfully before the browser gate closes.
+- No application source, tests, migrations, grants, deployment settings or production secrets changed. Production provisioning proof, authenticated School Admin acceptance and local Windows focused validation remain open.
+
+
+## Final exit-gate supplement synchronization — 12 Dec 2026
+
+- Updated Supplement 94 with the latest verified source-changing commit, backend PASS [48937608053](https://github.com/TheSumitNain/school-management-system/actions/runs/48937608053), cancelled browser steps and cancelled backend retry. Supplement 94 remains a historical evidence log; this ledger remains the live gate dashboard.
+- Supplement 94 commit: `bdbad0bece75b334819ead37ce05392a68ad4f7f`.
+- Frontend run [48937916936](https://github.com/TheSumitNain/school-management-system/actions/runs/48937916936) passed build and Chromium setup but its Playwright step was cancelled; the overall workflow had no final conclusion when checked. Backend run [48937916880](https://github.com/TheSumitNain/school-management-system/actions/runs/48937916880) was cancelled before integration tests and vet. No Playwright pass is claimed.
+- No PR workflow run was returned for docs head `afbd0e615e218851595a2643d3f553703d9f7e0c` at the time checked. Application source remains `d9e6a679`; all updates in this batch were documentation-only.
+- Production provisioning artifact/proof, authenticated School Admin acceptance, successful Playwright completion and local Windows focused validation remain open. PR #8 remains Draft.
+
+
+## Runtime/deployment supplement reconciliation — 12 Dec 2026
+
+- Refreshed the evidence pointers in Supplements 98, 99, 30 and 32. Each now distinguishes latest source-changing commit `d9e6a6792e25b70882ca8816922669c34db53cd4` from docs-only backend-contract commit `528df224`, and points to successful backend run [48937608053](https://github.com/TheSumitNain/school-management-system/actions/runs/48937608053).
+- That backend run completed migration-owner/runtime setup, migrations, restricted-runtime privilege audit, object-ownership checks, PostgreSQL integration and `go vet`. It is strong disposable-CI evidence but not production provisioning proof.
+- Supplement 98 still correctly blocks production approval: no actual deployment-owner production provisioning artifact/procedure or deployment-equivalent restricted-runtime proof has been supplied/verified. Supplements 22–27 remain earlier design/inventory/lab evidence; they do not supersede this gate or establish production role state.
+- Supplement Index updated in commit `49523bec0495e6eb10cfa983226314cea300e0b7`; Supplements 98, 99, 30 and 32 updated in commits `b1cb8dd4`, `a99fb7ef`, `5bb1301b`, `08fce24d`.
+- Frontend run [48937916936](https://github.com/TheSumitNain/school-management-system/actions/runs/48937916936) has now completed **CANCELLED**. Dependency install, TypeScript/Vite build and Chromium setup passed; Playwright was cancelled. No browser pass exists. Its paired backend run [48937916880](https://github.com/TheSumitNain/school-management-system/actions/runs/48937916880) was cancelled before integration tests or vet.
+- Remaining gates: successful Playwright completion, actual production provisioning artifact plus deployment-equivalent restricted-runtime proof, authenticated School Admin live acceptance, and local Windows focused validation. PR #8 remains Draft. No application code, tests, migrations, grants, deployment settings or production secrets changed in this documentation-only batch.
+
+
+## Playwright coverage and current-head audit — 12 Dec 2026
+
+- Audited the actual frontend/e2e/staff-management.spec.ts, frontend/e2e/staff-substitution-timetable.spec.ts, frontend/playwright.config.ts, frontend/e2e/README.md, frontend/package.json, frontend CI workflow and completion-spec traceability rows. This corrects an initial narrow reading of the dedicated teacher-facing spec: the School Admin workflows are intentionally in the shared Staff Management E2E spec, not missing from the repository.
+- Found 25 explicitly named substitution/cover/uncovered tests in staff-management.spec.ts. Coverage includes dated-cover assignment and weekday validation, cancellation history, no-eligible-candidate messaging, uncovered-history pagination/date reset, candidate request abort and stale-candidate races, replacement, history pagination/filter/page recovery, CSV multi-page export and filter preservation, malformed/failed export protection, formula neutralization, permission-only read access, tab lifecycle, and export locking. The dedicated teacher-facing spec separately covers authenticated teacher scope, dated cover rendering, 50-row pagination and responsive widths/orientations.
+- Completion-spec traceability rows 84 and 205 correctly identify both E2E files and their responsibilities. No unsupported claim that the dedicated teacher spec covers admin workflows should be repeated; no test-file split is required merely for organization.
+- Current Frontend CI run [48938201103](https://github.com/TheSumitNain/school-management-system/actions/runs/48938201103) on d1ff2441 has passed dependency install, TypeScript/Vite build and Chromium installation; the Playwright step remains **IN PROGRESS**. Backend run [48938201088](https://github.com/TheSumitNain/school-management-system/actions/runs/48938201088) on the same head is **PASS**. No new browser failure diagnosis is claimed while the current job is still running; the earlier 218-pass/30-fail checkpoint in the completion spec remains historical evidence, not the current run result.
+- This audit changed documentation only. No application source, E2E tests, migrations, DB grants, deployment settings/secrets or PR state changed. Remaining release gates: completed full Playwright PASS; deployment-owner production provisioning artifact plus deployment-equivalent restricted-runtime proof; authenticated School Admin live acceptance; and local Windows focused validation. PR #8 remains Draft.
+
+
+## Current-head CI refresh after browser-run cancellation — 12 Dec 2026
+
+- Frontend run [48938201103](https://github.com/TheSumitNain/school-management-system/actions/runs/48938201103) on `d1ff2441` is now **CANCELLED**. Install, TypeScript/Vite build and Chromium installation passed; its Playwright step was cancelled before producing a result. This is not a browser pass or a test failure.
+- Current branch/PR head `ccba2db52b75e8956606a74951786921cbb39155` triggered frontend run [48938527635](https://github.com/TheSumitNain/school-management-system/actions/runs/48938527635) and backend run [48938527747](https://github.com/TheSumitNain/school-management-system/actions/runs/48938527747). At this checkpoint frontend dependency installation passed and build was in progress; Chromium and Playwright had not started. Backend disposable migration-owner/runtime setup, all migrations, restricted-runtime privilege audit and ownership checks passed; PostgreSQL integration was in progress and vet pending.
+- This new docs-only commit did not change application source or tests; latest source-changing commit remains `d9e6a679`. The current workflow runs are the required final-head verification attempts; older cancelled attempts remain historical only.
+- The audit reconfirmed the frontend workflow runs Playwright serially after build and Chromium installation, with a 60-minute job timeout and `concurrency.cancel-in-progress: true`. Therefore advancing the PR head while a browser run is executing can cancel that run; avoid unnecessary documentation commits while the current-head CI is running. No workflow change is made in this documentation-only batch.
+- Release gates remain open: successful full Playwright run, production deployment-owner provisioning artifact and deployment-equivalent restricted-runtime proof, authenticated School Admin live acceptance, and local Windows focused validation. PR #8 remains Draft. No application code, tests, migrations, grants, deployment settings or secrets changed.
+
+
+## Current-head evidence refresh — 12 Dec 2026, `cf215ff2`
+
+- Exact branch and PR #8 head: `cf215ff27aa00d28f7576b4e14a05fb981c0b043`; PR remains open and Draft.
+- Backend [48938633189](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633189) is **PASS** on this exact head. All backend steps, including PostgreSQL integration and `go vet`, completed successfully.
+- Frontend [48938633184](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633184) remains **IN PROGRESS**. Build and Chromium installation passed; Playwright is running. No final browser result is claimed.
+- Latest source-changing commit remains `d9e6a6792e25b70882ca8816922669c34db53cd4`; this docs checkpoint does not change the tested application source.
+- A complete recursive tree response was not truncated and showed no checked-in production deployment manifest or provisioning procedure. External platform configuration was not inspected and must not be described as absent.
+- No application source, tests, migrations, database grants, deployment secrets/settings or PR state were changed in this documentation-only preparation.
+
+
+## Documentation-only publication — 12 Dec 2026
+
+- Published coordinated documentation commit `53f1d230f283e4a9d54dced94faeace19079788e` to `feature/academic-assignment-lifecycle`; PR #8 head was verified aligned and remains open/Draft.
+- Exactly four documentation files changed: this current-status ledger, the page completion specification, deployment-role provisioning Supplement 98, and the supplement index. No application source, automated tests, migrations, database grants, deployment settings/secrets or PR state were changed.
+- **Workflow-filter correction:** Frontend CI uses PR-level path filtering; because the overall PR diff contains `frontend/**` changes, a docs-only commit to this PR can still retrigger the frontend workflow. Backend CI's `paths-ignore` likewise does not suppress the run while the overall PR diff still includes backend paths. This was verified operationally: frontend run [48938633184](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633184) was cancelled after the docs push; fresh PR runs [48940200251](https://github.com/TheSumitNain/school-management-system/actions/runs/48940200251) and [48940200272](https://github.com/TheSumitNain/school-management-system/actions/runs/48940200272) started on the resulting head. Do not push further commits while waiting for the current full Playwright suite; a new PR head may supersede it. Backend PASS run [48938633189](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633189) remains valid for the unchanged application source tree, but the latest docs-head rerun must also complete.
+- This publication closes a documentation synchronization task only; it does not close browser acceptance, production provisioning, authenticated School Admin acceptance or local Windows validation.
+
+
+## CI cancellation and PR path-filter correction — 12 Dec 2026
+
+A docs-only commit can still retrigger workflows for this PR because GitHub evaluates path filters against the PR's overall changed-file set, which still includes frontend/backend source changes. The earlier assumption that docs-only commits would not start or cancel CI was incorrect. Frontend run [48938633184](https://github.com/TheSumitNain/school-management-system/actions/runs/48938633184) was cancelled during Playwright after build and Chromium setup passed. Runs [48940200251](https://github.com/TheSumitNain/school-management-system/actions/runs/48940200251) (Frontend) and [48940200272](https://github.com/TheSumitNain/school-management-system/actions/runs/48940200272) were observed on pre-correction head `a4d3e9b130f22538c058462750037585dbfdcab4`; this correction itself changes the PR head, so only the newly triggered current-head runs can establish final CI status. Avoid further documentation commits while those runs execute.
+
+
+## Focused browser failure correction — 12 Dec 2026
+
+- Inspected completed Playwright job logs and isolated the only Staff Substitution failure: the assignment/replacement/cancellation workflow expected the *total* lesson-options request count to equal 1, but the page legitimately issued 3 reads including initial/unfiltered lookup activity. The test already separately proves exactly one debounced `search=Mathematics&page_size=50` lookup.
+- Corrected the test to capture the settled lesson lookup count immediately after selecting the lesson, then assert create, replace and cancel do not increase that baseline. This preserves the intended no-refetch regression without incorrectly constraining initial page-load reads.
+- Run [48957256715](https://github.com/TheSumitNain/school-management-system/actions/runs/48957256715) completed with 222 passed and 26 failed. The only Staff Substitution failure was this assertion; other substitution tests in the same run passed. The remaining 25 failures are outside the Staff Substitution page and are not silently reclassified as substitution defects.
+- Backend run [48957256712](https://github.com/TheSumitNain/school-management-system/actions/runs/48957256712) is PASS on the pre-batch head. This batch changes one E2E assertion and documentation; a new frontend run is required to verify the fix.
+- Production DB-role provisioning remains BLOCKED / NOT APPROVED; authenticated School Admin acceptance and local Windows focused validation remain OPEN. PR #8 remains Draft.
+
+
+## School-local fixture date batch — 12 Dec 2026
+
+- The V60 workflow, V61 slot concurrency, V72/V94 leave races, assignment lifecycle concurrency and timetable-period concurrency fixtures previously used fixed IST offsets; some also used session `CURRENT_DATE` for academic-year bounds. The tenant-isolation fixture also used a fixed IST calculation for a foreign school configured to Asia/Kolkata.
+- A shared `integrationSchoolCalendarDateAt` helper now derives dates from the configured school calendar for those fixtures; academic-year bounds use the same school-local date as a bound parameter. The foreign-tenant fixture now configures `America/Los_Angeles` and calculates its Monday from that separate tenant calendar. This is a test-fixture correction; no production behavior or grants change.
+- Backend contract updated to document the shared school-calendar fixture helper and correct the earlier stale V112 note: behavioral rejection of `users.status='disabled'` during a future active substitution is already covered.
+- Backend CI [48958969120](https://github.com/TheSumitNain/school-management-system/actions/runs/48958969120) passed on parent `b76e7605`. The school-calendar fixture changes require a new backend integration run.
+- Frontend Playwright [48958969117](https://github.com/TheSumitNain/school-management-system/actions/runs/48958969117) was still in progress when this checkpoint was prepared; do not infer its outcome.
+- Production role provisioning remains **NOT APPROVED / BLOCKED**; authenticated School Admin live acceptance and local Windows focused validation remain **OPEN**. PR #8 remains Draft.
+
+
+## School-calendar CI and replacement lookup trace — 12 Dec 2026
+
+- Backend PR run [48960687351](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687351) and push run [48960682560](https://github.com/TheSumitNain/school-management-system/actions/runs/48960682560) both completed **PASS** on `8dfaa802`, including migration-owner/runtime-role separation, migrations, restricted-runtime privilege audit, PostgreSQL integration tests and `go vet`.
+- Frontend run [48960687382](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687382) completed with **222 passed / 26 failed**. Build and Chromium setup passed. The Staff Substitution failure is the create/replace/cancel lifecycle test; eight other substitution scenarios passed.
+- Artifact [16611327878](https://github.com/TheSumitNain/school-management-system/actions/runs/48960687382/artifacts/16611327878) was inspected. Its trace shows replacement opening issues two GETs for exact timetable entry `81`: first with the previous `search=Mathematics`, then with `search=` after debounce settles. Clearing the search on replacement is intentional; the stale-debounce query is redundant. The UI correction uses an empty query immediately when `replaceTarget` exists, and the E2E now asserts exactly one exact-entry lookup while still prohibiting mutation-triggered lesson-list refetches.
+- The other 25 failures are outside Staff Substitution and are not counted as defects in this page. Full browser acceptance remains open until a fresh full run passes.
+- Production provisioning remains **BLOCKED / NOT APPROVED**; authenticated School Admin acceptance and local Windows focused validation remain **OPEN**. PR #8 remains Draft.
+
+
+## Windows evidence documentation batch — 12 Dec 2026
+
+- Reconciled the gate matrix and current decision with completed CI on docs checkpoint `32ec2704`: backend [48969856963](https://github.com/TheSumitNain/school-management-system/actions/runs/48969856963) **PASS**; frontend [48969857038](https://github.com/TheSumitNain/school-management-system/actions/runs/48969857038) **FAILED, 223 passed / 25 failed** (build and Chromium passed).
+- Added the supplied Windows command output as a separate, unpinned local evidence record because the terminal log did not contain the local Git SHA. It records typecheck/build pass, Go test cleanup error, and Playwright **99 passed / 65 failed**, including nine substitution-related scenarios requiring trace review.
+- Updated the completion specification with the same local validation checkpoint and explicit non-attribution of root cause.
+- Documentation commits in this batch: ledger `9fe4c0f49e4209d7a172dd0e3d46b058adec511d`; completion specification `ccc7a3998938648213bdac3708ad60f96da0d9c2`. Both are documentation-only. The second commit is the last recorded commit from this batch; confirm the branch/PR head before any further write.
+- No application code, tests, migrations, database grants, deployment settings or PR state changed. No release gate was closed. PR #8 remains Draft.
+
+
+## Exact PR-head CI refresh — 12 Dec 2026
+
+- Verified PR #8 remains open and Draft; its head SHA and `feature/academic-assignment-lifecycle` branch head both equal `764754f47c50e384d0f67644cfef58963eccdd58`.
+- Backend PR workflow [48973619252](https://github.com/TheSumitNain/school-management-system/actions/runs/48973619252) completed **PASS** on that exact head. Disposable migration-owner/runtime-role provisioning, role separation, complete migrations, restricted-runtime privilege audit, protected-object ownership checks, PostgreSQL integration tests and `go vet` all passed.
+- Frontend PR workflow [48973619266](https://github.com/TheSumitNain/school-management-system/actions/runs/48973619266) is still **IN PROGRESS**. TypeScript/Vite production build and Chromium installation passed; Playwright browser acceptance is running. No frontend or substitution E2E outcome is claimed until the workflow completes.
+- This refresh changes documentation only. It does not change application source, tests, migrations, DB grants, deployment configuration or PR state. The local Windows 99/65 result and nine substitution-related failures remain separate, unclassified evidence because the supplied log omitted its source SHA and trace files.
+
+
+## Local failure-pattern triage — 12 Dec 2026
+
+- Read the uploaded Windows terminal log's detailed failure sections. The export pagination test never sees `Showing 1–50 of 51`; the failed-export test sees a disabled `Export all CSV` button; assignment and stale-candidate tests time out on a disabled `Assign substitute` button; history/filter tests do not observe their expected list/filter requests; the completed-cover row is absent; the uncovered decision confirmation closes but the expected `Uncovered` result is absent.
+- The current branch fixture's `staffUser` includes `school_timezone: "Asia/Kolkata"` and `school_timezone_configured: true`, with `timezoneConfigured=true` by default. Commit `b98108c` made this exact contract correction; `d300f56f` is 200 commits ahead of that fixture commit. The local test log's file line numbers also differ from the current branch file, and the local SHA is absent.
+- **Working hypothesis only:** the local checkout may predate the auth-fixture correction, which would leave the school date unresolved and disable date-dependent substitution history/form actions. This hypothesis is consistent with the failure cluster but is not confirmed by the terminal log alone. No app code or test assertions were changed. Next evidence required: `git rev-parse HEAD` from the local checkout and the referenced `error-context.md` / `trace.zip` for one history failure plus one assignment failure. If local HEAD is before `b98108c`, sync to the branch before rerunning; if it is at/after `b98108c`, inspect the traces for a different cause.
+
+
+## Local checkout ancestry confirmation — 12 Dec 2026
+
+- User supplied `git rev-parse HEAD`: `b7d9dc222df1faabedf3b4aa8c014a5cd1a6ea7f`.
+- GitHub ancestry comparison confirms `b7d9dc2` is an ancestor of fixture correction `b98108c` (**467 commits behind**) and application source `d300f56f` (**667 commits behind**). This is a stale local checkout, not the current PR source.
+- Consequently the earlier local Windows Playwright result (99 passed / 65 failed) is not valid evidence of defects in current PR code. Do not spend time patching or rerunning the old tree. First sync the local branch to the intended remote PR branch, then rerun only the focused Staff Substitution suite against the current source; inspect failures only if they reproduce.
+- The trace ZIP was subsequently attached and inspected; see the **Trace archive inspection** section below. This supersedes the earlier statement that trace content was unavailable.
+
+
+## Trace archive inspection — 12 Dec 2026
+
+- Inspected the user's uploaded `staff-substitution-triage.zip`. It contains two Playwright trace archives:
+  1. `history exports every matching page` (trace archive with 40 entries).
+  2. `assigns a dated cover, validates the timetable weekday and retains cancellation history` (trace archive with 222 entries).
+- Both traces were recorded against the same stale local app at `http://127.0.0.1:4173`, with Chromium 141 on Windows. Both `/api/auth/me` mocked responses contain the legacy fields `timezone: "Asia/Kolkata"` and `timezone_configured: true`; they do **not** contain the current contract fields `school_timezone` and `school_timezone_configured`.
+- In the dated-cover trace, the rendered page explicitly displays: **“Timezone is unresolved. Select a manual date range to view history; active/completed status and cancellation actions remain unavailable until the school timezone is configured.”** The history panel also reports **“Select both a From date and a To date.”** This directly confirms that the old fixture contract leaves the UI in the unresolved-timezone state.
+- In that same trace, the uncovered-history request is answered with a mocked **404**, while the dated substitution list request is mocked as **200**. The assignment form's submit button remains disabled; the candidate selector still shows **“Select eligible substitute”** in the captured snapshot. These observations are consistent with the stale fixture/test setup and do not establish a defect in current application source.
+- In the history-export trace, the test fails waiting for `Showing 1–50 of 51`; its recorded `/api/auth/me` response likewise uses the legacy timezone property names. The captured request log contains only auth refresh/login/me calls, with no substitution-history request. The page therefore never reaches the expected date-filtered history state.
+- **Triage conclusion:** the two supplied traces positively confirm the stale `/auth/me` fixture contract and unresolved school-timezone UI state in the old local checkout. This explains the missing history pagination and disabled date-dependent controls in these two traces. It does **not** prove that every one of the nine local substitution failures has the same cause, and it is not evidence of a current-PR regression. Do not change current application code or weaken E2E assertions based on these stale traces.
+- The corrective fixture contract is already present in commit [`b98108c`](https://github.com/TheSumitNain/school-management-system/commit/b98108c8b35178b4cea46352a5856f87a86c24e6), which is 467 commits ahead of local SHA `b7d9dc2` and an ancestor of current application source `d300f56f`.
+- Current PR #8 head and branch head were checked at `7a4fdaeb61bf931ec7296e0a4cb22a39c0d19608`; PR remains open/Draft. Backend CI [48974451184](https://github.com/TheSumitNain/school-management-system/actions/runs/48974451184) is **PASS** on that exact head. Frontend CI [48974451186](https://github.com/TheSumitNain/school-management-system/actions/runs/48974451186) is **IN PROGRESS**; no browser pass is claimed.
+- No application source, test, migration, database grant, deployment setting or PR state was changed in this triage batch. This batch updates evidence only. Next local action is to inspect `git status --short --branch`, fetch the remote branch and compare local/remote HEAD before any sync; do not reset or discard uncommitted work. After a clean sync, run only the focused Staff Substitution tests against current source.
+
+
+## Current PR-head CI and substitution browser evidence — 12 Dec 2026
+
+- User fast-forwarded the local Windows branch to `324117e74e039411afcb3b2a84ae4408be80be4b` (the PR head). All five pre-existing untracked items were preserved; no reset/clean operation was used.
+- Backend CI [48974903986](https://github.com/TheSumitNain/school-management-system/actions/runs/48974903986) **PASS** on exact PR head `324117e74e039411afcb3b2a84ae4408be80be4b`. The job confirms disposable migration owner/runtime role separation, migrations, restricted-runtime privilege audit, protected-object ownership, PostgreSQL integration and `go vet` all completed successfully.
+- Frontend CI [48974903963](https://github.com/TheSumitNain/school-management-system/actions/runs/48974903963) **FAILED** after TypeScript/Vite build and Chromium setup passed; Playwright result was **223 passed / 25 failed**. The 25 failed test names contain no Staff Substitution functional test.
+- Direct inspection of the Playwright job log confirms successful current-head runs for substitution history export/pagination, filtered CSV export, failed-later-page export safety, malformed CSV metadata, spreadsheet-formula neutralization, empty-history export state, read-only history permission, unresolved-timezone history state, dated cover assignment/cancellation history, partial-leave eligibility, obsolete candidate request cancellation, candidate availability races, stale candidate clearing, history page clamping, staff-filter reset, tab filter persistence, completed coverage visibility, no-eligible-substitute explanation, uncovered-history filter reset, debounced staff lookup, history pagination refresh and CSV cancellation/locking on tab changes. These are log-observed passes, not a claim that every possible product behavior was exhaustively tested.
+- The shared `staff-responsive.spec.ts` test runs through the Substitution tab before it fails later at the Holiday row content assertion (`staff-responsive.spec.ts:174`). Its Substitution workspace/panel fit assertions pass at widths 320, 360, 390, 768, 1024, 1270 and 1440px. Because the Holiday row assertion fails before the final landscape block, Staff Substitution landscape fit remains unverified.
+- The frontend failure list also includes Academic Assignments, Attendance, Leave/Reports, Student Management, Teacher Assignments, Timetable and Workspace responsive scenarios. Do not change Staff Substitution source or weaken its assertions based on those unrelated failures without a reproduced causal link.
+- Detailed behavior/traceability spec updated in commit `7a0bff7aed0e02d6952af03dce00f1942fdcbbe7` with the same current-head browser evidence.
+- No application source, test, migration, DB grant, deployment setting or PR state changed in this evidence refresh. PR #8 remains Draft. Remaining gates: full browser acceptance, Staff Substitution landscape acceptance, current-source local focused validation, production DB-role provisioning evidence, and authenticated School Admin live acceptance.
+
+
+## Current Windows focused Staff Substitution acceptance — 12 Dec 2026
+
+- User confirmed successful fast-forward from `324117e7` to exact PR head `19f8369c43b7a1758b4493b84a5813bb0b524d34`. The merge changed only the two Staff Substitution status/spec documents; all pre-existing untracked items remained preserved.
+- Exact command run from `frontend`:
+  ```cmd
+  npm run test:e2e -- e2e/staff-management.spec.ts e2e/staff-substitution-timetable.spec.ts --grep "substitution|substitute|uncovered"
+  ```
+- Result: **26 passed / 26, 0 failed**, two workers, 1.8 minutes. Includes the teacher timetable dated substitute-cover scenario and the substitution history/export/permission/timezone/dated assignment/cancellation/leave eligibility/candidate race/debounce/pagination/uncovered-history scenarios.
+- This closes the focused local Windows Staff Substitution functional E2E gate. It does not establish full frontend-suite acceptance, landscape responsive acceptance, full backend Go test cleanliness, production role provisioning or authenticated School Admin live acceptance.
+- Backend CI [48977128388](https://github.com/TheSumitNain/school-management-system/actions/runs/48977128388) passed on exact head `19f8369c`. Frontend CI [48977128431](https://github.com/TheSumitNain/school-management-system/actions/runs/48977128431) has passed build/Chromium setup and is running the full Playwright suite; do not record a pass until it completes.
+
+
+## PR-head and responsive-gate correction — 12 Dec 2026
+
+- Re-verified PR #8 directly: open, Draft, base `work`, current PR/documentation head `9cf3dcbd1be084338a53a19a2df056f83b7fe578`. Application source remains `d300f56f01bb70e610920eaadab656b81d071c8c`; the PR commits after that source checkpoint are documentation-only.
+- Current backend run [48977514431](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514431) and frontend run [48977514423](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514423) are in progress on exact head `9cf3dcbd`. Backend migration-owner/runtime-role setup, migrations, restricted-runtime privilege audit and protected-object ownership steps passed; PostgreSQL integration is still running and `go vet` is pending. Frontend build and Chromium setup passed; Playwright is still running.
+- Prior frontend run [48977128431](https://github.com/TheSumitNain/school-management-system/actions/runs/48977128431) was cancelled during its Playwright step. It must not be reported as in progress or passed.
+- Reviewed `frontend/e2e/staff-responsive.spec.ts`: substitution tab and its workspace/history panels are checked at 320, 360, 390, 768, 1024, 1270 and 1440px before the Leave/Holiday step. The landscape loop (including 844×390 and 1024×768 substitution checks) occurs only after a Holiday row assertion. The prior shared responsive run failed at the Holiday assertion, so the substitution landscape checks were never executed. This is a test-order/isolation gap, not evidence of a substitution layout defect.
+- Focused local Windows substitution Playwright result remains 26/26 PASS on local SHA `19f8369c`; no repeat run was made. Production DB-role provisioning and authenticated School Admin live acceptance remain external/open gates. PR #8 remains Draft.
+- This batch changes documentation only. No application code, test code, migrations, DB grants, deployment configuration or PR state was changed.
+
+
+## Documentation-head reconciliation — 12 Dec 2026
+
+- The current-status ledger and completion spec have been updated in a documentation-only sequence. Latest known PR/documentation head before this ledger write: `d1caf207a1cb3af532d6d265a21f0f421652220a`; application source remains `d300f56f01bb70e610920eaadab656b81d071c8c`.
+- Workflows [48977514431](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514431) (backend) and [48977514423](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514423) (frontend) were triggered on documentation head `9cf3dcbd` and test the same application source. Later docs-only commits do not create fresh test evidence; the run status must be rechecked before any pass/fail claim.
+- This is documentation-only; no application or test source, migration, DB grant, deployment configuration or PR state changed. PR #8 remains Draft.
+
+
+## Final CI cancellation reconciliation — 12 Dec 2026
+
+- Rechecked jobs for backend [48977514431](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514431) and frontend [48977514423](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514423). Both workflows ended **CANCELLED** overall.
+- Backend migration-owner/runtime-role setup, migrations, restricted-runtime privilege audit, protected-object ownership, PostgreSQL integration test step and `go vet` step completed successfully before the overall cancellation. This is strong step-level evidence, but not a complete workflow PASS.
+- Frontend TypeScript/Vite build and Chromium setup passed; Playwright was cancelled. Full browser-suite acceptance remains open.
+- The current documentation sequence before this ledger write reached `471c9ece8f358ab8a6af6855eefac0551f819116`; application source remains `d300f56f01bb70e610920eaadab656b81d071c8c`. All changes in this sequence are documentation-only.
+- PR #8 remains open and Draft. Focused local Staff Substitution Playwright remains 26/26 PASS on local source `19f8369c`; landscape, full browser suite, production role provisioning and authenticated admin live acceptance remain open.
+
+- This ledger reconciliation itself was committed as `de40c3a1102904779118cc3b77a0bb0bedf52074`; no application source changed.
+
+
+## Isolated responsive test implementation batch — 12 Dec 2026
+
+- Added `frontend/e2e/staff-substitution-responsive.spec.ts` so the Staff Substitution landscape assertions no longer depend on reaching the landscape section after the shared Leave/Holiday fixture path.
+- It exercises the existing seven widths (320, 360, 390, 768, 1024, 1270, 1440px), then independent 844×390 landscape-phone and 1024×768 landscape-tablet checks for page overflow, substitution workspace fit and history-panel fit.
+- Commits: initial isolated test `3acec05ff0c2c1c545b2aa2c69ed1a4f4015693f`; small follow-up `c5796860f1f71c066bef24e2901e646290938c95`; completion spec updated in `0f608f3ec1ff680b9e9a19cd15decacaa420f777`.
+- **Validation is pending.** The new Playwright spec has not been run in this batch. Do not count it as a pass until the exact command `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts` completes successfully from `frontend`.
+- Existing focused Staff Substitution functional E2E remains 26/26 PASS on the user's local source SHA `19f8369c`; this is separate from the newly added responsive test. Current application source checkpoint remains `d300f56f01bb70e610920eaadab656b81d071c8c`; the new test is test-only. PR #8 remains Draft.
+
+- The current-status ledger update that records this test-only batch is commit `d5219779845ac3bb9a468e271cd9ae840ca02df6`; application source remains `d300f56f01bb70e610920eaadab656b81d071c8c`.
+
+
+## Local isolated responsive acceptance — 12 Dec 2026
+
+- User synced the Windows checkout from `19f8369c` to `b5b3dec8` with a fast-forward; three files arrived: current-status ledger, completion spec and new `frontend/e2e/staff-substitution-responsive.spec.ts`.
+- Exact command from `frontend`: `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts`.
+- Result: **1 passed / 1, 0 failed**; test duration **8.0s**, total Playwright duration **13.1s**.
+- Coverage: the existing seven viewport widths (320, 360, 390, 768, 1024, 1270, 1440px), plus 844×390 landscape phone and 1024×768 landscape tablet; page-level overflow, substitution workspace fit and history-panel fit.
+- This closes the isolated Staff Substitution responsive/landscape acceptance gate on the user's current local checkout. It does not close the full browser suite, production DB-role provisioning or authenticated School Admin live acceptance.
+- Current local branch was synced to `b5b3dec8698e3cad77d9f92c1480c8a1cccb0dcc` before the test. No application source was modified by this validation.
+
+
+## Authoritative local responsive PASS update — 12 Dec 2026
+
+This section supersedes older statements in historical checkpoint/gate-matrix text that say the substitution landscape gate is pending or unexecuted.
+
+- User fast-forwarded local Windows branch to `b5b3dec8698e3cad77d9f92c1480c8a1cccb0dcc` and ran `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts` from `frontend`.
+- **Result: 1 passed, 0 failed; 8.0s test duration; 13.1s total.**
+- The isolated test covers seven standard widths (320, 360, 390, 768, 1024, 1270, 1440px), 844×390 landscape phone and 1024×768 landscape tablet. It checks document horizontal overflow, substitution workspace fit and history panel fit.
+- The dedicated responsive/landscape gate is now **CLOSED — PASS locally**. The prior shared responsive test's Holiday assertion no longer blocks this isolated acceptance path.
+- Focused substitution functional E2E remains **26/26 PASS** from the previously reported local run. Full frontend browser-suite acceptance, production DB-role provisioning and authenticated School Admin live acceptance remain open. PR #8 remains open and Draft.
+- The completion spec's matching result update is committed in `cb48b5c2ae88fc3e90a89ad67cbf1aaabe03bdd7`. This current-status write is documentation-only; application source remains `d300f56f01bb70e610920eaadab656b81d071c8c`.
+
+- This ledger now reflects the user's local responsive acceptance result and latest known documentation head. It remains a documentation-only update; application source remains `d300f56f01bb70e610920eaadab656b81d071c8c`.
+
+
+## Historical CI reconciliation — 12 Dec 2026, ff21f891 (superseded by 469b469b)
+
+- PR #8 remains open and Draft at exact head ff21f891ff9b59c69b9c543e6e9fcf8121735de0; application source remains d300f56f01bb70e610920eaadab656b81d071c8c. This reconciliation is documentation-only.
+- Backend PR workflow [48978514885](https://github.com/TheSumitNain/school-management-system/actions/runs/48978514885) completed PASS on the exact PR head. Migration-owner/runtime-role separation, migrations, restricted-runtime privilege audit, protected-object ownership, PostgreSQL integration tests and go vet passed.
+- Frontend PR workflow [48978514881](https://github.com/TheSumitNain/school-management-system/actions/runs/48978514881) completed with 224 passed / 25 failed. Build and Chromium setup passed; full browser-suite acceptance remains open.
+- Every dedicated Staff Substitution functional scenario reported in the job log passed, including dated assignment/cancellation, leave eligibility, candidate availability races, history pagination/filtering, uncovered handling and CSV export protections. The dedicated e2e/staff-substitution-responsive.spec.ts also passed in CI, covering seven standard widths plus 844x390 phone landscape and 1024x768 tablet landscape.
+- The shared e2e/staff-responsive.spec.ts failed later on a Leave/Holiday assertion. This does not overturn the independent substitution responsive pass. Do not patch Staff Substitution without a reproduced substitution-specific defect.
+- Diagnostics were uploaded as artifact [16619421726](https://github.com/TheSumitNain/school-management-system/actions/runs/48978514881/artifacts/16619421726). The 25-failure full-suite gate remains open.
+- Production DB-role provisioning remains BLOCKED / NOT APPROVED pending deployment-owner artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains open. PR #8 stays Draft.
+
+
+## Historical CI reconciliation — 12 Dec 2026, `469b469b` (superseded by the responsive-fixture update)
+
+- PR #8 and `feature/academic-assignment-lifecycle` are aligned at exact head `469b469b8c6f05cc6279949a82de7a21242c316d`; PR remains open and Draft. Application source checkpoint remains `d300f56f01bb70e610920eaadab656b81d071c8c`; the head update is documentation-only.
+- Backend PR workflow [48980413764](https://github.com/TheSumitNain/school-management-system/actions/runs/48980413764) completed **PASS** on the exact PR head. Migration-owner/runtime-role separation, migrations, restricted-runtime privilege audit, protected-object ownership, PostgreSQL integration and `go vet` passed. This is disposable-CI evidence only, not production provisioning approval.
+- Frontend PR workflow [48980413782](https://github.com/TheSumitNain/school-management-system/actions/runs/48980413782) completed **FAILED** on the exact PR head. TypeScript/Vite build and Chromium setup passed; full Playwright completed **223 passed / 25 failed / 1 flaky** in 18.0 minutes.
+- Every Staff Substitution-named test in the full browser log passed: dedicated admin responsive/landscape, teacher-owned substitution timetable, dated assignment/cancellation, leave eligibility, stale-candidate races, history pagination/filtering, uncovered history and CSV export protections. No Staff Substitution-specific Playwright failure is present in this run.
+- The shared `staff-responsive.spec.ts` failed while the page snapshot was on the Leave tab, before Substitutions was selected. This failure does not test or overturn the isolated Substitution responsive PASS. Other failures are in Platform Admin, Academic Assignments, Attendance, Staff Reports/Leave, Student Management, Teacher Assignments, Timetable and Workspace flows; the single flaky test is Staff experience form date-picker focus.
+- Diagnostics artifact: [16620475524](https://github.com/TheSumitNain/school-management-system/actions/runs/48980413782/artifacts/16620475524). Full frontend-suite acceptance remains **OPEN**; do not change Staff Substitution source for failures outside its test paths.
+- Existing local focused functional Playwright remains **26/26 PASS** on source `19f8369c43b7a1758b4493b84a5813bb0b524d34`; isolated responsive/landscape remains **1/1 PASS** on the synced `b5b3dec8698e3cad77d9f92c1480c8a1cccb0dcc` checkout. These local focused results do not substitute for full-suite CI.
+- Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending the deployment owner's actual provisioning artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. No production grants, secrets or database settings were changed. PR #8 stays Draft.
+
+
+## Responsive acceptance fixture enhancement — 12 Dec 2026
+
+- The prior isolated responsive spec passed with empty substitution and uncovered history lists. Audit found this proved container fit but did not exercise populated history cards or their action controls.
+- Strengthened `frontend/e2e/staff-substitution-responsive.spec.ts` with one dated active cover and one open uncovered decision. Fixture text deliberately includes long class/section/subject labels, teacher names, room names and reasons; cover date is derived from the school's Asia/Kolkata local date so it remains inside the default current-month filter.
+- At each standard viewport and both landscape orientations, the spec now asserts both history records, each record's details area, the overall workspace and panels fit without horizontal overflow. Active-cover Replace/Cancel controls are present in the populated record.
+- This is a test-only enhancement; application runtime source remains `d300f56f01bb70e610920eaadab656b81d071c8c`. The previous current-head frontend run [48982704209](https://github.com/TheSumitNain/school-management-system/actions/runs/48982704209) was cancelled while Playwright was executing because the test file changed. Its build/Chromium steps had passed; no test result is claimed. The new branch head requires fresh backend/frontend CI.
+- Production provisioning and authenticated School Admin live acceptance remain open. PR #8 remains Draft.
+
+
+## Current PR-head reconciliation — 12 Dec 2026, `23a95aa8`
+
+- This checkpoint supersedes the stale opening summary and gate matrix above older run IDs/heads. PR #8 remains open and Draft at `23a95aa8cb4469292400d36933b30835a00e4878`.
+- Backend PR workflow [48983997591](https://github.com/TheSumitNain/school-management-system/actions/runs/48983997591) completed PASS on the exact current PR head.
+- Frontend PR workflow [48983997605](https://github.com/TheSumitNain/school-management-system/actions/runs/48983997605) passed TypeScript/Vite build and Chromium installation; Playwright was still running at the time of this documentation update. No browser conclusion is inferred.
+- The nine commits after the last reported local checkout `b5b3dec8698e3cad77d9f92c1480c8a1cccb0dcc` affect `frontend/e2e/staff-substitution-responsive.spec.ts` and Staff Substitution documentation only. Application runtime source remains `d300f56f01bb70e610920eaadab656b81d071c8c`.
+- The strengthened responsive fixture now contains populated active-cover and uncovered-history records with long text and record/action fit assertions. Its current-head CI execution is part of the in-progress Playwright job; the earlier local 1/1 PASS predates this enhancement.
+- Production provisioning remains BLOCKED / NOT APPROVED; authenticated School Admin live acceptance remains OPEN. No production grants, secrets or database settings were changed. PR #8 stays Draft.
+
+
+## Documentation-head and CI evidence boundary — 12 Dec 2026, `344dbc32`
+
+- Current PR/documentation head is `344dbc32439ec8813efa60a3f1a35a6645dfb3cf`. The two commits after CI-tested code head `23a95aa8cb4469292400d36933b30835a00e4878` update only the Staff Substitution current-status ledger and completion specification; they do not change application runtime or E2E test source.
+- Backend run [48983997591](https://github.com/TheSumitNain/school-management-system/actions/runs/48983997591) passed on exact tested code head `23a95aa8`.
+- Frontend run [48983997605](https://github.com/TheSumitNain/school-management-system/actions/runs/48983997605) passed build and Chromium installation; Playwright remained in progress at the last check on tested code head `23a95aa8`. The documentation-only commits do not alter the test inputs. No full-suite result is claimed until the run completes.
+- PR #8 remains Draft. Production DB-role provisioning remains BLOCKED / NOT APPROVED, and authenticated School Admin live acceptance remains OPEN.
+
+## Current-head verification and local responsive result — 12 Dec 2026, code/test head `76b02aad`
+
+- User fetched `origin/feature/academic-assignment-lifecycle` and fast-forwarded local checkout to `76b02aad9ae068269eaabf5e53cb82eb2fe834a0`. The merge changed only Staff Substitution documentation and `frontend/e2e/staff-substitution-responsive.spec.ts`; no application runtime source changed.
+- Local command `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts` completed **1 passed (13.6s)**. Test: “Staff Substitution remains usable in phone and tablet landscape” (8.3s). This validates the populated cover/uncovered fixture and responsive layout locally at the updated test head. Do not repeat unchanged.
+- Backend PR CI [48986172332](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172332) passed on exact code/test head `76b02aad`.
+- Frontend PR CI [48986172195](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172195) completed build/Chromium successfully and Playwright **223 passed / 26 failed**. All Staff Substitution-named scenarios in the log passed, including enhanced responsive, dated cover lifecycle, replacement stale-candidate handling, history pagination/filtering, uncovered decisions and CSV export. The 26 failures are in other feature/shared suites; see artifact [16621914699](https://github.com/TheSumitNain/school-management-system/actions/runs/48986172195/artifacts/16621914699). Full repository browser acceptance remains OPEN.
+- Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner evidence and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. PR #8 remains Draft.
+
+
+## Latest documentation-head CI result — 12 Dec 2026, PR head `c8f25496`
+
+- PR #8 remains open and Draft at documentation head `c8f254963a5e20fa6f70febb1096f6bd77d80f34`. Application runtime source remains `d300f56f01bb70e610920eaadab656b81d071c8c`; the CI-tested E2E/application code head remains `76b02aad9ae068269eaabf5e53cb82eb2fe834a0`. The intervening commits are documentation-only; do not attribute the run to a changed runtime/test source.
+- Backend PR workflow [48989020407](https://github.com/TheSumitNain/school-management-system/actions/runs/48989020407) completed **PASS**. Frontend PR workflow [48989020417](https://github.com/TheSumitNain/school-management-system/actions/runs/48989020417) completed **FAIL**: TypeScript/Vite build and Chromium setup passed; Playwright completed **223 passed / 26 failed** in 17.0 minutes. Diagnostics: [artifact 16623961140](https://github.com/TheSumitNain/school-management-system/actions/runs/48989020417/artifacts/16623961140).
+- The 26 failed tests are in Platform Admin onboarding, Academic Assignments/Staff Management attendance, staff reports/responsive, Student Management, Teacher Assignments, Timetable retry and workspace-responsive suites. **No `staff-substitution`-named test appears in the failure list.** This confirms no substitution-specific failure in this run; it does not close the full browser-suite gate. Do not patch Staff Substitution based on failures in other feature suites.
+- Local Windows focused responsive validation is **COMPLETE** for the current populated fixture: user-reported 1/1 PASS (13.6s) on code/test head `76b02aad`, including phone/tablet landscape. It is no longer grouped with authenticated School Admin live acceptance in the checklist.
+- Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. Full browser acceptance remains **OPEN**. No production grants, secrets or DB settings changed. PR #8 remains Draft.
+
+
+## Current branch and CI reconciliation — 12 Dec 2026, `bd6c3819`
+
+- Verified branch and PR #8 head: `bd6c3819cb8b46f4e3284e9f8f2dd99974b766c9`; PR remains open and Draft.
+- Compared `76b02aad` to `bd6c3819`: nine commits ahead. Five are Staff Substitution documentation reconciliations; four are E2E fixture/selector corrections in other feature areas. The Staff Management spec diff is limited to the Academic Assignments teacher selector. No Staff Substitution runtime source or dedicated `staff-substitution-responsive.spec.ts` file changed in this range.
+- Backend PR CI [48993131150](https://github.com/TheSumitNain/school-management-system/actions/runs/48993131150) completed **PASS** on exact head `bd6c3819`.
+- Frontend PR CI [48993131111](https://github.com/TheSumitNain/school-management-system/actions/runs/48993131111) completed **FAIL** overall after build/Chromium passed; Playwright recorded **237 passed / 11 failed / 1 flaky**. Artifact [16625400885](https://github.com/TheSumitNain/school-management-system/actions/runs/48993131111/artifacts/16625400885).
+- All logged Staff Substitution scenarios passed in this run: populated responsive/landscape, teacher-owned dated cover visibility, cover create/cancel, partially-cancelled leave eligibility, obsolete candidate request cancellation, replacement stale-candidate recovery, no-eligible-candidate explanation and CSV export safeguards. The shared `staff-responsive.spec.ts` failure is not a dedicated substitution test failure; do not change substitution source without a reproduced substitution-specific defect.
+- Full repository Playwright remains **OPEN** because failures/flaky tests remain in Platform Admin, shared Staff responsive, Attendance, Student Management, Teacher Assignments and Timetable conflict preview. This run does not close the full browser gate.
+- Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. No production grants, secrets or database settings changed.
+
+
+## Runtime grant matrix source audit — 12 Dec 2026, CI head `bd6c3819`
+
+- Re-read Supplements 98, 99, 102 and 104, then cross-checked the actual restricted-runtime grant statements and repository SQL on branch head `bd6c3819cb8b46f4e3284e9f8f2dd99974b766c9`.
+- The operation-by-operation **disposable-CI fixture matrix is already consolidated** in [Supplement 99](STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99.md). This batch makes that status explicit in Supplement 98 instead of leaving its earlier “must still be consolidated” sentence stale.
+- Cross-checked source: `staff_substitution_runtime_role_integration_test.go`, `staff_substitution_runtime_uncovered_integration_test.go`, `staff_substitution_repository.go`, `staff_substitution_candidates.go`, and `staff_substitution_uncovered_repository.go`.
+- Confirmed operation boundaries: List/Candidate use SELECT-only relation access plus the shared authorization read surface; Create uses scoped SELECT dependencies plus substitution INSERT and direct audit INSERT; Cancel uses substitution SELECT, UPDATE only on `status`, `cancelled_by_principal_id`, `cancelled_at`, `updated_at`, and direct audit INSERT; Replace combines that narrow UPDATE with substitution INSERT and two direct audit INSERT events; Mark/List Uncovered use uncovered-history SELECT and Mark additionally uses INSERT, while the V105 SECURITY DEFINER trigger appends the audit event without runtime audit INSERT.
+- Confirmed trigger boundary: substitution insert may resolve an open uncovered decision through trusted trigger execution; the runtime does not receive UPDATE on uncovered history. Uncovered mark audit is also trigger-produced. Audit history remains without runtime UPDATE/DELETE/TRUNCATE; uncovered history remains without runtime UPDATE/DELETE/TRUNCATE. Trigger-only SECURITY DEFINER functions are not directly executable by the runtime role.
+- Backend PR CI [48993131150](https://github.com/TheSumitNain/school-management-system/actions/runs/48993131150) passed on exact code/test head `bd6c3819`, validating the disposable runtime-role fixture. This does not approve production privileges.
+- **Gate advanced:** documentation now accurately records the CI-fixture matrix as consolidated and cross-checked against current repository SQL. **Gate not closed:** production effective grants still require the actual deployment-owner provisioning artifact/procedure, full shared authorization resolver reconciliation, deployment-equivalent execution and reviewer approval. No production grants or deployment settings were changed.
+
+
+## Frontend CI reconciliation — 12 Dec 2026, head `79c7e59e`
+
+- Frontend PR workflow [48994755172](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172) completed **FAIL** on exact head `79c7e59e76bcea2ff9069c1161cf0ec46818a34f`. TypeScript/Vite production build and Chromium installation passed; Playwright completed **236 passed / 11 failed / 2 flaky**. Diagnostic artifact: [16625633571](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172/artifacts/16625633571).
+- Exact Playwright log review confirms all Staff Substitution-specific scenarios passed, including dedicated `staff-substitution-responsive.spec.ts` (phone/tablet landscape), teacher-owned dated cover visibility, cover create/cancel and retained history, partially-cancelled leave eligibility, obsolete candidate request cancellation, stale-candidate recovery, timezone-unresolved history state, no-eligible-candidate explanation, uncovered-history pagination, debounced 50-row staff lookup, history filters/pagination, CSV full-page export, malformed/failed-page safeguards, formula neutralization, empty-history disabled state, read-only history permission and abort/lock behavior during CSV export. No Staff Substitution-specific failure or flaky test appears in the log.
+- The 11 failures are confined to Platform Admin school onboarding, Staff Management attendance draft color/date behavior, shared Staff Management responsive navigation, Student Management, Teacher Assignments, and Timetable retry/error handling. Two flaky tests are Staff profile education/experience and Teacher Assignment preview race. Do not patch Staff Substitution based on these unrelated failures.
+- Backend PR workflow [48994755158](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755158) completed **PASS** on the same head. Full repository browser acceptance remains **OPEN**; the dedicated substitution browser coverage is green for this run.
+- PR #8 remains open and Draft. Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. No production grants, secrets or database settings changed.
+
+
+## Latest exact PR-head CI reconciliation — 12 Dec 2026, `c5da239e`
+
+- PR #8 remains open and Draft at exact head `c5da239e024dabe38e883562d854014329dc5b64`. Application runtime source checkpoint remains `d300f56f01bb70e610920eaadab656b81d071c8c`; this checkpoint contains documentation changes only relative to the application source.
+- Backend PR workflow [48995883424](https://github.com/TheSumitNain/school-management-system/actions/runs/48995883424) completed **PASS** on the exact PR head, including Go tests, PostgreSQL integration and `go vet`. This is disposable-CI evidence, not production deployment-role approval.
+- Frontend PR workflow [48995883332](https://github.com/TheSumitNain/school-management-system/actions/runs/48995883332) completed **FAIL overall** on the exact PR head. TypeScript/Vite production build and Chromium installation passed; Playwright completed **237 passed / 11 failed / 1 flaky**. Diagnostic artifact: [16625269741](https://github.com/TheSumitNain/school-management-system/actions/runs/48995883332/artifacts/16625269741).
+- All 11 failures are in Platform Admin, Staff Management attendance/shared responsive, Student Management, Teacher Assignments and Timetable. The one flaky test is in Teacher Assignments. No Staff Substitution-specific test appears in the failure or flaky lists; the dedicated substitution scenarios remain green in this run. Do not change Staff Substitution runtime code for unrelated failures.
+- Full repository Playwright acceptance remains **OPEN**. Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. No production grants, secrets or database settings changed.

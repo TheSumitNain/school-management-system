@@ -552,12 +552,30 @@ export type EligibleSchoolTeacher = { principal_id: number; username: string };
 export type TeacherSubjectAssignment = { id: number; academic_year_id: number; section_id: number; section_name: string; class_name: string; subject_id: number; subject_name: string; teacher_principal_id: number; teacher_username: string; assigned_at?: string; effective_from: string; effective_to?: string | null; revoked_at?: string | null };
 export type ClassInchargeAssignment = { id: number; academic_year_id: number; section_id: number; section_name: string; class_name: string; teacher_principal_id: number; teacher_username: string; assigned_at?: string; revoked_at?: string | null; effective_from: string; effective_to?: string | null };
 export function getEligibleSchoolTeachers(signal?: AbortSignal) { return api<{ teachers: EligibleSchoolTeacher[] }>("/school/eligible-teachers", { signal }); }
-export function getTeacherSubjectAssignments(filters: { academicYearID?: number; sectionID?: number; teacherPrincipalID?: number } = {}, signal?: AbortSignal) { const params = new URLSearchParams(); if (filters.academicYearID) params.set("academic_year_id", String(filters.academicYearID)); if (filters.sectionID) params.set("section_id", String(filters.sectionID)); if (filters.teacherPrincipalID) params.set("teacher_principal_id", String(filters.teacherPrincipalID)); const query = params.toString(); return api<{ assignments: TeacherSubjectAssignment[] }>("/school/teacher-assignments" + (query ? "?" + query : ""), { signal }); }
+export type TeacherSubjectQualificationReview = { has_specialization_data: boolean; has_exact_subject_match: boolean };
+export function getTeacherSubjectQualificationReview(teacherPrincipalID: number, subjectID: number, signal?: AbortSignal) {
+  const params = new URLSearchParams({ teacher_principal_id: String(teacherPrincipalID), subject_id: String(subjectID) });
+  return api<{ review: TeacherSubjectQualificationReview }>(`/school/teacher-assignments/qualification-review?${params.toString()}`, { signal });
+}
+export type AssignmentPagination = { limit: number; offset: number; total: number };
+export function getTeacherSubjectAssignments(filters: { academicYearID?: number; sectionID?: number; subjectID?: number; teacherPrincipalID?: number; limit?: number; offset?: number } = {}, signal?: AbortSignal) { const params = new URLSearchParams(); if (filters.academicYearID) params.set("academic_year_id", String(filters.academicYearID)); if (filters.sectionID) params.set("section_id", String(filters.sectionID)); if (filters.subjectID) params.set("subject_id", String(filters.subjectID)); if (filters.teacherPrincipalID) params.set("teacher_principal_id", String(filters.teacherPrincipalID)); if (filters.limit !== undefined) params.set("limit", String(filters.limit)); if (filters.offset !== undefined) params.set("offset", String(filters.offset)); const query = params.toString(); return api<{ assignments: TeacherSubjectAssignment[]; pagination?: AssignmentPagination }>("/school/teacher-assignments" + (query ? "?" + query : ""), { signal }); }
 export function createTeacherSubjectAssignment(input: { academic_year_id: number; section_id: number; subject_id: number; teacher_principal_id: number; effective_from: string; effective_to?: string | null }) { return api<{ assignment: TeacherSubjectAssignment }>("/school/teacher-assignments", { method: "POST", body: JSON.stringify(input) }); }
 export function revokeTeacherSubjectAssignment(assignmentID: number) { return api<{ message: string }>("/school/teacher-assignments/" + assignmentID, { method: "DELETE" }); }
-export function getClassInchargeAssignments(academicYearID?: number, signal?: AbortSignal, teacherPrincipalID?: number) { const params = new URLSearchParams(); if (academicYearID) params.set("academic_year_id", String(academicYearID)); if (teacherPrincipalID) params.set("teacher_principal_id", String(teacherPrincipalID)); const query = params.toString(); return api<{ assignments: ClassInchargeAssignment[] }>("/school/class-incharge-assignments" + (query ? "?" + query : ""), { signal }); }
+export type TeacherAssignmentTimetableResolution = { timetable_entry_id:number; replacement_assignment_id?:number; remove?:boolean };
+export type EndTeacherSubjectAssignmentResult = { assignment_id:number; effective_to:string; replaced_entries:number; removed_entries:number };
+export function endTeacherSubjectAssignment(assignmentID: number, effectiveTo: string, resolutions:TeacherAssignmentTimetableResolution[] = []) { return api<{ message: string; result:EndTeacherSubjectAssignmentResult }>("/school/teacher-assignments/" + assignmentID + "/end", { method: "POST", body: JSON.stringify({ effective_to: effectiveTo, resolutions }) }); }
+export type TeacherAssignmentTimetableDependency = { id:number; section_id:number; section_name:string; class_name:string; subject_id:number; subject_name:string; day_of_week:number; period_id:number; period_number:number; period_name:string; starts_at:string; ends_at:string; room?:string|null; has_substitution_history:boolean; blocking_substitution_count:number };
+export type TeacherSubjectAssignmentDependencyPreview = { assignment_id:number; academic_year_id:number; section_id:number; subject_id:number; teacher_principal_id:number; dependencies:TeacherAssignmentTimetableDependency[] };
+export function previewTeacherSubjectAssignmentDependencies(assignmentID:number,signal?:AbortSignal) { return api<{preview:TeacherSubjectAssignmentDependencyPreview}>(`/school/teacher-assignments/${assignmentID}/dependencies`,{signal}); }
+export function getClassInchargeAssignments(academicYearID?: number, signal?: AbortSignal, teacherPrincipalID?: number, pagination?: { limit?: number; offset?: number }) { const params = new URLSearchParams(); if (academicYearID) params.set("academic_year_id", String(academicYearID)); if (teacherPrincipalID) params.set("teacher_principal_id", String(teacherPrincipalID)); if (pagination?.limit !== undefined) params.set("limit", String(pagination.limit)); if (pagination?.offset !== undefined) params.set("offset", String(pagination.offset)); const query = params.toString(); return api<{ assignments: ClassInchargeAssignment[]; pagination?: AssignmentPagination }>("/school/class-incharge-assignments" + (query ? "?" + query : ""), { signal }); }
 export function createClassInchargeAssignment(input: { academic_year_id: number; section_id: number; teacher_principal_id: number; effective_from: string; effective_to?: string | null }) { return api<{ assignment: ClassInchargeAssignment }>("/school/class-incharge-assignments", { method: "POST", body: JSON.stringify(input) }); }
 export function revokeClassInchargeAssignment(assignmentID: number) { return api<{ message: string }>("/school/class-incharge-assignments/" + assignmentID, { method: "DELETE" }); }
+export function endClassInchargeAssignment(assignmentID: number, effectiveTo: string) { return api<{ message: string; effective_to: string }>("/school/class-incharge-assignments/" + assignmentID + "/end", { method: "POST", body: JSON.stringify({ effective_to: effectiveTo }) }); }
+export function replaceClassInchargeAssignment(assignmentID: number, teacherPrincipalID: number, effectiveFrom: string) {
+  return api<{ assignment: ClassInchargeAssignment; message: string }>(`/school/class-incharge-assignments/${assignmentID}/replace`, {
+    method: "POST", body: JSON.stringify({ teacher_principal_id: teacherPrincipalID, effective_from: effectiveFrom }),
+  });
+}
 
 
 export type TimetablePeriod = {
@@ -569,7 +587,7 @@ export type TimetableEntry = {
   section_name: string; class_name: string; subject_id: number; subject_name: string;
   teacher_principal_id: number; teacher_username: string; teacher_subject_assignment_id: number;
   period_id: number; period_number: number; period_name: string; starts_at: string; ends_at: string;
-  day_of_week: number; room?: string | null;
+  day_of_week: number; room?: string | null; has_substitution_history: boolean;
 };
 export function getTimetablePeriods(academicYearID: number, signal?: AbortSignal) {
   return api<{ periods: TimetablePeriod[] }>(`/school/timetable/periods?academic_year_id=${academicYearID}`, { signal });
@@ -578,6 +596,20 @@ export function saveTimetablePeriod(input: {
   academic_year_id: number; period_number: number; name: string; starts_at: string; ends_at: string; is_break: boolean;
 }) {
   return api<{ period: TimetablePeriod }>("/school/timetable/periods", { method: "POST", body: JSON.stringify(input) });
+}
+export function updateTimetablePeriod(periodID: number, input: {
+  academic_year_id: number; period_number: number; name: string; starts_at: string; ends_at: string; is_break: boolean;
+}) {
+  return api<{ period: TimetablePeriod }>(`/school/timetable/periods/${periodID}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+export function reorderTimetablePeriod(periodID:number,input:{academic_year_id:number;direction:"up"|"down"}) {
+  return api<{periods:TimetablePeriod[]}>(`/school/timetable/periods/${periodID}/reorder`,{method:"POST",body:JSON.stringify(input)});
+}
+export type TimetableEntryOptionsPage = { entries: TimetableEntry[]; pagination: { page: number; page_size: number; total: number } };
+export function getTimetableSubstitutionLessonOptions(academicYearID:number,search:string,page=1,pageSize=50,entryID=0,signal?:AbortSignal){
+  const params=new URLSearchParams({academic_year_id:String(academicYearID),search,page:String(page),page_size:String(pageSize)});
+  if(entryID>0)params.set("entry_id",String(entryID));
+  return api<TimetableEntryOptionsPage>(`/school/timetable/substitution-lesson-options?${params.toString()}`,{signal});
 }
 export function getTimetableEntries(academicYearID: number, sectionID = 0, signal?: AbortSignal, teacherPrincipalID?: number) {
   const params = new URLSearchParams({ academic_year_id: String(academicYearID) });
@@ -590,6 +622,12 @@ export function createTimetableEntry(input: {
   teacher_subject_assignment_id: number; period_id: number; day_of_week: number; room?: string | null;
 }) {
   return api<{ entry: TimetableEntry }>("/school/timetable/entries", { method: "POST", body: JSON.stringify(input) });
+}
+export function updateTimetableEntry(entryID: number, input: {
+  academic_year_id: number; section_id: number; subject_id: number; teacher_principal_id: number;
+  teacher_subject_assignment_id: number; period_id: number; day_of_week: number; room?: string | null;
+}) {
+  return api<{ entry: TimetableEntry }>(`/school/timetable/entries/${entryID}`, { method: "PATCH", body: JSON.stringify(input) });
 }
 export function deleteTimetableEntry(entryID: number, academicYearID: number) {
   return api<{ message: string }>(`/school/timetable/entries/${entryID}?academic_year_id=${academicYearID}`, { method: "DELETE" });
@@ -834,6 +872,38 @@ export function getStaffSubstitutions(filters:{fromDate:string;toDate:string;sta
   if(filters.staffPrincipalID)params.set("staff_principal_id",String(filters.staffPrincipalID));
   return api<{substitutions:StaffSubstitution[];pagination:StaffPageInfo}>(`/school/staff-substitutions?${params.toString()}`,{signal});
 }
+export function getMyTimetableSubstitutionCovers(academicYearID:number,page=1,pageSize=50,signal?:AbortSignal){
+  const params=new URLSearchParams({academic_year_id:String(academicYearID),page:String(page),page_size:String(pageSize)});
+  return api<{substitutions:StaffSubstitution[];pagination:StaffPageInfo}>(`/school/timetable/my-substitution-covers?${params.toString()}`,{signal});
+}
+export type StaffSubstitutionUncoveredPeriod = {
+  id:number; timetable_entry_id:number; cover_date:string; class_name:string; section_name:string;
+  subject_name:string; original_teacher_principal_id:number; original_teacher_name:string;
+  period_number:number; period_name:string; starts_at:string; ends_at:string; room?:string|null;
+  reason:string; status:"open"|"resolved"; recorded_by_principal_id:number; recorded_at:string;
+  resolved_by_principal_id?:number|null; resolved_at?:string|null; resolved_substitution_id?:number|null;
+};
+export function getStaffSubstitutionUncoveredPeriods(filters:{fromDate:string;toDate:string;page?:number;pageSize?:number},signal?:AbortSignal){
+  const params=new URLSearchParams({from_date:filters.fromDate,to_date:filters.toDate,page:String(filters.page??1),page_size:String(filters.pageSize??50)});
+  return api<{uncovered_periods:StaffSubstitutionUncoveredPeriod[];pagination:StaffPageInfo}>(`/school/staff-substitutions/uncovered?${params.toString()}`,{signal});
+}
+export function markStaffSubstitutionUncovered(input:{timetable_entry_id:number;cover_date:string;reason:string}){
+  return api<{uncovered_period:StaffSubstitutionUncoveredPeriod}>("/school/staff-substitutions/uncovered",{method:"POST",body:JSON.stringify(input)});
+}
+
+export type StaffSubstitutionCandidate = {
+  principal_id: number;
+  full_name: string;
+  designation: string;
+  daily_cover_count: number;
+  weekly_cover_count: number;
+};
+export function getStaffSubstitutionCandidates(timetableEntryID:number,coverDate:string,signal?:AbortSignal,excludeSubstitutionID=0){
+  const params=new URLSearchParams({timetable_entry_id:String(timetableEntryID),cover_date:coverDate});
+  if(excludeSubstitutionID>0)params.set("exclude_substitution_id",String(excludeSubstitutionID));
+  return api<{candidates:StaffSubstitutionCandidate[]}>(`/school/staff-substitutions/eligible-candidates?${params.toString()}`,{signal});
+}
+
 export function createStaffSubstitution(input:{
   timetable_entry_id:number; original_teacher_principal_id:number; substitute_teacher_principal_id:number;
   cover_date:string; approved_leave_request_id?:number|null; reason:string;
@@ -842,6 +912,9 @@ export function createStaffSubstitution(input:{
 }
 export function cancelStaffSubstitution(substitutionID:number){
   return api<{message:string}>(`/school/staff-substitutions/${substitutionID}/cancel`,{method:"POST"});
+}
+export function replaceStaffSubstitution(substitutionID:number,input:{substitute_teacher_principal_id:number;reason:string}){
+  return api<{substitution:StaffSubstitution}>(`/school/staff-substitutions/${substitutionID}/replace`,{method:"POST",body:JSON.stringify(input)});
 }
 
 export type TeacherWorkloadReportRow = {

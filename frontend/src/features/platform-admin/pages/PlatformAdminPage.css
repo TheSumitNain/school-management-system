@@ -45,3 +45,28 @@
   font-size: var(--form-helper-font-size);
   line-height: 1.5;
 }
+
+
+.platform-timezone-panel{display:grid;gap:18px;padding:20px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface)}
+.platform-timezone-panel .platform-form-title h2{margin:0;color:var(--color-text);font-size:15px}
+.platform-timezone-panel .platform-form-title p{margin:6px 0 0;color:var(--color-text-muted);font-size:11px;line-height:1.6}
+.platform-timezone-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:900px}
+.platform-timezone-form>label{display:grid;align-content:start;gap:7px;color:var(--color-text);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight)}
+.platform-timezone-form>label:nth-child(3){grid-column:1/-1}
+.platform-timezone-form input,.platform-timezone-form select,.platform-timezone-form textarea{box-sizing:border-box;width:100%;min-height:var(--control-height-md);padding:10px 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit;font-size:var(--form-control-font-size)}
+.platform-timezone-form textarea{min-height:84px;resize:vertical}
+.platform-timezone-form label small{color:var(--color-text-muted);font-size:var(--form-helper-font-size);font-weight:400;line-height:1.5}
+.platform-timezone-form .primary{justify-self:start}
+.platform-timezone-confirmation{display:grid;gap:8px;color:var(--color-text);font-size:12px;line-height:1.6}
+.platform-timezone-confirmation p{margin:0}
+@media(max-width:650px){.platform-timezone-form{grid-template-columns:1fr}.platform-timezone-form>label:nth-child(3){grid-column:auto}.platform-timezone-panel{padding:14px}}
+
+
+.platform-timezone-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.platform-timezone-summary>div{display:grid;gap:4px;padding:12px 14px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface-muted, color-mix(in srgb,var(--color-text) 3%,var(--color-surface)))}
+.platform-timezone-summary b{color:var(--color-text);font-size:17px;font-variant-numeric:tabular-nums}
+.platform-timezone-summary span{color:var(--color-text-muted);font-size:10px}
+.platform-timezone-filter{display:grid;grid-template-columns:minmax(180px,280px);gap:6px;color:var(--color-text);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight)}
+.platform-timezone-filter select{box-sizing:border-box;width:100%;min-height:var(--control-height-md);padding:9px 11px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit}
+.platform-timezone-filter select:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);border-color:var(--color-focus)}
+@media(max-width:650px){.platform-timezone-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.platform-timezone-filter{grid-template-columns:1fr}}

@@ -7,7 +7,8 @@ import { notifyToast } from "../../../shared/notifications";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { DatePicker } from "../../../shared/components/DatePicker";
-import { schoolDateValue } from "../../../shared/date/schoolDate";
+import { formatSchoolDateOnly, formatSchoolTimestamp, schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import { getStaffLeaveRequests, SCHOOL_HOLIDAY_CATEGORIES, type SchoolHoliday, type SchoolHolidayCategory, type StaffLeaveRequest, type StaffRecord } from "../api";
@@ -23,8 +24,7 @@ type Duration="full_day"|"half_day";
 function errorText(error:unknown,fallback:string){return error instanceof ApiError?error.message:fallback;}
 function holidayCategoryLabel(category:SchoolHolidayCategory){return SCHOOL_HOLIDAY_CATEGORIES.find(item=>item.value===category)?.label??"Other";}
 function formatHolidayDate(value:string){
- const [year,month,day]=value.slice(0,10).split("-").map(Number);
- return new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric"}).format(new Date(year,month-1,day));
+ return formatSchoolDateOnly(value);
 }
 function leaveDurationLabel(item:{start_date:string;end_date:string;duration_type:"full_day"|"half_day"}){
  if(item.duration_type==="half_day")return "0.5 day";
@@ -208,8 +208,9 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  const holidayRows=[...(holidays.data?.data??[])].sort((a,b)=>a.start_date.localeCompare(b.start_date)||a.end_date.localeCompare(b.end_date)||a.name.localeCompare(b.name));
  const activeStaff=staff.filter(item=>item.employment_status==="active"&&item.profile_complete===true);
  const selectedRequestStaff=activeStaff.find(item=>String(item.principal_id)===requestStaffID)??null;
- const todayDate=schoolDateValue();
- const requestMinDate=selectedRequestStaff?.joining_date&&selectedRequestStaff.joining_date.slice(0,10)>todayDate?selectedRequestStaff.joining_date.slice(0,10):todayDate;
+ const { timeZone, configured } = useSchoolTimezone();
+ const todayDate=configured&&timeZone?schoolDateValueForTimezone(timeZone):"";
+ const requestMinDate=todayDate?(selectedRequestStaff?.joining_date&&selectedRequestStaff.joining_date.slice(0,10)>todayDate?selectedRequestStaff.joining_date.slice(0,10):todayDate):undefined;
  const requestMaxDate=selectedRequestStaff?.employment_end_date?.slice(0,10)||undefined;
  const activeTypes=types.data?.data.filter(item=>item.is_active)??[];
  const requestStaffOptions=activeStaff.map(item=>{const name=item.full_name||item.username;const code=item.employee_code||"No code";const label=name+" · "+code;return {value:String(item.principal_id),label,searchText:[label,item.designation||""].join(" ")};});
@@ -230,7 +231,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   setRequestModalOpen(false);resetRequestForm();
  }
  async function submitRequest(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();if(!canManageRequests||!canReadStaff)return;const next:Record<string,string>={};
+  event.preventDefault();if(!canManageRequests||!canReadStaff)return;if(!todayDate){setRequestFormError("School timezone is not configured. A Platform Admin must resolve the school timezone before leave requests can be submitted.");return;}const next:Record<string,string>={};
   if(!requestStaffID)next.staff="Select one employee.";
   if(!leaveTypeID)next.leave_type="Select a leave type.";
   if(!startDate)next.start_date="Select a start date.";
@@ -324,7 +325,8 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
   if(cancelTarget===null)return;
   if(!canManageRequests){setCancelTarget(null);return;}
   const target=requests.data?.data.find(item=>item.id===cancelTarget);
-  if(!target||!(target.status==="pending"||target.status==="approved")){
+  if(target?.status==="approved"&&!todayDate){setCancelError("School timezone is not configured. Resolve it before cancelling approved leave.");return;}
+  if(!target||!(target.status==="pending"||target.status==="approved")||(target.status==="approved"&&target.end_date.slice(0,10)<todayDate)){
    setCancelTarget(null);setCancelReason("");setCancelError("");return;
   }
   const isApproved=target.status==="approved";
@@ -343,7 +345,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
  return <section className="staff-leave-workspace">
   <div className="staff-leave-heading"><div><h2>{activePane==="requests"?"Leave applications":"Holiday calendar"}</h2><p>{activePane==="requests"?"Review staff leave applications and approval decisions.":"Manage the school holiday calendar for the selected Academic Year."}</p></div></div>
 
-  {activePane==="requests"&&<div className="staff-leave-grid staff-leave-requests-grid">
+  {activePane==="requests"&&<div className="staff-leave-grid staff-leave-requests-grid">{!configured&&<p className="staff-leave-note" role="status">School timezone is unresolved. New leave requests and date-sensitive approved-leave cancellations are unavailable until a Platform Admin configures and validates the school’s IANA timezone. Pending requests can still be cancelled.</p>}
    {canManageRequests&&!canReadStaff&&<p className="staff-leave-note" role="status">Creating a leave request on behalf of an employee also requires Staff Directory read access so an authorized employee can be selected. Your leave viewing and decision permissions remain available.</p>}
    {canManageRequests&&canReadStaff&&staffLoading&&<p className="staff-leave-note" role="status">Loading eligible staff members…</p>}
    {canManageRequests&&canReadStaff&&staffError&&<p className="staff-leave-error" role="alert">Unable to load the staff directory for on-behalf submission. <button type="button" onClick={onRetryStaff}>Try again</button></p>}
@@ -384,7 +386,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
          <button type="button" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDetailRequestID(item.id);}}><FileText size={14}/> See more details</button>
          {item.status==="pending"&&canDecide&&<><button type="button" className="is-approve" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><Check size={14}/> Approve</button><button type="button" className="is-reject" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setDecisionTarget({id:item.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");}}><X size={14}/> Reject</button></>}
          {item.status==="pending"&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelReason("");setCancelError("");setCancelTarget(item.id);}}><X size={14}/>Cancel request</button>}
-         {item.status==="approved"&&item.end_date>=todayDate&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelReason("");setCancelError("");setCancelTarget(item.id);}}><X size={14}/>Cancel approved leave</button>}
+         {item.status==="approved"&&todayDate&&item.end_date.slice(0,10)>=todayDate&&canManageRequests&&<button type="button" className="is-cancel" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setCancelReason("");setCancelError("");setCancelTarget(item.id);}}><X size={14}/>Cancel approved leave</button>}
         </div>
        </details></td>
       </tr>)}</tbody>
@@ -410,7 +412,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
          <div className="staff-leave-detail-wide"><dt>Original leave dates</dt><dd>{leaveDateRangeLabel(detailRequest.start_date,detailRequest.end_date)}</dd></div>
          {detailRequest.status==="partially_cancelled"&&<div className="staff-leave-detail-wide"><dt>Remaining approved dates</dt><dd>{leaveDateRangeLabel(detailRequest.start_date,detailRequest.effective_end_date||detailRequest.end_date)}</dd></div>}
          {detailRequest.cancelled_start_date&&detailRequest.cancelled_end_date&&<div className="staff-leave-detail-wide"><dt>Cancelled dates</dt><dd>{leaveDateRangeLabel(detailRequest.cancelled_start_date,detailRequest.cancelled_end_date)}</dd></div>}
-         <div><dt>Submitted on</dt><dd>{detailRequest.created_at?new Date(detailRequest.created_at).toLocaleString("en-IN"):"—"}</dd></div>
+         <div><dt>Submitted on</dt><dd>{detailRequest.created_at?formatSchoolTimestamp(detailRequest.created_at,timeZone):"—"}</dd></div>
         </dl>
        </section>
        <section className="staff-leave-detail-section staff-leave-detail-reason-section" aria-label="Reason for leave">
@@ -420,7 +422,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
         <h4><Clock3 size={15}/> Decision history</h4>
         <dl>
          <div><dt>Decision by</dt><dd>{detailRequest.decided_by_username||"Awaiting decision"}</dd></div>
-         <div><dt>Decision date</dt><dd>{detailRequest.decided_at?new Date(detailRequest.decided_at).toLocaleString("en-IN"):"—"}</dd></div>
+         <div><dt>Decision date</dt><dd>{detailRequest.decided_at?formatSchoolTimestamp(detailRequest.decided_at,timeZone):"—"}</dd></div>
          <div className="staff-leave-detail-wide"><dt>Decision comment</dt><dd>{detailRequest.decision_comment||"No decision comment"}</dd></div>
         </dl>
        </section>
@@ -428,18 +430,16 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
         <h4><Clock3 size={15}/> Cancellation history</h4>
         <dl>
          <div><dt>Cancelled by</dt><dd>{detailRequest.cancelled_by_username||"—"}</dd></div>
-         <div><dt>Cancelled on</dt><dd>{detailRequest.cancelled_at?new Date(detailRequest.cancelled_at).toLocaleString("en-IN"):"—"}</dd></div>
+         <div><dt>Cancelled on</dt><dd>{detailRequest.cancelled_at?formatSchoolTimestamp(detailRequest.cancelled_at,timeZone):"—"}</dd></div>
          <div className="staff-leave-detail-wide"><dt>Cancellation reason</dt><dd>{detailRequest.cancellation_reason||"—"}</dd></div>
         </dl>
        </section>}
       </div>
-      {detailRequest.status==="pending"&&canDecide&&<footer>
-       <button type="button" className="staff-secondary-button staff-leave-approve" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Approve</button><button type="button" className="staff-secondary-button staff-leave-reject" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Reject</button>
+      {detailRequest.status==="pending"&&(canDecide||canManageRequests)&&<footer>
+       {canManageRequests&&<button type="button" className="staff-secondary-button" onClick={()=>{setCancelReason("");setCancelError("");setCancelTarget(detailRequest.id);setDetailRequestID(null);}}>Cancel request</button>}
+       {canDecide&&<><button type="button" className="staff-secondary-button staff-leave-approve" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"approve"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Approve</button><button type="button" className="staff-secondary-button staff-leave-reject" onClick={()=>{setDecisionTarget({id:detailRequest.id,decision:"reject"});setDecisionComment("");setDecisionCommentError("");setDecisionError("");setDetailRequestID(null);}}>Reject</button></>}
       </footer>}
-      {detailRequest.status==="pending"&&canManageRequests&&<footer>
-       <button type="button" className="staff-secondary-button" onClick={()=>{setCancelReason("");setCancelError("");setCancelTarget(detailRequest.id);setDetailRequestID(null);}}>Cancel request</button>
-      </footer>}
-      {detailRequest.status==="approved"&&detailRequest.end_date>=todayDate&&canManageRequests&&<footer>
+      {detailRequest.status==="approved"&&todayDate&&detailRequest.end_date>=todayDate&&canManageRequests&&<footer>
        <button type="button" className="staff-secondary-button" onClick={()=>{setCancelReason("");setCancelError("");setCancelTarget(detailRequest.id);setDetailRequestID(null);}}>Cancel approved leave</button>
       </footer>}
      </section>
@@ -459,7 +459,7 @@ export function StaffLeaveWorkspace({permissions,staff,canReadStaff,view,staffLo
     <label><FieldLabel label="Leave type" required/><Select value={leaveTypeID} onChange={v=>{setLeaveTypeID(v);setErrors(current=>({...current,leave_type:""}));setRequestFormError("");}} ariaLabel="Leave type" placeholder="Select leave type" options={typeOptions} invalid={Boolean(errors.leave_type)} describedBy={errors.leave_type?"leave-type-error":undefined}/>{errors.leave_type&&<small id="leave-type-error" className="app-field-error" role="alert">{errors.leave_type}</small>}{types.isPending&&<small role="status">Loading the system leave catalogue…</small>}
      {types.isError&&<p className="staff-leave-error" role="alert">Unable to load leave types. <button type="button" onClick={()=>void types.refetch()}>Try again</button></p>}
      {!types.isPending&&!types.isError&&activeTypes.length===0&&<small className="app-field-error" role="alert">No active system leave types are available. Contact support before submitting a request.</small>}</label>
-    <div className="staff-leave-date-grid"><label><FieldLabel label="Start date" required/><DatePicker value={startDate} min={requestMinDate} max={requestMaxDate} onChange={v=>{setStartDate(v);setErrors(current=>({...current,start_date:"",end_date:v&&endDate&&endDate<v?"End date must be on or after the start date.":"",duration:duration==="half_day"&&v!==endDate?"Half-day leave must cover one date only.":""}));setRequestFormError("");}} ariaLabel="Leave start date" placeholder="Start date" withinModal invalid={Boolean(errors.start_date)} describedBy={errors.start_date?"leave-start-date-error":undefined}/>{errors.start_date&&<small id="leave-start-date-error" className="app-field-error" role="alert">{errors.start_date}</small>}</label><label><FieldLabel label="End date" required/><DatePicker value={endDate} min={startDate&&startDate>requestMinDate?startDate:requestMinDate} max={requestMaxDate} onChange={v=>{setEndDate(v);setErrors(current=>({...current,end_date:v&&startDate&&v<startDate?"End date must be on or after the start date.":"",duration:duration==="half_day"&&v!==startDate?"Half-day leave must cover one date only.":""}));setRequestFormError("");}} ariaLabel="Leave end date" placeholder="End date" withinModal invalid={Boolean(errors.end_date)} describedBy={errors.end_date?"leave-end-date-error":undefined}/>{errors.end_date&&<small id="leave-end-date-error" className="app-field-error" role="alert">{errors.end_date}</small>}</label></div>
+    <div className="staff-leave-date-grid"><label><FieldLabel label="Start date" required/><DatePicker value={startDate} min={requestMinDate} max={requestMaxDate} onChange={v=>{setStartDate(v);setErrors(current=>({...current,start_date:"",end_date:v&&endDate&&endDate<v?"End date must be on or after the start date.":"",duration:duration==="half_day"&&v!==endDate?"Half-day leave must cover one date only.":""}));setRequestFormError("");}} ariaLabel="Leave start date" placeholder="Start date" withinModal invalid={Boolean(errors.start_date)} describedBy={errors.start_date?"leave-start-date-error":undefined}/>{errors.start_date&&<small id="leave-start-date-error" className="app-field-error" role="alert">{errors.start_date}</small>}</label><label><FieldLabel label="End date" required/><DatePicker value={endDate} min={requestMinDate&&startDate&&startDate>requestMinDate?startDate:requestMinDate} max={requestMaxDate} onChange={v=>{setEndDate(v);setErrors(current=>({...current,end_date:v&&startDate&&v<startDate?"End date must be on or after the start date.":"",duration:duration==="half_day"&&v!==startDate?"Half-day leave must cover one date only.":""}));setRequestFormError("");}} ariaLabel="Leave end date" placeholder="End date" withinModal invalid={Boolean(errors.end_date)} describedBy={errors.end_date?"leave-end-date-error":undefined}/>{errors.end_date&&<small id="leave-end-date-error" className="app-field-error" role="alert">{errors.end_date}</small>}</label></div>
     {selectedRequestStaff&&<p className="staff-leave-note">Leave dates must be today or later, on or after joining date{selectedRequestStaff.joining_date?` (${formatHolidayDate(selectedRequestStaff.joining_date.slice(0,10))})`:""}{selectedRequestStaff.employment_end_date?`, and no later than the last working date (${formatHolidayDate(selectedRequestStaff.employment_end_date.slice(0,10))})`:""}. The last working date is included.</p>}
     <label><FieldLabel label="Duration" required/><Select value={duration} onChange={v=>{setDuration(v as Duration);setErrors(current=>({...current,duration:v==="half_day"&&startDate!==endDate?"Half-day leave must cover one date only.":""}));setRequestFormError("");}} ariaLabel="Leave duration" options={[{value:"full_day",label:"Full day"},{value:"half_day",label:"Half day"}]} invalid={Boolean(errors.duration)} describedBy={errors.duration?"leave-duration-error":undefined}/>{errors.duration&&<small id="leave-duration-error" className="app-field-error" role="alert">{errors.duration}</small>}</label>
     {duration==="half_day"&&<label><FieldLabel label="Half-day session" conditional/><Select value={halfDaySession} onChange={v=>{setHalfDaySession(v);setRequestFormError("");}} ariaLabel="Half-day session" options={[{value:"first_half",label:"First half"},{value:"second_half",label:"Second half"}]}/></label>}

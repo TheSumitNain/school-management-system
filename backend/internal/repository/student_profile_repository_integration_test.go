@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"school-management-system/internal/schooltime"
 )
 
 func TestStudentProfileRepositoryPostgresIntegration(t *testing.T) {
@@ -24,6 +26,12 @@ func TestStudentProfileRepositoryPostgresIntegration(t *testing.T) {
 	`, userID).Scan(&schoolID, &actorID); err != nil {
 		t.Fatalf("load school admin fixture: %v", err)
 	}
+	var timezone string
+	if err := tx.QueryRow(ctx, `SELECT timezone FROM schools WHERE id=$1`, schoolID).Scan(&timezone); err != nil { t.Fatalf("load school timezone: %v", err) }
+	calendar, err := schooltime.NewCalendar(timezone)
+	if err != nil { t.Fatalf("create school calendar: %v", err) }
+	ctx, err = schooltime.WithCalendar(ctx, calendar)
+	if err != nil { t.Fatalf("attach school calendar: %v", err) }
 
 	var schoolAdminRoleID int64
 	if err := tx.QueryRow(ctx, `
@@ -447,7 +455,7 @@ func TestStudentProfileRepositoryPostgresIntegration(t *testing.T) {
 		t.Fatalf("create active enrollment for archive test: enrollment=%+v err=%v", archiveEnrollment, err)
 	}
 	var archiveAttendanceDay time.Time
-	if err := tx.QueryRow(ctx, "SELECT CURRENT_DATE").Scan(&archiveAttendanceDay); err != nil {
+	if err := tx.QueryRow(ctx, "SELECT public.school_local_date($1,statement_timestamp())", schoolID).Scan(&archiveAttendanceDay); err != nil {
 		t.Fatalf("read database date for archive attendance history: %v", err)
 	}
 	if _, err := repo.MarkAttendance(ctx, actorID, schoolID, archiveEnrollment.ID, archiveAttendanceDay, "present", nil); err != nil {

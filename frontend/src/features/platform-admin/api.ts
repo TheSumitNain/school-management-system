@@ -20,10 +20,11 @@ export type CreateSchoolInput = {
   code: string;
   school_admin_username: string;
   school_admin_initial_password: string;
+  timezone: string;
 };
 
 export type CreateSchoolResponse = {
-  school: { id: number; name: string; code: string; status: string };
+  school: { id: number; name: string; code: string; status: string; timezone: string };
   school_admin: { principal_id: number; username: string };
 };
 
@@ -58,6 +59,9 @@ export type PlatformSchool = {
   code: string;
   status: "pending_setup" | "active" | "suspended" | string;
   created_at: string;
+  timezone: string | null;
+  timezone_configured: boolean;
+  timezone_valid: boolean;
 };
 export type PlatformSchoolsResponse = { schools: PlatformSchool[] };
 export type DelegableSchoolPermission = {
@@ -81,6 +85,27 @@ export type PlatformSchoolPermissionDelegationsResponse = { delegations: Platfor
 export function getPlatformSchools(signal?: AbortSignal) {
   return api<PlatformSchoolsResponse>("/platform/schools", { signal });
 }
+export type UpdatePlatformSchoolTimezoneInput = {
+  timezone: string;
+  reason: string;
+  expected_previous_timezone: string | null;
+  confirmed: boolean;
+};
+export type UpdatePlatformSchoolTimezoneResponse = {
+  timezone_update: {
+    school_id: number;
+    previous_timezone: string | null;
+    timezone: string;
+    changed: boolean;
+  };
+};
+export function updatePlatformSchoolTimezone(schoolID: number, input: UpdatePlatformSchoolTimezoneInput) {
+  return api<UpdatePlatformSchoolTimezoneResponse>(`/platform/schools/${schoolID}/metadata/timezone`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
 export function getDelegableSchoolPermissions(signal?: AbortSignal) {
   return api<DelegableSchoolPermissionsResponse>("/platform/permissions/delegable", { signal });
 }
@@ -112,6 +137,7 @@ export type PlatformAuditEvent = {
   resource_id?: string;
   outcome: "success" | "failure";
   created_at: string;
+  timezone_change?: { previous_timezone: string | null; new_timezone: string; reason: string };
 };
 export type PlatformAuditResponse = {
   events: PlatformAuditEvent[];

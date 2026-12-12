@@ -46,11 +46,14 @@ func (f fakePermissionLoader) LoadEffectivePermissions(_ context.Context, _ *mod
 func setupMiddlewareRouter(validator AccessTokenValidator) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	principal := &models.AuthPrincipal{ID: 10, Type: "staff", Status: "active", TokenVersion: 1, SchoolID: 2, Username: "tester"}
+	zone := "Asia/Kolkata"
+	principal := &models.AuthPrincipal{ID: 10, Type: "staff", Status: "active", TokenVersion: 1, SchoolID: 2, SchoolTimezone: &zone, Username: "tester"}
 	router.GET("/protected", AuthMiddleware(validator, fakePrincipalLoader{principal: principal}, fakePermissionLoader{permissions: []string{"students.read_basic"}}, &fakeAdminSessionTracker{valid: true, familyID: "00000000-0000-4000-8000-000000000010"}), func(c *gin.Context) {
 		principalID, _ := c.Get(ContextPrincipalIDKey)
 		schoolID, _ := c.Get(ContextSchoolIDKey)
-		c.JSON(http.StatusOK, gin.H{"principal_id": principalID, "school_id": schoolID})
+		schoolTimezone, _ := c.Get(ContextSchoolTimezoneKey)
+		schoolTimezoneConfigured, _ := c.Get(ContextSchoolTimezoneConfiguredKey)
+		c.JSON(http.StatusOK, gin.H{"principal_id": principalID, "school_id": schoolID, "school_timezone": schoolTimezone, "school_timezone_configured": schoolTimezoneConfigured})
 	})
 	return router
 }
@@ -74,7 +77,7 @@ func TestAuthMiddlewareValidToken(t *testing.T) {
 	if validator.token != "valid-token" {
 		t.Fatalf("expected validator to receive token, got %q", validator.token)
 	}
-	if rec.Body.String() != `{"principal_id":10,"school_id":2}` {
+	if rec.Body.String() != `{"principal_id":10,"school_id":2,"school_timezone":"Asia/Kolkata","school_timezone_configured":true}` {
 		t.Fatalf("unexpected body: %s", rec.Body.String())
 	}
 }
@@ -447,5 +450,47 @@ func TestRequireAnyPermission(t *testing.T) {
 			router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/protected", nil))
 			if rec.Code != tt.want { t.Fatalf("status=%d want=%d body=%s", rec.Code, tt.want, rec.Body.String()) }
 		})
+	}
+}
+
+
+func TestAuthMiddlewareKeepsUnconfiguredSchoolTimezoneExplicit(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	principal := &models.AuthPrincipal{ID:10, Type:"staff", Status:"active", TokenVersion:1, SchoolID:2, Username:"tester", SchoolTimezone:nil}
+	router := gin.New()
+	router.GET("/protected", AuthMiddleware(
+		&fakeTokenValidator{claims:validClaims()},
+		fakePrincipalLoader{principal:principal},
+		fakePermissionLoader{},
+		&fakeAdminSessionTracker{valid:true,familyID:validClaims().SessionID},
+	), func(c *gin.Context) {
+		zone, zoneExists := c.Get(ContextSchoolTimezoneKey)
+		configured, configuredExists := c.Get(ContextSchoolTimezoneConfiguredKey)
+		c.JSON(http.StatusOK, gin.H{"timezone":zone,"configured":configured,"timezone_context_exists":zoneExists,"configured_context_exists":configuredExists})
+	})
+	req:=httptest.NewRequest(http.MethodGet,"/protected",nil)
+	req.Header.Set("Authorization","Bearer valid-token")
+	rec:=httptest.NewRecorder();router.ServeHTTP(rec,req)
+	if rec.Code!=http.StatusOK { t.Fatalf("unresolved school timezone must not block authentication: %d %s",rec.Code,rec.Body.String()) }
+	if rec.Body.String()!=`{"configured":false,"configured_context_exists":true,"timezone":"","timezone_context_exists":true}` {
+		t.Fatalf("unresolved timezone context must be explicit and fail closed: %s",rec.Body.String())
+	}
+}
+
+func TestAuthMiddlewareDoesNotAttachSchoolTimezoneToPlatformAdmin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	claims:=&services.TokenClaims{PrincipalType:"platform_admin",TokenVersion:1,SessionID:"00000000-0000-4000-8000-000000000011"}
+	claims.Subject="99"
+	principal:=&models.AuthPrincipal{ID:99,Type:"platform_admin",Status:"active",TokenVersion:1}
+	router:=gin.New()
+	router.GET("/protected",AuthMiddleware(&fakeTokenValidator{claims:claims},fakePrincipalLoader{principal:principal},fakePermissionLoader{},&fakeAdminSessionTracker{isAdmin:true,valid:true,familyID:claims.SessionID}),func(c *gin.Context){
+		_,timezoneExists:=c.Get(ContextSchoolTimezoneKey)
+		_,configuredExists:=c.Get(ContextSchoolTimezoneConfiguredKey)
+		c.JSON(http.StatusOK,gin.H{"timezone_context_exists":timezoneExists,"configured_context_exists":configuredExists})
+	})
+	req:=httptest.NewRequest(http.MethodGet,"/protected",nil);req.Header.Set("Authorization","Bearer valid-token")
+	rec:=httptest.NewRecorder();router.ServeHTTP(rec,req)
+	if rec.Code!=http.StatusOK || rec.Body.String()!=`{"configured_context_exists":false,"timezone_context_exists":false}` {
+		t.Fatalf("platform admin must not inherit a school timezone: %d %s",rec.Code,rec.Body.String())
 	}
 }

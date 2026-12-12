@@ -21,7 +21,7 @@
 .staff-substitution-error{margin:0;color:var(--color-danger);font-size:11px;line-height:1.5}
 .staff-substitution-error button{border:0;background:transparent;color:var(--color-primary);text-decoration:underline}
 .staff-substitution-muted,.staff-substitution-empty{padding:12px 0;color:var(--color-text-muted);font-size:11px}
-.staff-substitution-list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.staff-substitution-list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .staff-substitution-list-heading h3{margin:0}
 .staff-substitution-refresh{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:6px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-text-muted);font-size:10px}
 .staff-substitution-refresh:disabled{opacity:.55}
@@ -35,7 +35,8 @@
 .staff-substitution-status{padding:4px 8px;border:1px solid var(--color-border);border-radius:20px;color:var(--color-text-muted);font-size:9px;text-transform:capitalize}
 .staff-substitution-status.scheduled{color:var(--color-primary)}
 .staff-substitution-status.completed{color:var(--color-success)}
-.staff-substitution-status.cancelled{color:var(--color-danger)}
+.staff-substitution-status.cancelled{color:var(--color-danger)}.staff-substitution-status.open{color:var(--color-warning)}.staff-substitution-status.resolved{color:var(--color-success)}.staff-substitution-uncovered-history{margin-top:16px}
+.staff-substitution-record-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex-shrink:0}.staff-substitution-record-actions .staff-substitution-refresh,.staff-substitution-record-actions .staff-substitution-cancel{justify-content:center;white-space:nowrap}
 .staff-substitution-cancel{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;min-height:30px;padding:6px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-danger);font-size:10px}
 .staff-substitution-footnote{display:flex;align-items:flex-start;gap:6px;margin:12px 0 0;color:var(--color-text-muted);font-size:10px;line-height:1.5}
 @media(max-width:760px){.staff-substitution-filters{grid-template-columns:1fr 1fr}.staff-substitution-filters label:last-child{grid-column:1/-1}}
@@ -45,3 +46,11 @@
 .staff-substitution-panel form > label{gap:var(--form-label-control-gap);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
 .staff-substitution-panel input:not([type="checkbox"]):not([type="radio"]),.staff-substitution-panel select,.staff-substitution-panel textarea{box-sizing:border-box;min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
 .staff-substitution-panel label small{font-size:var(--form-helper-font-size);line-height:1.5}
+
+.staff-substitution-search{display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:38px;margin:0 0 8px;padding:7px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text)}.staff-substitution-search input{width:100%;min-width:0;padding:0;border:0;background:transparent;color:inherit;font-size:var(--form-control-font-size)}
+
+.staff-substitution-lesson-help{display:block;margin-top:5px;color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.staff-substitution-lesson-pagination{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:7px;color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.staff-substitution-lesson-pagination button,.staff-substitution-inline-error button{min-height:30px;padding:0 9px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);font:600 var(--font-size-xs) var(--font-family);cursor:pointer}
+.staff-substitution-lesson-pagination button:disabled{opacity:.45;cursor:not-allowed}
+.staff-substitution-inline-error{margin-top:6px;color:var(--color-danger);font-size:var(--font-size-xs)}

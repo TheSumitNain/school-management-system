@@ -29,6 +29,15 @@ func newStaffAttendanceIntegrationFixture(t *testing.T) *staffAttendanceIntegrat
 	t.Cleanup(cancel)
 	var actorID, schoolID int64
 	if err := pool.QueryRow(ctx, `SELECT principal_id, school_id FROM users WHERE id=$1`, userID).Scan(&actorID, &schoolID); err != nil { t.Fatalf("load attendance actor: %v", err) }
+	// Configure a known tenant zone so repository writes exercise the
+	// authenticated-calendar contract used by production handlers.
+	if _, err := pool.Exec(ctx, `UPDATE public.schools SET timezone='Asia/Kolkata' WHERE id=$1`, schoolID); err != nil {
+		t.Fatalf("configure attendance fixture timezone: %v", err)
+	}
+	calendar, err := schooltime.NewCalendar("Asia/Kolkata")
+	if err != nil { t.Fatalf("create attendance fixture calendar: %v", err) }
+	ctx, err = schooltime.WithCalendar(ctx, calendar)
+	if err != nil { t.Fatalf("attach attendance fixture calendar: %v", err) }
 	platformAdminID := ensurePlatformAdminLifecycleActor(t, pool)
 	var roleID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='school_admin' AND principal_type='staff' AND scope_type='school' AND is_system=TRUE`, schoolID).Scan(&roleID); err != nil { t.Fatalf("load School Admin role: %v", err) }
@@ -44,6 +53,76 @@ func newStaffAttendanceIntegrationFixture(t *testing.T) *staffAttendanceIntegrat
 		f.staffIDs = append(f.staffIDs, staffID)
 	}
 	return f
+}
+
+
+func TestStaffAttendanceWriteRequiresAuthenticatedSchoolCalendarPostgresIntegration(t *testing.T) {
+	f := newStaffAttendanceIntegrationFixture(t)
+	day, err := time.Parse("2006-01-02", schooltime.TodayDate())
+	if err != nil { t.Fatalf("parse attendance date: %v", err) }
+
+	_, err = f.repo.Mark(context.Background(), f.actorID, f.schoolID, f.staffIDs[0], day, "present", nil)
+	if !errors.Is(err, ErrSchoolTimezoneNotConfigured) {
+		t.Fatalf("write without authenticated calendar error=%v; want ErrSchoolTimezoneNotConfigured", err)
+	}
+
+	var records int
+	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM staff_attendance_records WHERE school_id=$1 AND attendance_date=$2::date`, f.schoolID, schooltime.TodayDate()).Scan(&records); err != nil {
+		t.Fatalf("count rows after missing-calendar rejection: %v", err)
+	}
+	if records != 0 { t.Fatalf("rows after missing-calendar rejection=%d; want 0", records) }
+}
+
+
+func TestAllStaffAttendanceWritePathsRequireAuthenticatedSchoolCalendarPostgresIntegration(t *testing.T) {
+	f := newStaffAttendanceIntegrationFixture(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	day, err := time.Parse("2006-01-02", schooltime.TodayDate())
+	if err != nil { t.Fatalf("parse attendance date: %v", err) }
+
+	tests := []struct {
+		name string
+		write func() error
+	}{
+		{name: "Mark", write: func() error { _, err := f.repo.Mark(ctx, f.actorID, f.schoolID, f.staffIDs[0], day, "present", nil); return err }},
+		{name: "MarkLeave", write: func() error { _, err := f.repo.MarkLeave(ctx, f.actorID, f.schoolID, f.staffIDs[0], day, "CL", "full_day", nil, nil); return err }},
+		{name: "UpdateLeave", write: func() error { _, err := f.repo.UpdateLeave(ctx, f.actorID, f.schoolID, 999999999, "CL", "full_day", nil, nil); return err }},
+		{name: "Update", write: func() error { _, err := f.repo.Update(ctx, f.actorID, f.schoolID, 999999999, "present", nil); return err }},
+		{name: "MarkBulk", write: func() error { _, err := f.repo.MarkBulk(ctx, f.actorID, f.schoolID, f.staffIDs, day, "present", nil); return err }},
+		{name: "MarkBulkMixed", write: func() error { _, err := f.repo.MarkBulkMixed(ctx, f.actorID, f.schoolID, []StaffAttendanceBulkEntry{{StaffPrincipalID:f.staffIDs[0],Status:"present"}}, day); return err }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.write(); !errors.Is(err, ErrSchoolTimezoneNotConfigured) {
+				t.Fatalf("write without authenticated calendar error=%v; want ErrSchoolTimezoneNotConfigured", err)
+			}
+		})
+	}
+	var records int
+	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM staff_attendance_records WHERE school_id=$1 AND attendance_date=$2::date`, f.schoolID, day.Format("2006-01-02")).Scan(&records); err != nil {
+		t.Fatalf("count rows after missing-calendar rejections: %v", err)
+	}
+	if records != 0 { t.Fatalf("attendance rows after missing-calendar rejections=%d; want 0", records) }
+}
+
+func TestStaffAttendanceWriteRejectsStaleAuthenticatedTimezonePostgresIntegration(t *testing.T) {
+	f := newStaffAttendanceIntegrationFixture(t)
+	day, err := time.Parse("2006-01-02", schooltime.TodayDate())
+	if err != nil { t.Fatalf("parse attendance date: %v", err) }
+	if _, err := f.pool.Exec(f.ctx, `UPDATE public.schools SET timezone='Asia/Dubai' WHERE id=$1`, f.schoolID); err != nil {
+		t.Fatalf("change school timezone during stale-session test: %v", err)
+	}
+
+	_, err = f.repo.Mark(f.ctx, f.actorID, f.schoolID, f.staffIDs[0], day, "present", nil)
+	if !errors.Is(err, ErrSchoolTimezoneChanged) {
+		t.Fatalf("write with stale authenticated timezone error=%v; want ErrSchoolTimezoneChanged", err)
+	}
+	var records int
+	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM staff_attendance_records WHERE school_id=$1 AND attendance_date=$2::date`, f.schoolID, schooltime.TodayDate()).Scan(&records); err != nil {
+		t.Fatalf("count rows after stale-timezone rejection: %v", err)
+	}
+	if records != 0 { t.Fatalf("rows after stale-timezone rejection=%d; want 0", records) }
 }
 
 func TestStaffAttendanceRejectsDatesAfterEmploymentEndDatePostgresIntegration(t *testing.T) {

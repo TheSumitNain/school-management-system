@@ -1,3 +1,36 @@
+## 2026-12-09 — Executable runtime DB privilege audit
+
+- Added `backend/scripts/audit_runtime_db_privileges.sql`, a read-only psql catalog report for runtime role flags/memberships, schema/table/sequence/routine privileges, ownership, trigger function execution context, RLS policies and default ACLs.
+- Added [Runtime PostgreSQL Privilege Audit Supplement 24](../product/SCHOOL-TIMEZONE-RUNTIME-PRIVILEGE-AUDIT-SUPPLEMENT-24.md) and linked it from timezone rollout design.
+- Corrected trigger ACL interpretation: PostgreSQL checks trigger-function EXECUTE when creating a trigger, not every time an existing trigger fires. Invoker-context trigger SQL still requires the invoking role's underlying table privileges.
+- The script is not a grant generator and has not yet been executed against an ephemeral restricted-role PostgreSQL instance. No production/persistent DB touched; no role, grant, migration, app code or CI configuration changed.
+- Latest CI for prior code head `ab2c2a55`: Backend migrations passed, but PostgreSQL integration tests were cancelled and go vet was skipped; Frontend TypeScript/Vite build passed, but Playwright was cancelled. Both workflows concluded cancelled, so this is not a complete CI pass. The new script/docs commits are after that CI checkpoint.
+- Commits: `17363bf1` (audit script), `1874a359` (trigger ACL interpretation fix), `4b14ab1d` (Supplement 24), `e06530ec` (rollout design).
+- Continue: execute the audit in disposable PostgreSQL under a non-superuser role, then codify expected/forbidden privilege assertions in CI. Keep deployment-owner confirmation as a prerequisite for production role changes.
+
+## 2026-12-09 — Timezone trigger execution-privilege audit
+
+- Inspected V60, V96–V102 and the audit-event policy in V4. Most timezone date helpers/guards are invoker-context functions: runtime needs the exact SELECT/row-lock/helper/domain privileges used by their SQL.
+- V60 `grant_staff_substitution_permissions()` is a SECURITY DEFINER exception with fixed `search_path=pg_catalog,public` and explicit PUBLIC EXECUTE revocation; its owner/ACL/trigger relationship must be retained and tested.
+- V4 already documents audit_events application access as INSERT/SELECT only, with UPDATE/DELETE/TRUNCATE denied and ownership separate.
+- Added [Timezone Trigger Privilege Inventory Supplement 23](../product/SCHOOL-TIMEZONE-TRIGGER-PRIVILEGE-INVENTORY-SUPPLEMENT-23.md) and updated rollout design.
+- **No grants, ownership, function security modes, triggers, runtime code or CI credentials changed.** This is not yet a complete grant matrix.
+- CI for code head `9fae1d9` was cancelled after subsequent documentation commits: frontend build completed successfully, but Playwright was cancelled; backend migrations completed successfully, but Go integration tests were cancelled and vet skipped. Documentation paths are excluded from CI. Do not claim a complete CI pass.
+- Latest docs commits: `44a648c9` (Supplement 23), `f2e463d5` (rollout design); status update pending.
+- Next: build the full table/sequence/view/function ACL inventory from all migrations and repository SQL, then prepare disposable-PostgreSQL role proof. Do not touch persistent DBs.
+
+## 2026-12-09 — School timezone DB identity / privilege separation audit
+
+- Confirmed repository currently has one `DB_USER` / `DB_PASSWORD` pair shared by API, migration runner and operational commands (`bootstrap-platform-admin`, `dbstatus`, `devseed`, `guardianaudit`, `lgdvalidate`, `recover-platform-admin-password`).
+- Backend CI provisions PostgreSQL as `postgres` and runs both migrations and Go/PostgreSQL integration tests using that superuser. This verifies schema/application behavior under CI's privileged identity, not runtime least privilege.
+- No checked-in production deployment manifest or production grant definition was found in the inspected tree. Production role configuration remains unknown; do not infer it from CI or local .env examples.
+- Added [Timezone Database Role Separation Supplement 22](../product/SCHOOL-TIMEZONE-DATABASE-ROLE-SEPARATION-SUPPLEMENT-22.md) and updated [timezone rollout design](../product/SCHOOL-TIMEZONE-ROLLOUT-DESIGN.md).
+- Proposed boundaries: non-login object owner, controlled migrator, least-privilege API runtime, read-only operational identity, and explicit development-only credentials. CI should provision with setup-only credentials, migrate as migrator, then run integration tests as a runtime-equivalent non-superuser with negative DDL/ownership assertions.
+- **No code, migration, grant, credential, or CI behavior changed.** Deployment-owner confirmation of hosting, migration execution, operational access, connection pooling and backup/restore is required before implementation.
+- No local tests run. Documentation-only changes are excluded by both CI workflows' path filters; previous code-checkpoint CI must not be treated as verification of these documents or future privilege separation.
+- Latest commits: `c265b564` (Supplement 22), `5339daa6` (rollout design), status update pending.
+- Continue: map exact table/sequence/function grants required by repository SQL and trigger call paths, then prepare an ephemeral PostgreSQL restricted-role proof without touching persistent databases.
+
 ## 2026-11-30 — Staff Attendance specific leave marking and immutable catalogue
 
 - Continued the one-page focus on Staff Attendance. The existing Daily Register already contains the agreed per-staff Leave picker: CL/SL/EL first, See More for the remaining system list, Full Day default, optional Half Day; backend records the leave type code and duration; Monthly Summary renders the status as L.
@@ -3532,3 +3565,426 @@ cd /d D:\school-management-system && git pull --ff-only origin work && cd /d D:\
 - Current-IST effective-date checks now protect Class In-charge student roster, enrollment-history and attendance access.
 - Added repository integration assertions and updated the assignment form/API contract.
 - **Pending local verification:** V89 migration application, complete backend test suite, `go vet`, frontend `npm run typecheck`, `npm run build`, and focused Academic Assignments Playwright tests. No claim of local DB migration success or full browser acceptance is made.
+
+
+## Academic Assignments — lifecycle batch (feature branch, 2026-12-06)
+
+- Draft PR #8 contains the read-only Subject Teacher timetable dependency preview and revoke guard.
+- Reused existing V90 migration to allow a one-time Effective To update on Subject Teacher and Class In-charge rows while preserving append-only identity and audit history. Added a database guard preventing Subject Teacher end/revoke while weekly timetable entries remain linked.
+- Added transactional repository/service/handler/API paths for ending both assignment types; date update and audit write share one transaction.
+- Added End Assignment UI actions and Playwright coverage for both assignment types. Existing immediate Revoke remains separately available.
+- Added repository integration assertions for end-date persistence and repeated-submission rejection.
+- **Unverified:** no PostgreSQL migration run, Go tests/vet, frontend typecheck/build, or Playwright execution has been performed in this environment. CI status is not confirmed. Do not merge or apply migrations to the persistent school_management database until validation succeeds.
+- **Still pending:** explicit timetable replacement/removal in one transaction, one-step Class In-charge successor replacement, conflict/race tests, and full validation.
+
+
+### Academic assignment lifecycle — atomic Subject Teacher timetable resolution (2026-12-06)
+
+- Extended Subject Teacher End Assignment to accept explicit per-entry replacement or removal decisions.
+- The server rechecks assignment/timetable permissions, locks the assignment and current linked weekly rows, rejects incomplete or stale resolutions, validates same-scope open-ended replacement assignments and relies on database slot constraints for collision detection.
+- Explicit timetable replacements/removals, per-entry audit events, assignment Effective To and assignment audit event are one transaction.
+- UI presents the linked weekly entries only after End Assignment is selected; a sole eligible replacement is preselected to minimize admin work. Explicit removal remains an individual choice.
+- Added integration and Playwright coverage for mixed replacement/removal and stale/incomplete resolution.
+- Backend CI for the previous end-date batch passed (migrations, Go tests including PostgreSQL integration, and go vet). **CI for this new resolution batch is pending.** Local validation has not been run. PR #8 remains Draft; do not merge or run migrations against persistent `school_management`.
+- Next: inspect/fix new CI results, validate the frontend/browser flow, then implement atomic permanent Class In-charge successor replacement.
+
+- Additional safety boundary: if linked weekly entries exist, Effective To must be today's Asia/Kolkata date. Weekly templates have no occurrence dates, so future/past assignment transitions cannot safely be represented until a date-aware timetable model exists.
+
+### Academic assignment lifecycle — permanent Class In-charge replacement (2026-12-06)
+
+- Implemented one-step replacement for permanent Class In-charge assignments. The old record ends one day before the successor's Effective From; both records and audit events are atomic.
+- Successor must be a different active Teaching teacher in the same school with the system Teacher role. The date must be later than the old Effective From and remain inside the same Academic Year.
+- Added repository integration coverage for success and audit-failure rollback, and a Playwright replacement-flow test.
+- Validation pending. PR #8 remains Draft; no persistent `school_management` migration has been run.
+
+### Latest academic-assignment lifecycle checkpoint — 2026-12-06
+
+This checkpoint supersedes earlier lifecycle entries above that list timetable resolution and Class In-charge successor replacement as pending:
+- Subject Teacher timetable dependency resolution now supports explicit per-entry replacement/removal in one transaction, with live-state/permission revalidation and audit records.
+- Permanent Class In-charge replacement now updates the old Effective To to the day before the successor start, creates the successor, and writes both audits atomically.
+- Integration tests cover incomplete resolution, audit-failure rollback, Class In-charge replacement and successor-audit rollback. Playwright covers both assignment resolution and Class In-charge replacement.
+- Current PR-head CI: migration application passed; Go integration tests and Playwright are running; frontend TypeScript/Vite build passed. Final CI conclusions and local validation remain pending.
+- PR #8 remains Draft. Do not run migrations against persistent `school_management`.
+
+
+## 2026-12-06 — Academic Assignments lifecycle implementation checkpoint
+
+- Continued the Academic Assignments batch on `feature/academic-assignment-lifecycle`; did not switch to unrelated Staff workflows.
+- Delivered Subject Teacher and permanent Class In-charge effective-date lifecycle, database overlap protection, date-aware authorization, read-only timetable dependency preview, transactional end operations, atomic explicit timetable replacement/removal, and atomic permanent Class In-charge successor replacement.
+- Latest code checkpoint validated by CI: `6e4b9a0549737d7e6469c48fd8379fe9740c387d`.
+- Backend CI [47619722367](https://github.com/TheSumitNain/school-management-system/actions/runs/47619722367): PASS — ephemeral migrations, full Go/PostgreSQL integration tests and `go vet`.
+- Frontend CI [47619722299](https://github.com/TheSumitNain/school-management-system/actions/runs/47619722299): TypeScript/Vite build PASS; Playwright 197 passed, 11 failed, 1 flaky. All Academic Assignment-specific and legacy assignment workflow tests passed. Remaining failures belong to other Staff/Leave/Attendance/Settings/report/responsive scenarios; do not treat the full suite as green.
+- PR #8 remains Draft. The feature branch is available for authenticated manual testing, but local Windows checks and manual role/date/timetable acceptance remain outstanding.
+- Next batch: review the complete feature diff and permission/date edge cases, run the user's focused local validation, fix only evidenced Academic Assignment regressions, then update acceptance status. Do not merge until local and manual gates are satisfied. Acting/temporary Class In-charge remains deferred Phase 4; persistent `school_management` must not receive these migrations during validation.
+
+
+## 2026-12-06 — Academic Assignments local validation and empty-preview fix
+
+- User-run Windows validation on the latest feature branch passed: full Go tests with PostgreSQL integration against `school_management_test`, `go vet ./...`, frontend `npm run typecheck` (including design-token check), `npm run build`, and focused `npx playwright test e2e/teacher-assignments.spec.ts` (**6 passed**).
+- The application database `school_management` had its migrations applied successfully earlier; do not rerun or rewrite already-applied migrations.
+- Fixed the Subject Teacher End Assignment dialog to visibly render the successful empty dependency-preview state: “No linked weekly timetable entries. Assignment history will be retained.” Added a Playwright regression assertion. The user confirmed the message in the actual Rahul / Class 12 · Science / Chemistry dialog and cancelled without mutating the assignment.
+- Qualification advisory was manually verified: exact mismatch warning appears for Mathematics specialization against Chemistry; missing specialization produces no warning and assignment remains allowed.
+- Remaining manual acceptance: inspect an assignment with linked weekly timetable entries, confirm dependency details and explicit replacement/removal choices, and cancel without changing live timetable data. Final authenticated read-only/no-manage access-scope checks remain release gates.
+- PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
+
+
+## 2026-12-06 — Academic Assignments focused verification checkpoint
+
+- User pulled commit `a88bfe7bcffab6f91fa328d999aa2895653bf66c`, which makes the read-only assignment E2E navigation locator deterministic, and reran the complete `frontend/e2e/teacher-assignments.spec.ts`: **8 passed (30.0s)**.
+- User ran full backend `go test ./...` with `RUN_POSTGRES_INTEGRATION_TESTS=1` and `DB_NAME=school_management_test`, followed by `go vet ./...`: both passed.
+- Previous focused frontend validation after the dependency empty-state UI fix included `npm run typecheck`, `npm run build`, and 6/6 focused assignment tests. The current focused suite is 8/8.
+- GitHub Actions for `a88bfe7` were still in progress when checked. The preceding full frontend CI run had 200 passed, 11 failed and 1 flaky across the wider app; unrelated Staff/Leave/Attendance/Reports/responsive failures remain visible. The read-only assignment test's duplicate Academics locator was corrected in `a88bfe7`.
+- Remaining manual acceptance: inspect a Subject Teacher assignment with linked weekly timetable entries, verify dependency preview and explicit resolution choices, then cancel without changing real timetable data. Do not seed dummy rows in `school_management`.
+- PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred. Do not mark Academic Assignments 100% complete until the linked-entry manual review and latest CI results are confirmed.
+
+
+## 2026-12-06 — Academic Assignments latest GitHub CI confirmation
+
+- GitHub Actions for documentation checkpoint `926f7f0e647df448518843e7997d507c870ebb72`: Backend CI [47660026957](https://github.com/TheSumitNain/school-management-system/actions/runs/47660026957) **PASS** — all migrations applied to ephemeral PostgreSQL, full Go/PostgreSQL integration tests and `go vet` succeeded.
+- Frontend CI [47660026916](https://github.com/TheSumitNain/school-management-system/actions/runs/47660026916): TypeScript/Vite production build **PASS**; browser suite **200 passed, 12 failed**. All eight `e2e/teacher-assignments.spec.ts` tests passed in the full CI run, including dependency-resolution permission and read-only access tests. Legacy academic-assignment workspace, profile-history and assignment-report permission tests also passed.
+- The 12 failures are outside the Academic Assignments-specific test cases: Settings, Staff profile/qualifications/experience/workload, Leave/Attendance and Monthly Summary/Responsive navigation. Full frontend CI is therefore **not green**; do not claim the whole application suite passes.
+- Local focused verification remains **8/8 Playwright passed**, and the user's full Go/PostgreSQL integration suite plus `go vet` passed. Frontend typecheck/build passed locally earlier.
+- Remaining Academic Assignments release gate: authenticated manual inspection of a real linked weekly timetable assignment's dependency preview and explicit replacement/removal choices, then cancel without mutation. Do not seed dummy timetable rows in persistent `school_management`.
+- PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
+
+
+## 2026-12-11 — Staff Substitution API authorization test checkpoint
+
+- Continued the Staff Substitution security audit on `feature/academic-assignment-lifecycle`; did not switch to Timetable.
+- Added all seven registered Staff Substitution routes to the live HTTP permission test matrix in `backend/cmd/api/main_test.go`: list substitutions, list uncovered, mark uncovered, eligible candidates, create, cancel and replace.
+- Each route now has assertions for no permission (403), exact permission reaching the handler (503 from the intentionally nil service), and the opposite read/manage permission being insufficient (403).
+- Implementation commit: `624763aca5d003628a08be697d3e2ffa49e8d16d`. Test source was fetched back from the feature branch and all seven cases plus opposite-permission assertions were confirmed.
+- Detailed route evidence and limitations are recorded in `docs/product/STAFF-SUBSTITUTION-API-AUTH-REVIEW-SUPPLEMENT-29.md`; follow-up documentation commit: `bad88a5ec7503f456d8f7ceaf76b3d443ceffd0a`.
+- **Not yet verified:** Go formatting, focused test execution, full backend CI and frontend CI for these commits. Do not mark test execution or CI green until workflow results are checked.
+- Remaining Staff Substitution gates: foreign actual-record-ID isolation tests, uncovered/candidate tenant negative tests, restricted `school_runtime` PostgreSQL integration acceptance, deployment-role provisioning, and real School Admin acceptance. Existing migration inventory and runtime findings remain in Supplement 28; do not repeat those scans.
+- PR #8 remains Draft/unmerged. No DB, migration, grant or CI configuration was changed.
+
+
+## 2026-12-11 — Staff Substitution authorization-order integration coverage
+
+- Added a PostgreSQL integration test for the previously unverified repository authorization-order paths: mark uncovered (manage), list uncovered history (read), and eligible-candidate lookup (manage). The ordinary staff fixture must be rejected with `ErrStaffSubstitutionAccessDenied` before timetable/history data access.
+- Test commit: `62fa72e512b5dcb647403df70bed3d72d9b65f68`; evidence recorded in Supplement 29, documentation commit `f5350ed566b2d2bc70763745f4d724245ba82a7a`.
+- Existing actual-source review confirms school predicates on uncovered list/mark and candidate SQL, but this new test is authorization-order coverage only. Real foreign-school record-ID isolation remains pending; passing a foreign `schoolID` is not equivalent.
+- Latest PR checks for earlier route-test commit `bad88a5` were both cancelled. The next integration-test and documentation commits require their own CI verification; no green status is claimed.
+- No application runtime code, migrations, grants, database state, or CI configuration changed.
+
+
+## 2026-12-11 — Staff Substitution tenant-fixture feasibility checkpoint
+
+- Batch 30 inspected the existing rollback-scoped Staff Substitution workflow fixture and V13 school-role provisioning integration test.
+- Confirmed a valid second-tenant substitution requires a complete foreign-school graph (users/staff profiles, academic year, class/section/subject, period, assignments and timetable entry); a foreign school ID or fabricated record ID is not sufficient evidence.
+- The existing `schoolID + 999999` assertions remain wrong-school-scope argument checks, not actual foreign-record isolation tests.
+- Supplement 29 now records the concrete six-assertion foreign-ID test plan and corrects the route-matrix source status: all seven route cases and read/manage separation are present in source; execution remains pending.
+- Documentation commit: `a3d1bb76c0e0d0436793c96fa89a7a515c22f30d`.
+- `SUB-AUTH-02-TEST` remains PARTIAL until real foreign substitution and timetable IDs are exercised and verified. No speculative test code was added; no application code, database, migration, grant or CI configuration changed.
+- PR #8 remains Draft/unmerged. No test execution or green CI claim is made.
+
+
+## 2026-12-11 — Staff Substitution authentication route coverage
+
+- Added `TestStaffSubstitutionRoutesRejectMissingAndInvalidAuthentication` to `backend/cmd/api/main_test.go`.
+- The test covers all seven substitution routes with both a missing Authorization header and an invalid bearer token; each request must return HTTP 401 through the shared router authentication middleware.
+- Test-source commit: `d575847b3b44b43c8672e6622c0a7f92724bc9c1`.
+- Supplement 29 records the test and its execution limitation; documentation commit: `c2b663c41e44cbf83089cb35d781310b0c3bd5ab`.
+- Source was fetched back from GitHub. Go formatting, focused test execution and CI are still pending; no pass is claimed.
+- `SUB-AUTH-03-AUTHN` source coverage is now DONE; runtime execution remains pending. Foreign-record isolation and restricted-runtime DB gates remain open.
+
+
+## 2026-12-11 — Staff Substitution authentication CI checkpoint (Batch 32)
+
+- Revalidated the missing/invalid authentication test against the exact fake token validator: only `valid-test-token` is accepted; the test uses no header and `Bearer invalid-test-token` for its two denial cases across all seven substitution routes.
+- Backend CI run [48711315497](https://github.com/TheSumitNain/school-management-system/actions/runs/48711315497): ephemeral PostgreSQL setup and migration application completed; Go/PostgreSQL test step was still running and `go vet` was pending at checkpoint.
+- Frontend CI run [48711315546](https://github.com/TheSumitNain/school-management-system/actions/runs/48711315546): TypeScript/Vite build passed; Playwright suite was still running at checkpoint.
+- Supplement 29 records the evidence and explicitly leaves final CI conclusion open; documentation commit: `1d47bf23f95550471fa9e81e716736f5a6f083e9`.
+- Do not claim full CI green until both workflows finish. Foreign actual-record-ID isolation and restricted `school_runtime` tests remain pending.
+
+
+## 2026-12-11 — Foreign-record isolation fixture schema gate (Batch 33)
+
+- Rechecked V4/V13/V17/V26/V28/V57/V60/V105 source. A valid second-school fixture can be built entirely inside a rollback-scoped integration transaction; V13 provisions the foreign school's system roles automatically.
+- Fixture requires two foreign teaching users/profiles, one AY/class/section/subject, two periods, matching assignments and two timetable entries. The foreign substitution and uncovered decision must use separate lesson periods to avoid V60/V105 same-lesson/date conflicts.
+- Next assertions use actual generated foreign record IDs: home list exclusion, cancel/replace foreign substitution rejection, uncovered list exclusion, foreign timetable ID mark rejection, and foreign timetable ID candidate lookup not-found.
+- Do not substitute fabricated IDs or wrong-school-parameter tests for record-level tenant isolation.
+- Supplement 29 Batch 33 documents exact source prerequisites and test assertions. Implementation and PostgreSQL execution remain pending.
+- Current PR CI for previous head `79fbf6fd3cbd7aa6a82b0ab58e23891a9833e918`: frontend build complete/pass with Playwright still running; backend migrations complete with Go/PostgreSQL tests running and vet pending. A documentation-only commit now follows, so final CI for the new head must be checked separately.
+
+
+## 2026-12-11 — Actual foreign-record tenant isolation test added (Batch 34)
+
+- Added `TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration` in `backend/internal/repository/staff_substitution_tenant_isolation_integration_test.go`.
+- The rollback-scoped fixture creates a real second school, two foreign teaching users/profiles, a foreign School Admin, valid academic/assignment/timetable records, one real foreign substitution ID and one real foreign uncovered-decision ID.
+- Assertions cover home-list exclusion, cancel/replace rejection by actual foreign substitution ID, uncovered-list exclusion, foreign timetable ID mark rejection, and foreign timetable ID candidate lookup not-found.
+- Source review corrected the fixture to use a foreign School Admin as the teacher-assignment actor, as required by V17.
+- Supplement 29 Batch 34 documents exact scope and test status. Source is added; Go compilation/formatting and PostgreSQL execution remain pending CI. This does not prove restricted `school_runtime` privileges.
+
+
+## 2026-12-11 — Home actor fixture hardening (Batch 35)
+
+- Review of `newPostgresIntegrationRepository` confirmed it creates a user/principal but no `staff_profiles` row.
+- Added a same-school active staff profile for the home test actor before assigning the School Admin role, ensuring the repository authorization path can proceed to tenant-scope assertions.
+- Supplement 29 records the finding and correction. Latest CI for the corrected source is pending; do not treat earlier CI for the prior source revision as proof of this correction.
+
+
+## 2026-12-11 — CI role-assignment fixture correction (Batch 35)
+
+- Backend CI run `48712441860` executed the new tenant-isolation integration test and failed during fixture setup because a Platform Admin attempted to assign routine Teacher roles; V24 correctly requires a same-school School Admin for routine staff-role assignments.
+- Corrected fixture: Platform Admin with `platform.school_admins.create` assigns the foreign School Admin role; that foreign School Admin assigns Teacher roles to the two foreign teaching principals.
+- Corrected the Platform Admin lookup to require the exact permission and aligned the bootstrap skip reason.
+- This is a fixture-only correction. Latest corrected test still awaits fresh CI execution. Earlier frontend Playwright run was cancelled after its production build passed.
+
+
+## 2026-12-11 — Staff Substitution tenant-isolation fixture correction (Batch 36)
+
+- Inspected backend CI run [48713034798](https://github.com/TheSumitNain/school-management-system/actions/runs/48713034798) for PR head `abcf184bbe3a335cdd9ba6684ab7f1e27b758dc3`. The only failing Go test was `TestStaffSubstitutionRejectsActualForeignSchoolRecordsPostgresIntegration`; it failed while creating a foreign timetable entry with SQLSTATE PZ002, “school timezone is not configured.”
+- Root cause: the newly inserted foreign school has a null timezone. V96 date-sensitive trigger logic correctly fails closed; the integration calendar context only represents the home school and does not configure the foreign tenant.
+- Batch 36 correction: explicitly set the foreign fixture school's timezone to `Asia/Kolkata` inside the rollback-scoped transaction before creating foreign assignments/timetable entries. No migration, permanent grant, production/shared DB, or runtime application behavior changed.
+- Evidence and validation boundary are recorded in Supplement 29, Batch 36. Fresh backend CI is required; foreign-record isolation remains unverified until the corrected test passes. `go vet` was skipped in the failed workflow.
+- Next: inspect fresh CI, then proceed to isolated restricted-runtime role validation without repeating completed migration/trigger inventories or adding unapproved grants.
+
+
+## 2026-12-11 — Staff Substitution privilege semantics checkpoint (Batch 37)
+
+- Added Supplement 29 Batch 37: distinguish trigger creation-time EXECUTE checks from runtime trigger firing; document invoker-context trigger side effects, row-lock ACL requirements, independent sequence privileges, object ownership, memberships and default privileges.
+- Runtime role acceptance checklist now requires actual DML under a restricted login against a disposable migrated cluster; catalog privilege output alone is not sufficient. Explicit negative cases include audit/uncovered history mutation, DDL, ownership changes, trigger disabling, cross-tenant IDs and SET ROLE/inherited owner powers.
+- No grants, roles, migrations, production/shared DB or application behavior changed. Do not treat trigger-function EXECUTE ACL=false by itself as a runtime failure; installed trigger firing is distinct from a direct function call.
+- Fresh CI for head 096ceaa326118656501c6fbd22ba50b5c5a301d9 was in progress at checkpoint (backend run 48713763202; frontend run 48713763383). Follow up for final results before advancing tenant-isolation or Playwright acceptance state.
+
+
+## 2026-12-11 — Staff Substitution trigger lock-target inventory (Batch 38)
+
+- Re-read the actual V60, V105, V106 and V107 trigger SQL and documented each explicit row-lock target in Supplement 29.
+- Explicit locks: timetable_entries (V60/V105 FOR UPDATE); staff_profiles (V60 FOR UPDATE and V106 FOR SHARE); users (V60 FOR UPDATE OF sp,u); teacher_subject_assignments (V60 FOR UPDATE); staff_leave_requests (V107 FOR SHARE).
+- Added separate plain-SELECT dependencies and V105 audit_events INSERT / uncovered-period UPDATE side effects. The runtime test must include an existing open uncovered row to exercise the automatic UPDATE trigger path.
+- This is source-level inventory only. Effective ACLs, column-level minimum grants, sequence/FK/trigger-chain behavior and restricted-role execution remain unverified. No grants, roles, migrations or database changes.
+- Supplement 29 Batch 38 commit: aa0fa4aa0855c55da7e3f0a5c2a99d56ef9dc050.
+
+
+## 2026-12-11 — Staff Substitution runtime identity boundary (Batch 39)
+
+- Verified backend CI run [48714118361](https://github.com/TheSumitNain/school-management-system/actions/runs/48714118361) on head afa5beb: ephemeral PostgreSQL 18 migration, full Go/PostgreSQL integration tests and go vet all passed. This includes the corrected actual-foreign-record tenant-isolation integration test.
+- Inspected the workflow environment and job: migrations and integration tests connect as DB_USER=postgres. The CI pass is not least-privilege runtime-role evidence.
+- The read-only audit script's school_runtime example is an input placeholder, not role provisioning. The checked workflow does not create a distinct runtime login or establish an owner/migrator/runtime identity model.
+- Recorded audit-script gaps for database ACLs, column-level ACLs, schema ownership and transitive membership/SET ROLE reachability in Supplement 29 Batch 39.
+- No roles, grants, migrations, application code, or databases were changed. Restricted-role execution remains pending; do not claim runtime least-privilege acceptance.
+
+
+## 2026-12-11 — Staff Substitution audit-script expansion (Batch 40)
+
+- Extended backend/scripts/audit_runtime_db_privileges.sql with read-only database CONNECT/CREATE/TEMP and owner reporting, per-column effective ACLs, schema ownership, and recursive role-membership / SET ROLE path reporting.
+- The script remains non-mutating and requires an existing role supplied by the operator; it does not provision school_runtime or grant privileges.
+- PostgreSQL 18 execution/syntax validation is still pending. Do not treat source addition as a successful audit run or restricted-role acceptance.
+- No role, grant, migration, application runtime code or database was changed.
+- Supplement 29 records the exact additions and verification boundary.
+
+
+## 2026-12-11 — CI execution gate for runtime privilege audit (Batch 41)
+
+- Added a backend CI step to execute backend/scripts/audit_runtime_db_privileges.sql against the ephemeral PostgreSQL 18 service after migrations.
+- The step uses the existing postgres CI identity strictly to validate SQL/catalog compatibility; it is not restricted-runtime testing and does not prove least-privilege acceptance.
+- Commit: 49157094f500f9053d3892eba49f2f15b14953a1. Fresh backend CI result is pending.
+- Backend CI on prior head 4db7500 passed migrations, Go/PostgreSQL tests and go vet. Frontend build passed; full Playwright remained in progress at last check.
+- No role, grant, migration or persistent database changed.
+
+
+## 2026-12-11 — Restricted-role harness prerequisites (Batch 42)
+
+- Inspected the shared PostgreSQL integration helper and Staff Substitution integration suites. The helper enforces DB_NAME=school_management_test but provisions fixtures and runs repository calls through one DB_USER/DB_PASSWORD pool.
+- Existing Staff Substitution tests already cover tenant isolation, trigger paths, concurrency and audit rollback; reuse them rather than duplicating fixtures.
+- Recorded the required two-pool architecture in Supplement 29: privileged setup/assertion pool plus separately provisioned non-superuser runtime pool. Verify current_user/session_user on the runtime connection.
+- No runtime role model is defined by the inspected helper/workflow. No role or grants were created; do not guess a production grant matrix.
+- Batch 41 audit SQL execution step passed in the current PostgreSQL 18 CI run; full backend tests and vet are still running at last check.
+- No application code, test helper, migration or database changed.
+
+
+## 2026-12-11 — Migration owner-role mechanism discovery (Batch 43)
+
+- Found existing DB_MIGRATION_ROLE support in backend/cmd/migrate/main.go: migration connects as DB_USER and uses PostgreSQL startup role options to assume the migration owner role.
+- Found an opt-in end-to-end PostgreSQL test in backend/cmd/migrate/main_test.go. It verifies current_user/session_user separation and ownership of a probe table plus migration versions table; it is gated by RUN_MIGRATION_ROLE_INTEGRATION_TESTS=1 and is not currently run by CI.
+- V4 explicitly requires audit_events ownership to remain separate from the application runtime role. V13/V60 also define SECURITY DEFINER trigger functions with PUBLIC EXECUTE revoked.
+- This establishes an existing owner-role mechanism, but not its deployment adoption, runtime membership/grants, or least-privilege repository execution. Backend CI still migrates and tests as postgres.
+- Recorded the corrected finding and next CI-only validation step in Supplement 29. No production role, grant, migration, application code, or persistent database changed.
+
+
+## 2026-12-11 — CI migration owner-role exercise (Batch 44)
+
+- Backend CI now provisions a disposable NOLOGIN school_owner role, executes the existing migration login/owner separation integration test, and applies all migrations with DB_MIGRATION_ROLE=school_owner.
+- Corrected privilege grants: CREATE on database, USAGE/CREATE on public schema, and TEMP on database. TEMP is not a schema privilege.
+- Initial workflow attempt was superseded before reaching role setup; corrected commit b48b8d41a33e1f184497f2efec73583f11a629d0. Backend CI run 48715811957 is pending/queued at note time.
+- No persistent database or production role/grant changed. Runtime-role repository tests remain pending.
+
+
+## 2026-12-11 — Migration-owner CI passed; protected-object assertions added (Batch 45)
+
+- Backend CI run 48715811957 passed: disposable owner provisioning, migration role end-to-end test, all migrations under school_owner, read-only privilege audit SQL, full Go/PostgreSQL integration suite, and go vet.
+- Added backend/scripts/assert_migration_object_ownership.sql to assert NOLOGIN/non-superuser owner identity, ownership of audit_events and Staff Substitution tables, and owner/SECURITY DEFINER attributes of selected migration functions.
+- Added a CI step to execute the new assertion after migrations. This new step is awaiting its own CI run and must not yet be marked PASS.
+- The integration suite still uses postgres as the runtime/test login; restricted runtime-role operation tests are not yet implemented. No persistent DB roles/grants changed.
+
+
+## 2026-12-11 — Protected-object ownership assertion CI passed (Batch 45)
+
+- Backend push CI run 48716135425 passed all steps, including the new read-only object ownership assertion, full Go/PostgreSQL integration suite, and go vet.
+- The assertion verified school_owner is NOLOGIN/non-superuser; owns audit_events and both Staff Substitution tables; and owns the selected V4/V13/V60/V105/V106/V107 functions with expected SECURITY DEFINER flags.
+- Important limitation: CI still authenticates migrations as postgres superuser before SET ROLE school_owner. Next gate is a non-superuser school_migrator login with explicit SET ROLE membership.
+- Frontend PR run 48716194153 has build and Chromium installation passed; Playwright remains in progress at note time.
+
+
+## 2026-12-11 — Non-superuser migration login CI gate added (Batch 46)
+
+- Replaced postgres-superuser migration authentication in CI with a disposable school_migrator LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE role.
+- Granted database CONNECT and membership in school_owner. The existing migration end-to-end test now verifies session_user=school_migrator and current_user=school_owner; full migrations use the same identity.
+- Extended protected-object assertions to validate migrator attributes and membership SET/INHERIT flags.
+- Bootstrap postgres remains for ephemeral role provisioning and read-only catalog assertions only.
+- CI for the new gate is pending. This still does not implement or prove the API runtime role's least-privilege permissions. No persistent database changed.
+
+
+## 2026-12-11 — API runtime identity boundary (Batch 47)
+
+- Confirmed the API uses `DB_USER` / `DB_PASSWORD` directly through `database.Connect`; it does not apply `DB_MIGRATION_ROLE`.
+- The migration CLI separately uses `DB_USER` as the authenticating migrator login and optionally assumes `DB_MIGRATION_ROLE` as the NOLOGIN object owner. Use process-specific environment/secret sets; do not add a redundant `DB_RUNTIME_USER` setting.
+- Confirmed the shared PostgreSQL integration fixture creates fixtures and runs operations through one pool, so changing the entire suite to a restricted login would incorrectly require fixture/cleanup privileges from runtime.
+- Defined the two-pool contract for a focused restricted-runtime test: privileged setup/assertion pool, isolated runtime pool, explicit `session_user` / `current_user` assertions, trigger-path operations, and negative DDL/audit mutation/SET ROLE checks.
+- Added [Staff Substitution API Runtime Identity Supplement 30](../product/STAFF-SUBSTITUTION-API-RUNTIME-IDENTITY-SUPPLEMENT-30.md).
+- No application code, migration, role, grant, production setting, or persistent database changed. The least-privilege grant matrix and runtime execution proof remain pending.
+
+
+## 2026-12-11 — Batch 46 CI result and frontend rerun
+
+- Backend push CI run [48716514988](https://github.com/TheSumitNain/school-management-system/actions/runs/48716514988) completed **PASS**: disposable non-superuser migrator login, migration-owner separation, all migrations, read-only privilege audit SQL, protected-object ownership assertions, full Go/PostgreSQL integration suite, and `go vet`.
+- Frontend run [48716563084](https://github.com/TheSumitNain/school-management-system/actions/runs/48716563084) completed with production build and Chromium installation passed, but the Playwright step was **cancelled**. It is not a frontend acceptance pass.
+- A second attempt was explicitly queued for the cancelled frontend job; inspect its final result before claiming Playwright acceptance.
+- Batch 47 added the API runtime identity boundary in Supplement 30 and this status record. Documentation-only updates do not change the backend code checkpoint.
+- PR #8 remains Draft and unmerged. Restricted API runtime-role operations and the approved minimum grant matrix remain pending.
+
+
+## 2026-12-11 — Restricted API runtime role boundary test (Batch 48)
+
+- Added an opt-in PostgreSQL integration test that connects independently as `school_runtime`, while existing integration fixture setup remains on the privileged CI identity.
+- CI provisions disposable `school_runtime` with LOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, database CONNECT and schema USAGE only; no table grants or migration-owner membership.
+- The restricted connection asserts `session_user/current_user`, role flags, database/schema CREATE denial, no public object ownership, no MEMBER/SET path to `school_owner`, and denial of audit UPDATE/DELETE/TRUNCATE, schema CREATE and SET ROLE to owner.
+- Added [Restricted Runtime Role Supplement 31](../product/STAFF-SUBSTITUTION-RESTRICTED-RUNTIME-ROLE-SUPPLEMENT-31.md).
+- Backend CI for code commit `c663d1370239bff35c6e5c8bdd9b7ab1a4663527` is in progress. Do not mark the test passed until the full Go/PostgreSQL suite and vet finish.
+- This is negative privilege-boundary proof only. Successful Staff Substitution operations, trigger execution under runtime identity, and the complete minimum grant matrix remain pending. No production/persistent database changed.
+
+
+## 2026-12-11 — Restricted runtime privilege audit identity correction (Batch 49)
+
+- Reviewed Batch 48's runtime-role test and identified an important interpretation boundary: `school_runtime` currently has only database CONNECT and public schema USAGE, so audit UPDATE/DELETE/TRUNCATE denial proves a deny-all baseline, not append-only behavior after legitimate API write grants are introduced.
+- Changed backend CI to execute the read-only `audit_runtime_db_privileges.sql` inventory by authenticating as `school_runtime`, rather than passing the bootstrap `postgres` login as the runtime role argument. The report now observes effective privileges from the restricted identity and validates catalog visibility under that login.
+- The full Go/PostgreSQL integration suite continues to use the privileged fixture identity; the focused restricted-runtime test continues to use its own connection. No broad DB_USER swap, production setting, permanent grant, role, migration, or persistent database change.
+- Added [Staff Substitution Runtime Audit Identity Correction — Supplement 32](../product/STAFF-SUBSTITUTION-RUNTIME-AUDIT-IDENTITY-SUPPLEMENT-32.md).
+- Fresh backend CI is required for the workflow change. Positive V60/V105/V106/V107 runtime workflows, legitimate API grants, and audit immutability after those grants remain pending.
+
+
+## 2026-12-11 — Runtime grant dependency analysis (Batch 50)
+
+- Derived candidate runtime object dependencies from `staff_substitution_repository.go`, `academic_repository.go`, `principal_authorization_repository.go`, `timetable_repository.go`, and V60 migration SQL.
+- Confirmed the runtime path includes live RBAC reads (principals/users/schools, roles and permission/delegation/override relations), feature writes to `staff_substitutions`, audit INSERT, and trigger-side row-lock/read dependencies across timetable, staff profile, users, teacher assignments, academic year, leave request, section/class/subject and period relations.
+- Recorded V105 uncovered-period update and V106/V107 row-share dependencies as acceptance paths that must be proven under the runtime login. Candidate grant shape is explicitly not a grant script; no privileges have been granted.
+- Added [Staff Substitution Runtime Grant Dependency Analysis — Supplement 33](../product/STAFF-SUBSTITUTION-RUNTIME-GRANT-DEPENDENCY-SUPPLEMENT-33.md).
+- Batch 49 CI: restricted runtime login completed the privilege audit; full Go/PostgreSQL suite was still running at the latest poll and go vet remained pending. No pass claim until final run conclusion.
+
+
+## 2026-12-11 — Batch 49 CI completion
+
+- Backend workflow run [48718150003](https://github.com/TheSumitNain/school-management-system/actions/runs/48718150003) completed successfully. The restricted-login runtime privilege inventory, migration-owner role setup, migration execution, protected-object ownership assertions, full Go/PostgreSQL integration suite, and `go vet` all passed.
+- This confirms the read-only inventory works when authenticated as `school_runtime`; it does not yet prove successful feature DML or the final minimum API grant matrix. Those remain open and are documented in Supplement 33.
+
+
+## 2026-12-11 — Restricted runtime two-pool harness contract (Batch 51)
+
+- Inspected the current runtime boundary integration test: it proves login/ownership/schema/owner-role denials only; it does not perform successful Staff Substitution DML.
+- Confirmed the existing `newPostgresIntegrationRepository` helper wires fixture setup and repository operations to one privileged pool, so it cannot be reused directly as runtime acceptance proof.
+- Specified the required two-pool harness: privileged setup/assertion pool for fixtures/grant provisioning/assertions/cleanup; dedicated `school_runtime` pool used exclusively by `NewAcademicRepository(runtimePool)` for list/create/cancel/replace and trigger workflows. Live RBAC authorization must execute normally under runtime identity.
+- Added [Staff Substitution Restricted Runtime Test Harness Design — Supplement 34](../product/STAFF-SUBSTITUTION-RESTRICTED-RUNTIME-HARNESS-SUPPLEMENT-34.md).
+- No grants, migrations, production settings, or persistent DB changes were made. Successful runtime DML remains pending.
+
+
+## 2026-12-11 — Restricted runtime list-path test scaffold (Batch 52)
+
+- Added an opt-in two-pool integration test. The privileged pool creates the school/user/role fixture; a distinct `school_runtime` pgxpool is passed to `NewAcademicRepository` for `ListStaffSubstitutions` and its live RBAC authorization queries.
+- The test asserts `session_user=current_user` equals the dedicated runtime login. Fixture role seeding is privileged and isolated; no runtime operation uses trigger bypass or elevated identity.
+- The test is deliberately gated by `STAFF_SUBSTITUTION_RUNTIME_LIST_TEST=1`. The current CI workflow still provisions only CONNECT and schema USAGE; the relation-level SELECT grant update was blocked and was not applied. Therefore the positive list test has not run and is not claimed as passing.
+- Added [Restricted Runtime List-Path Test — Supplement 35](../product/STAFF-SUBSTITUTION-RUNTIME-LIST-TEST-SUPPLEMENT-35.md). No production or persistent database changes were made.
+
+
+## 2026-12-11 — Disposable runtime list grants and automatic test execution (Batch 53)
+
+- The restricted runtime list test now provisions only the required SELECT relation grants through its privileged fixture pool, after confirming the runtime login is exactly `school_runtime`. The existing fixture helper enforces `school_management_test` before any fixture creation.
+- The test no longer requires a separate opt-in flag; the backend CI step already supplies runtime credentials, so the positive list test runs automatically with the PostgreSQL integration suite.
+- No write/sequence/schema-create/database-create/ownership/migration-owner privileges are granted. The actual list repository call continues to use a separate `school_runtime` pgxpool.
+- Added [Restricted Runtime List Test — Disposable Grant Execution (Supplement 36)](../product/STAFF-SUBSTITUTION-RUNTIME-LIST-GRANT-SUPPLEMENT-36.md). CI completion is pending; no pass claimed yet.
+
+
+## 2026-12-11 — Restricted runtime list CI pass and tenant-denial assertion (Batches 53–54)
+
+- Batch 53 backend CI run `48719010544` completed successfully: migration role setup/separation, migrations, restricted runtime privilege audit, protected ownership assertions, full PostgreSQL-backed Go tests, and `go vet ./...` all passed. The opt-in runtime list test ran automatically using the disposable `school_runtime` credentials.
+- Batch 54 extends the same runtime list test: a principal from the fixture school must receive `ErrStaffSubstitutionAccessDenied` when attempting to list against a second disposable tenant. The new assertion is committed and awaits CI validation.
+- Added [Restricted Runtime Tenant-Isolation Check (Supplement 37)](../product/STAFF-SUBSTITUTION-RUNTIME-TENANT-ISOLATION-SUPPLEMENT-37.md).
+- This proves only authorized empty-list access in Batch 53; Batch 54 tests tenant authorization denial. Non-empty tenant row isolation, runtime writes, audit INSERT/immutability, trigger dependencies, and permission revocation remain unproven.
+
+
+## 2026-12-11 — Audit INSERT baseline denial added (Batch 55)
+
+- Added a negative assertion that the current SELECT-only `school_runtime` baseline cannot INSERT into `audit_events` (expects SQLSTATE `42501`). Existing UPDATE/DELETE/TRUNCATE denial checks remain.
+- This is intentionally a baseline restriction; later positive workflow tests must grant only the required INSERT capability and then prove UPDATE/DELETE/TRUNCATE remain denied.
+- Added [Runtime Audit Insert Baseline Denial (Supplement 38)](../product/STAFF-SUBSTITUTION-RUNTIME-AUDIT-INSERT-BASELINE-SUPPLEMENT-38.md). CI validation pending.
+
+
+## 2026-12-11 — Non-empty restricted runtime list test added (Batch 56)
+
+- Added a separate two-pool PostgreSQL integration test that seeds a real, V60-trigger-validated substitution using the privileged setup pool and verifies exactly that row is returned through the `school_runtime` pool.
+- The runtime login receives only the existing SELECT surface. No runtime write grants were added.
+- Backend CI run `48720937003` passed the corrected non-empty runtime list integration test, full Go/PostgreSQL suite, migration-owner checks, privilege audit, ownership assertions, and `go vet ./...`. It does not prove create/cancel/replace or audit INSERT.
+- Details: [Non-empty Restricted Runtime List Proof (Supplement 39)](../product/STAFF-SUBSTITUTION-RUNTIME-NONEMPTY-LIST-SUPPLEMENT-39.md).
+
+## 2026-12-11 — Runtime non-empty list CI correction (Batch 56)
+
+- Backend run [48720166107](https://github.com/TheSumitNain/school-management-system/actions/runs/48720166107) passed database provisioning, migration-owner separation, migrations, restricted-runtime privilege audit, and protected-object ownership assertions, but the Go test step failed at compile time because the runtime integration test import block contained literal backslash characters. This was a source syntax error; PostgreSQL runtime behavior was not reached, and `go vet` was skipped.
+- Corrected the import block in commit `406f2c5aee1a40169fcce7100f4113c7c5ace9c3`. No test logic, grant, migration, or database setting changed.
+- Added [Runtime Non-Empty List CI Correction — Supplement 40](../product/STAFF-SUBSTITUTION-RUNTIME-NONEMPTY-LIST-CI-CORRECTION-SUPPLEMENT-40.md).
+- Fresh backend CI validation is required. Batch 56 remains pending until the corrected full Go/PostgreSQL suite and `go vet` pass; no production/persistent database was changed.
+
+## 2026-12-11 — Second runtime import syntax correction (Batch 56)
+
+- Backend run [48720780807](https://github.com/TheSumitNain/school-management-system/actions/runs/48720780807) again passed database setup, migration-owner separation, migration application, restricted-runtime audit, and object-ownership assertions. Go compilation then identified a second import-block syntax issue: a trailing comma after the `errors` import path. `go vet` was skipped because tests did not compile.
+- Removed the invalid comma in commit `17d61d31eecc61cff8de94a8565b1e4fe478e33d`. No runtime behavior, grant, migration, or database setting changed.
+- Added [Second Runtime Import Correction — Supplement 41](../product/STAFF-SUBSTITUTION-RUNTIME-NONEMPTY-LIST-CI-CORRECTION-SUPPLEMENT-41.md).
+- Batch 56 remains pending fresh CI validation; do not count either failed compile run as a runtime list test result.
+
+## 2026-12-11 — Runtime create dependency inventory (Batch 57)
+
+- Traced `CreateStaffSubstitution` direct SQL and reviewed V103, V105, V106, and V107 trigger definitions. Recorded direct authorization/timezone/timetable/substitution/audit operations and trigger-side reads, row locks, uncovered-period update, and audit writes.
+- Confirmed V103 uses a narrowly scoped SECURITY DEFINER timezone-lock helper with PUBLIC EXECUTE revoked and conditional EXECUTE grant to `school_runtime`; direct `schools` UPDATE is not required by that helper.
+- Identified that V105's automatic open-uncovered resolution requires limited UPDATE on `staff_substitution_uncovered_periods`; V106/V107 row locks may require narrowly scoped UPDATE privileges in addition to SELECT. Exact column grants remain unapproved pending actual restricted-role tests.
+- The original V60 trigger body still needs complete inventory before the create grant matrix is final. No grants were added.
+- Added [Runtime Create Dependency Analysis — Supplement 42](../product/STAFF-SUBSTITUTION-RUNTIME-CREATE-DEPENDENCY-ANALYSIS-SUPPLEMENT-42.md).
+- Batch 56 later closed successfully in backend CI run `48720937003` as recorded in the closure entry above. No runtime write grants or production/persistent database changes were made.
+
+
+## 2026-12-11 — Complete substitution create trigger inventory (Batch 58)
+
+- Completed source-level inspection of the original V60 INSERT guard and the V105/V106/V107 trigger bodies. The full relation/lock/write chain is recorded in [Runtime Create Trigger Inventory — Supplement 43](../product/STAFF-SUBSTITUTION-RUNTIME-CREATE-TRIGGER-INVENTORY-SUPPLEMENT-43.md).
+- V60 row-locks `timetable_entries`, `staff_profiles`, `users`, and `teacher_subject_assignments`; V105 also row-locks `timetable_entries`; V106 row-locks `staff_profiles`; V107 row-locks linked `staff_leave_requests`.
+- V105's AFTER INSERT resolver updates only `status`, `resolved_by_principal_id`, `resolved_at`, and `resolved_substitution_id` on a matching open uncovered-period declaration; its audit trigger writes to `audit_events`.
+- PostgreSQL row-locking SELECT requires UPDATE privilege on locked relations. Because a column-level UPDATE grant still permits direct mutation of that column, no lock-related UPDATE grants have been approved. The supplement records controlled SECURITY DEFINER options and required negative-DML/ownership tests.
+- No runtime grants, migrations, or database objects changed. At the time this inventory was committed, corrected CI run `48720937003` was still executing; its later successful completion is recorded in the subsequent Batch 56 closure entry below.
+
+
+## 2026-12-11 — SECURITY DEFINER boundary review for substitution create (Batch 59)
+
+- Confirmed CreateStaffSubstitution attaches no implicit calendar: it requires an authenticated schooltime.Calendar already present in context, then locks the school timezone through V103's SECURITY DEFINER helper before reading the timetable entry.
+- Reviewed the full trigger bodies: V60 validation locks timetable/staff/user/teacher-subject rows; V106 and V107 take additional FOR SHARE locks; V105's resolver performs a narrowly constrained open-to-resolved UPDATE and its audit trigger inserts the resolution audit.
+- SECURITY DEFINER is technically viable for these trusted trigger functions because they are owned by the migration owner when migrations run under SET ROLE school_owner, and their bodies schema-qualify application relations and set search_path=pg_catalog,public. However, changing trigger functions to SECURITY DEFINER broadens the authority of every DML caller that can fire those triggers. The migration must therefore preserve immutable-transition checks, explicitly assert function ownership/security/search_path, and include negative direct-DML tests on all trigger target relations.
+- A runtime Create test must attach a calendar using schooltime.NewCalendar + schooltime.WithCalendar; a context without the authenticated calendar must fail before SQL writes. No timezone should be inferred from DB or environment.
+- No migration, grant, code, or database object changed in this batch. No UPDATE grant was given to school_runtime.
+- Details: [Runtime Create Trigger Inventory — Supplement 43](../product/STAFF-SUBSTITUTION-RUNTIME-CREATE-TRIGGER-INVENTORY-SUPPLEMENT-43.md). The next implementation batch should first add the dedicated create test fixture with the authenticated calendar context, then introduce the narrowly scoped trigger-function privilege migration only after negative-DML acceptance cases are specified.
+
+
+## 2026-12-11 — Restricted runtime create calendar gate (Batch 60)
+
+- Added a separate-identity PostgreSQL integration test that calls the real `CreateStaffSubstitution` method as `school_runtime` without an authenticated school calendar and expects `ErrSchoolTimezoneNotConfigured`.
+- The test grants only the RBAC SELECT relations required to reach the calendar gate. It does not grant runtime INSERT/UPDATE/DELETE or change any migration/database object.
+- This is a fail-closed context proof only; it does not establish a successful create, trigger execution under runtime, or audit INSERT.
+- Code commit: `d9a8c2db12eeab2a831bf9cdb0e7f02f6fb6f180`. Documentation: [Restricted Runtime Create Calendar Gate Test — Supplement 45](../product/STAFF-SUBSTITUTION-RUNTIME-CREATE-CALENDAR-GATE-SUPPLEMENT-45.md).
+- Backend CI validation is pending; do not count this test as passed until the Go/PostgreSQL suite and `go vet ./...` complete successfully. No production or persistent DB was changed.

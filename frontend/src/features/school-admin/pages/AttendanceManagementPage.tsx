@@ -9,7 +9,8 @@ import type { AttendanceRecord } from "../api";
 import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
-import { schoolDateValue } from "../../../shared/date/schoolDate";
+import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import "./AttendanceManagementPage.css";
 
 type Props = { permissions: string[] };
@@ -20,9 +21,6 @@ const statuses = [
   { value: "late", label: "Late" },
   { value: "excused", label: "Excused" },
 ];
-function localDateValue() {
-  return schoolDateValue();
-}
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Attendance could not be saved. Please try again.";
 }
@@ -36,42 +34,49 @@ export function AttendanceManagementPage({ permissions }: Props) {
   const canUpdateSameDay = permissions.includes("attendance.update_same_day");
   const canCorrectPast = permissions.includes("attendance.correct_past");
 
-  const today = localDateValue();
+  const { timeZone, configured } = useSchoolTimezone();
+  const today = configured && timeZone ? schoolDateValueForTimezone(timeZone) : "";
   const [academicYearID, setAcademicYearID] = useState(0);
   const [sectionID, setSectionID] = useState(0);
-  const [date, setDate] = useState(localDateValue);
+  const [date, setDate] = useState("");
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
 
   const yearsQuery = useSchoolStudentAcademicYearsQuery(canReadYears && canRead);
   const years = yearsQuery.data?.academic_years ?? [];
   // Closed years remain selectable for authorized historical attendance corrections.
-  const selectableYears = useMemo(() => years.filter(year => year.status !== "planned" && year.starts_on.slice(0, 10) <= today), [years, today]);
+  const selectableYears = useMemo(() => years.filter(year => year.status !== "planned" && (!today || year.starts_on.slice(0, 10) <= today)), [years, today]);
   const requestedYearIsSelectable = selectableYears.some(year => year.id === academicYearID);
   const effectiveYearID = (requestedYearIsSelectable ? academicYearID : 0) || selectableYears.find(year => year.is_current)?.id || selectableYears.find(year => year.status === "active")?.id || selectableYears[0]?.id || 0;
   const selectedYear = selectableYears.find(year => year.id === effectiveYearID);
-  const attendanceDateMin = selectedYear?.starts_on.slice(0, 10) ?? today;
-  const attendanceYearEnd = selectedYear?.ends_on.slice(0, 10) ?? today;
-  const attendanceDateMax = selectedYear ? (attendanceYearEnd < today ? attendanceYearEnd : today) : today;
-  const attendanceDate = date < attendanceDateMin ? attendanceDateMin : date > attendanceDateMax ? attendanceDateMax : date;
+  const attendanceDateMin = selectedYear?.starts_on.slice(0, 10);
+  const attendanceYearEnd = selectedYear?.ends_on.slice(0, 10);
+  const attendanceDateMax = attendanceYearEnd ? (today && attendanceYearEnd > today ? today : attendanceYearEnd) : undefined;
+  const attendanceDate = date && attendanceDateMin && date < attendanceDateMin
+    ? attendanceDateMin
+    : date && attendanceDateMax && date > attendanceDateMax ? attendanceDateMax : date;
   const sectionsQuery = useSchoolStudentSectionsQuery(effectiveYearID, canReadSections && canRead);
   const sections = (sectionsQuery.data?.sections ?? []).filter(section => section.is_active);
   const enrollmentsQuery = useSchoolStudentEnrollmentsQuery(effectiveYearID, canReadRoster && canRead && sectionID > 0);
   const attendanceQuery = useSchoolAttendanceQuery(
     { academicYearID: effectiveYearID, sectionID, date: attendanceDate },
-    canRead && effectiveYearID > 0 && sectionID > 0 && attendanceDate.length === 10,
+    canRead && configured && effectiveYearID > 0 && sectionID > 0 && attendanceDate.length === 10,
   );
   const markMutation = useMarkSchoolAttendanceMutation();
   const updateMutation = useUpdateSchoolAttendanceMutation();
+
+  useEffect(() => {
+    if (today && !date) setDate(today);
+  }, [today, date]);
 
   useEffect(() => {
     if (sectionID > 0 && !sections.some(section => section.id === sectionID)) setSectionID(0);
   }, [sectionID, sections]);
 
   useEffect(() => {
-    if (!selectedYear) return;
-    if (date < attendanceDateMin) setDate(attendanceDateMin);
-    else if (date > attendanceDateMax) setDate(attendanceDateMax);
+    if (!selectedYear || !date) return;
+    if (attendanceDateMin && date < attendanceDateMin) setDate(attendanceDateMin);
+    else if (attendanceDateMax && date > attendanceDateMax) setDate(attendanceDateMax);
   }, [selectedYear?.id, attendanceDateMin, attendanceDateMax, date]);
 
   const enrollments = (enrollmentsQuery.data?.enrollments ?? [])
@@ -79,8 +84,8 @@ export function AttendanceManagementPage({ permissions }: Props) {
     .sort((a, b) => (a.roll_number ?? "").localeCompare(b.roll_number ?? "", undefined, { numeric: true }) || (a.student_name ?? "").localeCompare(b.student_name ?? ""));
   const attendance = attendanceQuery.data?.data ?? [];
   const attendanceByEnrollment = useMemo(() => new Map<number, AttendanceRecord>(attendance.map(item => [item.enrollment_id, item])), [attendance]);
-  const isPast = attendanceDate < today;
-  const isFuture = attendanceDate > today;
+  const isPast = Boolean(today && attendanceDate && attendanceDate < today);
+  const isFuture = Boolean(today && attendanceDate && attendanceDate > today);
   const busy = markMutation.isPending || updateMutation.isPending;
 
   function draftFor(enrollmentID: number): Draft {
@@ -135,6 +140,7 @@ export function AttendanceManagementPage({ permissions }: Props) {
         <button type="button" className="attendance-refresh" onClick={() => { void yearsQuery.refetch(); if (effectiveYearID) void sectionsQuery.refetch(); if (sectionID) { void enrollmentsQuery.refetch(); void attendanceQuery.refetch(); } }} disabled={busy}><RefreshCw size={15}/> Refresh</button>
       </div>
 
+      {!configured && <div className="attendance-feedback error" role="status">This school's timezone is not configured. Attendance dates cannot be validated or saved until a Platform Admin configures its IANA timezone. No IST or browser-time fallback is used.</div>}
       {feedback && <div className={"attendance-feedback " + feedback.kind} role="status">{feedback.message}</div>}
       {!canReadYears || !canReadSections || !canReadRoster ? (
         <div className="attendance-state"><b>Additional permissions required</b><span>To load the roster, your account needs academic_years.read, classes.read and students.read_basic.</span></div>
@@ -170,7 +176,7 @@ export function AttendanceManagementPage({ permissions }: Props) {
                 {enrollments.map(enrollment => {
                   const existing = attendanceByEnrollment.get(enrollment.id);
                   const draft = draftFor(enrollment.id);
-                  const canSave = !isFuture && (isPast ? canCorrectPast : existing ? canUpdateSameDay : canMark);
+                  const canSave = configured && !isFuture && (isPast ? canCorrectPast : existing ? canUpdateSameDay : canMark);
                   return <tr key={enrollment.id}>
                     <td><b>{enrollment.student_name || "Student"}</b><small>{enrollment.class_name_snapshot} · {enrollment.section_name_snapshot}</small></td>
                     <td>{enrollment.roll_number || "—"}</td>

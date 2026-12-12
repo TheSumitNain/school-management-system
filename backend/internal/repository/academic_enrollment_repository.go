@@ -225,6 +225,11 @@ func (r *AcademicRepository) ListStudentEnrollments(ctx context.Context, actorID
 	if err != nil { return nil, fmt.Errorf("begin student enrollment history read: %w", err) }
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := authorizeAcademic(ctx, tx, actorID, schoolID, "students.read_basic"); err != nil { return nil, err }
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	// The current-day class-in-charge visibility predicate below must observe
+	// the same school timezone for the lifetime of this read transaction.
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	rows, err := tx.Query(ctx, `SELECT e.id,e.school_id,e.student_id,e.academic_year_id,e.class_id,e.section_id,e.roll_number,
 		e.class_name_snapshot,e.section_name_snapshot,e.admission_number,e.admission_date,e.status,e.enrolled_at,e.ended_at,e.created_at,e.updated_at,st.full_name,
 		EXISTS (SELECT 1 FROM principal_roles pr JOIN roles r ON r.id=pr.role_id
@@ -233,8 +238,8 @@ func (r *AcademicRepository) ListStudentEnrollments(ctx context.Context, actorID
 		EXISTS (SELECT 1 FROM class_incharge_assignments cia
 		 WHERE cia.school_id=e.school_id AND cia.academic_year_id=e.academic_year_id
 		 AND cia.section_id=e.section_id AND cia.teacher_principal_id=$4 AND cia.revoked_at IS NULL
-		 AND cia.effective_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-		 AND (cia.effective_to IS NULL OR cia.effective_to >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)),
+		 AND cia.effective_from <= $5::date
+		 AND (cia.effective_to IS NULL OR cia.effective_to >= $5::date)),
 		st.status
 		FROM student_enrollments e
 		JOIN students st ON st.id=e.student_id AND st.school_id=e.school_id
@@ -271,14 +276,14 @@ func (r *AcademicRepository) ListStudentEnrollments(ctx context.Context, actorID
 						  AND cia.section_id=e.section_id
 						  AND cia.teacher_principal_id=$4
 						  AND cia.revoked_at IS NULL
-						  AND cia.effective_from <= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-						  AND (cia.effective_to IS NULL OR cia.effective_to >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)
+						  AND cia.effective_from <= $5::date
+						  AND (cia.effective_to IS NULL OR cia.effective_to >= $5::date)
 					)
 
 				)
 			)
 		  )
-		ORDER BY e.enrolled_at DESC,e.id DESC`, schoolID, yearID, studentID, actorID)
+		ORDER BY e.enrolled_at DESC,e.id DESC`, schoolID, yearID, studentID, actorID, today)
 	if err != nil { return nil, fmt.Errorf("list student enrollments: %w", err) }
 	defer rows.Close()
 	items := make([]StudentEnrollment, 0)

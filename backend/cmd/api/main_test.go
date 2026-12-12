@@ -235,7 +235,7 @@ func TestAuthMeWithValidToken(t *testing.T) {
 		},
 	}
 
-	router, err := setupTestRouter(fakeDatabase{}, nil, validator, fakePrincipalLoader{principal: &models.AuthPrincipal{ID: 10, Type: "staff", Status: "active", TokenVersion: 1, SchoolID: 2, Username: "tester"}}, fakePermissionLoader{permissions: []string{"users.read", "attendance.read"}})
+	router, err := setupTestRouter(fakeDatabase{}, nil, validator, fakePrincipalLoader{principal: &models.AuthPrincipal{ID: 10, Type: "staff", Status: "active", TokenVersion: 1, SchoolID: 2, SchoolTimezone: stringPointer("Asia/Kolkata"), Username: "tester"}}, fakePermissionLoader{permissions: []string{"users.read", "attendance.read"}})
 	if err != nil {
 		t.Fatalf("failed to setup router: %v", err)
 	}
@@ -251,11 +251,13 @@ func TestAuthMeWithValidToken(t *testing.T) {
 			http.StatusOK, rec.Code, rec.Body.String())
 	}
 
-	expectedBody := `{"must_change_password":false,"permissions":["attendance.read","users.read"],"principal_id":10,"principal_type":"staff","school_id":2,"status":"success","username":"tester"}`
+	expectedBody := `{"must_change_password":false,"permissions":["attendance.read","users.read"],"principal_id":10,"principal_type":"staff","school_id":2,"school_timezone":"Asia/Kolkata","school_timezone_configured":true,"status":"success","username":"tester"}`
 	if rec.Body.String() != expectedBody {
 		t.Fatalf("expected body %s, got %s", expectedBody, rec.Body.String())
 	}
 }
+
+func stringPointer(value string) *string { return &value }
 
 func TestAuthMeWithoutToken(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -1249,22 +1251,27 @@ func TestStaffLeaveAndSubstitutionRoutesEnforceDedicatedLivePermissions(t *testi
 		path        string
 		body        string
 		permission  string
+		otherPermission string
 	}{
-		{"leave types read", http.MethodGet, "/school/staff-leave/types", "", "staff.leave.read"},
-		{"leave types read from attendance", http.MethodGet, "/school/staff-leave/types", "", "staff.attendance.read"},
-		{"leave type create", http.MethodPost, "/school/staff-leave/types", `{"name":"Annual"}`, "staff.leave.manage_types"},
-		{"leave type update", http.MethodPatch, "/school/staff-leave/types/1", `{"name":"Annual"}`, "staff.leave.manage_types"},
-		{"leave requests read", http.MethodGet, "/school/staff-leave/requests", "", "staff.leave.read"},
-		{"leave request create", http.MethodPost, "/school/staff-leave/requests", `{"leave_type_id":1}`, "staff.leave.manage_requests"},
-		{"leave approve", http.MethodPost, "/school/staff-leave/requests/1/approve", `{}`, "staff.leave.decide"},
-		{"leave reject", http.MethodPost, "/school/staff-leave/requests/1/reject", `{"comment":"Not approved"}`, "staff.leave.decide"},
-		{"leave cancel", http.MethodPost, "/school/staff-leave/requests/1/cancel", "", "staff.leave.manage_requests"},
-		{"holidays read", http.MethodGet, "/school/holidays", "", "staff.holidays.read"},
-		{"holiday create", http.MethodPost, "/school/holidays", `{"name":"Holiday"}`, "staff.holidays.manage"},
-		{"holiday update", http.MethodPatch, "/school/holidays/1", `{"name":"Holiday"}`, "staff.holidays.manage"},
-		{"substitutions read", http.MethodGet, "/school/staff-substitutions", "", "staff.substitutions.read"},
-		{"substitution create", http.MethodPost, "/school/staff-substitutions", `{"original_teacher_id":41}`, "staff.substitutions.manage"},
-		{"substitution cancel", http.MethodPost, "/school/staff-substitutions/1/cancel", "", "staff.substitutions.manage"},
+		{"leave types read", http.MethodGet, "/school/staff-leave/types", "", "staff.leave.read", ""},
+		{"leave types read from attendance", http.MethodGet, "/school/staff-leave/types", "", "staff.attendance.read", ""},
+		{"leave type create", http.MethodPost, "/school/staff-leave/types", `{"name":"Annual"}`, "staff.leave.manage_types", ""},
+		{"leave type update", http.MethodPatch, "/school/staff-leave/types/1", `{"name":"Annual"}`, "staff.leave.manage_types", ""},
+		{"leave requests read", http.MethodGet, "/school/staff-leave/requests", "", "staff.leave.read", ""},
+		{"leave request create", http.MethodPost, "/school/staff-leave/requests", `{"leave_type_id":1}`, "staff.leave.manage_requests", ""},
+		{"leave approve", http.MethodPost, "/school/staff-leave/requests/1/approve", `{}`, "staff.leave.decide", ""},
+		{"leave reject", http.MethodPost, "/school/staff-leave/requests/1/reject", `{"comment":"Not approved"}`, "staff.leave.decide", ""},
+		{"leave cancel", http.MethodPost, "/school/staff-leave/requests/1/cancel", "", "staff.leave.manage_requests", ""},
+		{"holidays read", http.MethodGet, "/school/holidays", "", "staff.holidays.read", ""},
+		{"holiday create", http.MethodPost, "/school/holidays", `{"name":"Holiday"}`, "staff.holidays.manage", ""},
+		{"holiday update", http.MethodPatch, "/school/holidays/1", `{"name":"Holiday"}`, "staff.holidays.manage", ""},
+		{"substitutions read", http.MethodGet, "/school/staff-substitutions", "", "staff.substitutions.read", "staff.substitutions.manage"},
+		{"uncovered periods read", http.MethodGet, "/school/staff-substitutions/uncovered", "", "staff.substitutions.read", "staff.substitutions.manage"},
+		{"uncovered period mark", http.MethodPost, "/school/staff-substitutions/uncovered", `{"timetable_entry_id":1,"cover_date":"2026-12-11","reason":"No cover"}`, "staff.substitutions.manage", "staff.substitutions.read"},
+		{"eligible candidates", http.MethodGet, "/school/staff-substitutions/eligible-candidates?timetable_entry_id=1&cover_date=2026-12-11", "", "staff.substitutions.manage", "staff.substitutions.read"},
+		{"substitution create", http.MethodPost, "/school/staff-substitutions", `{"timetable_entry_id":1,"original_teacher_principal_id":41,"substitute_teacher_principal_id":42,"cover_date":"2026-12-11","reason":"Cover"}`, "staff.substitutions.manage", "staff.substitutions.read"},
+		{"substitution cancel", http.MethodPost, "/school/staff-substitutions/1/cancel", "", "staff.substitutions.manage", "staff.substitutions.read"},
+		{"substitution replace", http.MethodPost, "/school/staff-substitutions/1/replace", `{"substitute_teacher_principal_id":42,"reason":"Replacement"}`, "staff.substitutions.manage", "staff.substitutions.read"},
 	}
 
 	for _, tc := range cases {
@@ -1290,8 +1297,69 @@ func TestStaffLeaveAndSubstitutionRoutesEnforceDedicatedLivePermissions(t *testi
 			if denied := request(nil); denied.Code != http.StatusForbidden {
 				t.Fatalf("without %s status=%d body=%s want=403", tc.permission, denied.Code, denied.Body.String())
 			}
+			if tc.otherPermission != "" {
+				if denied := request([]string{tc.otherPermission}); denied.Code != http.StatusForbidden {
+					t.Fatalf("with only opposite permission %s status=%d body=%s want=403", tc.otherPermission, denied.Code, denied.Body.String())
+				}
+			}
 			if allowed := request([]string{tc.permission}); allowed.Code != http.StatusServiceUnavailable {
 				t.Fatalf("with %s route should reach unavailable handler, status=%d body=%s want=503", tc.permission, allowed.Code, allowed.Body.String())
+			}
+		})
+	}
+}
+
+
+func TestStaffSubstitutionRoutesRejectMissingAndInvalidAuthentication(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cases := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+	}{
+		{"substitutions read", http.MethodGet, "/school/staff-substitutions", ""},
+		{"uncovered periods read", http.MethodGet, "/school/staff-substitutions/uncovered", ""},
+		{"uncovered period mark", http.MethodPost, "/school/staff-substitutions/uncovered", `{"timetable_entry_id":1,"cover_date":"2026-12-11","reason":"No cover"}`},
+		{"eligible candidates", http.MethodGet, "/school/staff-substitutions/eligible-candidates?timetable_entry_id=1&cover_date=2026-12-11", ""},
+		{"substitution create", http.MethodPost, "/school/staff-substitutions", `{"timetable_entry_id":1,"original_teacher_principal_id":41,"substitute_teacher_principal_id":42,"cover_date":"2026-12-11","reason":"Cover"}`},
+		{"substitution cancel", http.MethodPost, "/school/staff-substitutions/1/cancel", ""},
+		{"substitution replace", http.MethodPost, "/school/staff-substitutions/1/replace", `{"substitute_teacher_principal_id":42,"reason":"Replacement"}`},
+	}
+
+	router, err := setupTestRouterWithHandlers(
+		fakeDatabase{}, nil, fakeTokenValidator{},
+		fakePrincipalLoader{}, fakePermissionLoader{},
+		nil, nil,
+		handlers.NewStaffLeaveHandler(nil),
+		handlers.NewStaffSubstitutionHandler(nil),
+	)
+	if err != nil {
+		t.Fatalf("setup unauthenticated substitution router: %v", err)
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, auth := range []struct {
+				name  string
+				value string
+			}{
+				{name: "missing token", value: ""},
+				{name: "invalid token", value: "Bearer invalid-test-token"},
+			} {
+				t.Run(auth.name, func(t *testing.T) {
+					req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+					if auth.value != "" {
+						req.Header.Set("Authorization", auth.value)
+					}
+					req.Header.Set("Content-Type", "application/json")
+					rec := httptest.NewRecorder()
+					router.ServeHTTP(rec, req)
+					if rec.Code != http.StatusUnauthorized {
+						t.Fatalf("%s %s with %s: status=%d body=%s; want=401",
+							tc.method, tc.path, auth.name, rec.Code, rec.Body.String())
+					}
+				})
 			}
 		})
 	}

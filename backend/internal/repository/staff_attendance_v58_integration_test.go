@@ -85,8 +85,8 @@ func TestStaffAttendanceV58SchemaAndPermissionsPostgresIntegration(t *testing.T)
     `).Scan(&definition); err != nil {
         t.Fatalf("inspect staff attendance date guard: %v", err)
     }
-    if !strings.Contains(definition, "Asia/Kolkata") {
-        t.Fatal("staff attendance date trigger must use the Asia/Kolkata school calendar")
+    if !strings.Contains(definition, "school_local_date") || !strings.Contains(definition, "NEW.school_id") || strings.Contains(definition, "Asia/Kolkata") {
+        t.Fatalf("staff attendance date trigger must resolve the affected school's configured timezone, got %q", definition)
     }
 }
 

@@ -5,6 +5,8 @@ const schoolAdmin = {
   principal_type: "staff",
   status: "active",
   school_id: 10,
+  school_timezone: "Asia/Kolkata",
+  school_timezone_configured: true,
   username: "reports-admin",
   permissions: ["users.read"],
 };
@@ -183,6 +185,8 @@ test("staff operational reports are reachable with report-only permissions witho
     principal_type: "staff",
     status: "active",
     school_id: 10,
+    school_timezone: "Asia/Kolkata",
+    school_timezone_configured: true,
     username: "attendance-reports-admin",
     permissions: ["staff.attendance.read"],
   };
@@ -242,6 +246,8 @@ test("staff leave reports are reachable with leave-only permissions without load
     principal_type: "staff",
     status: "active",
     school_id: 10,
+    school_timezone: "Asia/Kolkata",
+    school_timezone_configured: true,
     username: "leave-reports-admin",
     permissions: ["staff.leave.read"],
   };
@@ -300,6 +306,8 @@ test("academic assignment report respects teacher-subject-only permission", asyn
     principal_type: "staff",
     status: "active",
     school_id: 10,
+    school_timezone: "Asia/Kolkata",
+    school_timezone_configured: true,
     username: "subject-report-admin",
     permissions: ["teacher_assignments.read"],
   };
@@ -364,6 +372,8 @@ test("academic assignment report respects class-in-charge-only permission", asyn
     principal_type: "staff",
     status: "active",
     school_id: 10,
+    school_timezone: "Asia/Kolkata",
+    school_timezone_configured: true,
     username: "incharge-report-admin",
     permissions: ["class_incharge_assignments.read"],
   };
@@ -429,6 +439,8 @@ test("workload-only permission opens the workload report without loading staff d
     principal_type: "staff",
     status: "active",
     school_id: 10,
+    school_timezone: "Asia/Kolkata",
+    school_timezone_configured: true,
     username: "workload-report-admin",
     permissions: ["timetable.read"],
   };

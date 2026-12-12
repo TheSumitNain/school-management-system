@@ -13,16 +13,25 @@ import (
 // holds the real V60 slot key, starts both writes independently, then releases
 // them together. Exactly one operation may commit: approved leave or cover.
 func TestStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLockPostgresIntegration(t *testing.T) {
+	for _, first := range []string{"leave approval", "substitution assignment"} {
+		t.Run(first+"-locks-first", func(t *testing.T) {
+			runStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLock(t, first)
+		})
+	}
+}
+
+func runStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLock(t *testing.T, first string) {
 	f := newStaffLeaveIntegrationFixture(t)
 	ctx, cancel := context.WithTimeout(f.ctx, 45*time.Second)
 	defer cancel()
+	ctx = integrationSchoolCalendarContextForSchool(t, ctx, f.pool, f.schoolID)
 
-	nowIST := time.Now().In(time.FixedZone("IST", 5*60*60+30*60))
-	daysUntilMonday := (int(time.Monday) - int(nowIST.Weekday()) + 7) % 7
+	schoolToday, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, time.Now())
+	daysUntilMonday := (int(time.Monday) - int(schoolToday.Weekday()) + 7) % 7
 	if daysUntilMonday == 0 {
 		daysUntilMonday = 7
 	}
-	coverDate := nowIST.AddDate(0, 0, daysUntilMonday+14).Format("2006-01-02")
+	coverDate := schoolToday.AddDate(0, 0, daysUntilMonday+14).Format("2006-01-02")
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 
 	var teacherRoleID int64
@@ -60,8 +69,8 @@ func TestStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLockPostgresIntegra
 	var yearID, classID, sectionID, subjectID, periodID, assignmentID, entryID int64
 	if err := f.pool.QueryRow(ctx, `INSERT INTO academic_years
 		(school_id,name,starts_on,ends_on,status)
-		VALUES($1,$2,CURRENT_DATE-30,CURRENT_DATE+365,'active') RETURNING id`,
-		f.schoolID, "Leave Substitution Race "+suffix).Scan(&yearID); err != nil {
+		VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`,
+		f.schoolID, "Leave Substitution Race "+suffix, schoolTodayDate).Scan(&yearID); err != nil {
 		t.Fatalf("create academic year: %v", err)
 	}
 	if err := f.pool.QueryRow(ctx, `INSERT INTO classes(school_id,name)
@@ -103,7 +112,16 @@ func TestStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLockPostgresIntegra
 		t.Fatalf("create recurring timetable entry: %v", err)
 	}
 
-	leave := f.request(t, f.staffPrincipalID, coverDate, coverDate)
+	// The cover falls inside a multi-day full-day leave interval. This verifies
+	// that approval expands the same weekday/period key for every date in the
+	// interval, not only when the request is a single-day absence.
+	coverDay, err := time.Parse("2006-01-02", coverDate)
+	if err != nil {
+		t.Fatalf("parse substitution cover date: %v", err)
+	}
+	leaveStart := coverDay.AddDate(0, 0, -2).Format("2006-01-02")
+	leaveEnd := coverDay.AddDate(0, 0, 2).Format("2006-01-02")
+	leave := f.request(t, f.staffPrincipalID, leaveStart, leaveEnd)
 	lockText := fmt.Sprintf("%d:%d:1:%d", f.schoolID, f.staffPrincipalID, periodID)
 	var lockKey int64
 	if err := f.pool.QueryRow(ctx, "SELECT hashtextextended($1,0)", lockText).Scan(&lockKey); err != nil {
@@ -129,34 +147,54 @@ func TestStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLockPostgresIntegra
 		err       error
 	}
 	results := make(chan outcome, 2)
-	go func() {
-		results <- outcome{operation: "leave approval", err: f.repo.Decide(ctx, f.adminPrincipalID, f.schoolID, leave.ID, true, nil)}
-	}()
-	go func() {
-		_, createErr := (&AcademicRepository{db: f.pool}).CreateStaffSubstitution(
-			ctx, f.adminPrincipalID, f.schoolID, entryID, originalID, f.staffPrincipalID,
-			coverDate, nil, "Race with leave approval",
-		)
-		results <- outcome{operation: "substitution assignment", err: createErr}
-	}()
-
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		var waiting int
-		if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks
-			WHERE locktype='advisory' AND NOT granted AND objsubid=1
-			AND classid=(($1::bigint >> 32) & 4294967295)::oid
-			AND objid=($1::bigint & 4294967295)::oid`, lockKey).Scan(&waiting); err != nil {
-			t.Fatalf("inspect waiters on shared substitution slot lock: %v", err)
-		}
-		if waiting >= 2 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("both writes did not wait on the exact shared slot lock; waiting=%d", waiting)
-		}
-		time.Sleep(10 * time.Millisecond)
+	startLeave := func() {
+		go func() {
+			results <- outcome{operation: "leave approval", err: f.repo.Decide(ctx, f.adminPrincipalID, f.schoolID, leave.ID, true, nil)}
+		}()
 	}
+	startSubstitution := func() {
+		go func() {
+			_, createErr := (&AcademicRepository{db: f.pool}).CreateStaffSubstitution(
+				ctx, f.adminPrincipalID, f.schoolID, entryID, originalID, f.staffPrincipalID,
+				coverDate, nil, "Race with leave approval",
+			)
+			results <- outcome{operation: "substitution assignment", err: createErr}
+		}()
+	}
+	waitForWaiters := func(want int) {
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			var waiting int
+			if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks
+				WHERE locktype='advisory' AND NOT granted AND objsubid=1
+				AND classid=(($1::bigint >> 32) & 4294967295)::oid
+				AND objid=($1::bigint & 4294967295)::oid`, lockKey).Scan(&waiting); err != nil {
+				t.Fatalf("inspect waiters on shared substitution slot lock: %v", err)
+			}
+			if waiting >= want {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("expected %d write(s) waiting on the exact shared slot lock; waiting=%d", want, waiting)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+
+	// Queue the selected first operation before starting the second. Each
+	// subtest exercises the opposite lock-acquisition order independently.
+	if first == "leave approval" {
+		startLeave()
+	} else {
+		startSubstitution()
+	}
+	waitForWaiters(1)
+	if first == "leave approval" {
+		startSubstitution()
+	} else {
+		startLeave()
+	}
+	waitForWaiters(2)
 	if _, err := barrierConn.Exec(ctx, "SELECT pg_advisory_unlock($1)", lockKey); err != nil {
 		t.Fatalf("release shared slot lock: %v", err)
 	}

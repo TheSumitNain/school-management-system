@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 
 	"school-management-system/internal/config"
 
@@ -15,12 +17,18 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 )
 
-func main() {
+var migrationRolePattern = regexp.MustCompile(`^[a-z_][a-z0-9_$]{0,62}$`)
 
-	cfg := config.Load()
-
+// migrationDatabaseURL builds a DSN only for the migration process. The
+// optional startup role is deliberately not part of the API/runtime DB config.
+func migrationDatabaseURL(cfg config.Config, migrationRole string) (*url.URL, error) {
 	if err := cfg.ValidateDatabase(); err != nil {
-		log.Fatal(err)
+		return nil, err
+	}
+
+	migrationRole = strings.TrimSpace(migrationRole)
+	if migrationRole != "" && !migrationRolePattern.MatchString(migrationRole) {
+		return nil, fmt.Errorf("DB_MIGRATION_ROLE must be a lowercase PostgreSQL role identifier")
 	}
 
 	dbURL := &url.URL{
@@ -32,7 +40,22 @@ func main() {
 
 	query := dbURL.Query()
 	query.Set("sslmode", cfg.DBSSLMode)
+	if migrationRole != "" {
+		// lib/pq forwards PostgreSQL startup runtime parameters. golang-migrate
+		// preserves this non-migrate query parameter for its database/sql DSN.
+		query.Set("options", "-c role="+migrationRole)
+	}
 	dbURL.RawQuery = query.Encode()
+	return dbURL, nil
+}
+
+func main() {
+	cfg := config.Load()
+
+	dbURL, err := migrationDatabaseURL(cfg, os.Getenv("DB_MIGRATION_ROLE"))
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	migrationsPath, err := filepath.Abs("migrations")
 	if err != nil {

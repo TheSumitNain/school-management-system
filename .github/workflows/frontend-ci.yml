@@ -2,7 +2,7 @@ name: Frontend CI
 
 on:
   pull_request:
-    branches: [main, feature/school-academic-structure-management, feature/school-student-management]
+    branches: [main, work, feature/school-academic-structure-management, feature/school-student-management]
     paths:
       - "frontend/**"
       - ".github/workflows/frontend-ci.yml"
@@ -23,7 +23,7 @@ jobs:
   build:
     name: TypeScript and Vite production build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

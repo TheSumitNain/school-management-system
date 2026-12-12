@@ -28,6 +28,8 @@ test("monthly staff report downloads attendance, approved leave and holidays as 
         principal_id: 702,
         principal_type: "staff",
         school_id: 10,
+        school_timezone: "Asia/Kolkata",
+        school_timezone_configured: true,
         username: "staff-report-admin",
         permissions,
       } });
@@ -105,7 +107,7 @@ test("monthly staff report downloads attendance, approved leave and holidays as 
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByRole("button", { name: "Staff", exact: true }).click();
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await page.getByRole("button", { name: "Monthly summary", exact: true }).click();
+  await page.getByRole("button", { name: "Switch to monthly summary", exact: true }).click();
   const monthPicker = page.getByRole("button", { name: "Attendance month" });
   await monthPicker.click();
   const monthCalendar = page.getByRole("dialog", { name: "Choose attendance month" });

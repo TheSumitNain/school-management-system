@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"school-management-system/internal/models"
+	"school-management-system/internal/schooltime"
 )
 
 // TestAcademicFoundationAndStudentLifecyclePostgresIntegration exercises
@@ -48,6 +49,14 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	`, userID).Scan(&schoolID, &actorPrincipalID); err != nil {
 		t.Fatalf("load active staff actor fixture: %v", err)
 	}
+	var timezone string
+	if err := tx.QueryRow(ctx, `SELECT timezone FROM schools WHERE id=$1`, schoolID).Scan(&timezone); err != nil { t.Fatalf("load school timezone: %v", err) }
+	calendar, err := schooltime.NewCalendar(timezone)
+	if err != nil { t.Fatalf("create school calendar: %v", err) }
+	ctx, err = schooltime.WithCalendar(ctx, calendar)
+	if err != nil { t.Fatalf("attach school calendar: %v", err) }
+	today, err := calendar.TodayDateAt(time.Now().UTC())
+	if err != nil { t.Fatalf("resolve school-local today: %v", err) }
 
 	var hasV17 bool
 	if err := tx.QueryRow(ctx, `
@@ -64,6 +73,13 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if !hasV17 {
 		t.Fatal("V17 academic foundation is missing; apply migrations to school_management_test first")
 	}
+	var enrolledAtHasDefault bool
+	if err := tx.QueryRow(ctx, `
+		SELECT column_default IS NOT NULL
+		  FROM information_schema.columns
+		 WHERE table_schema='public' AND table_name='student_enrollments' AND column_name='enrolled_at'
+	`).Scan(&enrolledAtHasDefault); err != nil { t.Fatalf("inspect enrollment DATE default: %v", err) }
+	if enrolledAtHasDefault { t.Fatal("student_enrollments.enrolled_at must require an explicit school-local DATE") }
 
 	var hasV44 bool
 	if err := tx.QueryRow(ctx, `
@@ -168,6 +184,26 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		VALUES ($1, $2, $3)
 	`, teacherPrincipalID, teacherRoleID, actorPrincipalID); err != nil {
 		t.Fatalf("assign Teacher role to fixture: %v", err)
+	}
+	var successorTeacherPrincipalID int64
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO users (school_id, username, password_hash, status)
+		VALUES ($1, $2, $3, 'active') RETURNING principal_id
+	`, schoolID, "v17-next-"+suffix, "integration-test-password-hash").Scan(&successorTeacherPrincipalID); err != nil {
+		t.Fatalf("create successor Teacher account fixture: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO staff_profiles
+			(principal_id, school_id, employee_code, full_name, designation, mobile_number, staff_type)
+		VALUES ($1, $2, $3, 'V17 Successor Teacher', 'Teacher', '9876543211', 'teaching')
+	`, successorTeacherPrincipalID, schoolID, "T1-"+suffix); err != nil {
+		t.Fatalf("create successor Teaching profile: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO principal_roles (principal_id, role_id, assigned_by)
+		VALUES ($1, $2, $3)
+	`, successorTeacherPrincipalID, teacherRoleID, actorPrincipalID); err != nil {
+		t.Fatalf("assign Teacher role to successor fixture: %v", err)
 	}
 	var nonTeachingPrincipalID int64
 	if err := tx.QueryRow(ctx, `
@@ -321,8 +357,8 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	yearOneAdmissionNumber := "V17-ENR-" + suffix
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO student_enrollments
-			(school_id, student_id, academic_year_id, class_id, section_id, roll_number, admission_number, admission_date)
-		VALUES ($1, $2, $3, $4, $5, '01', $6, DATE '2026-04-01') RETURNING id
+			(school_id, student_id, academic_year_id, class_id, section_id, roll_number, admission_number, admission_date, enrolled_at)
+		VALUES ($1, $2, $3, $4, $5, '01', $6, DATE '2026-04-01', public.school_local_date($1,statement_timestamp())) RETURNING id
 	`, schoolID, studentID, year1, classLKG, section1, yearOneAdmissionNumber).Scan(&enrollment1); err != nil {
 		t.Fatalf("enroll student in LKG: %v", err)
 	}
@@ -361,8 +397,8 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	}
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO student_enrollments
-			(school_id, student_id, academic_year_id, class_id, section_id, roll_number)
-		VALUES ($1, $2, $3, $4, $5, '01') RETURNING id
+			(school_id, student_id, academic_year_id, class_id, section_id, roll_number, enrolled_at)
+		VALUES ($1, $2, $3, $4, $5, '01', public.school_local_date($1,statement_timestamp())) RETURNING id
 	`, schoolID, studentID, year2, classUKG, section2).Scan(&enrollment2); err != nil {
 		t.Fatalf("create next-year UKG enrollment without overwriting history: %v", err)
 	}
@@ -613,8 +649,8 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	}
 	attendanceRepo := NewAcademicRepository(tx)
 	var attendanceDay time.Time
-	if err := tx.QueryRow(ctx, `SELECT CURRENT_DATE`).Scan(&attendanceDay); err != nil {
-		t.Fatalf("load PostgreSQL current date for attendance fixture: %v", err)
+	if err := tx.QueryRow(ctx, `SELECT public.school_local_date($1,statement_timestamp())`, schoolID).Scan(&attendanceDay); err != nil {
+		t.Fatalf("load school-local date for attendance fixture: %v", err)
 	}
 	attendance, err := attendanceRepo.MarkAttendance(
 		ctx, teacherPrincipalID, schoolID, enrollment1, attendanceDay, "present", nil,
@@ -704,7 +740,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		_ = subjectOnlyScope.Rollback(ctx)
 		t.Fatalf("subject-only teacher received fields outside the approved four-field roster: %s", encodedRoster)
 	}
-	attendanceAllowed, err := attendanceSectionAllowed(ctx, tx, teacherPrincipalID, schoolID, section2)
+	attendanceAllowed, err := attendanceSectionAllowed(ctx, tx, teacherPrincipalID, schoolID, section2, today)
 	if err != nil || attendanceAllowed {
 		_ = subjectOnlyScope.Rollback(ctx)
 		t.Fatalf("subject-only teacher attendance access = %v, err=%v; want denied", attendanceAllowed, err)
@@ -957,6 +993,13 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		apiYear.ID, apiSection.ID, apiSubject.ID, teacherPrincipalID); !errors.Is(err, ErrAcademicAccessDenied) {
 		t.Fatalf("forged foreign-school teacher assignment create error=%v; want access denied", err)
 	}
+	preview, previewErr := academicRepo.PreviewTeacherSubjectAssignmentDependencies(ctx, actorPrincipalID, schoolID, teacherAssignment.ID)
+	if previewErr != nil || preview == nil || preview.AssignmentID != teacherAssignment.ID || len(preview.Dependencies) != 0 {
+		t.Fatalf("teacher assignment dependency preview mismatch: preview=%+v err=%v", preview, previewErr)
+	}
+	if _, previewErr := academicRepo.PreviewTeacherSubjectAssignmentDependencies(ctx, actorPrincipalID, otherSchoolID, teacherAssignment.ID); !errors.Is(previewErr, ErrAcademicAccessDenied) {
+		t.Fatalf("forged foreign-school assignment dependency preview error=%v; want access denied", previewErr)
+	}
 	if err := academicRepo.RevokeTeacherSubjectAssignment(ctx, actorPrincipalID, otherSchoolID, teacherAssignment.ID); !errors.Is(err, ErrAcademicAccessDenied) {
 		t.Fatalf("forged foreign-school teacher assignment revoke error=%v; want access denied", err)
 	}
@@ -972,6 +1015,64 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err := academicRepo.RevokeTeacherSubjectAssignment(ctx, actorPrincipalID, schoolID, teacherAssignment.ID); err != nil {
 		t.Fatalf("revoke teacher subject assignment through repository: %v", err)
 	}
+
+	// Revocation retains the old row but releases its effective range, so the
+	// same teacher may be assigned again. A different teacher may also co-teach
+	// the same section/subject; overlap protection is teacher-specific.
+	reassignedTeacherAssignment, err := academicRepo.CreateTeacherSubjectAssignmentWithDates(
+		ctx, actorPrincipalID, schoolID, apiYear.ID, apiSection.ID, apiSubject.ID,
+		teacherPrincipalID, teacherAssignment.EffectiveFrom, nil,
+	)
+	if err != nil || reassignedTeacherAssignment == nil {
+		t.Fatalf("reassign teacher after revocation: assignment=%+v err=%v", reassignedTeacherAssignment, err)
+	}
+	coTeachingAssignment, err := academicRepo.CreateTeacherSubjectAssignmentWithDates(
+		ctx, actorPrincipalID, schoolID, apiYear.ID, apiSection.ID, apiSubject.ID,
+		successorTeacherPrincipalID, teacherAssignment.EffectiveFrom, nil,
+	)
+	if err != nil || coTeachingAssignment == nil {
+		t.Fatalf("allow a second teacher to co-teach the same subject and section: assignment=%+v err=%v", coTeachingAssignment, err)
+	}
+	if _, err := academicRepo.CreateTeacherSubjectAssignmentWithDates(
+		ctx, actorPrincipalID, schoolID, apiYear.ID, apiSection.ID, apiSubject.ID,
+		teacherPrincipalID, teacherAssignment.EffectiveFrom, nil,
+	); !errors.Is(err, ErrTeacherSubjectAssignmentOverlap) {
+		t.Fatalf("reject overlapping re-assignment for the same teacher: err=%v; want ErrTeacherSubjectAssignmentOverlap", err)
+	}
+
+	// Ending a separate subject assignment must persist its inclusive date and
+	// audit event without mutating the original assignment's retained history.
+	endedHistoryStart := time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
+	var endDateSectionID int64
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO sections (school_id, academic_year_id, class_id, name)
+		VALUES ($1, $2, $3, 'End-date') RETURNING id
+	`, schoolID, year1, classUKG).Scan(&endDateSectionID); err != nil {
+		t.Fatalf("create active section for end-date assignment test: %v", err)
+	}
+	endSubjectAssignment, err := academicRepo.CreateTeacherSubjectAssignmentWithDates(ctx, actorPrincipalID, schoolID,
+		year1, endDateSectionID, subjectAltID, teacherPrincipalID, endedHistoryStart, nil)
+	if err != nil || endSubjectAssignment == nil {
+		t.Fatalf("create assignment for end-date test: assignment=%+v err=%v", endSubjectAssignment, err)
+	}
+	if err := academicRepo.EndTeacherSubjectAssignment(ctx, actorPrincipalID, schoolID, endSubjectAssignment.ID, endSubjectAssignment.EffectiveFrom); err != nil {
+		t.Fatalf("end teacher subject assignment through repository: %v", err)
+	}
+	var storedSubjectEnd *time.Time
+	if err := tx.QueryRow(ctx, `SELECT effective_to FROM teacher_subject_assignments WHERE id=$1`, endSubjectAssignment.ID).Scan(&storedSubjectEnd); err != nil ||
+		storedSubjectEnd == nil || storedSubjectEnd.Format("2006-01-02") != endSubjectAssignment.EffectiveFrom.Format("2006-01-02") {
+		t.Fatalf("teacher subject assignment end date was not retained: effective_to=%v err=%v", storedSubjectEnd, err)
+	}
+	if err := academicRepo.EndTeacherSubjectAssignment(ctx, actorPrincipalID, schoolID, endSubjectAssignment.ID, endSubjectAssignment.EffectiveFrom); err == nil {
+		t.Fatal("teacher subject assignment end date was overwritten by a repeated request")
+	}
+	if err := academicRepo.RevokeTeacherSubjectAssignment(ctx, actorPrincipalID, schoolID, endSubjectAssignment.ID); !errors.Is(err, ErrAcademicNotFound) {
+		t.Fatalf("revoke an already-ended subject assignment error = %v, want ErrAcademicNotFound", err)
+	}
+	var endedSubjectRevokedAt *time.Time
+	if err := tx.QueryRow(ctx, `SELECT revoked_at FROM teacher_subject_assignments WHERE id=$1`, endSubjectAssignment.ID).Scan(&endedSubjectRevokedAt); err != nil || endedSubjectRevokedAt != nil {
+		t.Fatalf("attempt to revoke ended subject assignment changed retained history: revoked_at=%v err=%v", endedSubjectRevokedAt, err)
+	}
 	if _, err := tx.Exec(ctx, `SELECT set_config('test.fail_academic_assignment_audit', 'school.class_incharge_assignment.created', true)`); err != nil { t.Fatal(err) }
 	if _, err := academicRepo.CreateClassInchargeAssignment(ctx, actorPrincipalID, schoolID, apiYear.ID, apiSection.ID, teacherPrincipalID); err == nil {
 		t.Fatal("class in-charge assignment create succeeded despite audit failure")
@@ -986,9 +1087,73 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err != nil || classIncharge == nil || classIncharge.TeacherPrincipalID != teacherPrincipalID {
 		t.Fatalf("create class in-charge assignment through repository: assignment=%+v err=%v", classIncharge, err)
 	}
+
+	// A different section's permanent in-charge can be ended without revoking
+	// or rewriting the existing section assignment.
+	endSection, err := academicRepo.SaveSection(ctx, actorPrincipalID, schoolID, 0, apiYear.ID, apiClass.ID, "C", 3, true)
+	if err != nil || endSection == nil {
+		t.Fatalf("create separate section for class in-charge end-date test: section=%+v err=%v", endSection, err)
+	}
+	endInchargeAssignment, err := academicRepo.CreateClassInchargeAssignment(ctx, actorPrincipalID, schoolID,
+		apiYear.ID, endSection.ID, teacherPrincipalID)
+	if err != nil || endInchargeAssignment == nil {
+		t.Fatalf("create class in-charge assignment for end-date test: assignment=%+v err=%v", endInchargeAssignment, err)
+	}
+	if err := academicRepo.EndClassInchargeAssignment(ctx, actorPrincipalID, schoolID, endInchargeAssignment.ID, endInchargeAssignment.EffectiveFrom); err != nil {
+		t.Fatalf("end class in-charge assignment through repository: %v", err)
+	}
+	var storedInchargeEnd *time.Time
+	if err := tx.QueryRow(ctx, `SELECT effective_to FROM class_incharge_assignments WHERE id=$1`, endInchargeAssignment.ID).Scan(&storedInchargeEnd); err != nil ||
+		storedInchargeEnd == nil || storedInchargeEnd.Format("2006-01-02") != endInchargeAssignment.EffectiveFrom.Format("2006-01-02") {
+		t.Fatalf("class in-charge assignment end date was not retained: effective_to=%v err=%v", storedInchargeEnd, err)
+	}
+	// Permanent Class In-charge replacement closes the old range the day before
+	// the successor starts and retains both assignment records.
+	replaceSection, err := academicRepo.SaveSection(ctx, actorPrincipalID, schoolID, 0, apiYear.ID, apiClass.ID, "D", 4, true)
+	if err != nil || replaceSection == nil { t.Fatalf("create section for in-charge replacement: section=%+v err=%v", replaceSection, err) }
+	previousIncharge, err := academicRepo.CreateClassInchargeAssignment(ctx, actorPrincipalID, schoolID, apiYear.ID, replaceSection.ID, teacherPrincipalID)
+	if err != nil || previousIncharge == nil { t.Fatalf("create previous in-charge: assignment=%+v err=%v", previousIncharge, err) }
+	successorStart := previousIncharge.EffectiveFrom.AddDate(0,0,1)
+	successor, err := academicRepo.ReplaceClassInchargeAssignment(ctx, actorPrincipalID, schoolID, previousIncharge.ID, successorTeacherPrincipalID, successorStart)
+	if err != nil || successor == nil || successor.TeacherPrincipalID != successorTeacherPrincipalID { t.Fatalf("replace permanent in-charge: successor=%+v err=%v", successor, err) }
+	var previousEnd *time.Time
+	if err=tx.QueryRow(ctx,`SELECT effective_to FROM class_incharge_assignments WHERE id=$1`,previousIncharge.ID).Scan(&previousEnd);err!=nil || previousEnd==nil || previousEnd.Format("2006-01-02")!=previousIncharge.EffectiveFrom.Format("2006-01-02") {
+		t.Fatalf("previous in-charge did not end the day before successor: end=%v err=%v",previousEnd,err)
+	}
+	var successorCount int
+	if err=tx.QueryRow(ctx,`SELECT COUNT(*)::integer FROM class_incharge_assignments WHERE id=$1 AND effective_from=$2 AND effective_to IS NULL AND revoked_at IS NULL`,successor.ID,successorStart).Scan(&successorCount);err!=nil || successorCount!=1 {
+		t.Fatalf("successor in-charge not retained with selected start: count=%d err=%v",successorCount,err)
+	}
+	if _,err=tx.Exec(ctx,`CREATE OR REPLACE FUNCTION public.test_fail_class_incharge_replacement_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+		IF NEW.action='school.class_incharge_assignment.created_as_replacement' THEN RAISE EXCEPTION 'forced successor audit failure'; END IF;
+		RETURN NEW; END $$`);err!=nil { t.Fatalf("create replacement audit failure function: %v",err) }
+	if _,err=tx.Exec(ctx,`CREATE TRIGGER trg_test_fail_class_incharge_replacement_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION public.test_fail_class_incharge_replacement_audit()`);err!=nil { t.Fatalf("create replacement audit failure trigger: %v",err) }
+	rollbackSection,err:=academicRepo.SaveSection(ctx,actorPrincipalID,schoolID,0,apiYear.ID,apiClass.ID,"E",5,true)
+	if err!=nil || rollbackSection==nil { t.Fatalf("create rollback section: section=%+v err=%v",rollbackSection,err) }
+	rollbackPrevious,err:=academicRepo.CreateClassInchargeAssignment(ctx,actorPrincipalID,schoolID,apiYear.ID,rollbackSection.ID,teacherPrincipalID)
+	if err!=nil || rollbackPrevious==nil { t.Fatalf("create rollback previous in-charge: assignment=%+v err=%v",rollbackPrevious,err) }
+	if _,rollbackErr:=academicRepo.ReplaceClassInchargeAssignment(ctx,actorPrincipalID,schoolID,rollbackPrevious.ID,successorTeacherPrincipalID,rollbackPrevious.EffectiveFrom.AddDate(0,0,1));rollbackErr==nil {
+		t.Fatal("class in-charge replacement succeeded despite successor audit failure")
+	}
+	var rollbackPreviousEnd *time.Time
+	var rollbackSuccessorCount int
+	if err=tx.QueryRow(ctx,`SELECT effective_to FROM class_incharge_assignments WHERE id=$1`,rollbackPrevious.ID).Scan(&rollbackPreviousEnd);err!=nil || rollbackPreviousEnd!=nil { t.Fatalf("failed replacement changed previous end date: end=%v err=%v",rollbackPreviousEnd,err) }
+	if err=tx.QueryRow(ctx,`SELECT COUNT(*)::integer FROM class_incharge_assignments WHERE school_id=$1 AND academic_year_id=$2 AND section_id=$3`,schoolID,apiYear.ID,rollbackSection.ID).Scan(&rollbackSuccessorCount);err!=nil || rollbackSuccessorCount!=1 { t.Fatalf("failed replacement left successor row: count=%d err=%v",rollbackSuccessorCount,err) }
+	if _,err=tx.Exec(ctx,`DROP TRIGGER trg_test_fail_class_incharge_replacement_audit ON audit_events`);err!=nil { t.Fatalf("drop replacement audit failure trigger: %v",err) }
+	if _,err=tx.Exec(ctx,`DROP FUNCTION public.test_fail_class_incharge_replacement_audit()`);err!=nil { t.Fatalf("drop replacement audit failure function: %v",err) }
+
 	classIncharges, err := academicRepo.ListClassInchargeAssignments(ctx, actorPrincipalID, schoolID, apiYear.ID)
-	if err != nil || len(classIncharges) != 1 || classIncharges[0].ID != classIncharge.ID {
-		t.Fatalf("list class in-charge assignments through repository: items=%+v err=%v", classIncharges, err)
+	foundOriginalIncharge, foundEndedIncharge := false, false
+	for _, assignment := range classIncharges {
+		if assignment.ID == classIncharge.ID {
+			foundOriginalIncharge = true
+		}
+		if assignment.ID == endInchargeAssignment.ID && assignment.EffectiveTo != nil {
+			foundEndedIncharge = true
+		}
+	}
+	if err != nil || len(classIncharges) != 5 || !foundOriginalIncharge || !foundEndedIncharge {
+		t.Fatalf("list class in-charge assignments including retained end-date history: items=%+v err=%v", classIncharges, err)
 	}
 	if items, err := academicRepo.ListClassInchargeAssignments(ctx, actorPrincipalID, schoolID, foreignAcademicYearID); err != nil || len(items) != 0 {
 		t.Fatalf("foreign academic year leaked into class in-charge list: items=%+v err=%v", items, err)
@@ -1302,7 +1467,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	`, teacherPrincipalID, teacherRoleID); err != nil {
 		t.Fatalf("revoke Teacher role fixture: %v", err)
 	}
-	attendanceAllowed, err = attendanceSectionAllowed(ctx, tx, teacherPrincipalID, schoolID, section2)
+	attendanceAllowed, err = attendanceSectionAllowed(ctx, tx, teacherPrincipalID, schoolID, section2, today)
 	if err != nil {
 		t.Fatalf("check attendance after Teacher role revocation: %v", err)
 	}
@@ -1709,7 +1874,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		t.Fatalf("archive enrollment lifecycle: active=%d withdrawn=%d retained=%d; want 0,1,2",
 			activeEnrollmentCount, withdrawnEnrollmentCount, retainedHistoryCount)
 	}
-	if _, err := attendanceRepo.MarkAttendance(ctx, teacherPrincipalID, schoolID, currentEnrollmentID,
+	if _, err := attendanceRepo.MarkAttendance(ctx, actorPrincipalID, schoolID, currentEnrollmentID,
 		attendanceDay, "present", nil); !errors.Is(err, ErrAttendanceNotFound) {
 		t.Fatalf("mark attendance for archived student error = %v, want ErrAttendanceNotFound", err)
 	}
@@ -1732,7 +1897,7 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO student_enrollments
 			(school_id,student_id,academic_year_id,class_id,section_id,admission_number,admission_date,enrolled_at)
-		VALUES($1,$2,$3,$4,$5,$6,DATE '2030-04-01',DATE '2030-04-01') RETURNING id
+		VALUES($1,$2,$3,$4,$5,$6,public.school_local_date($1,statement_timestamp()),public.school_local_date($1,statement_timestamp())) RETURNING id
 	`, schoolID, deactivationStudentID, switchYear.ID, sourceClassID, promotionSectionID, "DEACTIVATE-ENR-"+suffix).Scan(&deactivationEnrollmentID); err != nil {
 		t.Fatalf("create enrollment after section impact preview: %v", err)
 	}
@@ -1859,8 +2024,8 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		t.Fatalf("create future subject assignment student: %v",err)
 	}
 	if err:=tx.QueryRow(ctx, `INSERT INTO student_enrollments
-		(school_id,student_id,academic_year_id,class_id,section_id,roll_number,admission_number,admission_date)
-		VALUES($1,$2,$3,$4,$5,'98',$6,DATE '2026-04-01') RETURNING id`,
+		(school_id,student_id,academic_year_id,class_id,section_id,roll_number,admission_number,admission_date,enrolled_at)
+		VALUES($1,$2,$3,$4,$5,'98',$6,DATE '2026-04-01',public.school_local_date($1,statement_timestamp())) RETURNING id`,
 		schoolID,futureStudentID,enrollmentYearID,sourceClassID,sourceSectionID,"FUTURE-ENR-"+suffix).Scan(&futureEnrollmentID);err!=nil {
 		t.Fatalf("create future subject assignment enrollment: %v",err)
 	}

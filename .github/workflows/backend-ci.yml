@@ -55,12 +55,52 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
-      - name: Apply all migrations to the ephemeral test database
+      - name: Provision disposable migration owner role
+        run: |
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE ROLE school_owner NOLOGIN"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT CREATE ON DATABASE school_management_test TO school_owner"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT USAGE, CREATE ON SCHEMA public TO school_owner"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT TEMP ON DATABASE school_management_test TO school_owner"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE ROLE school_migrator LOGIN PASSWORD 'ci-migration-only' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT CONNECT ON DATABASE school_management_test TO school_migrator"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT school_owner TO school_migrator"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE ROLE school_runtime LOGIN PASSWORD 'ci-runtime-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT CONNECT ON DATABASE school_management_test TO school_runtime"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO school_runtime"
+
+      - name: Verify migration login and owner role separation
         working-directory: backend
+        env:
+          DB_USER: school_migrator
+          DB_PASSWORD: ci-migration-only
+          DB_MIGRATION_ROLE: school_owner
+          RUN_MIGRATION_ROLE_INTEGRATION_TESTS: "1"
+        run: go test -count=1 ./cmd/migrate
+
+      - name: Apply all migrations as the disposable owner role
+        working-directory: backend
+        env:
+          DB_USER: school_migrator
+          DB_PASSWORD: ci-migration-only
+          DB_MIGRATION_ROLE: school_owner
         run: go run ./cmd/migrate
+
+      - name: Validate read-only runtime privilege audit SQL as restricted runtime login
+        working-directory: backend
+        env:
+          DB_USER: school_runtime
+          DB_PASSWORD: ci-runtime-only
+        run: PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v runtime_role="$DB_USER" -f scripts/audit_runtime_db_privileges.sql
+
+      - name: Assert protected objects are owned by the migration role
+        working-directory: backend
+        run: PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v migration_role=school_owner -v migration_login=school_migrator -f scripts/assert_migration_object_ownership.sql
 
       - name: Run backend tests including PostgreSQL integration
         working-directory: backend
+        env:
+          STAFF_SUBSTITUTION_RUNTIME_DB_USER: school_runtime
+          STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD: ci-runtime-only
         run: go test -count=1 -p 1 ./...
 
       - name: Run go vet

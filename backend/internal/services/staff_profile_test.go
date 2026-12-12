@@ -7,7 +7,18 @@ import (
     "time"
 
     "school-management-system/internal/models"
+    "school-management-system/internal/schooltime"
 )
+
+
+func staffProfileTestContext(t *testing.T) context.Context {
+    t.Helper()
+    calendar, err := schooltime.NewCalendar("Asia/Kolkata")
+    if err != nil { t.Fatalf("create test school calendar: %v", err) }
+    ctx, err := schooltime.WithCalendar(context.Background(), calendar)
+    if err != nil { t.Fatalf("attach test school calendar: %v", err) }
+    return ctx
+}
 
 type fakeStaffProfileRepository struct {
     *fakeStaffAccountRepository
@@ -28,7 +39,7 @@ func (f *fakeStaffProfileRepository) CreateStaffAccountWithProfile(_ context.Con
 func TestStaffAccountServiceCreatesProfileAndAccountTogether(t *testing.T) {
     repo := &fakeStaffProfileRepository{fakeStaffAccountRepository: &fakeStaffAccountRepository{}}
     service := NewStaffAccountService(repo, alwaysClearPasswordChecker{})
-    user, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", models.StaffProfile{
+    user, err := service.CreateWithProfile(staffProfileTestContext(t), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", models.StaffProfile{
         StaffType: "teaching",
         EmployeeCode: "EMP-001",
         FullName: "Rahul Sharma",
@@ -74,7 +85,7 @@ func TestStaffAccountServiceUpdateProfileNormalizesAndPassesAuthenticatedScope(t
     profile.Designation = " Class Teacher "
     profile.MobileNumber = " +919876543210 "
     profile.Email = " teacher@example.com "
-    user, err := service.UpdateProfile(context.Background(), 31, 8, 33, profile)
+    user, err := service.UpdateProfile(staffProfileTestContext(t), 31, 8, 33, profile)
     if err != nil {
         t.Fatalf("UpdateProfile returned error: %v", err)
     }
@@ -109,7 +120,7 @@ func TestStaffAccountServiceUpdateProfileRejectsInvalidFieldsBeforeRepository(t 
             service := NewStaffAccountService(repo, alwaysClearPasswordChecker{})
             profile := validStaffProfileForUpdate()
             tc.mutate(&profile)
-            if _, err := service.UpdateProfile(context.Background(), 31, 8, 33, profile); err != ErrInvalidStaffAccount {
+            if _, err := service.UpdateProfile(staffProfileTestContext(t), 31, 8, 33, profile); err != ErrInvalidStaffAccount {
                 t.Fatalf("UpdateProfile error = %v, want ErrInvalidStaffAccount", err)
             }
             if repo.updateCalls != 0 {
@@ -127,7 +138,7 @@ func TestStaffAccountServiceUpdateProfileRejectsInvalidActorAndTargetScope(t *te
         t.Run(tc.name, func(t *testing.T) {
             repo := &fakeStaffProfileRepository{fakeStaffAccountRepository: &fakeStaffAccountRepository{}}
             service := NewStaffAccountService(repo, alwaysClearPasswordChecker{})
-            if _, err := service.UpdateProfile(context.Background(), tc.actor, tc.school, tc.target, validStaffProfileForUpdate()); err != ErrInvalidStaffAccount {
+            if _, err := service.UpdateProfile(staffProfileTestContext(t), tc.actor, tc.school, tc.target, validStaffProfileForUpdate()); err != ErrInvalidStaffAccount {
                 t.Fatalf("UpdateProfile error = %v, want ErrInvalidStaffAccount", err)
             }
             if repo.updateCalls != 0 {
@@ -142,7 +153,7 @@ func TestStaffAccountServiceRejectsInvalidEmployeeProfile(t *testing.T) {
     service := NewStaffAccountService(repo, alwaysClearPasswordChecker{})
     profile := models.StaffProfile{StaffType: "teaching", EmployeeCode: "EMP-001", FullName: "Teacher", Designation: "Teacher", MobileNumber: "9876543210"}
     profile.MobileNumber = "12345"
-    if _, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount {
+    if _, err := service.CreateWithProfile(staffProfileTestContext(t), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount {
         t.Fatalf("invalid mobile error = %v, want ErrInvalidStaffAccount", err)
     }
     if repo.calls != 0 {

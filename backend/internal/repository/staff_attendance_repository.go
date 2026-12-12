@@ -15,6 +15,23 @@ import (
     "github.com/jackc/pgx/v5/pgconn"
 )
 
+// staffAttendanceToday captures one UTC instant and resolves its tenant-local
+// calendar date from the authenticated operation context. The caller's
+// transaction must still verify that this timezone snapshot is current before
+// any domain row/advisory locks are acquired.
+func staffAttendanceToday(ctx context.Context, instant time.Time) (string, error) {
+    calendar, err := schooltime.CalendarFromContext(ctx)
+    if err != nil {
+        return "", ErrSchoolTimezoneNotConfigured
+    }
+    today, err := calendar.TodayDateAt(instant.UTC())
+    if err != nil {
+        return "", ErrSchoolTimezoneNotConfigured
+    }
+    return today, nil
+}
+
+
 var (
     ErrStaffAttendanceAccessDenied = errors.New("staff attendance access denied")
     ErrStaffAttendanceNotFound = errors.New("staff attendance record not found")
@@ -25,6 +42,7 @@ var (
     ErrStaffAttendanceAfterEmploymentEndDate = errors.New("staff attendance date is after the employee employment end date")
     ErrStaffAttendanceRemarkTooLong = errors.New("staff attendance remark exceeds 500 characters")
     ErrStaffAttendanceLinkedLeaveRange = errors.New("attendance row belongs to a multi-day leave request")
+    ErrSchoolTimezoneInvalid = errors.New("school timezone identifier is invalid")
 )
 
 type StaffAttendanceRecord struct {
@@ -131,6 +149,14 @@ func staffAttendanceWriteError(err error) error {
         case "22001":
             return ErrStaffAttendanceRemarkTooLong
         case "22007":
+            return ErrInvalidStaffAttendance
+        case "PZ001":
+            return ErrSchoolTimezoneSchoolNotFound
+        case "PZ002":
+            return ErrSchoolTimezoneNotConfigured
+        case "PZ003":
+            return ErrSchoolTimezoneInvalid
+        case "PZ004":
             return ErrInvalidStaffAttendance
         }
     }
@@ -392,22 +418,64 @@ func ensureStaffAttendanceNotBeforeJoining(ctx context.Context, tx pgx.Tx, schoo
     return nil
 }
 
+
+ // lockStaffAttendanceSchoolTimezone requires the authenticated handler to
+ // attach its validated tenant calendar. The school row lock is acquired before
+ // staff timeline/profile/attendance/leave locks in every write transaction.
+ func lockStaffAttendanceSchoolTimezone(ctx context.Context, tx pgx.Tx, schoolID int64) error {
+  calendar, err := schooltime.CalendarFromContext(ctx)
+  if err != nil {
+   if errors.Is(err, schooltime.ErrInvalidTimeZone) { return ErrSchoolTimezoneInvalid }
+   return ErrSchoolTimezoneNotConfigured
+  }
+  timezone, err := calendar.Timezone()
+  if err != nil { return ErrSchoolTimezoneNotConfigured }
+  return lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone)
+ }
+
+
+func staffAttendancePermissionPreflight(markErr, pastErr error) error {
+    if markErr != nil && !errors.Is(markErr, ErrGuardianAccessDenied) { return markErr }
+    if pastErr != nil && !errors.Is(pastErr, ErrGuardianAccessDenied) { return pastErr }
+    if markErr != nil && pastErr != nil { return ErrStaffAttendanceAccessDenied }
+    return nil
+}
+
+func authorizeStaffAttendanceDatePermission(markErr, pastErr error, date, today string) error {
+    if markErr != nil && !errors.Is(markErr, ErrGuardianAccessDenied) {
+        return markErr
+    }
+    if pastErr != nil && !errors.Is(pastErr, ErrGuardianAccessDenied) {
+        return pastErr
+    }
+    requiredErr := markErr
+    if date < today {
+        requiredErr = pastErr
+    }
+    if requiredErr != nil {
+        return ErrStaffAttendanceAccessDenied
+    }
+    return nil
+}
+
 func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID, staffID int64, day time.Time, status string, remarks *string) (*StaffAttendanceRecord, error) {
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
         return nil, ErrInvalidStaffAttendance
     }
+
     date := day.Format("2006-01-02")
-    today := schooltime.TodayDate()
 
     tx, err := r.db.Begin(ctx)
     if err != nil { return nil, fmt.Errorf("begin staff attendance mark: %w", err) }
     defer func() { _ = tx.Rollback(ctx) }()
 
-    permission := "staff.attendance.mark"
-    if date < today { permission = "staff.attendance.correct_past" }
-    if err := authorizeGuardian(ctx, tx, actorID, schoolID, permission); err != nil {
-        return nil, ErrStaffAttendanceAccessDenied
-    }
+    markPermissionErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.mark")
+    pastPermissionErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.correct_past")
+    if err := staffAttendancePermissionPreflight(markPermissionErr, pastPermissionErr); err != nil { return nil, err }
+    today, err := staffAttendanceToday(ctx, time.Now().UTC())
+    if err != nil { return nil, err }
+    if err := lockStaffAttendanceSchoolTimezone(ctx, tx, schoolID); err != nil { return nil, err }
+    if err := authorizeStaffAttendanceDatePermission(markPermissionErr, pastPermissionErr, date, today); err != nil { return nil, err }
     if staffID <= 0 || day.Year() < 1 || !validStaffAttendanceWriteStatus(status) || date > today {
         return nil, ErrInvalidStaffAttendance
     }
@@ -446,14 +514,21 @@ func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID,
 
 func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, schoolID, staffID int64, day time.Time, leaveCode, duration string, halfDaySession *string, remarks *string) (*StaffAttendanceRecord, error) {
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || staffID <= 0 || !validStaffLeaveTypeCode(leaveCode) || (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
+
     if duration == "half_day" { if halfDaySession == nil || (*halfDaySession != "first_half" && *halfDaySession != "second_half") { return nil, ErrInvalidStaffAttendance } } else { halfDaySession = nil }
-    date := day.Format("2006-01-02"); today := schooltime.TodayDate()
-    if day.Year() < 1 || date > today { return nil, ErrStaffAttendanceFutureDate }
+    date := day.Format("2006-01-02");
+    if day.Year() < 1 { return nil, ErrInvalidStaffAttendance }
     if remarks != nil { value := strings.TrimSpace(*remarks); if len([]rune(value)) > 500 { return nil, ErrStaffAttendanceRemarkTooLong }; if value == "" { remarks = nil } else { remarks = &value } }
     tx, err := r.db.Begin(ctx); if err != nil { return nil, fmt.Errorf("begin manual staff leave attendance: %w", err) }
     defer func() { _ = tx.Rollback(ctx) }()
-    permission := "staff.attendance.mark"; if date < today { permission = "staff.attendance.correct_past" }
-    if err := authorizeGuardian(ctx, tx, actorID, schoolID, permission); err != nil { return nil, ErrStaffAttendanceAccessDenied }
+    markPermissionErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.mark")
+    pastPermissionErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.correct_past")
+    if err := staffAttendancePermissionPreflight(markPermissionErr, pastPermissionErr); err != nil { return nil, err }
+    today, err := staffAttendanceToday(ctx, time.Now().UTC())
+    if err != nil { return nil, err }
+    if err := lockStaffAttendanceSchoolTimezone(ctx, tx, schoolID); err != nil { return nil, err }
+    if err := authorizeStaffAttendanceDatePermission(markPermissionErr, pastPermissionErr, date, today); err != nil { return nil, err }
+    if date > today { return nil, ErrStaffAttendanceFutureDate }
     if err := ensureStaffLeaveTypeForSchool(ctx, tx, schoolID, leaveCode); err != nil { return nil, err }
     // Take the leave-timeline lock before the profile row lock, matching
     // employment-date updates and leave request creation to avoid lock inversion.
@@ -478,6 +553,7 @@ func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, scho
 func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, schoolID, recordID int64, leaveCode, duration string, halfDaySession *string, remarks *string) (*StaffAttendanceRecord, error) {
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || recordID <= 0 ||
         !validStaffLeaveTypeCode(leaveCode) || (duration != "full_day" && duration != "half_day") { return nil, ErrInvalidStaffAttendance }
+
     if duration == "half_day" { if halfDaySession == nil || (*halfDaySession != "first_half" && *halfDaySession != "second_half") { return nil, ErrInvalidStaffAttendance } } else { halfDaySession = nil }
     if remarks != nil { value:=strings.TrimSpace(*remarks); if len([]rune(value))>500{return nil,ErrStaffAttendanceRemarkTooLong};if value==""{remarks=nil}else{remarks=&value} }
     tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin staff leave attendance correction: %w",err)}
@@ -488,6 +564,9 @@ func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, sc
     if pastErr!=nil&&!errors.Is(pastErr,ErrGuardianAccessDenied){return nil,pastErr}
     canSame,canPast:=sameDayErr==nil,pastErr==nil
     if !canSame&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
+    today, err := staffAttendanceToday(ctx, time.Now().UTC())
+    if err != nil { return nil, err }
+    if err:=lockStaffAttendanceSchoolTimezone(ctx,tx,schoolID);err!=nil{return nil,err}
     if err:=ensureStaffLeaveTypeForSchool(ctx,tx,schoolID,leaveCode);err!=nil{return nil,err}
     var observedDay time.Time
     var observedStaffID,observedLeaveRequestID int64
@@ -496,8 +575,8 @@ func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, sc
         if errors.Is(err,pgx.ErrNoRows){return nil,ErrStaffAttendanceAccessDenied};return nil,err
     }
     observedDayText:=observedDay.Format("2006-01-02")
-    if observedDayText<schooltime.TodayDate()&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
-    if observedDayText>=schooltime.TodayDate()&&!canSame{return nil,ErrStaffAttendanceAccessDenied}
+    if observedDayText<today&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
+    if observedDayText>=today&&!canSame{return nil,ErrStaffAttendanceAccessDenied}
     if _,err:=tx.Exec(ctx,`SELECT pg_advisory_xact_lock(hashtextextended($1::bigint::text || ':' || $2::bigint::text,0))`,schoolID,observedStaffID);err!=nil{return nil,fmt.Errorf("lock staff leave timeline for correction: %w",err)}
 
     // Lock the attendance row only after the timeline lock, matching leave
@@ -512,8 +591,8 @@ func (r *StaffAttendanceRepository) UpdateLeave(ctx context.Context, actorID, sc
         return nil,ErrStaffAttendanceConflict
     }
     dayText:=day.Format("2006-01-02")
-    if dayText<schooltime.TodayDate()&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
-    if dayText>=schooltime.TodayDate()&&!canSame{return nil,ErrStaffAttendanceAccessDenied}
+    if dayText<today&&!canPast{return nil,ErrStaffAttendanceAccessDenied}
+    if dayText>=today&&!canSame{return nil,ErrStaffAttendanceAccessDenied}
     if err:=ensureStaffAttendanceNotBeforeJoining(ctx,tx,schoolID,staffID,day);err!=nil{return nil,err}
     var leaveTypeID,systemLeaveTypeID int64
     if err:=tx.QueryRow(ctx,`SELECT school_type.id,global_type.id FROM staff_leave_types school_type JOIN system_staff_leave_types global_type ON global_type.id=school_type.system_leave_type_id WHERE school_type.school_id=$1 AND global_type.code=$2 AND global_type.is_active=TRUE`,schoolID,leaveCode).Scan(&leaveTypeID,&systemLeaveTypeID);err!=nil{return nil,staffAttendanceWriteError(err)}
@@ -544,6 +623,7 @@ func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolI
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
         return nil, ErrInvalidStaffAttendance
     }
+
     tx, err := r.db.Begin(ctx)
     if err != nil { return nil, fmt.Errorf("begin staff attendance update: %w", err) }
     defer func() { _ = tx.Rollback(ctx) }()
@@ -564,6 +644,9 @@ func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolI
     if !canUpdateSameDay && !canCorrectPast {
         return nil, ErrStaffAttendanceAccessDenied
     }
+    today, err := staffAttendanceToday(ctx, time.Now().UTC())
+    if err != nil { return nil, err }
+    if err := lockStaffAttendanceSchoolTimezone(ctx, tx, schoolID); err != nil { return nil, err }
     if recordID <= 0 || !validStaffAttendanceWriteStatus(strings.TrimSpace(status)) {
         return nil, ErrInvalidStaffAttendance
     }
@@ -610,7 +693,7 @@ func (r *StaffAttendanceRepository) Update(ctx context.Context, actorID, schoolI
         return nil, ErrStaffAttendanceConflict
     }
 
-    if day.Format("2006-01-02") < schooltime.TodayDate() {
+    if day.Format("2006-01-02") < today {
         if !canCorrectPast { return nil, ErrStaffAttendanceAccessDenied }
     } else if !canUpdateSameDay {
         return nil, ErrStaffAttendanceAccessDenied
@@ -655,11 +738,16 @@ func (r *StaffAttendanceRepository) get(ctx context.Context, schoolID, recordID 
 
 func (r *StaffAttendanceRepository) MarkBulkMixed(ctx context.Context, actorID, schoolID int64, entries []StaffAttendanceBulkEntry, day time.Time) (int, error) {
  if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || len(entries)==0 || len(entries)>50 || day.Year()<1 { return 0, ErrInvalidStaffAttendance }
- date:=day.Format("2006-01-02"); today:=schooltime.TodayDate()
+
+ date:=day.Format("2006-01-02")
  tx,err:=r.db.Begin(ctx); if err!=nil{return 0,fmt.Errorf("begin mixed bulk staff attendance mark: %w",err)}
  defer func(){_=tx.Rollback(ctx)}()
- permission:="staff.attendance.mark"; if date<today {permission="staff.attendance.correct_past"}
- if err:=authorizeGuardian(ctx,tx,actorID,schoolID,permission);err!=nil{return 0,ErrStaffAttendanceAccessDenied}
+ markPermissionErr:=authorizeGuardian(ctx,tx,actorID,schoolID,"staff.attendance.mark")
+ pastPermissionErr:=authorizeGuardian(ctx,tx,actorID,schoolID,"staff.attendance.correct_past")
+ if err:=staffAttendancePermissionPreflight(markPermissionErr,pastPermissionErr);err!=nil{return 0,err}
+ today,err:=staffAttendanceToday(ctx,time.Now().UTC());if err!=nil{return 0,err}
+ if err:=lockStaffAttendanceSchoolTimezone(ctx,tx,schoolID);err!=nil{return 0,err}
+ if err:=authorizeStaffAttendanceDatePermission(markPermissionErr,pastPermissionErr,date,today);err!=nil{return 0,err}
  ids:=make([]int64,0,len(entries)); seen:=make(map[int64]struct{},len(entries))
  for i:=range entries { e:=&entries[i]; e.Status=strings.TrimSpace(e.Status); if e.StaffPrincipalID<=0||!validStaffAttendanceWriteStatus(e.Status){return 0,ErrInvalidStaffAttendance}; if _,ok:=seen[e.StaffPrincipalID];ok{return 0,ErrInvalidStaffAttendance};seen[e.StaffPrincipalID]=struct{}{};ids=append(ids,e.StaffPrincipalID);if e.Remarks!=nil{v:=strings.TrimSpace(*e.Remarks);if len([]rune(v))>500{return 0,ErrInvalidStaffAttendance};if v==""{e.Remarks=nil}else{e.Remarks=&v}} }
  if date>today{return 0,ErrStaffAttendanceFutureDate}
@@ -694,18 +782,20 @@ func (r *StaffAttendanceRepository) MarkBulk(ctx context.Context, actorID, schoo
     if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
         return 0, ErrInvalidStaffAttendance
     }
+
     date := day.Format("2006-01-02")
-    today := schooltime.TodayDate()
 
     tx, err := r.db.Begin(ctx)
     if err != nil { return 0, fmt.Errorf("begin bulk staff attendance mark: %w", err) }
     defer func() { _ = tx.Rollback(ctx) }()
 
-    permission := "staff.attendance.mark"
-    if date < today { permission = "staff.attendance.correct_past" }
-    if err := authorizeGuardian(ctx, tx, actorID, schoolID, permission); err != nil {
-        return 0, ErrStaffAttendanceAccessDenied
-    }
+    markPermissionErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.mark")
+    pastPermissionErr := authorizeGuardian(ctx, tx, actorID, schoolID, "staff.attendance.correct_past")
+    if err := staffAttendancePermissionPreflight(markPermissionErr, pastPermissionErr); err != nil { return 0, err }
+    today, err := staffAttendanceToday(ctx, time.Now().UTC())
+    if err != nil { return 0, err }
+    if err := lockStaffAttendanceSchoolTimezone(ctx, tx, schoolID); err != nil { return 0, err }
+    if err := authorizeStaffAttendanceDatePermission(markPermissionErr, pastPermissionErr, date, today); err != nil { return 0, err }
     if date > today { return 0, ErrStaffAttendanceFutureDate }
     if len(staffIDs) == 0 || len(staffIDs) > 50 || day.Year() < 1 || !validStaffAttendanceWriteStatus(status) {
         return 0, ErrInvalidStaffAttendance

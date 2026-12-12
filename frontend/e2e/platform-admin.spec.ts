@@ -6,6 +6,7 @@ const platformPermissions = [
   "platform.school_admins.create",
   "platform.permissions.delegate",
   "platform.schools.read",
+  "platform.schools.update",
   "platform.audit.read",
 ];
 
@@ -97,7 +98,7 @@ test("Platform Admin accounts can be created and safely deactivated with recover
 
 test("school onboarding refreshes the school list and delegated permissions can be granted and revoked", async ({ page }) => {
   let schools: Array<Record<string, unknown>> = [
-    { id: 1, name: "Sunrise Public School", code: "SUNRISE", status: "active", created_at: "2026-01-01T00:00:00Z" },
+    { id: 1, name: "Sunrise Public School", code: "SUNRISE", status: "active", created_at: "2026-01-01T00:00:00Z", timezone: "Asia/Kolkata", timezone_configured: true, timezone_valid: true },
   ];
   let schoolListCalls = 0;
   let schoolListResponses = 0;
@@ -137,7 +138,7 @@ test("school onboarding refreshes the school list and delegated permissions can 
         await route.fulfill({ status: 409, json: { status: "error", message: "School code already exists.", field_errors: { code: "Choose a unique school code." } } });
         return;
       }
-      const created = { id: 2, name: "Sunrise Academy", code: "SUNRISE02", status: "active", created_at: "2026-11-21T10:00:00Z" };
+      const created = { id: 2, name: "Sunrise Academy", code: "SUNRISE02", status: "active", created_at: "2026-11-21T10:00:00Z", timezone: "Asia/Dubai", timezone_configured: true, timezone_valid: true };
       schools = [...schools, created];
       await route.fulfill({ status: 201, json: { school: created, school_admin: { principal_id: 220, username: "sunriseadmin" } } });
       return;
@@ -174,6 +175,7 @@ test("school onboarding refreshes the school list and delegated permissions can 
   await schoolDialog.getByLabel("School code").fill("SUNRISE02");
   await schoolDialog.getByLabel("School Admin username").fill("sunriseadmin");
   await schoolDialog.locator('input[name="school_admin_initial_password"]').fill("Secure-School-Admin-2026");
+  await schoolDialog.getByLabel("School timezone").fill("Asia/Dubai");
   await schoolDialog.getByRole("button", { name: "Create school and School Admin" }).click();
   await expect(schoolDialog.getByText("Choose a unique school code.")).toBeVisible();
   await expect(schoolDialog.getByLabel("School name")).toHaveValue("Sunrise Academy");
@@ -205,6 +207,32 @@ test("school onboarding refreshes the school list and delegated permissions can 
   await confirmDialog.getByRole("button", { name: "Revoke permission" }).click();
   await expect(page.getByText("No active permission delegations for this school.")).toBeVisible();
   expect(revokeCalls).toBe(1);
+
+  schools = [
+    ...schools,
+    { id: 3, name: "Unresolved School", code: "UNRESOLVED", status: "active", created_at: "2026-02-01T00:00:00Z", timezone: null, timezone_configured: false, timezone_valid: false },
+    { id: 4, name: "Invalid Zone School", code: "INVALID", status: "suspended", created_at: "2026-03-01T00:00:00Z", timezone: "Mars/Olympus", timezone_configured: true, timezone_valid: false },
+  ];
+  await page.getByRole("tab", { name: "School timezones" }).click();
+  await expect(page.getByRole("heading", { name: "School timezone configuration" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Validated" }).first()).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "School" })).toBeVisible();
+  const summary = page.getByLabel("Timezone reconciliation summary");
+  await expect(summary.getByText("1", { exact: true }).first()).toBeVisible();
+  await expect(summary.getByText("Unresolved")).toBeVisible();
+  await expect(summary.getByText("Invalid identifier")).toBeVisible();
+  await expect(summary.getByText("Active schools needing review")).toBeVisible();
+  await expect(summary.getByText("Inactive / pending needing review")).toBeVisible();
+  const configurationFilter = page.getByRole("combobox", { name: "Filter schools" });
+  await configurationFilter.selectOption("unresolved");
+  await expect(page.getByRole("row").filter({ hasText: "Unresolved School" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Sunrise Public School" })).toHaveCount(0);
+  await configurationFilter.selectOption("invalid");
+  await expect(page.getByRole("row").filter({ hasText: "Invalid Zone School" })).toBeVisible();
+  await configurationFilter.selectOption("all");
+  await configurationFilter.selectOption("validated");
+  await expect(page.getByRole("row").filter({ hasText: "Sunrise Public School" })).toBeVisible();
+  await configurationFilter.selectOption("all");
 });
 
 test("Platform Admin audit history is read-only, scoped, and paginated", async ({ page }) => {
@@ -231,10 +259,15 @@ test("Platform Admin audit history is read-only, scoped, and paginated", async (
         events: [{
           id: offset ? 2 : 1, actor_email: "root@example.com", school_id: 7,
           school_name: "Sunrise Public School", school_code: "SUNRISE",
-          action: offset ? "platform.permission_delegation.revoked" : "platform.school.created",
+          action: offset ? "platform.permission_delegation.revoked" : "platform.school.timezone.updated",
           resource_type: offset ? "permission_delegation" : "school",
           resource_id: String(offset ? 301 : 7), outcome: "success",
           created_at: "2026-11-21T10:00:00Z",
+          timezone_change: offset ? undefined : {
+            previous_timezone: "Asia/Kolkata",
+            new_timezone: "Asia/Dubai",
+            reason: "Confirmed with School Admin during timezone review.",
+          },
         }],
       } });
       return;
@@ -252,9 +285,11 @@ test("Platform Admin audit history is read-only, scoped, and paginated", async (
   await expect(page.getByRole("tab", { name: "Audit history" })).toBeVisible();
   await page.getByRole("tab", { name: "Audit history" }).click();
   await expect(page.getByRole("heading", { name: "Platform audit history" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "platform.school.created" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "platform.school.timezone.updated" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "root@example.com" })).toBeVisible();
   await expect(page.getByRole("cell", { name: /Sunrise Public School/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /Asia\/Kolkata → Asia\/Dubai/ })).toBeVisible();
+  await expect(page.getByText("Confirmed with School Admin during timezone review.")).toBeVisible();
   await expect(page.getByText("sensitive", { exact: false })).toHaveCount(0);
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("cell", { name: "platform.permission_delegation.revoked" })).toBeVisible();

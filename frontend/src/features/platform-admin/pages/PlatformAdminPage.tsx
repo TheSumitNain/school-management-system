@@ -14,6 +14,7 @@ import {
   usePlatformAuditEventsQuery,
 } from "../queries";
 import { Modal } from "../../../shared/components/Modal";
+import { SchoolTimezoneManagement } from "./SchoolTimezoneManagement";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { ApiError } from "../../../lib/api";
@@ -21,14 +22,39 @@ import "./PlatformAdminPage.css";
 
 type Props = { permissions: string[] };
 
+type IntlWithTimeZoneList = typeof Intl & {
+  supportedValuesOf?: (key: "timeZone") => string[];
+};
+
+// Use the browser's IANA timezone database instead of maintaining a stale
+// hand-written list. The saved value remains the exact IANA identifier.
+const IANA_TIME_ZONE_IDS = (() => {
+  const supportedValuesOf = (Intl as IntlWithTimeZoneList).supportedValuesOf;
+  if (typeof supportedValuesOf !== "function") return [];
+  return supportedValuesOf.call(Intl, "timeZone").filter(zone => zone !== "UTC").sort();
+})();
+
+function timeZoneOffsetLabel(timeZone: string): string {
+  try {
+    const offset = new Intl.DateTimeFormat("en", {
+      timeZone,
+      timeZoneName: "shortOffset",
+    }).formatToParts(new Date()).find(part => part.type === "timeZoneName")?.value;
+    return offset ? `${timeZone} (${offset})` : timeZone;
+  } catch {
+    return timeZone;
+  }
+}
+
 export function PlatformAdminPage({ permissions }: Props) {
   const canManageAdmins = permissions.includes("platform.admins.manage");
   const canOnboardSchool = permissions.includes("platform.schools.create") &&
     permissions.includes("platform.school_admins.create");
   const canDelegate = permissions.includes("platform.permissions.delegate") && permissions.includes("platform.schools.read");
+  const canManageSchoolTimezones = permissions.includes("platform.schools.update") && permissions.includes("platform.schools.read");
   const canReadAudit = permissions.includes("platform.audit.read");
-  const firstTab = canManageAdmins ? "admins" : canOnboardSchool ? "school" : canDelegate ? "delegations" : "audit";
-  const [activeTab, setActiveTab] = useState<"admins" | "school" | "delegations" | "audit">(firstTab);
+  const firstTab = canManageAdmins ? "admins" : canOnboardSchool ? "school" : canManageSchoolTimezones ? "timezones" : canDelegate ? "delegations" : "audit";
+  const [activeTab, setActiveTab] = useState<"admins" | "school" | "timezones" | "delegations" | "audit">(firstTab);
   const [auditOffset, setAuditOffset] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [showAdminPassword, setShowAdminPassword] = useState(false);
@@ -45,7 +71,7 @@ export function PlatformAdminPage({ permissions }: Props) {
   const [canAssignToRoles, setCanAssignToRoles] = useState(true);
   const [canOverrideUsers, setCanOverrideUsers] = useState(false);
 
-  const schoolsQuery = usePlatformSchoolsQuery(canDelegate);
+  const schoolsQuery = usePlatformSchoolsQuery(canDelegate || canManageSchoolTimezones);
   const permissionQuery = useDelegableSchoolPermissionsQuery(canDelegate);
   const delegationsQuery = usePlatformSchoolDelegationsQuery(selectedSchoolID, canDelegate);
   const auditQuery = usePlatformAuditEventsQuery(canReadAudit && activeTab === "audit", auditOffset);
@@ -107,18 +133,20 @@ export function PlatformAdminPage({ permissions }: Props) {
     const code = String(form.get("code") ?? "").trim();
     const username = String(form.get("school_admin_username") ?? "").trim();
     const password = String(form.get("school_admin_initial_password") ?? "");
+    const timezone = String(form.get("timezone") ?? "");
     const errors: Record<string, string> = {};
     if (Array.from(name).length < 2 || Array.from(name).length > 150) errors.name = "School name must contain 2–150 characters.";
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{1,49}$/.test(code)) errors.code = "Use 2–50 letters, numbers, underscores or hyphens; start with a letter or number.";
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/.test(username)) errors.school_admin_username = "Use 3–32 letters, numbers, dots, underscores or hyphens.";
     if (password.length < 12) errors.school_admin_initial_password = "Password must contain at least 12 characters.";
+    if (!timezone || timezone !== timezone.trim() || !IANA_TIME_ZONE_IDS.includes(timezone)) errors.timezone = "Choose a supported IANA timezone from the searchable list.";
     setFieldErrors(errors);
     if (Object.keys(errors).length) return;
     setFeedback(null);
     try {
       const result = await onboardSchool.mutateAsync({
         name, code, school_admin_username: username,
-        school_admin_initial_password: password,
+        school_admin_initial_password: password, timezone,
       });
       formElement.reset();
       setSchoolDialogOpen(false);
@@ -128,7 +156,7 @@ export function PlatformAdminPage({ permissions }: Props) {
       const message = error instanceof Error ? error.message : "Unable to onboard school.";
       if (error instanceof ApiError) {
         const mapped: Record<string, string> = {};
-        for (const key of ["name", "code", "school_admin_username", "school_admin_initial_password"]) {
+        for (const key of ["name", "code", "school_admin_username", "school_admin_initial_password", "timezone"]) {
           if (error.fieldErrors[key]) mapped[key] = error.fieldErrors[key];
         }
         if (Object.keys(mapped).length) setFieldErrors(current => ({ ...current, ...mapped }));
@@ -232,6 +260,7 @@ export function PlatformAdminPage({ permissions }: Props) {
       <div className="platform-tabs" role="tablist" aria-label="Platform administration sections">
         {canManageAdmins && <button type="button" role="tab" aria-selected={activeTab === "admins"} className={activeTab === "admins" ? "selected" : ""} onClick={() => { setActiveTab("admins"); setFeedback(null); }}><Users size={16}/> Platform Admins</button>}
         {canOnboardSchool && <button type="button" role="tab" aria-selected={activeTab === "school"} className={activeTab === "school" ? "selected" : ""} onClick={() => { setActiveTab("school"); setFeedback(null); }}><Building2 size={16}/> Onboard school</button>}
+        {canManageSchoolTimezones && <button type="button" role="tab" aria-selected={activeTab === "timezones"} className={activeTab === "timezones" ? "selected" : ""} onClick={() => { setActiveTab("timezones"); setFeedback(null); void schoolsQuery.refetch(); }}><Building2 size={16}/> School timezones</button>}
         {canDelegate && <button type="button" role="tab" aria-selected={activeTab === "delegations"} className={activeTab === "delegations" ? "selected" : ""} onClick={() => { setActiveTab("delegations"); setFeedback(null); void schoolsQuery.refetch(); void permissionQuery.refetch(); }}><KeyRound size={16}/> School permissions</button>}
         {canReadAudit && <button type="button" role="tab" aria-selected={activeTab === "audit"} className={activeTab === "audit" ? "selected" : ""} onClick={() => { setActiveTab("audit"); setAuditOffset(0); setFeedback(null); }}><ShieldCheck size={16}/> Audit history</button>}
 
@@ -245,14 +274,15 @@ export function PlatformAdminPage({ permissions }: Props) {
           {auditQuery.isPending ? <div className="table-message">Loading platform audit history…</div>
             : auditQuery.error ? <div className="table-message error-text">{auditQuery.error instanceof Error ? auditQuery.error.message : "Unable to load audit history."}<button className="platform-inline-button" onClick={() => void auditQuery.refetch()}>Retry</button></div>
             : auditQuery.data?.events.length ? <>
-              <div className="table-scroll"><table><thead><tr><th>Date & time</th><th>Actor</th><th>Action</th><th>Resource</th><th>School</th><th>Outcome</th></tr></thead><tbody>
+              <div className="table-scroll"><table><thead><tr><th>Date & time (UTC)</th><th>Actor</th><th>Action</th><th>Resource</th><th>School</th><th>Outcome</th><th>Timezone change details</th></tr></thead><tbody>
                 {auditQuery.data.events.map(event => <tr key={event.id}>
-                  <td>{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(event.created_at))}</td>
+                  <td>{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(event.created_at))}</td>
                   <td>{event.actor_email ?? "System"}</td>
                   <td><b>{event.action}</b></td>
                   <td>{event.resource_type}{event.resource_id ? ` · #${event.resource_id}` : ""}</td>
                   <td>{event.school_name ? `${event.school_name}${event.school_code ? ` · ${event.school_code}` : ""}` : "Platform-wide"}</td>
                   <td><span className={`pill ${event.outcome === "success" ? "active" : "inactive"}`}>{event.outcome}</span></td>
+                  <td>{event.timezone_change ? <><b>{event.timezone_change.previous_timezone ?? "Unresolved"} → {event.timezone_change.new_timezone}</b><small className="platform-subtext">{event.timezone_change.reason}</small></> : "—"}</td>
                 </tr>)}
               </tbody></table></div>
               <div className="platform-audit-pagination"><span>Showing {auditOffset + 1}–{auditOffset + auditQuery.data.events.length} of {auditQuery.data.total}</span><div>
@@ -269,7 +299,7 @@ export function PlatformAdminPage({ permissions }: Props) {
             <div className="toolbar"><div><h2>Platform Admin accounts</h2><small>Global administrator access</small></div><span className="platform-count">{adminsQuery.data?.admins.length ?? 0} accounts</span></div>
             {adminsQuery.isPending ? <div className="table-message">Loading administrator accounts…</div>
               : adminsQuery.error ? <div className="table-message error-text">{adminsQuery.error instanceof Error ? adminsQuery.error.message : "Unable to load accounts."}<button className="platform-inline-button" onClick={() => void adminsQuery.refetch()}>Retry</button></div>
-              : adminsQuery.data?.admins.length ? <div className="table-scroll"><table><thead><tr><th>Administrator</th><th>Status</th><th>MFA</th><th>Created</th><th>Action</th></tr></thead><tbody>{adminsQuery.data.admins.map(admin => <tr key={admin.principal_id}><td><b>{admin.email}</b><small className="platform-subtext">ID #{admin.principal_id}</small></td><td><span className={`pill ${admin.status === "active" ? "active" : "inactive"}`}>{admin.status}</span></td><td>{admin.mfa_enrolled ? "Enrolled" : "Pending"}</td><td>{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(new Date(admin.created_at))}</td><td>{admin.status === "active" ? <button className="platform-danger-button" disabled={deactivateAdmin.isPending} onClick={() => void deactivate(admin.principal_id, admin.email)}>Deactivate</button> : "—"}</td></tr>)}</tbody></table></div>
+              : adminsQuery.data?.admins.length ? <div className="table-scroll"><table><thead><tr><th>Administrator</th><th>Status</th><th>MFA</th><th>Created</th><th>Action</th></tr></thead><tbody>{adminsQuery.data.admins.map(admin => <tr key={admin.principal_id}><td><b>{admin.email}</b><small className="platform-subtext">ID #{admin.principal_id}</small></td><td><span className={`pill ${admin.status === "active" ? "active" : "inactive"}`}>{admin.status}</span></td><td>{admin.mfa_enrolled ? "Enrolled" : "Pending"}</td><td>{new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(admin.created_at))}</td><td>{admin.status === "active" ? <button className="platform-danger-button" disabled={deactivateAdmin.isPending} onClick={() => void deactivate(admin.principal_id, admin.email)}>Deactivate</button> : "—"}</td></tr>)}</tbody></table></div>
               : <div className="table-message">No Platform Admin accounts found.</div>}
           </section>
 
@@ -330,6 +360,7 @@ export function PlatformAdminPage({ permissions }: Props) {
       )}
 
       {activeTab === "school" && canOnboardSchool && <section className="platform-create-action"><p>Create a school and its first School Admin account together.</p><button type="button" className="primary" onClick={() => {setFeedback(null);setFieldErrors({});setShowSchoolAdminPassword(false);setSchoolDialogOpen(true);}}><Building2 size={16}/> Onboard a new school</button></section>}
+      {activeTab === "timezones" && canManageSchoolTimezones && <SchoolTimezoneManagement schools={schoolsQuery.data?.schools ?? []} isLoading={schoolsQuery.isPending} error={schoolsQuery.error} onRetry={() => void schoolsQuery.refetch()} />}
       <Modal open={adminDialogOpen} title="Create Platform Admin" description="The new administrator must enroll multi-factor authentication on first sign-in." onClose={() => setAdminDialogOpen(false)} closeDisabled={createAdmin.isPending}>
         {feedback?.kind === "error" && <p className="platform-feedback error" role="alert">{feedback.message}</p>}
         <form onSubmit={submitAdmin} noValidate>
@@ -343,6 +374,7 @@ export function PlatformAdminPage({ permissions }: Props) {
         <form onSubmit={submitSchool} noValidate>
           <label><FieldLabel label="School name" required/><input name="name" autoComplete="organization" placeholder="e.g. Sunrise Public School" minLength={2} maxLength={150} required aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name?"school-name-error":undefined} onChange={()=>setFieldErrors(current=>({...current,name:""}))}/>{fieldErrors.name && <small className="app-field-error" id="school-name-error" role="alert">{fieldErrors.name}</small>}</label>
           <label><FieldLabel label="School code" required/><input name="code" autoCapitalize="characters" placeholder="e.g. SUNRISE01" minLength={2} maxLength={50} pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,49}" required aria-invalid={Boolean(fieldErrors.code)} aria-describedby={fieldErrors.code?"school-code-error":undefined} onChange={()=>setFieldErrors(current=>({...current,code:""}))}/><small>Use 2–50 letters, numbers, underscores or hyphens; start with a letter or number.</small>{fieldErrors.code && <small className="app-field-error" id="school-code-error" role="alert">{fieldErrors.code}</small>}</label>
+          <label><FieldLabel label="School timezone" required/><input name="timezone" list="school-iana-timezones" autoCapitalize="none" autoComplete="off" spellCheck={false} placeholder="Search city or IANA zone (e.g. Kolkata)" required aria-invalid={Boolean(fieldErrors.timezone)} aria-describedby={fieldErrors.timezone?"school-timezone-error":"school-timezone-help"} onChange={()=>setFieldErrors(current=>({...current,timezone:""}))}/><datalist id="school-iana-timezones">{IANA_TIME_ZONE_IDS.map(zone => <option key={zone} value={zone} label={timeZoneOffsetLabel(zone)}/>)}</datalist><small id="school-timezone-help">{IANA_TIME_ZONE_IDS.length ? `Search ${IANA_TIME_ZONE_IDS.length} supported IANA timezone identifiers. The current UTC offset is shown; it can change with daylight saving time.` : "Your browser cannot provide the IANA timezone list. Update the browser before creating a school."} The school timezone is never inferred from the user’s device or location.</small>{fieldErrors.timezone && <small className="app-field-error" id="school-timezone-error" role="alert">{fieldErrors.timezone}</small>}</label>
           <label><FieldLabel label="School Admin username" required/><input name="school_admin_username" autoComplete="username" placeholder="e.g. schooladmin" autoCapitalize="none" minLength={3} maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}" required aria-invalid={Boolean(fieldErrors.school_admin_username)} aria-describedby={fieldErrors.school_admin_username?"school-admin-username-error":undefined} onChange={()=>setFieldErrors(current=>({...current,school_admin_username:""}))}/><small>Use 3–32 letters, numbers, dots, underscores or hyphens.</small>{fieldErrors.school_admin_username && <small className="app-field-error" id="school-admin-username-error" role="alert">{fieldErrors.school_admin_username}</small>}</label>
           <label><FieldLabel label="Initial password" required/><div className="password-input-wrap"><input name="school_admin_initial_password" type={showSchoolAdminPassword ? "text" : "password"} placeholder="Set an initial password (12+ characters)" autoComplete="new-password" minLength={12} required aria-invalid={Boolean(fieldErrors.school_admin_initial_password)} aria-describedby={fieldErrors.school_admin_initial_password?"school-admin-password-error":"school-admin-password-help"} onChange={()=>setFieldErrors(current=>({...current,school_admin_initial_password:""}))}/><button className="password-visibility" type="button" aria-label={showSchoolAdminPassword ? "Hide initial password" : "Show initial password"} aria-pressed={showSchoolAdminPassword} onClick={() => setShowSchoolAdminPassword(value => !value)}>{showSchoolAdminPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div><small id="school-admin-password-help">At least 12 characters. The School Admin must change it after signing in.</small>{fieldErrors.school_admin_initial_password && <small className="app-field-error" id="school-admin-password-error" role="alert">{fieldErrors.school_admin_initial_password}</small>}</label>
           <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={() => setSchoolDialogOpen(false)} disabled={onboardSchool.isPending}>Cancel</button><button className="primary" type="submit" disabled={onboardSchool.isPending}>{onboardSchool.isPending ? "Creating school…" : "Create school and School Admin"}</button></div>

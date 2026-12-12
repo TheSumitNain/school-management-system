@@ -446,7 +446,7 @@
 
 /* Personal Details and Employment edit actions match the Overview action width. */
 .app-modal-content .staff-profile-section > .staff-profile-edit-button{
-  box-sizing:border-box;width:171.66px;min-width:0;max-width:100%;flex:0 1 171.66px;justify-content:center;
+  box-sizing:border-box;width:196.82px;min-width:0;max-width:100%;flex:0 1 196.82px;justify-content:center;
 }
 
 /* Workload metric cards stay compact; the values remain the visual focus. */
@@ -458,6 +458,15 @@
 
 /* Employment action is kept on one line and matched to the Overview action width. */
 :root .app-modal-content .staff-profile-section > button.staff-profile-employment-edit-button{
-  box-sizing:border-box;width:171.66px;min-width:0;max-width:100%;flex:0 1 171.66px;
+  box-sizing:border-box;width:196.82px;min-width:0;max-width:100%;flex:0 1 196.82px;
   white-space:nowrap;justify-content:center;
+}
+
+
+/* Shared Staff card geometry — intentionally last in the Staff workspace stylesheet cascade. */
+.staff-management-page :is(.staff-profile-section,.staff-profile-overview>div,.staff-record-card,.staff-history-item,.staff-role-panel,.staff-override-panel,.assignment-panel) {
+  min-width: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: var(--color-surface);
 }

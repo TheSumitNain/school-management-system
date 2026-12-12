@@ -39,6 +39,7 @@ var (
 	ErrAdmissionAfterEnrollmentDate = errors.New("admission date is after enrollment start date")
 	ErrInvalidAcademicInput = errors.New("invalid academic input")
 	ErrTeacherSubjectAssignmentOverlap = errors.New("teacher already has an overlapping assignment for this subject and section")
+	ErrTimetableAssignmentEndDateMustBeToday = errors.New("an assignment with weekly timetable dependencies can only end effective today")
 )
 
 type AcademicYear struct {

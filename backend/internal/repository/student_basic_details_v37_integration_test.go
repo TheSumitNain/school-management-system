@@ -41,6 +41,12 @@ func TestStudentBasicDetailsV37PostgresIntegration(t *testing.T) {
 		Scan(&schoolID, &actorPrincipalID); err != nil {
 		t.Fatalf("load V37 school actor: %v", err)
 	}
+	var timezone string
+	if err := tx.QueryRow(ctx, `SELECT timezone FROM schools WHERE id=$1`, schoolID).Scan(&timezone); err != nil { t.Fatalf("load school timezone: %v", err) }
+	calendar, err := schooltime.NewCalendar(timezone)
+	if err != nil { t.Fatalf("create school calendar: %v", err) }
+	ctx, err = schooltime.WithCalendar(ctx, calendar)
+	if err != nil { t.Fatalf("attach school calendar: %v", err) }
 	platformAdminPrincipalID := ensurePlatformAdminLifecycleActor(t, pool)
 	var schoolAdminRoleID int64
 	if err := tx.QueryRow(ctx, `
@@ -74,12 +80,12 @@ func TestStudentBasicDetailsV37PostgresIntegration(t *testing.T) {
 	}
 
 	registration := "SR-" + suffix
-	var birthDateConstraint string
-	if err := pool.QueryRow(ctx, `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='student_basic_details'::regclass AND conname='student_basic_details_birth_date'`).Scan(&birthDateConstraint); err != nil {
-		t.Fatalf("read birth-date constraint: %v", err)
+	var birthDateGuard string
+	if err := pool.QueryRow(ctx, `SELECT pg_get_functiondef('public.validate_student_birth_date_school_timezone()'::regprocedure)`).Scan(&birthDateGuard); err != nil {
+		t.Fatalf("read tenant birth-date guard: %v", err)
 	}
-	if !strings.Contains(birthDateConstraint, "Asia/Kolkata") {
-		t.Fatalf("birth-date constraint must use the Asia/Kolkata calendar date, got %q", birthDateConstraint)
+	if !strings.Contains(birthDateGuard, "school_local_date") || !strings.Contains(birthDateGuard, "NEW.school_id") || strings.Contains(birthDateGuard, "Asia/Kolkata") {
+		t.Fatalf("birth-date guard must use the affected school's configured timezone, got %q", birthDateGuard)
 	}
 
 	var detailID int64
@@ -204,7 +210,9 @@ func TestStudentBasicDetailsV37PostgresIntegration(t *testing.T) {
 		unicodeBasic.SchoolRegistrationNumber == nil || len([]rune(*unicodeBasic.SchoolRegistrationNumber)) != 50 {
 		t.Fatalf("basic-details fields must preserve exact Unicode limits: %+v", unicodeBasic)
 	}
-	today, dateErr := time.Parse("2006-01-02", schooltime.TodayDate())
+	todayText, dateErr := calendar.TodayDateAt(time.Now().UTC())
+	if dateErr != nil { t.Fatalf("resolve tenant-local today: %v", dateErr) }
+	today, dateErr := time.Parse("2006-01-02", todayText)
 	if dateErr != nil { t.Fatalf("parse IST school date: %v", dateErr) }
 	futureBirthDate := today.AddDate(0, 0, 1)
 	if _, saveErr := repository.SaveStudentBasicDetails(ctx, actorPrincipalID, schoolID, secondStudentID,
@@ -259,7 +267,7 @@ func TestStudentBasicDetailsV37PostgresIntegration(t *testing.T) {
 		 VALUES($1,$2,'unknown',$3,$3)`, schoolID, secondStudentID, actorPrincipalID)
 	assertRejected("future date of birth",
 		`INSERT INTO student_basic_details(school_id,student_id,date_of_birth,created_by_principal_id,updated_by_principal_id)
-		 VALUES($1,$2,(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date + 1,$3,$3)`, schoolID, secondStudentID, actorPrincipalID)
+		 VALUES($1,$2,public.school_local_date($1,statement_timestamp()) + 1,$3,$3)`, schoolID, secondStudentID, actorPrincipalID)
 	assertRejected("school registration number blank",
 		`UPDATE student_basic_details SET school_registration_number='   ' WHERE id=$1`, detailID)
 	assertRejected("basic details delete",

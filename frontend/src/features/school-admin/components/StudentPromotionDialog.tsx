@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { notifyToast } from "../../../shared/notifications";
 import { DatePicker } from "../../../shared/components/DatePicker";
-import { schoolDateValue } from "../../../shared/date/schoolDate";
+import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import { ApiError } from "../../../lib/api";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
@@ -18,17 +19,15 @@ type Props = {
   onPromoted: () => void;
 };
 
-function localDateValue() {
-  return schoolDateValue();
-}
-
 export function StudentPromotionDialog({ enrollment, academicYears, academicYearsError, onRetryAcademicYears, onClose, onPromoted }: Props) {
+  const { timeZone, configured } = useSchoolTimezone();
+  const todayDate = configured && timeZone ? schoolDateValueForTimezone(timeZone) : "";
   const availableYears = academicYears.filter(year => year.status === "active" && year.id !== enrollment.academic_year_id);
   const [academicYearID, setAcademicYearID] = useState(0);
   const [sectionID, setSectionID] = useState("");
   const [admissionNumber, setAdmissionNumber] = useState("");
   const [rollNumber, setRollNumber] = useState("");
-  const [admissionDate, setAdmissionDate] = useState(localDateValue());
+  const [admissionDate, setAdmissionDate] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState("");
   const destinationYear = availableYears.find(year => year.id === academicYearID);
@@ -43,6 +42,10 @@ export function StudentPromotionDialog({ enrollment, academicYears, academicYear
   const sections = (sectionsQuery.data?.sections ?? []).filter(section => section.is_active);
   const busy = promote.isPending;
   const destinationUnavailable = Boolean(academicYearsError) || sectionsQuery.isLoading || sectionsQuery.isError || sections.length === 0;
+
+  useEffect(() => {
+    if (todayDate && !admissionDate) setAdmissionDate(todayDate);
+  }, [todayDate, admissionDate]);
 
   useEffect(() => {
     if (academicYearID === 0 && availableYears.length > 0) {
@@ -63,6 +66,7 @@ export function StudentPromotionDialog({ enrollment, academicYears, academicYear
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (academicYearsError || sectionsQuery.isLoading || sectionsQuery.isError) return;
+    if (!todayDate) { setFeedback("Configure the school timezone before promoting a student."); return; }
     const next: Record<string, string> = {};
     if (!academicYearID) next.academic_year_id = "Select the destination academic year.";
     if (!sectionID) next.section_id = "Select a destination class and section.";
@@ -142,15 +146,15 @@ export function StudentPromotionDialog({ enrollment, academicYears, academicYear
           </label>
           <label><FieldLabel label="Admission / promotion date" required hint="Choose a date within the destination academic year and not earlier than the current enrollment." />
             <DatePicker ariaLabel="Admission and promotion date" value={admissionDate} min={minAdmissionDate} max={maxAdmissionDate} onChange={value => { setAdmissionDate(value); clearError("admission_date"); }}
-              placeholder="Choose a date" disabled={busy || destinationUnavailable || invalidPromotionWindow} invalid={Boolean(errors.admission_date)} describedBy={errors.admission_date ? "promotion-date-error" : undefined} />
+              placeholder="Choose a date" disabled={busy || !todayDate || destinationUnavailable || invalidPromotionWindow} invalid={Boolean(errors.admission_date)} describedBy={errors.admission_date ? "promotion-date-error" : undefined} />
             {errors.admission_date && <small id="promotion-date-error" className="app-field-error" role="alert">{errors.admission_date}</small>}
-            <small>Choose a date within the destination academic year and not earlier than the current enrollment.</small>
+            <small>Choose a date within the destination academic year and not earlier than the current enrollment.</small>{!todayDate && <small className="app-field-error" role="alert">Configure the school timezone before promoting a student.</small>}
             {invalidPromotionWindow && <small className="app-field-error" role="alert">No valid date is available because the destination academic year ends before the current enrollment.</small>}
           </label>
         </>}
         <div className="app-modal-actions">
           <button type="button" className="app-modal-cancel" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" className="primary" disabled={busy || Boolean(academicYearsError) || availableYears.length === 0 || invalidPromotionWindow || sectionsQuery.isLoading || sectionsQuery.isError || sections.length === 0}>
+          <button type="submit" className="primary" disabled={busy || !todayDate || Boolean(academicYearsError) || availableYears.length === 0 || invalidPromotionWindow || sectionsQuery.isLoading || sectionsQuery.isError || sections.length === 0}>
             {busy ? "Promoting…" : "Promote student"}
           </button>
         </div>

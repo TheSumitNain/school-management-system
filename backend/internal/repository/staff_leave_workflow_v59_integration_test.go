@@ -33,6 +33,13 @@ func newStaffLeaveIntegrationFixture(t *testing.T) *staffLeaveIntegrationFixture
 	if err := pool.QueryRow(ctx, `SELECT principal_id,school_id FROM users WHERE id=$1`, userID).Scan(&adminPrincipalID,&schoolID); err != nil {
 		t.Fatalf("load School Admin fixture identity: %v",err)
 	}
+	if _, err := pool.Exec(ctx, `UPDATE public.schools SET timezone='Asia/Kolkata' WHERE id=$1`, schoolID); err != nil {
+		t.Fatalf("configure staff leave fixture timezone: %v", err)
+	}
+	calendar, err := schooltime.NewCalendar("Asia/Kolkata")
+	if err != nil { t.Fatalf("create staff leave fixture calendar: %v", err) }
+	ctx, err = schooltime.WithCalendar(ctx, calendar)
+	if err != nil { t.Fatalf("attach staff leave fixture calendar: %v", err) }
 	var academicYearID int64
 	suffix:=fmt.Sprint(time.Now().UnixNano())
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status,is_current)
@@ -712,20 +719,24 @@ func TestStaffLeaveDecisionAndCancellationRaceHasOneAuditedWinnerPostgresIntegra
 	}()
 	close(start)
 
-	successes, notFound := 0, 0
+	successes, losers := 0, 0
 	for i := 0; i < 2; i++ {
 		err := <-results
 		switch {
 		case err == nil:
 			successes++
-		case errors.Is(err, ErrStaffLeaveNotFound):
-			notFound++
+		case errors.Is(err, ErrStaffLeaveNotFound), errors.Is(err, ErrInvalidStaffLeave):
+			// The losing cancellation may observe the approved state either
+			// before it starts waiting (missing reason is invalid for approved
+			// leave) or after it observed pending and waited behind approval
+			// (stale pending intent is not found). Neither may add a transition.
+			losers++
 		default:
 			t.Fatalf("unexpected decision/cancellation race error: %v", err)
 		}
 	}
-	if successes != 1 || notFound != 1 {
-		t.Fatalf("race outcomes successes=%d notFound=%d; want one winner and one loser", successes, notFound)
+	if successes != 1 || losers != 1 {
+		t.Fatalf("race outcomes successes=%d losers=%d; want one winner and one loser", successes, losers)
 	}
 
 	var status string

@@ -140,10 +140,10 @@
 
 /* Attendance status controls are semantic, not accent-selected. These declarations
    intentionally outrank legacy selected/hover button rules in the page stylesheet. */
-.staff-management-page .staff-attendance-table .staff-attendance-inline-status > .staff-attendance-inline-choice.status-present[aria-pressed="true"]{border-color:var(--color-success)!important;background:color-mix(in srgb,var(--color-success) 13%,var(--color-surface))!important;color:var(--color-success)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--color-success) 12%,transparent)!important}
-.staff-management-page .staff-attendance-table .staff-attendance-inline-status > .staff-attendance-inline-choice.status-absent[aria-pressed="true"]{border-color:var(--color-danger)!important;background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface))!important;color:var(--color-danger)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--color-danger) 11%,transparent)!important}
-.staff-management-page .staff-attendance-table .staff-attendance-inline-status > .staff-attendance-inline-choice.status-half_day[aria-pressed="true"],.staff-management-page .staff-attendance-table .staff-attendance-inline-status > .staff-attendance-inline-choice.status-leave[aria-pressed="true"]{border-color:var(--color-info)!important;background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface))!important;color:var(--color-info)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--color-info) 12%,transparent)!important}
-.staff-management-page .staff-attendance-table .staff-attendance-inline-status > .staff-attendance-inline-choice.status-late[aria-pressed="true"]{border-color:var(--color-warning)!important;background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface))!important;color:var(--color-warning)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--color-warning) 12%,transparent)!important}
+.staff-management-page :is(.staff-attendance-table,.staff-attendance-daily-table) .staff-attendance-inline-status > .staff-attendance-inline-choice.status-present[aria-pressed="true"]{border-color:var(--color-success)!important;background:color-mix(in srgb,var(--color-success) 13%,var(--color-surface))!important;color:var(--color-success)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--color-success) 12%,transparent)!important}
+.staff-management-page :is(.staff-attendance-table,.staff-attendance-daily-table) .staff-attendance-inline-status > .staff-attendance-inline-choice.status-absent[aria-pressed="true"]{border-color:var(--color-danger)!important;background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface))!important;color:var(--color-danger)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--color-danger) 11%,transparent)!important}
+.staff-management-page :is(.staff-attendance-table,.staff-attendance-daily-table) .staff-attendance-inline-status > .staff-attendance-inline-choice.status-half_day[aria-pressed="true"],.staff-management-page :is(.staff-attendance-table,.staff-attendance-daily-table) .staff-attendance-inline-status > .staff-attendance-inline-choice.status-leave[aria-pressed="true"]{border-color:var(--color-info)!important;background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface))!important;color:var(--color-info)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--color-info) 12%,transparent)!important}
+.staff-management-page :is(.staff-attendance-table,.staff-attendance-daily-table) .staff-attendance-inline-status > .staff-attendance-inline-choice.status-late[aria-pressed="true"]{border-color:var(--color-warning)!important;background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface))!important;color:var(--color-warning)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--color-warning) 12%,transparent)!important}
 
 
 /* Data-first visual language: summary metrics are grouped by meaning, not rendered as monochrome text. */
@@ -227,3 +227,19 @@
   .app-modal-content button{transition:none}
   .app-modal-content button:not(:disabled):hover{transform:none}
 }
+
+
+/* Daily register and monthly summary use the same header surface as Staff Leave.
+   Keep this override after the shared table defaults so neither view falls back to raised. */
+.staff-management-page .staff-attendance-table-wrap .staff-attendance-table thead th,
+.staff-management-page .staff-attendance-monthly-table-wrap .staff-attendance-monthly-table thead th {
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+
+/* Final semantic status override: keep daily attendance chips independent of the accent palette. */
+.staff-management-page .staff-attendance-table .staff-attendance-inline-status > button.staff-attendance-inline-choice.status-present[aria-pressed="true"]{border-color:var(--color-success)!important;color:var(--color-success)!important;background:color-mix(in srgb,var(--color-success) 13%,var(--color-surface))!important}
+.staff-management-page .staff-attendance-table .staff-attendance-inline-status > button.staff-attendance-inline-choice.status-absent[aria-pressed="true"]{border-color:var(--color-danger)!important;color:var(--color-danger)!important;background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface))!important}
+.staff-management-page .staff-attendance-table .staff-attendance-inline-status > button.staff-attendance-inline-choice.status-half_day[aria-pressed="true"],.staff-management-page .staff-attendance-table .staff-attendance-inline-status > button.staff-attendance-inline-choice.status-leave[aria-pressed="true"]{border-color:var(--color-info)!important;color:var(--color-info)!important;background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface))!important}
+.staff-management-page .staff-attendance-table .staff-attendance-inline-status > button.staff-attendance-inline-choice.status-late[aria-pressed="true"]{border-color:var(--color-warning)!important;color:var(--color-warning)!important;background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface))!important}

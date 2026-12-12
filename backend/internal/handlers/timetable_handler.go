@@ -9,6 +9,7 @@ import (
 
 	"school-management-system/internal/middleware"
 	"school-management-system/internal/repository"
+	"school-management-system/internal/schooltime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -17,13 +18,29 @@ type TimetableManagementService interface {
 	CurrentYear(context.Context,int64,int64)(*repository.AcademicYear,error)
 	ListPeriods(context.Context,int64,int64,int64)([]repository.TimetablePeriod,error)
 	SavePeriod(context.Context,int64,int64,int64,int64,int,string,string,string,bool)(*repository.TimetablePeriod,error)
+	ReorderPeriod(context.Context,int64,int64,int64,int64,string)([]repository.TimetablePeriod,error)
 	ListEntries(context.Context,int64,int64,int64,int64,int64)([]repository.TimetableEntry,error)
 	WorkloadReport(context.Context,int64,int64,int64)([]repository.TeacherWorkloadReportRow,error)
 	SaveEntry(context.Context,int64,int64,int64,int64,int64,int64,int64,int64,int64,int,*string)(*repository.TimetableEntry,error)
 	DeleteEntry(context.Context,int64,int64,int64,int64)error
 }
 
+type timetableSubstitutionLessonOptionsService interface { SubstitutionLessonOptions(context.Context,int64,int64,int64,string,int,int,int64)(repository.TimetableEntryOptionsPage,error) }
+
+type timetableMySubstitutionCoverService interface {
+	MySubstitutionCovers(context.Context, int64, int64, int64, int, int) (repository.StaffSubstitutionPage, error)
+}
+
 type TimetableHandler struct{service TimetableManagementService}
+func timetableOperationContext(c *gin.Context) context.Context {
+	ctx := c.Request.Context()
+	calendar, err := middleware.SchoolCalendarFromContext(c)
+	if err != nil { return ctx }
+	operationCtx, err := schooltime.WithCalendar(ctx, calendar)
+	if err != nil { return ctx }
+	return operationCtx
+}
+
 func NewTimetableHandler(service TimetableManagementService)*TimetableHandler{return &TimetableHandler{service:service}}
 
 func(h *TimetableHandler) ready(c *gin.Context)(int64,int64,bool){
@@ -42,6 +59,11 @@ func timetableError(c *gin.Context,err error,resource string){
 	case errors.Is(err,repository.ErrTimetableTeacherConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_teacher_conflict","message":"This teacher is already scheduled in another class during the selected period. Choose another teacher or period."})
 	case errors.Is(err,repository.ErrTimetableSectionConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_section_conflict","message":"This section already has a class during the selected period. Choose another period."})
 	case errors.Is(err,repository.ErrTimetableConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_slot_conflict","message":"This timetable slot conflicts with an existing entry. Refresh the timetable and choose another slot."})
+	case errors.Is(err,repository.ErrTimetableSubstitutionConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_substitution_conflict","message":"A current or future substitute assignment uses this timetable slot. Cancel it before changing the recurring class or period timing."})
+	case errors.Is(err,repository.ErrTimetableHistoryProtected):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_history_protected","message":"This class has substitution history and cannot be removed. Keep the historical record and edit only if no current or future substitution is active."})
+	case errors.Is(err,repository.ErrTimetablePeriodBoundary):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_period_boundary","message":"This period is already at the edge of the period order."})
+		case errors.Is(err,repository.ErrTimetablePeriodInUse):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_period_in_use","message":"Move the scheduled classes to another teaching period before converting this period into a break."})
+	case errors.Is(err,repository.ErrSchoolTimezoneNotConfigured), errors.Is(err,repository.ErrSchoolTimezoneChanged), errors.Is(err,repository.ErrSchoolTimezoneInvalid), errors.Is(err,schooltime.ErrTimezoneNotConfigured), errors.Is(err,schooltime.ErrInvalidTimeZone):c.JSON(http.StatusConflict,gin.H{"status":"error","message":"School timezone is not configured or has changed. Resolve the school's timezone before retrying"})
 	case errors.Is(err,repository.ErrInvalidTimetableInput):c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable data; check the academic year, active assignment, period and time values"})
 	default:c.JSON(http.StatusInternalServerError,gin.H{"status":"error","message":"Unable to process timetable request"})
 	}
@@ -53,6 +75,23 @@ func(h *TimetableHandler) CurrentYear(c *gin.Context){
 	if err!=nil{timetableError(c,err,"Current academic year");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","academic_year":year})
 }
+func (h *TimetableHandler) MySubstitutionCovers(c *gin.Context) {
+	actor, school, ok := h.ready(c)
+	if !ok { return }
+	yearID, valid := timetableQueryID(c, "academic_year_id")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"academic_year_id is required"}); return }
+	page, err := strconv.Atoi(strings.TrimSpace(c.DefaultQuery("page", "1")))
+	if err != nil || page < 1 { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid page"}); return }
+	pageSize, err := strconv.Atoi(strings.TrimSpace(c.DefaultQuery("page_size", "50")))
+	if err != nil || pageSize < 1 || pageSize > 100 { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid page_size"}); return }
+	service, supported := h.service.(timetableMySubstitutionCoverService)
+	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Teacher substitution timetable is unavailable"}); return }
+	result, err := service.MySubstitutionCovers(timetableOperationContext(c), actor, school, yearID, page, pageSize)
+	if err != nil { timetableError(c, err, "Teacher substitution cover"); return }
+	if result.Items == nil { result.Items = []repository.StaffSubstitution{} }
+	c.JSON(http.StatusOK, gin.H{"status":"success","substitutions":result.Items,"pagination":gin.H{"page":page,"page_size":pageSize,"total":result.Total}})
+}
+
 func(h *TimetableHandler) ListPeriods(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return};year,valid:=timetableQueryID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"academic_year_id is required"});return}
 	items,err:=h.service.ListPeriods(c.Request.Context(),a,s,year);if err!=nil{timetableError(c,err,"Timetable period");return}
@@ -72,9 +111,29 @@ func(h *TimetableHandler) SavePeriod(c *gin.Context){
 	if c.Param("periodID")!=""{var valid bool;id,valid=timetablePathID(c,"periodID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid period ID"});return}}
 	var req struct{AcademicYearID int64 `json:"academic_year_id"`;PeriodNumber int `json:"period_number"`;Name string `json:"name"`;StartsAt string `json:"starts_at"`;EndsAt string `json:"ends_at"`;IsBreak bool `json:"is_break"`}
 	if c.ShouldBindJSON(&req)!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid period payload"});return}
-	item,err:=h.service.SavePeriod(c.Request.Context(),a,s,id,req.AcademicYearID,req.PeriodNumber,req.Name,req.StartsAt,req.EndsAt,req.IsBreak)
+	item,err:=h.service.SavePeriod(timetableOperationContext(c),a,s,id,req.AcademicYearID,req.PeriodNumber,req.Name,req.StartsAt,req.EndsAt,req.IsBreak)
 	if err!=nil{timetableError(c,err,"Timetable period");return};status:=http.StatusOK;if id==0{status=http.StatusCreated};c.JSON(status,gin.H{"status":"success","period":item})
 }
+func(h *TimetableHandler) ReorderPeriod(c *gin.Context){
+	a,s,ok:=h.ready(c);if !ok{return}
+	periodID,valid:=timetablePathID(c,"periodID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid period ID"});return}
+	var req struct{AcademicYearID int64 `json:"academic_year_id"`;Direction string `json:"direction"`}
+	if c.ShouldBindJSON(&req)!=nil||req.AcademicYearID<=0||(req.Direction!="up"&&req.Direction!="down"){c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"A valid academic year and reorder direction are required"});return}
+	items,err:=h.service.ReorderPeriod(timetableOperationContext(c),a,s,req.AcademicYearID,periodID,req.Direction)
+	if err!=nil{timetableError(c,err,"Timetable period");return}
+	c.JSON(http.StatusOK,gin.H{"status":"success","periods":items})
+}
+func (h *TimetableHandler) SubstitutionLessonOptions(c *gin.Context) {
+	a,s,ok:=h.ready(c);if !ok{return}
+	year,valid:=timetableQueryID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"academic_year_id is required"});return}
+	page,err:=strconv.Atoi(strings.TrimSpace(c.DefaultQuery("page","1")));if err!=nil||page<1{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid page"});return}
+	size,err:=strconv.Atoi(strings.TrimSpace(c.DefaultQuery("page_size","50")));if err!=nil||size<1||size>100{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid page_size"});return}
+	search:=strings.TrimSpace(c.Query("search"));entryID:=int64(0);if raw:=strings.TrimSpace(c.Query("entry_id"));raw!=""{parsed,parseErr:=strconv.ParseInt(raw,10,64);if parseErr!=nil||parsed<=0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid entry_id"});return};entryID=parsed};if len(search)>100{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Search must be 100 characters or fewer"});return}
+	svc,supported:=h.service.(timetableSubstitutionLessonOptionsService);if !supported{c.JSON(http.StatusForbidden,gin.H{"status":"error","message":"Timetable lesson lookup is unavailable"});return}
+	result,err:=svc.SubstitutionLessonOptions(timetableOperationContext(c),a,s,year,search,page,size,entryID);if err!=nil{timetableError(c,err,"Timetable lesson");return}
+	c.JSON(http.StatusOK,gin.H{"status":"success","entries":result.Items,"pagination":gin.H{"page":page,"page_size":size,"total":result.Total}})
+}
+
 func(h *TimetableHandler) ListEntries(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return};year,valid:=timetableQueryID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"academic_year_id is required"});return}
 	section:=int64(0);if raw:=strings.TrimSpace(c.Query("section_id"));raw!=""{v,e:=strconv.ParseInt(raw,10,64);if e!=nil||v<=0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid section_id"});return};section=v}
@@ -87,7 +146,7 @@ func(h *TimetableHandler) SaveEntry(c *gin.Context){
 	if c.Param("entryID")!=""{var valid bool;id,valid=timetablePathID(c,"entryID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable entry ID"});return}}
 	var req struct{AcademicYearID int64 `json:"academic_year_id"`;SectionID int64 `json:"section_id"`;SubjectID int64 `json:"subject_id"`;TeacherPrincipalID int64 `json:"teacher_principal_id"`;TeacherSubjectAssignmentID int64 `json:"teacher_subject_assignment_id"`;PeriodID int64 `json:"period_id"`;DayOfWeek int `json:"day_of_week"`;Room *string `json:"room"`}
 	if c.ShouldBindJSON(&req)!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable entry payload"});return}
-	item,err:=h.service.SaveEntry(c.Request.Context(),a,s,id,req.AcademicYearID,req.SectionID,req.SubjectID,req.TeacherPrincipalID,req.TeacherSubjectAssignmentID,req.PeriodID,req.DayOfWeek,req.Room)
+	item,err:=h.service.SaveEntry(timetableOperationContext(c),a,s,id,req.AcademicYearID,req.SectionID,req.SubjectID,req.TeacherPrincipalID,req.TeacherSubjectAssignmentID,req.PeriodID,req.DayOfWeek,req.Room)
 	if err!=nil{timetableError(c,err,"Timetable entry");return};status:=http.StatusOK;if id==0{status=http.StatusCreated};c.JSON(status,gin.H{"status":"success","entry":item})
 }
 func(h *TimetableHandler) DeleteEntry(c *gin.Context){

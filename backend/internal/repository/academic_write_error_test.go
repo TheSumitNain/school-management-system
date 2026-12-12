@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -34,5 +35,22 @@ func TestAcademicWriteErrorIdentifiesActiveRollConstraint(t *testing.T) {
 	}
 	if got := academicWriteError(err); !errors.Is(got, ErrAcademicRollNumberConflict) {
 		t.Fatalf("academicWriteError() = %v, want active roll-number conflict", got)
+	}
+}
+
+func TestAcademicReplacementAssignmentErrorRejectsStaleID(t *testing.T) {
+	if got := academicReplacementAssignmentError(pgx.ErrNoRows); !errors.Is(got, ErrInvalidAcademicInput) {
+		t.Fatalf("academicReplacementAssignmentError() = %v, want invalid academic input", got)
+	}
+}
+
+func TestAcademicReplacementAssignmentErrorPreservesDatabaseFailure(t *testing.T) {
+	cause := errors.New("database connection lost")
+	got := academicReplacementAssignmentError(cause)
+	if !errors.Is(got, cause) {
+		t.Fatalf("academicReplacementAssignmentError() = %v, want wrapped database error", got)
+	}
+	if errors.Is(got, ErrInvalidAcademicInput) {
+		t.Fatal("unexpected database failure was incorrectly classified as invalid input")
 	}
 }

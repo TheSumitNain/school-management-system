@@ -24,12 +24,14 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	if err := pool.QueryRow(ctx, "SELECT school_id,principal_id FROM users WHERE id=$1", actorUserID).Scan(&schoolID, &actorPrincipalID); err != nil {
 		t.Fatalf("load integration actor: %v", err)
 	}
+	ctx = integrationSchoolCalendarContextForSchool(t, ctx, pool, schoolID)
 
 	var schoolAdminRoleID int64
 	if err:=pool.QueryRow(ctx,`SELECT id FROM roles WHERE school_id=$1 AND principal_type='staff'
 		AND scope_type='school' AND role_key='school_admin' AND is_system=TRUE`,schoolID).Scan(&schoolAdminRoleID);err!=nil { t.Fatalf("load School Admin role: %v",err) }
 
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	schoolToday, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, time.Now())
 	setupTx, err := pool.Begin(ctx)
 	if err != nil { t.Fatalf("begin concurrent substitution fixture: %v", err) }
 	defer func() { _ = setupTx.Rollback(context.Background()) }()
@@ -56,8 +58,8 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	if err!=nil { t.Fatalf("resolve Platform Admin actor: %v",err) }
 	if _,err=setupTx.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)`,actorPrincipalID,schoolAdminRoleID,platformAdminPrincipalID);err!=nil { t.Fatalf("grant School Admin role to race actor: %v",err) }
 
-	var originalOne, originalTwo, substitute int64
-	for i, target := range []*int64{&originalOne, &originalTwo, &substitute} {
+	var originalOne, originalTwo, substitute, alternateSubstitute int64
+	for i, target := range []*int64{&originalOne, &originalTwo, &substitute, &alternateSubstitute} {
 		if err := setupTx.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status)
 			VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,
 			schoolID, fmt.Sprintf("subrace-%s-%d", suffix, i)).Scan(target); err != nil {
@@ -65,7 +67,7 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 		}
 	}
 	for i, teacher := range []struct{id int64; name, code string}{
-		{originalOne,"Race Original One","R1"},{originalTwo,"Race Original Two","R2"},{substitute,"Race Substitute","RS"},
+		{originalOne,"Race Original One","R1"},{originalTwo,"Race Original Two","R2"},{substitute,"Race Substitute","RS"},{alternateSubstitute,"Race Alternate Substitute","RA"},
 	} {
 		if _, err := setupTx.Exec(ctx, `INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type)
 			VALUES($1,$2,$3,$4,'Teacher','9876543210','teaching')`, teacher.id, schoolID, fmt.Sprintf("%s-%s-%d",teacher.code,suffix,i), teacher.name); err != nil {
@@ -76,13 +78,13 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	var teacherRoleID int64
 	if err:=setupTx.QueryRow(ctx,`SELECT id FROM roles WHERE school_id=$1 AND principal_type='staff'
 		AND scope_type='school' AND role_key='teacher' AND is_system=TRUE`,schoolID).Scan(&teacherRoleID);err!=nil { t.Fatalf("load system Teacher role: %v",err) }
-	for _,teacherID:=range []int64{originalOne,originalTwo,substitute} {
+	for _,teacherID:=range []int64{originalOne,originalTwo,substitute,alternateSubstitute} {
 		if _,err:=setupTx.Exec(ctx,`INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)`,teacherID,teacherRoleID,actorPrincipalID);err!=nil { t.Fatalf("assign Teacher role to race fixture %d: %v",teacherID,err) }
 	}
 
 	var yearID,classID,sectionOne,sectionTwo,subjectID,periodID int64
 	if err := setupTx.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status)
-		VALUES($1,$2,CURRENT_DATE-30,CURRENT_DATE+365,'active') RETURNING id`,schoolID,"substitution-race-"+suffix).Scan(&yearID); err != nil { t.Fatalf("create race academic year: %v",err) }
+		VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`,schoolID,"substitution-race-"+suffix,schoolTodayDate).Scan(&yearID); err != nil { t.Fatalf("create race academic year: %v",err) }
 	if err := setupTx.QueryRow(ctx, `INSERT INTO classes(school_id,name) VALUES($1,$2) RETURNING id`,schoolID,"Substitution Race "+suffix).Scan(&classID); err != nil { t.Fatalf("create race class: %v",err) }
 	for i,target := range []*int64{&sectionOne,&sectionTwo} {
 		if err := setupTx.QueryRow(ctx,`INSERT INTO sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,$4) RETURNING id`,schoolID,yearID,classID,fmt.Sprintf("S%d",i+1)).Scan(target); err != nil { t.Fatalf("create race section %d: %v",i,err) }
@@ -95,7 +97,7 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	originals:=[]int64{originalOne,originalTwo}
 	entries:=make([]int64,2)
 	for i:=range sections {
-		for _,teacherID:=range []int64{originals[i],substitute} {
+		for _,teacherID:=range []int64{originals[i],substitute,alternateSubstitute} {
 			if _,err:=setupTx.Exec(ctx,`INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
 				VALUES($1,$2,$3,$4,$5,$6)`,schoolID,yearID,sections[i],subjectID,teacherID,actorPrincipalID);err!=nil { t.Fatalf("create race teacher assignment: %v",err) }
 		}
@@ -107,10 +109,9 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	}
 	if err:=setupTx.Commit(ctx);err!=nil { t.Fatalf("commit concurrent substitution fixture: %v",err) }
 
-	nowIST:=time.Now().In(time.FixedZone("IST",5*60*60+30*60))
-	daysUntilMonday:=(int(time.Monday)-int(nowIST.Weekday())+7)%7
-	if daysUntilMonday==0 { daysUntilMonday=7 }
-	coverDate:=nowIST.AddDate(0,0,daysUntilMonday).Format("2006-01-02")
+	daysUntilMonday := (int(time.Monday) - int(schoolToday.Weekday()) + 7) % 7
+	if daysUntilMonday == 0 { daysUntilMonday = 7 }
+	coverDate := schoolToday.AddDate(0, 0, daysUntilMonday).Format("2006-01-02")
 
 	// Hold the exact V61 advisory lock before launching either insert. Both
 	// independent transactions must reach the real V61 trigger and wait there.
@@ -162,6 +163,37 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	if err:=pool.QueryRow(ctx,`SELECT count(*) FROM staff_substitutions WHERE school_id=$1 AND substitute_teacher_principal_id=$2 AND cover_date=$3::date AND period_id=$4 AND status='active'`,schoolID,substitute,coverDate,periodID).Scan(&activeCount);err!=nil { t.Fatalf("count active substitute assignments: %v",err) }
 	if activeCount!=1 { t.Fatalf("race left %d active assignments; want 1",activeCount) }
 
+	// Two administrators replacing the same active cover must serialize on
+	// the source row: exactly one replacement succeeds and history stays intact.
+	var sourceSubstitutionID int64
+	if err:=pool.QueryRow(ctx,`SELECT id FROM staff_substitutions WHERE school_id=$1 AND timetable_entry_id=$2 AND status='active'`,schoolID,successfulEntryID).Scan(&sourceSubstitutionID);err!=nil { t.Fatalf("load source cover for replacement race: %v",err) }
+	alternateSubstituteID:=alternateSubstitute
+	type replacementOutcome struct { item *StaffSubstitution; err error }
+	replacementResults:=make(chan replacementOutcome,2)
+	for i:=0;i<2;i++ {
+		go func(){
+			item,replaceErr:=(&AcademicRepository{db:pool}).ReplaceStaffSubstitution(ctx,actorPrincipalID,schoolID,sourceSubstitutionID,alternateSubstituteID,"Concurrent replacement race")
+			replacementResults<-replacementOutcome{item:item,err:replaceErr}
+		}()
+	}
+	replacementSuccesses,replacementConflicts:=0,0
+	for i:=0;i<2;i++ {
+		select {
+		case result:=<-replacementResults:
+			if result.err==nil { replacementSuccesses++; if result.item==nil { t.Fatal("successful concurrent replacement returned nil item") }
+			} else if errors.Is(result.err,ErrStaffSubstitutionNotFound) { replacementConflicts++
+			} else { t.Fatalf("unexpected concurrent replacement error: %v",result.err) }
+		case <-ctx.Done(): t.Fatalf("timed out collecting replacement race results: %v",ctx.Err())
+		}
+	}
+	if replacementSuccesses!=1||replacementConflicts!=1 { t.Fatalf("replacement race successes=%d conflicts=%d; want exactly one each",replacementSuccesses,replacementConflicts) }
+	var sourceStatus string
+	if err:=pool.QueryRow(ctx,`SELECT status FROM staff_substitutions WHERE school_id=$1 AND id=$2`,schoolID,sourceSubstitutionID).Scan(&sourceStatus);err!=nil { t.Fatalf("read source cover after replacement race: %v",err) }
+	if sourceStatus!="cancelled" { t.Fatalf("source cover status=%q; want cancelled",sourceStatus) }
+	var activeReplacementCount int
+	if err:=pool.QueryRow(ctx,`SELECT count(*) FROM staff_substitutions WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=$3::date AND status='active'`,schoolID,successfulEntryID,coverDate).Scan(&activeReplacementCount);err!=nil { t.Fatalf("count active replacement covers: %v",err) }
+	if activeReplacementCount!=1 { t.Fatalf("replacement race left %d active covers; want exactly one",activeReplacementCount) }
+
 	// Neither side of an active future substitution may be disabled. The
 	// database guard is authoritative, and the repository returns a stable
 	// domain error so the School Admin UI can explain the required action.
@@ -173,14 +205,14 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 	if !errors.Is(profileErr, ErrStaffProfileHasActiveSubstitutions) && !errors.Is(profileErr, ErrStaffProfileHasActiveAssignments) {
 		t.Fatalf("inactivate original teacher with active substitution/teaching assignment error=%v; want a lifecycle conflict", profileErr)
 	}
-	for _, teacherID := range []int64{winningOriginalID, substitute} {
+	for _, teacherID := range []int64{winningOriginalID, alternateSubstitute} {
 		if err := userRepo.DisableStaffAccount(ctx, actorPrincipalID, schoolID, teacherID); !errors.Is(err, ErrStaffProfileHasActiveSubstitutions) {
 			t.Fatalf("disable teacher %d with active substitution error=%v; want ErrStaffProfileHasActiveSubstitutions", teacherID, err)
 		}
 	}
 	var stillActive int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM auth_principals WHERE id=ANY($1::bigint[]) AND status='active'`, []int64{originalOne, substitute}).Scan(&stillActive); err != nil {
-		t.Fatalf("verify both substitution teachers remain active: %v", err)
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM auth_principals WHERE id=ANY($1::bigint[]) AND status='active'`, []int64{winningOriginalID, alternateSubstitute}).Scan(&stillActive); err != nil {
+		t.Fatalf("verify original and replacement teachers remain active: %v", err)
 	}
 	if stillActive != 2 { t.Fatalf("active substitution teachers remaining=%d; want 2", stillActive) }
 

@@ -1,6 +1,6 @@
 # Academic Assignments — Product & Technical Specification
 
-**Status:** Requirements agreed; implementation audit in progress. This document records the approved target behavior and the verified current baseline. A feature is not considered implemented merely because it is specified here.
+**Status:** Core permanent assignment lifecycle implemented; automated backend and focused Academic Assignment browser coverage passed on the feature branch as of 2026-12-06. Full frontend suite still has unrelated failures, and authenticated local manual acceptance remains pending. This document records approved behavior and verified implementation status; a feature is not considered manually accepted merely because automated tests pass.
 **Scope:** School Admin → Staff Management → Academic Assignments. Permanent teacher responsibilities only. Timetable scheduling and temporary acting coverage remain separate phases.
 
 ## 1. Product model
@@ -197,3 +197,188 @@ The goal is to end or replace a responsibility with the fewest necessary admin a
 - The UI should load the preview only after the admin chooses End/Replace, not during initial page load. Do not add background polling or extra list fetches.
 
 **Status:** Product direction approved for implementation. This section defines the intended workflow; it does not claim the end/replacement APIs or UI are implemented. Automated tests and migration review are required before marking the lifecycle complete.
+
+### Implementation progress (dependency preview batch)
+
+- Implemented `GET /school/teacher-assignments/:assignmentID/dependencies`, a permission-gated, school-scoped, single-query preview of all linked weekly timetable entries. The preview is read-only and returns an empty array when no entries are linked.
+- Added the typed frontend API client and wired the current Subject Teacher revoke confirmation to fetch this preview only after the admin selects Revoke. If linked weekly entries exist, the UI lists a compact summary and blocks the existing revoke request rather than letting the admin encounter a database-trigger failure or lose timetable context.
+- Added repository integration coverage for the empty preview and foreign-school access denial, plus Playwright coverage for the dependency guard.
+- **Not yet implemented:** explicit End Assignment date, bulk replacement/removal of linked timetable entries, atomic mutation, and one-step Class In-charge replacement. The current revoke endpoint remains for assignments without timetable dependencies only. Do not treat the lifecycle workflow as complete until these items and CI/browser validation pass.
+
+
+### Implementation progress — V90 Effective To history guard (2026-12-06)
+
+- Added V90 up/down migrations to support a one-time, one-way transition from an open-ended assignment to a finite inclusive Effective To date.
+- The V18 history guard continues to reject deletes, identity edits, changes to Effective From, edits after revocation, and attempts to clear/change an already-set Effective To. Immediate administrative revocation remains a separate one-way transition.
+- Subject Teacher date validation now runs for Effective To updates as well as inserts, rechecking Academic Year bounds and same-teacher/section/subject overlap at the database boundary.
+- The down migration restores the prior revocation-only guard and insert-only Subject Teacher date trigger without erasing Effective To data.
+- **Not yet implemented or verified:** application-level End Assignment mutation, timetable resolution/replacement, Class In-charge successor transaction, migration execution, and automated tests. V90 is authored on the feature branch only; do not apply it to the production-like database.
+
+
+### Phase 3 preparation — safe assignment end-date database guard (V90, 2026-12-06)
+
+- Added V90 migration files for a narrowly scoped, one-time `effective_to` update on an otherwise unchanged active assignment. Assignment identity and Effective From remain immutable; Effective To cannot be cleared; revoked rows remain immutable; revocation remains a separate one-way transition.
+- Extended Subject Teacher effective-date validation to UPDATE as well as INSERT, so Academic Year boundaries and same-teacher/section/subject overlap rules remain database-enforced when an end date is recorded.
+- Class In-charge end-date updates continue through the existing V89 date/overlap trigger.
+- A Subject Teacher assignment with any linked weekly timetable entry cannot receive an Effective To date or be revoked. Weekly timetable rows have no occurrence date, so ending such an assignment safely requires the separate explicit timetable-resolution workflow first. No timetable entry is deleted or reassigned by this migration.
+- Migration is authored on `feature/academic-assignment-lifecycle` only. It has NOT been run against PostgreSQL. Repository/API/UI end-date workflow, transactional replacement, and integration tests are still outstanding; this batch is not complete until those are implemented and validated.
+
+
+### Implementation progress — End Assignment vertical slice (2026-12-06)
+
+- Reused the existing V90 migration 000090_allow_assignment_effective_end (there must be only one migration per version). It allows one-time Effective To updates while preserving immutable identity, one-way revocation and Academic Year/overlap validation.
+- Extended that same V90 migration with a database guard: Subject Teacher assignments linked to weekly timetable entries cannot be ended or revoked until those dependencies are explicitly resolved. The down migration removes this guard while retaining already-recorded Effective To values.
+- Added transactional repository operations for ending Subject Teacher and permanent Class In-charge assignments. Each operation rechecks manage permission, updates only an active open-ended row, writes an audit event, and commits the date change and audit together.
+- Added POST /school/teacher-assignments/:assignmentID/end and POST /school/class-incharge-assignments/:assignmentID/end, both accepting an effective_to YYYY-MM-DD date.
+- Added UI End Assignment actions with a date bounded by Effective From and the selected Academic Year's end. Subject Teacher end opens the dependency preview on demand and blocks submission when weekly entries remain linked. Existing immediate Revoke remains a separate exceptional action.
+- Added Playwright coverage for the Subject Teacher and Class In-charge end-date UI flows.
+- NOT complete / not yet verified: migration execution, backend integration tests for end-date transactions and trigger behavior, bulk/individual timetable dependency resolution, atomic Class In-charge successor replacement, and full CI/browser validation. Do not merge or run migrations against the persistent school_management database yet.
+
+
+### Implementation progress — atomic Subject Teacher timetable resolution (2026-12-06)
+
+- Extended the existing Subject Teacher End Assignment endpoint to accept one explicit resolution per linked weekly timetable entry: replace with another valid assignment for the same Academic Year, section and subject, or explicitly remove that selected weekly entry.
+- The repository requires both assignment-management and timetable-management permissions only when linked timetable rows need changes. It locks the selected assignment and live dependency rows, compares the submitted resolution IDs with the complete current dependency set, and revalidates each replacement teacher and assignment inside the transaction.
+- Replacement assignments must belong to the same school/year/section/subject, be assigned to a different currently active Teaching teacher, be effective on today's Asia/Kolkata date, and have no Effective To. This follows the existing rule that weekly recurring timetable rows cannot reference future-dated or finite assignments because they have no occurrence dates.
+- If linked weekly entries exist, the old assignment's Effective To must also be today's Asia/Kolkata date. Because the recurring timetable has no occurrence dates, applying a past/future end date while replacing its current weekly template would misrepresent when the replacement applies. Future-dated timetable changes require a later date-aware schedule model.
+- Timetable replacements and explicit removals each write audit events. Assignment Effective To and its audit event are committed in the same transaction. A stale/partial resolution or timetable slot conflict rolls back the whole operation.
+- The assignment-end modal now presents each linked weekly entry with a replacement/remove choice. If exactly one eligible replacement assignment exists, it is preselected for each entry to avoid repetitive admin steps. Users without timetable.manage cannot resolve linked rows.
+- Added PostgreSQL integration coverage for a mixed replacement/removal transaction and rejection of incomplete dependency resolution. Added Playwright coverage for choosing a replacement and explicitly removing a weekly entry.
+- **Validation pending:** the new implementation has not yet passed CI after these commits; local Go tests/vet, frontend typecheck/build and Playwright have not been run. Keep PR #8 Draft and do not apply migrations to the persistent `school_management` database.
+
+
+### Implementation progress — atomic permanent Class In-charge replacement (2026-12-06)
+
+- Added a dedicated Replace action for an active permanent Class In-charge assignment.
+- The admin selects the successor Teacher and Effective From date. The previous assignment ends the day before the successor starts, with no overlapping responsibility interval.
+- Backend revalidates the current assignment, same-school successor eligibility, date range and academic-year boundary inside one transaction. It updates the previous row, creates the successor row and writes both audit events atomically.
+- A database overlap conflict or audit failure rolls back both changes. Previous assignment history is retained.
+- Added PostgreSQL integration coverage for successful replacement and rollback on successor-audit failure, plus Playwright coverage for the one-request replacement flow.
+- Validation of this batch is pending; keep PR #8 Draft.
+
+## 12. Consolidated implementation and verification checkpoint — 2026-12-06
+
+The implementation batches described above have now been delivered on `feature/academic-assignment-lifecycle`:
+
+- Subject Teacher and permanent Class In-charge Effective From / optional Effective To lifecycle, including legacy date backfill, Academic Year bounds, inclusive overlap protection and retained history (V87–V89).
+- Effective-date authorization for Subject Teacher roster visibility, Class In-charge roster/enrollment-history/attendance access, dated substitution coverage, and weekly timetable eligibility (V88/V89).
+- Read-only, permission-gated Subject Teacher timetable dependency preview loaded only when the admin starts the end workflow.
+- Transactional End Assignment operations for both assignment types, with same-transaction audit events and immutable history.
+- Atomic Subject Teacher timetable resolution: explicit replacement or explicit removal for every linked weekly entry; complete live dependency revalidation; required timetable permission; conflict/audit rollback; and today's-IST restriction for weekly-template changes.
+- Atomic one-step permanent Class In-charge replacement, retaining the prior row and writing both audit events in one transaction.
+- Database guard prevents ending/revoking a Subject Teacher assignment while linked weekly timetable entries remain unresolved.
+
+### Verified automated results
+
+Latest CI for commit `6e4b9a0549737d7e6469c48fd8379fe9740c387d`:
+
+- Backend CI run [47619722367](https://github.com/TheSumitNain/school-management-system/actions/runs/47619722367): **PASS** — migrations applied to the ephemeral CI database, full Go/PostgreSQL integration suite passed, and `go vet` passed.
+- Frontend CI run [47619722299](https://github.com/TheSumitNain/school-management-system/actions/runs/47619722299): TypeScript/Vite production build **PASS**; full Playwright suite **197 passed, 11 failed, 1 flaky**.
+- All relevant Academic Assignment browser scenarios in that full Playwright run passed, including legacy create/revoke workflow, read-only permission/history views, staff-profile assignment history, Subject Teacher validation/revoke history, failed-refresh stale-row clearing, Class In-charge validation/revoke history, end-date flows, and permanent Class In-charge replacement.
+- The 11 full-suite failures are in other Staff/Leave/Attendance/Settings/report/responsive scenarios; they are not evidence of a failure in the Academic Assignment scenarios. Keep them visible as broader-suite failures and do not silently label the full frontend suite green.
+- The legacy Academic Assignment workflow that previously lacked a dependency-preview route mock now passes.
+
+### Remaining acceptance gates
+
+- Local Windows validation by the user: full backend Go/PostgreSQL tests + vet; frontend design-token/typecheck/build; focused `e2e/teacher-assignments.spec.ts`.
+- Authenticated manual browser acceptance for School Admin with manage permissions and read-only/no-manage access, including date boundaries, overlap rejection, Subject Teacher roster scope, Class In-charge access scope, dependency replacement/removal, and successor history.
+- Confirm the local migration is applied only to `school_management_test` during validation; do not apply to the persistent `school_management` database as part of this checkpoint.
+- Acting/temporary Class In-charge coverage remains a separate deferred workflow (Phase 4). Date-aware timetable occurrences remain a future capability; weekly timetable rows have no occurrence dates.
+
+**Release state:** Core Academic Assignments implementation is available on the feature branch for manual testing. PR #8 remains Draft until local validation and authenticated manual acceptance are complete. Do not claim the tab is 100% complete before those gates pass.
+
+
+### Scheduled and historical Class In-charge actions
+
+- A future-dated assignment is shown as **Scheduled** until its Effective From date (Asia/Kolkata).
+- A Scheduled assignment may be replaced with a later successor or have its Effective To shortened, provided the successor/end date does not precede Effective From and remains within the Academic Year.
+- Immediate revocation of a Scheduled assignment is presented as **Cancel scheduled assignment**, with confirmation text explaining that it will never become effective. The record and audit history remain retained.
+- A currently effective assignment exposes Replace, End assignment and exceptional Revoke actions.
+- An expired/ended or already revoked historical assignment is read-only; it must not expose lifecycle mutation actions.
+- The End Assignment date picker must enforce Effective From as its minimum and the Academic Year end as its maximum. The server remains authoritative for these boundaries.
+
+## 13. Latest implementation and acceptance update — 2026-12-06
+
+This section supersedes earlier "pending implementation" and verification statements where they conflict with the later implementation commits and validation evidence. Earlier entries remain as chronological history.
+
+### Latest branch state
+
+- Feature branch: `feature/academic-assignment-lifecycle`.
+- Latest reviewed commit: `564c254c9519b1913bdc1f863241d8ff87d1c8d2`.
+- PR #8 remains Draft and unmerged.
+- V90 remains unchanged after it was applied to an existing database; V91 is an additive fix for the assignment history guard. Do not rewrite already-applied migrations.
+
+### Local automated validation on the latest reviewed commit
+
+The user ran the following on Windows after pulling commit `564c254c`:
+
+- Full backend `go test -count=1 ./...` with PostgreSQL integration tests: PASS.
+- `go vet ./...`: PASS.
+- Frontend `npm run typecheck`, including the design-token check: PASS.
+- Frontend `npm run build`: PASS.
+- Focused `npx playwright test e2e/teacher-assignments.spec.ts`: **6 passed**.
+
+The automated browser tests cover Subject Teacher create/error/revoke history, stale-row clearing after failed refresh, Class In-charge create/error/revoke history, both end-date flows, atomic permanent Class In-charge replacement/history, and scheduled Class In-charge cancellation wording/actions.
+
+### Local database and authenticated manual acceptance
+
+- The user applied migrations successfully to the local application database `school_management`; the migration command reported: `Database migrations completed successfully`. Automated Go integration tests were run against `school_management_test`.
+- Subject Teacher creation, end-date persistence, refresh persistence and empty dependency preview were manually checked.
+- Class In-charge creation, atomic replacement and retained history were manually checked. The old assignment remains Active through its inclusive Effective To date; the successor is Scheduled from the following date.
+- Scheduled Class In-charge End Assignment date bounds were checked: minimum is its Effective From date and maximum is the Academic Year end.
+- Overlapping Class In-charge and Subject Teacher assignments were rejected with field-level errors.
+- Non-Teaching staff were excluded from both Teacher selectors.
+- Effective From and Effective To boundaries were checked against Academic Year 2026–27.
+- Revoke dialogs were opened for inspection but not confirmed.
+
+### Clarification: End Assignment action visibility
+
+The UI intentionally renders End Assignment only for assignments whose Effective To is blank. The current manually inspected Subject Teacher record has Effective From and Effective To both equal to `2026-12-06`; it already has a finite end date on its start date, so it cannot be shortened to a valid earlier date. Its Revoke action remains a separate exceptional administrative action. This is not a missing action for that particular record.
+
+### Still pending before release
+
+- Manually inspect a Subject Teacher assignment that has linked weekly timetable entries, confirm the preview shows day, period, section and subject, then cancel without changing anything. Automated tests already cover explicit timetable removal/replacement and atomic rollback.
+- Qualification mismatch advisory is implemented using exact normalized specialization-to-subject matching only. It is a non-blocking review prompt; missing specialization data produces no warning, and no synonym/equivalence inference is made.
+- Read-only/no-manage and the remaining authenticated access-scope checks must be included in the final acceptance review; automated permission and roster-scope tests exist.
+- Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
+
+**Release state:** Keep PR #8 Draft and unmerged. Remaining release acceptance is the linked-weekly-timetable manual preview/resolution review and final authenticated read-only/no-manage access-scope checks; qualification advisory implementation and local validation are complete.
+
+### Qualification mismatch advisory — implementation update
+
+- Added a small, school-scoped `GET /school/teacher-assignments/qualification-review` endpoint, protected by `teacher_assignments.manage`. It validates that the selected principal is still an active Teaching Teacher in the same school.
+- The endpoint reads specialization values only for the selected teacher and compares them with the selected subject name after trimming, case-insensitive comparison and collapsing whitespace. It does not load qualifications for every teacher, reuse the broader `users.read` qualification endpoint, or expose institution/score/verification details.
+- When specialization data exists but none exactly matches the selected subject, the Subject Teacher form displays: “No exact specialization match was found … Please review the qualification records.” This is a review prompt, not a judgement that the teacher is unqualified.
+- Missing specialization data produces no warning. A failed advisory lookup does not block assignment creation. The warning itself never blocks assignment creation.
+- Synonyms, abbreviations, subject equivalence, degree-level eligibility and regulatory requirements are deliberately not inferred from free text. A future structured mapping would need explicit product rules.
+- Added Playwright coverage for a mismatch warning, its disappearance for an exact match, and the fact that assignment creation remains available.
+- **Validation:** user-run full backend PostgreSQL integration tests, `go vet`, frontend typecheck/design-token check, production build and focused Academic Assignments Playwright all passed on the feature branch. The user manually confirmed both mismatch warning and missing-specialization no-warning behavior. Endpoint permission/school scoping also has automated coverage.
+
+
+## 14. Latest follow-up — empty dependency preview and local verification (2026-12-06)
+
+- Fixed the End Assignment dialog so a successful Subject Teacher dependency preview with zero linked weekly timetable entries displays: “No linked weekly timetable entries. Assignment history will be retained.” Previously the empty response was fetched but rendered no visible content.
+- Added a focused Playwright assertion for the empty-preview state. The user pulled the change and reported **6/6 tests passed** in `e2e/teacher-assignments.spec.ts`.
+- The user manually confirmed the empty-preview message is visible in the Rahul Sharma / Class 12 · Science / Chemistry End Assignment dialog and cancelled without ending the assignment.
+- Still pending: manually inspect a Subject Teacher assignment with one or more linked weekly timetable entries and verify the preview plus explicit resolution controls; do not mutate the real timetable during inspection.
+- The qualification mismatch advisory is implemented and manually checked: a recorded Mathematics specialization displayed the advisory for Chemistry, while missing specialization data did not display a warning and did not block assignment creation.
+- PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
+
+
+## 15. Latest local verification — 2026-12-06
+
+- After the read-only lifecycle-visibility regression test was made deterministic in commit `a88bfe7bcffab6f91fa328d999aa2895653bf66c`, the user pulled the latest feature branch and reran the complete focused `e2e/teacher-assignments.spec.ts` suite: **8 passed (30.0s)**.
+- The user also ran the full backend `go test ./...` with `RUN_POSTGRES_INTEGRATION_TESTS=1` against `school_management_test`, followed by `go vet ./...`: both passed. The output included the repository and service integration packages.
+- Earlier local frontend checks for the dependency empty-state change passed `npm run typecheck`, `npm run build`, and the focused assignment E2E suite; the latest focused suite includes the read-only permission regression.
+- GitHub Actions for commit `a88bfe7` were still in progress at the time this note was prepared. The preceding full Frontend CI run had **200 passed, 11 failed, 1 flaky** across the wider application; its Academic Assignment read-only test failure was a duplicate navigation locator and has been fixed in `a88bfe7`. Other failures were in unrelated Staff, Leave, Attendance, Reports and responsive scenarios. Do not describe the full frontend suite as green.
+- **Remaining manual acceptance:** inspect a Subject Teacher assignment with one or more linked weekly timetable entries and verify the dependency preview and explicit resolution controls, then cancel without mutating real timetable data. Existing automated tests cover dependency replacement/removal, transaction rollback and permission denial. Do not seed dummy timetable entries in the persistent `school_management` database.
+- PR #8 remains Draft and unmerged. Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred. Do not declare the feature 100% complete until the linked-entry manual review and final CI status are recorded.
+
+
+## 16. Final regression testing strategy (2026-12-07)
+
+- The user has decided to defer the final broad regression run until the remaining application pages/work are ready, so the affected pages can be tested together in one coordinated final testing cycle.
+- Until that combined cycle, run only focused tests required by a specific code change, regression, or unresolved safety gap on the Academic Assignments page.
+- Do not rerun tests that have already passed unless a relevant production-code change or a newly discovered issue justifies rerunning them.
+- The final combined cycle should include the remaining pages in scope at that time, plus the relevant Academic Assignments regression coverage; record the exact commands, pass/fail counts, and any unrelated pre-existing failures.
+- Keep PR #8 Draft and unmerged until the user explicitly approves the next step. Do not treat deferring broad regression testing as permission to skip targeted validation for new changes.

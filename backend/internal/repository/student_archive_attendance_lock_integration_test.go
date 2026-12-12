@@ -19,6 +19,8 @@ func TestStudentArchiveWinsQueuedAttendanceMarkPostgresIntegration(t *testing.T)
 	_, pool, userID := newPostgresIntegrationRepository(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
+	ctx, err := integrationSchoolCalendarContext(ctx, pool, userID)
+	if err != nil { t.Fatalf("attach school calendar: %v", err) }
 
 	var schoolID, actorID int64
 	if err := pool.QueryRow(ctx, `
@@ -177,6 +179,8 @@ func TestStudentAttendanceAllowsDatesBeforeAdmissionWithinAcademicYearPostgresIn
 	_, pool, userID := newPostgresIntegrationRepository(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
+	ctx, err := integrationSchoolCalendarContext(ctx, pool, userID)
+	if err != nil { t.Fatalf("attach school calendar: %v", err) }
 
 	var schoolID, actorID int64
 	if err := pool.QueryRow(ctx, `SELECT u.school_id,u.principal_id FROM users u WHERE u.id=$1`, userID).Scan(&schoolID,&actorID); err != nil {
@@ -196,7 +200,11 @@ func TestStudentAttendanceAllowsDatesBeforeAdmissionWithinAcademicYearPostgresIn
 		t.Fatalf("grant School Admin role: %v", err)
 	}
 
-	today, err := time.Parse("2006-01-02", schooltime.TodayDate())
+	calendar, err := schooltime.CalendarFromContext(ctx)
+	if err != nil { t.Fatalf("read school calendar: %v", err) }
+	todayText, err := calendar.TodayDateAt(time.Now().UTC())
+	if err != nil { t.Fatalf("resolve school-local today: %v", err) }
+	today, err := time.Parse("2006-01-02", todayText)
 	if err != nil { t.Fatalf("parse school-local today: %v", err) }
 	yesterday := today.AddDate(0,0,-1)
 	suffix := fmt.Sprint(time.Now().UnixNano())

@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"school-management-system/internal/schooltime"
-
 	"github.com/jackc/pgx/v5"
 )
 
@@ -409,9 +407,6 @@ func (r *AcademicRepository) SaveStudentPhysicalDetails(
 	if r == nil || r.db == nil || studentID <= 0 {
 		return nil, ErrAcademicAccessDenied
 	}
-	if measuredOn == nil || measuredOn.Format("2006-01-02") > schooltime.TodayDate() {
-		return nil, ErrInvalidStudentMeasurementDate
-	}
 	if heightCM != nil && (*heightCM < 20 || *heightCM > 250 ||
 		math.Abs(*heightCM*100-math.Round(*heightCM*100)) > 1e-8) {
 		return nil, ErrInvalidAcademicInput
@@ -440,6 +435,12 @@ func (r *AcademicRepository) SaveStudentPhysicalDetails(
 	}
 	if err := authorizeAcademic(ctx, tx, actorID, schoolID, "students.read_sensitive"); err != nil {
 		return nil, err
+	}
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if measuredOn == nil || measuredOn.Format("2006-01-02") > today {
+		return nil, ErrInvalidStudentMeasurementDate
 	}
 	var active bool
 	if err := tx.QueryRow(ctx, `SELECT status='active' FROM students WHERE id=$1 AND school_id=$2 FOR UPDATE`,

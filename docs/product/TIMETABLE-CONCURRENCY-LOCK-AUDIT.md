@@ -1,0 +1,477 @@
+# Timetable Versioning — Assignment/Substitution Concurrency Audit
+
+**Date:** 2026-12-08  
+**Status:** Targeted forced-concurrency scenarios A–C verified 5/5 each; broader mutation/versioning matrix remains open  
+**Scope:** Assignment-end resolution, dated substitution creation, V60/V61/V62 trigger ordering, and the versioned timetable lock contract.
+
+## 1. Source paths inspected
+
+- `backend/internal/repository/academic_assignment_repository.go`
+- `backend/migrations/000060_create_staff_substitutions.up.sql`
+- `backend/migrations/000061_serialize_staff_substitution_slot_writes.up.sql`
+- `backend/migrations/000072_serialize_leave_and_substitution_slot_locks.up.sql`
+
+The source review does not modify runtime behavior or schema.
+
+## 2. Assignment-end transaction
+
+`EndTeacherSubjectAssignmentWithResolutions` performs this sequence inside one transaction:
+
+1. Authorize the actor.
+2. Lock the target `teacher_subject_assignments` row with `FOR UPDATE`.
+3. Select all `timetable_entries` linked to that assignment, ordered by entry ID, and lock them `FOR UPDATE`.
+4. Compare the locked live dependency IDs with the complete submitted resolution set.
+5. For each entry, either delete it or lock the selected replacement teacher-assignment row `FOR UPDATE` and update the timetable entry.
+6. Write entry and assignment audit events, update the ending assignment's effective date, and commit.
+
+The replacement assignment is therefore a second assignment-row lock acquired after the old assignment and linked entry locks. Entry triggers run inside this transaction. A failure rolls back timetable changes and audit events together.
+
+## 3. Substitution trigger transaction
+
+For an INSERT into `staff_substitutions`, the relevant same-kind BEFORE triggers execute alphabetically:
+
+1. `trg_lock_v61_staff_substitution_slot` runs before the V60 validator. It locks the referenced recurring timetable-entry row `FOR UPDATE`, reads its weekday/period, then takes the substitute-teacher/weekday/period transaction advisory lock.
+2. `trg_validate_v60_staff_substitution` locks the entry row again, validates school/year/date/weekday and original-teacher identity, locks original staff, then locks substitute staff and its user row, then locks the substitute's matching teacher-subject assignment `FOR UPDATE`.
+3. V60 snapshots the current class/section/subject/staff/period/room data and reacquires the same transaction advisory key.
+4. The later V62 principal validation trigger locks the canonical `auth_principals` row to verify active staff-principal status.
+5. V71/V72 leave checks participate in the same write path. V72 leave approval takes affected teacher/day/period advisory locks in deterministic weekday/period order before checking active coverage.
+
+The trigger chain and assignment workflow are each transactionally atomic.
+
+## 4. Important deadlock qualification
+
+The two workflows have different lock prefixes:
+
+- Assignment end: assignment row → linked timetable-entry rows → optional replacement assignment row → entry-trigger resources.
+- Substitution creation: timetable-entry row → substitute slot advisory key → staff/user/assignment eligibility rows → canonical principal validation.
+
+This ordering difference is a real coordination requirement, but **it does not alone prove a deadlock**.
+
+For the most obvious proposed cycle, assignment-end transaction A holds assignment row X and waits for entry E, while substitution transaction S holds E and waits for X. If E is linked to X, its original teacher is the teacher on X. V60 requires the substitute to differ from the original teacher, and it locks the substitute's matching assignment. Therefore that specific matching-assignment lock cannot be X for the same school/year/section/subject/teacher identity. The simple two-row X↔E cycle is structurally excluded by the existing distinct-teacher rule.
+
+That observation is not a global deadlock proof. Assignment-end may lock a replacement assignment after entry locks; multi-entry transactions and other lifecycle/trigger resources may create additional wait dependencies. The full trigger chain, including V62 and leave checks, must be exercised under forced interleavings before declaring the system deadlock-free.
+
+Do not solve this by taking a new advisory resource lock and then waiting for an entry row. That would invert the established V61 entry-row-first prefix.
+
+## 5. Required forced-concurrency tests
+
+Implement deterministic PostgreSQL integration tests with explicit synchronization barriers and bounded `lock_timeout` / statement timeout. Do not rely on sleeps as the only ordering mechanism.
+
+### A. Assignment end vs substitution creation on a linked entry
+
+- Prepare an assignment with at least one linked timetable entry and a distinct eligible substitute teacher with the required matching subject assignment.
+- Pause assignment-end after it has acquired the assignment row; pause substitution after it has acquired the entry row.
+- Release both transactions in a controlled sequence.
+- Assert bounded completion (no deadlock timeout), one valid terminal outcome, and no partial mutation.
+- Verify assignment effective date, timetable entry, substitution row and all corresponding audit rows as a consistent committed set.
+
+This test must document why the substitute assignment row is distinct from the assignment being ended; it validates the structural exclusion above and checks the remaining trigger resources.
+
+### B. Assignment end with replacement vs substitution on another linked dependency
+
+- Use multiple entries and a replacement assignment that is also used by another concurrent substitution eligibility check where valid.
+- Force the assignment-end transaction to hold its original assignment and first entry before it requests the replacement assignment.
+- Force the substitution transaction to hold its own entry before it requests the shared eligibility assignment.
+- Assert no deadlock, no partial replacement/removal, no duplicate active cover, and consistent audit rows.
+
+### C. Assignment end vs substitution creation on an unrelated entry using the ending teacher as substitute
+
+- Create an unrelated recurring entry with a different original teacher and a valid matching assignment for the teacher whose assignment is being ended.
+- Force substitution to acquire its entry lock before it requests the ending teacher's assignment row.
+- Verify the assignment-end guard either rejects the end due to active future cover or the substitution fails eligibility after the end commits; exactly one serializable outcome must remain.
+- Assert no active cover survives without a valid matching assignment.
+
+### D. Adjacent recurring-entry mutations
+
+Retain separate forced-interleaving tests for substitution creation versus:
+- linked timetable-entry removal;
+- linked timetable-entry teacher/period update;
+- two concurrent assignment-end/replacement operations affecting overlapping dependency sets.
+
+Each test must assert row-level final state and audit atomicity, not merely that one SQL statement returned an error.
+
+## 6. Shared versioned conflict contract
+
+The versioned timetable must replace period-ID-only slot identity with one canonical date-resolved interval model used by:
+
+- recurring timetable-entry create/update/delete;
+- dated substitution create/cancel;
+- approved leave create/update/approval;
+- teacher assignment end/replacement;
+- timetable version publication.
+
+For each school-local date, resolve the applicable published version and timing set, then compare actual half-open intervals `[starts_at, ends_at)`. Two intervals conflict iff each starts before the other ends. Adjacent intervals where one ends exactly as the other starts do not overlap.
+
+The lock identity must cover the actual conflicting resource and date, not just a version-local period ID. A candidate resource family is school + date + resource type + teacher/section/normalized room, with a deterministic interval-conflict serialization strategy. The exact key encoding and whether it uses coarse resource locks or ordered interval-bucket locks must be proven against false negatives, excessive contention and lock-order cycles before implementation.
+
+Leave approval must resolve every affected date against the applicable timetable versions and lock all affected resource keys in a globally stable order. It must not cross-product the leave range with a timeless legacy period catalogue after versioned timing sets are active.
+
+## 7. Exit criteria before DDL
+
+- Forced-concurrency tests A–D pass repeatedly against PostgreSQL with bounded timeouts.
+- Tests assert no deadlocks, partial commits, orphaned active substitutions, duplicate active coverage or inconsistent audit rows.
+- V61/V63/V72 period-ID guards are replaced only in a coordinated switch after the new date-resolved interval validator is active for every writer.
+- Publication, assignment, entry, substitution and leave paths share one documented resource-lock ordering.
+- Migration rollback and legacy trigger compatibility are demonstrated before contract-stage cleanup.
+
+**Current conclusion:** the code confirms different lock prefixes and the V60/V61/V62/V72 trigger interactions. The simple assignment-row/entry-row cycle is excluded for a substitution on the very entry linked to that same assignment, but multi-entry and cross-dependency interleavings remain unproven. No global lock order is approved, no deadlock-freedom claim is made, and no DDL should be authored until the forced tests establish the safe contract.
+
+
+## 8. First forced-concurrency regression test — passed once (2026-12-08)
+
+Added `backend/internal/repository/academic_assignment_substitution_concurrency_integration_test.go` with a deterministic linked-entry interleaving:
+
+1. A session-level advisory lock holds the replacement teacher's exact legacy weekday/period key.
+2. The real `EndTeacherSubjectAssignmentWithResolutions` repository operation locks the ending assignment and linked entry, then is observed waiting inside the recurring-entry UPDATE trigger on that key.
+3. The real `CreateStaffSubstitution` operation starts for the same entry. The test waits until its INSERT is observed blocked on the entry row held by assignment-end.
+4. Releasing the advisory barrier lets assignment-end replace the entry and commit. The waiting substitution must then re-read the entry, reject the now-stale original-teacher identity, and leave no substitution row.
+5. Final assertions check the replacement teacher/assignment, absence of partial substitution history, and exactly one assignment-end and entry-replacement audit event.
+
+The barrier is a real PostgreSQL advisory lock and waiter observations establish the interleaving; short polling intervals are used only to observe database lock state, not to create ordering. The test uses the dedicated PostgreSQL integration fixture and must be run with `RUN_POSTGRES_INTEGRATION_TESTS=1` and `DB_NAME=school_management_test`.
+
+**Validation status: passed once locally against PostgreSQL** using `DB_NAME=school_management_test` and `RUN_POSTGRES_INTEGRATION_TESTS=1` (0.69s). A single successful run confirms this forced interleaving and its persisted-state/audit assertions; repeat runs are still required to check stability. It is not proof of global deadlock freedom. The test covers the linked-entry replacement path only; unrelated-entry assignment eligibility and multi-entry replacement races remain separate cases.
+
+
+## 9. Replacement-assignment/substitution eligibility interleaving added (pending execution)
+
+Added `TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgresIntegration`. The test holds the replacement teacher-assignment row, starts assignment-end first, and observes it queued on that row after locking both linked recurring entries. It then starts a substitution on a separate weekday/entry that requires the same replacement assignment and observes the INSERT queued behind assignment-end. Releasing the row barrier must let assignment-end replace both linked entries and commit first; substitution must then validate against the still-active replacement assignment and commit its dated cover.
+
+The test asserts both timetable replacements, unchanged identity of the independently covered recurring entry, one active substitution, and the complete assignment/entry/substitution audit set. The two operations use distinct weekdays so the substitution's teacher-slot key does not overlap either recurring-entry replacement key. **First execution exposed a real deadlock (SQLSTATE 40P01):** substitution validation took FOR UPDATE on the replacement teacher's users row, then waited for the matching teacher-subject assignment. Assignment-end held that assignment row and, while replacing the recurring entry's teacher, needed the KEY SHARE lock used by the timetable_entries_teacher_school_fkey to users. The two transactions therefore formed an assignment-row ↔ users-row cycle. This was not a test-fixture or timeout issue.
+
+### 10. Assignment-end / substitution eligibility deadlock finding and lock-mode fix
+
+The failed TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgresIntegration exposed a concrete lock cycle:
+
+1. Substitution V60 validation locked the substitute's staff_profiles and users rows with FOR UPDATE, then waited for the matching teacher_subject_assignments row.
+2. Assignment-end already held that replacement assignment row. Its recurring-entry UPDATE changed teacher_principal_id and the timetable_entries_teacher_school_fkey required a KEY SHARE lock on the replacement teacher's users row.
+3. FOR UPDATE conflicts with that FK KEY SHARE; substitution waited for the assignment row while assignment-end waited for the users row. PostgreSQL correctly detected SQLSTATE 40P01.
+
+Migration 000092_fix_substitution_eligibility_lock_order replaces the V60 validation function and changes the original/substitute staff-profile and substitute-user row locks from FOR UPDATE to FOR SHARE. PostgreSQL FOR SHARE remains incompatible with concurrent status/profile updates that need a stronger row lock, but is compatible with FK KEY SHARE, removing the identified cycle without dropping eligibility serialization. V61 entry-row/advisory ordering, V62 canonical-principal validation, and the matching assignment FOR UPDATE remain unchanged. The down migration restores the prior V60 lock modes.
+
+**Validation status: fix authored, PostgreSQL execution pending.** Run the replacement-eligibility test and the linked-entry regression test against school_management_test; repeat both after the first successful run. Do not mark Scenario B verified until the real forced interleaving passes and its persisted-state/audit assertions complete. This addresses the demonstrated cycle only and is not a global deadlock-freedom proof.
+
+### 11. Assignment end versus future substitution coverage — guard added, validation pending
+
+Scenario C source inspection found that V88 rejects a new substitution when its matching teacher assignment is already outside its effective date range, but the assignment-end path did not symmetrically reject a future active substitution already committed against that assignment. Without a reverse guard, substitution-first ordering could leave a future active cover whose substitute assignment is ended afterwards.
+
+Migration 000093_guard_assignment_future_substitutions adds a BEFORE UPDATE guard for effective_to/revoked_at. It finds active substitutions where the assignment's teacher is the substitute and the timetable entry matches the assignment's school/year/section/subject. Ending an assignment is rejected if a cover date is after the inclusive Effective To; revocation is rejected if a cover is today or later. Existing past coverage history is not a blocker.
+
+The serialization relies on the same matching assignment row: V60 substitution validation takes FOR UPDATE on it, and assignment-end already holds it FOR UPDATE. If substitution commits first, V93 sees the active future cover and rejects the end. If assignment-end commits first, V88 rejects the later cover because the assignment is no longer effective on the cover date. This is a focused invariant, not a proof for all timetable mutation paths.
+
+**Regression test added:** `TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration` holds the ending assignment row, queues a future substitution first on an unrelated entry, then queues assignment-end behind it. After release, substitution must commit and assignment-end must fail under V93; the test checks the assignment and linked entries remain unchanged and only substitution history/audit commits. **Validation pending:** execute this test against PostgreSQL repeatedly alongside Scenarios A and B. The opposite lock order is covered by the V88 effective-date guard and should be added as a separate forced interleaving if needed.
+
+## 13. Verification update — V92/V93 concurrency scenarios (2026-12-08)
+
+The restored integration-test file on `feature/academic-assignment-lifecycle` contains all three named regression tests. After V92 and V93 were applied to the dedicated PostgreSQL test database, the user ran the exact three-test selection with `go test -count=5`.
+
+**Observed result: 15/15 executions passed** (each scenario passed five times):
+
+- **A — linked-entry assignment end vs substitution creation:** `TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgresIntegration` — 5/5.
+- **B — replacement assignment vs substitution eligibility:** `TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgresIntegration` — 5/5. This validates the V92 `FOR SHARE` eligibility-lock correction for the previously observed SQLSTATE 40P01 cycle.
+- **C — future active substitution vs assignment end:** `TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration` — 5/5. This validates the substitution-first ordering and V93 reverse-dependency guard.
+
+The command ended with package `PASS`. Windows printed a temporary test-executable `unlinkat` cleanup warning because the executable was still in use; this occurred after the successful Go test result and is not a test assertion failure.
+
+**Scope qualification:** A–C are now verified for their explicit interleavings and persisted-state/audit assertions. They do not establish global deadlock freedom and do not close the remaining mutation matrix below:
+
+1. Substitution creation vs linked timetable-entry removal.
+2. Substitution creation vs linked timetable-entry teacher/period update.
+3. Concurrent assignment-end/replacement operations with overlapping dependency sets.
+4. Version publication vs substitution creation for an entry in the published scope.
+5. Concurrent publication attempts for the same scope.
+6. Cross-timing-set interval overlap races, including period edits and teacher/section/room conflicts.
+7. Multi-day approved leave vs substitution creation using date-resolved timing sets.
+
+The V92/V93 migrations and tests remain legacy period-ID/IST consumers. They must be carried forward into the eventual versioned, school-local date and interval contract; they are not that contract.
+
+**Next audit gate:** inspect the existing recurring-entry, substitution, leave-approval and publication write paths together, then define and test one date-resolved half-open interval conflict/lock contract before authoring versioning DDL.
+
+
+## 14. Recurring-entry, period-edit and leave lock-path follow-up (2026-12-08)
+
+Read-only inspection of the current repository paths:
+
+### Recurring timetable-entry writes
+
+- `SaveTimetableEntry` performs INSERT/UPDATE in a transaction. PostgreSQL obtains the target row lock for UPDATE before row-level triggers run; the V63 timetable guard then takes the teacher/weekday/period advisory key and checks active current/future substitute coverage.
+- `DeleteTimetableEntry` deletes in a transaction. The V60 guard rejects deletion whenever any substitution history references the entry, including cancelled/past history. The row-level delete lock serializes with V61's explicit `FOR UPDATE` of the referenced entry during substitution creation.
+- This is source-path evidence for entry-row-before-slot-key ordering on the write paths. It is not yet a forced-concurrency test for entry removal or teacher/period update versus substitution creation; those remain open test cases.
+
+### Period timing and reorder writes
+
+- `SaveTimetablePeriod` and `ReorderTimetablePeriod` first take a year-scoped `timetable-periods:{school}:{year}` transaction advisory lock.
+- For an existing period edit, the repository then locks all linked timetable entries in ascending ID order, locks the period row, and checks for active current/future substitutions before changing period timing.
+- Reorder locks entries for both affected periods in ascending entry ID order, then locks both period rows in ascending period ID order. The year-scoped period-set advisory key serializes period-set edits/reorders and protects the temporary period number used during swaps.
+- Substitution creation takes the referenced entry row before its teacher/day/period slot advisory key. It does not request the period-set advisory key or lock the period row in the inspected V60/V61/V92 validator path. The observed lock families therefore do not form an obvious period-set ↔ entry-row cycle; forced period-edit/reorder vs substitution tests are still required before treating this as proven.
+
+### Approved leave path
+
+- Leave approval takes the per-school/staff leave-timeline advisory lock before locking the pending leave request row.
+- The approval UPDATE invokes V72, which acquires all school period/day slot advisory keys for the request date range in deterministic `(weekday, period_id)` order, then checks for active current/future substitutions.
+- After the UPDATE/trigger path, the repository locks the active staff profile, projects daily attendance rows and writes audit events in the same transaction.
+- Substitution creation takes its entry row and shared substitute slot key before checking approved leave. It does not take the leave-timeline advisory key or lock the leave request row in the inspected trigger path. The shared slot key provides the intended serialization point for the leave-vs-substitution outcome.
+- V72 currently cross-joins every period in the school with every date in the leave range, rather than resolving the timetable applicable to each school-local date. This is intentionally conservative legacy locking, but it over-locks unrelated academic-year periods and cannot represent distinct timing sets or overlapping intervals with different period IDs.
+
+### Remaining verification
+
+Add bounded PostgreSQL forced-interleaving tests for:
+1. Substitution creation vs entry deletion (assert history protection and no orphaned substitution).
+2. Substitution creation vs entry teacher/period update (assert one serial outcome and snapshot consistency).
+3. Substitution creation vs period timing edit/reorder (assert active-cover guard or new timing snapshot, with atomic audit state).
+4. Leave approval vs substitution on each applicable date/period, including multi-day ranges and partial-day leave semantics.
+
+Do not change these legacy locks independently. The versioned implementation must replace the slot key, conflict predicate and leave lock expansion as one coordinated protocol.
+
+
+## 15. Next forced interleaving added — substitution vs entry deletion (2026-12-08)
+
+Added `TestSubstitutionCreationSerializesWithTimetableEntryDeletionPostgresIntegration` to `backend/internal/repository/academic_assignment_substitution_concurrency_integration_test.go`.
+
+The test holds the exact V61 substitute/weekday/period advisory key, starts real substitution creation, and waits until PostgreSQL reports that INSERT waiting on the held key. Because V61 acquires the recurring timetable-entry row first, the test then starts the real repository DELETE and waits until PostgreSQL reports the DELETE blocked on that entry. Releasing the advisory barrier must let substitution commit first; the queued DELETE must then fail with the wrapped `ErrTimetableHistoryProtected` sentinel because V60 preserves all substitution history.
+
+Final-state assertions require the recurring entry to remain, exactly one active dated substitution to exist, no timetable-entry-deleted audit event, and exactly one substitution-assigned audit event referencing the entry. The test uses a bounded 45-second context and 10-second waiter-observation deadlines.
+
+**Validation status: added, not yet executed locally.** Run this test repeatedly against the dedicated PostgreSQL integration database before marking the deletion interleaving verified. The test does not yet cover substitution vs entry teacher/period update or period timing/reorder operations.
+
+
+## 16. Next forced interleaving added — substitution vs recurring-entry update (2026-12-08)
+
+Added `TestSubstitutionCreationSerializesWithTimetableEntryUpdatePostgresIntegration` to the PostgreSQL integration test file.
+
+The test creates a second valid teacher assignment and a second period, then holds the V61 substitute/day/period advisory lock. It starts substitution creation and waits until the INSERT is blocked on that advisory key (after V61 has locked the recurring entry row). It then starts the real `SaveTimetableEntry` repository update, changing the recurring entry's teacher, teacher-assignment link, period and weekday, and waits until PostgreSQL reports the UPDATE blocked on the entry row. After releasing the barrier, substitution must commit first and the queued update must fail with `ErrTimetableSubstitutionConflict` from the V63 guard.
+
+The final assertions require the original recurring teacher and period to remain unchanged, the active substitution and its audit event to exist, and no timetable-entry-updated audit event to be written. This covers the substitution-first ordering for a combined teacher/period/weekday update; the reverse ordering (update commits first, then substitution must validate against the new entry state and reject stale entry details) remains a separate useful assertion.
+
+**Validation status: added, not yet executed locally.** Run this test repeatedly against the dedicated PostgreSQL integration database before marking it verified.
+
+## 17. Leave-approval lock-scope reduction (V94, 2026-12-08)
+
+V72 acquired the staff/day/period advisory key for every period in the school for every weekday represented in the leave interval. The key format and deterministic order correctly serialize approval with V61 substitution creation, but the scope included period IDs from academic years that could not contain any date in the leave interval. This increased lock contention between otherwise unrelated leave approvals and substitution writes.
+
+V94 replaces only the lock-expansion query. It joins timetable periods to academic years for the same school whose date ranges overlap `NEW.start_date..NEW.end_date`, then retains the existing distinct `(weekday, period_id)` ordering and exact V72/V60/V61 advisory-key format. A leave interval crossing academic-year boundaries includes every overlapping year; non-overlapping historical/future years are excluded. The active-substitution conflict predicate, trigger event, error code/constraint and substitution-side lock path are unchanged. The down migration restores the V72 school-wide expansion.
+
+This is a bounded contention reduction, **not** the final date-resolved timetable contract: it still locks every period in each overlapping academic year for each weekday in the leave range, including periods not scheduled for that staff member. It does not change half-day leave semantics or claim interval-level precision.
+
+**Validation status:** migration and rollback authored; application against the dedicated PostgreSQL test database and leave-vs-substitution concurrency regression checks are pending. Do not mark V94 verified until both directions have been applied and the targeted integration coverage has passed.
+
+V94 regression coverage: `staff_leave_substitution_v94_lock_scope_integration_test.go` holds the exact legacy-compatible advisory key for a period in a non-overlapping academic year and asserts that approval of a leave request in the target year completes without waiting for that unrelated lock. This is intended to fail against V72's school-wide period expansion and pass with V94. Database execution remains pending.
+
+Period-edit race regression coverage: `timetable_period_substitution_concurrency_integration_test.go` forces substitution creation to acquire the timetable entry before the period editor, pauses substitution on the exact legacy slot advisory key, and confirms the period editor waits on the entry then rejects the timing change after the substitution commits. Database execution is pending.
+
+## 18. Period reorder versus substitution creation — forced interleaving added (2026-12-08)
+
+Added `TestTimetablePeriodReorderSerializesBehindSubstitutionCreationPostgresIntegration`. It creates two adjacent periods and a recurring entry in the target period, holds the substitute teacher's exact legacy weekday/period advisory key, then starts real substitution creation. Once PostgreSQL confirms substitution creation is waiting on that key (after it has locked the recurring entry), the test starts `ReorderTimetablePeriod` and observes its linked-entry `FOR UPDATE` query waiting on the same entry.
+
+After releasing the advisory barrier, substitution must commit first and reorder must return `ErrTimetableSubstitutionConflict`. Final assertions require both period numbers to remain unchanged, no reorder audit event to be written, and exactly one active substitution to exist. This covers the substitution-first interleaving for a two-period adjacent swap; it does not establish global lock-order safety or cover the reverse ordering.
+
+**Validation status: authored; PostgreSQL execution pending.** Run the targeted test against `school_management_test` before marking this interleaving verified.
+
+## 20. Multi-day leave versus substitution — expanded regression scope (2026-12-08)
+
+The shared-slot forced-interleaving regression now places the Monday substitution inside a five-calendar-day, full-day leave request rather than using a one-day request. This exercises V94's date-series lock expansion across weekdays and confirms that the Monday period key still serializes with V60/V61 substitution creation. The test continues to require exactly one successful write, one domain conflict, and no persisted state in which both the leave and cover are active.
+
+**Partial-day semantics remain intentionally conservative and need an explicit product decision before changing the database predicate.** The current V72/V94 trigger locks slots for every date in the request interval and its overlap predicate checks only the inclusive date range; it does not inspect `duration_type` or `half_day_session`. Therefore a half-day approved leave currently blocks substitution for the whole cover date. That avoids an unsafe assumption about which timetable periods belong to first/second half when period timings and school-local date resolution are not yet modeled in this lock contract. Do not narrow the conflict predicate to half-day sessions until the canonical date-resolved interval model can map session boundaries to actual timetable intervals and apply the same rule to both leave approval and substitution creation.
+
+**Validation:** the multi-day forced-interleaving test is authored; CI execution is pending. No production SQL or half-day behavior changed.
+
+## 19. Reverse period reorder versus substitution ordering — forced interleaving added (2026-12-08)
+
+Added `TestSubstitutionCreationSerializesBehindTimetablePeriodReorderPostgresIntegration` for the opposite ordering from section 18. The test holds the target period row in a separate transaction, starts the reorder, and waits until PostgreSQL confirms the reorder is blocked on that period row. Because reorder locks linked timetable entries before period rows, it already owns the recurring entry at this point. The test then starts substitution creation and waits until its insert is blocked by the entry lock. Releasing the period-row barrier lets reorder commit first; substitution creation must then complete successfully.
+
+Final assertions require the adjacent period numbers to be swapped, exactly one reorder audit event to exist, and exactly one active substitution to exist. This establishes the reorder-first ordering for this adjacent-period case; it does not prove every period-set mutation or every leave/substitution ordering.
+
+**Validation status: authored; PostgreSQL execution pending.**
+
+
+## 21. Shared replacement-assignment dependency across concurrent assignment ends
+
+A previously proposed overlapping assignment-end scenario is feasible and should be tested explicitly. V87's overlap guard is keyed by school/year/section/subject/teacher, so two different teachers can have active assignments for the same section and subject. Both source assignments can therefore be resolved to one third, ongoing replacement assignment for that same scope.
+
+### Deterministic fixture
+
+- One school, one academic year, one section and one subject.
+- Source assignment A belongs to teacher A; source assignment B belongs to teacher B. Both are currently effective and ongoing.
+- One replacement assignment belongs to teacher C, is currently effective and ongoing, and matches the same school/year/section/subject.
+- Teacher A and teacher B each own at least one linked recurring entry. Use distinct weekday/period slots so the test isolates replacement-assignment row serialization rather than section/teacher/room slot conflict.
+- Both assignment-end transactions request replacement with the same teacher-C assignment and end effective today (the current API rule while recurring entries exist).
+
+### Forced interleaving and expected outcome
+
+1. Start transaction A and transaction B together. Each locks its own source assignment and its own linked timetable-entry set.
+2. Force both to reach the SELECT FOR UPDATE of the shared replacement assignment. Observe the PostgreSQL wait edge; do not rely on a sleep-only race.
+3. Allow the lock winner to replace its entry set, write its audit events, end its source assignment, and commit.
+4. The waiting transaction must then acquire the still-eligible replacement assignment, revalidate its own source/entry dependency set, replace its entries, end its source assignment, and commit.
+5. Both operations should succeed serially. The shared replacement remains ongoing; all moved entries reference it; neither source remains ongoing; each entry has exactly one reassignment audit and each source has exactly one end audit.
+
+### Negative controls and safety assertions
+
+- A second attempt to end either already-ended source must fail without changing entries or adding audit rows.
+- If the two source entries are deliberately put in the same section slot, the existing timetable conflict guard must reject the conflicting write atomically; do not misclassify that expected slot conflict as replacement-row serialization failure.
+- Inject an audit failure in either transaction and assert that only that transaction rolls back; the other transaction's committed replacement remains intact.
+- Assert bounded wait and no SQLSTATE 40P01 deadlock across repeated runs.
+
+**Scope:** This tests two distinct source assignments sharing one replacement row. It does not establish safety for arbitrary overlapping lock sets, same-source duplicate requests, publication writes, or date-resolved interval conflicts.
+
+
+### Validation — shared replacement assignment (2026-12-08)
+
+Added `TestConcurrentTeacherAssignmentEndsSerializeOnSharedReplacementAssignmentPostgresIntegration` to `backend/internal/repository/academic_assignment_substitution_concurrency_integration_test.go`. The test uses two distinct source assignments and one shared ongoing replacement assignment, holds the replacement row in a barrier transaction, and observes both real assignment-end operations waiting on that row before releasing it. It asserts that both operations commit serially, both source assignments end, both linked entries move to the shared replacement, and the expected per-entry reassignment and per-assignment end audit events are present.
+
+**CI validation: passed** on commit `bd4d0bd3f777ef2f2a0b14415f5617ac55e2dcf2` in Backend CI run `48047682586`: the complete backend test suite, PostgreSQL integration tests, and `go vet` all completed successfully. The new integration test was included in that run. This closes the execution-pending status for this exact shared-replacement interleaving; it does not establish safety for arbitrary overlapping dependency sets or global deadlock freedom. Repeated local `-count=5` execution remains useful additional stability evidence, but is not required to treat the CI run as a pass.
+
+
+## 22. CI verification update — legacy mutation interleavings (2026-12-08)
+
+Backend CI run `48047682586` completed successfully on commit `bd4d0bd3f777ef2f2a0b14415f5617ac55e2dcf2`. The workflow explicitly sets `RUN_POSTGRES_INTEGRATION_TESTS=1`, applies every migration to an ephemeral PostgreSQL 18 database, runs `go test -count=1 -p 1 ./...`, and then runs `go vet ./...`. Both the full backend test step and vet step passed.
+
+Because the integration gate was enabled, this run also executes the repository's existing PostgreSQL interleaving tests, including:
+
+- `TestSubstitutionCreationSerializesWithTimetableEntryDeletionPostgresIntegration`.
+- `TestSubstitutionCreationSerializesWithTimetableEntryUpdatePostgresIntegration` and `TestTimetableEntryUpdateBeforeSubstitutionCreationRejectsStaleEntryPostgresIntegration`.
+- `TestTimetablePeriodEditSerializesBehindSubstitutionCreationPostgresIntegration`.
+- `TestTimetablePeriodReorderSerializesBehindSubstitutionCreationPostgresIntegration` and `TestSubstitutionCreationSerializesBehindTimetablePeriodReorderPostgresIntegration`.
+- `TestStaffLeaveApprovalDoesNotLockPeriodsFromNonOverlappingAcademicYearsPostgresIntegration`.
+- `TestConcurrentTeacherAssignmentEndsSerializeOnSharedReplacementAssignmentPostgresIntegration`.
+
+**Result:** the listed test cases passed as part of the full backend CI run, each once (`-count=1`). This upgrades their earlier execution-pending entries in Sections 15–21 to CI-verified for the exact tested interleavings. It does not supply repeated-run stability evidence, prove arbitrary lock-set safety, or establish global deadlock freedom. The half-day leave rule remains conservative, and all version-publication/date-resolved interval scenarios remain design-stage gates.
+
+
+## 15. Composite entry/period/year FK — migration preflight and rollout gates (2026-12-08)
+
+The legacy schema inspection confirms that all four candidate columns are present and non-null on both sides:
+
+- Parent: `timetable_entries(id, school_id, academic_year_id, period_id)`.
+- Child: `staff_substitutions(timetable_entry_id, school_id, academic_year_id, period_id)`.
+
+The existing V26/V60 constraints independently scope the entry by `(id, school_id)`, the academic year by `(academic_year_id, school_id)`, and the period by `(period_id, school_id, academic_year_id)`. The V60 trigger also verifies that the supplied period equals the referenced entry's period and then makes the entry/period/year identity immutable. The composite FK is therefore an additional declarative integrity layer, not a replacement for the trigger's runtime checks or the immutable-history guard.
+
+### Required preflight
+
+Before adding the parent candidate key or child FK, run this read-only check on a production-like copy and record that it returns zero rows:
+
+```sql
+SELECT ss.id,
+       ss.timetable_entry_id,
+       ss.school_id,
+       ss.academic_year_id,
+       ss.period_id,
+       te.academic_year_id AS entry_academic_year_id,
+       te.period_id AS entry_period_id
+  FROM public.staff_substitutions ss
+  LEFT JOIN public.timetable_entries te
+    ON te.id = ss.timetable_entry_id
+   AND te.school_id = ss.school_id
+   AND te.academic_year_id = ss.academic_year_id
+   AND te.period_id = ss.period_id
+ WHERE te.id IS NULL
+ ORDER BY ss.id;
+```
+
+Also inventory row counts and constraint/index definitions before and after the migration. Do not "repair" mismatches by rewriting substitution history or snapshots. A mismatch requires an explicit, reviewed data-repair decision before the constraint is introduced.
+
+### Expand/validate/contract sequence
+
+1. Add the exact parent unique key on `timetable_entries(id, school_id, academic_year_id, period_id)`. Although `id` is already globally unique, PostgreSQL requires a matching unique key for the referenced composite column list.
+2. Add the child composite FK as `NOT VALID`, retaining the existing three scope FKs and all V60/V60-history triggers.
+3. Validate the new FK in a separate migration/deployment step after preflight and operational lock-duration review.
+4. Keep the old FKs until the new relationship has been validated in every supported environment and rollback has been rehearsed. Any later removal of redundant constraints is a separate contract decision, not part of the expand migration.
+5. Test both valid writes and rejected cross-entry period/year combinations, plus cancellation/history immutability and delete-restrict behavior. Verify that no legacy ID or substitution snapshot changes.
+
+The parent unique key is logically guaranteed by the primary key's uniqueness but still needs its exact declared column order for FK eligibility. The FK protects only the identity association; it does not solve date-resolved interval conflicts, publication concurrency, or tenant-timezone handling.
+
+**Decision:** this is a viable additive legacy integrity improvement, subject to preflight, lock-duration review, and migration/rollback tests. It is not authorization to implement the versioned timetable schema or to remove existing guards. No runtime code or migration was changed in this section.
+
+## 23. Source-level lock-order verification for substitution writes (2026-12-08)
+
+A read-only pass over `staff_substitution_repository.go` and migrations V60, V61, V92 and V94 confirms the following concrete legacy write path:
+
+1. `CreateStaffSubstitution` begins a transaction, authorizes the actor, reads the recurring entry's `period_id`, then inserts the substitution. The initial period lookup is not itself a row lock; the database BEFORE INSERT triggers provide the serialization/validation boundary.
+2. V61's `trg_lock_v61_staff_substitution_slot` locks the referenced `timetable_entries` row with `FOR UPDATE`, reads weekday/period, then acquires the legacy advisory key `school:substitute:ISO-weekday:period`.
+3. V60's validation trigger then locks the same entry, verifies school/year/date/weekday and teacher identity, checks original/substitute staff eligibility and the matching subject assignment, and snapshots the recurring entry/period data. It also acquires the same legacy substitute slot key before returning.
+4. V92 changes substitute staff/user eligibility row locks to `FOR SHARE` to permit FK `KEY SHARE` while retaining serialization against status changes. The assignment row remains a separate eligibility serialization resource.
+5. V72/V94 leave approval takes the compatible legacy advisory keys for each date/weekday/period in deterministic order. V94 limits periods to academic years overlapping the leave interval; it does not change the key identity.
+
+### Implications for version publication
+
+- The existing substitution writer does not acquire a school/year/scope/date publication lock, and its recurring-entry identity is still a legacy `timetable_entries.id` plus `period_id`. A publication implementation cannot claim serialization merely because it locks a version row, period row, or one of the V60/V61 advisory keys.
+- The V61/V60 path owns the entry row before it waits on the substitute-slot advisory key. Any new publication or schedule mutation that waits on the entry after holding a new scope lock could create a lock-order inversion. The shared protocol must be designed around the actual trigger order and verified with forced PostgreSQL wait edges.
+- V94's deterministic legacy key is period-ID based and leave approval expands it across overlapping academic years. It is not a date-resolved clock-interval identity and cannot prevent conflicts between different period IDs whose wall-clock intervals overlap in different timing sets.
+- Substitution snapshots are written by the V60 trigger from the live recurring entry/period. The versioned resolver must preserve this historical snapshot contract and must not silently repoint existing substitution rows when a publication becomes effective.
+
+**Gate remains unchanged:** no publication DDL, resolver write path, or weakening/replacement of V60–V94 guards is approved by this source review. Before implementation, define one shared date-resolved interval/resource identity and acquire its locks in a stable order across publication, substitution, leave approval, recurring-entry mutation and assignment replacement. Add forced tests for both transaction orders and assert actual PostgreSQL blocking edges, persisted snapshots, ledger state and audit atomicity.
+
+## 24. Reusable PostgreSQL forced-interleaving test harness (2026-12-08)
+
+A source review of the existing repository integration tests confirms that the project already has the primitives needed for deterministic publication races:
+
+- `newPostgresIntegrationRepository(t)` provisions the isolated PostgreSQL-backed repository and authenticated school actor.
+- Existing race tests create isolated academic years, sections, subjects, periods, staff principals, assignments and recurring entries with unique suffixes.
+- A dedicated pooled connection can hold a transaction-scoped/advisory barrier while repository operations run concurrently.
+- Tests observe actual lock waits via `pg_locks` (advisory waiters) or `pg_stat_activity.wait_event_type='Lock'`, with bounded deadlines; they do not rely on sleeps alone to create the race.
+- Outcomes are asserted after both goroutines finish, including final timetable/assignment state, substitution history and audit rows.
+
+### Proposed publication test decomposition
+
+Keep each race independently diagnosable rather than combining all cases into one large test:
+
+1. `TestTimetablePublicationWaitsForSubstitutionAndRejectsDependencyPostgresIntegration`: substitution transaction owns the date-resolved slot resource first; publication waits; after substitution commits, publication must reject or enter an explicit resolution workflow. Assert no new ledger row, draft remains editable, substitution snapshots remain byte-for-byte unchanged, and no publication audit is written.
+2. `TestSubstitutionResolvesPublishedTimetableAfterPublicationCommitsPostgresIntegration`: publication owns the resource first; substitution waits; after publication commits, substitution resolves exactly one complete effective version and snapshots the selected entry/period. Assert one ledger successor and one substitution.
+3. `TestConcurrentTimetablePublicationsAppendSingleSuccessorPostgresIntegration`: two publishers target the same school/year/scope/effective date lineage. Force the second to wait behind the first; exactly one successor commits, the loser returns a stable domain conflict, and the ledger remains linear with one audit.
+4. `TestDefaultPublicationSerializesWithSectionOverrideResolutionPostgresIntegration`: race a school-default publication with a section-scoped publication/resolution. Assert the resolver chooses the section override when one is effective and otherwise the default; never merge the two allocation sets.
+5. `TestTimetablePublicationRejectsExistingFutureSubstitutionDependencyPostgresIntegration`: seed a future substitution referencing the current effective schedule, then attempt a publication that would reinterpret its entry/period. Assert explicit conflict and immutable substitution snapshots.
+
+### Test correctness constraints
+
+- Each test must prove the waiting transaction's actual PostgreSQL lock edge before releasing its barrier, using backend PID/application_name where practical to avoid matching unrelated test queries.
+- Assert both transaction orders, not merely a successful final state from one order.
+- Assert publication ledger cardinality, predecessor/successor linkage, effective-date boundaries, immutable version content, draft state, substitution row/snapshots, and audit cardinality after commit/rollback.
+- Include same-school/year/scope serialization and cross-school/year/section isolation controls.
+- Use a single shared helper only for fixture creation and bounded lock-wait observation; keep each test's lock acquisition order and expected domain result explicit in the test body.
+
+**Implementation gate:** these are test names and acceptance criteria, not claimed existing tests. The current test suite only proves the legacy assignment/substitution and period/substitution lock interactions. Do not add production publication code until the tests can target the proposed shared date-resolved lock primitive and the full writer lock order (including leave approval and recurring-entry/period edits) has been reviewed.
+
+
+## 25. Reverse assignment-end/substitution interleaving and period-set lock order — source verification (2026-12-08)
+
+A follow-up repository search found that the reverse assignment-end-first ordering is already covered by the existing PostgreSQL integration test `TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgresIntegration` in `backend/internal/repository/academic_assignment_substitution_concurrency_integration_test.go`. It holds the replacement assignment row, queues assignment-end until it is waiting on that row, then queues substitution creation behind the same eligibility row. After release, assignment-end commits first and substitution creation resolves successfully against the still-effective replacement assignment. The test asserts the two reassigned entries, independent substitution entry, active substitution row, and corresponding audit rows. This complements `TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration`, which covers the other assignment-row winner/dependency outcome.
+
+**Correction to the previous continuation note:** the reverse-order test is not a missing test and should not be duplicated. The remaining validation gap is repeated-run stability and broader lock-set coverage, not the existence of this specific ordering test.
+
+### Period mutation lock order
+
+A source read of `lockTimetablePeriodSet`, `SaveTimetablePeriod`, and `ReorderTimetablePeriod` confirms:
+
+1. Period-set mutation first acquires transaction advisory key `timetable-periods:<school_id>:<academic_year_id>`.
+2. Existing period edit then locks linked `timetable_entries` in ascending entry ID, followed by its `timetable_periods` row.
+3. Reorder locks the linked entries for both periods in ascending entry ID, then locks both period rows in ascending period ID.
+4. Substitution creation does not acquire the period-set advisory key; its trigger locks the recurring entry before the teacher/day/period advisory key.
+
+This is the intentional entry-before-period-row ordering documented by the existing forced-interleaving tests. The period-set advisory lock serializes period-set writers with each other, but it is not a date-resolved substitution/publication lock. A future publication lock must not be assumed compatible merely because it uses an advisory lock; its exact acquisition point relative to entry rows, assignment rows, leave approval, and substitution slot locks still requires a shared lock-order design and forced tests.
+
+**Validation:** read-only source verification only. No test or production code was changed by this section. The existing CI run on `ebce3603b4cbdfbfca27ab085ccee933196443ce` remains the validation run for the current branch state; frontend Playwright status must be reported separately when complete.
+
+
+## 26. Cross-writer lock-order matrix and publication protocol boundary (2026-12-08)
+
+This matrix consolidates the verified acquisition order from the current repository. It is a source-audit artifact, **not** an approved global lock order. “Not acquired” means the reviewed path does not take that resource in the inspected transaction/trigger path; it must not be generalized to unrelated code paths.
+
+| Writer/path | Verified acquisition order | Concurrency implication |
+|---|---|---|
+| Substitution create (repository + V61/V60/V62) | Insert transaction → recurring-entry row FOR UPDATE (V61) → legacy teacher/day/period advisory key → eligibility/assignment/profile checks (V60/V92) → canonical principal lock (V62) → substitution snapshots/history | Entry-first is an existing invariant. A new lock taken before the entry row can invert against another writer that owns the entry and then waits on that new lock. |
+| Assignment end/replacement | Source assignment row FOR UPDATE → linked recurring-entry rows in ascending ID → replacement assignment row/eligibility checks → entry changes and assignment end → audit | Assignment-first is an existing invariant. Multi-assignment operations need a stable assignment ordering before entry ordering; publication must not introduce an opposing entry-first/assignment-second edge. |
+| Period edit | School/year period-set advisory key → linked recurring-entry rows in ascending ID → period row → overlap/entry updates | Period-set key serializes period-set writers, but is not shared by substitution and does not identify a date-resolved clock interval. |
+| Period reorder | School/year period-set advisory key → linked entries for both periods in ascending entry ID → period rows in ascending period ID → reorder writes | Preserve sorted row acquisition. Do not replace with caller/input order. |
+| Leave approval (V72/V94) | Legacy teacher/day/period advisory keys acquired in deterministic (day_of_week, period_id) order → active-substitution conflict checks and approval work | The key is period-ID based and expanded over relevant academic years; it does not serialize different period IDs with overlapping wall-clock intervals. Its order must be reconciled with any new interval resource. |
+| Timetable publication | Not implemented | No current runtime lock order exists to extend. The proposed scope lock must not be selected until all writer paths are covered by a common resource model and both-order PostgreSQL tests. |
+
+### Protocol boundary — decisions deliberately not made
+
+1. Do not declare “scope advisory lock first” or “entry row first” as the global protocol. The current writers have distinct leading resources (assignment row, period-set advisory key, entry row, leave slot keys); choosing one ordering without migrating every writer can create a cycle.
+2. Do not use only period_id as the shared interval identity. Different periods/timing sets may overlap in wall-clock time, while existing leave/substitution keys compare period IDs.
+3. Do not acquire a new date-resolved lock only in publication/substitution. Leave approval, assignment end/replacement, recurring-entry mutations and period edits must participate whenever they can change or consume the same date-resolved schedule/eligibility decision.
+4. Before implementation, specify: canonical resource tuple; timezone/date expansion; half-open interval overlap predicate; resource-key sort order; which transaction owns each resource; lock mode; and retry/domain-conflict behavior. Then build a single reusable lock helper and migrate writers in a staged, compatibility-safe sequence.
+5. Tests must prove both directions for every pair that shares a resource, including period edit/reorder vs substitution, leave approval vs substitution, assignment replacement/end vs substitution, and publication vs each of those writers. Observe the exact backend PID and PostgreSQL wait edge before releasing test barriers.
+
+**Current decision:** keep the timetable versioning work at design/source-audit stage. This matrix does not authorize schema, migration, API or UI changes. The architecture decision in TIMETABLE-VERSIONING-MIGRATION-PROPOSAL.md remains approved at product/design level; the detailed shared-lock implementation contract remains open.
+
+**Validation:** documentation-only change; no local tests claimed. CI for preceding commit 06d2d85d64cff18b2085769878d963cd6a8a079c is still running at the time of this update (backend PostgreSQL integration suite and frontend Playwright suite).

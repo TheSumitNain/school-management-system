@@ -16,10 +16,31 @@ import (
 	"time"
 
 	"school-management-system/internal/config"
+	"school-management-system/internal/schooltime"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 )
+
+// integrationSchoolCalendarContext attaches the fixture school's explicitly
+// configured timezone to repository integration operations that exercise
+// tenant-local date behavior. Tests for unresolved timezones must opt out.
+func integrationSchoolCalendarContext(ctx context.Context, pool *pgxpool.Pool, userID int64) (context.Context, error) {
+	var timezone string
+	if err := pool.QueryRow(ctx, `
+		SELECT s.timezone
+		  FROM users u
+		  JOIN schools s ON s.id=u.school_id
+		 WHERE u.id=$1
+	`, userID).Scan(&timezone); err != nil {
+		return nil, fmt.Errorf("load integration school timezone: %w", err)
+	}
+	calendar, err := schooltime.NewCalendar(timezone)
+	if err != nil { return nil, fmt.Errorf("create integration school calendar: %w", err) }
+	ctx, err = schooltime.WithCalendar(ctx, calendar)
+	if err != nil { return nil, fmt.Errorf("attach integration school calendar: %w", err) }
+	return ctx, nil
+}
 
 func newPostgresIntegrationRepository(
 	t *testing.T,
@@ -87,6 +108,9 @@ func newPostgresIntegrationRepository(
 	).Scan(&schoolID)
 	if err != nil {
 		t.Fatalf("create test school: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE schools SET timezone='Asia/Kolkata' WHERE id=$1`, schoolID); err != nil {
+		t.Fatalf("configure integration school timezone: %v", err)
 	}
 
 	var hasV4Schema bool

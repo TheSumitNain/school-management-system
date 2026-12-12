@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"school-management-system/internal/schooltime"
 )
 
 var (
@@ -73,6 +74,23 @@ func staffSubstitutionAuthorize(ctx context.Context,db repositoryDB,actorID,scho
 	return err
 }
 
+
+func staffSubstitutionCalendarSnapshot(ctx context.Context, instant time.Time) (string, string, error) {
+	calendar, err := schooltime.CalendarFromContext(ctx)
+	if err != nil {
+		return "", "", ErrSchoolTimezoneNotConfigured
+	}
+	timezone, err := calendar.Timezone()
+	if err != nil {
+		return "", "", ErrSchoolTimezoneNotConfigured
+	}
+	today, err := calendar.TodayDateAt(instant.UTC())
+	if err != nil {
+		return "", "", ErrSchoolTimezoneInvalid
+	}
+	return timezone, today, nil
+}
+
 func validateStaffSubstitutionDateRange(fromDate, toDate string) error {
 	if fromDate == "" || toDate == "" {
 		return ErrInvalidStaffSubstitution
@@ -123,12 +141,15 @@ func (r *AcademicRepository) CreateStaffSubstitution(ctx context.Context,actorID
 	if len([]rune(reason))==0||len([]rune(reason))>1000{return nil,ErrInvalidStaffSubstitution}
 	parsedCoverDate,err:=time.Parse("2006-01-02",coverDate)
 	if err!=nil||parsedCoverDate.Year()<1||parsedCoverDate.Format("2006-01-02")!=coverDate{return nil,ErrInvalidStaffSubstitution}
+	var leave any
+	if leaveRequestID!=nil { if *leaveRequestID<=0{return nil,ErrInvalidStaffSubstitution};leave=*leaveRequestID }
+	timezone, _, calendarErr := staffSubstitutionCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	var periodID int64
 	err=tx.QueryRow(ctx,`SELECT period_id FROM timetable_entries
 		WHERE id=$1 AND school_id=$2 AND teacher_principal_id=$3`,timetableEntryID,schoolID,originalTeacherID).Scan(&periodID)
 	if err!=nil{return nil,substitutionWriteError(err)}
-	var leave any
-	if leaveRequestID!=nil { if *leaveRequestID<=0{return nil,ErrInvalidStaffSubstitution};leave=*leaveRequestID }
 	var id int64
 	err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions
 		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,
@@ -158,20 +179,87 @@ func (r *AcademicRepository) CancelStaffSubstitution(ctx context.Context,actorID
 	defer func(){_=tx.Rollback(ctx)}()
 	if err:=staffSubstitutionAuthorize(ctx,tx,actorID,schoolID,"staff.substitutions.manage");err!=nil{return err}
 	if id<=0{return ErrInvalidStaffSubstitution}
+	timezone, today, calendarErr := staffSubstitutionCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return calendarErr }
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
 	var status string
 	var isCancellableDate bool
-	err=tx.QueryRow(ctx,`SELECT status,cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date
-		FROM staff_substitutions WHERE id=$1 AND school_id=$2 FOR UPDATE`,id,schoolID).Scan(&status,&isCancellableDate)
+	err=tx.QueryRow(ctx,`SELECT status,cover_date >= $3::date
+		FROM staff_substitutions WHERE id=$1 AND school_id=$2 FOR UPDATE`,id,schoolID,today).Scan(&status,&isCancellableDate)
 	if errors.Is(err,pgx.ErrNoRows){return ErrStaffSubstitutionNotFound}
 	if err!=nil{return fmt.Errorf("load substitution before cancellation: %w",err)}
 	if status!="active"{return ErrStaffSubstitutionNotFound}
 	if !isCancellableDate{return ErrStaffSubstitutionNotCancellable}
 	tag,err:=tx.Exec(ctx,`UPDATE staff_substitutions SET status='cancelled',cancelled_by_principal_id=$3,cancelled_at=NOW(),updated_at=NOW()
 		WHERE id=$1 AND school_id=$2 AND status='active'
-		  AND cover_date >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date`,id,schoolID,actorID)
+		  AND cover_date >= $4::date`,id,schoolID,actorID,today)
 	if err!=nil{return substitutionWriteError(err)}
 	if tag.RowsAffected()!=1{return ErrStaffSubstitutionNotFound}
 	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome)
 		VALUES($1,$2,'staff.substitution.cancelled','staff_substitution',$3,'success')`,actorID,schoolID,fmt.Sprint(id));err!=nil{return fmt.Errorf("audit substitution cancellation: %w",err)}
 	return tx.Commit(ctx)
+}
+
+
+// ReplaceStaffSubstitution atomically cancels an existing future/today cover and
+// creates its replacement. Both lifecycle audit events commit or roll back together.
+func (r *AcademicRepository) ReplaceStaffSubstitution(ctx context.Context,actorID,schoolID,substitutionID,newSubstituteID int64,reason string)(*StaffSubstitution,error) {
+	if r==nil||r.db==nil||actorID<=0||schoolID<=0||substitutionID<=0||newSubstituteID<=0{return nil,ErrInvalidStaffSubstitution}
+	reason=strings.TrimSpace(reason)
+	if len([]rune(reason))==0||len([]rune(reason))>1000{return nil,ErrInvalidStaffSubstitution}
+	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin substitution replacement: %w",err)}
+	defer func(){_=tx.Rollback(ctx)}()
+	if err:=staffSubstitutionAuthorize(ctx,tx,actorID,schoolID,"staff.substitutions.manage");err!=nil{return nil,err}
+	timezone,today,calendarErr:=staffSubstitutionCalendarSnapshot(ctx,time.Now().UTC())
+	if calendarErr!=nil{return nil,calendarErr}
+	if err:=lockAndVerifySchoolTimezone(ctx,tx,schoolID,timezone);err!=nil{return nil,err}
+	var old StaffSubstitution
+	err=tx.QueryRow(ctx,`SELECT `+staffSubstitutionSelect+`
+		FROM staff_substitutions ss
+		WHERE ss.id=$1 AND ss.school_id=$2
+		FOR UPDATE OF ss`,substitutionID,schoolID).Scan(
+		&old.ID,&old.TimetableEntryID,&old.CoverDate,&old.OriginalTeacherPrincipalID,&old.OriginalTeacherName,
+		&old.SubstituteTeacherPrincipalID,&old.SubstituteTeacherName,&old.ApprovedLeaveRequestID,&old.Reason,&old.Status,
+		&old.SectionName,&old.ClassName,&old.SubjectName,&old.PeriodNumber,&old.PeriodName,&old.StartsAt,&old.EndsAt,
+		&old.Room,&old.CreatedByPrincipalID,&old.CreatedAt,&old.CancelledByPrincipalID,&old.CancelledAt)
+	if errors.Is(err,pgx.ErrNoRows){return nil,ErrStaffSubstitutionNotFound}
+	if err!=nil{return nil,fmt.Errorf("lock substitution for replacement: %w",err)}
+	if old.Status!="active"{return nil,ErrStaffSubstitutionNotFound}
+	if old.CoverDate<today{return nil,ErrStaffSubstitutionNotCancellable}
+	if newSubstituteID==old.OriginalTeacherPrincipalID||newSubstituteID==old.SubstituteTeacherPrincipalID{return nil,ErrInvalidStaffSubstitution}
+	tag,err:=tx.Exec(ctx,`UPDATE staff_substitutions
+		SET status='cancelled',cancelled_by_principal_id=$3,cancelled_at=NOW(),updated_at=NOW()
+		WHERE id=$1 AND school_id=$2 AND status='active' AND cover_date >= $4::date`,
+		substitutionID,schoolID,actorID,today)
+	if err!=nil{return nil,substitutionWriteError(err)}
+	if tag.RowsAffected()!=1{return nil,ErrStaffSubstitutionNotFound}
+	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+		VALUES($1,$2,'staff.substitution.cancelled','staff_substitution',$3,'success',
+		jsonb_build_object('reason','replaced','replacement_workflow',true))`,
+		actorID,schoolID,fmt.Sprint(substitutionID));err!=nil{return nil,fmt.Errorf("audit replaced substitution cancellation: %w",err)}
+	var newID int64
+	err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions
+		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,
+		 substitute_teacher_principal_id,approved_leave_request_id,reason,created_by_principal_id)
+		SELECT school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,
+		       $3,approved_leave_request_id,$4,$5
+		FROM staff_substitutions WHERE id=$1 AND school_id=$2
+		RETURNING id`,substitutionID,schoolID,newSubstituteID,reason,actorID).Scan(&newID)
+	if err!=nil{return nil,substitutionWriteError(err)}
+	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+		VALUES($1,$2,'staff.substitution.assigned','staff_substitution',$3,'success',
+		jsonb_build_object('replaces_substitution_id',$4::bigint,'cover_date',$5::date,
+		'original_teacher_principal_id',$6::bigint,'substitute_teacher_principal_id',$7::bigint))`,
+		actorID,schoolID,fmt.Sprint(newID),substitutionID,old.CoverDate,old.OriginalTeacherPrincipalID,newSubstituteID);err!=nil{
+		return nil,fmt.Errorf("audit replacement substitution assignment: %w",err)
+	}
+	var created StaffSubstitution
+	err=tx.QueryRow(ctx,`SELECT `+staffSubstitutionSelect+` FROM staff_substitutions ss WHERE ss.school_id=$1 AND ss.id=$2`,schoolID,newID).Scan(
+		&created.ID,&created.TimetableEntryID,&created.CoverDate,&created.OriginalTeacherPrincipalID,&created.OriginalTeacherName,
+		&created.SubstituteTeacherPrincipalID,&created.SubstituteTeacherName,&created.ApprovedLeaveRequestID,&created.Reason,&created.Status,
+		&created.SectionName,&created.ClassName,&created.SubjectName,&created.PeriodNumber,&created.PeriodName,&created.StartsAt,&created.EndsAt,
+		&created.Room,&created.CreatedByPrincipalID,&created.CreatedAt,&created.CancelledByPrincipalID,&created.CancelledAt)
+	if err!=nil{return nil,fmt.Errorf("read replacement substitution: %w",err)}
+	if err=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit substitution replacement: %w",err)}
+	return &created,nil
 }

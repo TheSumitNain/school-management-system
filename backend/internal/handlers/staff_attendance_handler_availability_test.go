@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+    "errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,10 +10,37 @@ import (
 	"time"
 
 	"school-management-system/internal/repository"
+    "school-management-system/internal/schooltime"
 
 	"school-management-system/internal/middleware"
 	"github.com/gin-gonic/gin"
 )
+
+
+func TestStaffAttendanceDefaultDateUsesTenantTimezone(t *testing.T) {
+    instant := time.Date(2026, 12, 8, 18, 30, 0, 0, time.UTC)
+    tests := []struct { zone, want string }{
+        {"Asia/Kolkata", "2026-12-09"},
+        {"Asia/Dubai", "2026-12-08"},
+        {"Europe/London", "2026-12-08"},
+        {"America/Los_Angeles", "2026-12-08"},
+    }
+    for _, tt := range tests {
+        t.Run(tt.zone, func(t *testing.T) {
+            calendar, err := schooltime.NewCalendar(tt.zone)
+            if err != nil { t.Fatalf("create calendar: %v", err) }
+            got, err := staffAttendanceDefaultDate(calendar, instant)
+            if err != nil { t.Fatalf("default date: %v", err) }
+            if got != tt.want { t.Fatalf("date=%s want=%s", got, tt.want) }
+        })
+    }
+}
+
+func TestStaffAttendanceDefaultDateRejectsUnconfiguredCalendar(t *testing.T) {
+    if _, err := staffAttendanceDefaultDate(schooltime.Calendar{}, time.Now()); !errors.Is(err, schooltime.ErrTimezoneNotConfigured) {
+        t.Fatalf("error=%v want ErrTimezoneNotConfigured", err)
+    }
+}
 
 func TestStaffAttendanceHandlersReturnUnavailableWithoutService(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -39,6 +67,8 @@ func TestStaffAttendanceHandlersReturnUnavailableWithoutService(t *testing.T) {
 				router.Any("/staff/:recordID", func(c *gin.Context) {
 					c.Set(middleware.ContextPrincipalIDKey, int64(100))
 					c.Set(middleware.ContextSchoolIDKey, int64(10))
+		c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+		c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 					method.handler(receiver.handler, c)
 				})
 				recorder := httptest.NewRecorder()
@@ -74,7 +104,7 @@ func TestStaffAttendanceListHandlersReturnEmptyArrays(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r:=gin.New()
 	h:=NewStaffAttendanceHandler(nilStaffAttendanceListService{})
-	auth:=func(c *gin.Context){c.Set(middleware.ContextPrincipalIDKey,int64(100));c.Set(middleware.ContextSchoolIDKey,int64(10));c.Next()}
+	auth:=func(c *gin.Context){c.Set(middleware.ContextPrincipalIDKey,int64(100));c.Set(middleware.ContextSchoolIDKey,int64(10));c.Set(middleware.ContextSchoolTimezoneConfiguredKey,true);c.Set(middleware.ContextSchoolTimezoneKey,"Asia/Kolkata");c.Next()}
 	r.GET("/daily",auth,h.ListDaily)
 	r.GET("/monthly",auth,h.ListMonthly)
 	for _,path:=range []string{"/daily","/monthly"} {
@@ -115,6 +145,8 @@ func TestStaffAttendanceWriteHandlersRejectNilSuccessfulResults(t *testing.T) {
 			router.Any("/staff/attendance", func(c *gin.Context) {
 				c.Set(middleware.ContextPrincipalIDKey, int64(100))
 				c.Set(middleware.ContextSchoolIDKey, int64(10))
+		c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+		c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 				if c.Request.Method == http.MethodPost {
 					handler.Mark(c)
 					return
@@ -124,6 +156,8 @@ func TestStaffAttendanceWriteHandlersRejectNilSuccessfulResults(t *testing.T) {
 			router.PUT("/staff/attendance/:recordID", func(c *gin.Context) {
 				c.Set(middleware.ContextPrincipalIDKey, int64(100))
 				c.Set(middleware.ContextSchoolIDKey, int64(10))
+		c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+		c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
 				handler.Update(c)
 			})
 			recorder := httptest.NewRecorder()
@@ -155,6 +189,8 @@ func TestStaffAttendanceDailyHandlerPassesGlobalFiltersAndPagination(t *testing.
     router.GET("/daily", func(c *gin.Context) {
         c.Set(middleware.ContextPrincipalIDKey, int64(100))
         c.Set(middleware.ContextSchoolIDKey, int64(10))
+		c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+		c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
         handler.ListDaily(c)
     })
     recorder := httptest.NewRecorder()

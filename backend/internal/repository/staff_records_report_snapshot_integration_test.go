@@ -31,6 +31,13 @@ func TestStaffReportsUsePoolBackedReadOnlySnapshotPostgresIntegration(t *testing
 	if err := tx.QueryRow(ctx, `SELECT principal_id, school_id FROM users WHERE id=$1`, actorUserID).Scan(&actorID, &schoolID); err != nil {
 		t.Fatalf("load School Admin fixture: %v", err)
 	}
+	if _, err := pool.Exec(ctx, `UPDATE public.schools SET timezone='Asia/Kolkata' WHERE id=$1`, schoolID); err != nil {
+		t.Fatalf("configure staff report snapshot fixture timezone: %v", err)
+	}
+	calendar, err := schooltime.NewCalendar("Asia/Kolkata")
+	if err != nil { t.Fatalf("create staff report snapshot fixture calendar: %v", err) }
+	ctx, err = schooltime.WithCalendar(ctx, calendar)
+	if err != nil { t.Fatalf("attach staff report snapshot fixture calendar: %v", err) }
 
 	var hasRole bool
 	if err := tx.QueryRow(ctx, `
