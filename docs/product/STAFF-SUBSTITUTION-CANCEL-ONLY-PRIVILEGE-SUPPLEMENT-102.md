@@ -1,5 +1,8 @@
 # Staff Substitution Cancel-Only Runtime Privilege Proof — Supplement 102
 
+> **Evidence checkpoint notice (12 Dec 2026):** The dated CI paragraphs below describe earlier source heads and are retained as history. The authoritative backend result is ledger run [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680), PASS on application source head `528df2243cd37527968cf2b6a549af0f35ecda76`, including the full Go/PostgreSQL integration suite and `go vet`. This later full-suite result supersedes the older CI checkpoint for current backend status; it does not independently certify production grants. Production provisioning remains blocked pending the real deployment-owner artifact/procedure and deployment-equivalent restricted-runtime proof. Browser, authenticated School Admin and Windows acceptance remain separate open gates.
+
+
 **Date:** 2026-12-11  
 **Branch:** `feature/academic-assignment-lifecycle`  
 **Source checkpoint:** `f3a056146988008456a61417815fe158d79a0591`; strengthened by Batch 104  
