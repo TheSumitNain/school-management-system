@@ -1,5 +1,7 @@
 # Staff Substitution History Refresh Pagination — Supplement 84
 
+> **Historical evidence note.** This supplement records a focused UI/query/export contract and the validation checkpoint available when it was written. The present browser CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Pending, queued, cancelled or in-progress wording below is not the live dashboard.
+
 ## Contract
 
 Manual refresh must reconcile the current page with the server's latest total. If the current page no longer exists, the workspace must move to the last valid page and fetch that page before presenting the refreshed result. While page recovery is pending, suppress the out-of-range rows, empty-state message and pagination range; show a neutral updating status instead. Apply the same guard to substitution history and uncovered-decision history.
