@@ -1,5 +1,7 @@
 # Staff Substitution — Spreadsheet-Safe CSV Export Supplement 74
 
+> **Historical evidence note.** This supplement records a focused UI/query/export contract and the validation checkpoint available when it was written. The present browser CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Pending, queued, cancelled or in-progress wording below is not the live dashboard.
+
 ## Scope
 
 The substitution-history CSV export includes school-controlled and staff-entered text fields such as class, section, subject, room and teacher display names. A CSV opened in spreadsheet software can interpret cells beginning with formula markers as executable formulas rather than plain text.
