@@ -4,7 +4,7 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Branch / PR head before this documentation batch's ledger commit:** `567c008318ef244a12a562f694ba234d5e43cb2a`  
+**Branch / PR head before this documentation batch's ledger commit:** `8fd9117b453029243da7c8be561af65d1dcacf52`  
 **Application source head with verified backend result:** `528df2243cd37527968cf2b6a549af0f35ecda76`
 
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints in linked documents are historical evidence, not current status. Always update this ledger when a gate changes; do not append a new checkpoint that leaves the top-level status ambiguous.
@@ -21,7 +21,7 @@ Do not publish a precise overall completion percentage as a measured fact. There
 - Source commit `528df2243cd37527968cf2b6a549af0f35ecda76` includes that test and the backend contract documentation.
 - Backend PR CI [48932310680](https://github.com/TheSumitNain/school-management-system/actions/runs/48932310680) completed **PASS** on exact source head `528df224`, including Go/PostgreSQL integration tests and `go vet`.
 - Subsequent commits through the documentation checkpoint `bba52d5d14d47ed0da851e88b7bc46f3f888aabb` are documentation-only. No application code changed after the backend-tested source head.
-- PR #8 and the working branch were most recently checked and both pointed to `567c008318ef244a12a562f694ba234d5e43cb2a`; PR is open and Draft.
+- PR #8 and the working branch were most recently checked and both pointed to `8fd9117b453029243da7c8be561af65d1dcacf52`; PR is open and Draft.
 
 ## 3. Gate matrix
 
@@ -186,3 +186,13 @@ For every future Staff Substitution batch:
 - Documentation commits: 80 `3500ba90b4947f0924c7a76380b73be03f3b5a72`; 81 `2f73e8717e4a825aed84c371ce96a9b5d941444b`; 82 `457a05e32ebb6dd64b14b761a7f7415901793471`; 79 `b29991851de29d093ef1c6b0802fbc13962d2621`; 86 `ea8e4eeb325639ce2a9241c4543f5159065247cf`; 84 `81dd544e11409bec11a245a331523d0dbed812ad`; 74 `985217b032166a90dd74cbf9d586a574ec053ffa`; 83 `284d8de051d13b11315813bd4c4bb7f624467dea`; 87 `c3452473ac31824adf6c0efabe2958d30d7ec755`; 89 `ed63da938ceb438aeff3052215c7f4d9fe83220b`; 72 `c397580a6b53def5ebdbafe6a1c1363b9426e9b4`; 85 `567c008318ef244a12a562f694ba234d5e43cb2a`; index `409604839946edefdc16041f7b5a5bbabad53dd1`.
 - Branch and PR #8 were verified aligned at `567c008318ef244a12a562f694ba234d5e43cb2a` before this ledger-only commit; PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
 - Documentation-only. No source, tests, migrations, grants, deployment settings or PR state changed. No release gate advanced. Historical UI/export supplements were scope-labelled, not fully re-audited line by line.
+
+
+## Candidate and lesson lookup evidence reconciliation batch — 12 Dec 2026
+
+- Reviewed the candidate/lesson lookup records: candidate query validation (75), replacement stale-candidate recovery (76), candidate request lifecycle (77), lesson-search stale-option guard (78), and candidate cache invalidation (88).
+- Added historical-evidence notices to all five supplements. Their focused backend/Playwright validation notes now direct readers to this ledger; no old pending or unverified status was converted into a pass, and no live release gate was closed.
+- Updated the supplement index evidence cautions.
+- Documentation commits: 75 `d64320bbccb8c543a826716861c6af827fcaf956`; 76 `faaf1da4047820d186ac0472775a47f951a39a26`; 77 `867f6c6fc0681d93896441af174f519fb31da680`; 78 `fd679d2ed64c46fc73cf2ea6e1909edf198c34c7`; 88 `8fd9117b453029243da7c8be561af65d1dcacf52`; index `2b6908fd0a0eb46ce2ed1c590e22be052bac7ea4`.
+- Branch and PR #8 were verified aligned at `8fd9117b453029243da7c8be561af65d1dcacf52` before this ledger-only commit; PR remains open and Draft. Application source remains `528df2243cd37527968cf2b6a549af0f35ecda76`.
+- Documentation-only. No source, tests, migrations, grants, deployment settings or PR state changed. No release gate advanced. Focused candidate/lesson supplements were scope-labelled, not fully re-audited line by line.
