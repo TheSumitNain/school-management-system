@@ -114,3 +114,14 @@ The current branch source was re-read after the last CI run:
 - `staff_substitution_runtime_uncovered_integration_test.go`: isolated uncovered SELECT/INSERT grants, SECURITY DEFINER audit observation, and denied UPDATE/DELETE/TRUNCATE checks.
 
 **Result:** CI-fixture operation matrix consolidation and source cross-check are complete. Production grant approval is still open because the deployment-owner artifact/procedure and full application-wide authorization grant surface are not available for review. No production grants, migrations, secrets or deployment settings changed.
+
+
+## Shared authorization read-surface reconciliation — 12 Dec 2026, head `79c7e59e`
+
+The Staff Substitution repository delegates authorization through `staffSubstitutionAuthorize` → `timetableAuthorize` → `authorizeAcademic` → `loadEffectivePermissions`. Source review of `academic_repository.go` and `principal_authorization_repository.go` confirms the effective-permission read dependencies:
+- Principal/school identity: `auth_principals`, `users`, `schools`.
+- Active role and permission catalogue: `principal_roles`, `roles`, `role_permissions`, `permissions`.
+- Delegation and user overrides: `role_permission_delegations`, `user_permission_overrides`.
+- Teacher-role employment eligibility: `staff_profiles`.
+
+The resolver checks active principal/user/school state, active role membership, role scope and principal type, permission catalogue activity, exact non-revoked delegation identity, active teaching employment for the teacher role, delegated ALLOW overrides and explicit DENY overrides. The restricted-runtime integration fixture grants SELECT on these nine shared authorization tables plus `staff_substitutions`; its comment explicitly scopes the grants to the disposable integration DB. This confirms the CI fixture's shared authorization read surface matches the source path. It is not a production grant manifest and does not prove production effective privileges. No production grants or settings changed.
