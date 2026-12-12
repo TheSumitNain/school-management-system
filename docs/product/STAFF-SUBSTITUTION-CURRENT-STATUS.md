@@ -4,11 +4,11 @@
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
 **Pull request:** [#8 — Draft](https://github.com/TheSumitNain/school-management-system/pull/8)  
-**Latest verified PR/documentation head before this ledger write:** `b5b3dec8698e3cad77d9f92c1480c8a1cccb0dcc` (test/documentation-only; application source remains `d300f56f01bb70e610920eaadab656b81d071c8c`).  
+**Latest verified PR/documentation head before this ledger write:** `cb48b5c2ae88fc3e90a89ad67cbf1aaabe03bdd7` (test/documentation-only; application source remains `d300f56f01bb70e610920eaadab656b81d071c8c`).  
 **Application source head:** `d300f56f01bb70e610920eaadab656b81d071c8c` (the later commits through `32ec2704` are documentation-only).  
 **Latest backend CI:** [48977514431](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514431) — **CANCELLED overall** on application source `d300f56f` (triggered at docs head `9cf3dcbd`). Migration-owner/runtime-role separation, migrations, restricted-runtime privilege audit, protected-object ownership, PostgreSQL integration test step and `go vet` step all completed successfully, but the overall job/workflow was cancelled; do not count it as a complete CI PASS. Prior backend run [48977128388](https://github.com/TheSumitNain/school-management-system/actions/runs/48977128388) passed on `19f8369c`.  
 **Latest frontend CI:** [48977514423](https://github.com/TheSumitNain/school-management-system/actions/runs/48977514423) — **CANCELLED overall** on application source `d300f56f` (triggered at docs head `9cf3dcbd`). TypeScript/Vite build and Chromium setup passed; Playwright was cancelled. No full browser-suite result is claimed. Prior run [48977128431](https://github.com/TheSumitNain/school-management-system/actions/runs/48977128431) was also cancelled during Playwright.
-**Latest local checkout sync and focused validation:** user fast-forwarded Windows branch from `19f8369c` to `b5b3dec8`; the dedicated responsive Playwright test completed **1 passed / 1, 0 failed** in 13.1 seconds (test duration 8.0s). The earlier focused Staff Substitution functional suite remains **26 passed / 26, 0 failed** in 1.8 minutes on source `19f8369c`. These close the focused functional and isolated responsive gates, but do not replace full browser-suite or live acceptance.
+**Latest local checkout sync and focused validation:** user fast-forwarded Windows branch from `19f8369c` to `b5b3dec8`; the dedicated responsive Playwright test completed **1 passed / 1, 0 failed** in 13.1 seconds (test duration 8.0s). The earlier focused Staff Substitution functional suite remains **26 passed / 26, 0 failed** in 1.8 minutes on source `19f8369c`. Both focused functional and isolated responsive gates are closed locally; the full browser-suite and live acceptance remain separate.
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints below are historical evidence, not current status. Update this ledger whenever a gate changes; never leave an older checkpoint labelled as the current state.
 
 ## 1. Current decision
@@ -585,3 +585,15 @@ A docs-only commit can still retrigger workflows for this PR because GitHub eval
 - Coverage: the existing seven viewport widths (320, 360, 390, 768, 1024, 1270, 1440px), plus 844×390 landscape phone and 1024×768 landscape tablet; page-level overflow, substitution workspace fit and history-panel fit.
 - This closes the isolated Staff Substitution responsive/landscape acceptance gate on the user's current local checkout. It does not close the full browser suite, production DB-role provisioning or authenticated School Admin live acceptance.
 - Current local branch was synced to `b5b3dec8698e3cad77d9f92c1480c8a1cccb0dcc` before the test. No application source was modified by this validation.
+
+
+## Authoritative local responsive PASS update — 12 Dec 2026
+
+This section supersedes older statements in historical checkpoint/gate-matrix text that say the substitution landscape gate is pending or unexecuted.
+
+- User fast-forwarded local Windows branch to `b5b3dec8698e3cad77d9f92c1480c8a1cccb0dcc` and ran `npm run test:e2e -- e2e/staff-substitution-responsive.spec.ts` from `frontend`.
+- **Result: 1 passed, 0 failed; 8.0s test duration; 13.1s total.**
+- The isolated test covers seven standard widths (320, 360, 390, 768, 1024, 1270, 1440px), 844×390 landscape phone and 1024×768 landscape tablet. It checks document horizontal overflow, substitution workspace fit and history panel fit.
+- The dedicated responsive/landscape gate is now **CLOSED — PASS locally**. The prior shared responsive test's Holiday assertion no longer blocks this isolated acceptance path.
+- Focused substitution functional E2E remains **26/26 PASS** from the previously reported local run. Full frontend browser-suite acceptance, production DB-role provisioning and authenticated School Admin live acceptance remain open. PR #8 remains open and Draft.
+- The completion spec's matching result update is committed in `cb48b5c2ae88fc3e90a89ad67cbf1aaabe03bdd7`. This current-status write is documentation-only; application source remains `d300f56f01bb70e610920eaadab656b81d071c8c`.
