@@ -1,5 +1,7 @@
 # Staff Substitution CSV Export Filter-Lock Supplement 80
 
+> **Historical evidence note.** This supplement records a focused UI/query/export contract and the validation checkpoint available when it was written. The present browser CI result and release-gate state are maintained in [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md). Pending, queued, cancelled or in-progress wording below is not the live dashboard.
+
 ## Purpose
 
 Document the filter interaction contract while a complete multi-page substitution-history CSV is being assembled.
