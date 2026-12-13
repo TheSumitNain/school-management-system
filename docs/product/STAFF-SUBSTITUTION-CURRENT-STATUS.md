@@ -878,3 +878,10 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Added a consistent 8px gap between Export all CSV and Refresh so the adjacent actions no longer visually collide.
 - Changed the staff search control surface from the page background token to the panel surface token. The input remains transparent inside the single bordered control, matching the dated-history card surface in both light and dark themes.
 - No behavior, API, backend, database, permission or migration changes.
+
+
+## Staff substitution filter proportions — 13 Dec 2026
+
+- Increased the desktop staff-search column share and reduced the minimum/fractional widths of Start date and End date. The desktop grid now allocates proportionally more space to staff search while retaining both date controls on the same row.
+- Existing tablet/mobile breakpoints remain unchanged, including stacked layouts at narrow widths.
+- No behavior, API, backend, database, permission or migration changes.
