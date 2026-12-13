@@ -893,3 +893,13 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Exact violation: `.staff-substitution-autocomplete-options` used `box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 12%))`. The checker scans the complete box-shadow declaration and flags raw RGB colors even inside a `var()` fallback.
 - Replaced the undeclared `--shadow-lg` fallback with the existing shared `--shadow-md` token. This preserves the shared theme-aware shadow contract and removes the literal fallback.
 - No Academic Assignment/Timetable lifecycle code or backend/DB behavior was implicated. Validation will be read from the CI run triggered by this fix; the failed run itself did not reach build or browser tests.
+
+## Frontend CI runtime and parallel browser execution — 13 Dec 2026
+
+- Root cause of the long browser phase: the workflow ran the entire E2E suite in one job, and Playwright had `fullyParallel: false` with CI's default single worker. The suite currently contains 254 tests across 18 spec files; `staff-management.spec.ts` alone contains 180 tests. CI also retries failed tests once, which remains enabled for flake detection.
+- Audited the current spec files before enabling test-level parallelism: no `beforeAll`/ `afterAll` hooks or serial describe suites were found. Each Playwright test retains its isolated browser context; file-level `test.use` settings remain scoped to their respective spec files.
+- Changed Frontend CI to a separate TypeScript/Vite build gate followed by four independent Playwright shards. Each shard uses two workers and distributes individual tests (not just files), preventing the 180-test Staff Management spec from becoming one serial bottleneck. Shards run with `fail-fast: false` so all four produce diagnostics even if one shard fails.
+- Each failed shard uploads its own `test-results` artifact. The one-retry policy is retained; no test is skipped or removed to make CI appear green.
+- The previous single-job run [49128357462](https://github.com/TheSumitNain/school-management-system/actions/runs/49128357462) was still running its serial Playwright step when this change was prepared; its incomplete state is not a pass/fail result. The new sharded workflow is the validation gate for this change.
+- Design-token fix `70c3bea6` is confirmed by the current workflow's successful `npm run build` step. Backend CI remains independent and passed on that prior head.
+- No Staff Substitution runtime, API, backend, database, migration or permission behavior changed. PR #8 remains OPEN + DRAFT; persistent databases remain untouched. Full browser acceptance stays OPEN until all four shards pass.
