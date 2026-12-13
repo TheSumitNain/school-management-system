@@ -871,3 +871,10 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Put Search staff, Start date and End date into one three-column row at desktop widths; tablet/mobile layouts retain deliberate responsive stacking to avoid squeezed controls or horizontal overflow.
 - Rebuilt the staff search control as one coherent themed field: single border/surface, aligned search icon and text, consistent control height, clear placeholder, and no nested browser input border/focus ring. Existing autocomplete, keyboard selection, debounced staff lookup and filter behavior are preserved.
 - No API, backend, database, permission or migration changes.
+
+
+## Dated coverage toolbar spacing and search surface — 13 Dec 2026
+
+- Added a consistent 8px gap between Export all CSV and Refresh so the adjacent actions no longer visually collide.
+- Changed the staff search control surface from the page background token to the panel surface token. The input remains transparent inside the single bordered control, matching the dated-history card surface in both light and dark themes.
+- No behavior, API, backend, database, permission or migration changes.
