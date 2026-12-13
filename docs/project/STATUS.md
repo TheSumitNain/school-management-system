@@ -1,3 +1,13 @@
+## 2026-12-13 — Staff Substitution Assign modal and global UI adoption
+
+- User explicitly requested the Staff Substitution **Assign substitute** form be presented in a modal, applying the already-defined global UI rules at the same time.
+- Converted the inline form to a shared `Modal` workflow with a **New substitution** page action. Replacing an existing cover opens the same modal automatically. Successful assignment closes it; validation and server errors remain in-context; pending mutations prevent accidental dismissal.
+- Reused the documented UI contract rather than inventing a local dialog: shared Modal shell and scroll ownership, shared form tokens/FieldLabel, shared Select/DatePicker, `--color-surface` control surfaces, shared modal action row, responsive wrapping and horizontal-overflow protection.
+- Added modal-entry coverage to six substitution Playwright scenarios and explicit assertions for modal visibility, textarea/modal surface parity and horizontal overflow.
+- Commits: `82aae7ab`, `84f24c0c`, `e845c748`, `f6bccbf2`, `a3da346c`, `1ecc20fb`. Exact source head: `1ecc20fb997845fccf75ae3e931685e3da2e0c0f`.
+- CI for this exact head was still running: Frontend [49123475159](https://github.com/TheSumitNain/school-management-system/actions/runs/49123475159); Backend [49123475188](https://github.com/TheSumitNain/school-management-system/actions/runs/49123475188) and duplicate [49123471277](https://github.com/TheSumitNain/school-management-system/actions/runs/49123471277). Do not claim pass until completed. Intermediate runs cancelled after subsequent pushes are not verification.
+- Remaining for this UI batch: review completed CI, then verify desktop/mobile and Light/Dark modal behaviour. No backend/API/database/migration changes. PR #8 remains OPEN + DRAFT; persistent DBs untouched.
+
 ## 2026-12-13 — Frontend E2E pending-badge token correction / CI checkpoint
 
 - On code head `58d4ad194a2804c7d716f435ed6157a0baec6442`, backend CI [49121736881](https://github.com/TheSumitNain/school-management-system/actions/runs/49121736881) passed; frontend CI [49121736946](https://github.com/TheSumitNain/school-management-system/actions/runs/49121736946) completed with **248 passed / 1 failed**. Design-token check and TypeScript/Vite production build passed.
