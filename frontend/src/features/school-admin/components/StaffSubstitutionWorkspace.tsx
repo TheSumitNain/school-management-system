@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDebouncedValue } from "../../../shared/hooks/useDebouncedValue";
-import { CalendarDays, CheckCircle2, Clock3, Download, Plus, Search, UserRound, XCircle } from "lucide-react";
+import { CalendarDays, Clock3, Download, Plus, Search, UserRound, XCircle } from "lucide-react";
 import { StaffRefreshButton } from "./StaffRefreshButton";
 import { ApiError } from "../../../lib/api";
 import { notifyToast } from "../../../shared/notifications";
