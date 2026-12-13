@@ -1,3 +1,16 @@
+## Latest docs-head CI reconciliation — 13 Dec 2026, `47e2f977`
+
+- PR #8 / `feature/academic-assignment-lifecycle` is **OPEN + DRAFT**. This CI run was triggered by docs head `47e2f977d30f495a4ca570a95da4b7e00902293c`; branch head was confirmed at that commit before this reconciliation.
+- Backend PR CI [49111812599](https://github.com/TheSumitNain/school-management-system/actions/runs/49111812599): **PASS**. Disposable migration-owner/runtime-role provisioning, migration chain, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration tests and `go vet` passed.
+- Frontend PR CI [49111812440](https://github.com/TheSumitNain/school-management-system/actions/runs/49111812440): design-token check, TypeScript/Vite production build and Chromium setup **PASS**; Playwright **FAIL — 244 passed / 5 failed**. Diagnostics job `151073086373`; fetchable job log reviewed.
+- Five failed tests are outside Staff Substitution: Platform Admin onboarding (ambiguous School combobox), Staff Management employee profile (numeric precision assertions), Staff Management attendance date scoping, shared Staff Management responsive (duplicate Holiday calendar headings), and Student Management (circular medical-history fixture serialization followed by missing history summary). No flaky count was reported in the final summary.
+- Staff Substitution export scenario appears as PASS in the same log; no substitution-specific failure appears in the five-test failure list. No Staff Substitution source change or repeat test is justified.
+- **Gate status:** backend CI PASS; full repository browser acceptance FAIL; local `school_management_test` ownership preflight output still awaited; local V104–V112/role checks blocked pending preflight review; production DB-role provisioning **BLOCKED / NOT APPROVED** pending deployment-owner provisioning artifact/procedure and deployment-equivalent restricted-runtime proof; authenticated School Admin live acceptance **OPEN**. Persistent `school_management` remains untouched.
+- No application/runtime or E2E source was changed in this batch. Keep PR #8 Draft; no overall percentage.
+
+**Live checkpoint:** 13 Dec 2026 · CI trigger head `47e2f977d30f495a4ca570a95da4b7e00902293c` · backend PASS `49111812599` · frontend Playwright 244 passed / 5 failed `49111812440` · PR #8 Draft.
+---
+
 ## Latest docs-head CI reconciliation — 13 Dec 2026, `7942864d`
 
 - PR #8 / `feature/academic-assignment-lifecycle` remains **OPEN + DRAFT**. Exact current PR head: `7942864d004ef50d94810110112f4a6fd9f621e6`; base: `d439bae9dea5cd50fc5837dfc12ad7239335b4f0`. This checkpoint records CI triggered by the prior documentation-only head `7942864d004ef50d94810110112f4a6fd9f621e6`.
