@@ -1,6 +1,19 @@
 # Staff Substitution — Current Status and Work Ledger
 
-**Live checkpoint:** 13 Dec 2026 · PR/documentation head `cc224287b51fdf4607e0fd5f16f02bbe966ca7d1` · application/runtime source checkpoint `d300f56f01bb70e610920eaadab656b81d071c8c` · E2E/test source checkpoint `76b02aad9ae068269eaabf5e53cb82eb2fe834a0` · PR #8 remains open and Draft.
+**Live checkpoint:** 13 Dec 2026 · exact PR/documentation head `837e218fd8b72a1e694cab4d3aa6bcb4f9419a68` · Staff Substitution runtime source checkpoint `d300f56f01bb70e610920eaadab656b81d071c8c` · dedicated Staff Substitution E2E source checkpoint `76b02aad9ae068269eaabf5e53cb82eb2fe834a0` (unchanged in the latest 38-commit range) · PR #8 remains open and Draft.
+
+## Latest exact PR-head reconciliation — 13 Dec 2026, `837e218f`
+
+- Verified PR #8 and branch `feature/academic-assignment-lifecycle` are aligned at exact head `837e218fd8b72a1e694cab4d3aa6bcb4f9419a68`; PR remains open and Draft.
+- Backend CI [49067628960](https://github.com/TheSumitNain/school-management-system/actions/runs/49067628960): **PASS**. Disposable migration-owner/runtime-role provisioning, migrations through V112, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration and `go vet` passed.
+- Frontend CI [49067628967](https://github.com/TheSumitNain/school-management-system/actions/runs/49067628967): TypeScript/Vite production build and Chromium installation **PASS**; Playwright **237 passed / 10 failed / 2 flaky** in 8.7 minutes. Diagnostics artifact [16656474308](https://github.com/TheSumitNain/school-management-system/actions/runs/49067628967/artifacts/16656474308).
+- Exact Playwright log review: every Staff Substitution-specific scenario passed, including dedicated phone/tablet-landscape responsive, teacher-owned dated cover visibility, cover create/cancel and retained history, leave eligibility, obsolete candidate request cancellation, stale-candidate recovery, no-eligible-substitute explanation, history pagination/filtering and CSV export safeguards. No Staff Substitution-specific test appears in the failure or flaky lists.
+- The 10 failed tests are in Platform Admin onboarding (1), Staff Management directory/profile and attendance (2), shared Staff Management responsive (1), Student Management (1), and Teacher Assignments lifecycle (5). The two flaky tests are Staff monthly report CSV and Teacher Assignments academic-year pagination. These are separate page/shared-suite issues; do not patch Staff Substitution for them.
+- Compared with the dedicated Staff Substitution checkpoints, no Staff Substitution runtime file or dedicated substitution responsive/timetable E2E file changed. The range includes a migration-runner role-startup change and unrelated/shared E2E fixture edits; backend CI above validates the migration runner.
+- **Release remains NOT COMPLETE.** Production DB-role provisioning is **BLOCKED / NOT APPROVED** until the deployment owner supplies the actual provisioning artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. PR #8 remains Draft. No production grants, secrets, persistent DB settings or production migrations were changed.
+- Do not publish a precise overall completion percentage; there is no agreed weighted checklist. Report progress by the gate matrix.
+
+
 
 - Latest exact PR-head Backend CI [49066609816](https://github.com/TheSumitNain/school-management-system/actions/runs/49066609816): **PASS**. Disposable migration-owner/runtime-role provisioning, migrations through V112, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration tests and `go vet` passed.
 - Latest exact PR-head Frontend CI [49066609842](https://github.com/TheSumitNain/school-management-system/actions/runs/49066609842): TypeScript/Vite production build and Chromium setup **PASS**; full Playwright **239 passed / 10 failed**. Diagnostics artifact [16657120249](https://github.com/TheSumitNain/school-management-system/actions/runs/49066609842/artifacts/16657120249).
