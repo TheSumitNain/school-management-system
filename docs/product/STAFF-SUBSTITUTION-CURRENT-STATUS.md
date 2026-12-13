@@ -1,6 +1,6 @@
-## Latest exact PR-head reconciliation — 13 Dec 2026, `57d19870`
+## Latest CI-tested application-head reconciliation — 13 Dec 2026, `57d19870`
 
-- PR #8 and branch `feature/academic-assignment-lifecycle` are aligned at exact head `57d198700dd99167533b36fba5ce759e3524a954`; PR remains open, Draft and mergeable.
+- Exact PR head tested by the latest workflows: `57d198700dd99167533b36fba5ce759e3524a954`. The subsequent commits in this documentation batch update evidence pointers only; no application/runtime or E2E source changed. PR #8 remains open and Draft.
 - Backend PR CI [49103543164](https://github.com/TheSumitNain/school-management-system/actions/runs/49103543164): **PASS**. Disposable migration-owner/runtime-role provisioning, migrations through V112, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration tests and `go vet` all passed.
 - Frontend PR CI [49103543172](https://github.com/TheSumitNain/school-management-system/actions/runs/49103543172): TypeScript/Vite production build and Chromium installation **PASS**; full Playwright browser acceptance **FAIL — 240 passed / 9 failed**. Diagnostics artifact [16672430938](https://github.com/TheSumitNain/school-management-system/actions/runs/49103543172/artifacts/16672430938).
 - Reviewed the completed Playwright job log (job `151046950282`). All nine failures are outside Staff Substitution: Platform Admin onboarding (1), Staff Management attendance (1), Staff Management responsive (1), Student Management (1), and Teacher Assignments lifecycle (5). No Staff Substitution-specific test appears in the failure list; substitution scenarios passed in this run.
@@ -10,7 +10,7 @@
 - **Release remains NOT COMPLETE.** Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending the deployment owner's actual provisioning artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. PR #8 remains Draft.
 - Do not publish a precise overall completion percentage; no agreed weighted checklist exists. Report progress by the gate matrix.
 
-**Live checkpoint:** 13 Dec 2026 · PR/documentation head `57d198700dd99167533b36fba5ce759e3524a954` · Staff Substitution runtime source `d300f56f01bb70e610920eaadab656b81d071c8c` · dedicated responsive E2E source `76b02aad9ae068269eaabf5e53cb82eb2fe834a0` · backend CI PASS `49103543164` · frontend CI 240 passed / 9 failed `49103543172` · PR #8 remains open and Draft.
+**Live checkpoint:** 13 Dec 2026 · CI-tested application/PR head `57d198700dd99167533b36fba5ce759e3524a954` · Staff Substitution runtime source `d300f56f01bb70e610920eaadab656b81d071c8c` · dedicated responsive E2E source `76b02aad9ae068269eaabf5e53cb82eb2fe834a0` · backend CI PASS `49103543164` · frontend CI 240 passed / 9 failed `49103543172` · PR #8 remains open and Draft.
 
 ## Latest exact PR-head reconciliation — 13 Dec 2026, `76dbf461`
 
