@@ -3,14 +3,14 @@
 .staff-substitution-heading h2{margin:0 0 5px;color:var(--color-text);font:700 16px var(--font-heading)}
 .staff-substitution-heading p{margin:0;color:var(--color-text-muted);font-size:11px;line-height:1.5}
 .staff-substitution-policy{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--color-border);border-radius:20px;color:var(--color-text-muted);font-size:10px}
-.staff-substitution-create-grid{display:grid;grid-template-columns:minmax(280px,520px);gap:14px}
+.staff-substitution-create-grid{display:flex;justify-content:flex-start;gap:12px;min-width:0}
 .staff-substitution-panel{min-width:0;padding:17px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px}
 .staff-substitution-panel h3{display:flex;align-items:center;gap:7px;margin:0 0 14px;color:var(--color-text);font:700 13px var(--font-heading)}
 .staff-substitution-form{display:grid;gap:12px}
 .staff-substitution-panel label{display:grid;gap:6px;color:var(--color-text);font-size:11px;font-weight:600}
 .staff-substitution-panel label small{color:var(--color-text-muted);font-size:10px;font-weight:400;line-height:1.45}
-.staff-substitution-panel textarea{width:100%;min-width:0;min-height:78px;padding:9px 11px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-text);font:inherit;resize:vertical}
-.staff-substitution-panel textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);border-color:var(--color-focus)}
+.staff-substitution-panel textarea,.staff-substitution-form textarea{width:100%;min-width:0;min-height:78px;padding:9px 11px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit;resize:vertical}
+.staff-substitution-panel textarea:focus-visible,.staff-substitution-form textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);border-color:var(--color-focus)}
 .staff-substitution-panel .required{color:var(--color-danger)}
 .staff-substitution-panel .primary{justify-self:start;min-height:36px;padding:8px 13px;border-radius:8px}
 .staff-substitution-panel .primary:disabled{opacity:.55;cursor:not-allowed}
@@ -54,3 +54,16 @@
 .staff-substitution-lesson-pagination button,.staff-substitution-inline-error button{min-height:30px;padding:0 9px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);font:600 var(--font-size-xs) var(--font-family);cursor:pointer}
 .staff-substitution-lesson-pagination button:disabled{opacity:.45;cursor:not-allowed}
 .staff-substitution-inline-error{margin-top:6px;color:var(--color-danger);font-size:var(--font-size-xs)}
+
+
+/* Assignment is a focused task flow: launch from the page, complete inside the shared modal. */
+.staff-substitution-open-form{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 13px;border-radius:8px;font:600 var(--form-control-font-size) var(--font-family)}
+.app-modal-content .staff-substitution-form{display:grid;gap:var(--form-row-gap);min-width:0}
+.app-modal-content .staff-substitution-form h3{margin:0;color:var(--color-text);font:700 13px var(--font-heading)}
+.app-modal-content .staff-substitution-form>label{display:grid;gap:var(--form-label-control-gap);min-width:0;color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.app-modal-content .staff-substitution-form input:not([type="checkbox"]):not([type="radio"]),.app-modal-content .staff-substitution-form select,.app-modal-content .staff-substitution-form textarea{box-sizing:border-box;background:var(--color-surface);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
+.app-modal-content .staff-substitution-form label small{font-size:var(--form-helper-font-size);line-height:1.5}
+.app-modal-content .staff-substitution-form .staff-substitution-note{background:var(--color-surface-muted);font-size:var(--form-helper-font-size)}
+.app-modal-content .staff-substitution-form .staff-substitution-lesson-preview{background:var(--color-surface-muted)}
+.app-modal-content .staff-substitution-form .app-modal-actions{margin-top:2px}
+@media(max-width:520px){.staff-substitution-create-grid{display:grid;grid-template-columns:minmax(0,1fr)}.staff-substitution-open-form{width:100%}}
