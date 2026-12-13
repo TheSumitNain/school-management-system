@@ -1,15 +1,18 @@
-## Latest exact PR-head CI reconciliation — 13 Dec 2026, `a2cdf3d7`
+## Latest exact PR-head CI reconciliation — 13 Dec 2026, 299da2e8
 
-- PR #8 / `feature/academic-assignment-lifecycle` exact head: `a2cdf3d7779d8adf6350a30040b34b0e37a67376`; PR remains open and Draft.
-- Backend PR CI [49107497490](https://github.com/TheSumitNain/school-management-system/actions/runs/49107497490): **PASS** on this exact head, including disposable migration-owner/runtime-role provisioning, migrations, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration tests and `go vet`.
-- Frontend PR CI [49107497497](https://github.com/TheSumitNain/school-management-system/actions/runs/49107497497): TypeScript/design-token/Vite build and Chromium installation **PASS**; full Playwright **239 passed / 9 failed / 0 flaky**. Diagnostics artifact [16673692844](https://github.com/TheSumitNain/school-management-system/actions/runs/49107497497/artifacts/16673692844).
-- Reviewed completed Playwright job log `151059400062`. The nine failures are outside Staff Substitution: Platform Admin onboarding (1), Staff Management attendance (1), shared Staff Management responsive (1), Student Management (1), and Teacher Assignments lifecycle (5). No Staff Substitution-named scenario appears in the failure or flaky lists. Do not change substitution runtime/E2E source for unrelated failures.
-- This CI refresh does not change the independent release gates: local `school_management_test` ownership preflight is still awaited; production provisioning remains **BLOCKED / NOT APPROVED** pending the deployment owner's actual artifact/procedure and deployment-equivalent restricted-runtime proof; authenticated School Admin live acceptance remains **OPEN**. Persistent `school_management` remains untouched.
-- Do not rerun passing backend or unchanged Staff Substitution tests. Do not claim full repository browser acceptance passed; keep PR #8 Draft.
+- PR #8 / `feature/academic-assignment-lifecycle` was tested at exact head `299da2e8c600a9e80525dcadcf82ca2e64d25b18`; PR remains open and Draft.
+- Backend PR CI [49108280273](https://github.com/TheSumitNain/school-management-system/actions/runs/49108280273): **PASS** on the exact PR head. Disposable migration-owner/runtime-role provisioning, migrations, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration tests and `go vet` passed.
+- Frontend PR CI [49108280272](https://github.com/TheSumitNain/school-management-system/actions/runs/49108280272): design-token check, TypeScript/Vite production build and Chromium installation **PASS**; full Playwright **240 passed / 9 failed / 0 flaky**. Diagnostics artifact [16674236160](https://github.com/TheSumitNain/school-management-system/actions/runs/49108280272/artifacts/16674236160).
+- Reviewed completed Playwright job `151061878950`. Nine failures: Platform Admin onboarding (1), Staff Management attendance (1), shared Staff Management responsive (1), Student Management (1), and Teacher Assignments lifecycle (5). No Staff Substitution-named test appears in the failure list. The 240 passing tests include the current Staff Substitution scenarios; do not change substitution runtime/E2E source for unrelated failures.
+- The frontend workflow is **FAIL overall** because full repository Playwright is not green; do not describe full browser acceptance as passed. Build and browser setup are green. Backend CI is green.
+- Independent release gates remain: local `school_management_test` read-only ownership preflight output awaited; local V104–V112 application/role checks remain blocked until that output is reviewed; production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner provisioning artifact/procedure and deployment-equivalent restricted-runtime proof; authenticated School Admin live acceptance remains **OPEN**. Persistent `school_management` remains untouched.
+- Staff Substitution runtime source remains `d300f56f01bb70e610920eaadab656b81d071c8c`; dedicated responsive E2E source remains `76b02aad9ae068269eaabf5e53cb82eb2fe834a0`. This CI run introduced no reason to alter either. Do not rerun passing backend or unchanged substitution tests.
+- PR #8 remains Draft. Do not publish a precise overall completion percentage; no agreed weighted checklist exists.
 
-**Live checkpoint:** 13 Dec 2026 · exact CI head `a2cdf3d7779d8adf6350a30040b34b0e37a67376` · backend PASS `49107497490` · frontend 239 passed / 9 unrelated failed / 0 flaky `49107497497` · artifact `16673692844`.
+**Live checkpoint:** 13 Dec 2026 · exact tested PR head `299da2e8c600a9e80525dcadcf82ca2e64d25b18` · backend PASS `49108280273` · frontend build/Chromium PASS, Playwright 240 passed / 9 failed / 0 flaky `49108280272` · artifact `16674236160` · PR #8 Draft.
 
 ---
+
 
 ## Latest CI-tested application-head reconciliation — 13 Dec 2026, `57d19870`
 
