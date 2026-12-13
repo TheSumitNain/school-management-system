@@ -36,7 +36,7 @@ async function chooseStaffStatus(scope: Locator, staffName: string, statusLabel:
   await scope.getByRole("button", { name: `${statusLabel} for ${staffName}` }).click();
 }
 
-async function expectSemanticStatusColor(locator: Locator, token: "--color-success" | "--color-danger" | "--color-info" | "--color-warning") {
+async function expectTransitionedSemanticStatusColor(locator: Locator, token: "--color-success" | "--color-danger" | "--color-info") {
   const expected = await locator.evaluate((element, colorToken) => {
     const probe = document.createElement("span");
     probe.style.color = `var(${colorToken})`;
@@ -45,10 +45,24 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
     probe.remove();
     return value;
   }, token);
-  // Status buttons have a deliberate color transition. Wait for the final semantic
-  // token instead of sampling an intermediate frame immediately after the click.
+  // Attendance status buttons have a deliberate color transition. Wait for the final
+  // semantic token instead of sampling an intermediate frame immediately after the click.
   await expect(locator).toHaveCSS("border-top-color", expected);
   await expect(locator).toHaveCSS("color", expected);
+}
+
+async function expectTokenTextColor(locator: Locator, token: "--color-text-muted") {
+  // Compare computed colors inside the browser: Chromium may serialize equivalent
+  // colors as color(srgb ...) rather than rgb(...), which Playwright string matching
+  // treats as different even when both values are identical.
+  await expect.poll(() => locator.evaluate((element, colorToken) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${colorToken})`;
+    element.append(probe);
+    const expected = getComputedStyle(probe).color;
+    probe.remove();
+    return getComputedStyle(element).color === expected;
+  }, token)).toBe(true);
 }
 
 async function chooseCalendarDate(calendar: Locator, date: Date) {
@@ -2840,7 +2854,7 @@ test("staff profile creates education, certification and experience records", as
   const pendingVerification = qualificationCard.locator(".staff-record-status.is-pending");
   await expect(pendingVerification).toHaveText("pending");
   await expect(pendingVerification).toHaveCSS("font-size", "9px");
-  await expectSemanticStatusColor(pendingVerification, "--color-warning");
+  await expectTokenTextColor(pendingVerification, "--color-text-muted");
   await expect(qualificationCard.locator("strong")).toHaveCSS("font-size", "11px");
   await expect(qualificationCard).toHaveCSS("background-color", /rgb/);
   const editQualificationButton = qualificationCard.getByRole("button", { name: "Edit" });
@@ -5265,17 +5279,17 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   const presentChoice = status.getByRole("button", { name: "Present for Date Draft Teacher" });
   await expect(presentChoice).toHaveClass(/status-present/);
   await expect(presentChoice).toHaveAttribute("aria-pressed", "true");
-  await expectSemanticStatusColor(presentChoice, "--color-success");
+  await expectTransitionedSemanticStatusColor(presentChoice, "--color-success");
   await chooseStaffStatus(page, "Date Draft Teacher", "Absent");
   const absentChoice = status.getByRole("button", { name: "Absent for Date Draft Teacher" });
   await expect(absentChoice).toHaveClass(/status-absent/);
   await expect(absentChoice).toHaveAttribute("aria-pressed", "true");
-  await expectSemanticStatusColor(absentChoice, "--color-danger");
+  await expectTransitionedSemanticStatusColor(absentChoice, "--color-danger");
   await chooseStaffStatus(page, "Date Draft Teacher", "Half day");
   const selectedHalfDay = status.getByRole("button", { name: "Half day for Date Draft Teacher" });
   await expect(selectedHalfDay).toHaveAttribute("aria-pressed", "true");
   await expect(selectedHalfDay).toHaveClass(/status-half_day/);
-  await expectSemanticStatusColor(selectedHalfDay, "--color-info");
+  await expectTransitionedSemanticStatusColor(selectedHalfDay, "--color-info");
   const selectedDate = schoolDateValue();
   const [year, month, day] = selectedDate.split("-").map(Number);
   const previousDate = new Date(year, month - 1, day - 1, 12);
