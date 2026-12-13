@@ -1,3 +1,16 @@
+## Latest local test-database preflight + active CI checkpoint — 13 Dec 2026, `77744f97`
+
+- Exact feature branch head: `77744f974d664c6f339c010fb9e706bcef8b7861` (latest commit: `test(e2e): await selected attendance status before color checks`). PR #8 remains OPEN + DRAFT.
+- Backend PR CI [49115799252](https://github.com/TheSumitNain/school-management-system/actions/runs/49115799252): **PASS**. Frontend PR CI [49115799265](https://github.com/TheSumitNain/school-management-system/actions/runs/49115799265): TypeScript/Vite build and Chromium setup passed; existing Playwright job `151085733416` was still **IN_PROGRESS** at the time of this checkpoint. Do not start a duplicate run; reconcile its final result before choosing another E2E task.
+- User supplied the read-only local preflight output for `school_management_test`: connected database/user `school_management_test / postgres`; `schema_migrations` is version **103**, `dirty=false`; roles `school_owner`, `school_migrator`, `school_runtime` are all **absent**; no memberships for runtime/migrator; all nine returned protected tables (`audit_events`, `auth_principals`, `schools`, `staff_leave_requests`, `staff_profiles`, `staff_substitutions`, `teacher_subject_assignments`, `timetable_entries`, `users`) are owned by **postgres**; `staff_substitution_uncovered_periods` was not returned by the catalog query. This is a legacy superuser-owned v103 test database, not a provisioned restricted-role database.
+- **Local DB gate:** migration is clean but the expected owner/migrator/runtime roles and ownership model are absent. Keep local V104–V112 application and runtime-role assertions **BLOCKED** until the disposable/test DB provisioning path is identified and reviewed. Do not create roles, transfer ownership, grant privileges or run migrations against this database in this batch. The persistent `school_management` database remains untouched.
+- The earlier local preflight gate is now **evidence received / reviewed**; it is not a greenlight to mutate the DB. Production role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**.
+- No Staff Substitution code or tests changed; no substitution-specific failure has been evidenced. Do not rerun its passing scenarios.
+- **Next:** let existing frontend run `49115799265` finish and classify its final failures; separately trace the existing disposable PostgreSQL role-provisioning path used by green backend CI before planning any local test DB setup. Keep PR #8 Draft; no overall percentage.
+
+**Live checkpoint:** 13 Dec 2026 · branch head `77744f974d664c6f339c010fb9e706bcef8b7861` · backend PASS `49115799252` · frontend Playwright job `151085733416` RUNNING · local test DB v103 clean but unprovisioned/superuser-owned · no persistent DB touched.
+---
+
 ## Latest exact PR-head CI reconciliation — 13 Dec 2026, `ceaf6900`
 
 - PR #8 / `feature/academic-assignment-lifecycle` remains **OPEN + DRAFT** at head `ceaf690027757a9aa6bc7864a2a21253a9b97f8a`; frontend workflow checked out merge commit `9ce5c9a932cb7e1f494b24bace9ce4f9742db280`.
