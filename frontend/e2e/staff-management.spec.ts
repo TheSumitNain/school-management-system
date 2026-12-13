@@ -37,29 +37,18 @@ async function chooseStaffStatus(scope: Locator, staffName: string, statusLabel:
 }
 
 async function expectSemanticStatusColor(locator: Locator, token: "--color-success" | "--color-danger" | "--color-info" | "--color-warning") {
-  const colors = await locator.evaluate((element, colorToken) => {
+  const expected = await locator.evaluate((element, colorToken) => {
     const probe = document.createElement("span");
     probe.style.color = `var(${colorToken})`;
     element.append(probe);
-    const expected = getComputedStyle(probe).color;
+    const value = getComputedStyle(probe).color;
     probe.remove();
-    return { border: getComputedStyle(element).borderTopColor, text: getComputedStyle(element).color, expected };
+    return value;
   }, token);
-  const hue = (value: string) => {
-    const channels = value.match(/[\d.]+/g)?.slice(0, 3).map(Number);
-    if (!channels || channels.length !== 3) return Number.NaN;
-    const [r, g, b] = channels.map(channel => channel / 255);
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    const delta = max - min;
-    if (delta === 0) return 0;
-    const angle = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
-    return (angle * 60 + 360) % 360;
-  };
-  const borderHueDifference = Math.abs(hue(colors.border) - hue(colors.expected));
-  const textHueDifference = Math.abs(hue(colors.text) - hue(colors.expected));
-  expect(Math.min(borderHueDifference, 360 - borderHueDifference)).toBeLessThan(18);
-  expect(Math.min(textHueDifference, 360 - textHueDifference)).toBeLessThan(18);
+  // Status buttons have a deliberate color transition. Wait for the final semantic
+  // token instead of sampling an intermediate frame immediately after the click.
+  await expect(locator).toHaveCSS("border-top-color", expected);
+  await expect(locator).toHaveCSS("color", expected);
 }
 
 async function chooseCalendarDate(calendar: Locator, date: Date) {
