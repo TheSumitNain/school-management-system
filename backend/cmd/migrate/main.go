@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"log"
 	"net"
@@ -50,6 +51,12 @@ func migrationDatabaseURL(cfg config.Config, migrationRole string) (*url.URL, er
 }
 
 func main() {
+	steps := flag.Int("steps", 0, "apply at most this many migrations; zero applies all pending migrations")
+	flag.Parse()
+	if *steps < 0 {
+		log.Fatal("-steps must be zero or a positive integer")
+	}
+
 	cfg := config.Load()
 
 	dbURL, err := migrationDatabaseURL(cfg, os.Getenv("DB_MIGRATION_ROLE"))
@@ -80,7 +87,12 @@ func main() {
 		}
 	}()
 
-	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
+	if *steps > 0 {
+		err = m.Steps(*steps)
+	} else {
+		err = m.Up()
+	}
+	if err != nil && err != migrate.ErrNoChange {
 		log.Fatal("Migration failed: ", err)
 	}
 
