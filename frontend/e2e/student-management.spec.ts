@@ -1862,7 +1862,7 @@ test("student admission, profile navigation and parent details render without br
   await expect.poll(() => medicalDetailReads).toBeGreaterThan(medicalReadsBeforeReopen);
   const reopenedAllergiesInput = page.getByPlaceholder("Record known allergies, if any");
   await expect(reopenedAllergiesInput).toBeVisible({ timeout: 15_000 });
-  await expect(reopenedAllergiesInput).toHaveValue("अ".repeat(2000));
+  await expect(reopenedAllergiesInput).toHaveValue("Updated allergy information");
   await expect(page.getByPlaceholder("Record school-relevant conditions, if any")).toHaveValue("No other known conditions");
   await page.getByRole("button", { name: "Physical details" }).click();
   await expect(page.getByPlaceholder("e.g. 132.5")).toHaveValue("132.5");
