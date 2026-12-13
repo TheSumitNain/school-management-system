@@ -501,6 +501,9 @@ test("timetable load error can be retried without leaving stale partial data", a
         { id: 911, school_id: 10, academic_year_id: 7, section_id: 20, section_name: "A", class_name: "Class 6", subject_id: 11, subject_name: "Mathematics", teacher_principal_id: 501, teacher_username: "teacher.one", period_id: 1, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:40", day_of_week: 1, room: "Room 1" },
       ] } });
     }
+    if (path === "/school/timetable/my-substitution-covers") {
+      return route.fulfill({ json: { substitutions: [], pagination: { page: 1, page_size: 50, total: 0 } } });
+    }
     return route.fulfill({ status: 404, json: { message: `Unexpected retry request: ${request.method()} ${path}` } });
   });
 
@@ -555,6 +558,9 @@ test("timetable retry recovers when the initial academic-year request fails", as
     if (path === "/school/timetable/entries") return route.fulfill({ json: { entries: [
       { id: 912, school_id: 10, academic_year_id: 7, section_id: 20, section_name: "A", class_name: "Class 6", subject_id: 11, subject_name: "Mathematics", teacher_principal_id: 501, teacher_username: "teacher.one", period_id: 1, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:40", day_of_week: 1, room: "Room 1" },
     ] } });
+    if (path === "/school/timetable/my-substitution-covers") {
+      return route.fulfill({ json: { substitutions: [], pagination: { page: 1, page_size: 50, total: 0 } } });
+    }
     return route.fulfill({ status: 404, json: { message: `Unexpected academic-year retry request: ${request.method()} ${path}` } });
   });
 
