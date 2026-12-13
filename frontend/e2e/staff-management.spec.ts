@@ -43,7 +43,7 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
     element.append(probe);
     const expected = getComputedStyle(probe).color;
     probe.remove();
-    return { text: getComputedStyle(element).color, expected };
+    return { border: getComputedStyle(element).borderTopColor, text: getComputedStyle(element).color, expected };
   }, token);
   const hue = (value: string) => {
     const channels = value.match(/[\d.]+/g)?.slice(0, 3).map(Number);
@@ -56,8 +56,9 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
     const angle = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
     return (angle * 60 + 360) % 360;
   };
-  // Attendance status buttons use semantic text color; their outline is intentionally neutral.
+  const borderHueDifference = Math.abs(hue(colors.border) - hue(colors.expected));
   const textHueDifference = Math.abs(hue(colors.text) - hue(colors.expected));
+  expect(Math.min(borderHueDifference, 360 - borderHueDifference)).toBeLessThan(18);
   expect(Math.min(textHueDifference, 360 - textHueDifference)).toBeLessThan(18);
 }
 
@@ -5274,10 +5275,12 @@ test("attendance drafts stay scoped to their selected date", async ({ page }) =>
   await chooseStaffStatus(page, "Date Draft Teacher", "Present");
   const presentChoice = status.getByRole("button", { name: "Present for Date Draft Teacher" });
   await expect(presentChoice).toHaveClass(/status-present/);
+  await expect(presentChoice).toHaveAttribute("aria-pressed", "true");
   await expectSemanticStatusColor(presentChoice, "--color-success");
   await chooseStaffStatus(page, "Date Draft Teacher", "Absent");
   const absentChoice = status.getByRole("button", { name: "Absent for Date Draft Teacher" });
   await expect(absentChoice).toHaveClass(/status-absent/);
+  await expect(absentChoice).toHaveAttribute("aria-pressed", "true");
   await expectSemanticStatusColor(absentChoice, "--color-danger");
   await chooseStaffStatus(page, "Date Draft Teacher", "Half day");
   const selectedHalfDay = status.getByRole("button", { name: "Half day for Date Draft Teacher" });
