@@ -6069,7 +6069,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   // The page may legitimately perform an initial unfiltered lesson read as
   // well as the debounced search. Freeze the settled selection baseline and
   // assert mutations do not trigger another lesson lookup.
-  const lessonLookupRequestsAfterSelection = lessonLookupRequests.length;
+  let lessonLookupRequestsAfterSelection = lessonLookupRequests.length;
 
   const [year, month, day] = schoolDateValue().split("-").map(Number);
   const today = new Date(year, month - 1, day, 12);
@@ -6087,8 +6087,17 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   await chooseDatePickerValue(page, "Substitution history end date", nextMondayValue);
   await expect.poll(() => substitutionHistoryRequests.some(query => query.includes("from_date="+schoolDateValue()) && query.includes("to_date="+nextMondayValue))).toBe(true);
   await expect.poll(() => uncoveredHistoryRequests.some(query => query.includes("from_date="+schoolDateValue()) && query.includes("to_date="+nextMondayValue))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Assign substitute" })).toHaveCount(0);
   let expectedHistoryReads = substitutionHistoryRequests.length;
   let expectedUncoveredReads = uncoveredHistoryRequests.length;
+  await page.getByRole("button", { name: "Add substitution" }).click();
+  const reopenedAssignmentDialog = page.getByRole("dialog", { name: "Assign substitute" });
+  await expect(reopenedAssignmentDialog).toBeVisible();
+  await reopenedAssignmentDialog.getByRole("button", { name: "Recurring timetable lesson" }).click();
+  await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
+  await expect(page.getByText("Original teacher: Original Teacher")).toBeVisible();
+  lessonLookupRequestsAfterSelection = lessonLookupRequests.length;
   await page.getByLabel("Substitution cover date").click();
   const dateDialog = page.getByRole("dialog", { name: "Choose substitution cover date" });
   if (nextTuesday.getMonth() !== today.getMonth() || nextTuesday.getFullYear() !== today.getFullYear()) {
@@ -6347,7 +6356,6 @@ test("staff substitution replacement clears a stale candidate after an availabil
   await chooseDatePickerValue(page, "Substitution history end date", coverDate);
   const originalRecord = page.locator(".staff-substitution-record").filter({ hasText: "Substitute Teacher" });
   await expect(originalRecord).toContainText("Scheduled");
-  await page.getByRole("button", { name: "Add substitution" }).click();
   await originalRecord.getByRole("button", { name: "Replace cover" }).click();
   await expect.poll(() => candidateReads).toBe(1);
   expect(candidateQueries[0]).toContain("timetable_entry_id=81");
