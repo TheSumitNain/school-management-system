@@ -6022,7 +6022,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   const assignmentDialog = page.getByRole("dialog", { name: "Assign substitute" });
   await expect(assignmentDialog).toBeVisible();
   await expect(assignmentDialog.locator("form.staff-substitution-form")).toBeVisible();
-  const modalSurface = await assignmentDialog.locator(".app-modal-content").evaluate(element => getComputedStyle(element).backgroundColor);
+  const modalSurface = await assignmentDialog.locator(".app-modal").evaluate(element => getComputedStyle(element).backgroundColor);
   const reasonSurface = await assignmentDialog.getByLabel("Reason").evaluate(element => getComputedStyle(element).backgroundColor);
   expect(reasonSurface).toBe(modalSurface);
   expect(await assignmentDialog.locator(".app-modal-content").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
