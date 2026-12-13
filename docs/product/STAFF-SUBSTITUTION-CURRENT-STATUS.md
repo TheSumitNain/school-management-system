@@ -1,8 +1,18 @@
 # Staff Substitution — Current Status and Work Ledger
 
-**Live checkpoint:** 13 Dec 2026 · exact PR/documentation head `837e218fd8b72a1e694cab4d3aa6bcb4f9419a68` · Staff Substitution runtime source checkpoint `d300f56f01bb70e610920eaadab656b81d071c8c` · dedicated Staff Substitution E2E source checkpoint `76b02aad9ae068269eaabf5e53cb82eb2fe834a0` (unchanged in the latest 38-commit range) · PR #8 remains open and Draft.
+**Live checkpoint:** 13 Dec 2026 · exact PR/documentation head `651ec5e61ca04db57ba21e8554d3bb237ea5c08f` · Staff Substitution runtime source checkpoint `d300f56f01bb70e610920eaadab656b81d071c8c` · dedicated Staff Substitution E2E source checkpoint `76b02aad9ae068269eaabf5e53cb82eb2fe834a0` (unchanged in the latest 38-commit range) · PR #8 remains open and Draft.
 
-## Latest exact PR-head reconciliation — 13 Dec 2026, `837e218f`
+## Latest exact PR-head reconciliation — 13 Dec 2026, `651ec5e6`
+
+- Verified PR #8 and branch `feature/academic-assignment-lifecycle` are aligned at exact documentation head `651ec5e61ca04db57ba21e8554d3bb237ea5c08f`; PR remains open and Draft.
+- Backend CI [49068499583](https://github.com/TheSumitNain/school-management-system/actions/runs/49068499583): **PASS** on exact PR head. Disposable migration-owner/runtime-role provisioning, migrations through V112, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration tests and `go vet` passed.
+- Frontend CI [49068499555](https://github.com/TheSumitNain/school-management-system/actions/runs/49068499555): TypeScript/Vite production build and Chromium installation **PASS**; full Playwright **240 passed / 9 failed**. Diagnostics artifact [16657093535](https://github.com/TheSumitNain/school-management-system/actions/runs/49068499555/artifacts/16657093535).
+- Reviewed the completed Playwright job log and uploaded failure artifact. All nine failures are outside Staff Substitution: Platform Admin onboarding (1), Staff Management attendance (1), shared Staff Management responsive (1), Student Management (1), and Teacher Assignments lifecycle (5). **No Staff Substitution-specific test appears in the failure list.** No flaky tests were reported in this run. Do not patch Staff Substitution for these unrelated failures.
+- Compared with the dedicated source checkpoints, Staff Substitution runtime source remains `d300f56f01bb70e610920eaadab656b81d071c8c` and dedicated E2E source remains `76b02aad9ae068269eaabf5e53cb82eb2fe834a0`; this docs-only head does not change either.
+- **Release remains NOT COMPLETE.** Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending the deployment owner's actual provisioning artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. PR #8 remains Draft. No production grants, secrets, persistent DB settings or production migrations were changed.
+- Do not publish a precise overall completion percentage; no agreed weighted checklist exists. Report progress by the gate matrix.
+
+## Historical exact PR-head reconciliation — 13 Dec 2026, `837e218f`
 
 - Verified PR #8 and branch `feature/academic-assignment-lifecycle` are aligned at exact head `837e218fd8b72a1e694cab4d3aa6bcb4f9419a68`; PR remains open and Draft.
 - Backend CI [49067628960](https://github.com/TheSumitNain/school-management-system/actions/runs/49067628960): **PASS**. Disposable migration-owner/runtime-role provisioning, migrations through V112, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration and `go vet` passed.
