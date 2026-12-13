@@ -896,7 +896,7 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 ## Frontend CI runtime and parallel browser execution — 13 Dec 2026
 
-- Root cause of the long browser phase: the workflow ran the entire E2E suite in one job, and Playwright had `fullyParallel: false` with CI's default single worker. The suite currently contains 254 tests across 18 spec files; `staff-management.spec.ts` alone contains 180 tests. CI also retries failed tests once, which remains enabled for flake detection.
+- Root cause of the long browser phase: the workflow ran the entire E2E suite in one job, and Playwright had `fullyParallel: false` with CI's default single worker. The suite currently contains 255 tests across 18 spec files; `staff-management.spec.ts` alone contains 180 tests. CI also retries failed tests once, which remains enabled for flake detection.
 - Audited the current spec files before enabling test-level parallelism: no `beforeAll`/ `afterAll` hooks or serial describe suites were found. Each Playwright test retains its isolated browser context; file-level `test.use` settings remain scoped to their respective spec files.
 - Changed Frontend CI to a separate TypeScript/Vite build gate followed by four independent Playwright shards. Each shard uses two workers and distributes individual tests (not just files), preventing the 180-test Staff Management spec from becoming one serial bottleneck. Shards run with `fail-fast: false` so all four produce diagnostics even if one shard fails.
 - Each failed shard uploads its own `test-results` artifact. The one-retry policy is retained; no test is skipped or removed to make CI appear green.
