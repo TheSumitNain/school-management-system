@@ -6083,12 +6083,12 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   nextMonday.setDate(today.getDate() + daysUntil(1));
   const nextMondayValue = [nextMonday.getFullYear(), String(nextMonday.getMonth() + 1).padStart(2, "0"), String(nextMonday.getDate()).padStart(2, "0")].join("-");
   const coverDate = nextMondayValue;
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Assign substitute" })).toHaveCount(0);
   await chooseDatePickerValue(page, "Substitution history start date", schoolDateValue());
   await chooseDatePickerValue(page, "Substitution history end date", nextMondayValue);
   await expect.poll(() => substitutionHistoryRequests.some(query => query.includes("from_date="+schoolDateValue()) && query.includes("to_date="+nextMondayValue))).toBe(true);
   await expect.poll(() => uncoveredHistoryRequests.some(query => query.includes("from_date="+schoolDateValue()) && query.includes("to_date="+nextMondayValue))).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Assign substitute" })).toHaveCount(0);
   let expectedHistoryReads = substitutionHistoryRequests.length;
   let expectedUncoveredReads = uncoveredHistoryRequests.length;
   await page.getByRole("button", { name: "Add substitution" }).click();
