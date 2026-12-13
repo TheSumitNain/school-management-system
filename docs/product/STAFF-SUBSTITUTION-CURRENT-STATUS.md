@@ -912,3 +912,13 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Confirmed a Teacher Assignments test clicked an unscoped `Academics` button, which resolved to both the main navigation and dashboard workspace action. Scoped all such navigation actions to the named Main navigation landmark.
 - Date-picker focus assertion in the experience-form retry test remains a separate flaky accessibility issue; it is not masked or weakened in this batch.
 - Next validation is the new current-head Frontend CI run. No test was skipped, no retry policy changed, and no application API/backend/database behavior changed. PR #8 remains OPEN + DRAFT; production database remains untouched.
+
+
+## Current-head Playwright failure reconciliation — 13 Dec 2026 (run 49131453307, head f1bcc56e)
+
+- TypeScript/Vite production build **PASS**; Playwright shard 1 **PASS**. Shards 2, 3 and 4 failed; Frontend CI remains **FAIL** overall. The four-shard run completed its browser phase in approximately four minutes, reducing the previous single-job serial bottleneck, but does not yet satisfy the browser gate.
+- Shard 2: **61 passed / 1 failed**. The remaining failure is the export-error recovery assertion at staff-management.spec.ts:4476, which still queried the staff filter as role searchbox; the actual control is the combobox already used elsewhere. This last stale selector is corrected in the follow-up test batch.
+- Shard 3: **60 passed / 5 failed**. All five failures timed out waiting for the former New substitution action. The current approved page action is Add substitution (the heading action was deliberately renamed); update the affected E2E selectors to the live accessible name. No runtime behavior defect is indicated by these failures.
+- Shard 4: **60 passed / 2 failed**. One failure shares the stale New substitution selector. The uncovered-history date-filter test also used an obsolete dialog name and a day-button accessible-name regex from the prior DatePicker markup. The shared DatePicker currently exposes Choose substitution history start date and full localized day labels; the test is updated to use that exact dialog name and the existing schoolDateLabel helper.
+- The follow-up edits are limited to E2E selectors/assertions and this evidence log. No app runtime/API/backend/database/migration/permission changes; no tests skipped, no retries weakened. PR #8 remains OPEN + DRAFT; production DB remains untouched.
+- Next validation: run Frontend CI once on the corrected head, then triage only any remaining failures from that run. The date-picker focus issue recorded earlier remains separate and must not be masked.
