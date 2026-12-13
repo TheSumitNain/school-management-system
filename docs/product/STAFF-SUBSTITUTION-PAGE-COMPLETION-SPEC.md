@@ -3,6 +3,9 @@
 > **Current status:** See [STAFF-SUBSTITUTION-CURRENT-STATUS.md](STAFF-SUBSTITUTION-CURRENT-STATUS.md) for the authoritative Done / Pending / Blocked ledger, current source SHA, CI evidence and release checklist. Dated checkpoint sections below are historical evidence; do not use them as the latest status without checking the current-status ledger.
 
 
+> **Latest CI evidence — 13 Dec 2026:** On PR head `7a06f9136a1de4a96c3daa86fc7684963e6a8867`, backend CI [49063901396](https://github.com/TheSumitNain/school-management-system/actions/runs/49063901396) passed. Frontend CI [49063901380](https://github.com/TheSumitNain/school-management-system/actions/runs/49063901380) passed TypeScript/Vite build and Chromium setup; full Playwright completed **237 passed / 12 failed**. The complete log contains **25 passing Staff Substitution-named scenarios** and no substitution-specific failure; failures are in other pages/shared suites. Artifact: [16655760606](https://github.com/TheSumitNain/school-management-system/actions/runs/49063901380/artifacts/16655760606). Full repository browser acceptance remains open; production DB-role provisioning remains blocked pending deployment-owner proof; authenticated School Admin live acceptance remains open. The runtime source checkpoint remains `d300f56f01bb70e610920eaadab656b81d071c8c`; this CI head is documentation-only relative to that runtime source. See the current-status ledger for the authoritative gate matrix.
+
+
 Status: implementation audit and requirements baseline  
 Scope: School Admin → Staff → Staff Substitution  
 Branch: `feature/academic-assignment-lifecycle`
