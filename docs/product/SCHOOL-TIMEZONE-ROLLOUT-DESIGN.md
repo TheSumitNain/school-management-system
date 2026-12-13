@@ -1819,3 +1819,13 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 ## Migration preflight and dirty-version recovery — 13 Dec 2026
 
 The V95–V99 preflight and operational recovery contract is now recorded in [School Timezone Migration Preflight and Dirty-Version Recovery — Supplement 28](SCHOOL-TIMEZONE-MIGRATION-PREFLIGHT-RECOVERY-SUPPLEMENT-28.md). In particular, V97 intentionally refuses to replace the staff-attendance date guard until every existing school has an explicitly reconciled valid IANA timezone. A dirty V97 marker must be investigated against the installed function and trigger state; do not force a version or edit migration history based only on the dirty marker. The custom migration runner does not currently expose a guarded force/recovery command.
+
+
+### Disposable PostgreSQL migration identity CI — Supplement 29
+
+- Backend PR CI [49059092067](https://github.com/TheSumitNain/school-management-system/actions/runs/49059092067) passed on exact commit `1c953f4888de8a1eb9805cc0bbc4d599fe360278`.
+- CI provisioned separate NOLOGIN `school_owner`, NOINHERIT `school_migrator`, and restricted `school_runtime` roles; the actual golang-migrate startup-role integration test passed.
+- The complete migration chain ran as the migrator login with `DB_MIGRATION_ROLE=school_owner`; the restricted runtime login executed the read-only privilege audit; protected-object ownership assertions, PostgreSQL integration tests and `go vet` all passed.
+- This supersedes earlier CI-superuser-path status notes only for the clean disposable CI database and exact commit. It does not reconcile legacy ownership in existing databases or prove production grants, host configuration, secrets, backup/restore or live authenticated acceptance.
+- Frontend Playwright remained in progress when recorded; full browser acceptance remains open. PR #8 remains Draft.
+- See [Supplement 29](SCHOOL-TIMEZONE-MIGRATION-CI-IDENTITY-VERIFICATION-SUPPLEMENT-29.md). No production database, grant, credential or runtime setting was changed.
