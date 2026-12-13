@@ -6029,7 +6029,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   const assignmentDialog = page.getByRole("dialog", { name: "Assign substitute" });
   await expect(assignmentDialog).toBeVisible();
   await expect(assignmentDialog.locator("form.staff-substitution-form")).toBeVisible();
-  const modalSurface = await assignmentDialog.locator(".app-modal").evaluate(element => getComputedStyle(element).backgroundColor);
+  const modalSurface = await assignmentDialog.evaluate(element => getComputedStyle(element).backgroundColor);
   const reasonSurface = await assignmentDialog.getByLabel("Reason").evaluate(element => getComputedStyle(element).backgroundColor);
   expect(reasonSurface).toBe(modalSurface);
   expect(await assignmentDialog.locator(".app-modal-content").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
@@ -6343,11 +6343,11 @@ test("staff substitution replacement clears a stale candidate after an availabil
   });
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
-  await page.getByRole("button", { name: "Add substitution" }).click();
   await chooseDatePickerValue(page, "Substitution history start date", coverDate);
   await chooseDatePickerValue(page, "Substitution history end date", coverDate);
   const originalRecord = page.locator(".staff-substitution-record").filter({ hasText: "Substitute Teacher" });
   await expect(originalRecord).toContainText("Scheduled");
+  await page.getByRole("button", { name: "Add substitution" }).click();
   await originalRecord.getByRole("button", { name: "Replace cover" }).click();
   await expect.poll(() => candidateReads).toBe(1);
   expect(candidateQueries[0]).toContain("timetable_entry_id=81");
