@@ -4500,7 +4500,7 @@ test("staff substitution export rejects a failed later page without downloading 
   await page.getByRole("button",{name:"Export all CSV"}).click();
   await expect(page.getByRole("alert").filter({hasText:"No partial CSV was created"})).toBeVisible();
   expect(await noDownload).toBeNull();
-  await expect(page.getByRole("searchbox",{name:"Search staff for substitution filter"})).toBeEnabled();
+  await expect(page.getByRole("combobox",{name:"Search staff for substitution filter"})).toBeEnabled();
   await expect(page.getByRole("button",{name:"Export all CSV"})).toBeEnabled();
 });
 
@@ -6025,7 +6025,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
     if (requestURL.pathname.endsWith("/school/timetable/current-year")) timetableYearRequests.push(requestURL.pathname);
   });
   await page.getByRole("button", { name: "Substitutions" }).click();
-  await page.getByRole("button", { name: "New substitution" }).click();
+  await page.getByRole("button", { name: "Add substitution" }).click();
   const assignmentDialog = page.getByRole("dialog", { name: "Assign substitute" });
   await expect(assignmentDialog).toBeVisible();
   await expect(assignmentDialog.locator("form.staff-substitution-form")).toBeVisible();
@@ -6211,7 +6211,7 @@ test("staff substitution does not offer a partially cancelled leave request on a
   });
 
   await page.getByRole("button", { name: "Substitutions" }).click();
-  await page.getByRole("button", { name: "New substitution" }).click();
+  await page.getByRole("button", { name: "Add substitution" }).click();
   await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
   await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
 
@@ -6270,7 +6270,7 @@ test("staff substitution aborts obsolete candidate requests when the cover date 
   });
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
-  await page.getByRole("button", { name: "New substitution" }).click();
+  await page.getByRole("button", { name: "Add substitution" }).click();
   await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
   await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
   await chooseDatePickerValue(page, "Substitution cover date", "2027-01-04");
@@ -6343,7 +6343,7 @@ test("staff substitution replacement clears a stale candidate after an availabil
   });
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
-  await page.getByRole("button", { name: "New substitution" }).click();
+  await page.getByRole("button", { name: "Add substitution" }).click();
   await chooseDatePickerValue(page, "Substitution history start date", coverDate);
   await chooseDatePickerValue(page, "Substitution history end date", coverDate);
   const originalRecord = page.locator(".staff-substitution-record").filter({ hasText: "Substitute Teacher" });
@@ -6410,7 +6410,7 @@ test("staff substitution clears a stale candidate after the server rejects an av
   });
 
   await page.getByRole("button", { name: "Substitutions" }).click();
-  await page.getByRole("button", { name: "New substitution" }).click();
+  await page.getByRole("button", { name: "Add substitution" }).click();
   await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
   await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
   const [year, month, day] = schoolDateValue().split("-").map(Number);
@@ -8712,7 +8712,7 @@ test("staff substitution explains when no eligible substitute is available", asy
   });
   await page.route("**/api/school/staff-substitutions/eligible-candidates**", route => route.fulfill({ json: { candidates: [] } }));
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
-  await page.getByRole("button", { name: "New substitution" }).click();
+  await page.getByRole("button", { name: "Add substitution" }).click();
   await expect.poll(() => timetableYearRequests.length).toBe(1);
   await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
   await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
@@ -8817,8 +8817,8 @@ test("uncovered history resets to the first page when its date filter changes", 
   await expect.poll(() => secondPageStarted).toBe(true);
 
   await page.getByRole("button", { name: "Substitution history start date" }).click();
-  const calendar = page.getByRole("dialog", { name: "Choose substitution list from date" });
-  await calendar.locator(".app-date-grid").getByRole("button", { name: /\b2, \d{4}$/ }).click();
+  const calendar = page.getByRole("dialog", { name: "Choose substitution history start date" });
+  await calendar.getByRole("button", { name: schoolDateLabel(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 2, 12)) }).click();
   await expect(uncoveredPagination.getByText("Showing 1–1 of 1")).toBeVisible();
   await expect(page.getByText("Uncovered filter fixture 1")).toBeVisible();
   await expect(page.getByText("Uncovered filter fixture 51")).toHaveCount(0);
