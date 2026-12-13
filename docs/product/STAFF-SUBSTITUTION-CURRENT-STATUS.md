@@ -1,3 +1,16 @@
+## Latest exact PR-head CI reconciliation — 13 Dec 2026, `a2cdf3d7`
+
+- PR #8 / `feature/academic-assignment-lifecycle` exact head: `a2cdf3d7779d8adf6350a30040b34b0e37a67376`; PR remains open and Draft.
+- Backend PR CI [49107497490](https://github.com/TheSumitNain/school-management-system/actions/runs/49107497490): **PASS** on this exact head, including disposable migration-owner/runtime-role provisioning, migrations, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration tests and `go vet`.
+- Frontend PR CI [49107497497](https://github.com/TheSumitNain/school-management-system/actions/runs/49107497497): TypeScript/design-token/Vite build and Chromium installation **PASS**; full Playwright **239 passed / 9 failed / 0 flaky**. Diagnostics artifact [16673692844](https://github.com/TheSumitNain/school-management-system/actions/runs/49107497497/artifacts/16673692844).
+- Reviewed completed Playwright job log `151059400062`. The nine failures are outside Staff Substitution: Platform Admin onboarding (1), Staff Management attendance (1), shared Staff Management responsive (1), Student Management (1), and Teacher Assignments lifecycle (5). No Staff Substitution-named scenario appears in the failure or flaky lists. Do not change substitution runtime/E2E source for unrelated failures.
+- This CI refresh does not change the independent release gates: local `school_management_test` ownership preflight is still awaited; production provisioning remains **BLOCKED / NOT APPROVED** pending the deployment owner's actual artifact/procedure and deployment-equivalent restricted-runtime proof; authenticated School Admin live acceptance remains **OPEN**. Persistent `school_management` remains untouched.
+- Do not rerun passing backend or unchanged Staff Substitution tests. Do not claim full repository browser acceptance passed; keep PR #8 Draft.
+
+**Live checkpoint:** 13 Dec 2026 · exact CI head `a2cdf3d7779d8adf6350a30040b34b0e37a67376` · backend PASS `49107497490` · frontend 239 passed / 9 unrelated failed / 0 flaky `49107497497` · artifact `16673692844`.
+
+---
+
 ## Latest CI-tested application-head reconciliation — 13 Dec 2026, `57d19870`
 
 - Exact PR head tested by the latest workflows: `57d198700dd99167533b36fba5ce759e3524a954`. The subsequent commits in this documentation batch update evidence pointers only; no application/runtime or E2E source changed. PR #8 remains open and Draft.
