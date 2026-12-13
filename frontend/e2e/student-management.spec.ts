@@ -401,7 +401,7 @@ test("student admission, profile navigation and parent details render without br
             } });
             return;
           }
-          const previousVersion = { ...medicalDetails, changed_by_principal_id: 101, changed_at: "2026-11-14T00:00:00.000Z" };
+          const previousVersion = { ...medicalDetails, history: [...(medicalDetails.history as Record<string, unknown>[])], changed_by_principal_id: 101, changed_at: "2026-11-14T00:00:00.000Z" };
           Object.assign(medicalDetails, input, { id: 901, school_id: 10, student_id: studentID, version_number: Number(medicalDetails.version_number) + 1 });
           if (Number(previousVersion.version_number) > 0) {
             (medicalDetails.history as Record<string, unknown>[]).unshift(previousVersion);
