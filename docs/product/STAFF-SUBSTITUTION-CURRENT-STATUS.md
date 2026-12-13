@@ -863,3 +863,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Removed the informational “School-scoped and audited” pill from the page heading; the primary **Add substitution** action now occupies the right side of the heading, matching other Staff workspace Add actions. The action remains permission-gated and opens the existing shared assignment modal.
 - Reordered dated-history filters so the staff search/autocomplete is the first, full-width field, followed by Start date and End date. The date controls retain the shared DatePicker and use explicit start/end labels and placeholders; the end-date picker cannot select a date earlier than the start date, and invalid ranges remain blocked by the existing range validation.
 - Normalized filter control height, label typography, focus treatment, spacing and neutral surface to shared form tokens. Responsive layout stacks cleanly on mobile. Search remains debounced through the existing shared staff-search flow; no API, backend, migration, permission or persistent database changes.
+
+
+## Dated coverage toolbar and compact filter row — 13 Dec 2026
+
+- Reordered the dated-history actions so **Export all CSV** appears before **Refresh**.
+- Put Search staff, Start date and End date into one three-column row at desktop widths; tablet/mobile layouts retain deliberate responsive stacking to avoid squeezed controls or horizontal overflow.
+- Rebuilt the staff search control as one coherent themed field: single border/surface, aligned search icon and text, consistent control height, clear placeholder, and no nested browser input border/focus ring. Existing autocomplete, keyboard selection, debounced staff lookup and filter behavior are preserved.
+- No API, backend, database, permission or migration changes.
