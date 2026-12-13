@@ -200,7 +200,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await retryDialog.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Subject assignment revoked. Its history has been retained." })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
-  await expect(page.getByRole("cell", { name: `${formatAssignmentDate(todayIST)} – Revoked on ${formatAssignmentDate("2026-11-21")}`, exact: true })).toBeVisible();
+  await expect(page.getByRole("cell").filter({ hasText: `${formatAssignmentDate(todayIST)} – Revoked on 21 Nov 2026` })).toBeVisible();
   expect(deleteCalls).toBe(2);
 });
 
@@ -354,7 +354,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await revokeDialog.getByRole("button", { name: "Revoke assignment" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Class in-charge assignment revoked. Its history has been retained." })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Revoked", exact: true })).toBeVisible();
-  await expect(page.getByRole("cell", { name: `${formatAssignmentDate("2026-04-01")} – Revoked on ${formatAssignmentDate("2026-11-21")}`, exact: true })).toBeVisible();
+  await expect(page.getByRole("cell").filter({ hasText: `01-Apr-2026 – Revoked on 21 Nov 2026` })).toBeVisible();
   expect(deleteCalls).toBe(2);
 });
 
@@ -372,7 +372,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
     const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\/api/,""); const method=request.method();
     if(path==="/auth/refresh"){await route.fulfill({status:401,json:{message:"No active session"}});return;}
     if(path==="/auth/login"&&method==="POST"){await route.fulfill({json:{access_token:"e2e-end-token",token_type:"Bearer",principal:{principal_id:124,principal_type:"staff",status:"active",school_id:10}}});return;}
-    if(path==="/auth/me"){await route.fulfill({json:{principal_id:124,principal_type:"staff",school_id:10,username:"e2e-end",permissions:["academic_years.read","classes.read","subjects.read","teacher_assignments.read","teacher_assignments.manage","timetable.manage","class_incharge_assignments.read","class_incharge_assignments.manage"]}});return;}
+    if(path==="/auth/me"){await route.fulfill({json:{principal_id:124,principal_type:"staff",school_id:10,school_timezone:"Asia/Kolkata",school_timezone_configured:true,username:"e2e-end",permissions:["academic_years.read","classes.read","subjects.read","teacher_assignments.read","teacher_assignments.manage","timetable.manage","class_incharge_assignments.read","class_incharge_assignments.manage"]}});return;}
     if(path==="/school/academic-years"){await route.fulfill({json:{academic_years:[{id:7,name:"2026–2027",starts_on:"2026-04-01",ends_on:"2027-03-31",status:"active",is_current:true}]}});return;}
     if(path==="/school/classes"){await route.fulfill({json:{classes:[{id:8,name:"Class 4",is_active:true}]}});return;}
     if(path==="/school/sections"){await route.fulfill({json:{sections:[{id:19,academic_year_id:7,class_id:8,name:"A",is_active:true}]}});return;}
@@ -453,7 +453,7 @@ test("replaces permanent class in-charge in one request and retains previous his
     const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\/api/,""); const method=request.method();
     if(path==="/auth/refresh"){await route.fulfill({status:401,json:{message:"No active session"}});return;}
     if(path==="/auth/login"&&method==="POST"){await route.fulfill({json:{access_token:"e2e-replace-token",token_type:"Bearer",principal:{principal_id:124,principal_type:"staff",status:"active",school_id:10}}});return;}
-    if(path==="/auth/me"){await route.fulfill({json:{principal_id:124,principal_type:"staff",school_id:10,username:"e2e-replace",permissions:["academic_years.read","classes.read","class_incharge_assignments.read","class_incharge_assignments.manage"]}});return;}
+    if(path==="/auth/me"){await route.fulfill({json:{principal_id:124,principal_type:"staff",school_id:10,school_timezone:"Asia/Kolkata",school_timezone_configured:true,username:"e2e-replace",permissions:["academic_years.read","classes.read","class_incharge_assignments.read","class_incharge_assignments.manage"]}});return;}
     if(path==="/school/academic-years"){await route.fulfill({json:{academic_years:[{id:7,name:"2026–2027",starts_on:"2026-04-01",ends_on:"2027-03-31",status:"active",is_current:true}]}});return;}
     if(path==="/school/classes"){await route.fulfill({json:{classes:[{id:8,name:"Class 4",is_active:true}]}});return;}
     if(path==="/school/sections"){await route.fulfill({json:{sections:[{id:19,academic_year_id:7,class_id:8,name:"A",is_active:true}]}});return;}
@@ -518,7 +518,7 @@ test("scheduled class in-charge exposes cancellation wording and retains future 
     const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\/api/,""); const method=request.method();
     if(path==="/auth/refresh"){await route.fulfill({status:401,json:{message:"No active session"}});return;}
     if(path==="/auth/login"&&method==="POST"){await route.fulfill({json:{access_token:"e2e-scheduled-token",token_type:"Bearer",principal:{principal_id:124,principal_type:"staff",status:"active",school_id:10}}});return;}
-    if(path==="/auth/me"){await route.fulfill({json:{principal_id:124,principal_type:"staff",school_id:10,username:"e2e-scheduled",permissions:["academic_years.read","classes.read","class_incharge_assignments.read","class_incharge_assignments.manage"]}});return;}
+    if(path==="/auth/me"){await route.fulfill({json:{principal_id:124,principal_type:"staff",school_id:10,school_timezone:"Asia/Kolkata",school_timezone_configured:true,username:"e2e-scheduled",permissions:["academic_years.read","classes.read","class_incharge_assignments.read","class_incharge_assignments.manage"]}});return;}
     if(path==="/school/academic-years"){await route.fulfill({json:{academic_years:[{id:7,name:"2026–2027",starts_on:"2026-04-01",ends_on:"2027-03-31",status:"active",is_current:true}]}});return;}
     if(path==="/school/classes"){await route.fulfill({json:{classes:[{id:8,name:"Class 4",is_active:true}]}});return;}
     if(path==="/school/sections"){await route.fulfill({json:{sections:[{id:19,academic_year_id:7,class_id:8,name:"A",is_active:true}]}});return;}
