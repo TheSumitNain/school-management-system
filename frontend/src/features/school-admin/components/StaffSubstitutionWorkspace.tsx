@@ -6,6 +6,7 @@ import { StaffRefreshButton } from "./StaffRefreshButton";
 import { ApiError } from "../../../lib/api";
 import { notifyToast } from "../../../shared/notifications";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
+import { Modal } from "../../../shared/components/Modal";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { Select } from "../../../shared/components/Select";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
@@ -65,6 +66,7 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
   const [uncoveredConfirmOpen,setUncoveredConfirmOpen]=useState(false);
   const [isExporting,setIsExporting]=useState(false);
   const substitutionPageSize=50;
+  const [assignModalOpen,setAssignModalOpen]=useState(false);
   const [entryID,setEntryID]=useState("");
   const [lessonSearch,setLessonSearch]=useState("");
   const [lessonPage,setLessonPage]=useState(1);
@@ -222,7 +224,7 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
         reason:reason.trim(),
       });
       notifyToast("success","Substitute teacher assigned. The recurring timetable remains unchanged.");
-      setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});
+      setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});setAssignModalOpen(false);
     }catch(error){
       const message=errorText(error,"Unable to assign substitute. Check staff eligibility and timetable conflicts.");
       let candidateStillEligible=true;
@@ -350,7 +352,10 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
     </header>
 
     {canManage&&<div className="staff-substitution-create-grid">
-      <form className="staff-substitution-panel staff-substitution-form" onSubmit={submit} noValidate>
+      {!replaceTarget&&<button type="button" className="primary staff-substitution-open-form" onClick={()=>{setFormError("");setFieldErrors({});setAssignModalOpen(true);}} disabled={!configured||!canReadTimetable||yearQuery.isLoading||yearQuery.isError}> <Plus size={15}/> Assign substitute</button>}
+    </div>}
+    <Modal open={canManage&&(assignModalOpen||Boolean(replaceTarget))} title={replaceTarget?"Replace substitute":"Assign substitute"} description="Choose one dated lesson and an eligible teacher. The recurring timetable will not be changed." onClose={()=>{if(create.isPending||replace.isPending)return;setAssignModalOpen(false);setReplaceTarget(null);setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});setFormError("");}} closeDisabled={create.isPending||replace.isPending}>
+      <form className="staff-substitution-form" onSubmit={submit} noValidate>
         <h3><Plus size={16}/> {replaceTarget?"Replace substitute":"Assign substitute"}</h3>
         {replaceTarget&&<p className="staff-substitution-note" role="status">Replacing cover #{replaceTarget.id} on {formatDate(replaceTarget.cover_date)}. The existing cover stays active unless the replacement commits successfully. Its original date, lesson and linked leave reference are retained. <button type="button" onClick={()=>{setReplaceTarget(null);setEntryID("");setCoverDate("");setSubstituteID("");setReason("");}}>Exit replacement</button></p>}
         {!configured&&<p className="staff-substitution-error" role="alert">This school's timezone is not configured. A Platform Admin must configure it before assigning or cancelling coverage. No IST or browser-time fallback is used.</p>}
@@ -398,8 +403,12 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
         <p className="staff-substitution-note">The substitute must not have another class or cover in the same period. Approved leave is not created or approved by this action. Unscheduled timetable slots are not treated as availability.</p>
         {formError&&<p className="staff-substitution-error" role="alert">{formError}</p>}
         <button className="primary" type="submit" disabled={(create.isPending||replace.isPending)||isExporting||!configured||!canReadTimetable||entries.length===0}>{replaceTarget?(replace.isPending?"Replacing…":"Replace substitute"):(create.isPending?"Assigning…":"Assign substitute")}</button>
+        <div className="app-modal-actions">
+          <button type="button" className="app-modal-cancel" onClick={()=>{if(!create.isPending&&!replace.isPending){setAssignModalOpen(false);setReplaceTarget(null);setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});setFormError("");}}} disabled={create.isPending||replace.isPending}>Cancel</button>
+          <button className="primary" type="submit" disabled={(create.isPending||replace.isPending)||isExporting||!configured||!canReadTimetable||entries.length===0}>{replaceTarget?(replace.isPending?"Replacing…":"Replace substitute"):(create.isPending?"Assigning…":"Assign substitute")}</button>
+        </div>
       </form>
-    </div>}
+    </Modal>
 
     {canRead&&<section className="staff-substitution-panel">
       <div className="staff-substitution-list-heading"><h3><CalendarDays size={16}/> Dated coverage records</h3><div className="staff-substitution-filter-actions"><StaffRefreshButton className="staff-substitution-refresh" onClick={()=>void substitutionsQuery.refetch()} disabled={isExporting} loading={substitutionsQuery.isFetching}/><button type="button" className="staff-substitution-refresh" onClick={()=>void exportAllSubstitutions()} disabled={!todayDate||!validRange||substitutionsQuery.isLoading||substitutionsQuery.isFetching||isExporting||!substitutionsQuery.data?.pagination?.total}><Download size={14}/>{isExporting?"Exporting…":"Export all CSV"}</button></div></div>
