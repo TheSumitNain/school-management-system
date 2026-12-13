@@ -1,3 +1,14 @@
+## 2026-12-13 — Frontend E2E pending-badge token correction / CI checkpoint
+
+- On code head `58d4ad194a2804c7d716f435ed6157a0baec6442`, backend CI [49121736881](https://github.com/TheSumitNain/school-management-system/actions/runs/49121736881) passed; frontend CI [49121736946](https://github.com/TheSumitNain/school-management-system/actions/runs/49121736946) completed with **248 passed / 1 failed**. Design-token check and TypeScript/Vite production build passed.
+- The sole failure was `staff profile creates education, certification and experience records` at `expectTokenTextColor` (test line 2857), on both initial attempt and retry. The pending badge is explicitly styled with `color: var(--color-warning)` in `StaffWorkspace.profile-shared.css` (rule `.staff-record-status.is-pending`); the E2E incorrectly expected `--color-text-muted`. This was a test expectation mismatch, not a runtime defect.
+- Corrected the helper's allowed token and the pending badge assertion to use `--color-warning`. Code commit: `82ceacbb4bd1b33d13b0ce5b8f9b537807b37eec` (`test: assert pending record badge warning token`).
+- Fresh CI for the corrected code head is running: Frontend [49122792478](https://github.com/TheSumitNain/school-management-system/actions/runs/49122792478); Backend runs [49122792508](https://github.com/TheSumitNain/school-management-system/actions/runs/49122792508) and [49122789336](https://github.com/TheSumitNain/school-management-system/actions/runs/49122789336). Do not claim the corrected E2E passes until the frontend run completes.
+- Staff Substitution has no failure in the completed Playwright run; its visible scenarios (including uncovered-history filters, directory search, pagination recovery, date-range filtering, CSV cancellation and export locking) passed. No substitution runtime/test source changed in this batch.
+- PR #8 remains OPEN + DRAFT. Persistent `school_management` and local DB roles/migrations remain untouched. Production role provisioning remains BLOCKED pending deployment-owner evidence; authenticated School Admin live acceptance remains OPEN.
+
+---
+
 ## Latest local test-database preflight + active CI checkpoint — 13 Dec 2026, `77744f97`
 
 - Exact feature branch head: `77744f974d664c6f339c010fb9e706bcef8b7861` (latest commit: `test(e2e): await selected attendance status before color checks`). PR #8 remains OPEN + DRAFT.
