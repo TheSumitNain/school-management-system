@@ -4,6 +4,8 @@
 
 **Authority order:** [Current status ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md) → [Completion specification](STAFF-SUBSTITUTION-PAGE-COMPLETION-SPEC.md) → [Backend contract](../backend/STAFF-SUBSTITUTIONS.md) → [Deployment role review](STAFF-SUBSTITUTION-DEPLOYMENT-ROLE-PROVISIONING-REVIEW-SUPPLEMENT-98.md) → focused supplements below.
 
+> **Live evidence pointer — 13 Dec 2026:** PR #8 / branch head `0629f22da05f0acbe990abc7435d86c44ace0bde`. Backend CI [49102025709](https://github.com/TheSumitNain/school-management-system/actions/runs/49102025709) and frontend CI [49102025752](https://github.com/TheSumitNain/school-management-system/actions/runs/49102025752) are in progress; do not treat intermediate steps as final acceptance. The local `school_management_test` ownership preflight remains pending. See the [current status ledger](STAFF-SUBSTITUTION-CURRENT-STATUS.md) for exact gates and next actions.
+
 > Inventory method: entries are grouped using their filenames. A filename in this index is evidence that the document exists, not proof that its historical claims are still current or that its associated gate has passed. Read the target supplement and verify its evidence against the current-status ledger before relying on it.
 
 ## Authorization, tenant isolation and identity
