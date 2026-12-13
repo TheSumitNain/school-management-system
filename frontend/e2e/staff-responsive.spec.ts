@@ -187,7 +187,8 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
     { tab: "Overview", heading: "People at a glance" },
     { tab: "Staff Directory", heading: "All staff" },
     { tab: "Attendance", heading: "Staff attendance" },
-    { tab: "Leave & Holidays", heading: "Leave & Holidays" },
+    { tab: "Leave", heading: "Leave applications" },
+    { tab: "Holidays", heading: "Holiday calendar" },
     { tab: "Substitutions", heading: "Substitute Teacher Coverage" },
   ]) {
     await page.getByRole("button", { name: section.tab, exact: true }).click();
