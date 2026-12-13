@@ -352,7 +352,7 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
     </header>
 
     {canManage&&<div className="staff-substitution-create-grid">
-      {!replaceTarget&&<button type="button" className="primary staff-substitution-open-form" onClick={()=>{setFormError("");setFieldErrors({});setAssignModalOpen(true);}} disabled={!configured||!canReadTimetable||yearQuery.isLoading||yearQuery.isError}> <Plus size={15}/> New substitution</button>}
+      {!replaceTarget&&<button type="button" className="primary staff-substitution-open-form" onClick={()=>{setFormError("");setFieldErrors({});setAssignModalOpen(true);}}> <Plus size={15}/> New substitution</button>}
     </div>}
     <Modal open={canManage&&(assignModalOpen||Boolean(replaceTarget))} title={replaceTarget?"Replace substitute":"Assign substitute"} description="Choose one dated lesson and an eligible teacher. The recurring timetable will not be changed." onClose={()=>{if(create.isPending||replace.isPending)return;setAssignModalOpen(false);setReplaceTarget(null);setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});setFormError("");}} closeDisabled={create.isPending||replace.isPending}>
       <form className="staff-substitution-form" onSubmit={submit} noValidate>
