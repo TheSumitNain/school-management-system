@@ -939,3 +939,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Failure 2 (staff-management.spec.ts:6351): the availability-race test opened Add substitution immediately before clicking Replace cover on the existing history record. The modal backdrop intercepted the record action. Removed the unrelated Add substitution click; the test now opens the replacement flow directly from the record.
 - Follow-up test-only commits: 5cf6da85 and 00742f03. No application runtime/API/backend/database/migration/permission changes. No production database touched. PR #8 remains OPEN + DRAFT, base work.
 - Next validation: allow the current-head Frontend and Backend CI workflows to run on the corrected test head; do not rerun the prior passing shards manually.
+
+
+## Corrected-head CI validation — 13 Dec 2026 (head b412236f)
+
+- Frontend CI run 49133399825: **SUCCESS**. TypeScript/Vite production build passed and all four Playwright shards (1/4, 2/4, 3/4, 4/4) passed.
+- Backend CI run 49133399835: **SUCCESS**. Go tests, PostgreSQL integration tests, and go vet passed.
+- This validates the two modal/backdrop test corrections recorded above. No reruns of the passing jobs requested; no application or database changes in this validation batch.
+- PR #8 remains OPEN + DRAFT with base branch work. Continue with the next still-pending Staff Substitution checklist item; do not repeat completed CI checks.
