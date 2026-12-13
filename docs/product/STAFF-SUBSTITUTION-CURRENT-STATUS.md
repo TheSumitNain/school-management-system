@@ -10,6 +10,15 @@
 **Latest browser diagnostics:** [artifact 16625633571](https://github.com/TheSumitNain/school-management-system/actions/runs/48994755172/artifacts/16625633571).  
 **Local Windows focused responsive evidence:** user-supplied **1/1 PASS (13.6s)** on code/test head `76b02aad`, including phone/tablet landscape with populated long-content fixtures. Do not rerun unchanged.  
 **Staff Substitution decision:** implementation and dedicated current-run browser scenarios are verified; overall page/release remains **NOT COMPLETE**. Full repository Playwright, production DB-role provisioning and authenticated School Admin live acceptance remain open.
+## CI refresh — 13 Dec 2026, PR head 5c136fb
+
+- PR #8 documentation head is `5c136fb715586e3ba33245f08c4f52e32854f229`. The two commits since the prior application/runtime checkpoint are documentation-only; no Staff Substitution application or E2E source changed.
+- Backend PR CI [49059499241](https://github.com/TheSumitNain/school-management-system/actions/runs/49059499241) completed **PASS** on exact head `5c136fb`. It provisioned disposable `school_owner`, `school_migrator` and restricted `school_runtime` roles, applied the migration chain using the migration identity split, ran the runtime privilege audit and ownership assertions, PostgreSQL integration tests, and `go vet`.
+- Frontend PR CI [49059499200](https://github.com/TheSumitNain/school-management-system/actions/runs/49059499200) is **IN PROGRESS** on the same exact head. TypeScript/Vite build and Chromium installation passed; the Playwright browser acceptance suite is still running. No full-suite result is claimed.
+- This new backend result supersedes older backend workflow IDs as the latest exact-head backend evidence. It remains disposable-CI evidence only; it does not close production DB-role provisioning or authenticated School Admin acceptance.
+- Staff Substitution's last completed full-browser evidence remains the earlier run recorded below until the current Playwright job completes and its test list is reviewed. Do not infer a new substitution-specific pass/fail result from an in-progress suite.
+- Release decision remains **NOT COMPLETE**; PR #8 remains Draft. Production DB-role provisioning is **BLOCKED / NOT APPROVED**, authenticated School Admin live acceptance is **OPEN**, and full browser acceptance is **OPEN**.
+
 > This file is the single current-status index for Staff Substitution. Older dated checkpoints below are historical evidence, not current status. Update this ledger whenever a gate changes; never leave an older checkpoint labelled as the current state.
 
 ## 1. Current decision
