@@ -48,7 +48,7 @@
 
 .staff-substitution-autocomplete{position:relative;min-width:0}
 .staff-substitution-autocomplete .staff-substitution-search{margin:0}
-.staff-substitution-autocomplete-options{position:absolute;z-index:30;top:calc(100% + 5px);left:0;right:0;max-height:260px;overflow-y:auto;padding:4px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);box-shadow:var(--shadow-lg,0 8px 24px rgb(0 0 0 / 12%))}
+.staff-substitution-autocomplete-options{position:absolute;z-index:30;top:calc(100% + 5px);left:0;right:0;max-height:260px;overflow-y:auto;padding:4px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);box-shadow:var(--shadow-md)}
 .staff-substitution-autocomplete-options button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--color-text);text-align:left;font:500 var(--form-control-font-size) var(--font-family);cursor:pointer}
 .staff-substitution-autocomplete-options button:hover,.staff-substitution-autocomplete-options button.is-active{background:var(--color-surface-muted)}
 .staff-substitution-autocomplete-options button small{flex-shrink:0;color:var(--color-text-muted);font-size:var(--form-helper-font-size)}
