@@ -1,5 +1,17 @@
 # Staff Substitution — Current Status and Work Ledger
 
+**Live checkpoint:** 13 Dec 2026 · branch head `976d8ea6a2a1d17026e2f93761ba2ae410b598f1` · PR #8 remains open and Draft.
+
+- Backend PR CI [49061382148](https://github.com/TheSumitNain/school-management-system/actions/runs/49061382148): **PASS** on the exact branch head. The workflow completed the backend validation successfully; this is disposable-CI evidence, not production provisioning approval.
+- Frontend PR CI [49061382090](https://github.com/TheSumitNain/school-management-system/actions/runs/49061382090): TypeScript/Vite production build and Chromium installation **PASS**; the Playwright browser acceptance step **FAILED**. Diagnostic artifact [16654785079](https://github.com/TheSumitNain/school-management-system/actions/runs/49061382090/artifacts/16654785079). The job summary exposes the failed step but not the per-test totals; review the artifact before classifying any Staff Substitution scenario. Do not infer a substitution-specific failure or pass from the aggregate conclusion.
+- The latest branch commit is a controlled timezone migration documentation/code batch; the Staff Substitution runtime source checkpoint remains `d300f56f01bb70e610920eaadab656b81d071c8c`. No new Staff Substitution runtime implementation is included in this latest branch delta. The restricted-runtime positive Create test and calendar-context fail-closed test are present in `staff_substitution_runtime_role_integration_test.go`; current backend CI passed.
+- The previous dedicated Staff Substitution responsive Windows run remains **1/1 PASS (13.6s)** on code/test head `76b02aad`; do not rerun unchanged. Latest full Playwright artifact review is required before refreshing the substitution-specific browser verdict.
+- **Release remains NOT COMPLETE.** Production DB-role provisioning is **BLOCKED / NOT APPROVED** pending the deployment owner's actual provisioning artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. PR #8 must remain Draft.
+- **Next batch:** inspect artifact `16654785079` and classify each substitution-named test; reconcile the completion specification and supplement index only with verified evidence; continue the outstanding deployment-owner and School Admin acceptance gates. Do not change substitution runtime code for unrelated suite failures. Do not run migrations against the persistent `school_management` database.
+
+---
+
+
 **Status date:** 12 Dec 2026  
 **Repository:** `TheSumitNain/school-management-system`  
 **Working branch:** `feature/academic-assignment-lifecycle`  
