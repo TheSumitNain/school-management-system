@@ -104,7 +104,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
   await page.getByLabel("Username").fill("e2e-teacher-assignments");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Academics", exact: true }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
   await page.getByRole("button", { name: "Assign subject teacher" }).click();
@@ -234,7 +234,7 @@ test("failed assignment refresh clears stale rows and disables new assignment ac
   await page.getByLabel("Username").fill("e2e-teacher-load");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Academics", exact: true }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
   await expect(page.getByRole("cell", { name: "teacher.one" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "incharge.teacher" })).toBeVisible();
@@ -291,7 +291,7 @@ test("class in-charge assignment validates fields, recovers from server errors a
   await page.getByLabel("Username").fill("e2e-incharge");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Academics", exact: true }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
   await page.getByRole("button", { name: "Assign class in-charge" }).click();
   const dialog = page.getByRole("dialog", { name: "Assign class in-charge" });
@@ -589,7 +589,7 @@ test("requires timetable management permission before resolving linked entries",
   await page.getByLabel("Username").fill("e2e-no-timetable-manage");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Academics", exact: true }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
   const assignmentRow = page.getByRole("row").filter({ hasText: "teacher.one" });
@@ -641,7 +641,7 @@ test("read-only assignment users cannot see lifecycle actions or request depende
   await page.getByLabel("Username").fill("e2e-read-only-assignment");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).first().click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Academics", exact: true }).first().click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
   await expect(page.getByRole("cell", { name: "teacher.one" })).toBeVisible();
   // Wait for any dashboard metrics requests to finish before measuring this page.
@@ -709,7 +709,7 @@ test("academic year filter resets both assignment lists to the first server page
   await page.getByLabel("Username").fill("e2e-assignment-pagination");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Academics", exact: true }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
   const panels = page.locator(".assignment-panel");
@@ -780,7 +780,7 @@ test("a delayed end preview cannot overwrite a newer revoke preview", async ({ p
   await page.getByLabel("Username").fill("e2e-preview-race");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Academics", exact: true }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
   const subjectRows = page.locator(".assignment-panel").first().getByRole("row");
@@ -844,7 +844,7 @@ test("scheduled subject assignment uses cancellation wording and retains history
   await page.getByLabel("Username").fill("e2e-scheduled-subject");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Academics", exact: true }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
   const scheduledRow = page.getByRole("row").filter({ hasText: "teacher.one" });
@@ -915,7 +915,7 @@ test("subject revoke can be retried after a dependency preview failure", async (
   await page.getByLabel("Username").fill("e2e-revoke-retry");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Academics", exact: true }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
   const rowLocator = page.getByRole("row").filter({ hasText: "teacher.retry" });
@@ -1015,7 +1015,7 @@ test("assignment status respects inclusive effective dates for both assignment t
   await page.getByLabel("Username").fill("e2e-assignment-status");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Academics", exact: true }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
   const panels = page.locator(".assignment-panel");
@@ -1058,7 +1058,7 @@ test("read-only subject assignment access loads only required data", async ({ pa
   await page.getByLabel("Username").fill("e2e-read-only-subject");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Academics", exact: true }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
   await expect(page.getByRole("heading", { name: "Subject teachers" })).toBeVisible();
@@ -1126,7 +1126,7 @@ test("class in-charge revoke can be retried after a server failure", async ({ pa
   await page.getByLabel("Username").fill("e2e-incharge-retry");
   await page.getByLabel("Password").fill("E2E-only-password");
   await page.getByRole("button", { name: /Continue/ }).click();
-  await page.getByRole("button", { name: "Academics" }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Academics", exact: true }).click();
   await page.getByRole("tab", { name: "Teacher assignments" }).click();
 
   const rowLocator = page.locator(".assignment-panel").first().getByRole("row").filter({ hasText: "teacher.retry" });

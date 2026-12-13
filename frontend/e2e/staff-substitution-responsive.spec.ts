@@ -202,7 +202,7 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Substitute Teacher Coverage" })).toBeVisible();
-  await expect(page.getByRole("searchbox", { name: "Search staff for substitution filter" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Search staff for substitution filter" })).toBeVisible();
   await expect(page.locator(".staff-substitution-record")).toHaveCount(2);
   await expect(page.getByText("Mathematics, Statistics and Applied Problem Solving")).toBeVisible();
   await expect(page.getByText("No eligible substitute was available after checking the active teaching assignments, timetable conflicts and approved leave for this period.")).toBeVisible();

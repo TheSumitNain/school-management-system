@@ -323,6 +323,15 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
       await route.fulfill({ json: { message: "Request cancelled" } });
       return;
     }
+    if (path === "/school/staff-substitutions/uncovered" && method === "GET") {
+      const page = Number(url.searchParams.get("page") ?? 1);
+      const pageSize = Number(url.searchParams.get("page_size") ?? 50);
+      await route.fulfill({ json: {
+        uncovered_periods: [],
+        pagination: { page, page_size: pageSize, total: 0 },
+      } });
+      return;
+    }
     if (path === "/school/staff-substitutions/eligible-candidates" && method === "GET") {
       const candidates = staffRows.filter(item => item.principal_id !== 501 && item.employment_status === "active" && item.status === "active").map(item => ({
         principal_id: item.principal_id, full_name: item.full_name, designation: item.designation ?? "Teacher",
@@ -4446,9 +4455,9 @@ test("staff substitution CSV export preserves the selected date and staff filter
   });
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
-  await chooseDatePickerValue(page, "Substitution list from date", coverDate);
-  await chooseDatePickerValue(page, "Substitution list to date", coverDate);
-  await page.getByRole("searchbox", { name: "Search staff for substitution filter" }).fill("Original Teacher");
+  await chooseDatePickerValue(page, "Substitution history start date", coverDate);
+  await chooseDatePickerValue(page, "Substitution history end date", coverDate);
+  await page.getByRole("combobox", { name: "Search staff for substitution filter" }).fill("Original Teacher");
   await expect.poll(() => page.locator(".staff-substitution-record").count()).toBeGreaterThan(0);
 
   exportStarted = true;
@@ -5953,8 +5962,8 @@ test("substitution history shows an unavailable status when school timezone is u
     } });
   });
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
-  await chooseDatePickerValue(page, "Substitution list from date", coverDate);
-  await chooseDatePickerValue(page, "Substitution list to date", coverDate);
+  await chooseDatePickerValue(page, "Substitution history start date", coverDate);
+  await chooseDatePickerValue(page, "Substitution history end date", coverDate);
   const record = page.locator(".staff-substitution-record").filter({ hasText: "Original Teacher" });
   await expect(record).toContainText("Unavailable");
   await expect(record).not.toContainText("Active");
@@ -6074,8 +6083,8 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
   nextMonday.setDate(today.getDate() + daysUntil(1));
   const nextMondayValue = [nextMonday.getFullYear(), String(nextMonday.getMonth() + 1).padStart(2, "0"), String(nextMonday.getDate()).padStart(2, "0")].join("-");
   const coverDate = nextMondayValue;
-  await chooseDatePickerValue(page, "Substitution list from date", schoolDateValue());
-  await chooseDatePickerValue(page, "Substitution list to date", nextMondayValue);
+  await chooseDatePickerValue(page, "Substitution history start date", schoolDateValue());
+  await chooseDatePickerValue(page, "Substitution history end date", nextMondayValue);
   await expect.poll(() => substitutionHistoryRequests.some(query => query.includes("from_date="+schoolDateValue()) && query.includes("to_date="+nextMondayValue))).toBe(true);
   await expect.poll(() => uncoveredHistoryRequests.some(query => query.includes("from_date="+schoolDateValue()) && query.includes("to_date="+nextMondayValue))).toBe(true);
   let expectedHistoryReads = substitutionHistoryRequests.length;
@@ -6335,8 +6344,8 @@ test("staff substitution replacement clears a stale candidate after an availabil
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await page.getByRole("button", { name: "New substitution" }).click();
-  await chooseDatePickerValue(page, "Substitution list from date", coverDate);
-  await chooseDatePickerValue(page, "Substitution list to date", coverDate);
+  await chooseDatePickerValue(page, "Substitution history start date", coverDate);
+  await chooseDatePickerValue(page, "Substitution history end date", coverDate);
   const originalRecord = page.locator(".staff-substitution-record").filter({ hasText: "Substitute Teacher" });
   await expect(originalRecord).toContainText("Scheduled");
   await originalRecord.getByRole("button", { name: "Replace cover" }).click();
@@ -6475,7 +6484,7 @@ test("substitution list staff filter can be reset without changing the default d
   });
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.substitutions.read"]);
   await page.getByRole("button", { name: "Substitutions" }).click();
-  await page.getByRole("searchbox", { name: "Search staff for substitution filter" }).fill("Original Teacher");
+  await page.getByRole("combobox", { name: "Search staff for substitution filter" }).fill("Original Teacher");
   await expect.poll(() => requests.some(query => query.includes("staff_principal_id=501"))).toBe(true);
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
@@ -6513,11 +6522,11 @@ test("substitution filters persist across tab switches without background histor
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect.poll(() => historyRequests.length).toBe(1);
-  await page.getByRole("searchbox", { name: "Search staff for substitution filter" }).fill("Original Teacher");
+  await page.getByRole("combobox", { name: "Search staff for substitution filter" }).fill("Original Teacher");
   await expect.poll(() => historyRequests.length).toBe(2);
   expect(historyRequests[1]).toContain("staff_principal_id=501");
 
-  await chooseDatePickerValue(page, "Substitution list from date", "2026-12-03");
+  await chooseDatePickerValue(page, "Substitution history start date", "2026-12-03");
   await expect.poll(() => historyRequests.length).toBe(3);
   expect(historyRequests[2]).toContain("from_date=2026-12-03");
   expect(historyRequests[2]).toContain("staff_principal_id=501");
@@ -6534,7 +6543,7 @@ test("substitution filters persist across tab switches without background histor
   await expect.poll(() => historyRequests.length).toBe(4);
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
-  await expect(page.getByRole("searchbox", { name: "Search staff for substitution filter" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Search staff for substitution filter" })).toBeVisible();
   await expect(pagination.getByText("Showing 51–51 of 51")).toBeVisible();
   await expect(page.getByText("Substitution tab fixture 51")).toBeVisible();
   await expect.poll(() => historyRequests.length).toBe(4);
@@ -8807,7 +8816,7 @@ test("uncovered history resets to the first page when its date filter changes", 
   await uncoveredPagination.getByRole("button", { name: "Next" }).click();
   await expect.poll(() => secondPageStarted).toBe(true);
 
-  await page.getByRole("button", { name: "Substitution list from date" }).click();
+  await page.getByRole("button", { name: "Substitution history start date" }).click();
   const calendar = page.getByRole("dialog", { name: "Choose substitution list from date" });
   await calendar.locator(".app-date-grid").getByRole("button", { name: /\b2, \d{4}$/ }).click();
   await expect(uncoveredPagination.getByText("Showing 1–1 of 1")).toBeVisible();
@@ -8862,7 +8871,7 @@ test("substitution staff lookup uses debounced 50-row directory search", async (
   expect(searches[0]).toBe("");
   expect(limits.every(limit => limit === 50)).toBe(true);
   expect(offsets.every(offset => offset === 0)).toBe(true);
-  const searchInput = page.getByRole("searchbox", { name: "Search staff for substitution filter" });
+  const searchInput = page.getByRole("combobox", { name: "Search staff for substitution filter" });
   await searchInput.pressSequentially("Teacher 57", { delay: 25 });
   await expect.poll(() => searches.includes("Teacher 57")).toBe(true);
   expect(searches.filter(value => value !== "")).toEqual(["Teacher 57"]);
@@ -8924,7 +8933,7 @@ test("substitution history resets pagination when the staff filter narrows", asy
   await expect(pagination.getByText("Showing 1–50 of 51")).toBeVisible();
   await pagination.getByRole("button", { name: "Next" }).click();
   await expect(pagination.getByText("Showing 51–51 of 51")).toBeVisible();
-  await page.getByRole("searchbox", { name: "Search staff for substitution filter" }).fill("Original Teacher");
+  await page.getByRole("combobox", { name: "Search staff for substitution filter" }).fill("Original Teacher");
 
   await expect(pagination.getByText("Showing 1–1 of 1")).toBeVisible();
   await expect(page.getByText("Staff-filter pagination fixture 51")).toBeVisible();
@@ -9082,7 +9091,7 @@ test("substitution history resets to the first page when its date range narrows"
   await expect(pagination.getByText("Showing 1–50 of 51")).toBeVisible();
   await pagination.getByRole("button", { name: "Next" }).click();
   await expect.poll(() => secondPageStarted).toBe(true);
-  await chooseDatePickerValue(page, "Substitution list from date", narrowedDate);
+  await chooseDatePickerValue(page, "Substitution history start date", narrowedDate);
   await expect(pagination.getByText("Showing 1–1 of 1")).toBeVisible();
   await expect(page.getByText("Date-filter fixture 1")).toBeVisible();
   await expect(page.getByText("Date-filter fixture 51")).toHaveCount(0);
@@ -9200,7 +9209,7 @@ test("substitution history filters stay locked while the complete CSV is being p
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect(page.getByText("Showing 1–50 of 51")).toBeVisible();
-  const staffSearch = page.getByRole("searchbox", { name: "Search staff for substitution filter" });
+  const staffSearch = page.getByRole("combobox", { name: "Search staff for substitution filter" });
   await expect(staffSearch).toBeEnabled();
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export all CSV" }).click();

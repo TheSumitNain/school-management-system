@@ -903,3 +903,12 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - The previous single-job run [49128357462](https://github.com/TheSumitNain/school-management-system/actions/runs/49128357462) was still running its serial Playwright step when this change was prepared; its incomplete state is not a pass/fail result. The new sharded workflow is the validation gate for this change.
 - Design-token fix `70c3bea6` is confirmed by the current workflow's successful `npm run build` step. Backend CI remains independent and passed on that prior head.
 - No Staff Substitution runtime, API, backend, database, migration or permission behavior changed. PR #8 remains OPEN + DRAFT; persistent databases remain untouched. Full browser acceptance stays OPEN until all four shards pass.
+
+## Playwright shard failure triage and fixture/locator corrections — 13 Dec 2026
+
+- Current sharded run `49129927796`: production build PASS; Playwright shard 1 PASS; shards 2, 3 and 4 FAIL; Backend CI PASS. Overall Frontend CI FAIL. Failure artifacts were inspected, including screenshots, error-context snapshots and traces.
+- Confirmed stale E2E selectors after the Staff Substitution toolbar/autocomplete UI update: tests still searched for the old date labels `Substitution list from/to date` and a `searchbox` role, while the rendered controls expose `Substitution history start/end date` and a `combobox`. Updated affected Staff Management and responsive tests to use the current accessible names/roles.
+- Confirmed the shared `signInAndOpenStaff` API fixture omitted the GET `/school/staff-substitutions/uncovered` endpoint. This caused its generic “Unmocked E2E API request” 404, leaving uncovered history in an error state for tests that did not add their own route. Added a deterministic empty paginated response to the shared fixture; test-specific routes remain able to override it.
+- Confirmed a Teacher Assignments test clicked an unscoped `Academics` button, which resolved to both the main navigation and dashboard workspace action. Scoped all such navigation actions to the named Main navigation landmark.
+- Date-picker focus assertion in the experience-form retry test remains a separate flaky accessibility issue; it is not masked or weakened in this batch.
+- Next validation is the new current-head Frontend CI run. No test was skipped, no retry policy changed, and no application API/backend/database behavior changed. PR #8 remains OPEN + DRAFT; production database remains untouched.

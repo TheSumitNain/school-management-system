@@ -151,7 +151,7 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Substitute Teacher Coverage" })).toBeVisible();
-  await expect(page.getByRole("searchbox", { name: "Search staff for substitution filter" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Search staff for substitution filter" })).toBeVisible();
   for (const width of [320, 360, 390, 768, 1024, 1270, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(
