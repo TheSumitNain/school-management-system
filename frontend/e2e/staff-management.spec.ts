@@ -51,7 +51,7 @@ async function expectTransitionedSemanticStatusColor(locator: Locator, token: "-
   await expect(locator).toHaveCSS("color", expected);
 }
 
-async function expectTokenTextColor(locator: Locator, token: "--color-text-muted") {
+async function expectTokenTextColor(locator: Locator, token: "--color-text-muted" | "--color-warning") {
   // Compare computed colors inside the browser: Chromium may serialize equivalent
   // colors as color(srgb ...) rather than rgb(...), which Playwright string matching
   // treats as different even when both values are identical.
@@ -2854,7 +2854,7 @@ test("staff profile creates education, certification and experience records", as
   const pendingVerification = qualificationCard.locator(".staff-record-status.is-pending");
   await expect(pendingVerification).toHaveText("pending");
   await expect(pendingVerification).toHaveCSS("font-size", "9px");
-  await expectTokenTextColor(pendingVerification, "--color-text-muted");
+  await expectTokenTextColor(pendingVerification, "--color-warning");
   await expect(qualificationCard.locator("strong")).toHaveCSS("font-size", "11px");
   await expect(qualificationCard).toHaveCSS("background-color", /rgb/);
   const editQualificationButton = qualificationCard.getByRole("button", { name: "Edit" });
