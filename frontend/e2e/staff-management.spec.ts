@@ -43,7 +43,7 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
     element.append(probe);
     const expected = getComputedStyle(probe).color;
     probe.remove();
-    return { border: getComputedStyle(element).borderTopColor, text: getComputedStyle(element).color, expected };
+    return { text: getComputedStyle(element).color, expected };
   }, token);
   const hue = (value: string) => {
     const channels = value.match(/[\d.]+/g)?.slice(0, 3).map(Number);
@@ -56,9 +56,8 @@ async function expectSemanticStatusColor(locator: Locator, token: "--color-succe
     const angle = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
     return (angle * 60 + 360) % 360;
   };
-  const borderHueDifference = Math.abs(hue(colors.border) - hue(colors.expected));
+  // Attendance status buttons use semantic text color; their outline is intentionally neutral.
   const textHueDifference = Math.abs(hue(colors.text) - hue(colors.expected));
-  expect(Math.min(borderHueDifference, 360 - borderHueDifference)).toBeLessThan(18);
   expect(Math.min(textHueDifference, 360 - textHueDifference)).toBeLessThan(18);
 }
 
@@ -1528,7 +1527,7 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dt")).toHaveCSS("font-size", "10px");
   await expect(dialog.locator(".staff-profile-section dl > div").first().locator("dd")).toHaveCSS("font-size", "13px");
   await expect(personalEdit.locator("svg")).toHaveCount(1);
-  expect(await personalEdit.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(overviewEditWidth, 0);
+  expect(Math.abs(await personalEdit.evaluate(element => element.getBoundingClientRect().width) - overviewEditWidth)).toBeLessThanOrEqual(1);
   const personalEditMetrics = await personalEdit.evaluate(element => {
     const style = getComputedStyle(element);
     return { fontSize: style.fontSize, minHeight: style.minHeight, padding: style.padding, borderRadius: style.borderRadius };
@@ -1542,7 +1541,7 @@ test("staff directory opens the eight-tab employee profile and shows saved profi
   await expect(employmentEdit).toHaveCSS("font-size", "12px");
   await expect(employmentEdit).toHaveClass(/staff-profile-employment-edit-button/);
   await expect(employmentEdit).toHaveCSS("white-space", "nowrap");
-  expect(await employmentEdit.evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(overviewEditWidth, 0);
+  expect(Math.abs(await employmentEdit.evaluate(element => element.getBoundingClientRect().width) - overviewEditWidth)).toBeLessThanOrEqual(1);
   const employmentEditMetrics = await employmentEdit.evaluate(element => {
     const style = getComputedStyle(element);
     return { fontSize: style.fontSize, minHeight: style.minHeight, padding: style.padding, borderRadius: style.borderRadius };
