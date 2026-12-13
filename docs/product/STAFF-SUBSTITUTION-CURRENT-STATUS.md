@@ -1,3 +1,10 @@
+## 2026-12-13 — Dated coverage staff filter simplification
+
+- Removed the redundant second staff dropdown (including its “All staff” option) from Dated coverage records. The single staff search field now provides name/username/employee-code suggestions through an autocomplete list; an exact selected suggestion applies the existing `staff_principal_id` backend filter. Leaving the field empty shows all staff.
+- Clear filters now also clears the staff search text and resets the staff filter. Existing date filtering, server-side pagination, export filter propagation, and school-scoped access remain unchanged.
+- Updated Staff Management Playwright coverage to use the single search field and verify suggestions rather than interacting with a separate dropdown.
+- No API, backend, migration, business-rule, or persistent DB changes.
+
 ## 2026-12-13 — Assign substitute modal + global UI adoption
 
 - User clarified the requested UI work is on the **Staff Substitution** page: move the Assign substitute workflow out of the always-visible page panel and into a modal.

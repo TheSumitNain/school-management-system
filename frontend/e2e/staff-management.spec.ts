@@ -4448,8 +4448,7 @@ test("staff substitution CSV export preserves the selected date and staff filter
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await chooseDatePickerValue(page, "Substitution list from date", coverDate);
   await chooseDatePickerValue(page, "Substitution list to date", coverDate);
-  await page.getByRole("button", { name: "Filter substitutions by staff" }).click();
-  await page.getByRole("option", { name: /Original Teacher/ }).click();
+  await page.getByRole("searchbox", { name: "Search staff for substitution filter" }).fill("Original Teacher");
   await expect.poll(() => page.locator(".staff-substitution-record").count()).toBeGreaterThan(0);
 
   exportStarted = true;
@@ -4493,7 +4492,6 @@ test("staff substitution export rejects a failed later page without downloading 
   await expect(page.getByRole("alert").filter({hasText:"No partial CSV was created"})).toBeVisible();
   expect(await noDownload).toBeNull();
   await expect(page.getByRole("searchbox",{name:"Search staff for substitution filter"})).toBeEnabled();
-  await expect(page.getByRole("button",{name:"Filter substitutions by staff"})).toBeEnabled();
   await expect(page.getByRole("button",{name:"Export all CSV"})).toBeEnabled();
 });
 
@@ -6477,8 +6475,7 @@ test("substitution list staff filter can be reset without changing the default d
   });
   await signInAndOpenStaff(page, rows, undefined, ["users.read", "staff.substitutions.read"]);
   await page.getByRole("button", { name: "Substitutions" }).click();
-  await page.getByRole("button", { name: "Filter substitutions by staff" }).click();
-  await page.getByRole("option", { name: /Original Teacher/ }).click();
+  await page.getByRole("searchbox", { name: "Search staff for substitution filter" }).fill("Original Teacher");
   await expect.poll(() => requests.some(query => query.includes("staff_principal_id=501"))).toBe(true);
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
@@ -6516,8 +6513,7 @@ test("substitution filters persist across tab switches without background histor
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect.poll(() => historyRequests.length).toBe(1);
-  await page.getByRole("button", { name: "Filter substitutions by staff" }).click();
-  await page.getByRole("option", { name: /Original Teacher/ }).click();
+  await page.getByRole("searchbox", { name: "Search staff for substitution filter" }).fill("Original Teacher");
   await expect.poll(() => historyRequests.length).toBe(2);
   expect(historyRequests[1]).toContain("staff_principal_id=501");
 
@@ -6538,7 +6534,7 @@ test("substitution filters persist across tab switches without background histor
   await expect.poll(() => historyRequests.length).toBe(4);
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Filter substitutions by staff" })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search staff for substitution filter" })).toBeVisible();
   await expect(pagination.getByText("Showing 51–51 of 51")).toBeVisible();
   await expect(page.getByText("Substitution tab fixture 51")).toBeVisible();
   await expect.poll(() => historyRequests.length).toBe(4);
@@ -8870,8 +8866,7 @@ test("substitution staff lookup uses debounced 50-row directory search", async (
   await searchInput.pressSequentially("Teacher 57", { delay: 25 });
   await expect.poll(() => searches.includes("Teacher 57")).toBe(true);
   expect(searches.filter(value => value !== "")).toEqual(["Teacher 57"]);
-  await page.getByRole("button", { name: "Filter substitutions by staff" }).click();
-  await expect(page.getByRole("option", { name: /Teacher 57/ })).toBeVisible();
+  await expect(page.locator("#staff-substitution-filter-options option[value='Teacher 57']")).toBeAttached();
 });
 
 
@@ -8929,8 +8924,7 @@ test("substitution history resets pagination when the staff filter narrows", asy
   await expect(pagination.getByText("Showing 1–50 of 51")).toBeVisible();
   await pagination.getByRole("button", { name: "Next" }).click();
   await expect(pagination.getByText("Showing 51–51 of 51")).toBeVisible();
-  await page.getByRole("button", { name: "Filter substitutions by staff" }).click();
-  await page.getByRole("option", { name: /Original Teacher/ }).click();
+  await page.getByRole("searchbox", { name: "Search staff for substitution filter" }).fill("Original Teacher");
 
   await expect(pagination.getByText("Showing 1–1 of 1")).toBeVisible();
   await expect(page.getByText("Staff-filter pagination fixture 51")).toBeVisible();
@@ -9207,16 +9201,13 @@ test("substitution history filters stay locked while the complete CSV is being p
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
   await expect(page.getByText("Showing 1–50 of 51")).toBeVisible();
   const staffSearch = page.getByRole("searchbox", { name: "Search staff for substitution filter" });
-  const staffFilter = page.getByRole("button", { name: "Filter substitutions by staff" });
   await expect(staffSearch).toBeEnabled();
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export all CSV" }).click();
   await expect.poll(() => requestedPages.includes(2)).toBe(true);
   await expect(staffSearch).toBeDisabled();
-  await expect(staffFilter).toBeDisabled();
   releaseSecondPage?.();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("staff-substitution-history.csv");
   await expect(staffSearch).toBeEnabled();
-  await expect(staffFilter).toBeEnabled();
 });

@@ -118,7 +118,7 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
   const leaveQuery=useStaffLeaveRequestsQuery({status:"approved",staffPrincipalID:originalTeacherID,fromDate:coverDate||undefined,toDate:coverDate||undefined,page:1,pageSize:50},active&&canManage&&canReadLeave&&Boolean(selectedEntry)&&originalTeacherID>0&&Boolean(coverDate)&&weekdayOf(coverDate)===selectedEntry?.day_of_week);
   const eligibleLeaveRequests=canManage&&canReadLeave?(leaveQuery.data?.data??[]).filter(item=>item.status==="approved"&&item.duration_type==="full_day"&&item.start_date<=coverDate&&(item.effective_end_date||item.end_date)>=coverDate):[];
   const validRange=Boolean(fromDate&&toDate&&fromDate<=toDate);
-  const filtersChanged=fromDate!==range.from||toDate!==range.to||filterStaffID!=="0";
+  const filtersChanged=fromDate!==range.from||toDate!==range.to||filterStaffID!=="0"||staffSearch.trim().length>0;
   const queryClient=useQueryClient();
   const substitutionsQuery=useStaffSubstitutionsQuery({fromDate,toDate,staffPrincipalID:Number(filterStaffID)||undefined,page:substitutionPage,pageSize:substitutionPageSize},active&&canRead&&validRange);
   const uncoveredQuery=useStaffSubstitutionUncoveredQuery({fromDate,toDate,page:uncoveredPage,pageSize:substitutionPageSize},active&&canRead&&validRange);
@@ -186,7 +186,7 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
   },[uncoveredQuery.data?.pagination?.total,uncoveredPage,substitutionPageSize,fromDate,toDate,queryClient]);
 
 
-  const staffOptions=[{value:"0",label:"All staff"},...staff.map(item=>({value:String(item.principal_id),label:(item.full_name||item.username)+" · "+(item.employee_code||"No employee code")}))];
+  const staffSearchOptions=staff.flatMap(item=>[item.full_name||item.username,item.employee_code].filter((value):value is string=>Boolean(value?.trim())));
   const entryOptions=useMemo(()=>entries.map(item=>({
     value:String(item.id),label:weekdays[item.day_of_week-1]+" · "+item.class_name+" "+item.section_name+" · "+item.subject_name+" · P"+item.period_number+" ("+item.starts_at+"–"+item.ends_at+")"
   })),[entries]);
@@ -414,17 +414,18 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
         <label><FieldLabel label="From date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution list from date" placeholder="From date"/></label>
         <label><FieldLabel label="To date" status="none"/><DatePicker value={toDate} onChange={value=>{setToDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution list to date" placeholder="To date"/></label>
         <label><FieldLabel label="Staff member" status="none"/>
-          {canSearchStaff&&<span className="staff-substitution-search"><Search size={15} aria-hidden="true"/><input type="search" maxLength={100} value={staffSearch} onChange={event=>{onStaffSearchChange(event.target.value);setFilterStaffID("0");setSubstitutionPage(1);}} placeholder="Search name or employee code" aria-label="Search staff for substitution filter" disabled={isExporting}/></span>}
-          <Select value={filterStaffID} onChange={value=>{setFilterStaffID(value);setSubstitutionPage(1);}} disabled={isExporting||!canSearchStaff||staffSearchPending||staffSearchError} ariaLabel="Filter substitutions by staff" options={staffOptions}/>
+          {canSearchStaff&&<span className="staff-substitution-search"><Search size={15} aria-hidden="true"/><input type="search" list="staff-substitution-filter-options" maxLength={100} value={staffSearch} onChange={event=>{const value=event.target.value;const selected=staff.find(item=>[item.full_name,item.username,item.employee_code].some(candidate=>candidate?.toLocaleLowerCase()===value.trim().toLocaleLowerCase()));setFilterStaffID(selected?String(selected.principal_id):"0");onStaffSearchChange(value);setSubstitutionPage(1);}} placeholder="Search and select a staff member" aria-label="Search staff for substitution filter" disabled={isExporting}/></span>}
+          {canSearchStaff&&<datalist id="staff-substitution-filter-options">{staffSearchOptions.map((option,index)=><option key={option+"-"+index} value={option}/>)}</datalist>}
           {staffSearchPending&&<small>Searching staff…</small>}
-          {staffSearchError&&<small className="app-field-error" role="alert">Unable to load staff filter options. <button type="button" className="staff-substitution-refresh" onClick={onRetryStaffSearch}>Retry</button></small>}
-          {canSearchStaff&&!staffSearch.trim()&&<small>Showing up to 50 staff. Search by name or employee code to find others.</small>}
+          {staffSearchError&&<small className="app-field-error" role="alert">Unable to load staff suggestions. <button type="button" className="staff-substitution-refresh" onClick={onRetryStaffSearch}>Retry</button></small>}
+          {canSearchStaff&&!staffSearch.trim()&&<small>Search by name or employee code; leave blank to show all staff.</small>}
+          {canSearchStaff&&staffSearch.trim()&&filterStaffID==="0"&&!staffSearchPending&&!staffSearchError&&<small>Select an exact name or employee code suggestion to apply the staff filter.</small>}
           {!canSearchStaff&&<small>Staff read permission is required to filter by staff member.</small>}
         </label>
       </div>
       {!configured&&<p className="staff-substitution-error" role="status">Timezone is unresolved. Select a manual date range to view history; active/completed status and cancellation actions remain unavailable until the school timezone is configured.</p>}
       {!fromDate||!toDate?<p className="staff-substitution-error" role="alert">Select both a From date and a To date.</p>:!validRange&&<p className="staff-substitution-error" role="alert">To date must be on or after from date.</p>}
-      {filtersChanged&&<div className="staff-substitution-filter-actions"><button type="button" className="staff-substitution-refresh" onClick={()=>{setFromDate(range.from);setToDate(range.to);setFilterStaffID("0");setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting}>Clear filters</button></div>}
+      {filtersChanged&&<div className="staff-substitution-filter-actions"><button type="button" className="staff-substitution-refresh" onClick={()=>{setFromDate(range.from);setToDate(range.to);setFilterStaffID("0");onStaffSearchChange("");setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting}>Clear filters</button></div>}
       {validRange&&substitutionsQuery.isLoading&&<p className="staff-substitution-muted">Loading substitution records…</p>}
       {validRange&&substitutionsQuery.isError&&<p className="staff-substitution-error" role="alert">Unable to load substitution records. <button type="button" onClick={()=>void substitutionsQuery.refetch()}>Retry</button></p>}
       {validRange&&substitutionPageOutOfRange&&<p className="staff-substitution-muted" role="status">Updating history page…</p>}
