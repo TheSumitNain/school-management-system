@@ -19,9 +19,9 @@
 - Replaced the inline create form with a **New substitution** launcher and the shared `Modal` component. The replacement-cover flow opens the same modal automatically; its existing confirmation remains a separate confirmation dialog. Closing/cancelling the editor clears only the unsaved form state; successful create closes the modal, and failed validation/server responses remain visible inside it.
 - Applied the existing global UI contract from `docs/design/UI-DESIGN-SYSTEM.md`: shared modal shell/header/content scrolling, shared form typography and spacing tokens, `FieldLabel`, shared `Select`/`DatePicker`, neutral `--color-surface` controls, shared `.app-modal-actions`, responsive wrapping, and no nested form scroll container. The form remains content-sized and the modal body owns overflow.
 - Updated the six relevant Staff Substitution Playwright flows to open the modal through the launcher. The primary assignment flow now asserts modal visibility, shared form rendering, textarea surface parity with the modal, and no horizontal overflow.
-- Exact code/E2E head: `40f6e2df648e4daac19982c739cd7b04ceedb71c`. Frontend/Backend CI was repeatedly cancelled during rapid sequential pushes. A single final run for this exact source head is required; do not treat cancelled attempts as test results.
-- Exact code/E2E head: `1ecc20fb997845fccf75ae3e931685e3da2e0c0f`. Fresh Frontend CI [49123475159](https://github.com/TheSumitNain/school-management-system/actions/runs/49123475159) and Backend CI [49123475188](https://github.com/TheSumitNain/school-management-system/actions/runs/49123475188) / [49123471277](https://github.com/TheSumitNain/school-management-system/actions/runs/49123471277) were **RUNNING** at documentation time. Earlier runs for intermediate commits were cancelled by subsequent pushes; do not treat them as test results.
-- **Verification pending:** no completed CI result yet for this modal change. Desktop/mobile Light/Dark manual acceptance remains open. No Staff Substitution business rules, API contracts, backend code, migrations, or persistent DBs changed. PR #8 remains OPEN + DRAFT; production DB-role provisioning remains BLOCKED pending deployment-owner evidence.
+- The modal change is now validated on the corrected current head `b412236f8b3381f61b5befa5c3ebbbedb9d94419`. Frontend CI [49133399825](https://github.com/TheSumitNain/school-management-system/actions/runs/49133399825) **PASS**: production build plus all four Playwright shards. Backend CI [49133399835](https://github.com/TheSumitNain/school-management-system/actions/runs/49133399835) **PASS**: Go tests, PostgreSQL integration and vet. See the 13 Dec corrected-head validation entry below.
+- The older 40f6e2df and 1ecc20fb running/cancelled workflow notes are historical checkpoints only and are superseded by the successful current-head run.
+- Remaining independent acceptance: desktop/mobile Light/Dark visual acceptance and authenticated School Admin live acceptance. Production DB-role provisioning remains BLOCKED pending deployment-owner evidence. No persistent DB was changed. PR #8 remains OPEN + DRAFT.
 
 ## 2026-12-13 — Frontend E2E pending-badge token correction / CI checkpoint
 
@@ -223,10 +223,10 @@ The same run also has failures in Leave, Academic Assignments, Staff Directory, 
 ## 4. Exit checklist — close with evidence
 
 ### Automated browser acceptance
-- [ ] Frontend workflow completes successfully on the current application source.
-- [ ] Full Playwright browser suite passes; no cancellation is counted as a pass.
-- [ ] Any failure is diagnosed from its trace/log and fixed only when reproduced; focused tests then full suite.
-- [ ] Record exact workflow run, source SHA, test counts and artifact/trace reference.
+- [x] Frontend workflow completes successfully on the current application source: run 49133399825, head b412236f8b3381f61b5befa5c3ebbbedb9d94419.
+- [x] Full Playwright browser suite passes: all four shards passed; no cancellation counted as a pass.
+- [x] Failures in the immediately preceding run were diagnosed from shard-3 job logs and corrected in test code before the successful full run.
+- [x] Record exact workflow run and source SHA: Frontend 49133399825, Backend 49133399835, source b412236f8b3381f61b5befa5c3ebbbedb9d94419. Shard artifact was not needed for the successful run.
 
 ### Production deployment-role proof
 - [ ] Deployment owner supplies the actual provisioning artifact or managed-database procedure.
