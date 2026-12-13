@@ -348,12 +348,8 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
   return <section className="staff-substitution-workspace">
     <header className="staff-substitution-heading">
       <div><h2>Substitute Teacher Coverage</h2><p>Assign a substitute for one dated lesson without changing the recurring weekly timetable.</p></div>
-      <span className="staff-substitution-policy"><CheckCircle2 size={14}/> School-scoped and audited</span>
+      {canManage&&!replaceTarget&&<button type="button" className="primary staff-substitution-open-form" onClick={()=>{setFormError("");setFieldErrors({});setAssignModalOpen(true);}}><Plus size={15}/> Add substitution</button>}
     </header>
-
-    {canManage&&<div className="staff-substitution-create-grid">
-      {!replaceTarget&&<button type="button" className="primary staff-substitution-open-form" onClick={()=>{setFormError("");setFieldErrors({});setAssignModalOpen(true);}}> <Plus size={15}/> New substitution</button>}
-    </div>}
     <Modal open={canManage&&(assignModalOpen||Boolean(replaceTarget))} title={replaceTarget?"Replace substitute":"Assign substitute"} description="Choose one dated lesson and an eligible teacher. The recurring timetable will not be changed." onClose={()=>{if(create.isPending||replace.isPending)return;setAssignModalOpen(false);setReplaceTarget(null);setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});setFormError("");}} closeDisabled={create.isPending||replace.isPending}>
       <form className="staff-substitution-form" onSubmit={submit} noValidate>
         {replaceTarget&&<p className="staff-substitution-note" role="status">Replacing cover #{replaceTarget.id} on {formatDate(replaceTarget.cover_date)}. The existing cover stays active unless the replacement commits successfully. Its original date, lesson and linked leave reference are retained.</p>}
@@ -411,17 +407,17 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
     {canRead&&<section className="staff-substitution-panel">
       <div className="staff-substitution-list-heading"><h3><CalendarDays size={16}/> Dated coverage records</h3><div className="staff-substitution-filter-actions"><StaffRefreshButton className="staff-substitution-refresh" onClick={()=>void substitutionsQuery.refetch()} disabled={isExporting} loading={substitutionsQuery.isFetching}/><button type="button" className="staff-substitution-refresh" onClick={()=>void exportAllSubstitutions()} disabled={!todayDate||!validRange||substitutionsQuery.isLoading||substitutionsQuery.isFetching||isExporting||!substitutionsQuery.data?.pagination?.total}><Download size={14}/>{isExporting?"Exporting…":"Export all CSV"}</button></div></div>
       <div className="staff-substitution-filters">
-        <label><FieldLabel label="From date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution list from date" placeholder="From date"/></label>
-        <label><FieldLabel label="To date" status="none"/><DatePicker value={toDate} onChange={value=>{setToDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution list to date" placeholder="To date"/></label>
-        <label><FieldLabel label="Staff member" status="none"/>
-          {canSearchStaff&&<span className="staff-substitution-search"><Search size={15} aria-hidden="true"/><input type="search" list="staff-substitution-filter-options" maxLength={100} value={staffSearch} onChange={event=>{const value=event.target.value;const selected=staff.find(item=>[item.full_name,item.username,item.employee_code].some(candidate=>candidate?.toLocaleLowerCase()===value.trim().toLocaleLowerCase()));setFilterStaffID(selected?String(selected.principal_id):"0");onStaffSearchChange(value);setSubstitutionPage(1);}} placeholder="Search and select a staff member" aria-label="Search staff for substitution filter" disabled={isExporting}/></span>}
+        <label className="staff-substitution-staff-filter"><FieldLabel label="Search staff" status="none"/>
+          {canSearchStaff&&<span className="staff-substitution-search"><Search size={16} aria-hidden="true"/><input type="search" list="staff-substitution-filter-options" maxLength={100} value={staffSearch} onChange={event=>{const value=event.target.value;const selected=staff.find(item=>[item.full_name,item.username,item.employee_code].some(candidate=>candidate?.toLocaleLowerCase()===value.trim().toLocaleLowerCase()));setFilterStaffID(selected?String(selected.principal_id):"0");onStaffSearchChange(value);setSubstitutionPage(1);}} placeholder="Search by staff name or employee code" aria-label="Search staff for substitution filter" disabled={isExporting}/></span>}
           {canSearchStaff&&<datalist id="staff-substitution-filter-options">{staffSearchOptions.map((option,index)=><option key={option+"-"+index} value={option}/>)}</datalist>}
           {staffSearchPending&&<small>Searching staff…</small>}
           {staffSearchError&&<small className="app-field-error" role="alert">Unable to load staff suggestions. <button type="button" className="staff-substitution-refresh" onClick={onRetryStaffSearch}>Retry</button></small>}
-          {canSearchStaff&&!staffSearch.trim()&&<small>Search by name or employee code; leave blank to show all staff.</small>}
-          {canSearchStaff&&staffSearch.trim()&&filterStaffID==="0"&&!staffSearchPending&&!staffSearchError&&<small>Select an exact name or employee code suggestion to apply the staff filter.</small>}
+          {canSearchStaff&&!staffSearch.trim()&&<small>Start typing to select a staff member; leave blank to show everyone.</small>}
+          {canSearchStaff&&staffSearch.trim()&&filterStaffID==="0"&&!staffSearchPending&&!staffSearchError&&<small>Choose an exact autocomplete suggestion to filter by staff.</small>}
           {!canSearchStaff&&<small>Staff read permission is required to filter by staff member.</small>}
         </label>
+        <label><FieldLabel label="Start date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution history start date" placeholder="Select start date"/></label>
+        <label><FieldLabel label="End date" status="none"/><DatePicker value={toDate} min={fromDate||undefined} onChange={value=>{setToDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution history end date" placeholder="Select end date" invalid={Boolean(toDate&&fromDate&&toDate<fromDate)} /></label>
       </div>
       {!configured&&<p className="staff-substitution-error" role="status">Timezone is unresolved. Select a manual date range to view history; active/completed status and cancellation actions remain unavailable until the school timezone is configured.</p>}
       {!fromDate||!toDate?<p className="staff-substitution-error" role="alert">Select both a From date and a To date.</p>:!validRange&&<p className="staff-substitution-error" role="alert">To date must be on or after from date.</p>}

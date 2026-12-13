@@ -2,8 +2,6 @@
 .staff-substitution-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .staff-substitution-heading h2{margin:0 0 5px;color:var(--color-text);font:700 16px var(--font-heading)}
 .staff-substitution-heading p{margin:0;color:var(--color-text-muted);font-size:11px;line-height:1.5}
-.staff-substitution-policy{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--color-border);border-radius:20px;color:var(--color-text-muted);font-size:10px}
-.staff-substitution-create-grid{display:flex;justify-content:flex-start;gap:12px;min-width:0}
 .staff-substitution-panel{min-width:0;padding:17px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px}
 .staff-substitution-panel h3{display:flex;align-items:center;gap:7px;margin:0 0 14px;color:var(--color-text);font:700 13px var(--font-heading)}
 .staff-substitution-form{display:grid;gap:12px}
@@ -25,7 +23,7 @@
 .staff-substitution-list-heading h3{margin:0}
 .staff-substitution-refresh{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:6px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-text-muted);font-size:10px}
 .staff-substitution-refresh:disabled{opacity:.55}
-.staff-substitution-filters{display:grid;grid-template-columns:repeat(3,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.staff-substitution-filters{display:grid;grid-template-columns:minmax(240px,1.6fr) repeat(2,minmax(170px,1fr));align-items:start;gap:12px;margin-bottom:14px}.staff-substitution-filters>label{display:grid;gap:var(--form-label-control-gap);min-width:0;font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}.staff-substitution-staff-filter{grid-column:1/-1}.staff-substitution-search{margin:0;min-height:var(--control-height-md);border-radius:var(--radius-md);padding:0 11px}.staff-substitution-search:focus-within{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);border-color:var(--color-focus)}.staff-substitution-search input{min-height:calc(var(--control-height-md) - 2px);font:var(--form-control-font-weight) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family)}
 .staff-substitution-filter-actions{display:flex;justify-content:flex-end;margin:-4px 0 12px}.staff-substitution-record{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:13px 0;border-top:1px solid var(--color-border);color:var(--color-text);font-size:11px}
 .staff-substitution-record-main{display:grid;gap:6px;min-width:0}
 .staff-substitution-record-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
@@ -39,8 +37,8 @@
 .staff-substitution-record-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex-shrink:0}.staff-substitution-record-actions .staff-substitution-refresh,.staff-substitution-record-actions .staff-substitution-cancel{justify-content:center;white-space:nowrap}
 .staff-substitution-cancel{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;min-height:30px;padding:6px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-danger);font-size:10px}
 .staff-substitution-footnote{display:flex;align-items:flex-start;gap:6px;margin:12px 0 0;color:var(--color-text-muted);font-size:10px;line-height:1.5}
-@media(max-width:760px){.staff-substitution-filters{grid-template-columns:1fr 1fr}.staff-substitution-filters label:last-child{grid-column:1/-1}}
-@media(max-width:520px){.staff-substitution-filters{grid-template-columns:1fr}.staff-substitution-filters label:last-child{grid-column:auto}.staff-substitution-record{display:grid}.staff-substitution-cancel{justify-self:start}.staff-substitution-create-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.staff-substitution-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.staff-substitution-staff-filter{grid-column:1/-1}}
+@media(max-width:520px){.staff-substitution-filters{grid-template-columns:minmax(0,1fr)}.staff-substitution-staff-filter{grid-column:auto}.staff-substitution-record{display:grid}.staff-substitution-cancel{justify-self:start}}
 
 /* Staff substitution forms share global label, control and helper typography. */
 .staff-substitution-panel form > label{gap:var(--form-label-control-gap);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
@@ -66,4 +64,4 @@
 .app-modal-content .staff-substitution-form .staff-substitution-note{background:var(--color-surface-muted);font-size:var(--form-helper-font-size)}
 .app-modal-content .staff-substitution-form .staff-substitution-lesson-preview{background:var(--color-surface-muted)}
 .app-modal-content .staff-substitution-form .app-modal-actions{margin-top:2px}
-@media(max-width:520px){.staff-substitution-create-grid{display:grid;grid-template-columns:minmax(0,1fr)}.staff-substitution-open-form{width:100%}}
+@media(max-width:520px){.staff-substitution-heading{align-items:stretch}.staff-substitution-open-form{align-self:flex-start;white-space:nowrap}}
