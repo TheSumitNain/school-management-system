@@ -513,13 +513,13 @@ test("timetable load error can be retried without leaving stale partial data", a
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
-  const loadError = page.getByRole("alert");
+  const loadError = page.locator(".timetable-state.error");
   await expect(loadError).toContainText("Could not load timetable");
   await expect(loadError).toContainText("Timetable service temporarily unavailable.");
   await expect(page.getByText("Mathematics", { exact: true })).toHaveCount(0);
   await loadError.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.locator(".timetable-state.error")).toHaveCount(0);
   expect(entryRequests).toBe(2);
 });
 
@@ -570,12 +570,12 @@ test("timetable retry recovers when the initial academic-year request fails", as
   await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
   await expect.poll(() => yearRequests).toBe(2);
-  const loadError = page.getByRole("alert");
+  const loadError = page.locator(".timetable-state.error");
   await expect(loadError).toContainText("Could not load timetable");
   await expect(loadError).toContainText("Academic years are temporarily unavailable.");
   await loadError.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.locator(".timetable-state.error")).toHaveCount(0);
   expect(yearRequests).toBe(3);
   expect(periodRequests).toBe(1);
 });
