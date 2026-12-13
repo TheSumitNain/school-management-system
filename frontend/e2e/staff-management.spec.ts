@@ -6018,6 +6018,7 @@ test("staff substitution assigns a dated cover, validates the timetable weekday 
     if (requestURL.pathname.endsWith("/school/timetable/current-year")) timetableYearRequests.push(requestURL.pathname);
   });
   await page.getByRole("button", { name: "Substitutions" }).click();
+  await page.getByRole("button", { name: "New substitution" }).click();
   await expect(page.getByRole("heading", { name: "Substitute Teacher Coverage" })).toBeVisible();
   await expect.poll(() => timetableYearRequests.length).toBe(1);
 
@@ -6196,6 +6197,7 @@ test("staff substitution does not offer a partially cancelled leave request on a
   });
 
   await page.getByRole("button", { name: "Substitutions" }).click();
+  await page.getByRole("button", { name: "New substitution" }).click();
   await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
   await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
 
@@ -6254,6 +6256,7 @@ test("staff substitution aborts obsolete candidate requests when the cover date 
   });
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await page.getByRole("button", { name: "New substitution" }).click();
   await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
   await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
   await chooseDatePickerValue(page, "Substitution cover date", "2027-01-04");
@@ -6326,6 +6329,7 @@ test("staff substitution replacement clears a stale candidate after an availabil
   });
 
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await page.getByRole("button", { name: "New substitution" }).click();
   await chooseDatePickerValue(page, "Substitution list from date", coverDate);
   await chooseDatePickerValue(page, "Substitution list to date", coverDate);
   const originalRecord = page.locator(".staff-substitution-record").filter({ hasText: "Substitute Teacher" });
@@ -6392,6 +6396,7 @@ test("staff substitution clears a stale candidate after the server rejects an av
   });
 
   await page.getByRole("button", { name: "Substitutions" }).click();
+  await page.getByRole("button", { name: "New substitution" }).click();
   await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
   await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
   const [year, month, day] = schoolDateValue().split("-").map(Number);
@@ -8695,6 +8700,7 @@ test("staff substitution explains when no eligible substitute is available", asy
   });
   await page.route("**/api/school/staff-substitutions/eligible-candidates**", route => route.fulfill({ json: { candidates: [] } }));
   await page.getByRole("button", { name: "Substitutions", exact: true }).click();
+  await page.getByRole("button", { name: "New substitution" }).click();
   await expect.poll(() => timetableYearRequests.length).toBe(1);
   await page.getByRole("button", { name: "Recurring timetable lesson" }).click();
   await page.getByRole("option", { name: /Monday · Class 6 A · Mathematics/ }).click();
