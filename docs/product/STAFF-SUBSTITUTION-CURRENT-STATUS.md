@@ -885,3 +885,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Increased the desktop staff-search column share and reduced the minimum/fractional widths of Start date and End date. The desktop grid now allocates proportionally more space to staff search while retaining both date controls on the same row.
 - Existing tablet/mobile breakpoints remain unchanged, including stacked layouts at narrow widths.
 - No behavior, API, backend, database, permission or migration changes.
+
+
+## Frontend CI design-token failure — 13 Dec 2026
+
+- Investigated Frontend CI run `49128053659` for head `492fc48c905d19b5b94e83c9c0b1fea4d1cf3b42`. The job failed at `npm run check:styles`, before TypeScript, Vite build, or Playwright ran.
+- Exact violation: `.staff-substitution-autocomplete-options` used `box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 12%))`. The checker scans the complete box-shadow declaration and flags raw RGB colors even inside a `var()` fallback.
+- Replaced the undeclared `--shadow-lg` fallback with the existing shared `--shadow-md` token. This preserves the shared theme-aware shadow contract and removes the literal fallback.
+- No Academic Assignment/Timetable lifecycle code or backend/DB behavior was implicated. Validation will be read from the CI run triggered by this fix; the failed run itself did not reach build or browser tests.
