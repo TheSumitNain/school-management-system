@@ -402,7 +402,6 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
         </label>
         <p className="staff-substitution-note">The substitute must not have another class or cover in the same period. Approved leave is not created or approved by this action. Unscheduled timetable slots are not treated as availability.</p>
         {formError&&<p className="staff-substitution-error" role="alert">{formError}</p>}
-        <button className="primary" type="submit" disabled={(create.isPending||replace.isPending)||isExporting||!configured||!canReadTimetable||entries.length===0}>{replaceTarget?(replace.isPending?"Replacing…":"Replace substitute"):(create.isPending?"Assigning…":"Assign substitute")}</button>
         <div className="app-modal-actions">
           <button type="button" className="app-modal-cancel" onClick={()=>{if(!create.isPending&&!replace.isPending){setAssignModalOpen(false);setReplaceTarget(null);setEntryID("");setCoverDate("");setSubstituteID("");setLeaveRequestID("");setReason("");setFieldErrors({});setFormError("");}}} disabled={create.isPending||replace.isPending}>Cancel</button>
           <button className="primary" type="submit" disabled={(create.isPending||replace.isPending)||isExporting||!configured||!canReadTimetable||entries.length===0}>{replaceTarget?(replace.isPending?"Replacing…":"Replace substitute"):(create.isPending?"Assigning…":"Assign substitute")}</button>
