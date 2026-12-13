@@ -3988,3 +3988,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - This is a fail-closed context proof only; it does not establish a successful create, trigger execution under runtime, or audit INSERT.
 - Code commit: `d9a8c2db12eeab2a831bf9cdb0e7f02f6fb6f180`. Documentation: [Restricted Runtime Create Calendar Gate Test — Supplement 45](../product/STAFF-SUBSTITUTION-RUNTIME-CREATE-CALENDAR-GATE-SUPPLEMENT-45.md).
 - Backend CI validation is pending; do not count this test as passed until the Go/PostgreSQL suite and `go vet ./...` complete successfully. No production or persistent DB was changed.
+
+
+## 2026-12-13 — Timetable retry E2E selector correction
+
+- Reviewed the latest completed Frontend CI diagnostic log for run [48995883332](https://github.com/TheSumitNain/school-management-system/actions/runs/48995883332). The two Timetable retry scenarios failed because `getByRole("alert")` matched both the timetable load-error region and the independent “My cover assignments” error region. The recovery assertion also incorrectly required every page alert to disappear.
+- Updated `frontend/e2e/timetable-conflict-preview.spec.ts` to scope both retry tests to the page's `.timetable-state.error` region, including the post-retry disappearance assertion. This preserves the intended timetable retry check without conflating it with the separate cover-assignment alert.
+- Code commit: `dca559df30a4eb157a8755b39471a8614b35770e`. **Validation pending:** the previous run did not include this correction; wait for the new Frontend CI run to execute before calling either scenario fixed. No local test result is claimed.
+- The latest subsequent Frontend CI attempt [49115799265](https://github.com/TheSumitNain/school-management-system/actions/runs/49115799265) and its targeted retry were cancelled during checkout, before Playwright started. These are infrastructure/cancellation outcomes, not test failures.
+- No Staff Substitution runtime code or passing substitution scenarios were changed. No database, migration, or production configuration was touched. PR #8 remains Draft.
