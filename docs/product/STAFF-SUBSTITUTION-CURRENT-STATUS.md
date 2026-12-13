@@ -1,3 +1,16 @@
+## Latest docs-head CI reconciliation — 13 Dec 2026, `7942864d`
+
+- PR #8 / `feature/academic-assignment-lifecycle` remains **OPEN + DRAFT**. Exact current PR head: `7942864d004ef50d94810110112f4a6fd9f621e6`; base: `d439bae9dea5cd50fc5837dfc12ad7239335b4f0`. This checkpoint records CI triggered by the prior documentation-only head `7942864d004ef50d94810110112f4a6fd9f621e6`.
+- Backend PR CI [49110615051](https://github.com/TheSumitNain/school-management-system/actions/runs/49110615051): **PASS**. Disposable migration-owner/runtime-role provisioning, migrations, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration tests and `go vet` passed.
+- Frontend PR CI [49110615023](https://github.com/TheSumitNain/school-management-system/actions/runs/49110615023): design-token check, TypeScript/Vite production build and Chromium setup **PASS**; Playwright **FAIL — 241 passed / 4 failed / 4 flaky**. Diagnostics artifact [16674828769](https://github.com/TheSumitNain/school-management-system/actions/runs/49110615023/artifacts/16674828769); completed job `151069273326`.
+- Four failed tests are outside Staff Substitution: Platform Admin onboarding, Staff Management attendance draft, shared Staff Management responsive, and Student Management admission/profile. Four flaky tests are in Teacher Assignments (3) and Timetable read-only permission (1); the log shows strict-locator ambiguity around the Academics navigation and multiple `role=status` elements. Do not expand this Staff Substitution batch into unrelated pages.
+- Staff Substitution scenarios remain absent from the failure/flaky list; no substitution-specific regression is evidenced. Do not change or rerun its already-passing runtime/E2E work based on these unrelated failures.
+- **Gate status:** backend CI PASS; full repository browser acceptance FAIL; local `school_management_test` read-only ownership preflight output still awaited; local V104–V112/role checks remain blocked pending review; production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner provisioning artifact/procedure and deployment-equivalent restricted-runtime proof; authenticated School Admin live acceptance remains **OPEN**. Persistent `school_management` remains untouched.
+- No application/runtime or E2E source was changed by this batch. PR #8 remains Draft. Do not publish an overall percentage.
+
+**Live checkpoint:** 13 Dec 2026 · docs CI head `7942864d004ef50d94810110112f4a6fd9f621e6` · current PR head `7942864d004ef50d94810110112f4a6fd9f621e6` · backend PASS `49110615051` · frontend Playwright 241 passed / 4 failed / 4 flaky `49110615023` · artifact `16674828769` · PR #8 Draft.
+---
+
 ## Latest exact PR-head CI reconciliation — 13 Dec 2026, `7247b114`
 
 - PR #8 / `feature/academic-assignment-lifecycle` is open and Draft at exact application/test head `7247b1143cf97371a6d5caaeed704a4db4c936e7`. Frontend CI checked out merge commit `63e4ed13164085746e232bf98e19170e6ff77f2a` (PR head merged with base `d439bae9dea5cd50fc5837dfc12ad7239335b4f0`); no later source change is included in this result.
