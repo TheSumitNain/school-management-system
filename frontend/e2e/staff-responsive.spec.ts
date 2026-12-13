@@ -192,7 +192,7 @@ test("Staff Management tabs remain usable without page overflow on mobile, table
     { tab: "Substitutions", heading: "Substitute Teacher Coverage" },
   ]) {
     await page.getByRole("button", { name: section.tab, exact: true }).click();
-    await expect(page.getByRole("heading", { name: section.heading })).toBeVisible();
+    await expect(page.getByRole("heading", { name: section.heading, exact: true })).toBeVisible();
     await expect.poll(
       () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       { message: `Staff Management ${section.tab} should not overflow in landscape` },
