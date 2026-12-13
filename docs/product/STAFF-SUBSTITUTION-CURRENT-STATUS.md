@@ -1,3 +1,11 @@
+
+## 2026-12-13 — Staff filter autocomplete and date-range polish
+
+- Replaced the browser-native datalist popup with an in-page, theme-token autocomplete listbox. Suggestions display staff name and employee code/username, support pointer selection plus Arrow Up/Down, Enter and Escape, and apply the exact selected principal ID (including when names are duplicated).
+- Kept the history toolbar sequence as full-width staff search first, then Start date and End date. Start date is now capped by the selected End date and End date remains bounded by Start date, preventing invalid ranges at selection time.
+- Retained the right-aligned Add substitution page action, shared DatePicker controls, debounced server-side staff lookup, date filters, paging and CSV propagation. Updated the existing debounced staff lookup E2E assertion to target the visible listbox suggestion.
+- No API, backend, migration, business-rule or persistent DB changes. Targeted frontend validation is required for the changed autocomplete interaction.
+
 ## 2026-12-13 — Dated coverage staff filter simplification
 
 - Removed the redundant second staff dropdown (including its “All staff” option) from Dated coverage records. The single staff search field now provides name/username/employee-code suggestions through an autocomplete list; an exact selected suggestion applies the existing `staff_principal_id` backend filter. Leaving the field empty shows all staff.

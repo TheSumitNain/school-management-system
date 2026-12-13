@@ -61,6 +61,8 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
   const [fromDate,setFromDate]=useState(range.from);
   const [toDate,setToDate]=useState(range.to);
   const [filterStaffID,setFilterStaffID]=useState("0");
+  const [staffSuggestionsOpen,setStaffSuggestionsOpen]=useState(false);
+  const [activeStaffSuggestion,setActiveStaffSuggestion]=useState(0);
   const [substitutionPage,setSubstitutionPage]=useState(1);
   const [uncoveredPage,setUncoveredPage]=useState(1);
   const [uncoveredConfirmOpen,setUncoveredConfirmOpen]=useState(false);
@@ -186,7 +188,18 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
   },[uncoveredQuery.data?.pagination?.total,uncoveredPage,substitutionPageSize,fromDate,toDate,queryClient]);
 
 
-  const staffSearchOptions=staff.flatMap(item=>[item.full_name||item.username,item.employee_code].filter((value):value is string=>Boolean(value?.trim())));
+  const staffSuggestions=staff.filter(item=>{
+    const query=staffSearch.trim().toLocaleLowerCase();
+    return query.length>0&&[item.full_name,item.username,item.employee_code].some(value=>value?.toLocaleLowerCase().includes(query));
+  }).slice(0,8);
+  const selectStaffSuggestion=(item:StaffRecord)=>{
+    const value=item.full_name||item.username||item.employee_code||"";
+    setFilterStaffID(String(item.principal_id));
+    onStaffSearchChange(value);
+    setStaffSuggestionsOpen(false);
+    setActiveStaffSuggestion(0);
+    setSubstitutionPage(1);
+  };
   const entryOptions=useMemo(()=>entries.map(item=>({
     value:String(item.id),label:weekdays[item.day_of_week-1]+" · "+item.class_name+" "+item.section_name+" · "+item.subject_name+" · P"+item.period_number+" ("+item.starts_at+"–"+item.ends_at+")"
   })),[entries]);
@@ -408,15 +421,19 @@ export function StaffSubstitutionWorkspace({active,permissions,staff,canSearchSt
       <div className="staff-substitution-list-heading"><h3><CalendarDays size={16}/> Dated coverage records</h3><div className="staff-substitution-filter-actions"><StaffRefreshButton className="staff-substitution-refresh" onClick={()=>void substitutionsQuery.refetch()} disabled={isExporting} loading={substitutionsQuery.isFetching}/><button type="button" className="staff-substitution-refresh" onClick={()=>void exportAllSubstitutions()} disabled={!todayDate||!validRange||substitutionsQuery.isLoading||substitutionsQuery.isFetching||isExporting||!substitutionsQuery.data?.pagination?.total}><Download size={14}/>{isExporting?"Exporting…":"Export all CSV"}</button></div></div>
       <div className="staff-substitution-filters">
         <label className="staff-substitution-staff-filter"><FieldLabel label="Search staff" status="none"/>
-          {canSearchStaff&&<span className="staff-substitution-search"><Search size={16} aria-hidden="true"/><input type="search" list="staff-substitution-filter-options" maxLength={100} value={staffSearch} onChange={event=>{const value=event.target.value;const selected=staff.find(item=>[item.full_name,item.username,item.employee_code].some(candidate=>candidate?.toLocaleLowerCase()===value.trim().toLocaleLowerCase()));setFilterStaffID(selected?String(selected.principal_id):"0");onStaffSearchChange(value);setSubstitutionPage(1);}} placeholder="Search by staff name or employee code" aria-label="Search staff for substitution filter" disabled={isExporting}/></span>}
-          {canSearchStaff&&<datalist id="staff-substitution-filter-options">{staffSearchOptions.map((option,index)=><option key={option+"-"+index} value={option}/>)}</datalist>}
+          {canSearchStaff&&<div className="staff-substitution-autocomplete">
+            <span className="staff-substitution-search"><Search size={16} aria-hidden="true"/><input type="search" maxLength={100} value={staffSearch} onFocus={()=>setStaffSuggestionsOpen(true)} onBlur={()=>window.setTimeout(()=>setStaffSuggestionsOpen(false),120)} onChange={event=>{const value=event.target.value;const selected=staff.find(item=>[item.full_name,item.username,item.employee_code].some(candidate=>candidate?.toLocaleLowerCase()===value.trim().toLocaleLowerCase()));setFilterStaffID(selected?String(selected.principal_id):"0");onStaffSearchChange(value);setSubstitutionPage(1);setActiveStaffSuggestion(0);setStaffSuggestionsOpen(true);}} onKeyDown={event=>{if(event.key==="ArrowDown"&&staffSuggestions.length){event.preventDefault();setStaffSuggestionsOpen(true);setActiveStaffSuggestion(index=>Math.min(index+1,staffSuggestions.length-1));}else if(event.key==="ArrowUp"&&staffSuggestions.length){event.preventDefault();setActiveStaffSuggestion(index=>Math.max(index-1,0));}else if(event.key==="Enter"&&staffSuggestionsOpen&&staffSuggestions[activeStaffSuggestion]){event.preventDefault();selectStaffSuggestion(staffSuggestions[activeStaffSuggestion]);}else if(event.key==="Escape")setStaffSuggestionsOpen(false);}} placeholder="Search by staff name or employee code" aria-label="Search staff for substitution filter" role="combobox" aria-autocomplete="list" aria-expanded={staffSuggestionsOpen&&Boolean(staffSearch.trim())} aria-controls="staff-substitution-filter-options" aria-activedescendant={staffSuggestionsOpen&&staffSuggestions[activeStaffSuggestion]?"staff-substitution-option-"+staffSuggestions[activeStaffSuggestion].principal_id:undefined} disabled={isExporting}/></span>
+            {staffSuggestionsOpen&&staffSearch.trim()&&!staffSearchPending&&!staffSearchError&&<div className="staff-substitution-autocomplete-options" id="staff-substitution-filter-options" role="listbox" aria-label="Matching staff">
+              {staffSuggestions.length?staffSuggestions.map((item,index)=><button type="button" role="option" aria-selected={index===activeStaffSuggestion} id={"staff-substitution-option-"+item.principal_id} key={item.principal_id} className={index===activeStaffSuggestion?"is-active":""} onMouseDown={event=>event.preventDefault()} onClick={()=>selectStaffSuggestion(item)}><span>{item.full_name||item.username}</span><small>{item.employee_code||item.username}</small></button>):<p role="status">No matching staff found.</p>}
+            </div>}
+          </div>}
           {staffSearchPending&&<small>Searching staff…</small>}
           {staffSearchError&&<small className="app-field-error" role="alert">Unable to load staff suggestions. <button type="button" className="staff-substitution-refresh" onClick={onRetryStaffSearch}>Retry</button></small>}
           {canSearchStaff&&!staffSearch.trim()&&<small>Start typing to select a staff member; leave blank to show everyone.</small>}
-          {canSearchStaff&&staffSearch.trim()&&filterStaffID==="0"&&!staffSearchPending&&!staffSearchError&&<small>Choose an exact autocomplete suggestion to filter by staff.</small>}
+          {canSearchStaff&&staffSearch.trim()&&filterStaffID==="0"&&!staffSearchPending&&!staffSearchError&&<small>Choose a staff suggestion to apply the staff filter.</small>}
           {!canSearchStaff&&<small>Staff read permission is required to filter by staff member.</small>}
         </label>
-        <label><FieldLabel label="Start date" status="none"/><DatePicker value={fromDate} onChange={value=>{setFromDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution history start date" placeholder="Select start date"/></label>
+        <label><FieldLabel label="Start date" status="none"/><DatePicker value={fromDate} max={toDate||undefined} onChange={value=>{setFromDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution history start date" placeholder="Select start date"/></label>
         <label><FieldLabel label="End date" status="none"/><DatePicker value={toDate} min={fromDate||undefined} onChange={value=>{setToDate(value);setSubstitutionPage(1);setUncoveredPage(1);}} disabled={isExporting} ariaLabel="Substitution history end date" placeholder="Select end date" invalid={Boolean(toDate&&fromDate&&toDate<fromDate)} /></label>
       </div>
       {!configured&&<p className="staff-substitution-error" role="status">Timezone is unresolved. Select a manual date range to view history; active/completed status and cancellation actions remain unavailable until the school timezone is configured.</p>}
