@@ -1812,3 +1812,10 @@ Supplements 8–10 record the lock-protocol investigation. V97 staff attendance 
 - V4 explicitly requires deployment-managed audit_events grants: runtime INSERT/SELECT only, no UPDATE/DELETE/TRUNCATE, and runtime must not own the append-only table. Deployment grant implementation is not present in the repository.
 - Critical blocker: a new owner role can own newly created objects, but cannot automatically alter legacy objects owned by another role. The local audit saw application objects owned by postgres. Existing-environment migration requires a reviewed object-level ownership reconciliation plan; no blanket REASSIGN OWNED.
 - Backend CI passed at commit `7c48371` using the existing superuser CI identity; it did not run the gated owner-role integration test. See [Supplement 27](SCHOOL-TIMEZONE-MIGRATION-SQL-PRIVILEGE-INVENTORY-SUPPLEMENT-27.md).
+
+
+---
+
+## Migration preflight and dirty-version recovery — 13 Dec 2026
+
+The V95–V99 preflight and operational recovery contract is now recorded in [School Timezone Migration Preflight and Dirty-Version Recovery — Supplement 28](SCHOOL-TIMEZONE-MIGRATION-PREFLIGHT-RECOVERY-SUPPLEMENT-28.md). In particular, V97 intentionally refuses to replace the staff-attendance date guard until every existing school has an explicitly reconciled valid IANA timezone. A dirty V97 marker must be investigated against the installed function and trigger state; do not force a version or edit migration history based only on the dirty marker. The custom migration runner does not currently expose a guarded force/recovery command.
