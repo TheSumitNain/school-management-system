@@ -234,3 +234,18 @@ Current source-discovery findings (not an approved/imported snapshot):
 The validator's input contract is exactly:
 `state_code,state_name,igod_state_code,district_code,district_name,subdistrict_code,subdistrict_name,locality_code,locality_name,locality_type`.
 Each row represents one locality and repeats its State → District → Sub-District ancestors. LGD source codes are kept as strings so leading zeroes are preserved. The IGOD crosswalk column must use the existing V40 two-character source code. The validator does not assume the OGD portal's raw export uses this normalized layout: inspect and transform the exact official source snapshot separately, preserving its original file and checksum. This command is a pre-import gate only; it performs no inserts, updates, deactivations or deletes. A later importer must require a separately reviewed crosswalk and explicit apply action.
+
+
+## Controlled migration batches
+
+The migration runner supports `-steps N` to apply at most N pending migrations; without the flag it applies all pending migrations. This is required when a migration chain contains an explicit data-reconciliation gate.
+
+For the per-school timezone rollout from schema version 91:
+
+1. Confirm the target database and clean migration state with `go run ./cmd/dbstatus`.
+2. Apply exactly V92–V96 with `go run ./cmd/migrate -steps 5`.
+3. Reconcile every existing `schools.timezone` value to a reviewed valid IANA timezone. For the local ABC Public School record, the user explicitly confirmed `Asia/Kolkata`; verify the school ID/name before updating.
+4. Verify `school_local_date(school_id, statement_timestamp())` for every school and confirm no timezone is NULL, blank, padded or invalid.
+5. Only then run `go run ./cmd/migrate` to apply V97 onward, followed by `go run ./cmd/dbstatus`.
+
+Do not run the unbounded migration command before timezone reconciliation: V97 intentionally fails closed if any existing school lacks a valid timezone. If any migration reports an error or the database is dirty, stop and inspect the exact failed version; do not force the version or rerun blindly.
