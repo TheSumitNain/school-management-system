@@ -1,10 +1,10 @@
 # Staff Substitution — Current Status and Work Ledger
 
-**Live checkpoint:** 13 Dec 2026 · current PR/documentation head `62b5ae68af178e34067466e13431998d5cfb8f3e` · Staff Substitution runtime source checkpoint `d300f56f01bb70e610920eaadab656b81d071c8c` · dedicated Staff Substitution E2E source checkpoint `76b02aad9ae068269eaabf5e53cb82eb2fe834a0` (unchanged in the latest 38-commit range) · PR #8 remains open and Draft.
+**Live checkpoint:** 13 Dec 2026 · current PR/documentation head `a37aede9d9fabd56ce1b669e461221ae022584c5` · Staff Substitution runtime source checkpoint `d300f56f01bb70e610920eaadab656b81d071c8c` · dedicated Staff Substitution E2E source checkpoint `76b02aad9ae068269eaabf5e53cb82eb2fe834a0` (unchanged in the latest 38-commit range) · PR #8 remains open and Draft.
 
 ## Latest exact PR-head reconciliation — 13 Dec 2026, `651ec5e6`
 
-- This validation run was triggered on exact PR head `651ec5e61ca04db57ba21e8554d3bb237ea5c08f`. The subsequent commits `c76f5c47`, `3596c2c0` and `62b5ae68` are documentation-only evidence reconciliations; PR #8 remains open and Draft.
+- This validation run was triggered on exact PR head `651ec5e61ca04db57ba21e8554d3bb237ea5c08f`. The subsequent commits `c76f5c47`, `3596c2c0`, `62b5ae68` and `a37aede9` are documentation-only evidence reconciliations; PR #8 remains open and Draft.
 - Backend CI [49068499583](https://github.com/TheSumitNain/school-management-system/actions/runs/49068499583): **PASS** on exact PR head. Disposable migration-owner/runtime-role provisioning, migrations through V112, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration tests and `go vet` passed.
 - Frontend CI [49068499555](https://github.com/TheSumitNain/school-management-system/actions/runs/49068499555): TypeScript/Vite production build and Chromium installation **PASS**; full Playwright **240 passed / 9 failed**. Diagnostics artifact [16657093535](https://github.com/TheSumitNain/school-management-system/actions/runs/49068499555/artifacts/16657093535).
 - Reviewed the completed Playwright job log and uploaded failure artifact. All nine failures are outside Staff Substitution: Platform Admin onboarding (1), Staff Management attendance (1), shared Staff Management responsive (1), Student Management (1), and Teacher Assignments lifecycle (5). **No Staff Substitution-specific test appears in the failure list.** No flaky tests were reported in this run. Do not patch Staff Substitution for these unrelated failures.
