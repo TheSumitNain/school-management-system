@@ -1,3 +1,16 @@
+## 2026-12-14 — Current-head Staff Substitution CI reconciliation
+
+- Current branch / PR #8 head: `9155ab27fd7f7f3fd689140bfa9588ecc2da2617`. This head is a documentation-only status sync; the corrected application/test checkpoint remains `e57c82d61fc4c6915f87147699f29fd17145fdec`.
+- Frontend CI [49196617741](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617741): **SUCCESS** — TypeScript/Vite production build and all four Playwright shards passed.
+- Backend PR CI [49196617724](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617724) and backend push CI [49196582037](https://github.com/TheSumitNain/school-management-system/actions/runs/49196582037): **SUCCESS** — disposable migration-owner/runtime-role provisioning, migration chain, restricted-runtime privilege audit, protected-object ownership assertions, Go/PostgreSQL integration tests and `go vet` passed.
+- This supersedes the older 14 Dec modal-CI-pending/cancelled notes above. Do not rerun unchanged passing CI or repeat Staff Substitution implementation/tests without a new defect.
+- **DONE:** Staff Substitution modal theme/viewport E2E correction and complete branch browser/build + backend CI gates. The `.app-modal-content` scroll-owner assertion matches the shared modal CSS contract.
+- **PENDING / OPEN:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance. These require an authenticated school environment and must be recorded only after performed.
+- **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof remain dependent on deployment-owner provisioning evidence and approval. CI disposable roles are not production approval.
+- PR #8 remains **OPEN + DRAFT**, base `work`; do not merge or mark ready. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
+- **Next actionable item:** complete the authenticated School Admin acceptance and capture the desktop/mobile Light/Dark visual evidence; keep production DB work blocked until the deployment owner supplies the required evidence. No percentage is inferred from CI status.
+
+---
 ## 2026-12-14 — Staff Substitution modal theme × viewport regression coverage
 
 - Added automated acceptance to the existing `frontend/e2e/staff-substitution-responsive.spec.ts` for the Assign substitute modal in both Light and Dark theme token modes at 320, 390, 768, 1024 and 1440px.
