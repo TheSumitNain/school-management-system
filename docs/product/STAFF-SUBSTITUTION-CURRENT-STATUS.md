@@ -1,3 +1,16 @@
+## 2026-12-14 — Exact latest PR-head CI and release-gate reconciliation
+
+- PR #8 / branch head: `988ff4844da40e670cd194624fc6e037eaa737af` (base `work`), **OPEN + DRAFT**.
+- Frontend PR CI [49210020072](https://github.com/TheSumitNain/school-management-system/actions/runs/49210020072): **SUCCESS** on exact head `988ff484` — TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
+- Backend PR CI [49210020075](https://github.com/TheSumitNain/school-management-system/actions/runs/49210020075): **SUCCESS** on exact head `988ff484` — Go/PostgreSQL integration, disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership checks and `go vet` passed.
+- **DONE:** exact latest PR-head automated frontend/backend CI and all four Playwright shards. Do not rerun unchanged passing workflows.
+- **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance. Perform only in an authenticated approved school environment and record observed evidence.
+- **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof pending the deployment owner's actual provisioning artifact/procedure and explicit review. Disposable CI role checks are not production approval.
+- **RUNNING:** no active workflow remains for the two runs above.
+- PR #8 remains **OPEN + DRAFT**. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
+
+---
+
 ## 2026-12-14 — Exact latest PR-head CI and Staff Substitution release gates
 
 - PR #8 / branch head: `9175e1e50eb2059d44e435b0cdd8a3f04c1fd3` (base `work`), **OPEN + DRAFT**.
