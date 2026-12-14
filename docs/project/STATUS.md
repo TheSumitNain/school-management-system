@@ -1,3 +1,11 @@
+## 2026-12-14 — Staff Substitution modal theme × viewport regression coverage
+
+- Added automated acceptance to the existing `frontend/e2e/staff-substitution-responsive.spec.ts` for the Assign substitute modal in both Light and Dark theme token modes at 320, 390, 768, 1024 and 1440px.
+- The new assertions cover modal viewport bounds, horizontal fit, modal-owned vertical scrolling, reason-field/modal surface parity, visible Cancel/Assign actions and document-level horizontal overflow. Existing populated-history responsive/landscape checks are retained unchanged.
+- Code/test commit: `c2e0d2ace1875abb86ca0ec22d39ba5b91298467`. No runtime/API/backend/migration/DB change. Persistent databases remain untouched.
+- CI started for this exact commit: backend runs [49195511504](https://github.com/TheSumitNain/school-management-system/actions/runs/49195511504) and a duplicate [49195517139](https://github.com/TheSumitNain/school-management-system/actions/runs/49195517139) are in progress at disposable PostgreSQL setup. Frontend check is not yet visible for this exact commit; do not claim the new theme/viewport assertions pass until the Playwright job completes.
+- Next: inspect the existing exact-head workflow results (do not start duplicate runs), fix only a reproduced failure, then update the substitution current-status gate. Authenticated School Admin live acceptance remains OPEN; production DB-role provisioning remains BLOCKED pending deployment-owner evidence. PR #8 remains OPEN + DRAFT.
+
 ## 2026-12-14 — Staff Substitution modal CI result review
 
 - Reviewed the exact runs recorded in the 2026-12-13 modal checkpoint. Frontend [49123475159](https://github.com/TheSumitNain/school-management-system/actions/runs/49123475159) concluded **CANCELLED**: TypeScript/Vite production build completed successfully, but Chromium installation was cancelled and Playwright was skipped. This run is not browser-suite verification.
