@@ -305,7 +305,7 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
       expect(modalBounds!.x + modalBounds!.width, `Modal should not extend past the right viewport edge in ${theme} at ${width}px`).toBeLessThanOrEqual(width + 1);
       expect(await modal.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       expect(await modalContent.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-      expect(await modal.evaluate(element => ["auto", "scroll"].includes(getComputedStyle(element).overflowY))).toBe(true);
+      expect(await modalContent.evaluate(element => ["auto", "scroll"].includes(getComputedStyle(element).overflowY))).toBe(true);
 
       const modalSurface = await modal.evaluate(element => getComputedStyle(element).backgroundColor);
       const reasonSurface = await dialog.getByLabel("Reason").evaluate(element => getComputedStyle(element).backgroundColor);
