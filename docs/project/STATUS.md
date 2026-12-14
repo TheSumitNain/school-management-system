@@ -1,3 +1,15 @@
+## 2026-12-14 — Manual acceptance run sheet and documentation checkpoint
+
+- Latest application/test head with verified automated checks: `714b7716a7212030b030a541926ffd9ed819cbe0`; frontend PR CI [49202191997](https://github.com/TheSumitNain/school-management-system/actions/runs/49202191997) **SUCCESS** (build + all four Playwright shards), backend PR CI [49202192052](https://github.com/TheSumitNain/school-management-system/actions/runs/49202192052) **SUCCESS** (Go/PostgreSQL integration, disposable restricted-role provisioning/audit, protected-object ownership checks and vet).
+- Follow-up commits are documentation-only: current-status ledger now contains an actionable authenticated School Admin workflow + desktop/mobile Light/Dark acceptance run sheet; the Staff Substitution completion specification's top CI evidence block now points to the 14 Dec exact tested application/test head.
+- Latest PR/branch head before this status-only update: `4efa99d944733e24826063004e05c3d044474a26`. No application, E2E, API, migration or database source changed in this documentation batch.
+- **DONE:** acceptance run sheet documented in the existing authoritative status ledger; stale completion-spec CI header refreshed.
+- **OPEN / PENDING:** perform the run sheet in an authenticated approved school environment and record real outcomes. Do not mark items complete from mocked CI.
+- **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof until the deployment owner provides the actual provisioning artifact/procedure and explicit review.
+- PR #8 remains **OPEN + DRAFT**. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
+
+---
+
 ## 2026-12-14 — Latest PR-head CI and release-gate reconciliation
 
 - Verified PR #8 / branch head `714b7716a7212030b030a541926ffd9ed819cbe0`.
