@@ -1,3 +1,16 @@
+## 2026-12-14 — Latest PR-head CI and Staff Substitution gate reconciliation
+
+- Verified PR #8 / branch head `714b7716a7212030b030a541926ffd9ed819cbe0`.
+- Frontend PR CI [49202191997](https://github.com/TheSumitNain/school-management-system/actions/runs/49202191997): **SUCCESS** — TypeScript/Vite production build and all four Playwright shards passed.
+- Backend PR CI [49202192052](https://github.com/TheSumitNain/school-management-system/actions/runs/49202192052): **SUCCESS** — disposable owner/runtime role separation, migrations, runtime privilege audit, protected-object ownership checks, Go/PostgreSQL integration and `go vet` passed.
+- The only failure on the immediately preceding head was a Teacher Assignments E2E interaction after a rejected class-in-charge submit. Test-only commit `714b7716` reopens the autocomplete before choosing the eligible teacher; exact-head CI is now green. This is unrelated to Staff Substitution; no substitution runtime/API/DB change was needed.
+- **DONE:** current branch automated build, complete Playwright suite (four shards), and backend integration/vet gate. Do not repeat unchanged passing checks or alter passing Staff Substitution behavior without a new defect.
+- **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance. The existing automated responsive/theme matrix is not a substitute for manual visual review in an authenticated school environment.
+- **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof pending the deployment owner's actual provisioning artifact/procedure and explicit review. Disposable CI evidence is not production approval.
+- PR #8 remains **OPEN + DRAFT**. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
+
+---
+
 ## 2026-12-14 — Exact current PR-head CI verified (latest refresh)
 
 - PR #8 / branch head at verification: `03f04c4a655ee553ba64f592f6edb8bb07ea2fac`. This checkpoint is documentation-only; it does not alter application, test, migration or CI inputs.
