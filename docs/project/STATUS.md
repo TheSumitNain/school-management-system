@@ -1,3 +1,15 @@
+## 2026-12-14 — Latest exact PR-head CI refresh
+
+- PR #8 / branch head at verification: `03f04c4a655ee553ba64f592f6edb8bb07ea2fac`; this is the current checkpoint before this documentation-only status update.
+- Backend PR CI [49200863474](https://github.com/TheSumitNain/school-management-system/actions/runs/49200863474): **SUCCESS** on that exact head.
+- Frontend PR CI [49200863475](https://github.com/TheSumitNain/school-management-system/actions/runs/49200863475): **SUCCESS** on that exact head, including the configured frontend build and browser test workflow.
+- Automated exact-head CI is **DONE**; do not rerun unchanged passing workflows.
+- **OPEN:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance; record evidence only after these are performed in an authenticated school environment.
+- **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof pending deployment-owner provisioning artifact/procedure and explicit review. Disposable CI roles do not establish production approval.
+- PR #8 remains **OPEN + DRAFT**, base `work`; do not merge or mark ready. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
+
+---
+
 ## 2026-12-14 — Latest exact PR-head CI verified
 
 - PR #8 head at verification: `00784a697dc8b72ca188d96fd7b2871e08851f64`.
