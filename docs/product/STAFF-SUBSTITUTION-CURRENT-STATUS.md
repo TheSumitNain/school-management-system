@@ -1,3 +1,11 @@
+## 2026-12-14 — Modal theme and viewport acceptance added
+
+- Added the missing automated modal-specific visual/layout matrix to the existing dedicated responsive E2E: Light and Dark root theme tokens × 320/390/768/1024/1440px.
+- For each combination, the test opens and closes the actual Assign substitute modal and checks viewport containment, modal/content horizontal fit, modal vertical-scroll ownership, reason textarea surface parity, visible actions and document horizontal overflow. Existing populated history checks across standard widths and phone/tablet landscape remain intact.
+- Code/test commit: `c2e0d2ace1875abb86ca0ec22d39ba5b91298467`. This is E2E-only; no app runtime, API, DB or migration change. No local/persistent database was accessed.
+- Exact-head CI has started: backend runs [49195511504](https://github.com/TheSumitNain/school-management-system/actions/runs/49195511504) and [49195517139](https://github.com/TheSumitNain/school-management-system/actions/runs/49195517139) are currently in disposable PostgreSQL setup. Frontend Playwright result is not yet available for this commit.
+- **Current gate:** new modal theme/viewport regression is IMPLEMENTED / CI PENDING; do not mark visual acceptance complete until the exact-head Playwright result is green and authenticated desktop/mobile visual acceptance is recorded. Authenticated School Admin live acceptance remains OPEN. Production DB-role provisioning remains BLOCKED / NOT APPROVED pending deployment-owner procedure/evidence and deployment-equivalent restricted-runtime proof. PR #8 remains OPEN + DRAFT.
+
 
 ## 2026-12-14 — Full current-branch CI confirmation
 
