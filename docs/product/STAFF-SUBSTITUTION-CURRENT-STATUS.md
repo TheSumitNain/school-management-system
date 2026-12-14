@@ -1,9 +1,9 @@
-## 2026-12-14 — Exact latest PR-head CI and release-gate reconciliation
+## 2026-12-14 — Exact current PR-head CI and release-gate reconciliation
 
-- PR #8 / branch head: `988ff4844da40e670cd194624fc6e037eaa737af` (base `work`), **OPEN + DRAFT**.
-- Frontend PR CI [49210020072](https://github.com/TheSumitNain/school-management-system/actions/runs/49210020072): **SUCCESS** on exact head `988ff484` — TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
-- Backend PR CI [49210020075](https://github.com/TheSumitNain/school-management-system/actions/runs/49210020075): **SUCCESS** on exact head `988ff484` — Go/PostgreSQL integration, disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership checks and `go vet` passed.
-- **DONE:** exact latest PR-head automated frontend/backend CI and all four Playwright shards. Do not rerun unchanged passing workflows.
+- PR #8 / branch head: `914e175a4253679438dcad20afff7619480e6663` (base `work`), **OPEN + DRAFT**.
+- Backend PR CI [49210581591](https://github.com/TheSumitNain/school-management-system/actions/runs/49210581591): **SUCCESS** on exact head `914e175a` — Go/PostgreSQL integration, disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership checks and `go vet` passed.
+- Frontend PR CI [49210581646](https://github.com/TheSumitNain/school-management-system/actions/runs/49210581646): **SUCCESS** on exact head `914e175a` — TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
+- **DONE:** exact current PR-head automated frontend/backend CI and all four Playwright shards. Do not rerun unchanged passing workflows.
 - **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance. Perform only in an authenticated approved school environment and record observed evidence.
 - **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof pending the deployment owner's actual provisioning artifact/procedure and explicit review. Disposable CI role checks are not production approval.
 - **RUNNING:** no active workflow remains for the two runs above.
