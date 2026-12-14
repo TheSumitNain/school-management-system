@@ -1,4 +1,4 @@
-## 2026-12-14 — Exact PR-head CI completion and release-gate checkpoint
+## 2026-12-14 — CI completion and release-gate checkpoint
 
 - Latest PR/branch head after this documentation-only reconciliation: `052a1ddcbb77fe3e7d9482874ca7ab5b89f888fe`; exact application/test head covered by the CI runs below: `c200f4acdae8acc62e441a8e0158954dbbd6f496`.
 - Frontend PR CI [49203264627](https://github.com/TheSumitNain/school-management-system/actions/runs/49203264627): **SUCCESS** — TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
