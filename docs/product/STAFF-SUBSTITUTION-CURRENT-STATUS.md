@@ -1,3 +1,16 @@
+## 2026-12-14 — Exact latest PR-head CI completed successfully
+
+- Verified PR #8 head `00784a697dc8b72ca188d96fd7b2871e08851f64`.
+- Backend PR CI [49199783970](https://github.com/TheSumitNain/school-management-system/actions/runs/49199783970): **SUCCESS**. Disposable migration-owner/runtime-role provisioning, role separation, complete migration chain, restricted-runtime privilege audit, protected-object ownership assertions, Go/PostgreSQL integration tests and `go vet` all completed successfully.
+- Frontend PR CI [49199783955](https://github.com/TheSumitNain/school-management-system/actions/runs/49199783955): **SUCCESS**. TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all completed successfully.
+- This is the latest exact-head automated CI evidence and supersedes the prior `d403f41c...` head reference above. Do not rerun unchanged passing workflows.
+- **DONE:** exact PR-head backend and frontend CI, including all four browser shards.
+- **OPEN:** authenticated School Admin live acceptance and actual desktop/mobile Light/Dark visual acceptance. These require a real authenticated school environment and recorded results; CI does not substitute for them.
+- **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof remain dependent on the deployment owner's actual provisioning artifact/procedure and approval. Disposable CI roles are not production approval.
+- PR #8 remains **OPEN + DRAFT**, base `work`; do not merge or mark ready. No persistent `school_management` database, local DB roles/migrations, production grants, secrets or settings were changed.
+
+---
+
 ## 2026-12-14 — Exact PR-head CI completed successfully
 
 - Verified branch / PR #8 head `d403f41c970e5468fd0af9fb28a4729a874312d4`; this is documentation-only beyond the already validated application/test checkpoint.
