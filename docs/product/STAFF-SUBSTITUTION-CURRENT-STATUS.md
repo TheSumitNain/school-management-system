@@ -1,6 +1,6 @@
 ## 2026-12-14 — Latest exact PR-head CI and Staff Substitution release gates
 
-- PR #8 / branch head verified: `f688ad5f7269261dfd6d19ca72ca6ac0e24843a8`. The three commits after exact CI-tested application/test head `e5330726e32fe565f74dae08f660860689835f49` are documentation-only; no app/test changes are pending validation. Frontend and Backend PR workflows both completed successfully on the exact tested head `e5330726`.
+- PR #8 / branch head has advanced through documentation-only commits beyond exact CI-tested application/test head `e5330726e32fe565f74dae08f660860689835f49`. No application, E2E, API, migration or database source changed after that tested head; no app/test changes are pending validation. Frontend and Backend PR workflows both completed successfully on exact tested head `e5330726`.
 - Frontend PR CI [49204474724](https://github.com/TheSumitNain/school-management-system/actions/runs/49204474724): **SUCCESS** — TypeScript/Vite production build and Playwright browser acceptance shards 1/4, 2/4, 3/4 and 4/4 all passed.
 - Backend PR CI [49204474717](https://github.com/TheSumitNain/school-management-system/actions/runs/49204474717): **SUCCESS** — disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership checks, Go/PostgreSQL integration and `go vet` all passed.
 - **DONE:** exact latest PR-head frontend build, all four Playwright shards, backend integration and vet. Do not rerun unchanged passing workflows.
