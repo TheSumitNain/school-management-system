@@ -1,9 +1,9 @@
-## 2026-12-14 — CI evidence and Staff Substitution gate reconciliation
+## 2026-12-14 — Latest exact PR-head CI and Staff Substitution release gates
 
-- Starting PR/branch head for this documentation reconciliation: `052a1ddcbb77fe3e7d9482874ca7ab5b89f888fe`. Exact application/test head covered by Frontend and Backend CI: `c200f4acdae8acc62e441a8e0158954dbbd6f496`. All commits in this reconciliation are documentation-only; no app, E2E, API, migration or DB source changed after the tested head.
-- Frontend PR CI [49203264627](https://github.com/TheSumitNain/school-management-system/actions/runs/49203264627): **SUCCESS** — TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
-- Backend PR CI [49203264764](https://github.com/TheSumitNain/school-management-system/actions/runs/49203264764): **SUCCESS** — disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership checks, Go/PostgreSQL integration and `go vet` all passed.
-- **DONE:** exact latest PR-head automated frontend/backend CI, including all four Playwright shards. Do not rerun unchanged passing workflows.
+- PR #8 / branch head verified: `e5330726e32fe565f74dae08f660860689835f49`. Exact-head Frontend and Backend PR workflows both completed successfully on this SHA; no app/test changes are pending validation.
+- Frontend PR CI [49204474724](https://github.com/TheSumitNain/school-management-system/actions/runs/49204474724): **SUCCESS** — TypeScript/Vite production build and Playwright browser acceptance shards 1/4, 2/4, 3/4 and 4/4 all passed.
+- Backend PR CI [49204474717](https://github.com/TheSumitNain/school-management-system/actions/runs/49204474717): **SUCCESS** — disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership checks, Go/PostgreSQL integration and `go vet` all passed.
+- **DONE:** exact latest PR-head frontend build, all four Playwright shards, backend integration and vet. Do not rerun unchanged passing workflows.
 - **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance. The automated responsive/theme matrix is not a substitute for manual review in an authenticated school environment.
 - **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof pending the deployment owner's actual provisioning artifact/procedure and explicit review. Disposable CI evidence is not production approval.
 - PR #8 remains **OPEN + DRAFT**. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
