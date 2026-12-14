@@ -293,7 +293,7 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
       await page.getByRole("button", { name: "Add substitution", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Assign substitute" });
       await expect(dialog).toBeVisible();
-      const modal = dialog.locator(".app-modal");
+      const modal = dialog;
       const modalContent = dialog.locator(".app-modal-content");
       await expect(dialog.getByLabel("Reason")).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
