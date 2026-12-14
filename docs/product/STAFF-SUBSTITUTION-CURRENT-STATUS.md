@@ -1,12 +1,16 @@
-## 2026-12-14 — Latest PR-head CI and Staff Substitution gate reconciliation
+## 2026-12-14 — Exact latest PR-head CI and Staff Substitution gate reconciliation
 
-- Exact tested application/test head: `714b7716a7212030b030a541926ffd9ed819cbe0`. The current PR/docs head is tracked in `docs/project/STATUS.md`; subsequent commits are documentation-only and do not change the tested application/test tree.
-- Frontend PR CI [49202191997](https://github.com/TheSumitNain/school-management-system/actions/runs/49202191997): **SUCCESS** — TypeScript/Vite production build and all four Playwright shards passed.
-- Backend PR CI [49202192052](https://github.com/TheSumitNain/school-management-system/actions/runs/49202192052): **SUCCESS** — disposable owner/runtime role separation, migrations, runtime privilege audit, protected-object ownership checks, Go/PostgreSQL integration and `go vet` passed.
-- The only failure on the immediately preceding head was a Teacher Assignments E2E interaction after a rejected class-in-charge submit. Test-only commit `714b7716` reopens the autocomplete before choosing the eligible teacher; exact-head CI is now green. This is unrelated to Staff Substitution; no substitution runtime/API/DB change was needed.
-- **DONE:** current branch automated build, complete Playwright suite (four shards), and backend integration/vet gate. Do not repeat unchanged passing checks or alter passing Staff Substitution behavior without a new defect.
-- **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance. The existing automated responsive/theme matrix is not a substitute for manual visual review in an authenticated school environment.
+- Exact PR/docs head verified: `c200f4acdae8acc62e441a8e0158954dbbd6f496`. This is a documentation-only checkpoint beyond the already tested application/test tree; no app, E2E, API, migration or DB source changed.
+- Frontend PR CI [49203264627](https://github.com/TheSumitNain/school-management-system/actions/runs/49203264627): **SUCCESS** — TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
+- Backend PR CI [49203264764](https://github.com/TheSumitNain/school-management-system/actions/runs/49203264764): **SUCCESS** — disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership checks, Go/PostgreSQL integration and `go vet` all passed.
+- **DONE:** exact latest PR-head automated frontend/backend CI, including all four Playwright shards. Do not rerun unchanged passing workflows.
+- **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance. The automated responsive/theme matrix is not a substitute for manual review in an authenticated school environment.
 - **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof pending the deployment owner's actual provisioning artifact/procedure and explicit review. Disposable CI evidence is not production approval.
+- PR #8 remains **OPEN + DRAFT**. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
+
+### Manual acceptance run sheet — pending evidence, not yet performed
+
+Use this checklist only in an authenticated, approved school test environment. Do not record PASS from CI fixtures or screenshots of a mocked session. Capture the application build/commit, environment, school timezone, actor/role, browser and viewport, theme, timestamp, outcome, and a redacted evidence reference for each run.
 - PR #8 remains **OPEN + DRAFT**. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
 
 ### Manual acceptance run sheet — pending evidence, not yet performed
