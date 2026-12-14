@@ -1,3 +1,16 @@
+## 2026-12-14 — Latest PR-head CI and release-gate reconciliation
+
+- Verified PR #8 / branch head `714b7716a7212030b030a541926ffd9ed819cbe0`.
+- Frontend PR CI [49202191997](https://github.com/TheSumitNain/school-management-system/actions/runs/49202191997): **SUCCESS**. TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
+- Backend PR CI [49202192052](https://github.com/TheSumitNain/school-management-system/actions/runs/49202192052): **SUCCESS**. Disposable migration-owner/runtime-role provisioning, migration chain, restricted-runtime privilege audit, protected-object ownership assertions, Go/PostgreSQL integration tests and `go vet` all passed.
+- The frontend failure on prior docs head `954cc825` was isolated to the Teacher Assignments class-in-charge E2E autocomplete reopening after a rejected validation submit. Test-only correction `714b7716` explicitly reopens the field before selecting the eligible teacher; current-head CI confirms the correction. No Staff Substitution runtime change was made.
+- **DONE:** latest exact-head automated frontend/backend CI and all Playwright shards. Do not rerun unchanged passing workflows.
+- **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance. These require a real authenticated school environment and recorded evidence; CI is not a substitute.
+- **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof pending the deployment owner's actual provisioning artifact/procedure and explicit review. Disposable CI roles do not approve production provisioning.
+- PR #8 remains **OPEN + DRAFT**, base `work`; do not merge or mark ready. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
+
+---
+
 ## 2026-12-14 — Latest exact PR-head CI refresh
 
 - PR #8 / branch head at verification: `03f04c4a655ee553ba64f592f6edb8bb07ea2fac`; this is the current checkpoint before this documentation-only status update.
