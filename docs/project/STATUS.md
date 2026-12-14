@@ -1,9 +1,9 @@
-## 2026-12-14 — CI completion and release-gate checkpoint
+## 2026-12-14 — Latest exact PR-head CI and release-gate checkpoint
 
-- Latest PR/branch head after this documentation-only reconciliation: `052a1ddcbb77fe3e7d9482874ca7ab5b89f888fe`; exact application/test head covered by the CI runs below: `c200f4acdae8acc62e441a8e0158954dbbd6f496`.
-- Frontend PR CI [49203264627](https://github.com/TheSumitNain/school-management-system/actions/runs/49203264627): **SUCCESS** — TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
-- Backend PR CI [49203264764](https://github.com/TheSumitNain/school-management-system/actions/runs/49203264764): **SUCCESS** — disposable migration-owner/runtime-role separation, migrations, restricted-runtime privilege audit, protected-object ownership assertions, Go/PostgreSQL integration and `go vet` all passed.
-- Updated the Staff Substitution current-status ledger and page completion specification with these exact run IDs. This batch is documentation-only; no application, E2E, API, migration, database, deployment or secret changes.
+- PR #8 / branch head verified: `e5330726e32fe565f74dae08f660860689835f49`; both workflows below ran on this exact SHA.
+- Frontend PR CI [49204474724](https://github.com/TheSumitNain/school-management-system/actions/runs/49204474724): **SUCCESS** — TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
+- Backend PR CI [49204474717](https://github.com/TheSumitNain/school-management-system/actions/runs/49204474717): **SUCCESS** — disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership assertions, Go/PostgreSQL integration and `go vet` all passed.
+- Updated the Staff Substitution current-status ledger and page completion specification with exact-head run IDs. This batch is documentation-only; no application, E2E, API, migration, database, deployment or secret changes.
 - **DONE:** exact PR-head automated frontend/backend CI and all four Playwright shards. Do not rerun unchanged passing workflows.
 - **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance; execute the existing run sheet only in an authenticated approved school environment and record observed evidence.
 - **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof until the deployment owner supplies the actual provisioning artifact/procedure and it is reviewed/tested. Disposable CI roles are not production approval.
