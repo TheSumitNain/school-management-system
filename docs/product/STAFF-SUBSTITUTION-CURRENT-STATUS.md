@@ -976,3 +976,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Backend CI run 49133399835: **SUCCESS**. Go tests, PostgreSQL integration tests, and go vet passed.
 - This validates the two modal/backdrop test corrections recorded above. No reruns of the passing jobs requested; no application or database changes in this validation batch.
 - PR #8 remains OPEN + DRAFT with base branch work. Continue with the next still-pending Staff Substitution checklist item; do not repeat completed CI checks.
+
+## Current-head CI validation — 14 Dec 2026 (head e57c82d6)
+
+- Frontend CI [49196617741](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617741): **SUCCESS** on exact branch head `e57c82d61fc4c6915f87147699f29fd17145fdec`. TypeScript/Vite production build **PASS**; Playwright shards 1/4, 2/4, 3/4 and 4/4 **PASS**.
+- Backend PR CI [49196617724](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617724): **SUCCESS**. Backend push CI [49196582037](https://github.com/TheSumitNain/school-management-system/actions/runs/49196582037): **SUCCESS**. Both completed Go tests, PostgreSQL integration and `go vet`.
+- This validates the modal scroll-owner assertion correction committed in `b3bda7d1`; the test now checks vertical scrolling on `.app-modal-content`, matching the existing modal CSS contract. The associated documentation correction was committed in `e57c82d6`.
+- Do not rerun these passing CI checks or change Staff Substitution runtime/test code without a new relevant defect. No production or persistent database was accessed or changed.
+- Remaining release gates are manual: authenticated School Admin workflow acceptance and desktop/mobile Light/Dark visual acceptance. Production DB-role provisioning and deployment-equivalent restricted-runtime proof remain **BLOCKED** pending deployment-owner evidence and approval. PR #8 remains **OPEN + DRAFT**; do not merge or mark ready based on CI alone.
