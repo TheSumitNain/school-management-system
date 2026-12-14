@@ -284,4 +284,39 @@ test("Staff Substitution remains usable in phone and tablet landscape", async ({
     const actions = record.locator(".staff-substitution-record-actions");
     if (await actions.count()) expect(await actions.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   }
+  for (const theme of ["light", "dark"] as const) {
+    await page.locator("html").evaluate((element, value) => {
+      element.setAttribute("data-theme", value);
+    }, theme);
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.getByRole("button", { name: "Add substitution", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Assign substitute" });
+      await expect(dialog).toBeVisible();
+      const modal = dialog.locator(".app-modal");
+      const modalContent = dialog.locator(".app-modal-content");
+      await expect(dialog.getByLabel("Reason")).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Assign substitute", exact: true })).toBeVisible();
+
+      const modalBounds = await modal.boundingBox();
+      expect(modalBounds, `Assign substitute modal should have bounds in ${theme} theme at ${width}px`).not.toBeNull();
+      expect(modalBounds!.x, `Modal should not extend past the left viewport edge in ${theme} at ${width}px`).toBeGreaterThanOrEqual(0);
+      expect(modalBounds!.x + modalBounds!.width, `Modal should not extend past the right viewport edge in ${theme} at ${width}px`).toBeLessThanOrEqual(width + 1);
+      expect(await modal.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      expect(await modalContent.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      expect(await modal.evaluate(element => ["auto", "scroll"].includes(getComputedStyle(element).overflowY))).toBe(true);
+
+      const modalSurface = await modal.evaluate(element => getComputedStyle(element).backgroundColor);
+      const reasonSurface = await dialog.getByLabel("Reason").evaluate(element => getComputedStyle(element).backgroundColor);
+      expect(reasonSurface, `Reason field should use the modal surface in ${theme} theme at ${width}px`).toBe(modalSurface);
+      await expect.poll(
+        () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        { message: `Assign substitute modal should not cause horizontal overflow in ${theme} theme at ${width}px` },
+      ).toBe(true);
+
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+  }
 });
