@@ -1,16 +1,11 @@
 ## 2026-12-14 — Exact latest PR-head CI and Staff Substitution gate reconciliation
 
-- Exact PR/docs head verified: `c200f4acdae8acc62e441a8e0158954dbbd6f496`. This is a documentation-only checkpoint beyond the already tested application/test tree; no app, E2E, API, migration or DB source changed.
+- Latest PR/branch head at this documentation reconciliation: `052a1ddcbb77fe3e7d9482874ca7ab5b89f888fe` (three documentation-only commits beyond the CI-tested tree). Exact application/test head covered by Frontend and Backend CI: `c200f4acdae8acc62e441a8e0158954dbbd6f496`. No app, E2E, API, migration or DB source changed after the tested head.
 - Frontend PR CI [49203264627](https://github.com/TheSumitNain/school-management-system/actions/runs/49203264627): **SUCCESS** — TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
 - Backend PR CI [49203264764](https://github.com/TheSumitNain/school-management-system/actions/runs/49203264764): **SUCCESS** — disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership checks, Go/PostgreSQL integration and `go vet` all passed.
 - **DONE:** exact latest PR-head automated frontend/backend CI, including all four Playwright shards. Do not rerun unchanged passing workflows.
 - **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance. The automated responsive/theme matrix is not a substitute for manual review in an authenticated school environment.
 - **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof pending the deployment owner's actual provisioning artifact/procedure and explicit review. Disposable CI evidence is not production approval.
-- PR #8 remains **OPEN + DRAFT**. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
-
-### Manual acceptance run sheet — pending evidence, not yet performed
-
-Use this checklist only in an authenticated, approved school test environment. Do not record PASS from CI fixtures or screenshots of a mocked session. Capture the application build/commit, environment, school timezone, actor/role, browser and viewport, theme, timestamp, outcome, and a redacted evidence reference for each run.
 - PR #8 remains **OPEN + DRAFT**. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
 
 ### Manual acceptance run sheet — pending evidence, not yet performed
