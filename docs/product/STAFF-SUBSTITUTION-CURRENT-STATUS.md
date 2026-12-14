@@ -1,6 +1,6 @@
 ## 2026-12-14 — Latest PR-head CI and Staff Substitution gate reconciliation
 
-- Verified PR #8 / branch head `714b7716a7212030b030a541926ffd9ed819cbe0`.
+- Exact tested application/test head: `714b7716a7212030b030a541926ffd9ed819cbe0`. The current PR/docs head is tracked in `docs/project/STATUS.md`; subsequent commits are documentation-only and do not change the tested application/test tree.
 - Frontend PR CI [49202191997](https://github.com/TheSumitNain/school-management-system/actions/runs/49202191997): **SUCCESS** — TypeScript/Vite production build and all four Playwright shards passed.
 - Backend PR CI [49202192052](https://github.com/TheSumitNain/school-management-system/actions/runs/49202192052): **SUCCESS** — disposable owner/runtime role separation, migrations, runtime privilege audit, protected-object ownership checks, Go/PostgreSQL integration and `go vet` passed.
 - The only failure on the immediately preceding head was a Teacher Assignments E2E interaction after a rejected class-in-charge submit. Test-only commit `714b7716` reopens the autocomplete before choosing the eligible teacher; exact-head CI is now green. This is unrelated to Staff Substitution; no substitution runtime/API/DB change was needed.
