@@ -9,6 +9,30 @@
 - **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof pending the deployment owner's actual provisioning artifact/procedure and explicit review. Disposable CI evidence is not production approval.
 - PR #8 remains **OPEN + DRAFT**. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
 
+### Manual acceptance run sheet — pending evidence, not yet performed
+
+Use this checklist only in an authenticated, approved school test environment. Do not record PASS from CI fixtures or screenshots of a mocked session. Capture the application build/commit, environment, school timezone, actor/role, browser and viewport, theme, timestamp, outcome, and a redacted evidence reference for each run.
+
+**School Admin workflow**
+- [ ] Confirm an authorized School Admin can open Staff Substitution; confirm a role without `staff.substitutions.manage` cannot perform restricted actions.
+- [ ] Create dated cover: choose affected lesson/date, verify eligible candidates and workload ordering, assign substitute, then confirm saved record and audit/history entry.
+- [ ] Replace active cover: verify old cover remains active until confirmation succeeds; confirm old/new substitute and replacement reason are retained in history.
+- [ ] Cancel an eligible today/future cover; verify completed/past cover cannot be cancelled and cancelled history remains visible.
+- [ ] Record an uncovered lesson with mandatory reason; verify it appears as open history and resolves only after a successful cover assignment.
+- [ ] Verify date/staff filters, pagination, page reset/recovery, and CSV export preserve the selected filters and do not download partial data on an export error.
+- [ ] Verify conflict/validation recovery (leave, timetable slot, ineligible candidate, stale candidate) leaves no false success and allows a safe retry.
+- [ ] Verify tenant isolation and teacher-facing visibility: a substitute sees only their own upcoming covers.
+
+**Visual acceptance matrix**
+- [ ] Desktop Light
+- [ ] Desktop Dark
+- [ ] Mobile Light
+- [ ] Mobile Dark
+- [ ] Assign substitute modal: viewport containment, vertical scroll ownership, visible actions, textarea/control surface parity, and no horizontal overflow.
+- [ ] History/filter/export controls remain usable at phone and tablet widths, including landscape.
+
+**Evidence disposition:** leave each item unchecked until observed in the live authenticated environment. Record defects with exact page, role, viewport/theme, reproduction steps and redacted screenshot/trace; do not infer production DB-role approval from this acceptance run.
+
 ---
 
 ## 2026-12-14 — Exact current PR-head CI verified (latest refresh)
