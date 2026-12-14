@@ -10,10 +10,6 @@
 - Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
 
 ### Manual acceptance run sheet — pending evidence, not yet performed
-- **RUNNING:** no active workflow or implementation process was observed at this checkpoint.
-- Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
-
-### Manual acceptance run sheet — pending evidence, not yet performed
 
 Use this checklist only in an authenticated, approved school test environment. Do not record PASS from CI fixtures or screenshots of a mocked session. Capture the application build/commit, environment, school timezone, actor/role, browser and viewport, theme, timestamp, outcome, and a redacted evidence reference for each run.
 
