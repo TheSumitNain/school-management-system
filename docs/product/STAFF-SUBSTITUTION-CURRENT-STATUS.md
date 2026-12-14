@@ -1,3 +1,16 @@
+## 2026-12-14 — Exact PR-head CI completed successfully
+
+- Verified branch / PR #8 head `d403f41c970e5468fd0af9fb28a4729a874312d4`; this is documentation-only beyond the already validated application/test checkpoint.
+- Backend PR CI [49197903945](https://github.com/TheSumitNain/school-management-system/actions/runs/49197903945): **SUCCESS**. Disposable migration-owner/runtime-role provisioning, role separation, complete migration chain, restricted-runtime privilege audit, protected-object ownership assertions, full Go/PostgreSQL integration tests and `go vet` all completed successfully.
+- Frontend PR CI [49197903948](https://github.com/TheSumitNain/school-management-system/actions/runs/49197903948): **SUCCESS**. TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all completed successfully.
+- This closes the exact current PR-head automated CI gate. Do not rerun unchanged passing workflows.
+- **DONE:** corrected application/test checkpoint CI and exact current PR-head backend/frontend CI.
+- **OPEN:** authenticated School Admin live acceptance and actual desktop/mobile Light/Dark visual acceptance. These require a real authenticated school environment and recorded results; CI does not substitute for them.
+- **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof remain dependent on the deployment owner's actual provisioning artifact/procedure and approval. Disposable CI roles are not production approval.
+- PR #8 remains **OPEN + DRAFT**, base `work`; do not merge or mark ready. No persistent `school_management` database, local DB roles/migrations, production grants, secrets or settings were changed.
+
+---
+
 ## 2026-12-14 — Corrected modal regression CI verified
 
 - Verified the existing exact correction runs (no rerun): frontend [49196617741](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617741) completed **SUCCESS**. TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all completed successfully.
