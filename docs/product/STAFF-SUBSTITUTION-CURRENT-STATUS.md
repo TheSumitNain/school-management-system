@@ -1,3 +1,14 @@
+## 2026-12-14 — Corrected modal regression CI verified
+
+- Verified the existing exact correction runs (no rerun): frontend [49196617741](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617741) completed **SUCCESS**. TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all completed successfully.
+- Backend PR [49196617724](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617724) and backend push [49196582037](https://github.com/TheSumitNain/school-management-system/actions/runs/49196582037) both completed **SUCCESS**; Go/PostgreSQL integration and `go vet` passed.
+- This closes the automated CI gate for corrected application/test checkpoint `e57c82d61fc4c6915f87147699f29fd17145fdec`. The scroll-owner correction is test-only; `.app-modal-content` correctly owns vertical scrolling while `.app-modal` keeps its chrome stationary.
+- **DONE:** current corrected frontend build + all four browser shards, and backend PR/push CI. Do not repeat these unchanged passing workflows.
+- **OPEN:** authenticated School Admin live acceptance and actual desktop/mobile Light/Dark visual acceptance. These are manual environment-dependent gates; no evidence has been supplied that they were performed.
+- **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof pending the deployment owner's actual provisioning artifact/procedure. Disposable CI role evidence is not production approval.
+- PR #8 remains **OPEN + DRAFT**. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched. The project-level status ledger records the same gate state.
+
+---
 ## 2026-12-14 — Modal scroll-owner assertion correction
 
 - Corrected the new modal viewport E2E to assert vertical scrolling on `.app-modal-content`, not the outer `.app-modal`. The shared modal stylesheet intentionally sets the outer dialog to `overflow: hidden` so its chrome stays stationary; the content region owns `overflow-y: auto`. This was a test expectation mismatch, not a runtime layout defect.
