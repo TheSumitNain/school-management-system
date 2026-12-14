@@ -1,9 +1,10 @@
 
 ## 2026-12-14 — Full current-branch CI confirmation
 
-- Exact feature branch and PR #8 head: `b59cafed0503dffa02b350fb5b412f6614c70063`; PR remains **OPEN + DRAFT**, base `work`.
-- Frontend CI [49133959597](https://github.com/TheSumitNain/school-management-system/actions/runs/49133959597): **PASS** on this exact head — TypeScript/Vite production build and all four Playwright shards (1/4 through 4/4) passed.
-- Backend CI [49133959626](https://github.com/TheSumitNain/school-management-system/actions/runs/49133959626): **PASS** on this exact head — Go tests, PostgreSQL integration and `go vet`.
+- CI-tested application/test tree: `b59cafed0503dffa02b350fb5b412f6614c70063`; this status-ledger commit changes documentation only.
+- Frontend CI [49133959597](https://github.com/TheSumitNain/school-management-system/actions/runs/49133959597): **PASS** on that exact application/test tree — TypeScript/Vite production build and all four Playwright shards (1/4 through 4/4) passed.
+- Backend CI [49133959626](https://github.com/TheSumitNain/school-management-system/actions/runs/49133959626): **PASS** on that exact application/test tree — Go tests, PostgreSQL integration and `go vet`.
+- PR #8 remains **OPEN + DRAFT**, base `work`; do not merge or mark ready.
 - This closes the full repository automated browser/build gate for the current branch head, in addition to the Staff Substitution focused functional and responsive evidence below. The older targeted-validation-needed note in the 13 Dec filter-polish checkpoint is superseded by this current-head result.
 - Remaining release gates are external/manual: authenticated School Admin live acceptance; desktop/mobile Light/Dark visual acceptance; and deployment-owner production DB-role provisioning evidence plus deployment-equivalent restricted-runtime proof (**BLOCKED**). Do not infer these from CI.
 - No persistent DB, local DB roles, migrations, production grants, secrets or settings were changed. Do not repeat passing CI without relevant source/test changes. PR #8 remains Draft; do not merge or mark ready.
