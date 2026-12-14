@@ -1,3 +1,12 @@
+## 2026-12-14 — Modal scroll-owner assertion correction
+
+- Corrected the new modal viewport E2E to assert vertical scrolling on `.app-modal-content`, not the outer `.app-modal`. The shared modal stylesheet intentionally sets the outer dialog to `overflow: hidden` so its chrome stays stationary; the content region owns `overflow-y: auto`. This was a test expectation mismatch, not a runtime layout defect.
+- Previous exact-head frontend run [49196033435](https://github.com/TheSumitNain/school-management-system/actions/runs/49196033435): build **PASS**; Playwright shards 1/4, 2/4 and 3/4 **PASS**; shard 4 **61 passed / 1 failed** solely at the incorrect scroll-owner assertion in `staff-substitution-responsive.spec.ts:308` (retry reproduced it). Backend runs [49196033817](https://github.com/TheSumitNain/school-management-system/actions/runs/49196033817) and [49196027719](https://github.com/TheSumitNain/school-management-system/actions/runs/49196027719): **PASS**.
+- Test-only correction commit: `b3bda7d18903eed2d40d4f7839ee5c9d5738ce6c`. No application runtime, API, backend, migration or database change. Fresh CI is required for this changed assertion; do not treat the prior shard-4 failure as a product defect or repeat the already-passing backend validation.
+- Authenticated School Admin live acceptance and manual desktop/mobile Light/Dark visual acceptance remain **OPEN**. Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner evidence and deployment-equivalent restricted-runtime proof. PR #8 remains **OPEN + DRAFT**; persistent `school_management` and production roles/settings remain untouched.
+
+---
+
 ## 2026-12-14 — Modal theme and viewport acceptance added
 
 - Added the missing automated modal-specific visual/layout matrix to the existing dedicated responsive E2E: Light and Dark root theme tokens × 320/390/768/1024/1440px.
