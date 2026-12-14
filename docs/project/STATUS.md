@@ -1,3 +1,16 @@
+## 2026-12-14 — Exact PR-head CI completion and release-gate checkpoint
+
+- Verified PR #8 head before this documentation-only reconciliation: `c200f4acdae8acc62e441a8e0158954dbbd6f496`.
+- Frontend PR CI [49203264627](https://github.com/TheSumitNain/school-management-system/actions/runs/49203264627): **SUCCESS** — TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
+- Backend PR CI [49203264764](https://github.com/TheSumitNain/school-management-system/actions/runs/49203264764): **SUCCESS** — disposable migration-owner/runtime-role separation, migrations, restricted-runtime privilege audit, protected-object ownership assertions, Go/PostgreSQL integration and `go vet` all passed.
+- Updated the Staff Substitution current-status ledger and page completion specification with these exact run IDs. This batch is documentation-only; no application, E2E, API, migration, database, deployment or secret changes.
+- **DONE:** exact PR-head automated frontend/backend CI and all four Playwright shards. Do not rerun unchanged passing workflows.
+- **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance; execute the existing run sheet only in an authenticated approved school environment and record observed evidence.
+- **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof until the deployment owner supplies the actual provisioning artifact/procedure and it is reviewed/tested. Disposable CI roles are not production approval.
+- PR #8 remains **OPEN + DRAFT**. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
+
+---
+
 ## 2026-12-14 — Manual acceptance run sheet and documentation checkpoint
 
 - Latest application/test head with verified automated checks: `714b7716a7212030b030a541926ffd9ed819cbe0`; frontend PR CI [49202191997](https://github.com/TheSumitNain/school-management-system/actions/runs/49202191997) **SUCCESS** (build + all four Playwright shards), backend PR CI [49202192052](https://github.com/TheSumitNain/school-management-system/actions/runs/49202192052) **SUCCESS** (Go/PostgreSQL integration, disposable restricted-role provisioning/audit, protected-object ownership checks and vet).
