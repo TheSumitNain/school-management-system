@@ -202,21 +202,21 @@
 
 ## 1. Current decision
 
-**Staff Substitution-specific browser scenarios have no failures in the latest exact-head full run; the overall repository browser gate is still FAIL and the page/release remains NOT COMPLETE. PR #8 must remain Draft.** Current exact-head evidence is recorded in the reconciliation block above and the gate matrix below.
+**Automated Staff Substitution and repository CI gates are green on the corrected application/test checkpoint.** Frontend build and all four Playwright shards passed in [49196617741](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617741); backend PR and push checks passed in [49196617724](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617724) and [49196582037](https://github.com/TheSumitNain/school-management-system/actions/runs/49196582037). Exact corrected application/test checkpoint: `e57c82d61fc4c6915f87147699f29fd17145fdec`. The later `e402a6c9` change updates documentation only.
 
-Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending the deployment owner's actual provisioning artifact/procedure and deployment-equivalent restricted-runtime proof. Authenticated School Admin live acceptance remains **OPEN**. No production grants, secrets or database settings were changed.
+**Release remains NOT COMPLETE.** Authenticated School Admin live acceptance and actual desktop/mobile Light/Dark visual acceptance remain **OPEN**. Production DB-role provisioning and deployment-equivalent restricted-runtime proof remain **BLOCKED / NOT APPROVED** pending the deployment owner's actual provisioning artifact/procedure and review. PR #8 remains OPEN + DRAFT.
 
-Do not publish a precise overall completion percentage as a measured fact. There is no agreed weighted checklist that makes a percentage reproducible. Report progress by the gate matrix below.
+Do not publish a precise overall completion percentage as a measured fact; there is no agreed weighted checklist. Report progress by the gate matrix below. Do not run migrations against persistent `school_management`.
 
 ## 2. Verified implementation and repository baseline
 
-- Documentation-only reconciliation commits after the tested PR head do not alter application or E2E source. The tested application/runtime source checkpoint remains `d300f56f01bb70e610920eaadab656b81d071c8c`. The intervening documentation-only commits do not alter Staff Substitution runtime or E2E source.
-- Backend CI [49063901396](https://github.com/TheSumitNain/school-management-system/actions/runs/49063901396) passed on tested PR head `7a06f91`, including disposable migration-owner/runtime-role separation, migration chain, restricted-runtime privilege audit, protected-object ownership assertions, PostgreSQL integration and `go vet`.
-- Frontend CI [49063901380](https://github.com/TheSumitNain/school-management-system/actions/runs/49063901380) passed TypeScript/Vite build and Chromium setup; Playwright completed **237 passed / 12 failed**. All 25 Staff Substitution-named scenarios passed. Artifact [16655760606](https://github.com/TheSumitNain/school-management-system/actions/runs/49063901380/artifacts/16655760606).
-- Passed Staff Substitution coverage includes dedicated phone/tablet-landscape responsive, teacher-owned dated cover visibility, create/cancel and retained history, partially-cancelled leave eligibility, obsolete candidate request cancellation, replacement stale-candidate recovery, timezone-unresolved history, no-eligible-candidate explanation, uncovered-history pagination, debounced 50-row staff lookup, history filters/pagination, CSV full-page export, malformed/failed-page safeguards, formula neutralization, empty-history disabled state, read-only history permission and export abort/lock behavior.
-- User's local Windows focused responsive spec passed **1/1 (13.6s)** on code/test head `76b02aad`. Do not rerun unchanged.
-- CI disposable PostgreSQL roles and local lab role checks are test/lab evidence only. They do not authorize production grants or close deployment-owner provisioning.
-- The nine failures in the latest exact-head full-suite run are outside Staff Substitution and remain separate cross-page work. Do not patch substitution source or weaken its assertions without a reproduced substitution-specific defect.
+- Core Staff Substitution UI/API/database lifecycle, eligibility, employment-date, leave, concurrency and timezone guards remain implemented as documented in the completion specification and backend contract.
+- Latest corrected modal test verifies `.app-modal-content` as the vertical scroll owner; this matches the shared modal CSS contract. No runtime behavior was changed by this correction.
+- Frontend [49196617741](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617741): TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all **PASS**.
+- Backend PR [49196617724](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617724) and backend push [49196582037](https://github.com/TheSumitNain/school-management-system/actions/runs/49196582037): Go tests, PostgreSQL integration, disposable migration-owner/runtime-role setup, restricted-runtime privilege audit, protected-object ownership assertions and `go vet` **PASS**.
+- User-supplied local Windows focused responsive run remains historical evidence: 1/1 PASS (13.6s) on code/test head `76b02aad`. It does not replace the authenticated live Admin acceptance gate.
+- Disposable CI PostgreSQL roles and local lab role checks are test/lab evidence only; they do not authorize production grants or close deployment-owner provisioning.
+- Do not rerun passing CI or substitution tests without a relevant source/test change or newly reproduced failure. Do not patch substitution code for unrelated failures.
 
 ## 3. Gate matrix
 
