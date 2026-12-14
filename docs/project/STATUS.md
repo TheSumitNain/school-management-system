@@ -1,6 +1,6 @@
 ## 2026-12-14 — Current-head Staff Substitution CI reconciliation
 
-- Current branch / PR #8 head: `9155ab27fd7f7f3fd689140bfa9588ecc2da2617`. This head is a documentation-only status sync; the corrected application/test checkpoint remains `e57c82d61fc4c6915f87147699f29fd17145fdec`.
+- At reconciliation start, branch / PR #8 head was `9155ab27fd7f7f3fd689140bfa9588ecc2da2617`; the corrected application/test checkpoint remains `e57c82d61fc4c6915f87147699f29fd17145fdec`. This status update itself is documentation-only and does not change application or test inputs.
 - Frontend CI [49196617741](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617741): **SUCCESS** — TypeScript/Vite production build and all four Playwright shards passed.
 - Backend PR CI [49196617724](https://github.com/TheSumitNain/school-management-system/actions/runs/49196617724) and backend push CI [49196582037](https://github.com/TheSumitNain/school-management-system/actions/runs/49196582037): **SUCCESS** — disposable migration-owner/runtime-role provisioning, migration chain, restricted-runtime privilege audit, protected-object ownership assertions, Go/PostgreSQL integration tests and `go vet` passed.
 - This supersedes the older 14 Dec modal-CI-pending/cancelled notes above. Do not rerun unchanged passing CI or repeat Staff Substitution implementation/tests without a new defect.
