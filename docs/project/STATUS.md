@@ -1,12 +1,13 @@
-## 2026-12-14 — Latest exact PR-head CI and release-gate checkpoint
+## 2026-12-14 — Exact current PR-head CI and release-gate checkpoint
 
-- PR #8 / branch head has advanced through documentation-only commits beyond exact CI-tested application/test head `e5330726e32fe565f74dae08f660860689835f49`. No application, E2E, API, migration or database source changed after that tested head; both workflows below ran on exact tested head `e5330726`.
-- Frontend PR CI [49204474724](https://github.com/TheSumitNain/school-management-system/actions/runs/49204474724): **SUCCESS** — TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
-- Backend PR CI [49204474717](https://github.com/TheSumitNain/school-management-system/actions/runs/49204474717): **SUCCESS** — disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership assertions, Go/PostgreSQL integration and `go vet` all passed.
-- Updated the Staff Substitution current-status ledger and page completion specification with exact-head run IDs. This batch is documentation-only; no application, E2E, API, migration, database, deployment or secret changes.
-- **DONE:** exact application/test-head automated frontend/backend CI and all four Playwright shards. The later PR commits are documentation-only; do not rerun unchanged passing workflows.
+- PR #8 / branch head `2ba3e778ec04ba89b35371f893de612aaa102896` (base `work`), **OPEN + DRAFT**. Frontend and Backend PR workflows both completed successfully on this exact head.
+- Frontend PR CI [49206665363](https://github.com/TheSumitNain/school-management-system/actions/runs/49206665363): **SUCCESS** — TypeScript/Vite production build and Playwright shards 1/4, 2/4, 3/4 and 4/4 all passed.
+- Backend PR CI [49206665376](https://github.com/TheSumitNain/school-management-system/actions/runs/49206665376): **SUCCESS** — Go/PostgreSQL integration, disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership checks and `go vet` all passed.
+- Updated the Staff Substitution current-status ledger and page completion specification with exact current-head evidence. This documentation batch does not alter application, E2E, API, migration or database source.
+- **DONE:** exact current PR-head automated frontend/backend CI and all four Playwright shards. Do not rerun unchanged passing workflows.
 - **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance; execute the existing run sheet only in an authenticated approved school environment and record observed evidence.
 - **BLOCKED / NOT APPROVED:** production DB-role provisioning and deployment-equivalent restricted-runtime proof until the deployment owner supplies the actual provisioning artifact/procedure and it is reviewed/tested. Disposable CI roles are not production approval.
+- **RUNNING:** no active workflow or implementation process was observed at this checkpoint.
 - PR #8 remains **OPEN + DRAFT**. Persistent `school_management`, local DB roles/migrations, production grants, secrets and settings remain untouched.
 
 ---
