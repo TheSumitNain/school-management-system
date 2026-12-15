@@ -1,3 +1,14 @@
+## 2026-12-15 — Representative repository-writer prefix proof passed
+
+- **DONE / PASS:** Backend CI [49461035470](https://github.com/TheSumitNain/school-management-system/actions/runs/49461035470) completed SUCCESS on exact code head `3e1fa10f77eec2ea9fba2614378c64f3f1eb9d44`. This run includes `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration`, full PostgreSQL integration, migration-owner/runtime separation, migration chain, runtime ACL audit, protected-object ownership and `go vet`.
+- The new test verifies real timetable period save, timetable entry save/delete, teacher-assignment revoke, substitution create/cancel and leave decision methods wait on the school mutex before proceeding. The operations exit on invalid/missing targets after release.
+- Frontend CI [49461043143](https://github.com/TheSumitNain/school-management-system/actions/runs/49461043143) was still running at last poll; TypeScript/Vite build passed and Playwright shards were in progress.
+- **NEXT PENDING:** extend writer-prefix coverage to remaining assignment-end, staff profile and account lifecycle methods; then complete runtime direct-DML bypass proof. Do not add interval-overlap DDL/tests for cross-timing-set rows until timing-set schema is implemented and the lock/runtime gates are accepted.
+- **BLOCKED:** timetable versioning DDL and fine-grained lock migration remain blocked on full writer coverage and runtime trust boundary.
+- Safety: no local/persistent `school_management` database, DB role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Representative writer-prefix integration test added
 
 - DONE (code): added `backend/internal/repository/schedule_write_lock_writer_integration_test.go`, test `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration`. It holds the outer school mutex and verifies real timetable period/entry, assignment revoke, substitution create/cancel and leave decision repository calls queue on it before they can proceed to domain locks. Each probe resumes into a deliberately invalid/missing-target exit.
