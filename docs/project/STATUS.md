@@ -1,3 +1,14 @@
+## 2026-12-15 — Corrected assignment/substitution lock-order finding
+
+- Rechecked V60, V92, V93, the assignment-end repository query and the full body of `TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration` before adding a new deadlock test.
+- The earlier suspected assignment-row/entry-row deadlock is a false positive: assignment-end locks entries assigned to the ending teacher, while V60 locks the substitute teacher's assignment; the covered entry's original teacher must differ from the substitute. Assignment-end therefore does not need the entry row held by substitution while it waits on the assignment row.
+- V92 already changes staff/user validation locks to `FOR SHARE` to avoid the real FK KEY SHARE inversion. V93 explicitly serializes assignment end and substitution eligibility on the same assignment row; first writer wins and the later operation revalidates.
+- Corrected [Timetable Concurrency Lock Audit](../product/TIMETABLE-CONCURRENCY-LOCK-AUDIT.md) section 32 and [Timetable Versioning Schema Design](../product/TIMETABLE-VERSIONING-SCHEMA-DESIGN.md) section 33. No expected-deadlock test or broad advisory-lock protocol will be added for this false positive.
+- Next targeted test: force the reverse V93 order (assignment-end owns the substitute assignment first; substitution queues on that assignment while holding its independent covered entry; after assignment-end commits, substitution must fail eligibility with no partial history/audit). This is an eligibility/serialization test, not a deadlock test.
+- No runtime code, migration or database object changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Assignment/substitution crossed-lock gap confirmed
 
 - Deeper review of `academic_assignment_substitution_concurrency_integration_test.go` found an important remaining gap: assignment-end locks `teacher_subject_assignments FOR UPDATE` before linked `timetable_entries`; V61 substitution locks the timetable entry first and V60 later locks the matching assignment. The crossed state (A owns assignment/waits entry; B owns entry/waits assignment) is not forced by the existing tests.
