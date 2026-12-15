@@ -24,7 +24,7 @@ func requirePostgresSQLState(t *testing.T, err error, want string) {
 // TestTimetableVersioningV116FoundationPostgresIntegration proves that the
 // additive version/timing/publication schema is tenant-scoped, supports
 // all-week and selected-weekday metadata, keeps legacy links nullable, and
-// protects the publication ledger from mutation.
+// protects published versions and their timing/weekday/period content, and keeps the publication ledger append-only.
 func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	ctx := fixture.ctx
@@ -34,7 +34,7 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 		INSERT INTO public.timetable_versions
 			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,
 			 priority,name,revision_number,status,created_by_principal_id,updated_by_principal_id)
-		VALUES($1,$2,'school_default',NULL,'all_week',127,0,'Regular',1,'published',$3,$3)
+		VALUES($1,$2,'school_default',NULL,'all_week',127,0,'Regular',1,'draft',$3,$3)
 		RETURNING id`,
 		fixture.schoolID, fixture.academicYearID, fixture.adminPrincipalID,
 	).Scan(&versionID); err != nil {
@@ -62,6 +62,12 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 		fixture.schoolID, fixture.academicYearID, versionID, timingSetID, fixture.adminPrincipalID,
 	); err != nil {
 		t.Fatalf("create explicit seven-day pattern: %v", err)
+	}
+
+	if _, err := fixture.pool.Exec(ctx, `
+		UPDATE public.timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
+		 WHERE id=$1 AND school_id=$3`, versionID, fixture.adminPrincipalID, fixture.schoolID); err != nil {
+		t.Fatalf("publish version after publication ledger insert: %v", err)
 	}
 
 	if _, err := fixture.pool.Exec(ctx, `
@@ -109,6 +115,19 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 	if periodNullable != "YES" || entryNullable != "YES" {
 		t.Fatalf("legacy link columns must remain nullable; periods=%s entries=%s", periodNullable, entryNullable)
 	}
+
+	_, err := fixture.pool.Exec(ctx,
+		`UPDATE public.timetable_versions SET name='Mutated' WHERE id=$1`, versionID)
+	requirePostgresSQLState(t, err, "55000")
+	_, err = fixture.pool.Exec(ctx,
+		`UPDATE public.timetable_timing_sets SET name='Mutated' WHERE id=$1`, timingSetID)
+	requirePostgresSQLState(t, err, "55000")
+	_, err = fixture.pool.Exec(ctx,
+		`UPDATE public.timetable_version_weekdays SET updated_at=statement_timestamp() WHERE timetable_version_id=$1 AND iso_weekday=1`, versionID)
+	requirePostgresSQLState(t, err, "55000")
+	_, err = fixture.pool.Exec(ctx,
+		`UPDATE public.timetable_periods SET name='Mutated' WHERE id=$1`, periodID)
+	requirePostgresSQLState(t, err, "55000")
 
 	_, err := fixture.pool.Exec(ctx,
 		`UPDATE public.timetable_publications SET reason='mutated' WHERE school_id=$1`,
