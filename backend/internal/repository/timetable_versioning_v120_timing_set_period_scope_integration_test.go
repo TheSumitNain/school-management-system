@@ -153,10 +153,10 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
   if _, err := fixture.pool.Exec(ctx, `
     INSERT INTO public.timetable_entries
       (school_id,academic_year_id,timetable_version_id,section_id,subject_id,
-       teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,1)`,
+       teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,$9)`,
     fixture.schoolID, yearID, versionA, sectionID, subjectID,
-    teacherID, assignmentID, summerP1); err != nil {
+    teacherID, assignmentID, summerP1, fixture.adminPrincipalID); err != nil {
     t.Fatalf("create V120 versioned timetable entry: %v", err)
   }
 
