@@ -1065,3 +1065,28 @@ The two new valid probes, `manual staff leave mark` and `manual staff leave upda
 
 Exact-head Backend CI [49473149870](https://github.com/TheSumitNain/school-management-system/actions/runs/49473149870) passed the full Go/PostgreSQL integration suite and `go vet`. Frontend CI [49473149774](https://github.com/TheSumitNain/school-management-system/actions/runs/49473149774) passed the build and all four Playwright shards. A retry-only focus flake occurred in the unrelated Staff Experience datepicker helper (`chooseDatePickerValue`, test near line 3175); no change was made to that separate page in this batch.
 
+
+
+## 55. Academic structure mutations joined the shared schedule writer prefix
+
+A source-level repository audit found seven academic structure mutation entry points in `academic_repository.go` that can alter the objects or availability referenced by timetable, teacher assignments and substitution:
+- `SaveAcademicYear`
+- `SaveClass` and `SaveClassWithDeactivationConfirmation`
+- `SaveSectionWithMedium` and `SaveSectionWithDeactivationConfirmation`
+- `SaveSubject` and `SaveSubjectWithDeactivationConfirmation`
+
+They previously authorized and then changed academic catalog rows / locked dependency rows without participating in the common schedule mutex. This left an ordering gap: a catalog deactivation or structural update could race with timetable or assignment writes that validate the same rows.
+
+A shared `lockAcademicScheduleWrite` helper now derives the authenticated school-calendar timezone snapshot and applies:
+1. secured school-timezone row lock / stale-snapshot verification;
+2. school schedule-write mutex;
+3. existing academic target/dependency row locks and mutation.
+
+The writer-prefix integration matrix adds one barrier probe for each of the seven entry points, bringing the matrix from 26 to 33 cases. Probes use invalid target IDs so that after the mutex is released they fail without changing fixture business data; the Academic Year update probe also rolls back its no-op current-year clear.
+
+Exact-head CI:
+- Backend PR [49475047299](https://github.com/TheSumitNain/school-management-system/actions/runs/49475047299) — running.
+- Backend push [49475041270](https://github.com/TheSumitNain/school-management-system/actions/runs/49475041270) — running.
+- Frontend PR [49475047312](https://github.com/TheSumitNain/school-management-system/actions/runs/49475047312) — running.
+
+No local or production database, role, grant or deployment setting was changed. Version CRUD/publication and cross-timing-set interval-conflict enforcement remain pending on the V116 schema foundation.
