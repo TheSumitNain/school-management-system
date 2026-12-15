@@ -371,7 +371,7 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 	for _,table:=range []string{
 		"schools","academic_years","classes","sections","subjects","timetable_periods",
 		"timetable_entries","staff_profiles","users","teacher_subject_assignments",
-		"auth_principals","staff_leave_requests",
+		"auth_principals","principal_roles","staff_leave_requests",
 	} {
 		var canInsert,canUpdate,canDelete,canTruncate bool
 		if err=runtimePool.QueryRow(ctx,`SELECT
