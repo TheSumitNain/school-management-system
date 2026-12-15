@@ -4233,3 +4233,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 ---
 
+## 2026-12-15 — V114 security-boundary correction
+
+- The first V114 CI attempt stopped at `scripts/assert_migration_object_ownership.sql`: replacing `validate_v60_staff_substitution()` had reset V108's SECURITY DEFINER attribute.
+- Corrected V114 up and down migrations to explicitly preserve `school_owner` ownership, `SECURITY DEFINER`, and fixed `search_path = pg_catalog, public`. This keeps the restricted runtime from receiving direct protected-table UPDATE privileges.
+- The earlier CI failure was an actual migration security-audit finding; it is not counted as passed. A new exact-head CI must pass protected-object ownership, full PostgreSQL integration (including the queued assignment-end-first race), and `go vet ./...`.
+- No user database or production role was changed. PR #8 remains OPEN + DRAFT.
+
+---
+
