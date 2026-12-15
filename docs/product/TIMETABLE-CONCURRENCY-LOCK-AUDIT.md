@@ -1918,7 +1918,7 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Added unit tests for adjacent periods, overlapping shared resources, normalized room equality, blank rooms and invalid intervals.
 - This helper is not yet connected to publication preview/publish or the date resolver, and does not check staff/assignment eligibility, substitutions, uncovered decisions, leave, or workload warnings. Callers must supply only the selected version's non-break allocations for a single date; those higher-level validators remain pending.
 
-**Status:** pure allocation-conflict primitive and focused unit tests added. Exact-head backend CI is pending. No route, migration, database, role, grant, or operational consumer changed.
+**Status:** pure allocation-conflict primitive and focused unit tests added. Exact-head backend CI passed on code/test head `3bff767a69e07a057f85b4b8e40b8cb52e4e592d` (run `49587405168`). No route, migration, database, role, grant, or operational consumer changed.
 
 ## 103. Pure date-effective publication resolver (2026-12-15)
 
@@ -1928,7 +1928,7 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Returns no publication when no applicable chain has begun; malformed scope/date/lineage and out-of-year dates fail closed. `TimetablePublicationEffectiveUntilExclusive` derives the half-open end from the immediate same-chain successor, or the academic-year exclusive end when no successor exists, and rejects forks or mismatched scope. The helper accepts date-only strings and does not consult server timezone or infer a timezone; callers must derive the school-local date using the secured school timezone.
 - Added unit tests for chain successor selection, override precedence independent of default priority, weekday fallback to default, priority/date/publication-ID tie-break ordering, academic-year boundaries, duplicate effective dates, broken predecessor links, derived effective interval ends, year-end fallback, forks and wrong-scope successors.
 
-**Boundary:** these are pure ledger-selection/interval primitives only. They do not query PostgreSQL, load version entries/periods, run conflict or operational-impact validation, or expose a route. Publication preview/publish and operational consumer integration remain pending. No migration, persistent database, role, grant or route changed; exact-head backend CI passed on code/test head `3bff767a69e07a057f85b4b8e40b8cb52e4e592d` (run `49587405168`).
+**Boundary:** these are pure ledger-selection/interval primitives only. They do not query PostgreSQL, load version entries/periods, run conflict or operational-impact validation, or expose a route. Publication preview/publish and operational consumer integration remain pending. No migration, persistent database, role, grant or route changed. Backend CI passed on code/test head `3bff767a69e07a057f85b4b8e40b8cb52e4e592d` (run `49587405168`); the additional deterministic tie-break test is being validated in run `49588070821`.
 
 ## 104. Database-backed date resolver read path (2026-12-15)
 
