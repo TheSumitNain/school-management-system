@@ -72,6 +72,11 @@ func (r *AcademicRepository) MarkStaffSubstitutionUncovered(ctx context.Context,
 	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
 		return nil, err
 	}
+	var operationalEntry bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM public.timetable_entries WHERE id=$1 AND school_id=$2 AND timetable_version_id IS NULL)", timetableEntryID, schoolID).Scan(&operationalEntry); err != nil {
+		return nil, fmt.Errorf("verify operational timetable entry for uncovered decision: %w", err)
+	}
+	if !operationalEntry { return nil, ErrInvalidStaffSubstitution }
 	var id int64
 	err = tx.QueryRow(ctx, `INSERT INTO staff_substitution_uncovered_periods
 		(school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)

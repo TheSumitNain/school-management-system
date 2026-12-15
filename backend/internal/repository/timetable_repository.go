@@ -195,7 +195,7 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 		var oldIsBreak bool
 		err = tx.QueryRow(ctx, `SELECT period_number,name,to_char(starts_at,'HH24:MI'),to_char(ends_at,'HH24:MI'),is_break
 			FROM timetable_periods
-			WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id IS NULL AND timing_set_id IS NULL
+			WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id IS NULL
 			FOR UPDATE`, id, schoolID, yearID).Scan(&oldPeriodNumber, &oldName, &oldStartsAt, &oldEndsAt, &oldIsBreak)
 		if err != nil {
 			return nil, timetableWriteError(err)
@@ -353,7 +353,7 @@ func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID
 	// Lock recurring entries first, in the same order as period edits and
 	// substitution creation, then lock the period rows in a stable order.
 	var targetNumber int
-	if err = tx.QueryRow(ctx, `SELECT period_number FROM timetable_periods WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`, periodID, schoolID, yearID).Scan(&targetNumber); err != nil {
+	if err = tx.QueryRow(ctx, `SELECT period_number FROM timetable_periods WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id IS NULL`, periodID, schoolID, yearID).Scan(&targetNumber); err != nil {
 		return nil, timetableWriteError(err)
 	}
 	var neighbourID int64
@@ -405,9 +405,9 @@ func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID
 	if err = tx.QueryRow(ctx, `SELECT COALESCE(MAX(period_number),0)+1 FROM timetable_periods WHERE school_id=$1 AND academic_year_id=$2 AND timing_set_id IS NULL`, schoolID, yearID).Scan(&temporaryNumber); err != nil {
 		return nil, fmt.Errorf("allocate temporary period number: %w", err)
 	}
-	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id IS NULL`, periodID,schoolID,yearID,temporaryNumber); err != nil { return nil, timetableWriteError(err) }
-	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`, neighbourID,schoolID,yearID,targetNumber); err != nil { return nil, timetableWriteError(err) }
-	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`, periodID,schoolID,yearID,neighbourNumber); err != nil { return nil, timetableWriteError(err) }
+	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id IS NULL AND timing_set_id IS NULL`, periodID,schoolID,yearID,temporaryNumber); err != nil { return nil, timetableWriteError(err) }
+	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id IS NULL`, neighbourID,schoolID,yearID,targetNumber); err != nil { return nil, timetableWriteError(err) }
+	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id IS NULL`, periodID,schoolID,yearID,neighbourNumber); err != nil { return nil, timetableWriteError(err) }
 
 	if _, err = tx.Exec(ctx, `INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
 		VALUES($1,$2,'school.timetable.period.reordered','timetable_period',$3,'success',

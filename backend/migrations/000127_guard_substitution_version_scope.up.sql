@@ -33,6 +33,13 @@ BEFORE INSERT OR UPDATE OF school_id,timetable_entry_id
 ON public.staff_substitutions
 FOR EACH ROW EXECUTE FUNCTION public.guard_v127_substitution_version_scope();
 
+-- Run before V105's snapshot trigger so draft-version entries cannot become
+-- dated uncovered-period records either.
+CREATE TRIGGER trg_guard_000_v127_uncovered_version_scope
+BEFORE INSERT OR UPDATE OF school_id,timetable_entry_id
+ON public.staff_substitution_uncovered_periods
+FOR EACH ROW EXECUTE FUNCTION public.guard_v127_substitution_version_scope();
+
 DO $v127_grant$ BEGIN
  IF EXISTS(SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='school_runtime') THEN
   GRANT EXECUTE ON FUNCTION public.guard_v127_substitution_version_scope() TO school_runtime;

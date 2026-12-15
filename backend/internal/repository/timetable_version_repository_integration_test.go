@@ -298,6 +298,12 @@ func TestTimetableVersionEntryRepositoryLifecyclePostgresIntegration(t *testing.
   fixture.schoolID,entry.ID,period.ID,teacherID,fixture.staffPrincipalID,fixture.adminPrincipalID);err==nil{
   t.Fatal("database allowed a substitution against a draft timetable-version entry")
  }
+ if _,err:=fixture.pool.Exec(ctx,`INSERT INTO public.staff_substitution_uncovered_periods
+  (school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
+  VALUES($1,$2,'2027-01-04','Draft version uncovered decision must be blocked',$3)`,
+  fixture.schoolID,entry.ID,fixture.adminPrincipalID);err==nil{
+  t.Fatal("database allowed an uncovered-period decision against a draft timetable-version entry")
+ }
  listed,err:=repo.ListTimetableVersionEntries(ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID)
  if err!=nil||len(listed)!=1||listed[0].ID!=entry.ID{t.Fatalf("list version entries=%+v err=%v",listed,err)}
  room:="Room 12"
