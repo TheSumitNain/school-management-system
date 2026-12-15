@@ -475,3 +475,48 @@ This matrix consolidates the verified acquisition order from the current reposit
 **Current decision:** keep the timetable versioning work at design/source-audit stage. This matrix does not authorize schema, migration, API or UI changes. The architecture decision in TIMETABLE-VERSIONING-MIGRATION-PROPOSAL.md remains approved at product/design level; the detailed shared-lock implementation contract remains open.
 
 **Validation:** documentation-only change; no local tests claimed. CI for preceding commit 06d2d85d64cff18b2085769878d963cd6a8a079c is still running at the time of this update (backend PostgreSQL integration suite and frontend Playwright suite).
+
+
+## 27. Current timezone-lock prefix and remaining V63 calendar gap (2026-12-15)
+
+Read-only verification against branch `feature/academic-assignment-lifecycle` (source head before this documentation update: `99add3cc0c1d3140f39169b78e142e32ff86be1a`) corrects the earlier lock matrix. The timezone rollout has changed the transaction prefixes, but it has not replaced the legacy period-ID resource identity.
+
+### Current repository transaction prefixes
+
+| Writer | Verified application-level acquisition order | Trigger/resource behavior still relevant |
+|---|---|---|
+| Timetable period create/edit/reorder | transaction → school timezone row via `lockAndVerifySchoolTimezone` → school/year period-set advisory key → linked entries ordered by ID (edit/reorder) → period rows ordered by ID | Period overlap and substitution guards still operate on the V26 year-wide period catalogue. |
+| Timetable entry create/update | transaction → school timezone row → insert/update entry | V63 entry trigger takes the legacy teacher/weekday/period advisory key and checks current/future substitution rows using a fixed IST date (see below). |
+| Substitution create | transaction → school timezone row → read entry period → insert; V61 BEFORE trigger locks recurring entry FOR UPDATE → substitute/weekday/period advisory key → V60 eligibility locks/snapshots | The trigger key is period-ID based, not clock-interval based. |
+| Assignment end/replacement | transaction → school timezone row → source assignment row / linked entries in the repository's established order → replacement eligibility/assignment work | V101 replaces the V93 fixed-IST assignment guard with school-local date evaluation; assignment/entry lock order remains a separate resource prefix after timezone. |
+| Leave decision/approval | transaction → school timezone row → per-school/staff advisory key → leave request row FOR UPDATE → UPDATE; V111 reacquires/validates the school timezone and V94 slot locks are taken in sorted (weekday, period_id) order | V111 updates the leave guard to school-local date but deliberately retains V94's period-ID lock set. Trigger/tuple-lock ordering must still be tested, not inferred from SQL source alone. |
+| Substitution cancellation/replacement | transaction → school timezone row → target substitution row lock/update | Historical snapshots remain immutable; cancellation/replacement writes preserve audit atomicity. |
+
+The shared timezone-row prefix is a useful serialization boundary against Platform Admin timezone changes. It does **not** make the later assignment, entry, period-set, staff-timeline and slot-resource locks globally ordered, and it does not solve cross-timing-set clock overlap.
+
+### Confirmed remaining fixed-IST timetable guard
+
+V63's installed replacement function `public.guard_v60_timetable_substitution_history()` still declares:
+
+- `v_today_ist := (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date`;
+- current/future cover checks against that value on timetable-entry UPDATE;
+- the same fixed-IST boundary for the active-substitution slot-reuse check on INSERT/UPDATE.
+
+The current V101 migration replaces the V88 and V93 assignment guards, V111 replaces the V60 principal/staff and V71 leave guards, and V112 replaces the V60 login guard. None of those migrations replaces the V63 timetable-entry history/slot guard. Therefore, a non-Asia/Kolkata school can still receive a different current/future decision from this active timetable trigger around local midnight, despite the repository transaction already locking and validating the school's configured timezone.
+
+This is a concrete remaining timezone-consumer gap. It must be fixed additively in a separately reviewed migration while preserving V63's exact semantics:
+- DELETE remains blocked for every referenced substitution-history row;
+- UPDATE remains blocked only for active covers on/after the school's local date;
+- INSERT/UPDATE retains the same teacher/day/period advisory key and active-cover predicate until a separately tested interval-lock migration replaces it;
+- no substitution FK, snapshot or historical row is rewritten.
+
+### Required proof before changing the guard
+
+1. Inspect the actual installed trigger names/order for `timetable_entries` and the V61 substitution trigger. Establish whether the BEFORE trigger can safely acquire/verify the school timezone row without inverting the established entry-row-first substitution path. Do not assume PostgreSQL tuple-lock timing from the SQL text.
+2. Add PostgreSQL integration coverage for two configured timezones on opposite sides of local midnight, covering timetable-entry update, slot reuse, history-protected delete, and concurrent substitution creation. Assert the exact local-date boundary and both transaction orders with bounded lock-wait observation.
+3. Preserve the existing V61/V63 advisory key format for this isolated timezone correction. Do not combine the fix with a new interval-resource protocol.
+4. Only after this consumer is tenant-local should the versioning work proceed to the separate half-open interval/resource-key design across timing sets.
+
+**Decision:** the timezone row lock is now a common prefix in the inspected repository write paths, but the global lock protocol remains unapproved. V63 is the next concrete migration/test batch. No DDL, runtime code or test was changed by this audit.
+
+**Validation:** source-only GitHub inspection; no local or persistent database was accessed and no tests were run. The exact source head had successful backend/frontend CI before this documentation-only checkpoint; do not rerun unchanged application tests.
