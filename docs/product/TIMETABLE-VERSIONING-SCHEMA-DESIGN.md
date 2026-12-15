@@ -1,6 +1,6 @@
 # Timetable Versioning — Detailed Schema and Migration Design
 
-**Status:** Engineering design review; next step is read-only repository verification before SQL authoring  
+**Status:** V116 additive schema foundation and V117 published-content/mutex guards are implemented and backend-validated; version CRUD, publication resolution, legacy backfill and interval enforcement remain pending  
 **Prepared:** 2026-12-08
 
 ## 1. Scope
@@ -645,3 +645,11 @@ This is **not yet accepted as complete**. The code batch is awaiting exact-head 
 5. Add distinct-period-ID interval conflict tests for teacher, section and normalized room, plus adjacent interval acceptance. Only after these pass may the mutex rollout be treated as complete and versioning DDL be reconsidered.
 
 No migration or local/persistent database change was made. No versioning DDL is authorized by this partial repository integration.
+
+
+## 9. V117 runtime relation-by-relation proof (2026-12-15)
+
+The V117 migration adds the same assertion-only mutex trigger to six relations. A focused integration test originally proved the runtime guard on `timetable_versions` only. Commit `29c357c3` expands this proof to all six relations by temporarily granting INSERT to the disposable `school_runtime` role and asserting SQLSTATE `55000` on direct writes without the mutex. The positive version insert remains tested after the runtime transaction acquires the shared mutex.
+
+Exact-head Backend CI [49483311253](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311253) and Frontend CI [49483311194](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311194) are pending. This test does not establish production effective grants; deployment-owner evidence remains required.
+

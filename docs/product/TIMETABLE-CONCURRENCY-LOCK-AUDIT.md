@@ -1112,3 +1112,25 @@ Current exact-head validation for the 33-writer code:
 - Frontend PR [49475047312](https://github.com/TheSumitNain/school-management-system/actions/runs/49475047312) — PASS across build and four shards, with one retry-only unrelated Staff profile creation flake.
 
 Remaining work is the V116 timetable version lifecycle/resolution, legacy compatibility/backfill design, and teacher/section/normalized-room cross-timing-set interval conflict proof. Production runtime grant evidence remains blocked on the deployment owner.
+
+
+## 58. V117 direct-runtime mutex proof expanded to all guarded relations
+
+The first V117 runtime proof exercised only direct INSERT into `timetable_versions`. That proved the guard's core assertion but did not provide relation-by-relation evidence for the other five triggers.
+
+Commit `29c357c3` expands the disposable integration test to temporarily grant INSERT on all six V117-guarded relations and assert SQLSTATE `55000` for direct runtime writes without the common mutex:
+- `timetable_versions`
+- `timetable_timing_sets`
+- `timetable_version_weekdays`
+- `timetable_publications`
+- `timetable_periods`
+- `timetable_entries`
+
+The test seeds only disposable academic-year/version/timing-set rows through the setup connection, performs the negative writes through `school_runtime`, and retains a positive version draft insert after acquiring `lockSchoolScheduleWrite`. Temporary table/sequence grants are revoked in cleanup; fixture rows are deleted in FK-safe order.
+
+Exact-head validation is pending:
+- Backend CI [49483311253](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311253)
+- Frontend CI [49483311194](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311194)
+
+No persistent or production DB/role/grant was changed. Once this proof passes, next pending work is the version metadata CRUD/resolver workflow and the separate cross-timing-set interval conflict contract; production runtime grant evidence remains deployment-owner blocked.
+
