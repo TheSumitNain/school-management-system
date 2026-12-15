@@ -4773,3 +4773,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING PRODUCT POLICY:** define how publication handles existing approved leave, substitution and uncovered-period commitments in the affected date interval. Do not silently rewrite/cancel/orphan them.
 - **BLOCKED:** deployment-owner actual runtime login/effective grant evidence remains unavailable. Publish repository/service/handler, resolver and concurrency tests remain gated; no API or activation.
 - No code, migration, local/persistent `school_management` database, role or grant changed. PR #8 remains OPEN + DRAFT.
+
+## 2026-12-15 — Operational-record policy proposal for timetable publication
+
+- **DONE (policy analysis):** cross-read the Staff Substitution leave/cover lifecycle contracts and Timetable specification. Added section 81 to TIMETABLE-CONCURRENCY-LOCK-AUDIT.md with a conservative proposed treatment for approved/cancelled leave, active/cancelled/completed substitutions, and open/resolved uncovered decisions.
+- **PROPOSED, NOT APPROVED:** preserve leave unchanged; do not let unrelated leave block timetable publication; block only when an affected active future cover/open uncovered record would be detached from its exact lesson/date; preserve resolved/cancelled historical records. Require explicit audited reconciliation as a separate action rather than silent mutation.
+- **PENDING PRODUCT CONFIRMATION:** decide hard block versus a separately authorized reconciliation workflow for affected active future cover/open uncovered records. No implementation may silently retarget, cancel, or resolve them.
+- Existing exact-head CI on 8349bff273c37f17f4b423c8befe4a58503896a0: Backend run 49547630956 and Frontend run 49547631053 were still running at last poll; frontend build passed and Playwright shards were running. Reuse these runs.
+- No code, migration, local/persistent school_management database, role, grant or production setting changed. PR #8 remains OPEN + DRAFT.
