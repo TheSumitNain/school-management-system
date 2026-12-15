@@ -132,9 +132,8 @@ func TestTimetablePeriodReorderSerializesBehindSubstitutionCreationPostgresInteg
 	}()
 	deadline = time.Now().Add(10*time.Second)
 	for {
-		var waiting int
-		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
-			WHERE wait_event_type='Lock' AND query ILIKE '%SELECT id FROM timetable_entries%'`).Scan(&waiting); err != nil { t.Fatalf("inspect period-edit entry waiter: %v", err) }
+		waiting, err := countSchoolScheduleWriteMutexWaiters(ctx, pool, schoolID)
+		if err != nil { t.Fatalf("inspect period-reorder school-mutex waiter: %v", err) }
 		if waiting == 1 { break }
 		if time.Now().After(deadline) { t.Fatalf("period reorder did not wait behind substitution's entry lock; waiters=%d", waiting) }
 		time.Sleep(10*time.Millisecond)
