@@ -1386,3 +1386,36 @@ The corrected V127 fixture at exact PR head `ad89b60e3124b6666ba33ec3d5f7fb5005a
 - This closes the exact-head validation item from section 76. The earlier failing/cancelled runs remain historical evidence only; they are not the acceptance basis.
 
 **Next PENDING gate:** implement disposable PostgreSQL two-transaction tests for the prospective publication validator against the listed conflict-dimension writers, in both transaction orders, with actual `pg_locks` wait edges and persisted state/audit assertions. Existing leave-vs-substitution slot-lock tests and the 41-writer mutex-prefix matrix are inputs, not substitutes for publication interleavings. No publication DDL/API, production grant approval, or local/persistent database change is implied by this CI pass. PR #8 remains OPEN + DRAFT.
+
+
+## 78. Publication resolver source and runtime-DML inventory (2026-12-15)
+
+This pass records the source relations and the controls that can be verified from the current branch. It distinguishes the existing V116 append-only ledger schema from the not-yet-implemented publication transaction/resolver. No claim is made that a publication endpoint or date-effective resolver exists.
+
+### Resolver and validation read set
+
+| Concern | Source relations / objects | Verified source/control | Remaining check |
+|---|---|---|---|
+| School-local date and academic-year boundary | `schools`, `academic_years` | V103 secured timezone-row helper is the required first lock; academic-year ownership is enforced by composite FKs in V116 | Publication transaction must acquire timezone row before the mutex and re-read date/range after it; actual deployment grants unavailable |
+| Publication lineage and scope | `timetable_publications`, `timetable_versions` | V116 creates append-only supersession ledger, scoped FKs, unique successor/root/effective-date indexes; mutation trigger rejects UPDATE/DELETE | No append/publish repository operation or resolver exists; test both competing append orders |
+| Selected weekday and schedule configuration | `timetable_version_weekdays`, `timetable_timing_sets` | V116 ownership FKs; V117 mutex + published-content guards; V121 seven-day initialization; V122/V123 restricted configuration functions; V124 read-only readiness | Resolver must select only effective published version and its configured working weekday; readiness is not allocation completeness |
+| Clock intervals and allocations | `timetable_periods`, `timetable_entries` | V120 scopes period number/overlap to timing set; V117 asserts mutex and immutable published content; V118 enforces entry/version/weekday/timing-set ownership; V127 isolates drafts from legacy operations | Cross-timing-set teacher/section/normalized-room overlap is not yet enforced; legacy + selected version effective view still needs implementation |
+| Allocation eligibility | `teacher_subject_assignments`, `staff_profiles`, `users`, `principal_roles`, `subjects`, `sections`, `classes` | V26/V88/V101/V115 and subsequent guards validate current assignment, staff/employment and academic structure; repository writer-prefix matrix includes these lifecycle writers | Resolver/validator must revalidate eligibility against the same serialized state; verify all joins and exact runtime read grants in deployment artifact |
+| Existing operational commitments | `staff_substitutions`, `staff_substitution_uncovered_periods`, `staff_leave_requests` (and canonical manual leave path) | V115 check-only mutex assertions protect direct substitution/uncovered writes; repository matrix includes create/replace/cancel/mark, leave create/decision/cancel and manual leave mark/update | Define whether each existing cover/leave blocks publication or is preserved/reconciled; test both orders with persisted row and audit assertions |
+| Audit and publication result | `audit_events`, `timetable_publications`, `timetable_versions` | Existing repository writes audit in same transaction; V116 append-only publication trigger; V117 publication table mutex assertion | Publication append, version status transition and audit must commit/rollback atomically; exact event/resource contract remains to be authored |
+
+### Direct-write boundary established by source/tests
+
+- V115 asserts the common mutex for restricted direct INSERT/UPDATE on `staff_substitutions` and INSERT on `staff_substitution_uncovered_periods`; the trigger checks but never waits/acquires.
+- V117 asserts the common mutex for `timetable_versions`, `timetable_timing_sets`, `timetable_version_weekdays`, `timetable_publications`, `timetable_periods` and `timetable_entries`. It also protects published version content. V118 and V120 add ownership/period-scope assertions, not publication resolution.
+- The branch's disposable `school_runtime` privilege audit covers table- and column-level DML on the authoritative school/academic/timetable/staff/assignment/leave sources, including `principal_roles`; its tested runtime fixture denies direct DML on these source relations. Workflow relations and append-only audit writes are separately checked against narrow grants.
+- The 41-writer matrix covers the repository mutation paths currently classified as schedule-affecting, including legacy/versioned timetable writes, teacher/class-in-charge assignment lifecycle, Teacher-role lifecycle, employment/account eligibility, substitution/uncovered, approved leave and manual attendance leave.
+
+### Explicit unresolved evidence (do not infer)
+
+1. The deployment-owner's actual provisioned runtime login identity and effective grants (including inherited role memberships, table grants, column grants, sequences, SECURITY DEFINER EXECUTE and default privileges) have not been supplied. Disposable CI grants are not production evidence.
+2. The resolver's final SQL read set and publication validation semantics do not exist in application code yet; the table list above is the required candidate dependency inventory, not proof that all joins/reads are complete.
+3. Both-order publication-vs-writer tests cannot honestly assert a publication outcome until the transaction that appends `timetable_publications`, transitions `timetable_versions.status` and audits is implemented. V116's ledger schema alone is not that workflow.
+4. Existing V117 trigger assertion proves the mutex is held at protected timetable DML; it does not prove the publication caller took the timezone lock first, used READ COMMITTED, acquired the mutex before any row lock, or retained it through resolver reads and commit.
+
+**Decision:** source inventory is mapped at the current code boundary; production effective-grant evidence remains BLOCKED and resolver-specific read-set sign-off remains PENDING. Do not add publication API/activation or claim the coarse mutex accepted until deployment grants are evidenced and the publication transaction exists with two-order PostgreSQL tests that inspect `pg_locks` and final business/lineage/audit state. No code, migration, database, role or grant changed in this audit batch.
