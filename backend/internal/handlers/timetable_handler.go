@@ -31,6 +31,8 @@ type timetableVersionManagementService interface {
 }
 
 type timetableVersionConfigurationService interface {
+ ListVersionPeriods(context.Context,int64,int64,int64,int64)([]repository.TimetablePeriod,error)
+ SaveTimingSetPeriod(context.Context,int64,int64,int64,int64,int64,int64,int,string,string,string,bool)(*repository.TimetablePeriod,error)
  GetVersionReadiness(context.Context,int64,int64,int64,int64)(*repository.TimetableVersionReadiness,error)
 	ListTimingSets(context.Context,int64,int64,int64,int64)([]repository.TimetableTimingSet,error)
 	ListVersionWeekdays(context.Context,int64,int64,int64,int64)([]repository.TimetableVersionWeekday,error)
@@ -207,6 +209,31 @@ func (h *TimetableHandler) CreateVersion(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"status":"success","version":item})
 }
 
+
+func (h *TimetableHandler) ListVersionPeriods(c *gin.Context) {
+ actor,schoolID,ok:=h.ready(c);if !ok{return}
+ yearID,valid:=timetableQueryID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"academic_year_id is required"});return}
+ versionID,valid:=timetableQueryID(c,"version_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"version_id is required"});return}
+ service,ok:=h.service.(timetableVersionConfigurationService);if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Version period catalogue is unavailable"});return}
+ items,err:=service.ListVersionPeriods(c.Request.Context(),actor,schoolID,yearID,versionID)
+ if err!=nil{timetableError(c,err,"Timetable version periods");return}
+ c.JSON(http.StatusOK,gin.H{"status":"success","periods":items})
+}
+
+func (h *TimetableHandler) SaveTimingSetPeriod(c *gin.Context) {
+ actor,schoolID,ok:=h.ready(c);if !ok{return}
+ versionID,valid:=timetablePathID(c,"versionID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable version ID"});return}
+ timingSetID,valid:=timetablePathID(c,"timingSetID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timing set ID"});return}
+ periodID:=int64(0)
+ if raw:=c.Param("periodID");raw!=""{var err error;periodID,err=strconv.ParseInt(raw,10,64);if err!=nil||periodID<=0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid period ID"});return}}
+ var req struct{AcademicYearID int64 `json:"academic_year_id"`;PeriodNumber int `json:"period_number"`;Name string `json:"name"`;StartsAt string `json:"starts_at"`;EndsAt string `json:"ends_at"`;IsBreak bool `json:"is_break"`}
+ if c.ShouldBindJSON(&req)!=nil||req.AcademicYearID<=0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid version period payload"});return}
+ service,ok:=h.service.(timetableVersionConfigurationService);if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Version period catalogue is unavailable"});return}
+ item,err:=service.SaveTimingSetPeriod(timetableOperationContext(c),actor,schoolID,periodID,req.AcademicYearID,versionID,timingSetID,req.PeriodNumber,req.Name,req.StartsAt,req.EndsAt,req.IsBreak)
+ if err!=nil{timetableError(c,err,"Timetable period");return}
+ status:=http.StatusOK;if periodID==0{status=http.StatusCreated}
+ c.JSON(status,gin.H{"status":"success","period":item})
+}
 
 func (h *TimetableHandler) GetVersionReadiness(c *gin.Context) {
  actor,schoolID,ok:=h.ready(c);if !ok{return}

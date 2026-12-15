@@ -228,3 +228,37 @@ func TestTimetableVersionConfigurationFunctionsPostgresIntegration(t *testing.T)
 	if _,err := tx.Exec(fixture.ctx,"SELECT * FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)",fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,1,"out_of_scope",nil); err != nil { t.Fatalf("retain out-of-scope weekday: %v",err) }
 	if err := tx.Commit(fixture.ctx); err != nil { t.Fatalf("commit timetable configuration transaction: %v",err) }
 }
+
+ 
+func TestTimetableVersionTimingSetPeriodCataloguePostgresIntegration(t *testing.T) {
+ fixture:=newStaffLeaveIntegrationFixture(t)
+ repo:=NewAcademicRepository(fixture.pool)
+ version,err:=repo.CreateTimetableVersion(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+  AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"selected_weekdays",WeekdayMask:32,Priority:0,Name:"Summer period catalogue",
+ })
+ if err!=nil{t.Fatalf("create timetable version: %v",err)}
+ firstSet,err:=repo.CreateTimetableTimingSet(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,"Summer",1)
+ if err!=nil{t.Fatalf("create first timing set: %v",err)}
+ secondSet,err:=repo.CreateTimetableTimingSet(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,"Winter",2)
+ if err!=nil{t.Fatalf("create second timing set: %v",err)}
+ first,err:=repo.SaveTimetableTimingSetPeriod(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,0,fixture.academicYearID,version.ID,firstSet.ID,1,"Period 1","08:00","08:45",false)
+ if err!=nil{t.Fatalf("create first version-owned period: %v",err)}
+ if first.TimingSetID==nil||*first.TimingSetID!=firstSet.ID{t.Fatalf("created period timing_set_id=%v, want %d",first.TimingSetID,firstSet.ID)}
+ adjacent,err:=repo.SaveTimetableTimingSetPeriod(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,0,fixture.academicYearID,version.ID,firstSet.ID,2,"Period 2","08:45","09:30",false)
+ if err!=nil{t.Fatalf("adjacent half-open period should be accepted: %v",err)}
+ if _,err:=repo.SaveTimetableTimingSetPeriod(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,0,fixture.academicYearID,version.ID,firstSet.ID,3,"Overlap","09:00","09:45",false);err!=ErrInvalidTimetableInput{
+  t.Fatalf("overlapping period error=%v, want ErrInvalidTimetableInput",err)
+ }
+ if _,err:=repo.SaveTimetableTimingSetPeriod(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,0,fixture.academicYearID,version.ID,secondSet.ID,1,"Winter Period 1","08:00","08:45",false);err!=nil{
+  t.Fatalf("same clock time in a separate timing set should be accepted: %v",err)
+ }
+ updated,err:=repo.SaveTimetableTimingSetPeriod(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,first.ID,fixture.academicYearID,version.ID,firstSet.ID,1,"Morning Period","08:00","08:45",false)
+ if err!=nil{t.Fatalf("update version-owned period: %v",err)}
+ if updated.Name!="Morning Period"||updated.TimingSetID==nil||*updated.TimingSetID!=firstSet.ID{t.Fatalf("updated period=%+v",updated)}
+ if _,err:=repo.SaveTimetableTimingSetPeriod(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,adjacent.ID,fixture.academicYearID,version.ID,secondSet.ID,2,"Cross-set edit","09:30","10:15",false);err!=ErrTimetableNotFound{
+  t.Fatalf("cross-timing-set period edit error=%v, want ErrTimetableNotFound",err)
+ }
+ listed,err:=repo.ListTimetableVersionPeriods(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID)
+ if err!=nil{t.Fatalf("list version periods: %v",err)}
+ if len(listed)!=3{t.Fatalf("version period catalogue returned %d rows, want 3",len(listed))}
+}
