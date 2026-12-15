@@ -1189,7 +1189,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		`UPDATE public.staff_substitutions
 			SET status='cancelled',cancelled_by_principal_id=%d,cancelled_at=now(),updated_at=now()
 			WHERE school_id=%d AND id=%d`,actorID,schoolID,created.ID),
-		"direct runtime substitution UPDATE without school mutex","55000")
+		"direct runtime substitution UPDATE without school mutex (create-only runtime ACL denies UPDATE before trigger)","42501")
 
 	replacement,err:=NewAcademicRepository(runtimePool).ReplaceStaffSubstitution(calendarCtx,actorID,schoolID,created.ID,replacementID,"Restricted runtime replacement")
 	if err!=nil { t.Fatalf("replace substitution as restricted runtime: %v",err) }
