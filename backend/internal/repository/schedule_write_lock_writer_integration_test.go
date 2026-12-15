@@ -1,0 +1,125 @@
+package repository
+
+import (
+	"context"
+	"testing"
+	"time"
+)
+
+// TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration holds the
+// outer school mutex, starts representative real repository writers, and
+// observes each transaction waiting on that mutex before it can reach its
+// domain/root-row lock or write. Each operation then resumes and exits through
+// its deliberately missing/invalid target, leaving no business mutation.
+func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+
+	futureCoverDate := time.Now().AddDate(0, 0, 14).Format("2006-01-02")
+	cases := []struct {
+		name string
+		run  func(context.Context) error
+	}{
+		{
+			name: "timetable period save",
+			run: func(ctx context.Context) error {
+				_, err := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID,
+					0, 0, 1, "Mutex probe", "09:00", "09:40", false)
+				return err
+			},
+		},
+		{
+			name: "timetable entry save",
+			run: func(ctx context.Context) error {
+				_, err := repo.SaveTimetableEntry(ctx, fixture.adminPrincipalID, fixture.schoolID,
+					0, 0, 0, 0, 0, 0, 0, 1, nil)
+				return err
+			},
+		},
+		{
+			name: "timetable entry delete",
+			run: func(ctx context.Context) error {
+				return repo.DeleteTimetableEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, 999999999)
+			},
+		},
+		{
+			name: "teacher subject assignment revoke",
+			run: func(ctx context.Context) error {
+				return repo.RevokeTeacherSubjectAssignment(ctx, fixture.adminPrincipalID, fixture.schoolID, 999999999)
+			},
+		},
+		{
+			name: "staff substitution create",
+			run: func(ctx context.Context) error {
+				_, err := repo.CreateStaffSubstitution(ctx, fixture.adminPrincipalID, fixture.schoolID,
+					999999999, fixture.adminPrincipalID, fixture.staffPrincipalID,
+					futureCoverDate, nil, "Schedule mutex writer-prefix probe")
+				return err
+			},
+		},
+		{
+			name: "staff substitution cancel",
+			run: func(ctx context.Context) error {
+				return repo.CancelStaffSubstitution(ctx, fixture.adminPrincipalID, fixture.schoolID, 999999999)
+			},
+		},
+		{
+			name: "staff leave decision",
+			run: func(ctx context.Context) error {
+				return fixture.repo.Decide(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, true, nil)
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(fixture.ctx, 15*time.Second)
+			defer cancel()
+
+			barrier, err := fixture.pool.Begin(ctx)
+			if err != nil {
+				t.Fatalf("begin schedule mutex barrier: %v", err)
+			}
+			defer func() { _ = barrier.Rollback(context.Background()) }()
+			if err := lockSchoolScheduleWrite(ctx, barrier, fixture.schoolID); err != nil {
+				t.Fatalf("hold school schedule mutex: %v", err)
+			}
+
+			result := make(chan error, 1)
+			go func() { result <- testCase.run(ctx) }()
+
+			deadline := time.Now().Add(5 * time.Second)
+			for {
+				waiting, err := countSchoolScheduleWriteMutexWaiters(ctx, fixture.pool, fixture.schoolID)
+				if err != nil {
+					t.Fatalf("inspect repository writer mutex wait: %v", err)
+				}
+				if waiting == 1 {
+					break
+				}
+				select {
+				case operationErr := <-result:
+					t.Fatalf("writer completed before acquiring the held school mutex: %v", operationErr)
+				default:
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("repository writer did not wait on the school mutex; waiters=%d", waiting)
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+
+			if err := barrier.Commit(ctx); err != nil {
+				t.Fatalf("release school schedule mutex: %v", err)
+			}
+
+			select {
+			case operationErr := <-result:
+				if operationErr == nil {
+					t.Fatal("invalid/missing-target probe unexpectedly succeeded")
+				}
+			case <-ctx.Done():
+				t.Fatalf("repository writer did not resume after mutex release: %v", ctx.Err())
+			}
+		})
+	}
+}
