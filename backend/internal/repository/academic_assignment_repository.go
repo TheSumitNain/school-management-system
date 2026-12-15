@@ -341,6 +341,7 @@ func (r *AcademicRepository) CreateClassInchargeAssignmentWithDates(ctx context.
 	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
 	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if err = lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	if effectiveFrom.IsZero() {
 		effectiveFrom, err = assignmentEffectiveFromForSchoolYear(ctx, tx, schoolID, yearID, today)
 		if err != nil { return nil, err }
@@ -376,6 +377,7 @@ func (r *AcademicRepository) RevokeClassInchargeAssignment(ctx context.Context,a
 	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return calendarErr }
 	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
+	if err = lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return err }
 	var yearID,sectionID,teacherID int64
 	err=tx.QueryRow(ctx,`UPDATE class_incharge_assignments SET revoked_at=NOW()
 		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL
@@ -404,6 +406,7 @@ func (r *AcademicRepository) ReplaceClassInchargeAssignment(ctx context.Context,
 	timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
 	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if err = lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 
 	var yearID, sectionID, previousTeacherID int64
 	var previousFrom, yearEnd time.Time
@@ -481,6 +484,7 @@ func (r *AcademicRepository) ReplaceClassInchargeAssignment(ctx context.Context,
   timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
   if calendarErr != nil { return calendarErr }
   if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
+  if err = lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return err }
   var yearID,sectionID,teacherID int64
   err=tx.QueryRow(ctx,`UPDATE class_incharge_assignments
     SET effective_to=$3

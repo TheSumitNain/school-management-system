@@ -74,6 +74,35 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 			},
 		},
 		{
+			name: "class in-charge assignment create",
+			run: func(ctx context.Context) error {
+				_, err := repo.CreateClassInchargeAssignmentWithDates(ctx, fixture.adminPrincipalID, fixture.schoolID,
+					fixture.academicYearID, 999999999, 999999999, time.Time{}, nil)
+				return err
+			},
+		},
+		{
+			name: "class in-charge assignment revoke",
+			run: func(ctx context.Context) error {
+				return repo.RevokeClassInchargeAssignment(ctx, fixture.adminPrincipalID, fixture.schoolID, 999999999)
+			},
+		},
+		{
+			name: "class in-charge assignment replace",
+			run: func(ctx context.Context) error {
+				_, err := repo.ReplaceClassInchargeAssignment(ctx, fixture.adminPrincipalID, fixture.schoolID,
+					999999999, 999999999, time.Now().AddDate(0, 0, 7))
+				return err
+			},
+		},
+		{
+			name: "class in-charge assignment end",
+			run: func(ctx context.Context) error {
+				return repo.EndClassInchargeAssignment(ctx, fixture.adminPrincipalID, fixture.schoolID,
+					999999999, time.Now().AddDate(0, 0, 7))
+			},
+		},
+		{
 			name: "staff substitution uncovered decision",
 			run: func(ctx context.Context) error {
 				_, err := repo.MarkStaffSubstitutionUncovered(ctx, fixture.adminPrincipalID, fixture.schoolID,
