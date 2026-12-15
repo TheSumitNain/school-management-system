@@ -52,9 +52,10 @@ When status is ambiguous or contradictory, inspect the authoritative evidence an
 - Before any migration, database write, role/grant change, or persistent-environment operation, perform and document a safety preflight: target environment, identity, backup/recovery, migration state, transaction/rollback path, and explicit authorization.
 - Never assume the user authorized a persistent database operation merely by discussing the database or asking to continue development.
 - Do not touch persistent `school_management`, production data, local persistent roles/grants, secrets, or deployment settings without explicit approval for that operation.
-- Never substitute disposable CI, local development, or a lab database for required deployment-owner evidence.
-- Keep least-privilege and tenant/actor authorization checks fail-closed. Do not bypass a security gate for convenience.
-- If a documented deployment/runtime evidence gate is blocked, do only independent, explicitly authorized work that does not implement or activate the gated capability.
+- Development implementation and disposable PostgreSQL CI are permitted without a separate deployment owner. These environments prove code behavior only; they do not prove production runtime identity or privileges.
+- Keep publication SECURITY DEFINER functions owner-controlled, avoid broad runtime table/sequence grants, and keep tenant/actor authorization fail-closed. Runtime EXECUTE grants may be added only through reviewed migration design and disposable CI proof; do not apply them to a persistent environment without explicit operation approval.
+- Actual target-runtime identity/effective privileges remain a production-release gate. Until that evidence is captured and reviewed, do not provision production grants, deploy/activate publication routes, change persistent production data, enable date-resolver consumers, or run legacy compatibility cutover.
+- If no production deployment exists yet, record the release gate as pending future deployment evidence; it must not block development-only implementation and CI.
 
 ## 7. User interaction
 - Continue autonomously through safe, dependency-ready tasks; do not ask the user to repeat information already present in repository docs or accessible evidence.
