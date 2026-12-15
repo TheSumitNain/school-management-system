@@ -1478,3 +1478,32 @@ The V117 mutex trigger is a **check-only assertion** and explicitly bypasses the
 - The publish repository method, service interface, handler/route, request/response, audit event schema and effective-date resolver remain unimplemented. Do not expose an API or mark publication complete until the operational commitment policy and grant evidence are resolved and both-order integration proof passes.
 
 **Status:** implementation sequence is review-ready; code remains intentionally gated. No code, migration, local/persistent database, role, grant or production setting changed in this section.
+
+## 81. Operational-record policy proposal for timetable publication (2026-12-15)
+
+**Decision status: conservative proposal for product confirmation; not implemented or treated as an approved business rule.** Existing Staff Substitution and Leave contracts establish that leave dates/effective end dates are authoritative for substitute eligibility, substitution snapshots are dated and lifecycle-controlled, and uncovered decisions are separately audited/immutable. The timetable specification separately requires future-change impact previews and preservation of historical timetable/attendance records.
+
+### Proposed treatment by record type
+
+| Existing record | Proposed publication behavior | Reason / required validation |
+|---|---|---|
+| Approved leave request | Preserve it unchanged; do not cancel, shorten, extend, or rewrite it. It is not by itself a timetable publication blocker. | Leave remains authoritative for absence and substitute eligibility on its effective dates. Do not treat the absent teacher as available when validating any date-specific operational coverage. |
+| Cancelled/expired leave | Preserve its history; do not use its original requested end date as active absence. | Use the canonical effective leave interval, not the immutable original request range. |
+| Active future substitution (assigned/replaced cover) | Block publication only when the candidate changes the exact recurring lesson identity/scope/date resolution used by that cover. Require an explicit future-cover reconciliation workflow before retry. Do not auto-cancel or retarget it. | The cover is a dated operational snapshot tied to a recurring timetable entry and original teacher. Silent retargeting would corrupt the audit meaning. |
+| Cancelled/completed historical substitution | Preserve unchanged; it does not block a future-only publication. | Historical operational evidence must not be rewritten. |
+| Open uncovered-period decision | If its date is in the candidate's affected interval and its recurring lesson would resolve differently, block publication pending explicit reconciliation/closure. Otherwise preserve it unchanged. | The open decision represents an unresolved operational record; publication must not silently resolve or relink it. |
+| Resolved uncovered-period decision | Preserve unchanged; never relink it to a new timetable entry. | Resolution and its audit events are historical facts. |
+
+### Shared guardrails
+
+- Publication effective dates must be school-local and must not rewrite dates before the publication's effective boundary. Historical resolution is immutable.
+- The validator compares exact affected date + recurring lesson identity after date-effective scope resolution; unrelated leave or cover records elsewhere in the school do not block publication.
+- Teacher/section/room hard conflicts in the candidate timetable remain publication blockers. Soft workload warnings follow the timetable specification: show the rule and impact; an authorized override requires a recorded reason.
+- The impact preview must enumerate affected dates, sections, teachers, rooms, and any operational records that cause a block. No hidden automatic cancellation, substitution replacement, uncovered resolution, or attendance mutation is allowed.
+- Reconciliation, if approved later, must be a separate explicit audited action with its own authorization and transaction. It is not part of publish.
+
+### Open product decision
+
+Confirm whether an affected active future substitution/open uncovered decision should be a hard publication block (the proposal above) or whether the product should support an explicit, audited reconciliation step during a publish flow. Until confirmed, implementation must not mutate those records and must not silently permit a candidate that would detach them from the lesson/date they document.
+
+**Implementation status:** policy proposal only. No code, migration, database, role, grant, or API changed.
