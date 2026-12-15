@@ -4828,8 +4828,15 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 ## 2026-12-15 — Publication API contract design batch
 
 - **DONE (route/source audit):** confirmed registered timetable routes and handler/service/frontend API contracts expose draft version list/create, configuration and readiness only; no publish or publication-preview operation exists.
-- **DONE (API design):** audit section 85 defines the selected route family, request fields, server-owned scope/chain-tip fields, read-only preview response, blocker/warning shape, publish response, deterministic conflict semantics and atomic audit contract.
+- **DONE (API design):** audit sections 85–86 define the route family, minimal request fields (academic year is derived from the path version), server-owned scope/chain-tip fields, read-only preview response, blocker/warning shape, publish response, deterministic conflict semantics and atomic audit contract.
 - **SAFETY:** preview is informational and non-mutating; publish must recompute after the timezone-row lock and school mutex. No preview token or client-supplied predecessor is trusted. No code or migration was added.
 - **PENDING:** backend publication repository/resolver and preview/publish handlers remain gated. First obtain deployment-owner actual runtime identity/effective-grant evidence; then implement the backend transaction and publication-specific two-order PostgreSQL tests from section 84 before wiring frontend controls.
 - **BLOCKED:** deployment-owner runtime identity/effective grants are still not present in the repository. Persistent developer database and migration-owner connections remain prohibited substitutes.
 - No application code, migration, local/persistent database, role, grant, secret or production setting changed. PR #8 remains OPEN + DRAFT.
+
+## 2026-12-15 — Publish API request consistency correction
+
+- **DONE:** reviewed the route contract against the current version model and repository scope checks. Removed redundant client-supplied `academic_year_id` from preview/publish requests; year is derived from the path's version row, preventing mismatched path/body year input.
+- **DONE:** section 86 records the consistency rule. Preview and publish request bodies now contain only `effective_from` and (publish only) required `reason`.
+- **PENDING/BLOCKED unchanged:** no endpoint code is added before deployment-owner runtime identity/effective-grant evidence is reviewed; publication-specific two-order PostgreSQL proof remains required after the transaction exists.
+- No application code, migration, local/persistent database, role, grant, secret or production setting changed.
