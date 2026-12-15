@@ -350,6 +350,8 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 		"guard_v107_staff_substitution_effective_leave_end",
 		"guard_v109_staff_substitution_employment_period_update",
 		"guard_v110_staff_substitution_joining_date",
+		"guard_v117_timetable_schedule_mutex",
+		"guard_v117_published_timetable_content",
 	}
 	for _,functionName:=range triggerFunctions {
 		var isSecurityDefiner bool
@@ -370,6 +372,7 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 	// checks alone miss column grants, so inspect both surfaces.
 	for _,table:=range []string{
 		"schools","academic_years","classes","sections","subjects","timetable_periods",
+		"timetable_versions","timetable_timing_sets","timetable_version_weekdays","timetable_publications",
 		"timetable_entries","staff_profiles","users","teacher_subject_assignments",
 		"auth_principals","principal_roles","staff_leave_requests",
 	} {
