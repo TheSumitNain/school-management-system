@@ -1130,7 +1130,7 @@ The test seeds only disposable academic-year/version/timing-set rows through the
 
 Exact-head validation:
 - Backend CI [49483311253](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311253) — **PASS**, including full PostgreSQL integration and `go vet`.
-- Frontend CI [49483311194](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311194) — production build **PASS**; four Playwright shards still running.
+- Frontend CI [49483311194](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311194) — **PASS**, TypeScript/Vite production build and all four Playwright shards.
 
 No persistent or production DB/role/grant was changed. Once this proof passes, next pending work is the version metadata CRUD/resolver workflow and the separate cross-timing-set interval conflict contract; production runtime grant evidence remains deployment-owner blocked.
 
