@@ -1,3 +1,15 @@
+## 2026-12-15 — V115 runtime ACL test correction
+
+- Backend CI for V115 code head `44e9b0002bbfe4164050b0fcb536f4c60e7ad944` reached migration-chain, owner/runtime separation, runtime ACL audit and protected-object ownership successfully, then failed one assertion in `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration`.
+- Failure evidence: the create-only runtime fixture explicitly has no UPDATE privilege on `staff_substitutions`; the direct lifecycle UPDATE probe was therefore rejected by PostgreSQL ACL with SQLSTATE `42501` before the V115 trigger could execute. The test incorrectly expected trigger SQLSTATE `55000`.
+- DONE (test correction): changed this create-only probe to expect `42501` and clarified that it proves the ACL boundary, not V115 UPDATE-trigger behavior. Dedicated Cancel/Replace runtime fixtures separately grant only lifecycle-column UPDATE privileges and exercise their repository paths.
+- Correction commit: `33cea2653945ab9c0462f13ecc03f736c5508943`.
+- RUNNING: Backend CI [49464440759](https://github.com/TheSumitNain/school-management-system/actions/runs/49464440759) and [49464432894](https://github.com/TheSumitNain/school-management-system/actions/runs/49464432894); Frontend CI [49464440570](https://github.com/TheSumitNain/school-management-system/actions/runs/49464440570), all for the corrected exact code head. Do not start duplicate workflows.
+- PENDING: confirm exact-head V115 migration/trigger and restricted-runtime create/cancel/replace/uncovered tests. If cancellation/replacement trigger assertions fail, fix the actual test or migration behavior rather than weakening the mutex requirement.
+- Safety: no local/persistent `school_management` database, role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — V115 direct UPDATE test placement corrected
 
 - First V115 backend attempt [49464046471](https://github.com/TheSumitNain/school-management-system/actions/runs/49464046471) passed migration application, owner/runtime separation, runtime ACL audit and protected-object ownership. The direct runtime INSERT-without-mutex assertions for substitutions and uncovered decisions reached the V115 guard and were rejected with SQLSTATE `55000`.
