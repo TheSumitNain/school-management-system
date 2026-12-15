@@ -520,3 +520,28 @@ This is a concrete remaining timezone-consumer gap. It must be fixed additively 
 **Decision:** the timezone row lock is now a common prefix in the inspected repository write paths, but the global lock protocol remains unapproved. V63 is the next concrete migration/test batch. No DDL, runtime code or test was changed by this audit.
 
 **Validation:** source-only GitHub inspection; no local or persistent database was accessed and no tests were run. The exact source head had successful backend/frontend CI before this documentation-only checkpoint; do not rerun unchanged application tests.
+
+
+## 28. V113 tenant-calendar correction added; lock proof still open (2026-12-15)
+
+### Implemented on the feature branch
+
+- Added migration V113, `000113_use_school_timezone_for_timetable_substitution_history_guard`, replacing the active V63 function body without changing its trigger name or attachment.
+- Current/future cover checks now use `school_local_date(NEW.school_id, statement_timestamp())` after the secured `lock_school_timezone_row(NEW.school_id)` helper. Fixed `Asia/Kolkata` comparison is removed from this guard.
+- DELETE remains blocked whenever any substitution-history row references the timetable entry. UPDATE remains blocked only for active covers on/after the affected school's local date. INSERT/UPDATE retains the exact V63 teacher/weekday/period advisory key and active-cover predicate.
+- No timetable/substitution rows, FKs, snapshots, audit history or existing period IDs are migrated. V113 is function-only and has a rollback migration restoring the V63 function body.
+- Added a PostgreSQL integration test that checks the installed guard definition/trigger attachment and proves that the same fixed UTC instant resolves to different dates for `Pacific/Kiritimati` and `Pacific/Pago_Pago`.
+
+### Trigger and lock-order interpretation
+
+- `trg_guard_v60_timetable_substitution_update` and `trg_v88_timetable_assignment_effective_range` are both BEFORE ROW triggers on timetable entries. PostgreSQL executes same-kind triggers in name order; the V60 guard is called before the V88 assignment guard. V88 already acquired the secured school timezone row lock before evaluating its local date. V113 moves that same school-row lock/date resolution into the earlier V60 guard; it does not add a new lock resource or change the V61 entry-row-first then teacher/weekday/period advisory sequence.
+- Supported repository writes acquire `lockAndVerifySchoolTimezone` before entry/substitution row work. Substitution create remains timezone row → entry row (V61) → slot advisory key. Timetable entry writes remain timezone row → entry DML → same slot advisory key. The shared prefix is preserved for application paths.
+- This is **not** proof that arbitrary direct SQL writers have no lock inversion: the pre-existing V88 BEFORE ROW guard already takes the school-row lock while a timetable row update is being processed. V113 retains the same secured helper pattern. The forced PostgreSQL two-transaction tests remain required before broadening this pattern into the new versioned/interval lock protocol.
+
+### Validation boundary
+
+- Added `staff_substitution_v113_calendar_integration_test.go`; it checks source definition/trigger presence and explicit cross-timezone date resolution. It does not yet prove the full active-substitution UPDATE/slot-reuse behavior or both directions of a concurrent timezone-change race.
+- Backend and Frontend CI were triggered for code head `297ac6e054264046564d3b552863f9e45a71f2a6`; both were still running at documentation time. Do not claim the migration/test passes until Backend CI completes. Frontend CI is unchanged application code but is reported for completeness.
+- No local or persistent database was accessed. No migration was applied locally. No production role, credential or DB state changed.
+
+**Next:** review exact-head Backend CI logs/results; fix only any reproduced issue. Then add the active-cover boundary/slot-reuse behavior test and a bounded lock-wait interleaving test before closing the V63 timezone gap. Timetable versioning DDL remains blocked until the separate cross-timing-set half-open interval resource protocol is proven.
