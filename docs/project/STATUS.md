@@ -4798,3 +4798,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING PRODUCT DECISION:** approve or reject section 81's conservative hard-block/reconciliation proposal for affected active future substitutions and open uncovered decisions. No product rule is inferred from the proposal.
 - **BLOCKED EXTERNAL:** deployment-owner evidence in section 82 is still absent. Do not substitute developer DB or disposable CI credentials.
 - No application code, migration, local/persistent database, role, grant, secret, or production setting changed. PR #8 remains OPEN + DRAFT.
+
+## 2026-12-15 — Timetable version lifecycle gap audit
+
+- **DONE (code audit):** reviewed timetable handler/service/repository and frontend API/page contracts. Current version APIs cover list/create/configuration/readiness only; no publish/preview endpoint or effective-date resolver is present in the inspected contracts. Version models/types have no effective date range.
+- **DONE (documentation):** added section 83 to `TIMETABLE-CONCURRENCY-LOCK-AUDIT.md` with verified boundary, six implementation slices, and safe gate ordering.
+- **PENDING (design review):** review date-range persistence invariants and resolver semantics against the exact V116 publication ledger schema before migration design.
+- **GATED:** do not implement publish API/UI until section 81 operational-record policy is explicitly approved and section 82 deployment runtime identity/effective-grant evidence is supplied.
+- **RUNNING (reuse only):** exact head `569231527e547f118d5334b9e147e3791b7f267a`: Backend run `49548894866`; Frontend run `49548894379` (TypeScript/Vite passed; Playwright shards 1–4 in progress at last poll). These runs will be superseded by this documentation commit; check latest-head workflows rather than treating them as final acceptance.
+- No application code, migration, local/persistent database, role, grant, secret, or production setting changed. PR #8 remains OPEN + DRAFT.
