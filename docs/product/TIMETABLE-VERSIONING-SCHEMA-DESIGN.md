@@ -1,6 +1,6 @@
 # Timetable Versioning — Detailed Schema and Migration Design
 
-**Status:** V116 additive schema foundation and V117 published-content/mutex guards are implemented in code; version CRUD, publication resolution, legacy backfill and interval enforcement remain pending  
+**Status:** Engineering design review; next step is read-only repository verification before SQL authoring  
 **Prepared:** 2026-12-08
 
 ## 1. Scope
@@ -645,15 +645,3 @@ This is **not yet accepted as complete**. The code batch is awaiting exact-head 
 5. Add distinct-period-ID interval conflict tests for teacher, section and normalized room, plus adjacent interval acceptance. Only after these pass may the mutex rollout be treated as complete and versioning DDL be reconsidered.
 
 No migration or local/persistent database change was made. No versioning DDL is authorized by this partial repository integration.
-
-
-## 8. Implemented schema guard follow-up — V117
-
-V117 now enforces two database-level contracts that were previously only design requirements:
-
-1. Every INSERT/UPDATE/DELETE on version-owned schedule tables, plus existing timetable period and entry rows, must arrive with the repository's school schedule advisory mutex already held. The trigger is assertion-only and never waits, preserving the timezone→mutex→domain-row lock order.
-2. Once a version is published, its version row, timing sets, seven-day map, linked periods and linked allocations cannot be mutated or deleted. A draft-to-published transition requires a publication ledger row and cannot change the version's scope/content in the same update.
-
-The guards are SECURITY DEFINER functions owned by `school_owner`, with fixed `pg_catalog, public` search paths and no direct PUBLIC EXECUTE. The migration keeps legacy nullable links compatible. Its down migration is intentionally data-preserving and refuses rollback after versioned content exists.
-
-This does not complete the version lifecycle. Repository/service/handler CRUD, draft timing/weekday/period/entry editing, conflict validation, effective-date resolver, append-only publish/replacement API, deterministic legacy backfill and cross-timing-set interval constraints remain separate pending implementation slices.

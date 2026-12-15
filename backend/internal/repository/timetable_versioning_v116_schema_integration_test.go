@@ -131,7 +131,7 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 		`UPDATE public.timetable_periods SET name='Mutated' WHERE id=$1`, periodID)
 	requirePostgresSQLState(t, err, "55000")
 
-	_, err := fixture.pool.Exec(ctx,
+	_, err = fixture.pool.Exec(ctx,
 		`UPDATE public.timetable_publications SET reason='mutated' WHERE school_id=$1`,
 		fixture.schoolID,
 	)

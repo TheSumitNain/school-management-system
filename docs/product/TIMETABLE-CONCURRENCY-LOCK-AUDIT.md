@@ -1112,19 +1112,3 @@ Current exact-head validation for the 33-writer code:
 - Frontend PR [49475047312](https://github.com/TheSumitNain/school-management-system/actions/runs/49475047312) — PASS across build and four shards, with one retry-only unrelated Staff profile creation flake.
 
 Remaining work is the V116 timetable version lifecycle/resolution, legacy compatibility/backfill design, and teacher/section/normalized-room cross-timing-set interval conflict proof. Production runtime grant evidence remains blocked on the deployment owner.
-
-
-## 57. V117 — version-owned schedule mutex and published-content immutability
-
-V116 established the additive version/timing/weekday/publication tables and nullable links, but the schema foundation alone did not enforce the specification's published-snapshot immutability or ensure that future direct runtime DML could not bypass the common writer mutex.
-
-V117 adds two fixed-search-path, `school_owner`-owned SECURITY DEFINER trigger guards:
-
-- `guard_v117_timetable_schedule_mutex` asserts the existing school advisory mutex is already held for INSERT/UPDATE/DELETE on `timetable_versions`, `timetable_timing_sets`, `timetable_version_weekdays`, `timetable_publications`, `timetable_periods` and `timetable_entries`. It never waits for or acquires the mutex. Trusted superuser/migration-owner sessions retain the existing fixture/maintenance exemption.
-- `guard_v117_published_timetable_content` rejects direct creation of a published version, all mutation/deletion of a published version, and any mutation to timing sets, weekdays, periods or entries linked to a published version. A draft can transition to published only after its append-only publication row has been inserted, and the transition itself cannot change scope or version content.
-
-The migration preserves legacy V26 rows with NULL version/timing-set links. Its down migration refuses rollback once version/publication data or linked period/entry rows exist.
-
-The V116 schema integration test now creates a draft, appends the publication row, links the period, then transitions the version to published. It asserts SQLSTATE `55000` for attempts to mutate the published version, timing set, weekday, period and publication history. The restricted-runtime audit now includes the new version/timing/publication tables in the no-direct-DML source list and checks both new trigger functions for ownership, fixed search_path and lack of direct EXECUTE.
-
-Exact-head Backend push CI [49477125737](https://github.com/TheSumitNain/school-management-system/actions/runs/49477125737) is running. No local or production database was changed. Version CRUD, resolver/publication workflow and cross-timing-set interval enforcement remain pending.
