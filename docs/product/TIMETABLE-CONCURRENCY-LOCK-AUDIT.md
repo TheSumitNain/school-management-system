@@ -1727,3 +1727,19 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - For the new preview/publish operations, retain this exact trust flow: actor/school from middleware context, `timetable.manage` live authorization in repository/service, target version loaded and school/year-bound before any result is exposed, and actor/school IDs never accepted from client JSON. The narrow SECURITY DEFINER function should still enforce active same-school staff binding as defense in depth, as specified in section 90.
 
 **Status:** current authentication/authorization flow traced end-to-end; no route or permission defect identified in the existing draft lifecycle. Publication requirements clarified; no code, migration, DB, role, grant or production setting changed.
+
+## 92. Publication actor FK versus active-staff invariant; lock-prefix reuse (2026-12-15)
+
+### Database actor relationship
+
+- V116's `timetable_publications_publisher_fkey` references `users(principal_id, school_id)`. This guarantees the publisher is a user row in the same school as the publication, but it does **not** prove that the user is active or that the linked `auth_principals` row is an active `staff` principal.
+- The existing `authorizeAcademic` implementation provides the exact active-actor predicate: join `auth_principals` to `users` by principal ID and `schools` by school ID; require `principal_type='staff'`, principal status active, user school equal to authenticated school, user status active, and school status active. It then resolves effective permissions through `loadEffectivePermissions`, preserving delegation identity, revocation, and user ALLOW/DENY overrides.
+- The publication SECURITY DEFINER function must repeat the identity/tenant subset (active staff principal + active same-school user/school) before inserting the publisher FK. It must not try to reimplement the full RBAC evaluator or trust a permission string passed by the caller; live `timetable.manage` remains an application repository authorization check.
+
+### Lock-prefix reuse
+
+- `lockAcademicScheduleWrite` is the existing shared entry point: it obtains the authenticated calendar snapshot, calls `lockAndVerifySchoolTimezone`, then calls `lockSchoolScheduleWrite`. `CreateTimetableVersion` authorizes first, begins one transaction, and calls this helper before its first year/section reads or SECURITY DEFINER draft creation.
+- The new publish repository method should use this same helper rather than reproducing timezone or advisory-lock SQL. After the helper returns, it can read and lock the version/chain tip and run the full validation set. Keep the transaction at READ COMMITTED so statements after waiting on the mutex see the prior holder's commit.
+- V103's `lock_school_timezone_row` is itself a narrow SECURITY DEFINER function with PUBLIC execution revoked and runtime execution granted; it exists specifically because runtime lacks direct school-row UPDATE privilege needed for `SELECT FOR SHARE`. Do not bypass it with a broader runtime table grant.
+
+**Status:** exact actor predicate and reusable transaction-prefix helper confirmed from source. Sections 80/90/91 remain consistent; no new migration or schema field is needed for these invariants. No code, database, role, grant, or production setting changed; no tests run.
