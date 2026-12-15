@@ -150,6 +150,16 @@ type TimetableTimingSet struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type TimetableVersionReadiness struct {
+ IsReady bool `json:"is_ready"`
+ WeekdayCount int `json:"weekday_count"`
+ UnresolvedWeekdayCount int `json:"unresolved_weekday_count"`
+ ScopeMismatchCount int `json:"scope_mismatch_count"`
+ WorkingWeekdayCount int `json:"working_weekday_count"`
+ InvalidTimingSetCount int `json:"invalid_timing_set_count"`
+ MissingPeriodCount int `json:"missing_period_count"`
+ Blockers []string `json:"blockers"`
+}
 type TimetableVersionWeekday struct {
 	SchoolID int64 `json:"school_id"`
 	AcademicYearID int64 `json:"academic_year_id"`
@@ -247,4 +257,16 @@ func (r *AcademicRepository) SetTimetableVersionWeekday(ctx context.Context,acto
 	if err!=nil{return nil,fmt.Errorf("set timetable version weekday: %w",err)}
 	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit timetable weekday update: %w",err)}
 	return item,nil
+}
+
+func (r *AcademicRepository) GetTimetableVersionReadiness(ctx context.Context,actorID,schoolID,yearID,versionID int64)(*TimetableVersionReadiness,error){
+ if r==nil||r.db==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0{return nil,ErrInvalidTimetableInput}
+ if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.read");err!=nil{return nil,err}
+ var exists bool
+ if err:=r.db.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3)",versionID,schoolID,yearID).Scan(&exists);err!=nil{return nil,fmt.Errorf("verify timetable version readiness scope: %w",err)}
+ if !exists{return nil,ErrTimetableNotFound}
+ item:=&TimetableVersionReadiness{Blockers:make([]string,0)}
+ err:=r.db.QueryRow(ctx,"SELECT is_ready,weekday_count,unresolved_weekday_count,scope_mismatch_count,working_weekday_count,invalid_timing_set_count,missing_period_count,blockers FROM public.get_timetable_version_readiness($1,$2,$3)",schoolID,yearID,versionID).Scan(&item.IsReady,&item.WeekdayCount,&item.UnresolvedWeekdayCount,&item.ScopeMismatchCount,&item.WorkingWeekdayCount,&item.InvalidTimingSetCount,&item.MissingPeriodCount,&item.Blockers)
+ if err!=nil{return nil,fmt.Errorf("evaluate timetable version readiness: %w",err)}
+ return item,nil
 }

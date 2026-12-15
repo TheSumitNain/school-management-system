@@ -97,11 +97,18 @@ func (s *TimetableService) CreateVersion(ctx context.Context, actorID, schoolID 
 
 
 type timetableVersionConfigurationRepository interface {
+ GetTimetableVersionReadiness(context.Context,int64,int64,int64,int64)(*repository.TimetableVersionReadiness,error)
 	ListTimetableTimingSets(context.Context,int64,int64,int64,int64)([]repository.TimetableTimingSet,error)
 	ListTimetableVersionWeekdays(context.Context,int64,int64,int64,int64)([]repository.TimetableVersionWeekday,error)
 	CreateTimetableTimingSet(context.Context,int64,int64,int64,int64,string,int)(*repository.TimetableTimingSet,error)
 	SetTimetableVersionWeekday(context.Context,int64,int64,int64,int64,int,string,*int64)(*repository.TimetableVersionWeekday,error)
 	UpdateTimetableTimingSet(context.Context,int64,int64,int64,int64,int64,string,int)(*repository.TimetableTimingSet,error)
+}
+
+func (s *TimetableService) GetVersionReadiness(ctx context.Context,actorID,schoolID,yearID,versionID int64)(*repository.TimetableVersionReadiness,error){
+ if s==nil||s.repository==nil{return nil,repository.ErrTimetableAccessDenied}
+ repo,ok:=s.repository.(timetableVersionConfigurationRepository);if !ok{return nil,repository.ErrTimetableAccessDenied}
+ return repo.GetTimetableVersionReadiness(ctx,actorID,schoolID,yearID,versionID)
 }
 
 func (s *TimetableService) ListTimingSets(ctx context.Context,actorID,schoolID,yearID,versionID int64)([]repository.TimetableTimingSet,error){

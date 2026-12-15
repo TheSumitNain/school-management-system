@@ -31,6 +31,7 @@ type timetableVersionManagementService interface {
 }
 
 type timetableVersionConfigurationService interface {
+ GetVersionReadiness(context.Context,int64,int64,int64,int64)(*repository.TimetableVersionReadiness,error)
 	ListTimingSets(context.Context,int64,int64,int64,int64)([]repository.TimetableTimingSet,error)
 	ListVersionWeekdays(context.Context,int64,int64,int64,int64)([]repository.TimetableVersionWeekday,error)
 	CreateTimingSet(context.Context,int64,int64,int64,int64,string,int)(*repository.TimetableTimingSet,error)
@@ -206,6 +207,16 @@ func (h *TimetableHandler) CreateVersion(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"status":"success","version":item})
 }
 
+
+func (h *TimetableHandler) GetVersionReadiness(c *gin.Context) {
+ actor,schoolID,ok:=h.ready(c);if !ok{return}
+ yearID,valid:=timetableQueryID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"academic_year_id is required"});return}
+ versionID,valid:=timetableQueryID(c,"version_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"version_id is required"});return}
+ service,ok:=h.service.(timetableVersionConfigurationService);if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Timetable version readiness is unavailable"});return}
+ item,err:=service.GetVersionReadiness(c.Request.Context(),actor,schoolID,yearID,versionID)
+ if err!=nil{timetableError(c,err,"Timetable version");return}
+ c.JSON(http.StatusOK,gin.H{"status":"success","readiness":item})
+}
 
 func (h *TimetableHandler) ListTimingSets(c *gin.Context) {
 	actor,schoolID,ok:=h.ready(c);if !ok{return}
