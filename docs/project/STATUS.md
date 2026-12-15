@@ -4781,3 +4781,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING PRODUCT CONFIRMATION:** decide hard block versus a separately authorized reconciliation workflow for affected active future cover/open uncovered records. No implementation may silently retarget, cancel, or resolve them.
 - Existing exact-head CI on 8349bff273c37f17f4b423c8befe4a58503896a0: Backend run 49547630956 and Frontend run 49547631053 were still running at last poll; frontend build passed and Playwright shards were running. Reuse these runs.
 - No code, migration, local/persistent school_management database, role, grant or production setting changed. PR #8 remains OPEN + DRAFT.
+
+## 2026-12-15 — Deployment runtime identity evidence inventory
+
+- **DONE (repository audit):** inspected the current branch root, `docs/project`, `backend`, and tracked GitHub workflows. No deployment/IaC directory, production database provisioning manifest, runtime secret mapping, or environment-specific runtime grant artifact is tracked. The only CI workflows are backend and frontend.
+- **BLOCKED (external evidence):** CI proves the tested disposable `school_runtime` fixture only. It cannot establish deployed `session_user/current_user`, membership closure, inherited/column/sequence/default privileges, or production SECURITY DEFINER ownership/search-path. Section 82 of `TIMETABLE-CONCURRENCY-LOCK-AUDIT.md` lists the exact redacted deployment-owner evidence required.
+- **SAFETY:** do not substitute the developer's persistent `school_management` DB or an owner/migration connection for production evidence. No database, role, grant, secret, or production setting was touched.
+- **RUNNING (reuse only):** exact-head CI for `685e71c84fd9b7a1edb023b16453d3838338dc78`: Backend run `49548094844` Go/PostgreSQL/vet job running; Frontend run `49548094793` TypeScript/Vite passed and Playwright shards 1–4 running.
+- PR #8 remains OPEN + DRAFT. Publication policy is proposed, not approved; publication API/resolver and concurrency proof remain pending.
