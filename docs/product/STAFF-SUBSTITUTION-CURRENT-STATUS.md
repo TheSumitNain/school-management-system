@@ -1135,3 +1135,12 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Tested code head: `ba008905df9139e80286195b069fb2055e702a6e`. Later changes were documentation-only.
 - No additional Staff Substitution UI or acceptance reruns are needed from this batch. The next shared timetable task is a remaining runtime DML writer inventory; timing-set interval tests depend on schema that does not yet exist.
 - Production DB-role proof remains blocked on deployment-owner evidence. No local/persistent DB or role/grant was changed. PR #8 remains OPEN + DRAFT.
+
+ 
+## 2026-12-15 — Runtime schedule-source privilege audit expansion
+
+- The restricted runtime integration test now audits table-level and column-level DML on all core school/academic/timetable source relations, including timetable periods and academic-year/section/subject/class catalogs. Added in commit `e26c36ee75aa842e63184c6bc9f2cb595c93d80f`.
+- Workflow-specific substitution/uncovered/audit write grants remain separately tested with their narrow privilege rules.
+- Exact-head Backend push CI [49466456639](https://github.com/TheSumitNain/school-management-system/actions/runs/49466456639) is initializing; PR Backend [49466465087](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465087) and Frontend [49466465086](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465086) are queued/pending. Do not claim this expanded audit passed until backend integration and vet complete.
+- The 17-writer matrix remains validated by Backend [49465788430](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788430) and Frontend [49465788439](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788439).
+- No persistent/local database, role or grant changed. Production provisioning remains blocked on deployment-owner evidence.
