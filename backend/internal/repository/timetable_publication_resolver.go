@@ -458,3 +458,47 @@ func PrepareTimetablePublicationAppend(
 		Publication: publication, EffectiveUntilExclusive: academicYearEndExclusive, Reason: reason,
 	}, nil
 }
+
+
+// TimetablePublicationAffectedDates expands a candidate's half-open effective
+// interval into school-local dates selected by its immutable weekday mask.
+func TimetablePublicationAffectedDates(
+	effectiveFrom, effectiveUntilExclusive, dayScopeType string,
+	weekdayMask int,
+) ([]string, error) {
+	start, err := time.Parse("2006-01-02", effectiveFrom)
+	if err != nil {
+		return nil, fmt.Errorf("invalid publication effective start: %w", err)
+	}
+	end, err := time.Parse("2006-01-02", effectiveUntilExclusive)
+	if err != nil {
+		return nil, fmt.Errorf("invalid publication effective end: %w", err)
+	}
+	if !start.Before(end) {
+		return nil, fmt.Errorf("publication effective interval must be non-empty")
+	}
+	switch dayScopeType {
+	case "all_week":
+		if weekdayMask != 127 {
+			return nil, fmt.Errorf("invalid all-week weekday mask")
+		}
+	case "selected_weekdays":
+		if weekdayMask < 1 || weekdayMask > 126 {
+			return nil, fmt.Errorf("invalid selected-weekday mask")
+		}
+	default:
+		return nil, fmt.Errorf("invalid publication day scope %q", dayScopeType)
+	}
+
+	dates := make([]string, 0)
+	for current := start; current.Before(end); current = current.AddDate(0, 0, 1) {
+		isoWeekday := int(current.Weekday())
+		if isoWeekday == 0 {
+			isoWeekday = 7
+		}
+		if weekdayMask&(1<<(isoWeekday-1)) != 0 {
+			dates = append(dates, current.Format("2006-01-02"))
+		}
+	}
+	return dates, nil
+}
