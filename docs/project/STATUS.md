@@ -7,7 +7,9 @@
 - **OPEN / BLOCKED:** production runtime-role provisioning evidence and authenticated timetable acceptance remain separate gates. PR #8 remains OPEN + DRAFT.
 - **Safety:** no local/persistent `school_management` DB, migration, role, grant, secret or production setting was touched. CI uses disposable database fixtures only.
 
----## 2026-12-15 — Current timetable mutex + V116 foundation checkpoint
+---
+
+## 2026-12-15 — Current timetable mutex + V116 foundation checkpoint
 
 - **Branch:** `feature/academic-assignment-lifecycle`; application/test code head: `27330146073e3d0b73a6f27f7e695a8f4c90f175`. PR #8 remains **OPEN + DRAFT**, base `work`.
 - **DONE / backend validated:** 21-case repository writer-prefix matrix, including timetable, assignment, substitution, leave, staff profile/account and class in-charge lifecycle paths, passed Backend CI on `8ed1d2cc` (run [49467132827](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132827)).
