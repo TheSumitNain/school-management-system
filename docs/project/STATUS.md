@@ -1,3 +1,17 @@
+## 2026-12-15 — Latest verified continuation checkpoint (staff lifecycle writer inventory)
+
+- Current branch: feature/academic-assignment-lifecycle, exact head before this documentation batch: a6a903a6953520f3dc9ba99ba06e585927475b97. PR #8 is OPEN + DRAFT, base work; no merge/ready action taken.
+- DONE: V114 assignment-end-first stale-snapshot correction is verified. Backend CI [49455207102](https://github.com/TheSumitNain/school-management-system/actions/runs/49455207102) completed SUCCESS on exact code head 1bd24323cb3a456454c49a48ea3b058303e58a1a: disposable migration-owner/runtime separation, full migration chain, runtime ACL audit, protected-object ownership, PostgreSQL integration tests and go vet all passed.
+- RUNNING: current-head Backend CI [49455880058](https://github.com/TheSumitNain/school-management-system/actions/runs/49455880058) and Frontend CI [49455879941](https://github.com/TheSumitNain/school-management-system/actions/runs/49455879941) are already running for a6a903a6953520f3dc9ba99ba06e585927475b97. At last poll, backend integration had completed and go vet was running; frontend TypeScript/Vite build passed and Playwright shards 1–4 were running. Do not duplicate these workflows; inspect their final results.
+- DONE: current-tree source inventory for staff profile/account and substitution cancel/replace paths is recorded in Timetable Concurrency Lock Audit, section 39. No separate profile-only admin/import writer exists; bulk import remains design-only behind the staff-identity schema gate. Login-only username edits and credential re-enable are distinguished from employment eligibility changes.
+- PENDING: approve and prove one complete lock acquisition strategy for all schedule-affecting writers (timetable entry/period, assignment end/replacement, leave approval, substitution create/cancel/replace, employment profile, publication). Current row and period-ID locks still do not protect cross-timing-set half-open interval overlap. Next: compare a coarse school-wide schedule serialization key against sorted fine-grained resource/day keys, then force both transaction orders in PostgreSQL. No partial lock migration and no timetable versioning DDL until the proof passes.
+- PENDING (manual acceptance): authenticated School Admin Staff Substitution workflow and desktop/mobile Light/Dark visual acceptance; record real observations, not mocked CI.
+- BLOCKED / NOT APPROVED: production DB-role provisioning/deployment-equivalent runtime proof until the deployment owner supplies the actual provisioning artifact/procedure and it is reviewed. Disposable CI roles are not production approval.
+- Safety: no local/persistent school_management DB, local DB role, production grant, credential, or deployment setting was touched. No migration was applied. PR remains OPEN + DRAFT.
+- Documentation commit for this checkpoint: audit section 39 plus this status entry. The code head is unchanged; current-head CI results above remain tied to the code head listed above.
+
+---
+
 ## 2026-12-15 — Corrected assignment/substitution lock-order finding
 
 - Rechecked V60, V92, V93, the assignment-end repository query and the full body of `TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration` before adding a new deadlock test.
