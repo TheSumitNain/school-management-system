@@ -1,3 +1,13 @@
+## 2026-12-15 — Timetable lock test inventory reconciled
+
+- Checked all existing PostgreSQL concurrency test files before adding any new test. Confirmed current branch already covers assignment-end/replacement vs substitution, timetable-entry update/delete vs substitution, both directions of entry update, period edit/reorder in both directions, leave approval vs substitution, and V94 non-overlapping academic-year lock scope.
+- Recorded exact test names and proven lock-queue outcomes in [Timetable Concurrency Lock Audit](../product/TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 30. Do not duplicate these legacy tests.
+- Clarified V103 timezone helper uses `FOR SHARE`: date-sensitive writers can hold the school-row lock concurrently; it blocks Platform Admin timezone UPDATE, while downstream entry/assignment/period/leave locks govern writer ordering.
+- New tests still required are specifically for resource/day locking across different timing-set period IDs and half-open teacher/section/room interval overlap; publication concurrency tests follow after publication ledger exists.
+- No code, SQL migration, API/UI or DB object changed. Next: implement the versioned resource/day lock helper and interval overlap tests only after a single acquisition sequence is proven against the already-covered legacy writers.
+
+---
+
 ## 2026-12-15 — Timetable versioning: cross-timing-set resource identity design
 
 - Rechecked the locked product specification, current V26 schema and the existing versioning migration proposal before proceeding. The product scope remains school-wide default + complete section override, date-driven seasonal activation, per-version working-day patterns and version-owned timing sets; no product decisions reopened.
