@@ -4745,3 +4745,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** disposable PostgreSQL two-transaction publication-candidate interleavings against substitution/uncovered, leave/manual leave, legacy and version-owned period/entry changes, assignment/Teacher-role/employment lifecycle, and competing publication. Both transaction orders must expose the real `pg_locks` wait edge and assert final business/lineage/audit state.
 - **BLOCKED:** deployment-owner effective runtime grant evidence remains unavailable; disposable CI ACL is not production grant approval. No publication DDL/API or activation until the concurrency proof and source/effective-grant inventory pass.
 - PR #8 remains OPEN + DRAFT. No local/persistent `school_management` database, role, grant or production setting was touched.
+
+
+## 2026-12-15 — Publication resolver source/DML inventory checkpoint
+
+- **DONE (source inventory):** mapped candidate resolver reads across school timezone/academic year, publication lineage/version metadata, weekdays/timing sets, periods/entries, assignment/staff/role/academic eligibility, existing substitution/uncovered/leave commitments, and audit events. See `TIMETABLE-CONCURRENCY-LOCK-AUDIT.md` section 78.
+- **DONE (verified controls):** V115 check-only mutex assertions cover restricted substitution/uncovered writes; V117 covers six timetable/version relations; the disposable runtime DML audit covers source relations including `principal_roles`; the repository mutex-prefix matrix covers 41 schedule-affecting writer paths.
+- **IMPORTANT DISTINCTION:** V116 already provides the append-only `timetable_publications` ledger schema. The transactional publish operation, effective-date resolver and conflict validator are not implemented; the ledger schema is not publication functionality.
+- **PENDING:** specify the final resolver SQL/read set and operational commitment policy (how existing leave, cover and uncovered records affect a candidate publication), then implement the publication transaction and its both-order PostgreSQL interleavings. The tests must assert real `pg_locks` wait edges and final publication lineage/version status/operational rows/audit count.
+- **BLOCKED:** deployment-owner evidence for actual runtime login identity and effective grants (including inherited/column/default/sequence/SECURITY DEFINER privileges) remains unavailable. Disposable CI grants are not production evidence.
+- No code, migration, local/persistent `school_management` database, role, grant or production setting changed in this audit batch. PR #8 remains OPEN + DRAFT.
