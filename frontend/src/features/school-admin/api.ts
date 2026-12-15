@@ -580,7 +580,7 @@ export function replaceClassInchargeAssignment(assignmentID: number, teacherPrin
 
 export type TimetablePeriod = {
   id: number; school_id: number; academic_year_id: number; period_number: number;
-  name: string; starts_at: string; ends_at: string; is_break: boolean;
+  name: string; starts_at: string; ends_at: string; is_break: boolean; timing_set_id?: number | null;
 };
 
 export type TimetableVersion = {
@@ -630,6 +630,18 @@ export type TimetableVersionReadiness = {
 };
 export function getTimetableVersionReadiness(academicYearID: number, versionID: number, signal?: AbortSignal) {
   return api<{ readiness: TimetableVersionReadiness }>(`/school/timetable/version-readiness?academic_year_id=${academicYearID}&version_id=${versionID}`, { signal });
+}
+export function getTimetableVersionPeriods(academicYearID: number, versionID: number, signal?: AbortSignal) {
+  return api<{ periods: TimetablePeriod[] }>(`/school/timetable/version-periods?academic_year_id=${academicYearID}&version_id=${versionID}`, { signal });
+}
+export type SaveVersionPeriodInput = {
+  academic_year_id: number; period_number: number; name: string; starts_at: string; ends_at: string; is_break: boolean;
+};
+export function saveTimetableTimingSetPeriod(versionID: number, timingSetID: number, input: SaveVersionPeriodInput) {
+  return api<{ period: TimetablePeriod }>(`/school/timetable/versions/${versionID}/timing-sets/${timingSetID}/periods`, { method: "POST", body: JSON.stringify(input) });
+}
+export function updateTimetableTimingSetPeriod(versionID: number, timingSetID: number, periodID: number, input: SaveVersionPeriodInput) {
+  return api<{ period: TimetablePeriod }>(`/school/timetable/versions/${versionID}/timing-sets/${timingSetID}/periods/${periodID}`, { method: "PATCH", body: JSON.stringify(input) });
 }
 
 export type TimetableEntry = {

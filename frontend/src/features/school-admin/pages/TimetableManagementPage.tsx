@@ -5,7 +5,7 @@ import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, updateTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
+  getTimetablePeriods, getTimetableEntries, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, updateTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type StaffSubstitution,
 } from "../api";
@@ -42,6 +42,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
   const [versionWeekdays, setVersionWeekdays] = useState<TimetableVersionWeekday[]>([]);
   const [versionReadiness, setVersionReadiness] = useState<TimetableVersionReadiness | null>(null);
+  const [versionPeriods, setVersionPeriods] = useState<TimetablePeriod[]>([]);
+  const [versionPeriodDrafts, setVersionPeriodDrafts] = useState<Record<number, { period_number: string; name: string; starts_at: string; ends_at: string; is_break: boolean }>>({});
   const [timingSetName, setTimingSetName] = useState("");
   const [timingSetSortOrder, setTimingSetSortOrder] = useState("1");
   const [configurationLoading, setConfigurationLoading] = useState(false);
@@ -273,19 +275,24 @@ export function TimetableManagementPage({ permissions }: Props) {
     setConfigurationLoading(true);
     setConfigurationError("");
     try {
-      const [setsResult, weekdaysResult, readinessResult] = await Promise.all([
+      const [setsResult, weekdaysResult, readinessResult, periodsResult] = await Promise.all([
         getTimetableTimingSets(yearID, version.id),
         getTimetableVersionWeekdays(yearID, version.id),
         getTimetableVersionReadiness(yearID, version.id),
+        getTimetableVersionPeriods(yearID, version.id),
       ]);
       setTimingSets(setsResult.timing_sets ?? []);
       setVersionWeekdays(weekdaysResult.weekdays ?? []);
       setVersionReadiness(readinessResult.readiness);
+      setVersionPeriods(periodsResult.periods ?? []);
+      setVersionPeriodDrafts({});
     } catch (reason) {
       setConfigurationError(errorText(reason));
       setTimingSets([]);
       setVersionWeekdays([]);
       setVersionReadiness(null);
+      setVersionPeriods([]);
+      setVersionPeriodDrafts({});
     } finally {
       setConfigurationLoading(false);
     }
@@ -307,12 +314,83 @@ export function TimetableManagementPage({ permissions }: Props) {
         setTimingSets([]);
         setVersionWeekdays([]);
         setVersionReadiness(null);
+        setVersionPeriods([]);
+        setVersionPeriodDrafts({});
       }
     } catch (reason) {
       setVersionError(errorText(reason));
     } finally {
       setVersionsLoading(false);
     }
+  }
+
+  async function refreshVersionReadiness(versionID = selectedVersionID) {
+    try {
+      const result = await getTimetableVersionReadiness(yearID, versionID);
+      setVersionReadiness(result.readiness);
+    } catch {
+      setVersionReadiness(null);
+    }
+  }
+
+  function getVersionPeriodDraft(timingSetID: number) {
+    return versionPeriodDrafts[timingSetID] ?? {
+      period_number: String(versionPeriods.filter(period => period.timing_set_id === timingSetID).length + 1),
+      name: "", starts_at: "", ends_at: "", is_break: false,
+    };
+  }
+
+  function updateVersionPeriodDraft(timingSetID: number, field: "period_number" | "name" | "starts_at" | "ends_at" | "is_break", value: string | boolean) {
+    const current = getVersionPeriodDraft(timingSetID);
+    setVersionPeriodDrafts(items => ({ ...items, [timingSetID]: { ...current, [field]: value } }));
+  }
+
+  function validateVersionPeriod(input: { period_number: number; name: string; starts_at: string; ends_at: string }, timingSetID: number, periodID = 0) {
+    if (!Number.isInteger(input.period_number) || input.period_number < 1 || !input.name.trim() || input.name.trim().length > 80
+      || !input.starts_at || !input.ends_at || input.ends_at <= input.starts_at) {
+      setConfigurationError("Enter a positive period number, a name, and a valid start/end time.");
+      return false;
+    }
+    const overlap = versionPeriods.find(period => period.id !== periodID && period.timing_set_id === timingSetID
+      && period.starts_at < input.ends_at && period.ends_at > input.starts_at);
+    if (overlap) {
+      setConfigurationError("This period overlaps " + overlap.name + " in the same timing set. Adjacent periods are allowed.");
+      return false;
+    }
+    return true;
+  }
+
+  async function createVersionPeriod(timingSetID: number) {
+    if (!selectedVersionID || configurationSaving) return;
+    const draft = getVersionPeriodDraft(timingSetID);
+    const input = { academic_year_id: yearID, period_number: Number(draft.period_number), name: draft.name.trim(), starts_at: draft.starts_at, ends_at: draft.ends_at, is_break: draft.is_break };
+    if (!validateVersionPeriod(input, timingSetID)) return;
+    setConfigurationSaving(true); setConfigurationError("");
+    try {
+      const result = await saveTimetableTimingSetPeriod(selectedVersionID, timingSetID, input);
+      setVersionPeriods(current => [...current, result.period].sort((a,b) => (a.timing_set_id ?? 0)-(b.timing_set_id ?? 0) || a.period_number-b.period_number || a.id-b.id));
+      setVersionPeriodDrafts(current => ({ ...current, [timingSetID]: { period_number: String(input.period_number + 1), name: "", starts_at: "", ends_at: "", is_break: false } }));
+      await refreshVersionReadiness(selectedVersionID);
+      notifyToast("success", "Version timing-set period created.");
+    } catch (reason) {
+      const message = errorText(reason); setConfigurationError(message); notifyToast("error", message);
+    } finally { setConfigurationSaving(false); }
+  }
+
+  async function saveVersionPeriod(period: TimetablePeriod) {
+    const timingSetID = period.timing_set_id ?? 0;
+    if (!selectedVersionID || !timingSetID || configurationSaving) return;
+    const input = { academic_year_id: yearID, period_number: period.period_number, name: period.name.trim(), starts_at: period.starts_at, ends_at: period.ends_at, is_break: period.is_break };
+    if (!validateVersionPeriod(input, timingSetID, period.id)) return;
+    setConfigurationSaving(true); setConfigurationError("");
+    try {
+      const result = await updateTimetableTimingSetPeriod(selectedVersionID, timingSetID, period.id, input);
+      setVersionPeriods(current => current.map(item => item.id === result.period.id ? result.period : item).sort((a,b) => (a.timing_set_id ?? 0)-(b.timing_set_id ?? 0) || a.period_number-b.period_number || a.id-b.id));
+      await refreshVersionReadiness(selectedVersionID);
+      notifyToast("success", "Version timing-set period updated.");
+    } catch (reason) {
+      const message = errorText(reason); setConfigurationError(message); notifyToast("error", message);
+    } finally { setConfigurationSaving(false); }
   }
 
   async function submitTimingSet(event: FormEvent<HTMLFormElement>) {
@@ -375,12 +453,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         timing_set_id: dayState === "working" ? timingSetID ?? weekday.timing_set_id ?? null : null,
       });
       setVersionWeekdays(current => current.map(item => item.iso_weekday === result.weekday.iso_weekday ? result.weekday : item));
-      try {
-        const readinessResult = await getTimetableVersionReadiness(yearID, selectedVersionID);
-        setVersionReadiness(readinessResult.readiness);
-      } catch {
-        setVersionReadiness(null);
-      }
+      await refreshVersionReadiness(selectedVersionID);
       notifyToast("success", weekdays[weekday.iso_weekday - 1] + " configuration saved.");
     } catch (reason) {
       const message = errorText(reason);
@@ -713,7 +786,28 @@ export function TimetableManagementPage({ permissions }: Props) {
                 {timingSets.length ? <ul>{timingSets.map(set => <li key={set.id}>
                   <label>Timing-set name<input aria-label={"Timing set " + set.id + " name"} value={set.name} maxLength={80} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setTimingSets(current => current.map(item => item.id === set.id ? { ...item, name: event.target.value } : item))}/></label>
                   <label>Display order<input aria-label={"Timing set " + set.id + " order"} type="number" min="1" step="1" value={String(set.sort_order)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setTimingSets(current => current.map(item => item.id === set.id ? { ...item, sort_order: Number(event.target.value) } : item))}/></label>
-                  <button type="button" className="timetable-secondary" onClick={() => void saveTimingSet(set)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Save</button>
+                  <button type="button" className="timetable-secondary" onClick={() => void saveTimingSet(set)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Save timing set</button>
+                  <div className="timetable-version-periods">
+                    <b>Periods in {set.name}</b>
+                    {versionPeriods.filter(period => period.timing_set_id === set.id).map(period => <div className="timetable-version-period-row" key={period.id}>
+                      <label>Number<input type="number" min="1" step="1" value={String(period.period_number)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setVersionPeriods(current => current.map(item => item.id === period.id ? { ...item, period_number: Number(event.target.value) } : item))}/></label>
+                      <label>Period name<input value={period.name} maxLength={80} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setVersionPeriods(current => current.map(item => item.id === period.id ? { ...item, name: event.target.value } : item))}/></label>
+                      <label>Starts<input type="time" value={period.starts_at} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setVersionPeriods(current => current.map(item => item.id === period.id ? { ...item, starts_at: event.target.value } : item))}/></label>
+                      <label>Ends<input type="time" value={period.ends_at} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setVersionPeriods(current => current.map(item => item.id === period.id ? { ...item, ends_at: event.target.value } : item))}/></label>
+                      <label className="timetable-checkbox"><input type="checkbox" checked={period.is_break} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setVersionPeriods(current => current.map(item => item.id === period.id ? { ...item, is_break: event.target.checked } : item))}/>Break</label>
+                      <button type="button" className="timetable-secondary" onClick={() => void saveVersionPeriod(period)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Save</button>
+                    </div>)}
+                    {!versionPeriods.some(period => period.timing_set_id === set.id) && <p>No periods in this timing set yet.</p>}
+                    {(() => { const draft = getVersionPeriodDraft(set.id); return <div className="timetable-version-period-new">
+                      <b>Add period</b>
+                      <label>Number<input type="number" min="1" step="1" value={draft.period_number} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(set.id,"period_number",event.target.value)}/></label>
+                      <label>Period name<input value={draft.name} maxLength={80} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(set.id,"name",event.target.value)}/></label>
+                      <label>Starts<input type="time" value={draft.starts_at} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(set.id,"starts_at",event.target.value)}/></label>
+                      <label>Ends<input type="time" value={draft.ends_at} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(set.id,"ends_at",event.target.value)}/></label>
+                      <label className="timetable-checkbox"><input type="checkbox" checked={draft.is_break} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(set.id,"is_break",event.target.checked)}/>Break</label>
+                      <button type="button" className="timetable-primary" onClick={() => void createVersionPeriod(set.id)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add period"}</button>
+                    </div>; })()}
+                  </div>
                 </li>)}</ul> : <p>No timing sets created for this draft.</p>}
                 <label>New timing-set name *<input value={timingSetName} maxLength={80} onChange={event => setTimingSetName(event.target.value)} placeholder="e.g. Summer timings" required/></label>
                 <label>Display order *<input type="number" min="1" step="1" value={timingSetSortOrder} onChange={event => setTimingSetSortOrder(event.target.value)} required/></label>

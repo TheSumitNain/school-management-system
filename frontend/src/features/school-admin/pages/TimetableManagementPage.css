@@ -171,3 +171,11 @@
 .timetable-version-readiness strong.blocked{color:var(--color-danger)}
 .timetable-version-readiness p,.timetable-version-readiness small{margin:0;color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:1.45}
 .timetable-version-readiness ul{margin:0;padding-left:18px;color:var(--color-text);font-size:var(--font-size-2sm);line-height:1.5}
+
+.timetable-version-periods{display:flex;flex-direction:column;gap:9px;margin-top:8px;padding:10px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-muted)}
+.timetable-version-periods>b,.timetable-version-period-new>b{color:var(--color-text);font-size:12px}
+.timetable-version-period-row,.timetable-version-period-new{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));align-items:end;gap:8px;padding:9px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface)}
+.timetable-version-period-row label,.timetable-version-period-new label{min-width:0}
+.timetable-version-period-row .timetable-secondary,.timetable-version-period-new .timetable-primary{min-height:34px;padding:0 9px;font-size:11px}
+.timetable-version-period-new{background:var(--color-surface)}
+@media(max-width:560px){.timetable-version-period-row,.timetable-version-period-new{grid-template-columns:repeat(2,minmax(0,1fr))}}
