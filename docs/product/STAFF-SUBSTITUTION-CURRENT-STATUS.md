@@ -1126,3 +1126,12 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Frontend CI [49465788439](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788439): production build passed; Playwright shards running.
 - **PENDING:** await these exact-head CI results; then continue the distinct-period-ID interval-conflict matrix. Existing Staff Substitution UI and business acceptance are not being repeated.
 - No persistent/local database or role/grant change. PR #8 remains OPEN + DRAFT.
+
+ 
+## 2026-12-15 — Shared schedule writer matrix CI accepted
+
+- **Backend PASS:** [49465788430](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788430) completed full Go/PostgreSQL integration and `go vet`, including all 17 schedule writer-prefix cases.
+- **Frontend PASS:** [49465788439](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788439) completed TypeScript/Vite production build and all four Playwright shards.
+- Tested code head: `ba008905df9139e80286195b069fb2055e702a6e`. Later changes were documentation-only.
+- No additional Staff Substitution UI or acceptance reruns are needed from this batch. The next shared timetable task is a remaining runtime DML writer inventory; timing-set interval tests depend on schema that does not yet exist.
+- Production DB-role proof remains blocked on deployment-owner evidence. No local/persistent DB or role/grant was changed. PR #8 remains OPEN + DRAFT.
