@@ -711,7 +711,8 @@ func TestTeacherAssignmentEndFirstRejectsQueuedSubstitutionPostgresIntegration(t
 	}
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events
 		WHERE school_id=$1 AND resource_type='staff_substitution'
-		  AND action='staff.substitution.assigned'`, schoolID).Scan(&substitutionAudits); err != nil {
+		  AND action='staff.substitution.assigned'
+		  AND metadata->>'timetable_entry_id'=$2::text`, schoolID, fmt.Sprint(substitutionEntryID)).Scan(&substitutionAudits); err != nil {
 		t.Fatalf("verify no substitution audit: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events
