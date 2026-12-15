@@ -204,11 +204,8 @@ func TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgr
 	// locked by assignment-end. Release only after observing that real wait.
 	deadline = time.Now().Add(10 * time.Second)
 	for {
-		var waiting int
-		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
-			WHERE wait_event_type='Lock' AND query ILIKE '%INSERT INTO staff_substitutions%'`).Scan(&waiting); err != nil {
-			t.Fatalf("inspect substitution entry-lock waiter: %v", err)
-		}
+		waiting, err := countSchoolScheduleWriteMutexWaiters(ctx, pool, schoolID)
+		if err != nil { t.Fatalf("inspect substitution school-mutex waiter: %v", err) }
 		if waiting == 1 {
 			break
 		}
@@ -401,11 +398,8 @@ func TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresInt
 	}()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		var waiting int
-		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
-			WHERE wait_event_type='Lock' AND query ILIKE '%INSERT INTO staff_substitutions%'`).Scan(&waiting); err != nil {
-			t.Fatalf("inspect substitution assignment-row waiter: %v", err)
-		}
+		waiting, err := countSchoolScheduleWriteMutexWaiters(ctx, pool, schoolID)
+		if err != nil { t.Fatalf("inspect substitution school-mutex waiter: %v", err) }
 		if waiting == 1 { break }
 		if time.Now().After(deadline) { t.Fatalf("substitution did not queue on ending assignment row; waiters=%d", waiting) }
 		time.Sleep(10 * time.Millisecond)
@@ -426,12 +420,8 @@ func TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresInt
 	}()
 	deadline = time.Now().Add(10 * time.Second)
 	for {
-		var waiting int
-		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
-			WHERE wait_event_type='Lock'
-			AND query ILIKE '%SELECT academic_year_id,section_id,subject_id,teacher_principal_id%'`).Scan(&waiting); err != nil {
-			t.Fatalf("inspect assignment-end waiter: %v", err)
-		}
+		waiting, err := countSchoolScheduleWriteMutexWaiters(ctx, pool, schoolID)
+		if err != nil { t.Fatalf("inspect assignment-end school-mutex waiter: %v", err) }
 		if waiting == 1 { break }
 		if time.Now().After(deadline) { t.Fatalf("assignment-end did not queue behind substitution; waiters=%d", waiting) }
 		time.Sleep(10 * time.Millisecond)
@@ -1116,11 +1106,8 @@ func TestSubstitutionCreationSerializesWithTimetableEntryDeletionPostgresIntegra
 	// slot barrier is released. This establishes the interleaving, not a sleep.
 	deadline = time.Now().Add(10 * time.Second)
 	for {
-		var waiting int
-		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
-			WHERE wait_event_type='Lock' AND query ILIKE '%DELETE FROM timetable_entries%'`).Scan(&waiting); err != nil {
-			t.Fatalf("inspect timetable-entry delete waiter: %v", err)
-		}
+		waiting, err := countSchoolScheduleWriteMutexWaiters(ctx, pool, schoolID)
+		if err != nil { t.Fatalf("inspect timetable-entry delete school-mutex waiter: %v", err) }
 		if waiting == 1 {
 			break
 		}
@@ -1369,11 +1356,8 @@ func TestSubstitutionCreationSerializesWithTimetableEntryUpdatePostgresIntegrati
 	// slot barrier is released. This establishes the interleaving, not a sleep.
 	deadline = time.Now().Add(10 * time.Second)
 	for {
-		var waiting int
-		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
-			WHERE wait_event_type='Lock' AND query ILIKE '%UPDATE timetable_entries SET section_id%'`).Scan(&waiting); err != nil {
-			t.Fatalf("inspect timetable-entry update waiter: %v", err)
-		}
+		waiting, err := countSchoolScheduleWriteMutexWaiters(ctx, pool, schoolID)
+		if err != nil { t.Fatalf("inspect timetable-entry update school-mutex waiter: %v", err)}
 		if waiting == 1 {
 			break
 		}
@@ -1795,11 +1779,13 @@ func TestConcurrentTeacherAssignmentEndsSerializeOnSharedReplacementAssignmentPo
 			WHERE wait_event_type='Lock' AND query ILIKE '%SELECT a.teacher_principal_id%'`).Scan(&waiting); err != nil {
 			t.Fatalf("inspect shared replacement assignment waiters: %v", err)
 		}
-		if waiting == 2 {
+		mutexWaiters, mutexErr := countSchoolScheduleWriteMutexWaiters(ctx, pool, schoolID)
+		if mutexErr != nil { t.Fatalf("inspect assignment-end school-mutex waiters: %v", mutexErr) }
+		if waiting == 1 && mutexWaiters == 1 {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("both assignment-end transactions did not queue on shared replacement row; waiters=%d", waiting)
+			t.Fatalf("assignment-end transactions did not split across replacement-row and school-mutex waits; row_waiters=%d mutex_waiters=%d", waiting, mutexWaiters)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
