@@ -1407,6 +1407,12 @@ func (r *UserRepository) EnableStaffAccount(
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	if err := lockStaffProfileSchoolTimezone(ctx, tx, schoolID); err != nil {
+		return fmt.Errorf("verify school timezone before staff account re-enable: %w", err)
+	}
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx,
 		`SELECT pg_advisory_xact_lock(hashtextextended('refresh-principal:' || $1::bigint::text,0))`,
 		targetPrincipalID,
