@@ -4560,3 +4560,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** audit remaining effective runtime DML writer routes and classify every schedule-affecting writer. Then define timing-set/version schema and interval conflict matrix. **Cross-timing-set interval tests are currently BLOCKED** because V26 supports one timetable period set per school/academic year and enforces non-overlapping period times within it; separate timing sets do not yet exist.
 - **BLOCKED:** timetable versioning/publication DDL until remaining writer/runtime trust-boundary review is accepted. Production DB-role provisioning still requires deployment-owner evidence and review.
 - No local/persistent `school_management` database, role, grant, migration or production setting was touched. PR #8 remains OPEN + DRAFT.
+
+ 
+## 2026-12-15 — Restricted runtime schedule-source DML audit expanded
+
+- **DONE (test change):** commit `e26c36ee75aa842e63184c6bc9f2cb595c93d80f` adds `academic_years`, `classes`, `sections`, `subjects` and `timetable_periods` to the restricted `school_runtime` table/column DML audit. It checks table INSERT/UPDATE/DELETE/TRUNCATE and column INSERT/UPDATE. Workflow tables keep their separate narrow-grant assertions.
+- **RUNNING:** exact-head Backend push CI [49466456639](https://github.com/TheSumitNain/school-management-system/actions/runs/49466456639) is initializing disposable containers. PR Backend [49466465087](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465087) and Frontend [49466465086](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465086) are queued/pending. Prior 17-writer matrix Backend/Frontend runs [49465788430](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788430) and [49465788439](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788439) both passed; this latest commit changes only backend integration-test audit coverage.
+- **PENDING:** inspect exact-head CI and continue source inventory for any remaining schedule-affecting direct DML routes.
+- **BLOCKED:** cross-timing-set interval tests and timetable versioning DDL until a timing-set/version schema is designed; production DB-role provisioning remains blocked on deployment-owner evidence.
+- No persistent/local `school_management` database, role, grant or migration was touched. PR #8 remains OPEN + DRAFT.
