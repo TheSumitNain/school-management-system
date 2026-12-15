@@ -4676,3 +4676,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (UI source):** the Timetable version panel now lists version allocations and supports draft-only create/edit/remove, selecting only active assignments for the selected section, working weekdays and the timing set mapped to that day. Local teacher/section slot conflicts are surfaced before submit; the database guards remain authoritative.
 - **PENDING:** publication/effective-date lifecycle and date-resolved cross-timing-set conflict enforcement. Exact-head V126 CI is pending.
 - No local or persistent school_management database, role, grant, migration or production setting was changed.
+
+## 2026-12-15 — V127 draft-version operational isolation
+
+- **DONE (repository boundary):** legacy timetable period lists/edits/reorder, legacy timetable entry lists/options/edits/deletes, and teacher workload calculations now exclude version-owned rows. Version-owned periods and entries remain accessible only through their version-scoped APIs.
+- **DONE (Staff Substitution boundary):** recurring lesson candidate selection, substitution creation and own-cover reads are restricted to legacy operational timetable entries.
+- **DONE (database guard):** V127 adds a school_owner-owned SECURITY DEFINER trigger guard that rejects substitution records targeting any version-owned entry until the publication effective-date resolver exists. PUBLIC is revoked; school_runtime receives EXECUTE only.
+- **DONE (test source):** V126 PostgreSQL lifecycle integration now asserts that direct runtime-style insertion cannot create a substitution against a draft version entry.
+- **RUNNING:** V127 exact-head Backend/Frontend CI is pending.
+- No existing Staff Substitution workflow was reopened; this is the required isolation boundary for draft timetable versions.

@@ -42,6 +42,7 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 			  FROM timetable_entries te
 			  JOIN academic_years ay ON ay.id=te.academic_year_id AND ay.school_id=te.school_id
 			 WHERE te.id=$1 AND te.school_id=$2
+			   AND te.timetable_version_id IS NULL
 			   AND ay.status<>'closed'
 			   AND $3::date BETWEEN ay.starts_on AND ay.ends_on
 			   AND EXTRACT(ISODOW FROM $3::date)::integer=te.day_of_week

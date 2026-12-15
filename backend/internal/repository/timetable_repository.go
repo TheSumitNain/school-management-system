@@ -128,7 +128,7 @@ func (r *AcademicRepository) ListTimetablePeriods(ctx context.Context, actorID, 
 	}
 	rows, err := r.db.Query(ctx, `SELECT id,school_id,academic_year_id,period_number,name,
 		to_char(starts_at,'HH24:MI'),to_char(ends_at,'HH24:MI'),is_break,created_at,updated_at
-		FROM timetable_periods WHERE school_id=$1 AND academic_year_id=$2
+		FROM timetable_periods WHERE school_id=$1 AND academic_year_id=$2 AND timing_set_id IS NULL
 		ORDER BY period_number,id`, schoolID, yearID)
 	if err != nil { return nil, fmt.Errorf("list timetable periods: %w", err) }
 	defer rows.Close()
@@ -195,14 +195,14 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 		var oldIsBreak bool
 		err = tx.QueryRow(ctx, `SELECT period_number,name,to_char(starts_at,'HH24:MI'),to_char(ends_at,'HH24:MI'),is_break
 			FROM timetable_periods
-			WHERE id=$1 AND school_id=$2 AND academic_year_id=$3
+			WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id IS NULL AND timing_set_id IS NULL
 			FOR UPDATE`, id, schoolID, yearID).Scan(&oldPeriodNumber, &oldName, &oldStartsAt, &oldEndsAt, &oldIsBreak)
 		if err != nil {
 			return nil, timetableWriteError(err)
 		}
 		if !oldIsBreak && isBreak {
 			var hasEntries bool
-			if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM timetable_entries WHERE school_id=$1 AND academic_year_id=$2 AND period_id=$3)`, schoolID, yearID, id).Scan(&hasEntries); err != nil {
+			if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM timetable_entries WHERE school_id=$1 AND academic_year_id=$2 AND period_id=$3 AND timetable_version_id IS NULL)`, schoolID, yearID, id).Scan(&hasEntries); err != nil {
 				return nil, fmt.Errorf("check scheduled classes before converting period to break: %w", err)
 			}
 			if hasEntries { return nil, ErrTimetablePeriodInUse }
@@ -234,7 +234,7 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 			schoolID,yearID,number,name,startsAt,endsAt,isBreak).Scan(&v.ID,&v.SchoolID,&v.AcademicYearID,&v.PeriodNumber,&v.Name,&v.StartsAt,&v.EndsAt,&v.IsBreak,&v.CreatedAt,&v.UpdatedAt)
 	} else {
 		err = tx.QueryRow(ctx, `UPDATE timetable_periods SET period_number=$4,name=$5,starts_at=$6::time,ends_at=$7::time,is_break=$8,updated_at=NOW()
-			WHERE id=$1 AND school_id=$2 AND academic_year_id=$3
+			WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id IS NULL
 			RETURNING id,school_id,academic_year_id,period_number,name,to_char(starts_at,'HH24:MI'),to_char(ends_at,'HH24:MI'),is_break,created_at,updated_at`,
 			id,schoolID,yearID,number,name,startsAt,endsAt,isBreak).Scan(&v.ID,&v.SchoolID,&v.AcademicYearID,&v.PeriodNumber,&v.Name,&v.StartsAt,&v.EndsAt,&v.IsBreak,&v.CreatedAt,&v.UpdatedAt)
 	}
@@ -361,7 +361,7 @@ func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID
 	operator, order := "<", "DESC"
 	if direction == "down" { operator, order = ">", "ASC" }
 	query := fmt.Sprintf(`SELECT id,period_number FROM timetable_periods
-		WHERE school_id=$1 AND academic_year_id=$2 AND period_number %s $3
+		WHERE school_id=$1 AND academic_year_id=$2 AND timing_set_id IS NULL AND period_number %s $3
 		ORDER BY period_number %s,id %s LIMIT 1`, operator, order, order)
 	if err = tx.QueryRow(ctx, query, schoolID, yearID, targetNumber).Scan(&neighbourID, &neighbourNumber); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) { return nil, ErrTimetablePeriodBoundary }
@@ -369,7 +369,7 @@ func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID
 	}
 
 	lockedEntries, lockErr := tx.Query(ctx, `SELECT id FROM timetable_entries
-		WHERE school_id=$1 AND academic_year_id=$2 AND period_id=ANY($3::bigint[])
+		WHERE school_id=$1 AND academic_year_id=$2 AND period_id=ANY($3::bigint[]) AND timetable_version_id IS NULL
 		ORDER BY id FOR UPDATE`, schoolID, yearID, []int64{periodID, neighbourID})
 	if lockErr != nil { return nil, fmt.Errorf("lock timetable entries before period reorder: %w", lockErr) }
 	for lockedEntries.Next() {
@@ -380,7 +380,7 @@ func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID
 	lockedEntries.Close()
 
 	rows, err := tx.Query(ctx, `SELECT id,period_number FROM timetable_periods
-		WHERE school_id=$1 AND academic_year_id=$2 AND id=ANY($3::bigint[])
+		WHERE school_id=$1 AND academic_year_id=$2 AND id=ANY($3::bigint[]) AND timing_set_id IS NULL
 		ORDER BY id FOR UPDATE`, schoolID, yearID, []int64{periodID, neighbourID})
 	if err != nil { return nil, fmt.Errorf("lock timetable periods: %w", err) }
 	locked := map[int64]int{}
@@ -402,10 +402,10 @@ func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID
 	if hasActiveSubstitution { return nil, ErrTimetableSubstitutionConflict }
 
 	var temporaryNumber int
-	if err = tx.QueryRow(ctx, `SELECT COALESCE(MAX(period_number),0)+1 FROM timetable_periods WHERE school_id=$1 AND academic_year_id=$2`, schoolID, yearID).Scan(&temporaryNumber); err != nil {
+	if err = tx.QueryRow(ctx, `SELECT COALESCE(MAX(period_number),0)+1 FROM timetable_periods WHERE school_id=$1 AND academic_year_id=$2 AND timing_set_id IS NULL`, schoolID, yearID).Scan(&temporaryNumber); err != nil {
 		return nil, fmt.Errorf("allocate temporary period number: %w", err)
 	}
-	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`, periodID,schoolID,yearID,temporaryNumber); err != nil { return nil, timetableWriteError(err) }
+	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id IS NULL`, periodID,schoolID,yearID,temporaryNumber); err != nil { return nil, timetableWriteError(err) }
 	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`, neighbourID,schoolID,yearID,targetNumber); err != nil { return nil, timetableWriteError(err) }
 	if _, err = tx.Exec(ctx, `UPDATE timetable_periods SET period_number=$4,updated_at=NOW() WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`, periodID,schoolID,yearID,neighbourNumber); err != nil { return nil, timetableWriteError(err) }
 
@@ -446,7 +446,7 @@ func (r *AcademicRepository) ListTimetableEntryOptions(ctx context.Context, acto
 		JOIN subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
 		JOIN users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
 		JOIN timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
-		WHERE te.school_id=$1 AND te.academic_year_id=$2
+		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.timetable_version_id IS NULL
 		  AND ($3='' OR concat_ws(' ',c.name,s.name,sub.name,u.username,p.name) ILIKE $4)
 		  AND (NOT $5 OR te.teacher_principal_id=$6)
 		  AND ($7=0 OR te.id=$7)`
@@ -483,7 +483,7 @@ func (r *AcademicRepository) ListTimetableEntries(ctx context.Context, actorID, 
 		JOIN subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
 		JOIN users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
 		JOIN timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
-		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND ($3=0 OR te.section_id=$3)
+		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.timetable_version_id IS NULL AND ($3=0 OR te.section_id=$3)
 		  AND ($4=0 OR (te.teacher_principal_id=$4 AND EXISTS (
 			SELECT 1 FROM staff_profiles sp
 			WHERE sp.principal_id=te.teacher_principal_id AND sp.school_id=te.school_id
@@ -543,7 +543,7 @@ func (r *AcademicRepository) ListTeacherWorkloadReport(ctx context.Context,actor
 		FROM staff_profiles sp
 		JOIN users u ON u.principal_id=sp.principal_id AND u.school_id=sp.school_id
 		JOIN auth_principals ap ON ap.id=sp.principal_id AND ap.principal_type='staff'
-		LEFT JOIN timetable_entries te ON te.school_id=sp.school_id AND te.teacher_principal_id=sp.principal_id AND te.academic_year_id=$2
+		LEFT JOIN timetable_entries te ON te.school_id=sp.school_id AND te.teacher_principal_id=sp.principal_id AND te.academic_year_id=$2 AND te.timetable_version_id IS NULL
 		LEFT JOIN timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
 		WHERE sp.school_id=$1 AND (NOT $3 OR sp.principal_id=$4)
 		GROUP BY sp.principal_id,sp.full_name,sp.employee_code,sp.designation,sp.employment_status,ap.status,COALESCE(te.day_of_week,0)
@@ -583,7 +583,7 @@ func (r *AcademicRepository) SaveTimetableEntry(ctx context.Context, actorID, sc
 			schoolID,yearID,sectionID,subjectID,teacherID,assignmentID,periodID,day,room,actorID).Scan(&v.ID)
 	} else {
 		err=tx.QueryRow(ctx,`UPDATE timetable_entries SET section_id=$3,subject_id=$4,teacher_principal_id=$5,teacher_subject_assignment_id=$6,period_id=$7,day_of_week=$8,room=$9,updated_by_principal_id=$10,updated_at=NOW()
-			WHERE id=$1 AND school_id=$2 AND academic_year_id=$11 RETURNING id`,
+			WHERE id=$1 AND school_id=$2 AND academic_year_id=$11 AND timetable_version_id IS NULL RETURNING id`,
 			id,schoolID,sectionID,subjectID,teacherID,assignmentID,periodID,day,room,actorID,yearID).Scan(&v.ID)
 	}
 	if err!=nil{return nil,timetableWriteError(err)}
@@ -688,7 +688,7 @@ func (r *AcademicRepository) DeleteTimetableEntry(ctx context.Context,actorID,sc
 	if calendarErr != nil { return calendarErr }
 	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
 	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return err }
-	tag,err:=tx.Exec(ctx,`DELETE FROM timetable_entries WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`,id,schoolID,yearID)
+	tag,err:=tx.Exec(ctx,`DELETE FROM timetable_entries WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timetable_version_id IS NULL`,id,schoolID,yearID)
 	if err!=nil{return fmt.Errorf("delete timetable entry: %w",timetableWriteError(err))}
 	if tag.RowsAffected()==0{return ErrTimetableNotFound}
 	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome)

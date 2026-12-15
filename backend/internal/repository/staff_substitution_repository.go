@@ -149,7 +149,7 @@ func (r *AcademicRepository) CreateStaffSubstitution(ctx context.Context,actorID
 	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	var periodID int64
 	err=tx.QueryRow(ctx,`SELECT period_id FROM timetable_entries
-		WHERE id=$1 AND school_id=$2 AND teacher_principal_id=$3`,timetableEntryID,schoolID,originalTeacherID).Scan(&periodID)
+		WHERE id=$1 AND school_id=$2 AND teacher_principal_id=$3 AND timetable_version_id IS NULL`,timetableEntryID,schoolID,originalTeacherID).Scan(&periodID)
 	if err!=nil{return nil,substitutionWriteError(err)}
 	var id int64
 	err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions

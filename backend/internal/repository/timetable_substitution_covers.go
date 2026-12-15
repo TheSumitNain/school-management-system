@@ -37,7 +37,7 @@ func (r *AcademicRepository) ListMyTimetableSubstitutionCovers(ctx context.Conte
 	}
 	if !yearExists { return result, ErrTimetableNotFound }
 	const filters = ` FROM staff_substitutions ss
-		JOIN timetable_entries te ON te.id=ss.timetable_entry_id AND te.school_id=ss.school_id
+		JOIN timetable_entries te ON te.id=ss.timetable_entry_id AND te.school_id=ss.school_id AND te.timetable_version_id IS NULL
 		JOIN academic_years ay ON ay.id=te.academic_year_id AND ay.school_id=te.school_id
 		WHERE ss.school_id=$1 AND ay.id=$2
 		  AND ss.substitute_teacher_principal_id=$3
