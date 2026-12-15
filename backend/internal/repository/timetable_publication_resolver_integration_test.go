@@ -27,13 +27,20 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 	`, fixture.academicYearID, fixture.schoolID).Scan(&yearStart, &yearEndExclusive); err != nil {
 		t.Fatalf("load academic-year bounds: %v", err)
 	}
-	var sectionID int64
+	var classID, sectionID int64
 	if err := fixture.pool.QueryRow(fixture.ctx, `
-		SELECT id FROM public.sections
-		WHERE school_id = $1 AND academic_year_id = $2
-		ORDER BY id LIMIT 1
-	`, fixture.schoolID, fixture.academicYearID).Scan(&sectionID); err != nil {
-		t.Fatalf("load section for resolver: %v", err)
+		INSERT INTO public.classes (school_id, name)
+		VALUES ($1, 'Resolver integration class')
+		RETURNING id
+	`, fixture.schoolID).Scan(&classID); err != nil {
+		t.Fatalf("create class for resolver: %v", err)
+	}
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		INSERT INTO public.sections (school_id, academic_year_id, class_id, name)
+		VALUES ($1, $2, $3, 'A')
+		RETURNING id
+	`, fixture.schoolID, fixture.academicYearID, classID).Scan(&sectionID); err != nil {
+		t.Fatalf("create section for resolver: %v", err)
 	}
 
 	tx, err := fixture.pool.Begin(fixture.ctx)
