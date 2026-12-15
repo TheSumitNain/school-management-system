@@ -1,3 +1,16 @@
+## 2026-12-15 — V115 direct-runtime mutex guard submitted for CI
+
+- DONE (code): additive V115 adds a SECURITY DEFINER assertion trigger before INSERT/UPDATE on `staff_substitutions` and `staff_substitution_uncovered_periods`. It checks the current backend already holds the exact school advisory mutex; it does not acquire/wait from a row trigger. Trusted superuser/migration-owner sessions are exempt for fixture seeding.
+- DONE (tests added): restricted-runtime direct INSERT without mutex is expected to fail SQLSTATE `55000` for both tables; direct lifecycle UPDATE without mutex is also rejected. Existing repository create/cancel/replace/Mark flows provide the positive path after Go acquires the mutex.
+- Files: V115 up/down migrations and assertions in `staff_substitution_runtime_role_integration_test.go` and `staff_substitution_runtime_uncovered_integration_test.go`.
+- RUNNING / queued: Backend CI [49464046471](https://github.com/TheSumitNain/school-management-system/actions/runs/49464046471) for exact code head `44e9b0002bbfe4164050b0fcb536f4c60e7ad944`. Prior run [49464031207](https://github.com/TheSumitNain/school-management-system/actions/runs/49464031207) is on the preceding intermediate head and does not include the uncovered direct-DML assertion. Do not start duplicate workflows.
+- Frontend CI [49463150413](https://github.com/TheSumitNain/school-management-system/actions/runs/49463150413) passed TypeScript/Vite and all Playwright shards on code head `c3ff0267`; no frontend source changed in V115.
+- PENDING: inspect V115 migration chain/ownership and restricted-runtime negative/positive integration tests on exact head. Repair only newly observed failures.
+- BLOCKED: production grant approval and full application runtime DML audit remain blocked on deployment provisioning artifact/equivalent role evidence. Timetable versioning DDL remains blocked on complete mutex/runtime proof.
+- Safety: no local/persistent `school_management` database, role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Uncovered-decision mutex prefix passed Backend CI
 
 - Tested code head: `c3ff0267b71d34705914f3084deb183353ab350e`.
