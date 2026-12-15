@@ -7,18 +7,18 @@ import (
 )
 
 // TimetablePublication is the immutable scope snapshot needed by the
-// date-resolver. It intentionally excludes mutable timetable-entry data.
+// date resolver. It intentionally excludes mutable timetable-entry data.
 type TimetablePublication struct {
-	ID                    int64
-	SchoolID              int64
-	AcademicYearID        int64
-	ScopeType             string
-	SectionID             *int64
-	DayScopeType          string
-	WeekdayMask           int
-	Priority              int
-	TimetableVersionID    int64
-	EffectiveFrom         string
+	ID                      int64
+	SchoolID                int64
+	AcademicYearID          int64
+	ScopeType               string
+	SectionID               *int64
+	DayScopeType            string
+	WeekdayMask             int
+	Priority                int
+	TimetableVersionID      int64
+	EffectiveFrom           string
 	SupersedesPublicationID *int64
 }
 
@@ -32,7 +32,7 @@ type timetablePublicationChainKey struct {
 // ResolveTimetablePublicationForDate returns the publication that supplies
 // one section's complete timetable on a school-local ISO date. An applicable
 // section override always replaces the school default; it is never merged.
-// Publications are expected to come from one school/year's validated ledger.
+// Pass the complete append-only ledger for this school and academic year.
 func ResolveTimetablePublicationForDate(
 	publications []TimetablePublication,
 	schoolID, academicYearID, sectionID int64,
@@ -62,8 +62,7 @@ func ResolveTimetablePublicationForDate(
 		isoWeekday = 7
 	}
 
-	// Keep the newest eligible publication in each independent weekday chain.
-	latestByChain := make(map[timetablePublicationChainKey]TimetablePublication)
+	chains := make(map[timetablePublicationChainKey][]TimetablePublication)
 	for _, publication := range publications {
 		if publication.SchoolID != schoolID || publication.AcademicYearID != academicYearID {
 			continue
@@ -71,18 +70,22 @@ func ResolveTimetablePublicationForDate(
 		if publication.ID <= 0 || publication.TimetableVersionID <= 0 {
 			return nil, fmt.Errorf("publication has invalid identity or timetable version")
 		}
-		if publication.ScopeType == "school_default" {
+
+		sectionKey := int64(0)
+		switch publication.ScopeType {
+		case "school_default":
 			if publication.SectionID != nil {
 				return nil, fmt.Errorf("school-default publication %d has a section", publication.ID)
 			}
-		} else if publication.ScopeType == "section_override" {
+		case "section_override":
 			if publication.SectionID == nil || *publication.SectionID <= 0 {
 				return nil, fmt.Errorf("section-override publication %d has no section", publication.ID)
 			}
-			if *publication.SectionID != sectionID {
+			sectionKey = *publication.SectionID
+			if sectionKey != sectionID {
 				continue
 			}
-		} else {
+		default:
 			return nil, fmt.Errorf("publication %d has invalid scope type %q", publication.ID, publication.ScopeType)
 		}
 
@@ -98,9 +101,6 @@ func ResolveTimetablePublicationForDate(
 		default:
 			return nil, fmt.Errorf("publication %d has invalid day scope %q", publication.ID, publication.DayScopeType)
 		}
-		if publication.WeekdayMask&(1<<(isoWeekday-1)) == 0 {
-			continue
-		}
 		effectiveFrom, parseErr := time.Parse("2006-01-02", publication.EffectiveFrom)
 		if parseErr != nil {
 			return nil, fmt.Errorf("publication %d has invalid effective date %q: %w", publication.ID, publication.EffectiveFrom, parseErr)
@@ -108,36 +108,56 @@ func ResolveTimetablePublicationForDate(
 		if effectiveFrom.Before(yearStart) || !effectiveFrom.Before(yearEnd) {
 			return nil, fmt.Errorf("publication %d effective date is outside academic year", publication.ID)
 		}
-		if effectiveFrom.After(targetDate) {
-			continue
-		}
 
-		sectionKey := int64(0)
-		if publication.SectionID != nil {
-			sectionKey = *publication.SectionID
-		}
 		key := timetablePublicationChainKey{
 			scopeType: publication.ScopeType, sectionID: sectionKey,
 			dayScopeType: publication.DayScopeType, weekdayMask: publication.WeekdayMask,
 		}
-		current, exists := latestByChain[key]
-		if !exists {
-			latestByChain[key] = publication
-			continue
+		chains[key] = append(chains[key], publication)
+	}
+
+	candidates := make([]TimetablePublication, 0, len(chains))
+	for _, chain := range chains {
+		sort.Slice(chain, func(i, j int) bool {
+			left, _ := time.Parse("2006-01-02", chain[i].EffectiveFrom)
+			right, _ := time.Parse("2006-01-02", chain[j].EffectiveFrom)
+			if !left.Equal(right) {
+				return left.Before(right)
+			}
+			return chain[i].ID < chain[j].ID
+		})
+
+		var latestEligible *TimetablePublication
+		for i := range chain {
+			current := chain[i]
+			currentDate, _ := time.Parse("2006-01-02", current.EffectiveFrom)
+			if i == 0 {
+				if current.SupersedesPublicationID != nil {
+					return nil, fmt.Errorf("publication chain root %d unexpectedly has a predecessor", current.ID)
+				}
+			} else {
+				previous := chain[i-1]
+				previousDate, _ := time.Parse("2006-01-02", previous.EffectiveFrom)
+				if currentDate.Equal(previousDate) {
+					return nil, fmt.Errorf("publication chain has duplicate effective date %s", current.EffectiveFrom)
+				}
+				if current.SupersedesPublicationID == nil || *current.SupersedesPublicationID != previous.ID {
+					return nil, fmt.Errorf("publication %d does not supersede the previous chain tip %d", current.ID, previous.ID)
+				}
+			}
+			if currentDate.After(targetDate) {
+				continue
+			}
+			if current.WeekdayMask&(1<<(isoWeekday-1)) != 0 {
+				selected := current
+				latestEligible = &selected
+			}
 		}
-		currentDate, _ := time.Parse("2006-01-02", current.EffectiveFrom)
-		if effectiveFrom.Equal(currentDate) {
-			return nil, fmt.Errorf("publication chain has duplicate effective date %s", publication.EffectiveFrom)
-		}
-		if effectiveFrom.After(currentDate) {
-			latestByChain[key] = publication
+		if latestEligible != nil {
+			candidates = append(candidates, *latestEligible)
 		}
 	}
 
-	candidates := make([]TimetablePublication, 0, len(latestByChain))
-	for _, publication := range latestByChain {
-		candidates = append(candidates, publication)
-	}
 	// Scope precedence is absolute: an override replaces the default before
 	// priority/date ordering is considered.
 	hasOverride := false
