@@ -309,6 +309,25 @@ func (r *AcademicRepository) ResolvePublishedTimetableForDate(
 	if !sectionExists {
 		return nil, ErrTimetableNotFound
 	}
+	var unpublishedLedgerEntry bool
+	if err := r.db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM public.timetable_publications publication
+			JOIN public.timetable_versions version
+			  ON version.id = publication.timetable_version_id
+			 AND version.school_id = publication.school_id
+			 AND version.academic_year_id = publication.academic_year_id
+			WHERE publication.school_id = $1
+			  AND publication.academic_year_id = $2
+			  AND version.status <> 'published'
+		)
+	`, schoolID, academicYearID).Scan(&unpublishedLedgerEntry); err != nil {
+		return nil, fmt.Errorf("verify publication ledger version states: %w", err)
+	}
+	if unpublishedLedgerEntry {
+		return nil, fmt.Errorf("publication ledger contains a version that is not published")
+	}
 
 	rows, err := r.db.Query(ctx, `
 		SELECT id, school_id, academic_year_id, scope_type, section_id,
