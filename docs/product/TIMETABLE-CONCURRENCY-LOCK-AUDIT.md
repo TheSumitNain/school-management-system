@@ -1419,3 +1419,27 @@ This pass records the source relations and the controls that can be verified fro
 4. Existing V117 trigger assertion proves the mutex is held at protected timetable DML; it does not prove the publication caller took the timezone lock first, used READ COMMITTED, acquired the mutex before any row lock, or retained it through resolver reads and commit.
 
 **Decision:** source inventory is mapped at the current code boundary; production effective-grant evidence remains BLOCKED and resolver-specific read-set sign-off remains PENDING. Do not add publication API/activation or claim the coarse mutex accepted until deployment grants are evidenced and the publication transaction exists with two-order PostgreSQL tests that inspect `pg_locks` and final business/lineage/audit state. No code, migration, database, role or grant changed in this audit batch.
+
+
+## 79. V116 publication-ledger invariants for the future publish transaction (2026-12-15)
+
+A focused schema review of V116 identifies invariants that are not fully represented by the current table constraints and therefore must be enforced by the future owner-controlled publish operation under the school mutex. This is a source/design review only; no publish API or migration is added here.
+
+1. **Append only the current chain tip.** For the exact school/year/scope key/day-scope/weekday-mask chain, resolve and lock the current tip after acquiring the school mutex. A new row must supersede that tip (or be the unique root when none exists). Reject a predecessor that already has a successor, a predecessor from another chain, and an effective date not strictly later than the predecessor's date. The unique successor index prevents branching but does not by itself enforce chronological order or current-tip selection.
+2. **Keep the scope snapshot exact.** The V116 composite FK ties the publication to the version's school/year/scope/section/day mask/priority snapshot. The transaction must still verify the request's school, academic year, scope and section against the authenticated route and ensure the version remains a draft; do not trust client scope fields.
+3. **One immutable publication per version.** The schema does not declare a unique index on `timetable_publications.timetable_version_id`. The publish transaction must reject a version already referenced by a publication, so a published immutable snapshot cannot be re-used for a second effective date or chain. Any deliberate multi-chain reuse would require an explicit product decision and schema/test changes first.
+4. **Validate academic-year dates.** V116's FK ties the publication to the academic year but does not constrain `effective_from` to `academic_years.starts_on..ends_on`. Reject dates outside the owning academic year and use school-local date semantics at the API boundary.
+5. **Atomic state and audit.** Insert the append-only publication row first (V117 requires it to exist before the version transition), transition exactly that draft version to `published`, and insert the publication audit event in the same transaction. Any conflict, readiness failure, unique violation, or audit failure must roll back all three effects.
+6. **No silent historical rewrite.** A replacement appends a successor; it does not update predecessor effective dates or delete prior rows. Resolver end dates are derived from the immediate successor in the same chain. Validate the full candidate interval and all later affected dates if the new publication changes which version is selected due to overlapping all-week/selected-weekday scopes or priority.
+7. **Serialize before reading.** Transaction order remains authenticated school timezone row lock -> school mutex -> chain-tip/version locks -> readiness/resolver/conflict reads -> append/version/audit writes -> commit. Use READ COMMITTED and take no root-row lock before the mutex. Trigger guards assert the prefix; they do not supply it.
+
+### Required ledger-specific adversarial cases
+
+- two publishers starting from the same chain tip: exactly one appends; the second re-reads after mutex wait and either appends as successor with a later date or returns a stable conflict; no fork and one audit per successful append;
+- same version submitted twice: one publication only; second request cannot create a second ledger row or audit;
+- predecessor already has a successor, wrong-chain predecessor, non-increasing effective date, and date outside AY: each rejected with no ledger/version/audit mutation;
+- failure between ledger insert and version/audit completion: entire transaction rolls back;
+- all-week and selected-weekday chains with overlapping date scopes: deterministic priority/effective-date resolver, section override full replacement, and complete affected-date interval checks;
+- publication vs each writer family in section 75, both orders, with real `pg_locks` wait edge and final persisted state assertions.
+
+**Status:** these invariants are now specified for implementation. The existing V116 ledger remains schema-only until a transaction/service/API implements and proves them. Deployment-owner effective grants remain BLOCKED. No code, migration, database, role or grant changed in this batch.
