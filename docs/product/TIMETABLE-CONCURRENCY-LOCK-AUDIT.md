@@ -545,3 +545,32 @@ This is a concrete remaining timezone-consumer gap. It must be fixed additively 
 - No local or persistent database was accessed. No migration was applied locally. No production role, credential or DB state changed.
 
 **Next:** review exact-head Backend CI logs/results; fix only any reproduced issue. Then add the active-cover boundary/slot-reuse behavior test and a bounded lock-wait interleaving test before closing the V63 timezone gap. Timetable versioning DDL remains blocked until the separate cross-timing-set half-open interval resource protocol is proven.
+
+
+## 29. V113 behavior test and exact-head CI closure (2026-12-15)
+
+This section supersedes the earlier validation limitation in section 28.
+
+### Expanded PostgreSQL integration coverage
+
+The V113 integration test now exercises both directions of the tenant-local date boundary, not only the helper output:
+
+- It chooses `Pacific/Pago_Pago` or `Pacific/Kiritimati` dynamically so the school's current date differs from IST regardless of the CI runner's UTC hour.
+- When a cover is current for the school but already past by IST, recurring timetable UPDATE is rejected with the V63 current/future-cover error and substitute weekly-slot reuse is rejected with `ux_staff_substitutions_substitute_period_active`.
+- When a cover is current by IST but already past for the school, both the recurring timetable UPDATE and substitute weekly-slot reuse are allowed. This confirms the guard follows the tenant's calendar rather than the legacy IST date.
+- The test retains the static function/trigger checks and the fixed-instant date assertions for both IANA zones.
+
+### Exact-head CI result
+
+Code head: `88ccd5f934c54fcc1ddc2bb3cf3cf4d244b62b92`.
+
+- Backend CI [49451332168](https://github.com/TheSumitNain/school-management-system/actions/runs/49451332168): **SUCCESS** — all migrations applied as the disposable migration owner; restricted-runtime privilege audit and protected-object ownership assertions passed; full Go suite including PostgreSQL integration passed; `go vet ./...` passed.
+- Frontend CI [49451332019](https://github.com/TheSumitNain/school-management-system/actions/runs/49451332019): **SUCCESS** — TypeScript/Vite production build and all four Playwright shards passed.
+- An earlier run failed only because the new test fixture exceeded the 32-character username limit. The fixture username and employee code were shortened; the final exact-head run above passed. The earlier failure is not being counted as a pass.
+
+### Still open
+
+- The V113 date-semantics correction is verified in CI. A forced two-transaction lock-wait test for direct SQL timetable entry mutation versus repository substitution creation has not yet been added. Supported repository paths acquire the school timezone row lock before entry/substitution work; the existing V88 trigger already uses the same secured helper. Keep the direct-SQL lock-order caveat explicit until the interleaving is tested.
+- The shared half-open interval resource identity across separate timing sets remains unapproved. Version/timing-set/publication DDL must wait for that protocol and its two-order concurrency matrix.
+
+No local/persistent database was accessed, no migration was applied to the user's machine, and no production role/credential changed. PR #8 remains OPEN + DRAFT.
