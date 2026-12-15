@@ -30,7 +30,7 @@ After each batch, update the relevant existing status ledger and report concisel
 - Next: the single next task that can safely proceed.
 
 ## Current project guardrails
-The active project ledger and workstream documents define current scope and gates; this file does not override them. In particular, never infer that a local/disposable CI database authorizes changes to persistent `school_management` or production. Never implement a gated timetable publication/resolver/cutover path until its documented deployment evidence and approval gates are satisfied.
+The active project ledger and workstream documents define current scope and gates; this file does not override them. In particular, never infer that a local/disposable CI database authorizes changes to persistent `school_management` or production. Timetable publication/resolver work may be implemented and validated in development and disposable CI under the project status gates. Never activate production runtime grants, production deployment, persistent production data changes, or legacy cutover until actual target-runtime identity/privileges are reviewed and the relevant release approvals are recorded.
 
 ## Instruction precedence
 Follow, in order: applicable system/developer safety requirements; explicit current user instructions/approvals; this file; `docs/project/AI-AGENT-WORKFLOW-RULES.md`; and the current authoritative project/workstream status documents. If documents conflict, do not silently choose a permissive interpretation: record the conflict and resolve it using the safest documented boundary.
