@@ -52,6 +52,14 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 			},
 		},
 		{
+			name: "staff substitution uncovered decision",
+			run: func(ctx context.Context) error {
+				_, err := repo.MarkStaffSubstitutionUncovered(ctx, fixture.adminPrincipalID, fixture.schoolID,
+					999999999, futureCoverDate, "Schedule mutex writer-prefix probe")
+				return err
+			},
+		},
+		{
 			name: "staff substitution create",
 			run: func(ctx context.Context) error {
 				_, err := repo.CreateStaffSubstitution(ctx, fixture.adminPrincipalID, fixture.schoolID,
