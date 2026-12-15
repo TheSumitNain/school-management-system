@@ -4695,3 +4695,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **RUNNING / PENDING:** new exact-head Backend and Frontend CI after the compile fix. Do not start duplicate workflows.
 - **NEXT DESIGN GATE:** complete the date-resolved interval/resource-lock contract before publication DDL. Existing 33-writer mutex matrix and V115/V117 direct-DML assertions are evidence inputs; production runtime grants remain deployment-owner evidence, not inferred from disposable CI.
 - No local/persistent `school_management` database, role, grant, migration or production setting was changed.
+
+
+## 2026-12-15 — V127 exact-head validation checkpoint and next design gate
+
+- **DONE:** service-interface compile correction is committed at `ffa63ca5906094b53a5ee82d3ee6481879c231af` (`SaveTimetableVersionEntry` room argument now matches `*string`).
+- **RUNNING:** exact-head Backend push [49541215798](https://github.com/TheSumitNain/school-management-system/actions/runs/49541215798) and PR [49541227379](https://github.com/TheSumitNain/school-management-system/actions/runs/49541227379) have passed disposable migration, runtime ACL and protected-object ownership steps; Go/PostgreSQL integration is running and vet is pending.
+- **PARTIAL / FRONTEND:** [49541227420](https://github.com/TheSumitNain/school-management-system/actions/runs/49541227420) passed TypeScript/Vite and Playwright shards 1–3. Shard 4 failed in the unrelated staff monthly report E2E because `getByRole('button', { name: 'Staff', exact: true })` matches both the sidebar navigation item and the dashboard workspace shortcut. The same ambiguity reproduced on retry. Fix the test by scoping this click to the `Main navigation` landmark; do not change application navigation behavior.
+- **NEXT DESIGN GATE:** reconcile date-resolved half-open interval conflict validation with the existing school-level schedule mutex and DB assertion boundaries before publication DDL. The 33 repository-writer matrix plus V115/V117 assertions are evidence inputs, not a substitute for verifying every effective deployment DML route and both-order PostgreSQL interleavings. Section override replaces school default; do not merge schedules.
+- No local/persistent `school_management` database, role, grant, migration or production setting was changed.
