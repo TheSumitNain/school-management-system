@@ -4549,3 +4549,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** inspect these exact-head workflows only. After green, implement distinct-period-ID half-open interval conflict tests across timing sets (teacher, section, normalized room; adjacent intervals accepted).
 - **BLOCKED:** timetable versioning/publication DDL until complete writer-prefix/runtime DML and interval-conflict proof. Production DB-role provisioning still requires deployment-owner evidence and review.
 - No local/persistent `school_management` database, role, grant, migration or production setting was touched. PR #8 remains OPEN + DRAFT.
+
+ 
+## 2026-12-15 — Expanded writer-prefix matrix validated
+
+- **DONE:** 17 repository writer prefixes are covered by `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration` on code head `ba008905df9139e80286195b069fb2055e702a6e`.
+- **Backend PASS:** [49465788430](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788430) — full disposable migration/owner-runtime audit, Go/PostgreSQL integration suite and `go vet` succeeded.
+- **Frontend PASS:** [49465788439](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788439) — TypeScript/Vite production build and Playwright shards 1–4 succeeded.
+- Subsequent commits update only the existing project/product status documents; tested application and test sources are unchanged.
+- **PENDING:** audit remaining effective runtime DML writer routes and classify every schedule-affecting writer. Then define timing-set/version schema and interval conflict matrix. **Cross-timing-set interval tests are currently BLOCKED** because V26 supports one timetable period set per school/academic year and enforces non-overlapping period times within it; separate timing sets do not yet exist.
+- **BLOCKED:** timetable versioning/publication DDL until remaining writer/runtime trust-boundary review is accepted. Production DB-role provisioning still requires deployment-owner evidence and review.
+- No local/persistent `school_management` database, role, grant, migration or production setting was touched. PR #8 remains OPEN + DRAFT.
