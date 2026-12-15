@@ -513,3 +513,12 @@ The resource identity is now specified, but a global acquisition order is **not*
 Before implementation, use forced PostgreSQL interleavings to determine a migration sequence in which every writer participates in the same resource protocol. Cover both transaction orders for substitution vs assignment end/replacement, entry update/delete, period/timing-set mutation, leave approval and publication. Use bounded `lock_timeout`/statement timeout, observe exact backend PIDs and wait edges, and assert no hang, no partial write and a stable domain conflict or successful commit. Migrate all legacy period-ID slot locks and V63 predicates together only after these tests pass.
 
 **Decision:** resource identity = school + resource kind + canonical resource ID + weekday (plus a separate exact-scope publication-chain key). Actual conflicts = date-resolved half-open intervals. Global lock acquisition order, retry policy and migration sequence remain open. No schema or runtime code changed in this section.
+
+
+## 31. Legacy concurrency coverage inventory (2026-12-15)
+
+Before authoring any new lock test, the current branch was rechecked. The repository already has forced PostgreSQL tests for assignment-end/replacement vs substitution, entry update/delete vs substitution, both orders of entry update and period edit/reorder, leave approval vs substitution, and V94 non-overlapping academic-year lock scope. Exact test names and proven outcomes are recorded in [Timetable Concurrency Lock Audit](TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 30.
+
+This changes the next test plan: do not duplicate the legacy V61/V63/V72/V94 scenarios. The missing coverage is specifically the **new** resource/day lock identity across distinct timing-set period IDs and half-open interval overlaps for teacher/section/room, followed by publication-vs-substitution and concurrent publication-chain append tests when those tables exist.
+
+V103's timezone helper takes `FOR SHARE`, so date-sensitive writers can hold it concurrently; it serializes against Platform Admin timezone updates, not against other shared-lock writers. The downstream entry/assignment/period/leave locks remain the resources whose order the existing forced-interleaving tests prove. No schema or runtime code changed in this audit.
