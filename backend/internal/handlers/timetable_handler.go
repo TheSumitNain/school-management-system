@@ -35,6 +35,7 @@ type timetableVersionConfigurationService interface {
 	ListVersionWeekdays(context.Context,int64,int64,int64,int64)([]repository.TimetableVersionWeekday,error)
 	CreateTimingSet(context.Context,int64,int64,int64,int64,string,int)(*repository.TimetableTimingSet,error)
 	SetVersionWeekday(context.Context,int64,int64,int64,int64,int,string,*int64)(*repository.TimetableVersionWeekday,error)
+	UpdateTimingSet(context.Context,int64,int64,int64,int64,int64,string,int)(*repository.TimetableTimingSet,error)
 }
 
 type timetableSubstitutionLessonOptionsService interface { SubstitutionLessonOptions(context.Context,int64,int64,int64,string,int,int,int64)(repository.TimetableEntryOptionsPage,error) }
@@ -224,6 +225,18 @@ func (h *TimetableHandler) CreateTimingSet(c *gin.Context) {
 	item,err:=service.CreateTimingSet(timetableOperationContext(c),actor,schoolID,req.AcademicYearID,versionID,req.Name,req.SortOrder)
 	if err!=nil{timetableError(c,err,"Timetable timing set");return}
 	c.JSON(http.StatusCreated,gin.H{"status":"success","timing_set":item})
+}
+
+func (h *TimetableHandler) UpdateTimingSet(c *gin.Context) {
+	actor,schoolID,ok:=h.ready(c);if !ok{return}
+	versionID,valid:=timetablePathID(c,"versionID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable version ID"});return}
+	timingSetID,valid:=timetablePathID(c,"timingSetID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timing set ID"});return}
+	var req struct{AcademicYearID int64 `json:"academic_year_id"`;Name string `json:"name"`;SortOrder int `json:"sort_order"`}
+	if c.ShouldBindJSON(&req)!=nil||req.AcademicYearID<=0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timing set payload"});return}
+	service,ok:=h.service.(timetableVersionConfigurationService);if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Timetable version configuration is unavailable"});return}
+	item,err:=service.UpdateTimingSet(timetableOperationContext(c),actor,schoolID,req.AcademicYearID,versionID,timingSetID,req.Name,req.SortOrder)
+	if err!=nil{timetableError(c,err,"Timetable timing set");return}
+	c.JSON(http.StatusOK,gin.H{"status":"success","timing_set":item})
 }
 
 func (h *TimetableHandler) ListVersionWeekdays(c *gin.Context) {

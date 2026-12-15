@@ -221,6 +221,20 @@ func (r *AcademicRepository) CreateTimetableTimingSet(ctx context.Context,actorI
 	return item,nil
 }
 
+func (r *AcademicRepository) UpdateTimetableTimingSet(ctx context.Context,actorID,schoolID,yearID,versionID,timingSetID int64,name string,sortOrder int)(*TimetableTimingSet,error){
+	if r==nil||r.db==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0||timingSetID<=0||sortOrder<=0{return nil,ErrInvalidTimetableInput}
+	name=strings.TrimSpace(name)
+	if len(name)==0||len(name)>80{return nil,ErrInvalidTimetableInput}
+	if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.manage");err!=nil{return nil,err}
+	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin timetable timing set update: %w",err)}
+	defer func(){_ = tx.Rollback(ctx)}()
+	if err:=lockAcademicScheduleWrite(ctx,tx,schoolID);err!=nil{return nil,err}
+	item,err:=scanTimetableTimingSet(tx.QueryRow(ctx,"SELECT "+timetableTimingSetColumns+" FROM public.update_timetable_timing_set($1,$2,$3,$4,$5,$6,$7)",actorID,schoolID,yearID,versionID,timingSetID,name,sortOrder))
+	if err!=nil{return nil,fmt.Errorf("update timetable timing set: %w",err)}
+	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit timetable timing set update: %w",err)}
+	return item,nil
+}
+
 func (r *AcademicRepository) SetTimetableVersionWeekday(ctx context.Context,actorID,schoolID,yearID,versionID int64,isoWeekday int,dayState string,timingSetID *int64)(*TimetableVersionWeekday,error){
 	if r==nil||r.db==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0||isoWeekday<1||isoWeekday>7{return nil,ErrInvalidTimetableInput}
 	switch dayState{case "out_of_scope","needs_review","working","non_working":default:return nil,ErrInvalidTimetableInput}

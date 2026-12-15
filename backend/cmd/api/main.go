@@ -381,6 +381,7 @@ func setupRouterWithHandlers(
 		router.POST("/school/timetable/versions", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.CreateVersion)
 		router.GET("/school/timetable/timing-sets", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListTimingSets)
 		router.POST("/school/timetable/versions/:versionID/timing-sets", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.CreateTimingSet)
+		router.PATCH("/school/timetable/versions/:versionID/timing-sets/:timingSetID", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.UpdateTimingSet)
 		router.GET("/school/timetable/version-weekdays", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListVersionWeekdays)
 		router.PATCH("/school/timetable/versions/:versionID/weekdays/:weekday", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SetVersionWeekday)
 		router.GET("/school/timetable/workload-report", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.WorkloadReport)
