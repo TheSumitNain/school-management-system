@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"time"
+	"strings"
+	"unicode/utf8"
 )
 
 // TimetablePublication is the immutable scope snapshot needed by the
@@ -276,4 +278,176 @@ func TimetablePublicationEffectiveUntilExclusive(
 		return "", fmt.Errorf("successor publication %d has an invalid effective date", successor.ID)
 	}
 	return successor.EffectiveFrom, nil
+}
+
+
+// TimetablePublicationCandidate contains the locked draft snapshot and the
+// readiness result used to prepare an append. Actor authorization and the
+// transactional recheck remain repository/service responsibilities.
+type TimetablePublicationCandidate struct {
+	VersionID       int64
+	SchoolID        int64
+	AcademicYearID  int64
+	ScopeType       string
+	SectionID       *int64
+	DayScopeType    string
+	WeekdayMask     int
+	Priority        int
+	VersionStatus   string
+	IsReady         bool
+	EffectiveFrom   string
+	Reason          string
+}
+
+// TimetablePublicationAppendPlan is a validated, non-persisted append plan.
+// The caller must still revalidate it under the timezone-row-lock -> school
+// mutex transaction and must never trust a preview plan as a publish token.
+type TimetablePublicationAppendPlan struct {
+	Publication             TimetablePublication
+	EffectiveUntilExclusive string
+}
+
+// PrepareTimetablePublicationAppend validates the immutable draft snapshot
+// against the current chain tip. A successful append is always the new tip,
+// so its initial exclusive end is the academic-year boundary.
+func PrepareTimetablePublicationAppend(
+	publications []TimetablePublication,
+	candidate TimetablePublicationCandidate,
+	academicYearStart, academicYearEndExclusive string,
+) (*TimetablePublicationAppendPlan, error) {
+	if candidate.VersionID <= 0 || candidate.SchoolID <= 0 || candidate.AcademicYearID <= 0 {
+		return nil, fmt.Errorf("invalid timetable publication candidate identity")
+	}
+	if candidate.VersionStatus != "draft" {
+		return nil, fmt.Errorf("only a draft timetable version can be published")
+	}
+	if !candidate.IsReady {
+		return nil, fmt.Errorf("timetable version configuration is not ready")
+	}
+	reason := strings.TrimSpace(candidate.Reason)
+	if reason == "" || utf8.RuneCountInString(reason) > 500 {
+		return nil, fmt.Errorf("publication reason must contain 1 to 500 characters")
+	}
+	switch candidate.ScopeType {
+	case "school_default":
+		if candidate.SectionID != nil {
+			return nil, fmt.Errorf("school-default candidate cannot name a section")
+		}
+	case "section_override":
+		if candidate.SectionID == nil || *candidate.SectionID <= 0 {
+			return nil, fmt.Errorf("section-override candidate requires a section")
+		}
+	default:
+		return nil, fmt.Errorf("invalid timetable publication scope %q", candidate.ScopeType)
+	}
+	switch candidate.DayScopeType {
+	case "all_week":
+		if candidate.WeekdayMask != 127 {
+			return nil, fmt.Errorf("invalid all-week weekday mask")
+		}
+	case "selected_weekdays":
+		if candidate.WeekdayMask < 1 || candidate.WeekdayMask > 126 {
+			return nil, fmt.Errorf("invalid selected-weekday mask")
+		}
+	default:
+		return nil, fmt.Errorf("invalid timetable publication day scope %q", candidate.DayScopeType)
+	}
+
+	yearStart, err := time.Parse("2006-01-02", academicYearStart)
+	if err != nil {
+		return nil, fmt.Errorf("invalid academic-year start: %w", err)
+	}
+	yearEnd, err := time.Parse("2006-01-02", academicYearEndExclusive)
+	if err != nil {
+		return nil, fmt.Errorf("invalid academic-year end: %w", err)
+	}
+	effectiveFrom, err := time.Parse("2006-01-02", candidate.EffectiveFrom)
+	if err != nil {
+		return nil, fmt.Errorf("invalid publication effective date: %w", err)
+	}
+	if !yearStart.Before(yearEnd) || effectiveFrom.Before(yearStart) || !effectiveFrom.Before(yearEnd) {
+		return nil, fmt.Errorf("publication effective date is outside academic year")
+	}
+
+	sectionKey := int64(0)
+	if candidate.SectionID != nil {
+		sectionKey = *candidate.SectionID
+	}
+	chain := make([]TimetablePublication, 0)
+	for _, publication := range publications {
+		if publication.SchoolID != candidate.SchoolID || publication.AcademicYearID != candidate.AcademicYearID {
+			continue
+		}
+		if publication.TimetableVersionID == candidate.VersionID {
+			return nil, fmt.Errorf("timetable version %d is already published", candidate.VersionID)
+		}
+		publicationSection := int64(0)
+		if publication.SectionID != nil {
+			publicationSection = *publication.SectionID
+		}
+		if publication.ScopeType == candidate.ScopeType &&
+			publicationSection == sectionKey &&
+			publication.DayScopeType == candidate.DayScopeType &&
+			publication.WeekdayMask == candidate.WeekdayMask {
+			chain = append(chain, publication)
+		}
+	}
+
+	sort.Slice(chain, func(i, j int) bool {
+		left, parseLeft := time.Parse("2006-01-02", chain[i].EffectiveFrom)
+		right, parseRight := time.Parse("2006-01-02", chain[j].EffectiveFrom)
+		if parseLeft != nil || parseRight != nil {
+			return chain[i].ID < chain[j].ID
+		}
+		if !left.Equal(right) {
+			return left.Before(right)
+		}
+		return chain[i].ID < chain[j].ID
+	})
+
+	var predecessorID *int64
+	var previousDate time.Time
+	for i, publication := range chain {
+		publicationDate, parseErr := time.Parse("2006-01-02", publication.EffectiveFrom)
+		if parseErr != nil || publication.ID <= 0 {
+			return nil, fmt.Errorf("publication chain contains an invalid row")
+		}
+		if publicationDate.Before(yearStart) || !publicationDate.Before(yearEnd) {
+			return nil, fmt.Errorf("publication chain contains an out-of-year date")
+		}
+		if i == 0 {
+			if publication.SupersedesPublicationID != nil {
+				return nil, fmt.Errorf("publication chain root %d has a predecessor", publication.ID)
+			}
+		} else {
+			previous := chain[i-1]
+			if !publicationDate.After(previousDate) ||
+				publication.SupersedesPublicationID == nil ||
+				*publication.SupersedesPublicationID != previous.ID {
+				return nil, fmt.Errorf("publication chain is not a single increasing lineage")
+			}
+		}
+		previousDate = publicationDate
+		if predecessorID == nil || publicationDate.After(time.Time{}) {
+			id := publication.ID
+			predecessorID = &id
+		}
+	}
+	if len(chain) > 0 {
+		tipDate, _ := time.Parse("2006-01-02", chain[len(chain)-1].EffectiveFrom)
+		if !effectiveFrom.After(tipDate) {
+			return nil, fmt.Errorf("publication effective date must be after current chain tip %s", chain[len(chain)-1].EffectiveFrom)
+		}
+	}
+
+	publication := TimetablePublication{
+		SchoolID: candidate.SchoolID, AcademicYearID: candidate.AcademicYearID,
+		ScopeType: candidate.ScopeType, SectionID: candidate.SectionID,
+		DayScopeType: candidate.DayScopeType, WeekdayMask: candidate.WeekdayMask,
+		Priority: candidate.Priority, TimetableVersionID: candidate.VersionID,
+		EffectiveFrom: candidate.EffectiveFrom, SupersedesPublicationID: predecessorID,
+	}
+	return &TimetablePublicationAppendPlan{
+		Publication: publication, EffectiveUntilExclusive: academicYearEndExclusive,
+	}, nil
 }
