@@ -653,3 +653,21 @@ The V117 migration adds the same assertion-only mutex trigger to six relations. 
 
 Exact-head Backend CI [49483311253](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311253) passed full PostgreSQL integration and `go vet`. Frontend CI [49483311194](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311194) passed TypeScript/Vite production build and all four Playwright shards. This test does not establish production effective grants; deployment-owner evidence remains required.
 
+
+
+## 10. V118 versioned allocation ownership validation
+
+V116's independent composite foreign keys guaranteed that a timetable entry, its version and its period each belonged to the same school/academic year, but they did not guarantee that the period's timing set was the one assigned to the entry's weekday in that version. V118 closes this relational gap before version-aware write APIs are introduced.
+
+For any entry with a non-NULL `timetable_version_id`, the database now requires:
+- section override scope matches `section_id`;
+- `day_of_week` is included in the version weekday mask;
+- selected period belongs to a timing set owned by that same version;
+- the weekday is explicitly `working` and maps to that exact timing set;
+- the period is not a break;
+- the entry cannot later be detached to the legacy NULL-version path.
+
+Legacy NULL-version entries retain the existing V26 path. The V117 mutex assertion still runs before this V118 validation and remains the common transaction prefix. V118 exact-head CI is pending in Backend [49484390036](https://github.com/TheSumitNain/school-management-system/actions/runs/49484390036) and Frontend [49484389933](https://github.com/TheSumitNain/school-management-system/actions/runs/49484389933).
+
+This is relational ownership validation, not the separate half-open interval conflict solution: teacher, section and normalized-room overlaps across distinct timing-set period IDs remain pending.
+

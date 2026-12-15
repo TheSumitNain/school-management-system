@@ -1134,3 +1134,22 @@ Exact-head validation:
 
 No persistent or production DB/role/grant was changed. Once this proof passes, next pending work is the version metadata CRUD/resolver workflow and the separate cross-timing-set interval conflict contract; production runtime grant evidence remains deployment-owner blocked.
 
+
+
+## 59. V118 versioned-entry weekday/timing-set ownership guard
+
+V116 added nullable links from recurring timetable entries to versions and from periods to timing sets. Those independent foreign keys did not prove that a versioned entry's selected period belonged to the timing set configured for that entry's weekday.
+
+V118 adds an owner-controlled SECURITY DEFINER validation trigger on versioned timetable entry INSERT/UPDATE:
+- Versioned entries must reference a version in the same school and academic year.
+- Section-override versions may contain entries only for their own section.
+- The entry weekday must be included in the version's weekday mask.
+- The selected period must belong to a timing set owned by the same version.
+- The version weekday row must be `working` and point to that exact timing set.
+- Break periods cannot receive teaching allocations.
+- A versioned entry cannot be detached back to the nullable legacy path. Legacy rows with a NULL version remain compatible.
+
+The trigger is assertion/validation only; V117 remains responsible for asserting that the schedule mutex is already held. V118 down migration refuses rollback while versioned entries exist.
+
+Added disposable PostgreSQL integration probes for an out-of-scope/unconfigured weekday and a period from a different timing set. Exact-head Backend CI [49484390036](https://github.com/TheSumitNain/school-management-system/actions/runs/49484390036) and Frontend CI [49484389933](https://github.com/TheSumitNain/school-management-system/actions/runs/49484389933) are running. This does not yet implement interval overlap validation across different timing sets.
+
