@@ -1,3 +1,15 @@
+## 2026-12-15 — Uncovered-decision mutex prefix passed Backend CI
+
+- Tested code head: `c3ff0267b71d34705914f3084deb183353ab350e`.
+- **Backend PASS:** [49463150403](https://github.com/TheSumitNain/school-management-system/actions/runs/49463150403) completed SUCCESS, including migration chain, runtime ACL audit, protected-object ownership, all PostgreSQL integration tests and `go vet`.
+- **DONE:** `MarkStaffSubstitutionUncovered` now follows calendar → secured timezone lock → school mutex before V105's timetable-entry lock. The restricted-runtime uncovered workflow test attaches the school calendar, and the 12-case writer-prefix integration test includes the uncovered-decision route.
+- Frontend CI [49463150413](https://github.com/TheSumitNain/school-management-system/actions/runs/49463150413): TypeScript/Vite build PASS; Playwright shards still running at last poll. Backend-only source change does not alter frontend source.
+- **NEXT PENDING:** add trigger-side assertion for outer mutex on direct runtime INSERT/UPDATE to `staff_substitutions` and `staff_substitution_uncovered_periods`, with restricted-runtime negative direct-DML tests and repository positive-path tests. This is required because disposable runtime grants permit those direct writes and current V60/V105 triggers do not assert the outer mutex.
+- **BLOCKED:** no V115 guard migration or timetable versioning DDL until trigger proof and remaining runtime DML grant review pass.
+- Safety: no local/persistent `school_management` database, role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Uncovered writer compile correction
 
 - First CI attempt on code head `9ff06de49cfe229bfc84284f05872ed9d1852f8c` failed at Go compile only: `staff_substitution_uncovered_repository.go` used `time.Now` for the school calendar snapshot without importing `time`. No integration tests executed on that head.
