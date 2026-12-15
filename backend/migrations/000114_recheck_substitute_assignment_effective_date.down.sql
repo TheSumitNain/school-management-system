@@ -10,6 +10,7 @@
 CREATE OR REPLACE FUNCTION public.validate_v60_staff_substitution()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $v114_down$
 DECLARE
@@ -146,3 +147,9 @@ $v114_down$;
 
 COMMENT ON FUNCTION public.validate_v60_staff_substitution() IS
 'Validates dated substitution eligibility. Staff profile/user rows use SHARE locks, compatible with timetable teacher foreign-key KEY SHARE locks, to avoid assignment-end lock-order deadlocks.';
+
+
+-- Preserve V108's trusted trigger-only execution boundary and fixed search path.
+ALTER FUNCTION public.validate_v60_staff_substitution() OWNER TO school_owner;
+ALTER FUNCTION public.validate_v60_staff_substitution() SECURITY DEFINER;
+ALTER FUNCTION public.validate_v60_staff_substitution() SET search_path = pg_catalog, public;
