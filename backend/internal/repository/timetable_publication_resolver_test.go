@@ -127,3 +127,64 @@ func TestTimetablePublicationEffectiveUntilExclusiveRejectsForksAndWrongScope(t 
 		t.Fatal("expected wrong-scope successor error")
 	}
 }
+
+func TestPrepareTimetablePublicationAppendCreatesRootAndSuccessorPlans(t *testing.T) {
+	candidate := TimetablePublicationCandidate{
+		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		Priority: 0, VersionStatus: "draft", IsReady: true,
+		EffectiveFrom: "2026-04-01", Reason: "  Initial schedule  ",
+	}
+	root, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root.Publication.SupersedesPublicationID != nil || root.Publication.TimetableVersionID != 11 {
+		t.Fatalf("root append plan = %+v", root)
+	}
+	if root.EffectiveUntilExclusive != "2027-04-01" || root.Reason != "Initial schedule" {
+		t.Fatalf("root interval/reason = %+v", root)
+	}
+
+	previous := publication(4, 10, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	candidate.VersionID = 11
+	candidate.EffectiveFrom = "2026-09-01"
+	next, err := PrepareTimetablePublicationAppend([]TimetablePublication{previous}, candidate, "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.Publication.SupersedesPublicationID == nil || *next.Publication.SupersedesPublicationID != previous.ID {
+		t.Fatalf("successor append predecessor = %+v, want %d", next.Publication.SupersedesPublicationID, previous.ID)
+	}
+}
+
+func TestPrepareTimetablePublicationAppendRejectsInvalidCandidateAndChain(t *testing.T) {
+	base := TimetablePublicationCandidate{
+		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-08-01", Reason: "Valid reason",
+	}
+	existing := publication(4, 10, "school_default", nil, "all_week", 127, 0, "2026-08-01")
+	next := publication(5, 9, "school_default", nil, "all_week", 127, 0, "2026-09-01")
+	supersede(&next, 99)
+	tests := []struct {
+		name string
+		candidate TimetablePublicationCandidate
+		ledger []TimetablePublication
+	}{
+		{name: "published version", candidate: func() TimetablePublicationCandidate { v:=base; v.VersionStatus="published"; return v }()},
+		{name: "not ready", candidate: func() TimetablePublicationCandidate { v:=base; v.IsReady=false; return v }()},
+		{name: "blank reason", candidate: func() TimetablePublicationCandidate { v:=base; v.Reason="  "; return v }()},
+		{name: "date not after tip", candidate: base, ledger: []TimetablePublication{existing}},
+		{name: "version already published", candidate: func() TimetablePublicationCandidate { v:=base; v.VersionID=10; return v }(), ledger: []TimetablePublication{existing}},
+		{name: "broken chain", candidate: base, ledger: []TimetablePublication{existing,next}},
+		{name: "outside academic year", candidate: func() TimetablePublicationCandidate { v:=base; v.EffectiveFrom="2027-04-01"; return v }()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name,func(t *testing.T){
+			if _,err:=PrepareTimetablePublicationAppend(tt.ledger,tt.candidate,"2026-04-01","2027-04-01");err==nil{
+				t.Fatal("expected append plan validation error")
+			}
+		})
+	}
+}
