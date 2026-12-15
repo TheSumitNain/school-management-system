@@ -442,9 +442,14 @@ func PrepareTimetablePublicationAppend(
 		}
 	}
 
+	var sectionSnapshot *int64
+	if candidate.SectionID != nil {
+		sectionID := *candidate.SectionID
+		sectionSnapshot = &sectionID
+	}
 	publication := TimetablePublication{
 		SchoolID: candidate.SchoolID, AcademicYearID: candidate.AcademicYearID,
-		ScopeType: candidate.ScopeType, SectionID: candidate.SectionID,
+		ScopeType: candidate.ScopeType, SectionID: sectionSnapshot,
 		DayScopeType: candidate.DayScopeType, WeekdayMask: candidate.WeekdayMask,
 		Priority: candidate.Priority, TimetableVersionID: candidate.VersionID,
 		EffectiveFrom: candidate.EffectiveFrom, SupersedesPublicationID: predecessorID,
