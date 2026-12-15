@@ -297,6 +297,18 @@ func (r *AcademicRepository) ResolvePublishedTimetableForDate(
 	if err != nil {
 		return nil, timetableWriteError(err)
 	}
+	var sectionExists bool
+	if err := r.db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM public.sections
+			WHERE id = $1 AND school_id = $2 AND academic_year_id = $3
+		)
+	`, sectionID, schoolID, academicYearID).Scan(&sectionExists); err != nil {
+		return nil, fmt.Errorf("verify timetable resolver section scope: %w", err)
+	}
+	if !sectionExists {
+		return nil, ErrTimetableNotFound
+	}
 
 	rows, err := r.db.Query(ctx, `
 		SELECT id, school_id, academic_year_id, scope_type, section_id,
