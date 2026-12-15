@@ -1665,3 +1665,21 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - This is a read-only audit-script enhancement; it contains no DDL/DML/grants and has not been run against any local/persistent or production database. No role, grant, secret or production setting changed.
 
 **Status:** evidence collection mechanism improved; actual deployment-owner output remains BLOCKED/unprovided.
+
+
+## 88. Readiness is configuration-only — source, route and integration-test boundary (2026-12-15)
+
+### Source behavior verified
+
+- V124 `get_timetable_version_readiness` computes exactly seven weekday rows, in-scope `needs_review` rows, weekday-mask/state mismatches, invalid/missing same-version timing-set references, and working timing sets with no non-break period.
+- Its `is_ready` expression is the conjunction of those configuration checks. It does not count timetable entries, validate teacher/section/normalized-room allocation conflicts, check operational substitutions/uncovered records, or publish/transition a version.
+- `backend/internal/repository/timetable_version_repository_integration_test.go`, `TestTimetableVersionConfigurationFunctionsPostgresIntegration`, first proves readiness false for the unresolved weekday and missing-period cases, then proves readiness true after the one working weekday has a non-break period. The fixture has not inserted any timetable entries at that point. This is consistent with the deliberate configuration-only contract, not evidence of allocation completeness.
+- The registered `GET /school/timetable/version-readiness` route requires `timetable.read`; the handler/service/repository return a readiness summary only. Publication preview remains a separate, not-yet-registered `timetable.manage` operation under section 85 because it exposes affected staff and operational records.
+
+### Consumer contract
+
+- UI wording and future publish validation must not present `is_ready=true` as “timetable complete”, “conflict-free”, “publishable”, or equivalent.
+- Publication preview/publish must independently validate every date-resolved entry, assignment eligibility, teacher/section/normalized-room overlaps, and affected future substitution/open uncovered records under the shared timezone-row-lock → schedule-mutex transaction boundary.
+- Do not expand V124 readiness to perform publication validation: it is a read-only draft-configuration prerequisite and intentionally has a narrower responsibility.
+
+**Status:** readiness source/route/test boundary cross-check DONE. No defect or code change identified; no tests rerun because the existing PostgreSQL integration test already covers this configuration-only contract. Publication implementation remains gated by section 82 deployment-runtime evidence and section 84 publication-specific concurrency proof.
