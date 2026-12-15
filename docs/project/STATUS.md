@@ -1,14 +1,17 @@
-## 2026-12-15 — V121 weekday-calendar initialization PASS
+## CURRENT STATUS — Timetable version lifecycle (2026-12-15)
 
-- **DONE:** V121 migration adds seven weekday rows atomically when a draft timetable version is created. In-scope weekdays begin as `needs_review`; excluded weekdays begin as `out_of_scope`. It does not infer non-working days.
-- **DONE:** reversible down migration restores the V119 draft-creation function definition.
-- **DONE / PostgreSQL integration:** selected-weekday and all-week creation assertions verify exactly seven ISO weekday rows and their initial states.
-- **PASS / Backend exact-head CI:** [49511501577](https://github.com/TheSumitNain/school-management-system/actions/runs/49511501577) passed disposable migration/owner-runtime separation, runtime ACL and protected ownership checks, full Go/PostgreSQL integration tests, and `go vet`.
-- **PENDING / RUNNING next slice:** add restricted operations and typed API/UI for creating timing sets and editing weekday states. Do not start publication or interval conflict enforcement until this configuration lifecycle is complete.
-- **PENDING / later:** publication/effective-date resolution, followed by date-resolved cross-timing-set teacher/section/normalized-room conflict enforcement.
-- **Safety:** only disposable CI databases were migrated. No persistent/local `school_management` DB, role, grant, or production setting was touched. PR #8 remains OPEN + DRAFT.
+- **DONE — draft configuration lifecycle:** V121 initializes seven weekday rows; V122–V124 provide restricted timing-set/weekday configuration and read-only readiness; V120 scopes periods to timing sets; version-owned entry CRUD and UI configuration are present. See the implementation history below and the timetable concurrency audit.
+- **DONE — design contracts:** date-effective resolution/section override precedence and half-open interval semantics are documented in audit section 75; V116 ledger-specific publish invariants and transaction order are documented in sections 79–80; operational-record handling is proposed in section 81 (not approved).
+- **DONE — source review:** V116 schema and V117/V124 guards were rechecked against section 83. The append-only ledger stores `effective_from` and predecessor lineage only; it has no stored `effective_to`. The end boundary is derived from the next successor in the same chain (or the academic-year end boundary). No migration is needed merely to add a redundant end date unless a later measured query/design requirement justifies it.
+- **PENDING — product decision:** explicitly approve/reject section 81's hard-block vs separately audited reconciliation treatment for affected future substitutions/open uncovered decisions.
+- **PENDING — implementation proof:** publication repository/service/handler/API, read-only date resolver, impact preview, atomic ledger/version/audit transaction, and both-order PostgreSQL concurrency tests are not implemented.
+- **BLOCKED — deployment evidence:** actual deployed runtime login identity and effective grants are unavailable. Disposable CI role evidence is not production approval; section 82 lists the redacted evidence required.
+- **GATED:** do not add publish UI/API or activate date resolution until product policy and deployment runtime evidence are approved. Do not modify local/persistent `school_management` DB or roles as a substitute.
+- **CI evidence:** Backend run `49548894866` passed on superseded code/documentation head `569231527e547f118d5334b9e147e3791b7f267a`; Frontend TypeScript/Vite passed but Playwright shards 2/4 and 3/4 were cancelled, while 1/4 and 4/4 remained in progress at last poll. No complete browser-acceptance pass is claimed for that head. Documentation-only commits after it have no new CI run recorded.
+- **PR:** #8 remains OPEN + DRAFT. No new application code, migration, database, role, grant, secret, or production setting changed in this status refresh.
 
 ---
+
 
 ## 2026-12-15 — V120 exact-head validation complete; timing-set configuration next
 
