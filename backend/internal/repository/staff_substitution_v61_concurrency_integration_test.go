@@ -140,8 +140,10 @@ func TestStaffSubstitutionV61SerializesConcurrentSubstituteSlotAssignmentsPostgr
 			WHERE locktype='advisory' AND NOT granted AND objsubid=1
 			AND classid=(($1::bigint >> 32) & 4294967295)::oid
 			AND objid=($1::bigint & 4294967295)::oid`,barrierKey).Scan(&waiting);err!=nil { t.Fatalf("inspect V61 slot lock waiters: %v",err) }
-		if waiting>=2 { break }
-		if time.Now().After(deadline) { t.Fatalf("both inserts did not reach the V61 slot lock; waiting=%d",waiting) }
+		mutexWaiters, mutexErr := countSchoolScheduleWriteMutexWaiters(ctx, pool, schoolID)
+		if mutexErr != nil { t.Fatalf("inspect V61 school-mutex waiters: %v", mutexErr) }
+		if waiting >= 1 && mutexWaiters >= 1 { break }
+		if time.Now().After(deadline) { t.Fatalf("concurrent inserts did not split across V61 slot and school mutex; slot_waiters=%d mutex_waiters=%d",waiting,mutexWaiters) }
 		time.Sleep(10*time.Millisecond)
 	}
 	if _,err:=barrierConn.Exec(ctx,"SELECT pg_advisory_unlock($1)",barrierKey);err!=nil { t.Fatalf("release V61 slot lock: %v",err) }
