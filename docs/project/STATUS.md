@@ -1,3 +1,13 @@
+## 2026-12-15 — V120 versioned-entry fixture correction (CI running)
+
+- **Failure evidence:** Backend CI [49491143911](https://github.com/TheSumitNain/school-management-system/actions/runs/49491143911) on code head `27330146073e3d0b73a6f27f7e695a8f4c90f175` passed migration application, runtime ACL audit and protected-object ownership, then failed only `TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegration`. At line 160, the test inserted a versioned `timetable_entries` row without the required `created_by_principal_id`; PostgreSQL correctly returned SQLSTATE `23502`. This was a fixture omission, not a V120 constraint defect.
+- **DONE (test fix):** commit `fcaafc08ae846624378ca8f65c85e33354ff83fc` supplies `fixture.adminPrincipalID` as `created_by_principal_id` for that versioned entry. Existing fixture identity and production schema are unchanged.
+- **RUNNING:** exact-head Backend CI [49496031310](https://github.com/TheSumitNain/school-management-system/actions/runs/49496031310); Frontend CI [49496031487](https://github.com/TheSumitNain/school-management-system/actions/runs/49496031487). Inspect these runs only; do not start duplicates. No result is claimed until Backend PostgreSQL integration and `go vet` complete.
+- **NEXT PENDING:** after exact-head CI passes, continue the documented cross-timing-set teacher/section/normalized-room half-open interval conflict design and adversarial tests (adjacent intervals accepted). Keep production runtime-role evidence and authenticated timetable acceptance separately blocked/open.
+- **Safety:** no local/persistent `school_management` DB, migration, role, grant, secret or production setting was touched. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Current timetable mutex + V116 foundation checkpoint
 
 - **Branch:** `feature/academic-assignment-lifecycle`; application/test code head: `27330146073e3d0b73a6f27f7e695a8f4c90f175`. PR #8 remains **OPEN + DRAFT**, base `work`.
