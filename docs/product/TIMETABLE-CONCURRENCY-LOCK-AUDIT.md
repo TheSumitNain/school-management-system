@@ -877,3 +877,8 @@ The test holds the per-school mutex in a barrier transaction, starts each real r
 Each operation uses a deliberately invalid or missing target so it exits after the mutex is released without a business mutation. This proves these selected repository paths reach the shared mutex before their first domain/root-row lock. It is not a complete method-by-method proof of every call site; remaining writers and the runtime direct-DML boundary still need coverage.
 
 Exact-head CI is running for code head `3e1fa10f77eec2ea9fba2614378c64f3f1eb9d44`; do not treat the test as passed until Backend CI completes successfully.
+
+### Verification result
+
+- Backend CI [49461035470](https://github.com/TheSumitNain/school-management-system/actions/runs/49461035470) completed SUCCESS on exact code head `3e1fa10f77eec2ea9fba2614378c64f3f1eb9d44`, including this new writer-prefix test, the full PostgreSQL integration suite and `go vet`.
+- A second workflow instance for the same code head was still running at last poll; the successful exact-head run already provides the required backend validation evidence.
