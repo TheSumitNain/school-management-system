@@ -623,3 +623,25 @@ The mutex is an application transaction protocol, not a trigger-only guarantee. 
 - retain migration-owner/runtime-role separation, protected-object ownership, negative direct-DML tests, bounded timeouts and no-partial-write/audit assertions.
 
 No helper, migration, repository change or database object is included in this design-only decision. Do not begin versioning DDL until the full writer coverage, runtime trust boundary and PostgreSQL interleavings pass.
+
+## 38. Initial school mutex repository integration (2026-12-15)
+
+The first implementation slice now exists in application code:
+
+- Added `lockSchoolScheduleWrite(ctx, tx, schoolID)`, which acquires the transaction-scoped PostgreSQL advisory key `school-schedule-write:{school_id}`.
+- Added the helper after the secured school-timezone row lock and before existing domain locks in timetable period save/reorder, timetable entry create/update/delete, teacher-subject assignment create/revoke/end/end-with-resolutions, substitution create/cancel/replace, leave request create/decision/cancel, staff profile update, staff account disable and staff account re-enable.
+- DeleteTimetableEntry now obtains the authenticated school calendar and secured timezone row lock before acquiring the mutex; previously it had no explicit timezone prefix.
+- Account re-enable is included because it changes an active staff principal's login eligibility and can make that principal eligible for future substitution. Username/password-only updates remain outside the scheduling mutex.
+- Added `TestSchoolScheduleWriteMutexSerializesTransactionsPostgresIntegration`, which checks PostgreSQL's actual `pg_stat_activity` advisory-lock wait state and proves the second transaction acquires only after the first commits.
+
+This is **not yet accepted as complete**. The code batch is awaiting exact-head Backend CI (migration/ACL/ownership checks, full PostgreSQL integration and `go vet`). Existing forced interleaving tests may need their wait assertions updated to observe the new common mutex prefix rather than legacy inner row/slot locks.
+
+### Remaining acceptance gates
+
+1. Verify every schedule-affecting repository writer is covered, including any less-obvious assignment or leave mutation route; read-only and catalogue-only methods remain excluded.
+2. Prove the runtime role cannot perform an uncoordinated direct DML write around the repository mutex. The current helper is an application transaction protocol, not a database-enforced lock requirement.
+3. Add representative writer-level PostgreSQL tests proving the mutex is acquired before the first root-row lock; the helper-only wait test does not prove every call site.
+4. Retain/repair all existing reverse-order concurrency tests under the new common prefix.
+5. Add distinct-period-ID interval conflict tests for teacher, section and normalized room, plus adjacent interval acceptance. Only after these pass may the mutex rollout be treated as complete and versioning DDL be reconsidered.
+
+No migration or local/persistent database change was made. No versioning DDL is authorized by this partial repository integration.
