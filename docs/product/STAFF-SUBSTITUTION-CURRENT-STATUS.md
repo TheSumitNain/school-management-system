@@ -1144,3 +1144,12 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Exact-head Backend push CI [49466456639](https://github.com/TheSumitNain/school-management-system/actions/runs/49466456639) is initializing; PR Backend [49466465087](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465087) and Frontend [49466465086](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465086) are queued/pending. Do not claim this expanded audit passed until backend integration and vet complete.
 - The 17-writer matrix remains validated by Backend [49465788430](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788430) and Frontend [49465788439](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788439).
 - No persistent/local database, role or grant changed. Production provisioning remains blocked on deployment-owner evidence.
+
+ 
+## 2026-12-15 — Class in-charge lifecycle mutex coverage
+
+- Shared schedule mutex review found class in-charge Create/Revoke/Replace/End were not participating in the common writer prefix, despite validating active teacher employment and mutating staff responsibility history.
+- Commit `8ed1d2cc72112a719cd817ebab9bf0a73445d4b4` adds the mutex after the timezone lock in all four paths and adds four writer-prefix probes (21 total).
+- Backend CI [49467132827](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132827) and Frontend CI [49467132945](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132945) are running on the exact head; do not claim validation yet.
+- Previous restricted runtime source DML audit is validated by Backend [49466465087](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465087) and Frontend [49466465086](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465086).
+- No database/role/grant changed. Production provisioning remains blocked on deployment-owner evidence.
