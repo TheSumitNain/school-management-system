@@ -1,3 +1,15 @@
+## 2026-12-15 — Schedule mutex backend + frontend CI accepted
+
+- Code head validated: `c58431964680a3a561ddd97ff8a20a047a9b35cb`; current branch HEAD includes only documentation follow-ups after that code head.
+- **Backend PASS:** [49460052545](https://github.com/TheSumitNain/school-management-system/actions/runs/49460052545) and [49460044845](https://github.com/TheSumitNain/school-management-system/actions/runs/49460044845): migration owner/runtime separation, full migration chain, runtime ACL audit, protected-object ownership, Go/PostgreSQL integration tests and `go vet`.
+- **Frontend PASS:** [49460052488](https://github.com/TheSumitNain/school-management-system/actions/runs/49460052488): TypeScript/Vite production build and Playwright shards 1–4 all SUCCESS.
+- This closes the current exact-code CI repair gate. The earlier failed runs remain documented as diagnostic attempts, not accepted validation.
+- **Next PENDING:** representative real repository-writer tests proving the outer mutex wait happens before the first domain/root-row lock. Then complete runtime direct-DML bypass proof. Cross-timing-set interval conflict tests remain dependent on timing-set schema; V26 disallows overlapping periods within one academic year.
+- **BLOCKED:** no timetable versioning DDL/fine-grained lock migration until all mutex writer paths, runtime trust boundary and concurrency proof are accepted.
+- No local/persistent `school_management` DB, role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Schedule mutex test repair verified by Backend CI
 
 - Code head tested: `c58431964680a3a561ddd97ff8a20a047a9b35cb`. Documentation-only follow-up commits advanced branch HEAD to `998041728ad51fea6f2407201685c14da78e09ae`; no code changed after the tested code head.
