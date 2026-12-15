@@ -1,3 +1,15 @@
+## 2026-12-15 — V115 runtime guard + expanded writer proof accepted
+
+- **DONE / PASS:** V115 migration chain, owner/security/search_path checks, runtime direct-DML guard tests, 17-case repository writer-prefix test, full PostgreSQL integration suite and `go vet` passed in Backend CI [49465779024](https://github.com/TheSumitNain/school-management-system/actions/runs/49465779024) on code head `ba008905df9139e80286195b069fb2055e702a6e`.
+- **DONE:** direct runtime INSERT to `staff_substitutions` and `staff_substitution_uncovered_periods`, plus lifecycle UPDATE to `staff_substitutions`, are rejected without the school mutex (SQLSTATE `55000`). Repository paths pass with the mutex.
+- **DONE:** disposable runtime ACL test now checks table-level and column-level DML grants on authoritative source tables; no INSERT/UPDATE/DELETE/TRUNCATE grants are present on schools, timetable entries, staff profiles, users, teacher assignments, principals or leave requests. V115 protects the only permitted schedule-related runtime DML tables in this fixture.
+- Frontend CI [49464589367](https://github.com/TheSumitNain/school-management-system/actions/runs/49464589367) passed TypeScript/Vite and all four Playwright shards; no frontend source changed after that run.
+- **PENDING / BLOCKED:** production runtime role/provisioning artifact is still unavailable, so the disposable grant proof cannot be generalized to production. Verify actual deployed runtime login and effective grants before declaring global bypass closure.
+- **NEXT PENDING:** after production-role evidence, finish cross-timing-set interval conflict design/tests and then reconsider timetable versioning DDL. V26 still prevents overlapping periods within one AY; no interval schema has been added.
+- Safety: no local/persistent `school_management` database, DB role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — V115 narrow lifecycle UPDATE trigger assertion corrected
 
 - Follow-up source inspection found a second probe in the same runtime integration test: unlike the create-only phase, the Replace phase grants the four narrow lifecycle UPDATE columns to `school_runtime`. That direct UPDATE should reach the V115 BEFORE trigger and be rejected with SQLSTATE `55000`, not ACL `42501`.
