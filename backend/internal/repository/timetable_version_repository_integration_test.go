@@ -178,6 +178,22 @@ func TestTimetableVersionConfigurationFunctionsPostgresIntegration(t *testing.T)
 	if err := lockAcademicScheduleWrite(fixture.ctx, tx, fixture.schoolID); err != nil { t.Fatalf("lock schedule before configuration functions: %v", err) }
 	var timingSetID int64
 	if err := tx.QueryRow(fixture.ctx, "SELECT id FROM public.create_timetable_timing_set($1,$2,$3,$4,$5,$6)", fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, "Saturday clock", 1).Scan(&timingSetID); err != nil { t.Fatalf("create timing set through restricted function: %v", err) }
+	var updatedName string
+	var updatedOrder int
+	if err := tx.QueryRow(fixture.ctx, `SELECT name,sort_order FROM public.update_timetable_timing_set($1,$2,$3,$4,$5,$6,$7)`,
+		fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,timingSetID,"Saturday bell schedule",2).Scan(&updatedName,&updatedOrder); err != nil {
+		t.Fatalf("rename and reorder draft timing set: %v",err)
+	}
+	if updatedName != "Saturday bell schedule" || updatedOrder != 2 {
+		t.Fatalf("updated timing set name=%q order=%d, want renamed value and order 2",updatedName,updatedOrder)
+	}
+	if _,err := tx.Exec(fixture.ctx,"SAVEPOINT invalid_timing_set_update"); err != nil { t.Fatalf("savepoint invalid timing set update: %v",err) }
+	if _,err := tx.Exec(fixture.ctx,`SELECT * FROM public.update_timetable_timing_set($1,$2,$3,$4,$5,$6,$7)`,
+		fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,timingSetID,"   ",0); err == nil {
+		t.Fatal("expected invalid timing-set name/order to be rejected")
+	}
+	if _,err := tx.Exec(fixture.ctx,"ROLLBACK TO SAVEPOINT invalid_timing_set_update"); err != nil { t.Fatalf("rollback invalid timing set update: %v",err) }
+
 	var weekdayState string; var linkedTimingSetID *int64
 	if err := tx.QueryRow(fixture.ctx, "SELECT day_state,timing_set_id FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)", fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, 6, "working", timingSetID).Scan(&weekdayState,&linkedTimingSetID); err != nil { t.Fatalf("set selected Saturday as working: %v", err) }
 	if weekdayState != "working" || linkedTimingSetID == nil || *linkedTimingSetID != timingSetID { t.Fatalf("working weekday state=%q timing_set_id=%v, want working and %d", weekdayState,linkedTimingSetID,timingSetID) }
