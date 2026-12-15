@@ -1683,3 +1683,21 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Do not expand V124 readiness to perform publication validation: it is a read-only draft-configuration prerequisite and intentionally has a narrower responsibility.
 
 **Status:** readiness source/route/test boundary cross-check DONE. No defect or code change identified; no tests rerun because the existing PostgreSQL integration test already covers this configuration-only contract. Publication implementation remains gated by section 82 deployment-runtime evidence and section 84 publication-specific concurrency proof.
+
+## 89. Publication write-path privilege boundary — restricted-runtime source review (2026-12-15)
+
+### Evidence from the existing versioning migrations
+
+- V116 creates `timetable_publications` as a `school_owner`-owned table with an identity sequence and append-only UPDATE/DELETE trigger. It does not grant `school_runtime` direct table or sequence privileges.
+- V117 adds trigger-only SECURITY DEFINER guards for schedule-mutex assertion and published-content protection; those trigger functions are not application write APIs and are explicitly revoked from PUBLIC.
+- V119 establishes the current restricted-runtime pattern for version metadata: narrow `school_owner`-owned SECURITY DEFINER functions, fixed `search_path`, PUBLIC execution revoked, and explicit EXECUTE granted to `school_runtime`. Its migration asserts runtime cannot directly INSERT/UPDATE/DELETE the version table.
+- V122 and V124 continue this pattern for timing/weekday configuration and read-only readiness. The application runtime is not intended to bypass owner-controlled write boundaries with broad direct table grants.
+
+### Consequence for the pending publication slice
+
+- The publication repository must not assume `school_runtime` can directly INSERT into `timetable_publications` or consume its identity sequence. The current migrations provide no such grant, and adding broad table/sequence DML grants would weaken the established restricted-runtime boundary.
+- Before publication implementation, design a narrowly scoped `school_owner`-owned SECURITY DEFINER publication transaction entry point (or an equally constrained reviewed mechanism) that owns the atomic ledger append + draft-to-published transition + audit write. It must use a fixed safe `search_path`, revoke PUBLIC execution, grant only the required function EXECUTE to `school_runtime`, validate authenticated school/version/principal inputs, and enforce the timezone-row-lock → school-mutex prefix inside the same transaction. It must not expose generic table mutation capability.
+- Keep the existing trigger guards as defense in depth. Do not grant runtime UPDATE/DELETE on the append-only publication ledger, and do not grant runtime direct UPDATE on published version metadata.
+- This source review is not production grant evidence and does not clear section 82. It is a design constraint to include in the publication transaction implementation and disposable-runtime integration tests.
+
+**Status:** restricted-runtime write-path constraint identified and documented. No code, migration, database, role, grant or production setting changed; no tests run because implementation has not changed.
