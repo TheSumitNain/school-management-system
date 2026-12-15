@@ -1364,3 +1364,14 @@ Each test must observe the actual advisory-lock wait edge in `pg_locks`, release
 Before implementation, complete a source + effective-grant inventory for every relation read by the resolver/validator and every DML route affecting its inputs. The deployment owner's actual runtime grant artifact remains BLOCKED; disposable CI role grants are not production proof. V127 keeps substitutions on legacy entries until the resolver is implemented, so no version-owned entry may become operational in this batch.
 
 **Status:** resolution/conflict semantics documented; coarse mutex remains CONDITIONAL, not yet accepted. Publication DDL, resolver API, activation and new resource-lock families remain PENDING until the two-order PostgreSQL proof and writer/grant inventory pass. No application code, migration, database, role or grant changed in this design-only batch.
+
+
+## 76. V127 exact-head CI fixture correction (2026-12-15)
+
+Backend CI [49544308431](https://github.com/TheSumitNain/school-management-system/actions/runs/49544308431) applied the complete disposable migration chain and passed migration-owner/runtime separation, restricted-runtime ACL and protected-object ownership checks. The Go/PostgreSQL integration step then failed only in `TestTimetableVersionEntryRepositoryLifecyclePostgresIntegration` at the first versioned-entry create: `invalid timetable input`. `go vet` was skipped because the test step failed. Frontend CI [49544308305](https://github.com/TheSumitNain/school-management-system/actions/runs/49544308305) passed the TypeScript/Vite build but was cancelled while Playwright shards were running after the branch advanced; it is not accepted as exact-head frontend validation.
+
+Root cause confirmed from the fixture source: the test reused `newStaffLeaveIntegrationFixture`, whose Academic Year is intentionally `2027-01-01` through `2027-12-31` with status `planned`. The real V101/V115 assignment lifecycle guard correctly requires a currently effective teacher assignment, so a versioned timetable entry cannot be created against that future AY on 2026-12-15.
+
+**Correction:** commit `de60ec9cae679cdddcb7ebb6ad8e5d660e872dc3` changes only this integration test. It creates a separate disposable active Academic Year spanning `CURRENT_DATE - 30` through `CURRENT_DATE + 335` and consistently uses that year for the test's section, assignment, version, period and entries. Production repository behavior, migration source, fixture shared by other leave tests and persistent databases are unchanged.
+
+**RUNNING / PENDING:** exact-head Backend and Frontend CI for `de60ec9c` must complete before V127 is marked validated. Do not rerun the prior unchanged V120/V125 passes. No local/persistent `school_management` database, role, grant or production setting was touched.
