@@ -4263,3 +4263,15 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 ---
 
+
+
+## 2026-12-15 — Staff lifecycle lock paths narrowed
+
+- Mapped staff profile update: school timezone lock → refresh-principal advisory → school/staff leave-timeline advisory → users/auth_principals row locks → staff_profiles upsert.
+- Mapped leave creation/update: shared school/staff advisory before staff-profile SHARE or leave-request row mutation; V111 trigger later takes timezone and V94 period-ID slot locks.
+- Mapped account disable: timezone → refresh-principal advisory → user/auth-principal row locks; V112 trigger rechecks school-local lifecycle date. Password change uses refresh-principal lock but does not modify employment dates.
+- V106 substitution locks original/substitute staff_profiles FOR SHARE in principal order; V109/V110 protect active-cover employment-date and joining-date validity.
+- These lock prefixes are now recorded in Concurrency Lock Audit section 38. They reinforce that the canonical resource/day protocol must be integrated into the full wait-for graph, not added to a single trigger. No DDL/code changed.
+
+---
+
