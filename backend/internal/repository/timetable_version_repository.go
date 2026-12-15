@@ -65,7 +65,7 @@ func (r *AcademicRepository) ListTimetableVersions(ctx context.Context, actorID,
 		return nil, fmt.Errorf("verify timetable version academic year: %w", err)
 	}
 	if !yearExists { return nil, ErrTimetableNotFound }
-	rows, err := r.db.Query(ctx, `SELECT * FROM public.list_timetable_versions($1,$2)`, schoolID, yearID)
+	rows, err := r.db.Query(ctx, `SELECT `+timetableVersionColumns+` FROM public.list_timetable_versions($1,$2)`, schoolID, yearID)
 	if err != nil { return nil, fmt.Errorf("list timetable versions: %w", err) }
 	defer rows.Close()
 	items := make([]TimetableVersion, 0)
