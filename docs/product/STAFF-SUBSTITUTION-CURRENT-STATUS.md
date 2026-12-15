@@ -1095,3 +1095,12 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - This validates the modal scroll-owner assertion correction committed in `b3bda7d1`; the test now checks vertical scrolling on `.app-modal-content`, matching the existing modal CSS contract. The associated documentation correction was committed in `e57c82d6`.
 - Do not rerun these passing CI checks or change Staff Substitution runtime/test code without a new relevant defect. No production or persistent database was accessed or changed.
 - Remaining release gates are manual: authenticated School Admin workflow acceptance and desktop/mobile Light/Dark visual acceptance. Production DB-role provisioning and deployment-equivalent restricted-runtime proof remain **BLOCKED** pending deployment-owner evidence and approval. PR #8 remains **OPEN + DRAFT**; do not merge or mark ready based on CI alone.
+
+
+## 2026-12-15 — V115 mutex guard test correction and CI
+
+- Backend CI [49464055393](https://github.com/TheSumitNain/school-management-system/actions/runs/49464055393) exposed a test-ordering issue, not a V115 runtime failure: the direct lifecycle UPDATE assertion ran while the create-only runtime fixture had no UPDATE grant, so PostgreSQL returned `42501` before the trigger. The test expected `55000` incorrectly.
+- The current branch test keeps the create-only privilege assertion intact and checks direct lifecycle UPDATE rejection later, in the Replace phase where the runtime has only the approved lifecycle-column UPDATE grants. This exercises the V115 trigger and expects `55000`.
+- Current code head: `68df2ba8402586ef77a7774796a1b0a711464740`. Backend CI [49465264154](https://github.com/TheSumitNain/school-management-system/actions/runs/49465264154) and Frontend CI [49465264144](https://github.com/TheSumitNain/school-management-system/actions/runs/49465264144) are **RUNNING**; do not duplicate them or mark the fix validated until results complete.
+- **PENDING:** inspect those exact-head CI results, then continue the broader timetable writer/interval-lock proof recorded in the Timetable Concurrency Lock Audit. Existing Staff Substitution UI/runtime acceptance is not being repeated.
+- No local or persistent database, role, grant or production setting was changed.
