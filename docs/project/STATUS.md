@@ -1,3 +1,13 @@
+## 2026-12-15 — Uncovered writer compile correction
+
+- First CI attempt on code head `9ff06de49cfe229bfc84284f05872ed9d1852f8c` failed at Go compile only: `staff_substitution_uncovered_repository.go` used `time.Now` for the school calendar snapshot without importing `time`. No integration tests executed on that head.
+- DONE (code): added the missing `time` import in commit `c3ff0267b71d34705914f3084deb183353ab350e`.
+- RUNNING / queued: corrected backend CI is starting for code head `c3ff0267b71d34705914f3084deb183353ab350e`; do not duplicate.
+- PENDING: confirm the uncovered repository writer and restricted-runtime calendar path in PostgreSQL integration; repair only a newly observed failure.
+- Safety: no local/persistent `school_management` database, role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Uncovered-decision writer fixed; runtime bypass identified
 
 - DONE (code): source audit found `MarkStaffSubstitutionUncovered` missing the common writer prefix. It now obtains the school calendar/timezone lock and school mutex before V105's timetable-entry lock. Its restricted-runtime test now attaches the school calendar; writer-prefix test includes this path.
