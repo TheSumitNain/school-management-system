@@ -1104,3 +1104,13 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Current application/test head: `68df2ba8402586ef77a7774796a1b0a711464740`. Current exact-head Backend CI [49465598796](https://github.com/TheSumitNain/school-management-system/actions/runs/49465598796) is initializing disposable containers; Frontend CI [49465598778](https://github.com/TheSumitNain/school-management-system/actions/runs/49465598778) is running the production build. Earlier attempts were cancelled before backend tests / during frontend build. Keep both gates pending until these current runs complete.
 - **PENDING:** inspect those exact-head CI results, then continue the broader timetable writer/interval-lock proof recorded in the Timetable Concurrency Lock Audit. Existing Staff Substitution UI/runtime acceptance is not being repeated.
 - No local or persistent database, role, grant or production setting was changed.
+
+ 
+## 2026-12-15 — Schedule mutex writer matrix expansion
+
+- The shared timetable/schedule concurrency work now has 17 real repository writer paths in `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration`, including substitution create/cancel/uncovered decision and staff leave create/decision/cancel, plus timetable period/entry, assignment and staff lifecycle writers.
+- Latest code commit: `ba008905df9139e80286195b069fb2055e702a6e`. The five newly added probes are period reorder, assignment create, assignment end, leave create and leave cancellation.
+- Backend CI [49465788430](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788430): migration/owner/runtime ACL preflight steps passed; PostgreSQL integration tests running; `go vet` pending.
+- Frontend CI [49465788439](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788439): production build passed; Playwright shards running.
+- **PENDING:** await these exact-head CI results; then continue the distinct-period-ID interval-conflict matrix. Existing Staff Substitution UI and business acceptance are not being repeated.
+- No persistent/local database or role/grant change. PR #8 remains OPEN + DRAFT.
