@@ -87,3 +87,43 @@ func TestResolveTimetablePublicationForDateRejectsOutsideYearAndInvalidLineage(t
 		})
 	}
 }
+
+func TestTimetablePublicationEffectiveUntilExclusiveUsesSuccessorOrYearEnd(t *testing.T) {
+	current := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	next := publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-09-01")
+	supersede(&next, current.ID)
+
+	until, err := TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{current, next}, current, "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if until != "2026-09-01" {
+		t.Fatalf("effective_until_exclusive=%s, want 2026-09-01", until)
+	}
+
+	until, err = TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{current}, current, "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if until != "2027-04-01" {
+		t.Fatalf("effective_until_exclusive=%s, want academic-year end", until)
+	}
+}
+
+func TestTimetablePublicationEffectiveUntilExclusiveRejectsForksAndWrongScope(t *testing.T) {
+	current := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	first := publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-08-01")
+	second := publication(3, 13, "school_default", nil, "all_week", 127, 0, "2026-09-01")
+	supersede(&first, current.ID)
+	supersede(&second, current.ID)
+	if _, err := TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{current, first, second}, current, "2027-04-01"); err == nil {
+		t.Fatal("expected multiple-successor error")
+	}
+
+	section := int64(22)
+	wrongScope := publication(4, 14, "section_override", &section, "all_week", 127, 0, "2026-10-01")
+	supersede(&wrongScope, current.ID)
+	if _, err := TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{current, wrongScope}, current, "2027-04-01"); err == nil {
+		t.Fatal("expected wrong-scope successor error")
+	}
+}
