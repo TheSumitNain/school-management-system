@@ -434,3 +434,15 @@ This section supersedes earlier statements in this design that described school-
 The timezone-capture prerequisite is now implemented; the previous design note that treated it as an unbuilt prerequisite is historical and must not be repeated as current status. The timetable versioning feature itself remains design/source-audit stage. Next batch is to finish the cross-writer interval-resource/lock protocol and its forced-test matrix. Do not author timetable versioning DDL or change the legacy trigger guards until that protocol is reviewed and both transaction orders are testable.
 
 **Validation:** GitHub source inspection only for this documentation update. No application code, SQL migration, API, UI, persistent database or local test suite was changed or run. Exact-head automated CI already completed successfully on this source head: Backend run [49211264217](https://github.com/TheSumitNain/school-management-system/actions/runs/49211264217) and Frontend run [49211264235](https://github.com/TheSumitNain/school-management-system/actions/runs/49211264235).
+
+
+## 28. V113 timetable guard correction (2026-12-15)
+
+The earlier V63 fixed-IST gap has now been addressed on `feature/academic-assignment-lifecycle` by additive migration V113:
+
+- `guard_v60_timetable_substitution_history()` resolves the date with the affected school's configured IANA timezone using `school_local_date` and the secured `lock_school_timezone_row` helper.
+- V63 history semantics are retained: referenced history prevents DELETE; only active current/future covers block recurring-entry UPDATE; active substitute slot reuse remains guarded.
+- The existing V61 teacher/weekday/period advisory key and trigger attachment are preserved. No timetable/substitution records or immutable snapshots are rewritten.
+- An up/down migration pair and PostgreSQL integration test were added. The test checks the installed trigger/function and two distinct school-local dates for one UTC instant.
+
+**Still open:** exact-head CI, behavior-level active-cover/slot-reuse assertions, and forced concurrent lock-wait tests. This narrow V113 correction does not implement timetable versions/timing sets/publications and does not settle the separate half-open clock-interval lock protocol. See [Timetable Concurrency Lock Audit](TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 28.
