@@ -711,3 +711,26 @@ Corrected both V114 up/down migrations to declare `SECURITY DEFINER` and explici
 - fixed `search_path = pg_catalog, public`.
 
 This preserves the runtime's lack of direct UPDATE privileges while the trusted trigger function takes the required locks. The protected-object ownership/definer audit must pass before the PostgreSQL integration test is meaningful. A fresh exact-head CI is running; do not mark V114 complete until ownership, full integration and vet all pass.
+
+
+## 36. Timetable writer-path audit: existing slot keys are period-ID based (2026-12-15)
+
+### Verified current implementation
+
+- `SaveTimetablePeriod` first takes the school timezone row lock, then the academic-year period-set advisory lock `timetable-periods:{school}:{year}`, then (for an existing period) locks every linked timetable entry in ascending ID order, then locks/updates the period row.
+- `ReorderTimetablePeriod` uses the same period-set advisory lock and locks affected entries before period rows.
+- `SaveTimetableEntry` takes the school timezone row lock but does not acquire a teacher/section/room resource advisory lock or explicitly lock the old/new entry rows before INSERT/UPDATE. Current exact-period uniqueness indexes are the final guard for teacher and section slots.
+- `DeleteTimetableEntry` directly deletes the entry and audits it; it has no explicit timezone/resource lock prefix. FK and substitution trigger behavior supply the remaining serialization.
+- V61 substitution locking is entry-row `FOR UPDATE` first, followed by advisory key `school:substitute_teacher:ISO_weekday:period_id`.
+- V72/V94 leave approval acquires those same teacher/weekday/period-ID keys in deterministic weekday/period-ID order for all relevant dates and overlapping academic years.
+- V26's unique indexes are keyed by `school + academic_year + resource + weekday + period_id`; they do not compare actual clock intervals. V26 period overlap guard is academic-year-wide and its lock key is `school + academic_year`.
+
+### Consequence for versioned timing sets
+
+These keys are valid for today's single period set per academic year, but cannot be reused as the final conflict identity once versions/timing sets can have different period IDs. The same teacher, section or room can then be scheduled in two distinct period IDs whose clock intervals overlap. Teacher and section unique indexes would not see that collision; V61/V94 advisory locks would also diverge because their keys contain period_id. Room has no matching exclusion/unique conflict guard in V26.
+
+### Required writer inventory before DDL
+
+The resource/day protocol must cover, as one atomic design, timetable entry insert/update/delete, period/timing-set edits and reorder, substitution create/replace/cancel, leave approval and date changes, teacher-subject assignment end/replacement, staff employment/login disable and end-date updates, and version publication/section override changes. Each writer must resolve the complete old+new affected resource set, acquire canonical keys in one deterministic order, re-read/revalidate after acquiring them, then mutate. If its dependency set changed, it must abort/retry rather than acquire newly discovered keys out of order.
+
+**No resource/day advisory lock has been added yet.** Do not ship a partial lock migration for only entry or substitution writers. The next work item is a single writer matrix and transaction/trigger lock-order proof, followed by adversarial PostgreSQL tests for concurrent overlapping intervals across distinct timing-set period IDs. Existing V114 assignment-effective-date fix is independently CI-verified (backend run 49455207102 passed migration ownership/ACL audit, full PostgreSQL integration and `go vet`).
