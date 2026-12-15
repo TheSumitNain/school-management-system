@@ -1,3 +1,18 @@
+## 2026-12-15 — Mutex concurrency test repair and exact-head validation
+
+- Current branch head: `c58431964680a3a561ddd97ff8a20a047a9b35cb`.
+- Prior exact-head backend run [49458478019](https://github.com/TheSumitNain/school-management-system/actions/runs/49458478019) failed in concurrency tests: existing assertions watched legacy inner row/slot waits even though the new outer school mutex now serializes the writers first. It also exposed two `EnableStaffAccount` error-contract regressions because calendar validation ran before not-found/authorization preflight.
+- First repair attempt [49459685576](https://github.com/TheSumitNain/school-management-system/actions/runs/49459685576) reduced the failures to two; those remaining tests were still observing the wrong wait edge for the first writer. The first writer must continue to be observed waiting on its held row, while the second writer must be observed waiting on the school mutex.
+- DONE (code): added `countSchoolScheduleWriteMutexWaiters` to the existing mutex integration-test file; updated assignment/substitution, leave/substitution, concurrent substitute, and timetable period/substitution race tests to distinguish the first writer's legacy row/slot wait from the second writer's outer mutex wait. Kept first-writer row wait assertions where that is the actual barrier.
+- DONE (code): `EnableStaffAccount` now performs a non-locking existence/authorization preflight before calendar validation, then acquires timezone → school mutex → principal lock and repeats the same target/authorization predicate under `FOR UPDATE`. This preserves the established `ErrUserNotFound` behavior without taking root-row locks before the mutex.
+- Code commits in this repair batch: helper observer 09c6b32c; concurrency test updates cc7df521, 89b6e8dd, 6e06d437, 111f6f6e, 102cc9d9, c609ef1e; account preflight 1a01b7ff; first-writer wait correction c5843196 (plus intermediate test refinements ff6f357c and f2ef4a85).
+- **RUNNING:** exact-head Backend CI [49460052545](https://github.com/TheSumitNain/school-management-system/actions/runs/49460052545) for code head `c58431964680a3a561ddd97ff8a20a047a9b35cb`. Disposable migration-owner/runtime separation, full migration chain, runtime ACL audit SQL and protected-object ownership have passed; PostgreSQL integration tests are running; `go vet` pending. Frontend CI [49460052488](https://github.com/TheSumitNain/school-management-system/actions/runs/49460052488) is pending. Do not start duplicate workflows.
+- PENDING after CI: add representative repository-writer tests proving mutex acquisition before first root-row lock; complete runtime direct-DML bypass proof; then resolve the interval-overlap test dependency on the future timing-set schema. V26 currently prevents overlapping period times within one academic year, so distinct-period-ID cross-timing-set integration tests cannot be meaningful until timing sets exist; no versioning DDL is authorized yet.
+- BLOCKED: timetable versioning DDL/fine-grained lock migration until full writer coverage, runtime trust boundary and concurrency proof pass.
+- Safety: no local/persistent `school_management` database, role, migration, production grant or deployment setting was changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — School schedule mutex implementation slice
 
 - Strategy decision DONE: first rollout uses one transaction-scoped school schedule writer mutex; fine-grained resource/day keys remain deferred. Decision/trade-offs: [Timetable Versioning Schema Design](../product/TIMETABLE-VERSIONING-SCHEMA-DESIGN.md), section 37.
