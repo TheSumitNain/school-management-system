@@ -398,8 +398,11 @@ func TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresInt
 	}()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		waiting, err := countSchoolScheduleWriteMutexWaiters(ctx, pool, schoolID)
-		if err != nil { t.Fatalf("inspect substitution school-mutex waiter: %v", err) }
+		var waiting int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+			WHERE wait_event_type='Lock' AND query ILIKE '%INSERT INTO staff_substitutions%'`).Scan(&waiting); err != nil {
+			t.Fatalf("inspect substitution assignment-row waiter: %v", err)
+		}
 		if waiting == 1 { break }
 		if time.Now().After(deadline) { t.Fatalf("substitution did not queue on ending assignment row; waiters=%d", waiting) }
 		time.Sleep(10 * time.Millisecond)
@@ -846,8 +849,11 @@ func TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgr
 
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		waiting, err := countSchoolScheduleWriteMutexWaiters(ctx, pool, schoolID)
-		if err != nil { t.Fatalf("inspect assignment-end school-mutex waiter: %v", err) }
+		var waiting int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+			WHERE wait_event_type='Lock' AND query ILIKE '%FROM teacher_subject_assignments a%'`).Scan(&waiting); err != nil {
+			t.Fatalf("inspect assignment-end replacement-row waiter: %v", err)
+		}
 		if waiting == 1 { break }
 		if time.Now().After(deadline) { t.Fatalf("assignment-end did not queue on replacement assignment row; waiters=%d", waiting) }
 		time.Sleep(10 * time.Millisecond)
