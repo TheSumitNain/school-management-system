@@ -4685,3 +4685,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (test source):** V126 PostgreSQL lifecycle integration now asserts that direct runtime-style insertion cannot create a substitution against a draft version entry.
 - **RUNNING:** V127 exact-head Backend/Frontend CI is pending.
 - No existing Staff Substitution workflow was reopened; this is the required isolation boundary for draft timetable versions.
+
+
+## 2026-12-15 — V127 CI compile correction
+
+- **Failure evidence:** exact-head Backend push [49540196190](https://github.com/TheSumitNain/school-management-system/actions/runs/49540196190) and PR [49540204937](https://github.com/TheSumitNain/school-management-system/actions/runs/49540204937) exposed a Go compile error in `timetable_service.go`: the version-entry repository interface incorrectly typed the optional room argument as `int64` instead of `*string`. The runs were cancelled during subsequent branch updates; they are not accepted as validation.
+- **DONE (source fix):** corrected the interface signature to match `AcademicRepository.SaveTimetableVersionEntry` and the service call. No behavior or database schema changed.
+- **DONE (Frontend):** [49540204780](https://github.com/TheSumitNain/school-management-system/actions/runs/49540204780) passed TypeScript/Vite and Playwright shards 1–4 for the pre-fix source; follow-up exact-head Frontend CI remains required for final acceptance.
+- **RUNNING / PENDING:** new exact-head Backend and Frontend CI after the compile fix. Do not start duplicate workflows.
+- **NEXT DESIGN GATE:** complete the date-resolved interval/resource-lock contract before publication DDL. Existing 33-writer mutex matrix and V115/V117 direct-DML assertions are evidence inputs; production runtime grants remain deployment-owner evidence, not inferred from disposable CI.
+- No local/persistent `school_management` database, role, grant, migration or production setting was changed.

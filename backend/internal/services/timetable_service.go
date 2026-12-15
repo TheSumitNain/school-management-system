@@ -98,7 +98,7 @@ func (s *TimetableService) CreateVersion(ctx context.Context, actorID, schoolID 
 
 type timetableVersionConfigurationRepository interface {
  ListTimetableVersionEntries(context.Context,int64,int64,int64,int64)([]repository.TimetableEntry,error)
- SaveTimetableVersionEntry(context.Context,int64,int64,int64,int64,int64,int64,int64,int64,int,int64,*string)(*repository.TimetableEntry,error)
+ SaveTimetableVersionEntry(context.Context,int64,int64,int64,int64,int64,int64,int64,int64,int,*string)(*repository.TimetableEntry,error)
  DeleteTimetableVersionEntry(context.Context,int64,int64,int64,int64,int64)error
  ListTimetableVersionPeriods(context.Context,int64,int64,int64,int64)([]repository.TimetablePeriod,error)
  SaveTimetableTimingSetPeriod(context.Context,int64,int64,int64,int64,int64,int64,int,string,string,string,bool)(*repository.TimetablePeriod,error)
