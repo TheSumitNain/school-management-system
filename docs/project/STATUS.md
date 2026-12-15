@@ -1,3 +1,15 @@
+## 2026-12-15 — Expanded writer-prefix proof passed Backend CI
+
+- Tested code head: `573e019a579d6a1bf49469bd101ad0506bc5db58`.
+- **Backend PASS:** [49462014632](https://github.com/TheSumitNain/school-management-system/actions/runs/49462014632) completed SUCCESS, including all migrations, runtime ACL audit, protected-object ownership, the full Go/PostgreSQL integration suite and `go vet`.
+- The 11-case `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration` passed. It covers timetable period save, timetable entry save/delete, teacher assignment revoke/end-with-resolutions, substitution create/cancel, leave decision, staff profile update and account disable/re-enable.
+- **Frontend evidence:** [49461043143](https://github.com/TheSumitNain/school-management-system/actions/runs/49461043143) passed TypeScript/Vite and all four Playwright shards on code head `3e1fa10f77eec2ea9fba2614378c64f3f1eb9d44`. Subsequent commits in this batch changed only backend integration-test source; no frontend source changed.
+- **NEXT PENDING:** complete runtime direct-DML bypass review against effective table/column grants and protected-object trigger behavior; identify every SQL writer that can bypass the repository mutex.
+- **BLOCKED:** timetable versioning DDL/fine-grained lock migration until runtime trust boundary and complete writer proof are accepted. Cross-timing-set interval tests depend on future timing-set schema.
+- Safety: no local/persistent `school_management` database, DB role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Writer-prefix test compile correction
 
 - Expanded writer-prefix test code head `20545fff8278907fb5b2b23477c6c2e5ef209a81` failed at Go compile only: two new valid staff account cases retained the old struct field name `wantErr` after the test switched to `wantSuccess`. No integration test executed on that head.
