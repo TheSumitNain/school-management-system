@@ -164,13 +164,16 @@ func runStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLock(t *testing.T, f
 	waitForWaiters := func(want int) {
 		deadline := time.Now().Add(10 * time.Second)
 		for {
-			var waiting int
+			var slotWaiters int
 			if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM pg_locks
 				WHERE locktype='advisory' AND NOT granted AND objsubid=1
 				AND classid=(($1::bigint >> 32) & 4294967295)::oid
-				AND objid=($1::bigint & 4294967295)::oid`, lockKey).Scan(&waiting); err != nil {
+				AND objid=($1::bigint & 4294967295)::oid`, lockKey).Scan(&slotWaiters); err != nil {
 				t.Fatalf("inspect waiters on shared substitution slot lock: %v", err)
 			}
+			mutexWaiters, mutexErr := countSchoolScheduleWriteMutexWaiters(ctx, f.pool, f.schoolID)
+			if mutexErr != nil { t.Fatalf("inspect school schedule mutex waiters: %v", mutexErr) }
+			waiting := slotWaiters + mutexWaiters
 			if waiting >= want {
 				return
 			}
