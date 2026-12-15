@@ -1743,3 +1743,13 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - V103's `lock_school_timezone_row` is itself a narrow SECURITY DEFINER function with PUBLIC execution revoked and runtime execution granted; it exists specifically because runtime lacks direct school-row UPDATE privilege needed for `SELECT FOR SHARE`. Do not bypass it with a broader runtime table grant.
 
 **Status:** exact actor predicate and reusable transaction-prefix helper confirmed from source. Sections 80/90/91 remain consistent; no new migration or schema field is needed for these invariants. No code, database, role, grant, or production setting changed; no tests run.
+
+## 93. Existing timetable read-path is not a date-effective publication resolver (2026-12-15)
+
+- `AcademicRepository.ListTimetableEntries` explicitly filters `te.timetable_version_id IS NULL`. It is the legacy recurring timetable read path and does not read `timetable_publications`, select a published version, derive an effective interval, or apply school-default/section-override precedence.
+- `ListTimetableVersionEntries` is an administrative draft/version-content reader: it requires an explicit version ID and returns that version's entries. It is not a date resolver either.
+- The existing version list/readiness/configuration functions also do not resolve a timetable for a requested school-local date. No current backend repository method or route can safely be reused as the published timetable resolver.
+- Consequence: the planned date resolver must be a separate read-only repository capability that takes authenticated school context plus a school-local date and optional section/teacher filters; it must choose publication rows and resolve their exact version snapshots, then return entries/periods with the existing timetable response shape where possible. It must not fall back to the legacy `timetable_version_id IS NULL` rows when a publication is missing or ambiguous; missing coverage needs an explicit deterministic result/error and an agreed legacy-transition policy.
+- Keep the preview/publish validator separate from ordinary timetable display resolution: preview evaluates every affected date and operational dependency under the write transaction; ordinary display resolves one requested date without writes. Both should share one pure selection/precedence rule to avoid drift.
+
+**Status:** legacy/version read paths traced; no reusable date-effective resolver exists. Resolver remains PENDING, and no existing timetable read route was silently changed. No code, migration, database, role or grant changed; no tests run.
