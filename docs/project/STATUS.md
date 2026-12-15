@@ -1,3 +1,15 @@
+## 2026-12-15 — Writer-prefix proof batch CI accepted
+
+- Tested code head: `3e1fa10f77eec2ea9fba2614378c64f3f1eb9d44`; current branch HEAD contains only documentation updates after that code head.
+- **Backend PASS:** [49461035470](https://github.com/TheSumitNain/school-management-system/actions/runs/49461035470) and [49461043163](https://github.com/TheSumitNain/school-management-system/actions/runs/49461043163) completed SUCCESS. Includes new `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration`, all Go/PostgreSQL integration tests, migration owner/runtime separation, migration chain, runtime ACL audit, protected-object ownership and `go vet`.
+- **Frontend PASS:** [49461043143](https://github.com/TheSumitNain/school-management-system/actions/runs/49461043143) completed SUCCESS: TypeScript/Vite build and Playwright shards 1–4.
+- **DONE:** representative writer-prefix test verifies timetable period save, timetable entry save/delete, teacher-assignment revoke, substitution create/cancel and leave decision block on the outer mutex before continuing.
+- **NEXT PENDING:** extend writer-prefix proof to assignment-end with resolutions, staff profile update, staff account disable/re-enable; then complete runtime direct-DML bypass review.
+- **BLOCKED:** timetable versioning DDL and fine-grained lock migration until complete writer coverage and runtime trust boundary are proven. Cross-timing-set interval tests remain dependent on timing-set schema.
+- Safety: no local/persistent `school_management` DB, DB role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Representative repository-writer prefix proof passed
 
 - **DONE / PASS:** Backend CI [49461035470](https://github.com/TheSumitNain/school-management-system/actions/runs/49461035470) completed SUCCESS on exact code head `3e1fa10f77eec2ea9fba2614378c64f3f1eb9d44`. This run includes `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration`, full PostgreSQL integration, migration-owner/runtime separation, migration chain, runtime ACL audit, protected-object ownership and `go vet`.
