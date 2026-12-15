@@ -1,7 +1,7 @@
 # Timetable Versioning — Assignment/Substitution Concurrency Audit
 
 **Date:** 2026-12-15  
-**Status:** 24 repository writer-prefix paths passed exact-head Backend CI; frontend build and all four Playwright shards passed without flaky tests. V116 additive versioning schema foundation is present; publication behavior and cross-timing-set interval enforcement remain pending.  
+**Status:** 33 repository writer-prefix paths and V116–V118 schema/guards passed exact-head CI. V119 adds restricted version metadata list/create functions and the Timetable page draft-version manager; publication and cross-timing-set interval enforcement remain pending.  
 **Scope:** Shared school schedule mutex, effective runtime DML trust boundary, timetable version/timing-set foundation, assignment/substitution/leave concurrency, and publication rollout prerequisites.
 
 ## 1. Source paths inspected
@@ -1153,3 +1153,20 @@ The trigger is assertion/validation only; V117 remains responsible for asserting
 
 Added disposable PostgreSQL integration probes for an unconfigured weekday and a period from a different timing set. The first Backend run [49484390036](https://github.com/TheSumitNain/school-management-system/actions/runs/49484390036) exposed that a failed SQL statement aborted the outer test transaction before the second assertion; both negative probes are now isolated with nested savepoints in commit `5916ad6d`. Corrected Backend CI [49484718569](https://github.com/TheSumitNain/school-management-system/actions/runs/49484718569) passed migration, PostgreSQL integration and `go vet`. Frontend CI [49484718595](https://github.com/TheSumitNain/school-management-system/actions/runs/49484718595) passed TypeScript/Vite production build and all four Playwright shards. The initial failure was in test transaction handling, not a migration or guard assertion. This does not yet implement interval overlap validation across different timing sets.
 
+
+## 60. V119 restricted timetable version metadata API and exact-head CI correction
+
+V119 adds two narrow owner-controlled SECURITY DEFINER entry points: list timetable versions by school/academic year, and create draft version metadata. The runtime role receives EXECUTE only; direct timetable_versions DML and sequence access remain ungranted. The repository acquires the authenticated timezone lock and common schedule mutex before creating a draft. The Timetable page draft version manager and typed API client are present.
+
+The first exact-head validation on 7e453b20 found two backend integration defects:
+1. The composite-returning function includes generated scope_key. Scanning SELECT * into the 17-field application model failed with 18 columns vs 17 destinations. The repository now selects the explicit application column list, excluding generated scope_key.
+2. The runtime positive-path SQL passed an INTEGER weekday mask to a function declared with SMALLINT. The integration probe now explicitly casts 127::SMALLINT.
+
+Both corrections are in code commit 54b162c5a00c08ee64f7080087e9db0ef0c18d95. Exact-head CI:
+- Backend push [49488987301](https://github.com/TheSumitNain/school-management-system/actions/runs/49488987301).
+- Backend PR [49488994221](https://github.com/TheSumitNain/school-management-system/actions/runs/49488994221).
+- Frontend PR [49488994185](https://github.com/TheSumitNain/school-management-system/actions/runs/49488994185).
+
+All three were queued/running when recorded. The preceding Frontend PR failed only on the recurring Staff Experience datepicker focus assertion near staff-management.spec.ts:3175; Vite build and three other Playwright shards passed. Do not classify this as a Timetable regression or modify Staff Experience in this batch.
+
+Next: validate the corrected exact-head workflows, then implement timing-set/weekday configuration before publication/resolution and interval conflict enforcement. Do not start publication DDL until the global conflict contract is proven. No persistent/local/production database, role, grant, secret or deployment setting was changed.

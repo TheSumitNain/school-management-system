@@ -1161,3 +1161,10 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Backend CI [49467132827](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132827): PostgreSQL integration suite passed; `go vet` running. Frontend CI [49467132945](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132945): production build passed; all four Playwright shards running. Keep the class in-charge mutex change pending until both workflows finish.
 - Previous restricted runtime source DML audit is validated by Backend [49466465087](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465087) and Frontend [49466465086](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465086).
 - No database/role/grant changed. Production provisioning remains blocked on deployment-owner evidence.
+
+## 2026-12-15 — Timetable version metadata work remains separate from substitution UI
+
+- Current branch work is on the Timetable page versioning/concurrency workflow, not a reopening of Staff Substitution UI/business acceptance.
+- V119 provides restricted SECURITY DEFINER list/create-draft metadata functions; the Timetable page draft version manager/API client is present. Runtime receives function EXECUTE, not direct version-table DML.
+- Exact-head scanner/signature corrections are in 54b162c5. Backend push [49488987301](https://github.com/TheSumitNain/school-management-system/actions/runs/49488987301), Backend PR [49488994221](https://github.com/TheSumitNain/school-management-system/actions/runs/49488994221), and Frontend PR [49488994185](https://github.com/TheSumitNain/school-management-system/actions/runs/49488994185) are running.
+- No substitution UI/business acceptance was repeated. No persistent/local/production database, role or grant changed.
