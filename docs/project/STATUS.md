@@ -1,3 +1,18 @@
+## 2026-12-15 — Schedule writer lock strategy selected
+
+- Verified the prior latest-head Backend CI and Frontend CI for code head f595a0b15ac96dc9b89da975255fb38ea52af06f: both completed SUCCESS ([Backend 49456520934](https://github.com/TheSumitNain/school-management-system/actions/runs/49456520934), [Frontend 49456520991](https://github.com/TheSumitNain/school-management-system/actions/runs/49456520991)).
+- DONE (design decision): compared coarse per-school serialization with fine-grained sorted resource/day keys. Selected the coarse transaction-scoped school schedule writer mutex for the first correctness rollout. Fine-grained keys remain a later scale-up option, not part of the first implementation.
+- DONE (source evidence): exact mutex insertion points for timetable period/entry save/delete, assignment end, substitution create/cancel/replace, leave timeline writers, staff profile/employment update and account disable are recorded in [Timetable Concurrency Lock Audit](../product/TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 40. The design and trade-offs are in [Timetable Versioning Schema Design](../product/TIMETABLE-VERSIONING-SCHEMA-DESIGN.md), section 37.
+- PENDING (next implementation): add a shared Go transaction helper and integrate it into the complete listed writer set as one atomic batch. Correct DeleteTimetableEntry's missing timezone-lock prefix. Every writer must take timezone FOR SHARE → school mutex → existing domain locks → writes/audit → commit. Keep existing inner locks initially.
+- PENDING (proof): PostgreSQL tests must prove every writer waits on the mutex before acquiring its first root-row lock, force both transaction orders for legacy writer pairs, and verify distinct-period-ID half-open teacher/section/normalized-room overlap plus adjacent-period acceptance. Add bounded timeouts and no-partial-write/audit assertions.
+- BLOCKED until implementation proof: timetable versioning DDL, fine-grained lock migration, and publication schema. No partial mutex rollout is allowed.
+- Runtime boundary gate: audit all effective runtime DML grants and ensure no uncoordinated direct SQL writer can bypass the repository mutex. A row-level trigger cannot establish the prefix because UPDATE/DELETE may already hold the target tuple.
+- Manual acceptance still PENDING: authenticated School Admin Staff Substitution workflow and desktop/mobile Light/Dark review. Production DB-role/deployment proof remains BLOCKED pending the deployment provisioning artifact.
+- Safety: no application code, SQL migration, local/persistent school_management DB, role, production grant or deployment setting changed in this design batch. PR #8 remains OPEN + DRAFT.
+- Documentation commits: schema decision 3f8a2fdb02b5819730465a1e59888694b81c1cde; writer insertion matrix 86e4d5bb2b69b749f0ce4ca5880b872a1f2cefbc; this status checkpoint follows.
+
+---
+
 ## 2026-12-15 — Latest verified continuation checkpoint (staff lifecycle writer inventory)
 
 - Current branch: feature/academic-assignment-lifecycle, exact head before this documentation batch: a6a903a6953520f3dc9ba99ba06e585927475b97. PR #8 is OPEN + DRAFT, base work; no merge/ready action taken.
