@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"testing"
+	"strings"
 	"time"
 )
 
@@ -12,9 +13,9 @@ func TestTimetableVersionedEntrySlotIndexesPreserveLegacyAndIsolateVersionsPostg
 	defer cancel()
 
 	expected := map[string]string{
-		"ux_timetable_entries_section_slot":         "timetable_version_id IS NULL",
+		"ux_timetable_entries_section_slot":         "(timetable_version_id IS NULL)",
 		"ux_timetable_entries_teacher_slot":         "timetable_version_id IS NULL",
-		"ux_timetable_entries_version_section_slot": "timetable_version_id IS NOT NULL",
+		"ux_timetable_entries_version_section_slot": "(timetable_version_id IS NOT NULL)",
 		"ux_timetable_entries_version_teacher_slot": "timetable_version_id IS NOT NULL",
 	}
 	for name, predicate := range expected {
@@ -36,10 +37,10 @@ func TestTimetableVersionedEntrySlotIndexesPreserveLegacyAndIsolateVersionsPostg
 		if !unique || !valid || actualPredicate != predicate {
 			t.Fatalf("%s unique=%v valid=%v predicate=%q; want unique valid index predicate %q",name,unique,valid,actualPredicate,predicate)
 		}
-		if name == "ux_timetable_entries_version_section_slot" && !containsAll(definition, []string{"timetable_version_id","section_id","day_of_week","period_id"}) {
+		if name == "ux_timetable_entries_version_section_slot" && !strings.Contains(definition, "timetable_version_id, section_id, day_of_week, period_id") {
 			t.Fatalf("%s has unexpected key definition: %s",name,definition)
 		}
-		if name == "ux_timetable_entries_version_teacher_slot" && !containsAll(definition, []string{"timetable_version_id","teacher_principal_id","day_of_week","period_id"}) {
+		if name == "ux_timetable_entries_version_teacher_slot" && !strings.Contains(definition, "timetable_version_id, teacher_principal_id, day_of_week, period_id") {
 			t.Fatalf("%s has unexpected key definition: %s",name,definition)
 		}
 	}
