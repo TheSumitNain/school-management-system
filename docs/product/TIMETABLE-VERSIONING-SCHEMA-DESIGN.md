@@ -555,3 +555,10 @@ V114 moves the dated eligibility predicate into the same V60 `SELECT ... FOR UPD
 ## 36. V114 trust-boundary preservation
 
 The initial V114 CI caught a security regression before integration tests: replacing the V60 trigger function without restating its security attribute reset the V108 `SECURITY DEFINER` boundary. Both up and down migrations now explicitly retain `SECURITY DEFINER`, owner `school_owner`, and fixed `search_path=pg_catalog, public`. CI must pass the ownership audit and then the PostgreSQL reverse-order test before this correction is accepted. See [Timetable Concurrency Lock Audit](TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 35.
+
+
+## 37. Current writer-path findings for cross-timing-set conflicts
+
+The repository audit confirms the present period mutation path uses an academic-year period-set advisory lock, then linked timetable entry locks in ID order, then period row locks. Timetable entry save uses the school timezone lock but no canonical resource/day lock; delete has no explicit resource/timezone lock prefix. V61 substitution and V72/V94 leave approval share a teacher/weekday/period-ID advisory key, not a canonical clock-interval identity. V26 teacher/section uniqueness is also period-ID based and has no room-overlap exclusion.
+
+This is safe for the current one-period-set-per-academic-year schema but is insufficient for the approved multi-version/multi-timing-set design. Distinct period IDs with overlapping time ranges would not contend on existing unique indexes or advisory keys. The resource/day key proposal in section 30 remains the intended target, but it must be introduced atomically across every writer path; a partial migration is explicitly prohibited. Next gate: complete writer matrix and transaction lock-order proof, then cross-timing-set overlapping-interval PostgreSQL race tests. No versioning DDL is authorized yet.
