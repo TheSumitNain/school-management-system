@@ -83,9 +83,9 @@ func TestStaffSubstitutionTimetableHistoryGuardUsesSchoolTimezoneV113PostgresInt
 	}
 
 	// Select a timezone whose current local date differs from IST regardless
-	// of the CI runner's UTC hour. Kiritimati is ahead of IST; Pago_Pago is
-	// behind. The chosen cover date is current in the school only when the
-	// legacy fixed-IST guard would have treated it as past.
+	// of the CI runner's UTC hour. Kiritimati can be ahead of IST; Pago_Pago
+	// is behind. The cover date is chosen to distinguish the school-local
+	// rule from the old fixed-IST rule in either direction.
 	var pagoDate, kiritimatiDate, istDate string
 	if err := pool.QueryRow(ctx, `
 		SELECT (statement_timestamp() AT TIME ZONE 'Pacific/Pago_Pago')::date::text,
@@ -184,18 +184,19 @@ func TestStaffSubstitutionTimetableHistoryGuardUsesSchoolTimezoneV113PostgresInt
 	for _, item := range assignments {
 		if err := pool.QueryRow(ctx, `INSERT INTO teacher_subject_assignments
 			(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
-			VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
-			schoolID, yearID, item.sectionID, subjectID, item.teacherID, actorID).Scan(item.target); err != nil {
+			(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
+			VALUES($1,$2,$3,$4,$5,$6,$7::date-30) RETURNING id`,
+			schoolID, yearID, item.sectionID, subjectID, item.teacherID, actorID, coverDate).Scan(item.target); err != nil {
 			t.Fatalf("create subject assignment for teacher %d: %v", item.teacherID, err)
 		}
 	}
 
 	var entryID int64
-	weekday := int(time.Now().Weekday())
+	weekday := 0
 	// Compute weekday from the school's local date, not the CI host calendar.
 	parsedSchoolDate, err := time.Parse("2006-01-02", coverDate)
 	if err != nil {
-		t.Fatalf("parse school-local date %q: %v", schoolDate, err)
+		t.Fatalf("parse cover date %q: %v", coverDate, err)
 	}
 	weekday = int(parsedSchoolDate.Weekday())
 	if weekday == 0 {
