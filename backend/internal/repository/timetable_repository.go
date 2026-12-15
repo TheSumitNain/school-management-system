@@ -163,6 +163,7 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
 	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return nil, err }
 	name = strings.TrimSpace(name)
 	if yearID <= 0 || number <= 0 || name == "" || len([]rune(name)) > 80 { return nil, ErrInvalidTimetableInput }
@@ -481,6 +482,7 @@ func (r *AcademicRepository) SaveTimetableEntry(ctx context.Context, actorID, sc
 	timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
 	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	if yearID<=0||sectionID<=0||subjectID<=0||teacherID<=0||assignmentID<=0||periodID<=0||day<1||day>7{return nil,ErrInvalidTimetableInput}
 	if room!=nil { v:=strings.TrimSpace(*room);if len([]rune(v))>80{return nil,ErrInvalidTimetableInput};if v==""{room=nil}else{room=&v} }
 	var v TimetableEntry
@@ -508,6 +510,10 @@ func (r *AcademicRepository) DeleteTimetableEntry(ctx context.Context,actorID,sc
 	tx,err:=r.db.Begin(ctx);if err!=nil{return fmt.Errorf("begin timetable entry deletion: %w",err)}
 	defer func(){_=tx.Rollback(ctx)}()
 	if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return err}
+	timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return calendarErr }
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return err }
 	tag,err:=tx.Exec(ctx,`DELETE FROM timetable_entries WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`,id,schoolID,yearID)
 	if err!=nil{return fmt.Errorf("delete timetable entry: %w",timetableWriteError(err))}
 	if tag.RowsAffected()==0{return ErrTimetableNotFound}
