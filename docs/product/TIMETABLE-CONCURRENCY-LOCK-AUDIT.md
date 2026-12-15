@@ -995,3 +995,14 @@ Exact-head Backend CI is pending for code head `44e9b0002bbfe4164050b0fcb536f4c6
 - **RUNNING:** exact-head Backend push CI [49466456639](https://github.com/TheSumitNain/school-management-system/actions/runs/49466456639) is initializing disposable containers. Exact-head PR Backend [49466465087](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465087) and Frontend [49466465086](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465086) are queued/pending. Do not duplicate workflows or claim this expanded audit passed yet.
 - **NEXT:** inspect the remaining effective DML routes in the source and grant fixture; only add a new assertion when a concrete omitted schedule-affecting path is identified. Timing-set interval tests remain blocked because V26 has no separate timing-set/version table.
 - No local/persistent database, role, grant or migration was changed.
+
+ 
+## 48. Class in-charge lifecycle writers added to the shared mutex (2026-12-15)
+
+- **DONE (code):** source inventory found four class in-charge mutations outside the existing shared mutex: create, revoke, replace and end. Each already took the secured school-timezone row lock but then proceeded to INSERT/UPDATE or `FOR UPDATE` without the school schedule mutex.
+- **DONE (code):** commit [8ed1d2cc](https://github.com/TheSumitNain/school-management-system/commit/8ed1d2cc72112a719cd817ebab9bf0a73445d4b4) now acquires `lockSchoolScheduleWrite` immediately after the timezone lock in all four methods, before assignment row locks or mutation.
+- **DONE (test code):** the 17-writer barrier matrix now includes class in-charge create/revoke/replace/end probes (21 total). Invalid/missing target probes must wait on the held mutex, then fail without a business mutation.
+- Exact-head Backend CI [49467132827](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132827) is **RUNNING** at disposable container initialization. Frontend CI [49467132945](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132945) is **RUNNING** at production build. Do not duplicate these workflows.
+- Previous expanded source DML audit on code head `e26c36ee` passed Backend push [49466456639](https://github.com/TheSumitNain/school-management-system/actions/runs/49466456639) and Backend PR [49466465087](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465087); Frontend PR [49466465086](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465086) passed build and all Playwright shards.
+- **PENDING:** verify this exact-head lock addition with PostgreSQL integration and `go vet`; if successful, continue remaining writer inventory. Timing-set interval tests remain blocked until a separate timing-set/version schema exists.
+- No local/persistent database, migration, role or grant was changed.
