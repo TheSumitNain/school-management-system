@@ -5,9 +5,9 @@ import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
+  getTimetablePeriods, getTimetableEntries, getTimetableVersions, createTimetableVersion, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
-  type TimetablePeriod, type TimetableEntry, type StaffSubstitution,
+  type TimetablePeriod, type TimetableEntry, type TimetableVersion, type StaffSubstitution,
 } from "../api";
 import "./TimetableManagementPage.css";
 
@@ -32,6 +32,12 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [entries, setEntries] = useState<TimetableEntry[]>([]);
   const [assignments, setAssignments] = useState<TeacherSubjectAssignment[]>([]);
   const [mySubstitutionCovers, setMySubstitutionCovers] = useState<StaffSubstitution[]>([]);
+  const [versionDialogOpen, setVersionDialogOpen] = useState(false);
+  const [versions, setVersions] = useState<TimetableVersion[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [versionSaving, setVersionSaving] = useState(false);
+  const [versionError, setVersionError] = useState("");
+  const [versionDraft, setVersionDraft] = useState({ name: "", scope_type: "school_default" as "school_default" | "section_override", section_id: "", day_scope_type: "all_week" as "all_week" | "selected_weekdays", weekdays: [1, 2, 3, 4, 5, 6, 7] as number[], priority: "0" });
   const [myCoversLoading, setMyCoversLoading] = useState(false);
   const [myCoversPage, setMyCoversPage] = useState(1);
   const [myCoversTotal, setMyCoversTotal] = useState(0);
@@ -252,6 +258,68 @@ export function TimetableManagementPage({ permissions }: Props) {
     };
   }, [yearID, canReadSections, canReadAssignments, canManage]);
 
+  async function openVersionManager() {
+    if (!yearID) return;
+    setVersionDialogOpen(true);
+    setVersionsLoading(true);
+    setVersionError("");
+    try {
+      const result = await getTimetableVersions(yearID);
+      setVersions(result.versions ?? []);
+    } catch (reason) {
+      setVersionError(errorText(reason));
+    } finally {
+      setVersionsLoading(false);
+    }
+  }
+
+  async function submitVersion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = versionDraft.name.trim();
+    const priority = Number(versionDraft.priority);
+    const weekdayMask = versionDraft.day_scope_type === "all_week"
+      ? 127
+      : versionDraft.weekdays.reduce((mask, day) => mask | (1 << (day - 1)), 0);
+    if (!name || name.length > 120) {
+      setVersionError("Enter a version name between 1 and 120 characters.");
+      return;
+    }
+    if (!Number.isInteger(priority) || priority < -1000 || priority > 1000) {
+      setVersionError("Priority must be a whole number between -1000 and 1000.");
+      return;
+    }
+    if (versionDraft.scope_type === "section_override" && !versionDraft.section_id) {
+      setVersionError("Choose the section for this complete timetable override.");
+      return;
+    }
+    if (versionDraft.day_scope_type === "selected_weekdays" && (weekdayMask < 1 || weekdayMask > 126)) {
+      setVersionError("Choose at least one, but not all seven, weekdays for a selected-weekday version.");
+      return;
+    }
+    setVersionSaving(true);
+    setVersionError("");
+    try {
+      const result = await createTimetableVersion({
+        academic_year_id: yearID,
+        scope_type: versionDraft.scope_type,
+        section_id: versionDraft.scope_type === "section_override" ? Number(versionDraft.section_id) : null,
+        day_scope_type: versionDraft.day_scope_type,
+        weekday_mask: weekdayMask,
+        priority,
+        name,
+      });
+      setVersions(current => [result.version, ...current]);
+      setVersionDraft({ name: "", scope_type: "school_default", section_id: "", day_scope_type: "all_week", weekdays: [1, 2, 3, 4, 5, 6, 7], priority: "0" });
+      notifyToast("success", "Timetable draft version created.");
+    } catch (reason) {
+      const message = errorText(reason);
+      setVersionError(message);
+      notifyToast("error", message);
+    } finally {
+      setVersionSaving(false);
+    }
+  }
+
   function closeDialog() {
     if (saving) return;
     setDialog(null);
@@ -402,7 +470,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     <section className="content timetable-page">
       <div className="heading">
         <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Plan the weekly teaching schedule and keep class and teacher periods conflict-free.</p></div>
-        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()}><Plus size={15}/> Add period</button><button type="button" className="timetable-primary" onClick={() => openEntryDialog()} disabled={!periods.some(period => !period.is_break) || !sections.length || !assignments.length}><Plus size={15}/> Add class</button></div>}
+        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => void openVersionManager()} disabled={!yearID}>Versions</button><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()}><Plus size={15}/> Add period</button><button type="button" className="timetable-primary" onClick={() => openEntryDialog()} disabled={!periods.some(period => !period.is_break) || !sections.length || !assignments.length}><Plus size={15}/> Add class</button></div>}
       </div>
 
       {!canManage && <div className="timetable-note" role="status">Read-only view: you can review the timetable, but you do not have permission to change periods or class assignments.</div>}
@@ -495,6 +563,46 @@ export function TimetableManagementPage({ permissions }: Props) {
           <button type="button" className="app-modal-confirm" onClick={() => void confirmRemoveEntry()} disabled={removingEntryID !== null}>
             {removingEntryID !== null ? "Removing…" : "Remove class"}
           </button>
+        </div>
+      </Modal>
+
+      <Modal open={versionDialogOpen} title="Timetable versions" description="Create draft schedule versions for the selected academic year. Published schedules and automatic effective-date resolution are not enabled yet." onClose={() => { if (!versionSaving) setVersionDialogOpen(false); }} closeDisabled={versionSaving}>
+        <div className="timetable-form">
+          <section className="timetable-period-impact">
+            <div><b>Existing versions</b><strong>{versions.length} {versions.length === 1 ? "version" : "versions"}</strong></div>
+            {versionsLoading ? <p role="status">Loading versions…</p>
+              : versions.length ? <ul>{versions.map(version => <li key={version.id}>
+                <b>{version.name} · Rev {version.revision_number}</b>
+                <span>{version.scope_type === "section_override" ? "Section override" : "School default"}{version.section_id ? " · Section " + version.section_id : ""}</span>
+                <span>{version.day_scope_type === "all_week" ? "All week" : "Selected weekdays · mask " + version.weekday_mask} · Priority {version.priority} · {version.status}</span>
+              </li>)}</ul>
+              : <p>No timetable versions have been created for this academic year.</p>}
+          </section>
+          <form onSubmit={submitVersion} noValidate>
+            <label>Version name *
+              <input value={versionDraft.name} maxLength={120} placeholder="e.g. Regular, Summer, Winter" onChange={event => setVersionDraft(current => ({ ...current, name: event.target.value }))} required/>
+            </label>
+            <label>Version scope *
+              <Select ariaLabel="Version scope" value={versionDraft.scope_type} onChange={value => setVersionDraft(current => ({ ...current, scope_type: value as "school_default" | "section_override", section_id: value === "school_default" ? "" : current.section_id }))} options={[{value:"school_default",label:"School-wide default"},{value:"section_override",label:"Complete section override"}]}/>
+            </label>
+            {versionDraft.scope_type === "section_override" && <label>Section *
+              <Select ariaLabel="Version section" value={versionDraft.section_id} onChange={value => setVersionDraft(current => ({ ...current, section_id: value }))} options={sections.map(section => ({value:String(section.id),label:section.class_name + " · Section " + section.name}))} placeholder="Choose section" disabled={!sections.length}/>
+            </label>}
+            <label>Weekly scope *
+              <Select ariaLabel="Version weekday scope" value={versionDraft.day_scope_type} onChange={value => setVersionDraft(current => ({ ...current, day_scope_type: value as "all_week" | "selected_weekdays" }))} options={[{value:"all_week",label:"All seven days"},{value:"selected_weekdays",label:"Selected weekdays only"}]}/>
+            </label>
+            {versionDraft.day_scope_type === "selected_weekdays" && <fieldset className="timetable-version-weekdays">
+              <legend>Included weekdays *</legend>
+              {weekdays.map((day,index) => <label key={day} className="timetable-checkbox"><input type="checkbox" checked={versionDraft.weekdays.includes(index + 1)} onChange={event => setVersionDraft(current => ({ ...current, weekdays: event.target.checked ? [...current.weekdays, index + 1].sort((a,b) => a-b) : current.weekdays.filter(value => value !== index + 1) }))}/>{day}</label>)}
+            </fieldset>}
+            <label>Priority
+              <input type="number" step="1" min="-1000" max="1000" value={versionDraft.priority} onChange={event => setVersionDraft(current => ({ ...current, priority: event.target.value }))}/>
+              <small>Higher priority wins when published weekday scopes overlap.</small>
+            </label>
+            {versionError && <div className="timetable-feedback error" role="alert">{versionError}</div>}
+            <div className="timetable-form-actions"><button type="button" className="timetable-secondary" onClick={() => setVersionDialogOpen(false)} disabled={versionSaving}>Close</button><button type="submit" className="timetable-primary" disabled={versionSaving || versionsLoading}>{versionSaving ? "Creating…" : "Create draft version"}</button></div>
+          </form>
+          <p className="timetable-version-note">This creates version metadata only. Timing sets, weekday mapping, periods, allocations and publication will be configured in the next workflow step.</p>
         </div>
       </Modal>
 
