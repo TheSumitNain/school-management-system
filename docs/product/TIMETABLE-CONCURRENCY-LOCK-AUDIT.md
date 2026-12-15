@@ -1870,7 +1870,7 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 ### Current API/repository boundary
 
 - Rechecked `backend/cmd/api/main.go`: the version route family currently exposes list/create, timing-set and weekday configuration, readiness, and version-entry/period CRUD. There is no publication-preview, publish, or date-resolved operational-read route. The version routes use `timetable.read` for configuration reads and `timetable.manage` for draft writes.
-- Rechecked `timetable_handler.go` and `timetable_service.go`: the handler/service interfaces contain version management and configuration methods only. They do not define a publication command, preview operation, or date resolver contract. The frontend therefore has no backend publication operation to invoke.
+- Rechecked `timetable_handler.go` and `timetable_service.go`: the handler/service interfaces contain version management and configuration methods only. They do not define a publication command, preview operation, or database-backed date resolver. A pure repository-level date selection primitive is now present (section 103), but no ledger query or operational route calls it. The frontend therefore has no backend publication operation to invoke.
 - V116 already creates the append-only `timetable_publications` ledger, version scope/snapshot foreign keys, unique successor/root/effective-date indexes, and a trigger rejecting publication UPDATE/DELETE. This is storage/invariant groundwork, not a publish workflow.
 - V119 exposes only list and create-draft SECURITY DEFINER functions. Its draft function validates positive actor/school/year IDs, scope, open year and the pre-acquired school mutex, then inserts the draft and audit event. It does not establish the authenticated actor's active same-school staff identity itself; the existing service authorization boundary must remain authoritative. V124 readiness is read-only configuration readiness and explicitly does not prove entry completeness/conflict freedom or publishability.
 
@@ -1916,6 +1916,16 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - It validates `HH:MM` intervals, rejects zero/negative or malformed intervals, uses half-open `[start,end)` overlap semantics, and detects shared teacher, section and non-empty room resources.
 - Room comparison trims and collapses whitespace and compares case-insensitively without rewriting the stored room label. Blank/NULL rooms do not claim a shared room resource.
 - Added unit tests for adjacent periods, overlapping shared resources, normalized room equality, blank rooms and invalid intervals.
-- This helper is not yet connected to publication preview/publish, does not resolve publication chains or dates, and does not check staff/assignment eligibility, substitutions, uncovered decisions, leave, or workload warnings. Callers must supply only the selected version's non-break allocations for a single date; those higher-level validators remain pending.
+- This helper is not yet connected to publication preview/publish or the date resolver, and does not check staff/assignment eligibility, substitutions, uncovered decisions, leave, or workload warnings. Callers must supply only the selected version's non-break allocations for a single date; those higher-level validators remain pending.
 
 **Status:** pure allocation-conflict primitive and focused unit tests added. Exact-head backend CI is pending. No route, migration, database, role, grant, or operational consumer changed.
+
+## 103. Pure date-effective publication resolver (2026-12-15)
+
+- Added `backend/internal/repository/timetable_publication_resolver.go` with a side-effect-free resolver over the complete append-only publication ledger for one school and academic year.
+- Enforces the academic-year half-open boundary `[start, end)`, ISO weekday masks, scope snapshot shape, and per-chain append-only lineage: one root, strictly increasing effective dates, and each successor referencing the immediately preceding publication in that same scope/day chain.
+- For a requested section/date, selects the latest eligible publication in each applicable chain, then applies the accepted precedence: any applicable section override replaces the school default in full; among competing weekday chains in the chosen scope, higher priority wins, then later effective date, then publication ID.
+- Returns no publication when no applicable chain has begun; malformed scope/date/lineage and out-of-year dates fail closed. The helper accepts date-only strings and does not consult server timezone or infer a timezone; callers must derive the school-local date using the secured school timezone.
+- Added unit tests for chain successor selection, override precedence independent of default priority, weekday fallback to default, priority ordering, academic-year boundaries, duplicate effective dates and broken predecessor links.
+
+**Boundary:** this is a pure selection primitive only. It does not query PostgreSQL, calculate the selected publication's `effective_until_exclusive`, load version entries/periods, run conflict or operational-impact validation, or expose a route. Publication preview/publish and operational consumer integration remain pending. No migration, persistent database, role, grant or route changed; exact-head CI is pending.
