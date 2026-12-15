@@ -550,3 +550,8 @@ Backend CI run [49454272969](https://github.com/TheSumitNain/school-management-s
 The first implementation of the reverse V93 test exposed a stale-snapshot gap. V60 locked the matching substitute assignment with `FOR UPDATE` but filtered only `revoked_at IS NULL`; V88's later trigger performed the effective-date check. When the V60 trigger waited behind assignment-end, the later trigger check could observe the outer INSERT statement snapshot rather than the updated assignment version.
 
 V114 moves the dated eligibility predicate into the same V60 `SELECT ... FOR UPDATE`: `effective_from <= NEW.cover_date` and `effective_to IS NULL OR effective_to >= NEW.cover_date`. PostgreSQL rechecks the predicate against the updated row after lock wait. The V92 staff/user `FOR SHARE` lock behavior is retained. The integration test exercises both the queued operation and the absence of partial substitution history/audit. Backend CI must pass at the exact head before this gate is closed. See [Timetable Concurrency Lock Audit](TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 34.
+
+
+## 36. V114 trust-boundary preservation
+
+The initial V114 CI caught a security regression before integration tests: replacing the V60 trigger function without restating its security attribute reset the V108 `SECURITY DEFINER` boundary. Both up and down migrations now explicitly retain `SECURITY DEFINER`, owner `school_owner`, and fixed `search_path=pg_catalog, public`. CI must pass the ownership audit and then the PostgreSQL reverse-order test before this correction is accepted. See [Timetable Concurrency Lock Audit](TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 35.
