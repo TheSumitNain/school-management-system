@@ -527,6 +527,8 @@ func TestTeacherAssignmentEndFirstRejectsQueuedSubstitutionPostgresIntegration(t
 	suffix := fmt.Sprintf("%x", time.Now().UnixNano())
 	now := time.Now()
 	schoolToday, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, now)
+	effectiveTo, parseErr := time.Parse("2006-01-02", schoolTodayDate)
+	if parseErr != nil { t.Fatalf("parse school-local effective-to date: %v", parseErr) }
 	daysUntilWednesday := (int(time.Wednesday) - int(schoolToday.Weekday()) + 7) % 7
 	if daysUntilWednesday == 0 {
 		daysUntilWednesday = 7
@@ -618,7 +620,7 @@ func TestTeacherAssignmentEndFirstRejectsQueuedSubstitutionPostgresIntegration(t
 	endResults := make(chan endOutcome, 1)
 	go func() {
 		result, endErr := NewAcademicRepository(pool).EndTeacherSubjectAssignmentWithResolutions(
-			ctx, actorPrincipalID, schoolID, endingAssignmentID, now,
+			ctx, actorPrincipalID, schoolID, endingAssignmentID, effectiveTo,
 			[]TeacherAssignmentTimetableResolution{
 				{TimetableEntryID: entryIDs[0], ReplacementAssignmentID: &replacementAssignmentID},
 				{TimetableEntryID: entryIDs[1], ReplacementAssignmentID: &replacementAssignmentID},
