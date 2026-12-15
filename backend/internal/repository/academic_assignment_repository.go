@@ -166,6 +166,7 @@ func (r *AcademicRepository) RevokeTeacherSubjectAssignment(ctx context.Context,
   timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
   if calendarErr != nil { return calendarErr }
   if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
+  if err = lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return err }
   var yearID, sectionID, subjectID, teacherID int64
   err = tx.QueryRow(ctx, `UPDATE teacher_subject_assignments
     SET effective_to=$3
@@ -211,6 +212,7 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
 	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if err = lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 
 	var yearID, sectionID, subjectID, teacherID int64
 	err = tx.QueryRow(ctx, `SELECT academic_year_id,section_id,subject_id,teacher_principal_id
