@@ -28,21 +28,6 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 		t.Fatalf("load academic-year bounds: %v", err)
 	}
 	var classID, sectionID int64
-	if err := fixture.pool.QueryRow(fixture.ctx, `
-		INSERT INTO public.classes (school_id, name)
-		VALUES ($1, 'Resolver integration class')
-		RETURNING id
-	`, fixture.schoolID).Scan(&classID); err != nil {
-		t.Fatalf("create class for resolver: %v", err)
-	}
-	if err := fixture.pool.QueryRow(fixture.ctx, `
-		INSERT INTO public.sections (school_id, academic_year_id, class_id, name)
-		VALUES ($1, $2, $3, 'A')
-		RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, classID).Scan(&sectionID); err != nil {
-		t.Fatalf("create section for resolver: %v", err)
-	}
-
 	tx, err := fixture.pool.Begin(fixture.ctx)
 	if err != nil {
 		t.Fatalf("begin publication fixture transaction: %v", err)
@@ -50,6 +35,20 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 	defer func() { _ = tx.Rollback(fixture.ctx) }()
 	if err := lockAcademicScheduleWrite(fixture.ctx, tx, fixture.schoolID); err != nil {
 		t.Fatalf("lock timetable writer prefix: %v", err)
+	}
+	if err := tx.QueryRow(fixture.ctx, `
+		INSERT INTO public.classes (school_id, name)
+		VALUES ($1, 'Resolver integration class')
+		RETURNING id
+	`, fixture.schoolID).Scan(&classID); err != nil {
+		t.Fatalf("create class for resolver: %v", err)
+	}
+	if err := tx.QueryRow(fixture.ctx, `
+		INSERT INTO public.sections (school_id, academic_year_id, class_id, name)
+		VALUES ($1, $2, $3, 'A')
+		RETURNING id
+	`, fixture.schoolID, fixture.academicYearID, classID).Scan(&sectionID); err != nil {
+		t.Fatalf("create section for resolver: %v", err)
 	}
 	var publicationID int64
 	if err := tx.QueryRow(fixture.ctx, `
