@@ -621,8 +621,12 @@ func TestTeacherAssignmentEndFirstRejectsQueuedSubstitutionPostgresIntegration(t
 
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		waiting, err := countSchoolScheduleWriteMutexWaiters(ctx, pool, schoolID)
-		if err != nil { t.Fatalf("inspect assignment-end school-mutex waiter: %v", err) }
+		var waiting int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+			WHERE wait_event_type='Lock'
+			  AND query ILIKE '%SELECT id FROM timetable_entries%'`).Scan(&waiting); err != nil {
+			t.Fatalf("inspect assignment-end linked-entry waiter: %v", err)
+		}
 		if waiting == 1 { break }
 		if time.Now().After(deadline) { t.Fatalf("assignment-end did not lock the assignment and queue on linked entry; waiters=%d", waiting) }
 		time.Sleep(10 * time.Millisecond)
