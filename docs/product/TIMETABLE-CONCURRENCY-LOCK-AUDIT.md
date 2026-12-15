@@ -1128,9 +1128,9 @@ Commit `29c357c3` expands the disposable integration test to temporarily grant I
 
 The test seeds only disposable academic-year/version/timing-set rows through the setup connection, performs the negative writes through `school_runtime`, and retains a positive version draft insert after acquiring `lockSchoolScheduleWrite`. Temporary table/sequence grants are revoked in cleanup; fixture rows are deleted in FK-safe order.
 
-Exact-head validation is pending:
-- Backend CI [49483311253](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311253)
-- Frontend CI [49483311194](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311194)
+Exact-head validation:
+- Backend CI [49483311253](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311253) — **PASS**, including full PostgreSQL integration and `go vet`.
+- Frontend CI [49483311194](https://github.com/TheSumitNain/school-management-system/actions/runs/49483311194) — production build **PASS**; four Playwright shards still running.
 
 No persistent or production DB/role/grant was changed. Once this proof passes, next pending work is the version metadata CRUD/resolver workflow and the separate cross-timing-set interval conflict contract; production runtime grant evidence remains deployment-owner blocked.
 
