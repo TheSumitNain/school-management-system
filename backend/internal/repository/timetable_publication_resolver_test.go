@@ -269,3 +269,32 @@ func TestPrepareTimetablePublicationAppendCopiesSectionSnapshot(t *testing.T) {
 		t.Fatalf("plan section snapshot changed with caller input: %+v", plan.Publication.SectionID)
 	}
 }
+
+func TestResolveTimetablePublicationForDateUsesDateThenPublicationIDTieBreakers(t *testing.T) {
+	mondayMask := 1
+	older := publication(10, 20, "school_default", nil, "all_week", 127, 5, "2026-04-01")
+	newer := publication(11, 21, "school_default", nil, "selected_weekdays", mondayMask, 5, "2026-04-02")
+	got, err := ResolveTimetablePublicationForDate(
+		[]TimetablePublication{older, newer}, 1, 7, 22,
+		"2026-04-06", "2026-04-01", "2027-04-01",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.ID != newer.ID {
+		t.Fatalf("date tie-break selected %+v, want publication %d", got, newer.ID)
+	}
+
+	lowerID := publication(30, 40, "school_default", nil, "all_week", 127, 5, "2026-04-01")
+	higherID := publication(31, 41, "school_default", nil, "selected_weekdays", mondayMask, 5, "2026-04-01")
+	got, err = ResolveTimetablePublicationForDate(
+		[]TimetablePublication{lowerID, higherID}, 1, 7, 22,
+		"2026-04-06", "2026-04-01", "2027-04-01",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.ID != higherID.ID {
+		t.Fatalf("publication-ID tie-break selected %+v, want publication %d", got, higherID.ID)
+	}
+}
