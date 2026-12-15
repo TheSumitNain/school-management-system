@@ -1,3 +1,14 @@
+## 2026-12-15 — V115 direct UPDATE test placement corrected
+
+- First V115 backend attempt [49464046471](https://github.com/TheSumitNain/school-management-system/actions/runs/49464046471) passed migration application, owner/runtime separation, runtime ACL audit and protected-object ownership. The direct runtime INSERT-without-mutex assertions for substitutions and uncovered decisions reached the V115 guard and were rejected with SQLSTATE `55000`.
+- One test assertion was placed in the create-only privilege phase, before the fixture granted narrow lifecycle UPDATE. It therefore correctly failed earlier with `42501` (permission denied), not the expected guard SQLSTATE.
+- DONE (test correction): moved the direct lifecycle UPDATE-without-mutex assertion to after the fixture grants the four allowed lifecycle UPDATE columns. It now tests the trigger guard rather than the privilege layer. Commit `060bf8372606d2dc0d3e42dfeb7f2139cecd7537`.
+- RUNNING / queued: Backend CI [49464405329](https://github.com/TheSumitNain/school-management-system/actions/runs/49464405329) for corrected code head `060bf8372606d2dc0d3e42dfeb7f2139cecd7537`. Do not duplicate.
+- PENDING: confirm direct UPDATE rejection SQLSTATE `55000`, positive repository lifecycle path and full backend CI.
+- Safety: no local/persistent `school_management` database, role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — V115 direct-runtime mutex guard submitted for CI
 
 - DONE (code): additive V115 adds a SECURITY DEFINER assertion trigger before INSERT/UPDATE on `staff_substitutions` and `staff_substitution_uncovered_periods`. It checks the current backend already holds the exact school advisory mutex; it does not acquire/wait from a row trigger. Trusted superuser/migration-owner sessions are exempt for fixture seeding.
