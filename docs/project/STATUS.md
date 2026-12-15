@@ -4252,3 +4252,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 ---
 
+
+
+## 2026-12-15 — Canonical resource lock writer matrix
+
+- Completed a first writer-path matrix for timetable entry save/delete, period save/reorder, substitution create/replace/cancel, leave approval, teacher assignment end/replace, staff employment/login lifecycle, and publication/section override.
+- Verified important current order differences: period mutations use year advisory → linked entry row locks → period rows; substitution uses covered entry row → teacher/weekday/period-ID advisory → assignment eligibility; leave approval uses staff advisory/request row then trigger-acquired period-ID slot locks; assignment-end uses assignment row → linked entries. Timetable entry save lacks explicit canonical old/new resource locks; delete has no explicit canonical resource/timezone prefix.
+- The new canonical resource/day lock must be introduced at a transaction boundary before root-row locks, or via a fully proven alternative protocol. Updates need both old and new resource keys and post-lock dependency revalidation. Staff profile/login paths and cancellation remain to be fully mapped.
+- No code or migration changed in this batch; no partial lock rollout. V114 exact-head backend CI passed at `1bd24323cb3a456454c49a48ea3b058303e58a1a` (run [49455207102](https://github.com/TheSumitNain/school-management-system/actions/runs/49455207102)).
+
+---
+
