@@ -1610,8 +1610,8 @@ This is a backend contract decision for the first publication slice, not an impl
 
 ### Routes and request
 
-- `POST /school/timetable/versions/:versionID/publication-preview` — read-only preview. Requires `timetable.manage`, the same permission as publish, because the preview discloses affected staff and operational-cover records. Request JSON: `{ "academic_year_id": number, "effective_from": "YYYY-MM-DD" }`.
-- `POST /school/timetable/versions/:versionID/publish` — commits publication. Requires `timetable.manage`. Request JSON: `{ "academic_year_id": number, "effective_from": "YYYY-MM-DD", "reason": string }`; reason is required, trimmed, and bounded (maximum 500 Unicode characters).
+- `POST /school/timetable/versions/:versionID/publication-preview` — read-only preview. Requires `timetable.manage`, the same permission as publish, because the preview discloses affected staff and operational-cover records. Request JSON: `{ "effective_from": "YYYY-MM-DD" }`. Resolve the academic year from the target version; do not accept a redundant year ID from the client.
+- `POST /school/timetable/versions/:versionID/publish` — commits publication. Requires `timetable.manage`. Request JSON: `{ "effective_from": "YYYY-MM-DD", "reason": string }`; resolve the academic year from the target version. Reason is required, trimmed, and bounded (maximum 500 Unicode characters).
 - The client must not submit `scope_type`, `section_id`, `day_scope_type`, `weekday_mask`, `priority`, predecessor publication ID, or school ID as authoritative data. Load those from the locked draft version and authenticated school context. The predecessor is always selected by the server after the mutex.
 - Preview and publish use the same validator/resolver. Publish always recomputes under the transaction; it never trusts a preview response, client-supplied blocker list, preview token, or stale chain-tip ID.
 
@@ -1643,4 +1643,14 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - The deployment-runtime evidence gate in section 82 remains independent. This contract does not authorize implementation against an unverified production login/grant set.
 
 **Status:** API contract selected for implementation planning; not wired in handler/service/repository/routes/frontend. Runtime implementation remains gated on deployment evidence and publication-specific concurrency proof.
+
+## 86. API contract consistency review — version is the academic-year authority (2026-12-15)
+
+- The selected preview/publish routes are nested under `/school/timetable/versions/:versionID`; the existing version model already carries `academic_year_id`, and repository methods verify the version against school + academic year before configuration.
+- Therefore the client must not send a second `academic_year_id` in preview or publish JSON. That would create an unnecessary mismatch vector (path version belongs to one year, body names another) and duplicate a server-owned relation.
+- Corrected section 85 request bodies to contain only `effective_from` for preview and `effective_from` + required `reason` for publish. Handler/repository must load and lock the version and derive its year from that row; all year-boundary validation uses that authoritative year.
+- Existing route middleware already uses `timetable.manage` for mutations. Preview also uses `timetable.manage` because it reveals affected staff/operational records and is part of the publish workflow.
+- This is a documentation contract correction only; no route, handler, repository, model, migration, database or permission code changed.
+
+**Status:** contract consistency review DONE; implementation remains gated by section 82 deployment evidence and section 84 publication-specific concurrency proof.
 
