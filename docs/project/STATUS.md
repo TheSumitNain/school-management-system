@@ -4505,3 +4505,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 ---
 
+
+## 2026-12-15 — V115 direct-runtime guard test and current CI checkpoint
+
+- **DONE:** diagnosed the V115 backend CI failure on `44e9b0002bbfe4164050b0fcb536f4c60e7ad944`. The test attempted a direct lifecycle UPDATE while the create-only runtime phase intentionally had no UPDATE grant; PostgreSQL returned `42501` before the trigger, so expecting `55000` was invalid.
+- **DONE:** current branch code head `68df2ba8402586ef77a7774796a1b0a711464740` moves the negative direct UPDATE probe to the Replace privilege phase, where only the permitted lifecycle columns are UPDATE-granted; it now tests the V115 trigger boundary rather than the privilege boundary. The same change audits table- and column-level DML against authoritative schedule source relations.
+- **RUNNING:** Backend CI [49465264154](https://github.com/TheSumitNain/school-management-system/actions/runs/49465264154) and Frontend CI [49465264144](https://github.com/TheSumitNain/school-management-system/actions/runs/49465264144) are already running on the exact current branch head. Backend was initializing disposable containers; frontend production build was running at last poll. Do not duplicate or rerun these workflows.
+- **PENDING:** inspect both existing exact-head CI results; address only a confirmed failure. If backend passes, continue complete writer-prefix/direct-DML coverage, then add adversarial distinct-period-ID half-open interval conflict tests for teacher, section and normalized room, including adjacent intervals accepted.
+- **BLOCKED:** timetable versioning/publication DDL until the complete lock acquisition strategy and cross-timing-set interval conflict behavior are proven. Production DB-role provisioning remains blocked pending deployment-owner provisioning evidence and review.
+- Persistent `school_management`, local databases, roles, grants, secrets and production settings remain untouched. PR #8 remains OPEN + DRAFT.
