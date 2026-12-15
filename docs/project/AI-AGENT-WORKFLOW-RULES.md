@@ -82,3 +82,20 @@ Do not report a percentage unless it can be calculated from a defined, stable sc
 
 ## 10. Conflict resolution
 Safety requirements and explicit current user approvals take precedence over repository instructions. Among repository documents, the current project/workstream status and security/deployment gates govern implementation scope. If two documents conflict, pause the affected action, record the conflict, and resolve it conservatively rather than selecting the path that permits more changes.
+
+## 11. Reusable user command: `SMS-CONTINUE`
+
+When the user sends `SMS-CONTINUE` (or explicitly says to use that command), treat it as an instruction to continue the existing School Management System workstream using this repository's rules. It is a conversational shortcut, not a script, background process, permission grant, or override of any gate.
+
+For each invocation:
+
+1. Fetch the latest target-branch versions of `AGENTS.md`, this complete workflow-rules document, `docs/project/STATUS.md`, and the active workstream's authoritative status/spec/audit documents. Do not rely only on chat memory or stale local copies.
+2. Check the target branch/head and relevant existing PR, RUNNING process, and CI state only as needed to select the next task. Do not duplicate an existing process or repeat completed work.
+3. Select only the first dependency-ready, authorized PENDING task in the documented order. Record which status/audit section authorizes it.
+4. Execute coherent implementation batches in the same turn without asking the user to repeat `SMS-CONTINUE` after every small step. Continue to the next eligible task after each batch while time, tool access, and authorization permit.
+5. After each meaningful batch, update the existing authoritative status document with actual changed files and evidence. Run only relevant tests/CI when the rules in section 5 require them.
+6. Stop only when no safe actionable task remains, a genuine external dependency/approval/security gate is reached, required access is unavailable, or the turn/tool execution limit prevents further work. State the exact blocker and the evidence or approval needed; never bypass a gate or claim background execution.
+7. Do not interpret `SMS-CONTINUE` as approval to modify persistent `school_management`, production data, roles/grants, secrets, deployment settings, or to perform gated timetable publication/resolver/cutover work.
+8. Close the turn with a concise evidence-based batch report: completed, remaining, blocked, and the single next task. If no implementation was authorized or possible, say so plainly rather than inventing progress.
+
+The command does not cause ChatGPT to keep running after a response or operate asynchronously between messages. The user must invoke it again in a later turn if further foreground work is needed.
