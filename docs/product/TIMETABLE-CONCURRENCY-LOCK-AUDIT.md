@@ -1841,3 +1841,25 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Add API/repository/UI integration tests for timetable display, staff workload, workload report, assignment dependency preview/end, and teacher-scoped authorization across legacy baseline, published default, section override, future-effective publication, and draft-only version cases.
 
 **Status:** source audit found additional operational consumers that are not date-aware. No consumer code, API, migration, database, role or grant changed; no tests run. Publication rollout remains gated until these contracts are implemented and tested.
+## 99. Assignment-end and period mutation paths are not publication-aware (2026-12-15)
+
+### Assignment end transaction
+
+- `EndTeacherSubjectAssignmentWithResolutions` locks every `timetable_entries` row linked to the assignment for the academic year without distinguishing legacy, draft-version or published-version rows. It requires `effective_to` to equal the school-local current date whenever any linked entry exists, then requires one resolution for every linked entry.
+- The resolution loop deletes or reassigns the selected entry by ID without an explicit draft/published/effective-date predicate. Published-content guards are expected to reject mutation of published entries, causing the enclosing assignment-end transaction to roll back; this is a fail-closed database boundary, but the API preview and UI do not explain or classify the published dependency. Draft planning entries are also included in the same mandatory operational resolution set.
+- `PreviewTeacherSubjectAssignmentDependencies` similarly selects linked rows without version status/publication date filtering and counts active substitutions by entry ID. Consequently it can present draft rows as operational dependencies and cannot distinguish a published lesson that is effective today from a future-effective publication.
+- Required contract: classify each linked entry by version and school-local operational date. Keep draft dependencies separate from operational blockers; for published entries, evaluate whether they are effective on/after the assignment end boundary and require an explicit safe transition/replacement policy. Preserve historical entry IDs and substitution references. Do not broaden the current today-only restriction or mutate published rows to make the operation pass. Preview and commit must compare the same date-resolved dependency set under the existing timezone-row-lock → schedule-mutex order.
+
+### Period edit and reorder
+
+- Legacy `ReorderTimetablePeriod` selects both target and neighbour only where `timing_set_id IS NULL`, locks only legacy timetable entries, and returns the legacy period catalogue. There is no equivalent timing-set/version-scoped reorder operation in the inspected repository/API surface. Version period CRUD can assign `period_number`, but a safe adjacent swap contract for one timing set is not exposed.
+- `SaveTimetablePeriod` edits only NULL-timing-set periods; `SaveTimetableTimingSetPeriod` edits only a period belonging to the requested draft version/timing set. The latter locks entries by period ID before locking the period, checks existing allocations before converting a period to a break, and blocks edits when active substitution rows reference those entries. This is a draft-only write path; published-content immutability remains the guardrail.
+- The period write paths reuse the school timezone row lock, schedule mutex and period-set advisory lock. Do not add a second lock family. Any future version reorder must scope both adjacent periods to the same draft timing set, preserve its numbering/uniqueness invariant, lock dependent entries in the established order, audit the operation, and never allow edits to a published version.
+
+### Required tests and rollout boundary
+
+- Add disposable PostgreSQL integration cases for assignment-end preview/commit with legacy, draft and published-linked entries; future-effective and section-override publications; published mutation rejection with complete rollback; stale preview detection; and preservation of substitution history/entry IDs.
+- Add version timing-set period reorder tests for first/last boundaries, adjacent swaps, uniqueness/overlap constraints, concurrent period edits and substitution writer lock order. Verify legacy reorder remains isolated to NULL-timing-set periods.
+- These are publication rollout gaps, not authorization to implement/activate publication. Existing legacy behavior remains unchanged until resolver, migration and runtime-evidence gates pass.
+
+**Status:** source audit only. No code, migration, database, role or grant changed; no tests run.
