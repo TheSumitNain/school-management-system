@@ -5,7 +5,7 @@ import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, updateTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
+  getTimetablePeriods, getTimetableEntries, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, updateTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type StaffSubstitution,
 } from "../api";
@@ -44,6 +44,9 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [versionReadiness, setVersionReadiness] = useState<TimetableVersionReadiness | null>(null);
   const [versionPeriods, setVersionPeriods] = useState<TimetablePeriod[]>([]);
   const [versionPeriodDrafts, setVersionPeriodDrafts] = useState<Record<number, { period_number: string; name: string; starts_at: string; ends_at: string; is_break: boolean }>>({});
+  const [versionEntries, setVersionEntries] = useState<TimetableEntry[]>([]);
+  const [versionEntryDraft, setVersionEntryDraft] = useState({ section_id: "", assignment_id: "", period_id: "", day_of_week: "1", room: "" });
+  const [editingVersionEntryID, setEditingVersionEntryID] = useState<number | null>(null);
   const [timingSetName, setTimingSetName] = useState("");
   const [timingSetSortOrder, setTimingSetSortOrder] = useState("1");
   const [configurationLoading, setConfigurationLoading] = useState(false);
@@ -275,17 +278,21 @@ export function TimetableManagementPage({ permissions }: Props) {
     setConfigurationLoading(true);
     setConfigurationError("");
     try {
-      const [setsResult, weekdaysResult, readinessResult, periodsResult] = await Promise.all([
+      const [setsResult, weekdaysResult, readinessResult, periodsResult, entriesResult] = await Promise.all([
         getTimetableTimingSets(yearID, version.id),
         getTimetableVersionWeekdays(yearID, version.id),
         getTimetableVersionReadiness(yearID, version.id),
         getTimetableVersionPeriods(yearID, version.id),
+        getTimetableVersionEntries(yearID, version.id),
       ]);
       setTimingSets(setsResult.timing_sets ?? []);
       setVersionWeekdays(weekdaysResult.weekdays ?? []);
       setVersionReadiness(readinessResult.readiness);
       setVersionPeriods(periodsResult.periods ?? []);
       setVersionPeriodDrafts({});
+      setVersionEntries(entriesResult.entries ?? []);
+      setEditingVersionEntryID(null);
+      setVersionEntryDraft({ section_id: version.scope_type === "section_override" && version.section_id ? String(version.section_id) : String(sectionID || sections[0]?.id || ""), assignment_id: "", period_id: "", day_of_week: String(weekdaysResult.weekdays?.find(day => day.day_state === "working")?.iso_weekday ?? 1), room: "" });
     } catch (reason) {
       setConfigurationError(errorText(reason));
       setTimingSets([]);
@@ -293,6 +300,8 @@ export function TimetableManagementPage({ permissions }: Props) {
       setVersionReadiness(null);
       setVersionPeriods([]);
       setVersionPeriodDrafts({});
+      setVersionEntries([]);
+      setEditingVersionEntryID(null);
     } finally {
       setConfigurationLoading(false);
     }
@@ -316,6 +325,8 @@ export function TimetableManagementPage({ permissions }: Props) {
         setVersionReadiness(null);
         setVersionPeriods([]);
         setVersionPeriodDrafts({});
+        setVersionEntries([]);
+        setEditingVersionEntryID(null);
       }
     } catch (reason) {
       setVersionError(errorText(reason));
@@ -335,7 +346,7 @@ export function TimetableManagementPage({ permissions }: Props) {
 
   function getVersionPeriodDraft(timingSetID: number) {
     return versionPeriodDrafts[timingSetID] ?? {
-      period_number: String(versionPeriods.filter(period => period.timing_set_id === timingSetID).length + 1),
+      period_number: String(Math.max(0, ...versionPeriods.filter(period => period.timing_set_id === timingSetID).map(period => period.period_number)) + 1),
       name: "", starts_at: "", ends_at: "", is_break: false,
     };
   }
@@ -349,6 +360,11 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (!Number.isInteger(input.period_number) || input.period_number < 1 || !input.name.trim() || input.name.trim().length > 80
       || !input.starts_at || !input.ends_at || input.ends_at <= input.starts_at) {
       setConfigurationError("Enter a positive period number, a name, and a valid start/end time.");
+      return false;
+    }
+    const duplicateNumber = versionPeriods.find(period => period.id !== periodID && period.timing_set_id === timingSetID && period.period_number === input.period_number);
+    if (duplicateNumber) {
+      setConfigurationError("This period number is already used in the selected timing set.");
       return false;
     }
     const overlap = versionPeriods.find(period => period.id !== periodID && period.timing_set_id === timingSetID
@@ -388,6 +404,62 @@ export function TimetableManagementPage({ permissions }: Props) {
       setVersionPeriods(current => current.map(item => item.id === result.period.id ? result.period : item).sort((a,b) => (a.timing_set_id ?? 0)-(b.timing_set_id ?? 0) || a.period_number-b.period_number || a.id-b.id));
       await refreshVersionReadiness(selectedVersionID);
       notifyToast("success", "Version timing-set period updated.");
+    } catch (reason) {
+      const message = errorText(reason); setConfigurationError(message); notifyToast("error", message);
+    } finally { setConfigurationSaving(false); }
+  }
+
+  async function saveVersionEntry() {
+    if (!selectedVersionID || configurationSaving) return;
+    const version = versions.find(item => item.id === selectedVersionID);
+    const sectionIDValue = Number(versionEntryDraft.section_id);
+    const assignment = assignments.find(item => item.id === Number(versionEntryDraft.assignment_id) && !item.revoked_at);
+    const day = Number(versionEntryDraft.day_of_week);
+    const period = versionPeriods.find(item => item.id === Number(versionEntryDraft.period_id));
+    const weekday = versionWeekdays.find(item => item.iso_weekday === day);
+    if (!version || !sectionIDValue || !assignment || !period || !weekday || weekday.day_state !== "working"
+      || period.is_break || period.timing_set_id !== weekday.timing_set_id || assignment.section_id !== sectionIDValue
+      || (version.scope_type === "section_override" && version.section_id !== sectionIDValue)) {
+      setConfigurationError("Choose a section, an active teacher-subject assignment, a working weekday and a teaching period from that day's timing set.");
+      return;
+    }
+    if (versionEntries.some(item => item.id !== editingVersionEntryID && item.day_of_week === day && item.period_id === period.id
+      && (item.section_id === sectionIDValue || item.teacher_principal_id === assignment.teacher_principal_id))) {
+      setConfigurationError("This section or teacher already has an allocation in that version slot.");
+      return;
+    }
+    const input = { academic_year_id: yearID, section_id: sectionIDValue, teacher_subject_assignment_id: assignment.id, period_id: period.id, day_of_week: day, room: versionEntryDraft.room.trim() || null };
+    setConfigurationSaving(true); setConfigurationError("");
+    try {
+      const result = editingVersionEntryID
+        ? await updateTimetableVersionEntry(selectedVersionID, editingVersionEntryID, input)
+        : await saveTimetableVersionEntry(selectedVersionID, input);
+      setVersionEntries(current => editingVersionEntryID
+        ? current.map(item => item.id === result.entry.id ? result.entry : item)
+        : [...current, result.entry]);
+      setEditingVersionEntryID(null);
+      setVersionEntryDraft(current => ({ ...current, assignment_id: "", period_id: "", room: "" }));
+      notifyToast("success", editingVersionEntryID ? "Version timetable allocation updated." : "Version timetable allocation added.");
+    } catch (reason) {
+      const message = errorText(reason); setConfigurationError(message); notifyToast("error", message);
+    } finally { setConfigurationSaving(false); }
+  }
+
+  function editVersionEntry(entry: TimetableEntry) {
+    setEditingVersionEntryID(entry.id);
+    setVersionEntryDraft({ section_id: String(entry.section_id), assignment_id: String(entry.teacher_subject_assignment_id), period_id: String(entry.period_id), day_of_week: String(entry.day_of_week), room: entry.room ?? "" });
+    setConfigurationError("");
+  }
+
+  async function removeVersionEntry(entry: TimetableEntry) {
+    if (!selectedVersionID || configurationSaving || entry.has_substitution_history) return;
+    if (!window.confirm("Remove this timetable allocation from the selected draft version?")) return;
+    setConfigurationSaving(true); setConfigurationError("");
+    try {
+      await deleteTimetableVersionEntry(selectedVersionID, entry.id, yearID);
+      setVersionEntries(current => current.filter(item => item.id !== entry.id));
+      if (editingVersionEntryID === entry.id) setEditingVersionEntryID(null);
+      notifyToast("success", "Version timetable allocation removed.");
     } catch (reason) {
       const message = errorText(reason); setConfigurationError(message); notifyToast("error", message);
     } finally { setConfigurationSaving(false); }
@@ -813,6 +885,35 @@ export function TimetableManagementPage({ permissions }: Props) {
                 <label>Display order *<input type="number" min="1" step="1" value={timingSetSortOrder} onChange={event => setTimingSetSortOrder(event.target.value)} required/></label>
                 <button type="submit" className="timetable-primary" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add timing set"}</button>
               </form>
+              <section className="timetable-version-entry-panel" aria-label="Version timetable allocations">
+                <div className="timetable-version-entry-heading"><b>Timetable allocations</b><span>{versionEntries.length} entries in this version</span></div>
+                <div className="timetable-version-entry-form">
+                  <label>Class / section
+                    <Select ariaLabel="Version entry section" value={versionEntryDraft.section_id} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft" || versions.find(version => version.id === selectedVersionID)?.scope_type === "section_override"} onChange={value => setVersionEntryDraft(current => ({ ...current, section_id: value, assignment_id: "" }))} options={sections.filter(section => versions.find(version => version.id === selectedVersionID)?.scope_type !== "section_override" || section.id === versions.find(version => version.id === selectedVersionID)?.section_id).map(section => ({ value: String(section.id), label: section.class_name + " · " + section.name }))} placeholder="Choose section"/>
+                  </label>
+                  <label>Teacher and subject
+                    <Select ariaLabel="Version entry teacher and subject" value={versionEntryDraft.assignment_id} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft" || !versionEntryDraft.section_id} onChange={value => setVersionEntryDraft(current => ({ ...current, assignment_id: value }))} options={assignments.filter(item => !item.revoked_at && item.section_id === Number(versionEntryDraft.section_id)).map(item => ({ value: String(item.id), label: item.subject_name + " · " + item.teacher_username }))} placeholder="Choose assignment"/>
+                  </label>
+                  <label>Working weekday
+                    <Select ariaLabel="Version entry weekday" value={versionEntryDraft.day_of_week} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => setVersionEntryDraft(current => ({ ...current, day_of_week: value, period_id: "" }))} options={versionWeekdays.filter(day => day.day_state === "working").map(day => ({ value: String(day.iso_weekday), label: weekdays[day.iso_weekday - 1] }))} placeholder="Choose working day"/>
+                  </label>
+                  <label>Teaching period
+                    <Select ariaLabel="Version entry period" value={versionEntryDraft.period_id} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft" || !versionEntryDraft.day_of_week} onChange={value => setVersionEntryDraft(current => ({ ...current, period_id: value }))} options={versionPeriods.filter(period => !period.is_break && period.timing_set_id === versionWeekdays.find(day => day.iso_weekday === Number(versionEntryDraft.day_of_week))?.timing_set_id).map(period => ({ value: String(period.id), label: "P" + period.period_number + " · " + period.name + " · " + period.starts_at + "–" + period.ends_at }))} placeholder="Choose period"/>
+                  </label>
+                  <label>Room (optional)<input value={versionEntryDraft.room} maxLength={80} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setVersionEntryDraft(current => ({ ...current, room: event.target.value }))}/></label>
+                  <div className="timetable-version-entry-actions">
+                    <button type="button" className="timetable-primary" onClick={() => void saveVersionEntry()} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : editingVersionEntryID ? "Save allocation" : "Add allocation"}</button>
+                    {editingVersionEntryID !== null && <button type="button" className="timetable-secondary" onClick={() => { setEditingVersionEntryID(null); setVersionEntryDraft(current => ({ ...current, assignment_id: "", period_id: "", room: "" })); setConfigurationError(""); }} disabled={configurationSaving}>Cancel edit</button>}
+                  </div>
+                </div>
+                {versionEntries.length > 0 ? <ul className="timetable-version-entry-list">{versionEntries.map(entry => <li key={entry.id}>
+                  <div><b>{weekdays[entry.day_of_week - 1]} · {entry.period_name}</b><span>{entry.class_name} · {entry.section_name} · {entry.subject_name} · {entry.teacher_username}{entry.room ? " · " + entry.room : ""}</span></div>
+                  <div className="timetable-version-entry-actions">
+                    <button type="button" className="timetable-secondary" onClick={() => editVersionEntry(entry)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Edit</button>
+                    <button type="button" className="timetable-secondary" onClick={() => void removeVersionEntry(entry)} disabled={configurationSaving || entry.has_substitution_history || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Remove</button>
+                  </div>
+                </li>)}</ul> : <p>No timetable allocations have been added to this version.</p>}
+              </section>
               <div className="timetable-period-impact">
                 <b>Weekday calendar</b>
                 {versionWeekdays.map(day => <div key={day.iso_weekday} className="timetable-slot-review-result">

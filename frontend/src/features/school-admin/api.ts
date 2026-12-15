@@ -649,7 +649,7 @@ export type TimetableEntry = {
   section_name: string; class_name: string; subject_id: number; subject_name: string;
   teacher_principal_id: number; teacher_username: string; teacher_subject_assignment_id: number;
   period_id: number; period_number: number; period_name: string; starts_at: string; ends_at: string;
-  day_of_week: number; room?: string | null; has_substitution_history: boolean;
+  day_of_week: number; room?: string | null; has_substitution_history: boolean; timetable_version_id?: number | null;
 };
 export function getTimetablePeriods(academicYearID: number, signal?: AbortSignal) {
   return api<{ periods: TimetablePeriod[] }>(`/school/timetable/periods?academic_year_id=${academicYearID}`, { signal });
@@ -693,6 +693,22 @@ export function updateTimetableEntry(entryID: number, input: {
 }
 export function deleteTimetableEntry(entryID: number, academicYearID: number) {
   return api<{ message: string }>(`/school/timetable/entries/${entryID}?academic_year_id=${academicYearID}`, { method: "DELETE" });
+}
+export function getTimetableVersionEntries(academicYearID: number, versionID: number, signal?: AbortSignal) {
+  return api<{ entries: TimetableEntry[] }>(`/school/timetable/version-entries?academic_year_id=${academicYearID}&version_id=${versionID}`, { signal });
+}
+export type SaveTimetableVersionEntryInput = {
+  academic_year_id: number; section_id: number; teacher_subject_assignment_id: number;
+  period_id: number; day_of_week: number; room?: string | null;
+};
+export function saveTimetableVersionEntry(versionID: number, input: SaveTimetableVersionEntryInput) {
+  return api<{ entry: TimetableEntry }>(`/school/timetable/versions/${versionID}/entries`, { method: "POST", body: JSON.stringify(input) });
+}
+export function updateTimetableVersionEntry(versionID: number, entryID: number, input: SaveTimetableVersionEntryInput) {
+  return api<{ entry: TimetableEntry }>(`/school/timetable/versions/${versionID}/entries/${entryID}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+export function deleteTimetableVersionEntry(versionID: number, entryID: number, academicYearID: number) {
+  return api<{ message: string }>(`/school/timetable/versions/${versionID}/entries/${entryID}?academic_year_id=${academicYearID}`, { method: "DELETE" });
 }
 
 export function getCurrentTimetableYear(signal?: AbortSignal) {
