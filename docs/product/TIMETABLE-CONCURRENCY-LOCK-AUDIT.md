@@ -633,3 +633,28 @@ A deeper review of the existing test bodies narrows the earlier concurrency conc
 Before versioning DDL, add a bounded PostgreSQL test that demonstrates the crossed assignment/entry lock state with exact backend PIDs and wait edges. A safe implementation direction is a shared resource/day advisory lock acquired **before** either root row lock by every writer that can affect the same teacher/section/room/day. Assignment-end, substitution, entry edits, timing edits, leave, staff employment/login lifecycle and publication must all participate; otherwise the advisory lock only masks part of the cycle. Resource collection must be read optimistically, locks acquired in deterministic order, then the full resource/dependency set re-read and validated before mutation. If a stable complete resource set cannot be acquired, abort/retry with a bounded domain response rather than waiting in a second inconsistent order.
 
 The resource/day identity in section 30 remains the proposal for cross-timing-set conflicts. The global order and staged migration sequence remain unapproved. No code, migration or DB object changed in this section.
+
+
+## 32. Correction: assignment-end / substitution row-lock inversion is not a deadlock cycle (2026-12-15)
+
+The warning in section 31 was too broad and is superseded by this source-level correction. The SQL lock prefixes are different, but the two operations do not wait on the same timetable-entry row while holding the same assignment row.
+
+### Exact row identities
+
+- Assignment-end locks assignment `A`, then locks only timetable entries whose `teacher_subject_assignment_id=A` (and whose teacher is A's teacher).
+- Substitution creation locks its covered timetable entry `E`, then V60 locks the matching assignment for the **substitute teacher** in E's section/subject.
+- The V60 table constraint `staff_substitutions_different_teacher` and trigger check require substitute teacher != E's original teacher. Therefore E cannot itself be one of the entries linked to assignment A when A is the substitute assignment being locked by V60.
+- If assignment-end owns A first, substitution may wait on A while holding its independent covered entry E; assignment-end does not need E, so there is no cycle. If substitution owns A first, assignment-end waits on A before it begins locking A's linked entries. This is the serialization explicitly documented by V93.
+
+### Existing database safeguards
+
+- V92 changed V60 staff/user row locks to `FOR SHARE`, avoiding the separate assignment-row -> users-row FK `KEY SHARE` inversion during timetable teacher replacement.
+- V93 adds `guard_v93_teacher_assignment_future_substitutions` on `effective_to, revoked_at`. It documents and enforces assignment-row serialization: a cover committed first blocks an incompatible assignment end; an end committed first is revalidated by the timetable/substitution guard.
+- The existing test `TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration` exercises the substitution-first order using a distinct covered entry, then verifies assignment-end is rejected and persisted state remains consistent.
+- The existing test `TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgresIntegration` covers assignment-end first with substitution on the linked entry, but that substitution's matching assignment is not the assignment being ended. It proves entry-row serialization, not the reverse V93 assignment-row order.
+
+### Revised conclusion
+
+Do **not** add an expected-deadlock regression test for this pair; that would codify a false positive. The remaining test opportunity is to add the reverse V93 ordering explicitly: assignment-end obtains assignment A first; substitution for a different entry E using A as substitute queues on A; assignment-end completes its linked-entry work; substitution then revalidates and must fail if A is no longer effective on the cover date. Verify no partial substitution/audit writes. This is a serialization/eligibility test, not a deadlock test.
+
+No runtime code or migration changed in this correction. The proposed cross-timing-set resource/day key remains a separate future design gate.
