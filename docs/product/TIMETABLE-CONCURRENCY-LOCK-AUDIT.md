@@ -1442,7 +1442,7 @@ A focused schema review of V116 identifies invariants that are not fully represe
 - all-week and selected-weekday chains with overlapping date scopes: deterministic priority/effective-date resolver, section override full replacement, and complete affected-date interval checks;
 - publication vs each writer family in section 75, both orders, with real `pg_locks` wait edge and final persisted state assertions.
 
-**Status:** these invariants are now specified for implementation. The existing V116 ledger remains schema-only until a transaction/service/API implements and proves them. Deployment-owner effective grants remain BLOCKED. No code, migration, database, role or grant changed in this batch.
+**Status:** these invariants are now specified for implementation. The existing V116 ledger remains schema-only until a transaction/service/API implements and proves them. Actual target-runtime effective grants remain a future production-release gate. Development implementation and disposable-CI proof may proceed. No persistent database, production role or grant changed in this batch.
 
 
 ## 80. Concrete publish-transaction implementation boundary (2026-12-15)
@@ -1474,10 +1474,10 @@ The V117 mutex trigger is a **check-only assertion** and explicitly bypasses the
 ### Still not authorized / unresolved
 
 - Operational policy is decided in section 81: preserve leave and historical records; hard-block only affected active future substitutions/open uncovered decisions that would detach from their exact lesson/date; never reconcile inside publish. The validator must expose those blockers in impact preview.
-- Deployment-owner actual runtime identity/effective grant evidence remains BLOCKED. The transaction sequence above is a design contract, not production grant approval.
-- The publish repository method, service interface, handler/route, request/response, audit event schema and effective-date resolver remain unimplemented. Do not expose an API or mark publication complete until the operational commitment policy and grant evidence are resolved and both-order integration proof passes.
+- Actual target-runtime identity/effective-grant evidence remains a future production-release gate; no deployed target runtime is currently identified. This does not block development implementation or disposable PostgreSQL CI.
+- The publish repository method, service interface, handler/route, request/response, audit event schema and effective-date resolver remain unimplemented. Implement them in development with the section 80 transaction order and disposable runtime-role tests. Do not deploy/activate them against production or provision production grants until section 82 evidence is reviewed and the publication-specific integration proof passes.
 
-**Status:** implementation sequence is review-ready; operational policy is decided in section 81. Code remains intentionally gated on deployment evidence and concurrency proof. No code, migration, local/persistent database, role, grant or production setting changed in this section.
+**Status:** implementation sequence is review-ready; operational policy is decided in section 81. Development implementation is authorized; production activation remains gated. No code, migration, local/persistent database, role, grant or production setting changed in this section.
 
 ## 81. Operational-record policy for timetable publication — DECIDED (2026-12-15)
 
@@ -1523,11 +1523,11 @@ Deployment owner must provide a redacted, environment-identified capture generat
 - proof that the actual application runtime login is not a superuser and is not a member of `school_owner`; reconcile `session_user` vs `current_user` and any active `SET ROLE` state explicitly;
 - deployment/environment identifier and capture timestamp, with passwords, tokens, connection strings and personal data redacted.
 
-Do not request or store secret values. Do not run this audit against the persistent developer `school_management` database as a substitute for deployment evidence. No deployment artifact or authorized production connection is available in this repository review; the grant gate therefore remains **BLOCKED**, not assumed satisfied.
+Do not request or store secret values. Do not run this audit against the persistent developer `school_management` database as a substitute for deployment evidence. No deployment artifact or target-runtime connection is available in this repository review; production identity/grant evidence therefore remains **BLOCKED** and must be collected when a real staging/production runtime exists. This is not a blocker to development implementation.
 
 ### Consequence
 
-The operational-record product decision is now recorded in section 81. The remaining external gate is deployment-owner evidence for the actual runtime identity/effective grants. CI remains a separate code-quality signal and cannot clear that gate.
+The operational-record product decision is now recorded in section 81. The remaining release gate is evidence for the actual target-runtime identity/effective grants once a staging/production deployment exists. CI remains development proof and cannot clear that future release gate.
 
 **Status:** repository evidence inventory complete; deployment evidence not supplied. No code, migration, local/persistent database, role, grant, secret, or production setting changed.
 
@@ -1643,7 +1643,7 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Do not add an `effective_to` column, a second advisory-lock family, an automatic reconciliation path, or a preview-token persistence table for this slice.
 - The deployment-runtime evidence gate in section 82 remains independent. This contract does not authorize implementation against an unverified production login/grant set.
 
-**Status:** API contract selected for implementation planning; not wired in handler/service/repository/routes/frontend. Runtime implementation remains gated on deployment evidence and publication-specific concurrency proof.
+**Status:** API contract selected for implementation planning; not wired in handler/service/repository/routes/frontend. Development implementation is authorized; production deployment/activation remains gated on target-runtime evidence and publication-specific concurrency proof.
 
 ## 86. API contract consistency review — version is the academic-year authority (2026-12-15)
 
@@ -1653,7 +1653,7 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Existing route middleware already uses `timetable.manage` for mutations. Preview also uses `timetable.manage` because it reveals affected staff/operational records and is part of the publish workflow.
 - This is a documentation contract correction only; no route, handler, repository, model, migration, database or permission code changed.
 
-**Status:** contract consistency review DONE; implementation remains gated by section 82 deployment evidence and section 84 publication-specific concurrency proof.
+**Status:** contract consistency review DONE; development implementation may proceed with section 84 publication-specific concurrency proof. Production deployment/activation remains gated by section 82 target-runtime evidence.
 
 
 
