@@ -717,12 +717,6 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if createHasLifecycleUpdate {
 		t.Fatal("school_runtime unexpectedly has staff_substitutions UPDATE during the create-only proof")
 	}
-	assertRuntimeTriggerRejected(t,ctx,runtimePool,fmt.Sprintf(
-		`UPDATE public.staff_substitutions
-			SET status='cancelled',cancelled_by_principal_id=%d,cancelled_at=now(),updated_at=now()
-			WHERE school_id=%d AND id=%d`,actorID,schoolID,created.ID),
-		"direct runtime substitution UPDATE without school mutex","55000")
-
 	// V109 is the inverse of V106: once an active cover exists, neither
 	// teacher's employment dates may be edited so the cover falls outside them.
 	for _,employmentProbe:=range []struct{name string; principalID int64}{
@@ -1190,6 +1184,12 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		if err=runtimePool.QueryRow(ctx,`SELECT has_column_privilege(current_user,'public.staff_substitutions',$1,'UPDATE')`,column).Scan(&canUpdate);err!=nil { t.Fatalf("inspect Replace immutable-column UPDATE privilege on %s: %v",column,err) }
 		if canUpdate { t.Fatalf("Replace runtime unexpectedly has UPDATE on immutable staff_substitutions.%s",column) }
 	}
+
+	assertRuntimeTriggerRejected(t,ctx,runtimePool,fmt.Sprintf(
+		`UPDATE public.staff_substitutions
+			SET status='cancelled',cancelled_by_principal_id=%d,cancelled_at=now(),updated_at=now()
+			WHERE school_id=%d AND id=%d`,actorID,schoolID,created.ID),
+		"direct runtime substitution UPDATE without school mutex","55000")
 
 	replacement,err:=NewAcademicRepository(runtimePool).ReplaceStaffSubstitution(calendarCtx,actorID,schoolID,created.ID,replacementID,"Restricted runtime replacement")
 	if err!=nil { t.Fatalf("replace substitution as restricted runtime: %v",err) }
