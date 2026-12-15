@@ -1244,3 +1244,14 @@ No persistent/local `school_management` database, role, grant or production sett
 
 ---
 
+
+
+## 66. V122 configuration endpoints and Timetable draft editor
+
+V122's database functions are now wired through the application boundary. The repository exposes timing-set and weekday reads plus timing-set creation and weekday updates. Mutations use the established school timezone lock followed by the shared school schedule mutex; the repository does not write the protected tables directly. The service delegates to these typed repository operations, and authenticated routes require timetable.read for reads and timetable.manage for mutations.
+
+The Timetable version manager now selects a draft version, lists its timing sets and explicit seven-day calendar, creates timing sets, and maps each in-scope weekday to needs_review, working, or non_working. A working weekday must choose a timing set from that same version. Out-of-scope weekdays are displayed but cannot be edited. Published versions remain read-only.
+
+V122 migration-level positive/negative SQL integration coverage and security/ACL assertions passed Backend CI [49512377466](https://github.com/TheSumitNain/school-management-system/actions/runs/49512377466). The new repository/service/handler/API/UI integration is under exact-head validation: Backend [49513945939](https://github.com/TheSumitNain/school-management-system/actions/runs/49513945939) is running. Frontend run [49513923703](https://github.com/TheSumitNain/school-management-system/actions/runs/49513923703) was created for the UI commit; its result must be checked before marking the UI validated.
+
+Remaining configuration lifecycle: update/rename/reorder timing sets, enforce publish-readiness from weekday state, and expose the selected timing-set period catalogue and versioned timetable allocations. Publication/effective-date resolution and date-resolved cross-timing-set teacher/section/normalized-room conflict enforcement remain later work. No persistent/local school_management database, role, grant, migration or production setting was changed.
