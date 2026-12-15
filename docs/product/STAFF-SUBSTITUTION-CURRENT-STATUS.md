@@ -1,3 +1,15 @@
+## 2026-12-15 — V115 schedule mutex guard evidence update
+
+- Backend CI [49465779024](https://github.com/TheSumitNain/school-management-system/actions/runs/49465779024) passed on code head `ba008905df9139e80286195b069fb2055e702a6e`, including V115, migration-owner/runtime separation, runtime ACL/ownership checks, all PostgreSQL integration tests and `go vet`.
+- Frontend CI [49464589367](https://github.com/TheSumitNain/school-management-system/actions/runs/49464589367) passed TypeScript/Vite and all four Playwright shards on earlier code head `206aed97a21b57551480a691a1b2b7c859a816e2`; subsequent commits were backend-only.
+- V115 trigger-side assertion now rejects restricted-runtime direct writes to substitution and uncovered-decision tables unless the exact school schedule mutex is already held. Negative direct-DML tests and positive repository-path tests pass.
+- Disposable runtime grant test now audits table-level and column-level DML on authoritative source tables; it confirms no direct INSERT/UPDATE/DELETE/TRUNCATE on schools, timetable entries, staff profiles, users, teacher assignments, principals or leave requests. This remains disposable-fixture evidence.
+- **BLOCKED / NOT APPROVED:** production role provisioning and deployment-equivalent restricted-runtime proof remain pending the deployment owner's actual artifact/procedure and explicit review. No production grants are approved by CI.
+- **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance.
+- PR #8 remains OPEN + DRAFT, base `work`. No persistent `school_management` DB, local roles/migrations, production grants, secrets or settings were changed.
+
+---
+
 ## 2026-12-14 — Exact current PR-head CI and release-gate reconciliation
 
 - PR #8 / branch head: `914e175a4253679438dcad20afff7619480e6663` (base `work`), **OPEN + DRAFT**.
