@@ -160,7 +160,7 @@ func TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration(t 
 	}
 	var versionID int64
 	if err := tx.QueryRow(ctx, `
-		SELECT id FROM public.create_timetable_version_draft($1,$2,$3,'school_default',NULL,'all_week',127,0,'Runtime mutex probe')`,
+		SELECT id FROM public.create_timetable_version_draft($1,$2,$3,'school_default',NULL,'all_week',127::SMALLINT,0,'Runtime mutex probe')`,
 		actorID, schoolID, yearID).Scan(&versionID); err != nil {
 		t.Fatalf("runtime draft create through guarded function with mutex: %v", err)
 	}

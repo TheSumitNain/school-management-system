@@ -129,7 +129,7 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 	}
 
 	item, err := scanTimetableVersion(tx.QueryRow(ctx, `
-		SELECT * FROM public.create_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		SELECT `+timetableVersionColumns+` FROM public.create_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
 		actorID, schoolID, input.AcademicYearID, input.ScopeType, input.SectionID,
 		input.DayScopeType, input.WeekdayMask, input.Priority, input.Name))
 	if err != nil { return nil, fmt.Errorf("create timetable version: %w", err) }
