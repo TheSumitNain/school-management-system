@@ -600,6 +600,28 @@ export function createTimetableVersion(input: CreateTimetableVersionInput) {
   return api<{ version: TimetableVersion }>("/school/timetable/versions", { method: "POST", body: JSON.stringify(input) });
 }
 
+export type TimetableTimingSet = {
+  id: number; school_id: number; academic_year_id: number; timetable_version_id: number;
+  name: string; sort_order: number; created_at: string;
+};
+export type TimetableVersionWeekday = {
+  school_id: number; academic_year_id: number; timetable_version_id: number;
+  iso_weekday: number; day_state: "out_of_scope" | "needs_review" | "working" | "non_working";
+  timing_set_id?: number | null; updated_at: string;
+};
+export function getTimetableTimingSets(academicYearID: number, versionID: number, signal?: AbortSignal) {
+  return api<{ timing_sets: TimetableTimingSet[] }>(`/school/timetable/timing-sets?academic_year_id=${academicYearID}&version_id=${versionID}`, { signal });
+}
+export function createTimetableTimingSet(versionID: number, input: { academic_year_id: number; name: string; sort_order: number }) {
+  return api<{ timing_set: TimetableTimingSet }>(`/school/timetable/versions/${versionID}/timing-sets`, { method: "POST", body: JSON.stringify(input) });
+}
+export function getTimetableVersionWeekdays(academicYearID: number, versionID: number, signal?: AbortSignal) {
+  return api<{ weekdays: TimetableVersionWeekday[] }>(`/school/timetable/version-weekdays?academic_year_id=${academicYearID}&version_id=${versionID}`, { signal });
+}
+export function setTimetableVersionWeekday(versionID: number, weekday: number, input: { academic_year_id: number; day_state: TimetableVersionWeekday["day_state"]; timing_set_id?: number | null }) {
+  return api<{ weekday: TimetableVersionWeekday }>(`/school/timetable/versions/${versionID}/weekdays/${weekday}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+
 export type TimetableEntry = {
   id: number; school_id: number; academic_year_id: number; section_id: number;
   section_name: string; class_name: string; subject_id: number; subject_name: string;
