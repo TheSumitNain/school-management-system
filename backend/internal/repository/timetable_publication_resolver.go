@@ -305,6 +305,7 @@ type TimetablePublicationCandidate struct {
 type TimetablePublicationAppendPlan struct {
 	Publication             TimetablePublication
 	EffectiveUntilExclusive string
+	Reason                  string
 }
 
 // PrepareTimetablePublicationAppend validates the immutable draft snapshot
@@ -317,6 +318,9 @@ func PrepareTimetablePublicationAppend(
 ) (*TimetablePublicationAppendPlan, error) {
 	if candidate.VersionID <= 0 || candidate.SchoolID <= 0 || candidate.AcademicYearID <= 0 {
 		return nil, fmt.Errorf("invalid timetable publication candidate identity")
+	}
+	if candidate.Priority < -1000 || candidate.Priority > 1000 {
+		return nil, fmt.Errorf("publication priority is outside the supported range")
 	}
 	if candidate.VersionStatus != "draft" {
 		return nil, fmt.Errorf("only a draft timetable version can be published")
@@ -428,10 +432,8 @@ func PrepareTimetablePublicationAppend(
 			}
 		}
 		previousDate = publicationDate
-		if predecessorID == nil || publicationDate.After(time.Time{}) {
-			id := publication.ID
-			predecessorID = &id
-		}
+		id := publication.ID
+		predecessorID = &id
 	}
 	if len(chain) > 0 {
 		tipDate, _ := time.Parse("2006-01-02", chain[len(chain)-1].EffectiveFrom)
@@ -448,6 +450,6 @@ func PrepareTimetablePublicationAppend(
 		EffectiveFrom: candidate.EffectiveFrom, SupersedesPublicationID: predecessorID,
 	}
 	return &TimetablePublicationAppendPlan{
-		Publication: publication, EffectiveUntilExclusive: academicYearEndExclusive,
+		Publication: publication, EffectiveUntilExclusive: academicYearEndExclusive, Reason: reason,
 	}, nil
 }
