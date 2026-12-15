@@ -4514,3 +4514,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** inspect both existing exact-head CI results; address only a confirmed failure. If backend passes, continue complete writer-prefix/direct-DML coverage, then add adversarial distinct-period-ID half-open interval conflict tests for teacher, section and normalized room, including adjacent intervals accepted.
 - **BLOCKED:** timetable versioning/publication DDL until the complete lock acquisition strategy and cross-timing-set interval conflict behavior are proven. Production DB-role provisioning remains blocked pending deployment-owner provisioning evidence and review.
 - Persistent `school_management`, local databases, roles, grants, secrets and production settings remain untouched. PR #8 remains OPEN + DRAFT.
+
+ 
+## 2026-12-15 — Expanded schedule writer-prefix matrix
+
+- **DONE (code):** commit `ba008905df9139e80286195b069fb2055e702a6e` adds five more real repository operations to `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration`: period reorder, assignment create, assignment end, leave create and leave cancellation. Matrix now covers 17 writers including timetable, assignment, substitution, leave, staff profile and account lifecycle.
+- **RUNNING:** Backend CI [49465788430](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788430) has passed disposable migrations, runtime ACL audit and protected-object ownership; PostgreSQL integration tests are running and `go vet` is pending. Frontend CI [49465788439](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788439) has passed TypeScript/Vite build; four Playwright shards are running.
+- **PENDING:** inspect these exact-head workflows only. After green, implement distinct-period-ID half-open interval conflict tests across timing sets (teacher, section, normalized room; adjacent intervals accepted).
+- **BLOCKED:** timetable versioning/publication DDL until complete writer-prefix/runtime DML and interval-conflict proof. Production DB-role provisioning still requires deployment-owner evidence and review.
+- No local/persistent `school_management` database, role, grant, migration or production setting was touched. PR #8 remains OPEN + DRAFT.
