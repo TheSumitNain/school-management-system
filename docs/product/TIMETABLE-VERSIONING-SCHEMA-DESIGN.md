@@ -543,3 +543,10 @@ Do not implement a global pre-row advisory lock solely to address this false-pos
 The lock audit correction's missing reverse-order acceptance case is now implemented as `TestTeacherAssignmentEndFirstRejectsQueuedSubstitutionPostgresIntegration`. It forces assignment-end to own the substitute assignment first while waiting on a separately locked linked entry; substitution then owns its independent covered entry and waits on that assignment. Once assignment-end commits its effective date and timetable replacements, V88 must reject the queued substitution without writing coverage history or an assignment audit. The test also verifies the two timetable replacement audits and the single assignment-end audit.
 
 Backend CI run [49454272969](https://github.com/TheSumitNain/school-management-system/actions/runs/49454272969) is pending at code head `4a64aebaadbecdb74e8023dc646cae5078e84cb9`. This is a focused V93/V88 serialization test; it does not add a global advisory-lock protocol. See [Timetable Concurrency Lock Audit](TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 33.
+
+
+## 35. Assignment-end-first race: post-lock predicate correction
+
+The first implementation of the reverse V93 test exposed a stale-snapshot gap. V60 locked the matching substitute assignment with `FOR UPDATE` but filtered only `revoked_at IS NULL`; V88's later trigger performed the effective-date check. When the V60 trigger waited behind assignment-end, the later trigger check could observe the outer INSERT statement snapshot rather than the updated assignment version.
+
+V114 moves the dated eligibility predicate into the same V60 `SELECT ... FOR UPDATE`: `effective_from <= NEW.cover_date` and `effective_to IS NULL OR effective_to >= NEW.cover_date`. PostgreSQL rechecks the predicate against the updated row after lock wait. The V92 staff/user `FOR SHARE` lock behavior is retained. The integration test exercises both the queued operation and the absence of partial substitution history/audit. Backend CI must pass at the exact head before this gate is closed. See [Timetable Concurrency Lock Audit](TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 34.
