@@ -1,3 +1,15 @@
+## 2026-12-15 — V121 weekday-calendar initialization PASS
+
+- **DONE:** V121 migration adds seven weekday rows atomically when a draft timetable version is created. In-scope weekdays begin as `needs_review`; excluded weekdays begin as `out_of_scope`. It does not infer non-working days.
+- **DONE:** reversible down migration restores the V119 draft-creation function definition.
+- **DONE / PostgreSQL integration:** selected-weekday and all-week creation assertions verify exactly seven ISO weekday rows and their initial states.
+- **PASS / Backend exact-head CI:** [49511501577](https://github.com/TheSumitNain/school-management-system/actions/runs/49511501577) passed disposable migration/owner-runtime separation, runtime ACL and protected ownership checks, full Go/PostgreSQL integration tests, and `go vet`.
+- **PENDING / RUNNING next slice:** add restricted operations and typed API/UI for creating timing sets and editing weekday states. Do not start publication or interval conflict enforcement until this configuration lifecycle is complete.
+- **PENDING / later:** publication/effective-date resolution, followed by date-resolved cross-timing-set teacher/section/normalized-room conflict enforcement.
+- **Safety:** only disposable CI databases were migrated. No persistent/local `school_management` DB, role, grant, or production setting was touched. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — V120 exact-head validation complete; timing-set configuration next
 
 - **DONE / Backend PASS:** exact-head Backend CI [49508249103](https://github.com/TheSumitNain/school-management-system/actions/runs/49508249103) completed the disposable migration chain, owner/runtime separation and ACL checks, full Go/PostgreSQL integration suite, and `go vet`.
