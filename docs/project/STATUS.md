@@ -4840,3 +4840,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE:** section 86 records the consistency rule. Preview and publish request bodies now contain only `effective_from` and (publish only) required `reason`.
 - **PENDING/BLOCKED unchanged:** no endpoint code is added before deployment-owner runtime identity/effective-grant evidence is reviewed; publication-specific two-order PostgreSQL proof remains required after the transaction exists.
 - No application code, migration, local/persistent database, role, grant, secret or production setting changed.
+
+## 2026-12-15 — Deployment runtime evidence capture improvement
+
+- **DONE:** extended the existing read-only `backend/scripts/audit_runtime_db_privileges.sql` to emit actual `current_database`, `session_user`, `current_user`, active role setting, `search_path`, current schema, application name and capture timestamp before its existing role/effective-grant inventory.
+- **DONE:** audit section 82 now requires execution through the real deployed application connection with the supplied role variable matching the captured `session_user`; an administrator/migration connection cannot be substituted.
+- **SAFETY:** the script only runs SELECTs and catalog inspection. It was not executed against local/persistent or production databases. No DDL, DML, role, grant, secret or production setting changed.
+- **BLOCKED:** deployment owner has not supplied the redacted output. Publication runtime code remains gated; do not substitute developer DB evidence.
