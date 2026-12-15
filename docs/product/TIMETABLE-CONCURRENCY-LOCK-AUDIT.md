@@ -1806,3 +1806,19 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Preserve entry primary keys; replacing entries with newly inserted copies would break historical operational references and audit traceability. If a source row cannot be represented faithfully, stop and report the exact school/year/row rather than discarding it.
 
 **Status:** schema-supported baseline strategy and required ordering identified; still requires product/deployment approval and an implementation-specific dry-run. No code, migration, database, role or grant changed; no tests run.
+## 97. Legacy backfill publication gate reconciled with migration proposal (2026-12-15)
+
+### Contradiction found and corrected
+
+- The original migration proposal Stage B said to create a *published* legacy version immediately, while V121/V124 initialize legacy weekdays as `needs_review` and require explicit weekday review before readiness. Publishing before that review would bypass the approved weekday policy or require an unsafe exception to published-content immutability.
+- The migration proposal Stage B is now aligned with the approved policy and section 96: prepare an unpublished `legacy_compatibility=true` draft, explicitly review all seven weekdays, attach the existing period catalogue, and perform the entry-link + initial publication + version transition + audit as one bounded cutover transaction only after read-only reconciliation succeeds.
+- The cutover transaction must retain the timezone-row-lock → school schedule mutex prefix and keep existing entry IDs, period IDs, substitution FKs and immutable snapshots. Any validation or audit failure must roll back all row links and publication changes so the legacy NULL-version timetable remains operational.
+- The compatibility cutover is not an ordinary V116/V121 schema migration and must not be run automatically for every tenant. Schools with no timetable rows receive no fabricated publication; unresolved timezone, invalid academic-year bounds, unreviewed weekdays or unrepresentable rows remain explicit blockers.
+
+### Existing test coverage gap
+
+- `timetable_versioning_v116_schema_integration_test.go` proves the additive schema leaves legacy linkage columns nullable and that a period can receive a timing-set ID while preserving its period ID. It does not create a legacy `timetable_entries` row and prove an in-place entry-ID-preserving backfill with existing substitution/uncovered references.
+- The current version-scope integration tests exercise version-owned entry validation, not a full legacy-to-compatibility conversion. No dedicated backfill/reconciliation integration test or backfill implementation was found in the current tree.
+- Before implementation, add a disposable PostgreSQL fixture with legacy periods, multiple recurring entries, historical and future substitution/uncovered references, and immutable snapshots. Prove successful atomic conversion, unchanged IDs/counts/references/snapshots, rollback after injected failure at each cutover stage, retry/idempotency, and preservation of legacy NULL-version operation after any rejected attempt.
+
+**Status:** the contradictory Stage B instruction is corrected in `TIMETABLE-VERSIONING-MIGRATION-PROPOSAL.md`. Backfill implementation and its PostgreSQL proof remain PENDING. No application code, migration, local/persistent database, role, grant or production setting changed; no tests run.
