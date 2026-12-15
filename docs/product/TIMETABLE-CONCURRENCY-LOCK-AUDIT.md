@@ -1084,9 +1084,31 @@ A shared `lockAcademicScheduleWrite` helper now derives the authenticated school
 
 The writer-prefix integration matrix adds one barrier probe for each of the seven entry points, bringing the matrix from 26 to 33 cases. Probes use invalid target IDs so that after the mutex is released they fail without changing fixture business data; the Academic Year update probe also rolls back its no-op current-year clear.
 
-Exact-head CI:
-- Backend PR [49475047299](https://github.com/TheSumitNain/school-management-system/actions/runs/49475047299) — running.
-- Backend push [49475041270](https://github.com/TheSumitNain/school-management-system/actions/runs/49475041270) — running.
-- Frontend PR [49475047312](https://github.com/TheSumitNain/school-management-system/actions/runs/49475047312) — running.
+Exact-head validation:
+- Backend PR [49475047299](https://github.com/TheSumitNain/school-management-system/actions/runs/49475047299) — **PASS**, including full Go/PostgreSQL integration and `go vet`.
+- Backend push [49475041270](https://github.com/TheSumitNain/school-management-system/actions/runs/49475041270) — **PASS**, including full Go/PostgreSQL integration and `go vet`.
+- Frontend PR [49475047312](https://github.com/TheSumitNain/school-management-system/actions/runs/49475047312) — **PASS**, TypeScript/Vite and all four Playwright shards. One retry-only flake occurred in unrelated Staff profile creation (`staff-management.spec.ts` around line 2819); all shards completed successfully.
 
 No local or production database, role, grant or deployment setting was changed. Version CRUD/publication and cross-timing-set interval-conflict enforcement remain pending on the V116 schema foundation.
+
+
+## 56. Remaining repository write classification after the 33-writer pass
+
+A follow-up read-only scan of the other production repository files classified the adjacent write paths by whether they change timetable eligibility or a schedule conflict dimension:
+
+- `school_onboarding_repository.CreateSchoolWithAdmin`: initial school/bootstrap creation only; no existing school schedule can be affected.
+- `school_onboarding_repository.UpdateSchoolTimezone`: already serializes on the secured `schools` row lock; schedule writers acquire that same row lock first, so a second schedule mutex is not needed for the timezone change.
+- `student_curriculum_repository` class-curriculum and student-subject-selection writes: affect curriculum/individual student choices, not the timetable's active teacher/section/subject/period assignment graph. No schedule mutex added.
+- `academic_enrollment_repository` and student profile/admission writes: affect student enrollment or identity, not the section-level timetable slot graph. No schedule mutex added.
+- `staff_records_repository` qualifications, certifications and experience: these fields are not consulted by timetable or substitute eligibility checks; active employment, teaching staff type and Teacher role are handled by the already-covered staff lifecycle writers.
+- `role_repository` custom role permissions/delegations and staff permission overrides: do not add/remove the system Teacher role membership. Teacher-role assign/revoke remain the schedule-affecting role paths and are already in the 33-writer matrix.
+- Login-attempt/session and Platform Admin lifecycle writes are outside school timetable eligibility.
+
+These exclusions are source-based classifications, not claims that the tables are globally immutable. Revisit them if timetable eligibility starts consuming curriculum selections, student enrollment, staff qualifications or delegated permission state.
+
+Current exact-head validation for the 33-writer code:
+- Backend PR [49475047299](https://github.com/TheSumitNain/school-management-system/actions/runs/49475047299) — PASS.
+- Backend push [49475041270](https://github.com/TheSumitNain/school-management-system/actions/runs/49475041270) — PASS.
+- Frontend PR [49475047312](https://github.com/TheSumitNain/school-management-system/actions/runs/49475047312) — PASS across build and four shards, with one retry-only unrelated Staff profile creation flake.
+
+Remaining work is the V116 timetable version lifecycle/resolution, legacy compatibility/backfill design, and teacher/section/normalized-room cross-timing-set interval conflict proof. Production runtime grant evidence remains blocked on the deployment owner.
