@@ -4789,3 +4789,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **SAFETY:** do not substitute the developer's persistent `school_management` DB or an owner/migration connection for production evidence. No database, role, grant, secret, or production setting was touched.
 - **RUNNING (reuse only):** exact-head CI for `685e71c84fd9b7a1edb023b16453d3838338dc78`: Backend run `49548094844` Go/PostgreSQL/vet job running; Frontend run `49548094793` TypeScript/Vite passed and Playwright shards 1–4 running.
 - PR #8 remains OPEN + DRAFT. Publication policy is proposed, not approved; publication API/resolver and concurrency proof remain pending.
+
+## 2026-12-15 — Runtime evidence gate and exact-head CI refresh
+
+- **DONE:** section 82 of `TIMETABLE-CONCURRENCY-LOCK-AUDIT.md` now defines the exact redacted deployment-owner evidence needed to validate the real runtime login and effective privileges. The repository contains no tracked deployment provisioning/IaC artifact from which this can be inferred.
+- **RUNNING (latest documentation head):** `e68b53dc844af2d6cab665340eb392be75b70b10` has Backend CI run [49548488881](https://github.com/TheSumitNain/school-management-system/actions/runs/49548488881) (Go/PostgreSQL/vet in progress) and Frontend CI run [49548488955](https://github.com/TheSumitNain/school-management-system/actions/runs/49548488955) (TypeScript/Vite passed; Playwright shards 1–4 in progress). Poll these exact runs; do not duplicate.
+- **SUPERSEDED:** earlier runs [49548094844](https://github.com/TheSumitNain/school-management-system/actions/runs/49548094844) and [49548094793](https://github.com/TheSumitNain/school-management-system/actions/runs/49548094793) belong to the prior head and are not acceptance evidence for this head; backend was cancelled after branch advancement.
+- **PENDING PRODUCT DECISION:** approve or reject section 81's conservative hard-block/reconciliation proposal for affected active future substitutions and open uncovered decisions. No product rule is inferred from the proposal.
+- **BLOCKED EXTERNAL:** deployment-owner evidence in section 82 is still absent. Do not substitute developer DB or disposable CI credentials.
+- No application code, migration, local/persistent database, role, grant, secret, or production setting changed. PR #8 remains OPEN + DRAFT.
