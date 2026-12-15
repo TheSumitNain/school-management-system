@@ -4569,3 +4569,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** inspect exact-head CI and continue source inventory for any remaining schedule-affecting direct DML routes.
 - **BLOCKED:** cross-timing-set interval tests and timetable versioning DDL until a timing-set/version schema is designed; production DB-role provisioning remains blocked on deployment-owner evidence.
 - No persistent/local `school_management` database, role, grant or migration was touched. PR #8 remains OPEN + DRAFT.
+
+ 
+## 2026-12-15 — Class in-charge writers added to mutex protocol
+
+- **DONE (code):** found class in-charge create/revoke/replace/end repository methods missing the shared schedule mutex. Added it after the timezone row lock and before assignment root-row locks/writes in commit `8ed1d2cc72112a719cd817ebab9bf0a73445d4b4`.
+- **DONE (test code):** added four missing-target class in-charge probes to the writer-prefix barrier matrix; matrix now covers 21 writer entry points.
+- **RUNNING:** Backend CI [49467132827](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132827) is initializing disposable containers; Frontend CI [49467132945](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132945) is building the frontend. Reuse these exact-head workflows.
+- Previous source-DML audit expansion passed Backend [49466456639](https://github.com/TheSumitNain/school-management-system/actions/runs/49466456639) and [49466465087](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465087), plus Frontend [49466465086](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465086).
+- **PENDING:** inspect current exact-head CI; then continue writer-source inventory and runtime boundary review. Cross-timing-set interval tests remain blocked by absent timing-set/version schema.
+- No local/persistent `school_management` DB, migration, role or grant changed. PR #8 remains OPEN + DRAFT.
