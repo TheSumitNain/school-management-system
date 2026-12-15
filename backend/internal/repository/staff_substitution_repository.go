@@ -146,6 +146,7 @@ func (r *AcademicRepository) CreateStaffSubstitution(ctx context.Context,actorID
 	timezone, _, calendarErr := staffSubstitutionCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
 	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	var periodID int64
 	err=tx.QueryRow(ctx,`SELECT period_id FROM timetable_entries
 		WHERE id=$1 AND school_id=$2 AND teacher_principal_id=$3`,timetableEntryID,schoolID,originalTeacherID).Scan(&periodID)
@@ -182,6 +183,7 @@ func (r *AcademicRepository) CancelStaffSubstitution(ctx context.Context,actorID
 	timezone, today, calendarErr := staffSubstitutionCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return calendarErr }
 	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return err }
 	var status string
 	var isCancellableDate bool
 	err=tx.QueryRow(ctx,`SELECT status,cover_date >= $3::date
@@ -213,6 +215,7 @@ func (r *AcademicRepository) ReplaceStaffSubstitution(ctx context.Context,actorI
 	timezone,today,calendarErr:=staffSubstitutionCalendarSnapshot(ctx,time.Now().UTC())
 	if calendarErr!=nil{return nil,calendarErr}
 	if err:=lockAndVerifySchoolTimezone(ctx,tx,schoolID,timezone);err!=nil{return nil,err}
+	if err:=lockSchoolScheduleWrite(ctx,tx,schoolID);err!=nil{return nil,err}
 	var old StaffSubstitution
 	err=tx.QueryRow(ctx,`SELECT `+staffSubstitutionSelect+`
 		FROM staff_substitutions ss
