@@ -1,3 +1,16 @@
+## 2026-12-15 — Timetable V113 timezone guard implementation batch
+
+- Pre-work check completed against current branch source: V60/V61/V63/V88/V101/V103/V111/V112, timetable/leave/assignment/substitution repositories, and existing timezone/concurrency integration tests.
+- Added migration V113 to replace the V63 timetable-entry history/slot guard's fixed `Asia/Kolkata` date with `school_local_date` for the affected school, using the secured `lock_school_timezone_row` helper. Preserved the V63 history-protected DELETE rule, active current/future UPDATE conflict rule, active substitute slot-reuse predicate and existing V61 advisory-key format.
+- Added V113 down migration restoring the V63 function body. No timetable or substitution data/FKs/snapshots/history are rewritten.
+- Added `staff_substitution_v113_calendar_integration_test.go` to assert the installed guard/trigger and explicit date divergence for `Pacific/Kiritimati` vs `Pacific/Pago_Pago` at one fixed UTC instant.
+- Code commits: migration up `3eb500eb`, migration down `035a73f7`, integration test `297ac6e0`. Current branch head at checkpoint: `297ac6e054264046564d3b552863f9e45a71f2a6`.
+- Backend CI [49450042783](https://github.com/TheSumitNain/school-management-system/actions/runs/49450042783) and Frontend CI [49450042853](https://github.com/TheSumitNain/school-management-system/actions/runs/49450042853) were **in progress** at the checkpoint. Do not claim validation complete until results are reviewed.
+- **Validation limits:** no local tests were run and V113 has not been applied to the user's local or persistent database. The new test checks function definition/trigger attachment and timezone helper boundary values; it does not yet prove active-cover UPDATE/slot-reuse outcomes or both directions of a concurrent lock-wait interleaving.
+- **Next:** inspect exact-head Backend CI result/logs; then add behavior-level active-cover and slot-reuse coverage plus a bounded PostgreSQL lock-order test. Keep timetable versioning DDL blocked until the shared half-open interval resource protocol is separately proven. PR #8 remains OPEN + DRAFT; no merge/ready action taken.
+
+---
+
 ## 2026-12-15 — Timetable lock audit: V63 tenant-calendar gap identified
 
 - Continued the required pre-work check against V61, V63, V72, V93, V94, V101, V111 and V112 plus current timetable, leave, assignment and substitution repository write paths.
