@@ -458,3 +458,58 @@ V113's PostgreSQL integration test now checks the installed trigger/function, fi
 Exact code head `88ccd5f934c54fcc1ddc2bb3cf3cf4d244b62b92` passed Backend CI [49451332168](https://github.com/TheSumitNain/school-management-system/actions/runs/49451332168) (migration-owner migration chain, restricted-runtime ACL/ownership checks, full Go/PostgreSQL integration suite and `go vet`) and Frontend CI [49451332019](https://github.com/TheSumitNain/school-management-system/actions/runs/49451332019) (TypeScript, Vite build and all four Playwright shards).
 
 The tenant-local V63 guard date gap is now closed and CI-verified. The separate forced direct-SQL-vs-repository lock-wait test and cross-timing-set half-open interval resource protocol remain open; timetable versioning DDL remains blocked until those are resolved. No local/persistent database was changed. See [Timetable Concurrency Lock Audit](TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 29.
+
+
+## 30. Canonical cross-timing-set conflict resource identity (2026-12-15)
+
+This section resolves the **resource identity** question left open by the initial V61/V63 audit. It does not approve a global transaction lock order or authorize DDL.
+
+### Why period/interval IDs are not a safe lock identity
+
+- V26 period uniqueness and overlap are scoped to `school_id + academic_year_id`; its period-overlap trigger takes that year-wide advisory key.
+- V61's substitute key is `school_id + substitute_teacher + weekday + period_id`; V63's slot-reuse predicate also compares `period_id` equality.
+- Version-owned timing sets deliberately permit distinct period IDs and different clock boundaries. Two periods can overlap in wall-clock time while having different `period_id`, `timing_set_id`, `version_id` and academic-year context. Locking by those IDs would not make the overlapping writers contend.
+
+### Proposed canonical resource key
+
+Use a **resource/day lock**, deliberately coarser than a time interval:
+
+`(school_id, resource_kind, canonical_resource_id, ISO_weekday)`
+
+Resource kinds:
+- `teacher`: `teacher_principal_id`;
+- `section`: `section_id`;
+- `room`: normalized room identity `lower(regexp_replace(btrim(room), '\\s+', ' ', 'g'))`; skip NULL/blank rooms.
+
+Do **not** include `academic_year_id`, `version_id`, `timing_set_id`, `period_id`, `starts_at` or `ends_at` in the resource key. Omitting these is intentional: one resource/day key must serialize overlapping schedules even when the same teacher/section/room is represented by different periods, versions, timing sets or overlapping academic years. This may serialize edits on different calendar dates that share the same weekday/resource; that is a safe, bounded trade-off for the initial rollout. Different resources and different weekdays remain independent.
+
+Acquire every key required by a transaction in deterministic tuple order: `school_id`, then `resource_kind`, then canonical resource ID (numeric IDs as fixed-width/sortable values; room as normalized UTF-8 under C collation), then weekday. Hash the complete canonical tuple into the existing transaction-scoped 64-bit advisory-lock mechanism. Never lock only the new resource: UPDATE/replacement must include both old and new teacher, section, room and weekday resources.
+
+### Resource set by writer
+
+| Writer | Resource keys to include |
+|---|---|
+| Timetable entry insert/update/delete | Section, teacher and room for the new row; on update/delete also the old row; old/new weekday when it changes. |
+| Timing-set/period edit or reorder | Union of section, teacher and room keys for every linked entry affected by the timing change, across all affected weekdays. |
+| Substitution create/replace/cancel | Original teacher, substitute teacher, section and room for the recurring lesson weekday; replacement includes both old and new substitute teachers. |
+| Approved leave | Staff teacher key for every ISO weekday intersecting the approved date range; use the same key as substitution and recurring schedule writers. |
+| Teacher-subject assignment end/replacement | Teacher and section keys for every linked recurring entry and future substitution dependency; include replacement teacher keys when reassigning entries. |
+| Publication | Scope-chain key plus the union of teacher, section and room resources in the candidate version and every currently resolved published schedule that can overlap its effective date/weekday scope. |
+
+Publication scope-chain key is separate from conflict resources: `(school_id, academic_year_id, scope_type, section_id-or-zero)`. It serializes append-only publication lineage for one exact scope. School-default and section-override chains remain independently publishable; their shared teacher/section/room resources serialize real conflicts across those scopes.
+
+### Conflict predicate
+
+After the relevant resource locks are held, compare the complete **date-resolved** schedule using half-open clock intervals:
+
+`existing.starts_at < candidate.ends_at AND existing.ends_at > candidate.starts_at`
+
+Apply it independently to same teacher across sections, same section across teachers/subjects, and same normalized room across sections. Adjacent blocks where one ends exactly when the next starts are allowed. A section may have multiple teachers for the same subject when their allocations occupy different non-overlapping periods; the section interval rule prevents simultaneous teaching in that section. Do not compare shadowed school-default allocations for a section/date when a complete section override is the resolved schedule. Breaks remain non-allocatable and working-day/timing-set containment is validated separately.
+
+### Lock order remains a separate gate
+
+The resource identity is now specified, but a global acquisition order is **not** approved. Existing writer prefixes differ: V61 substitution starts with the recurring entry row; assignment-end/replacement starts with the assignment row; period edits take a school/year period-set key and then linked entries; leave approval has staff-timeline and leave-row locks. The current timezone helper uses a compatible `FOR SHARE` school-row lock; repository write paths acquire it before their remaining locks. Do not add the new resource key ahead of an existing row lock in only one writer.
+
+Before implementation, use forced PostgreSQL interleavings to determine a migration sequence in which every writer participates in the same resource protocol. Cover both transaction orders for substitution vs assignment end/replacement, entry update/delete, period/timing-set mutation, leave approval and publication. Use bounded `lock_timeout`/statement timeout, observe exact backend PIDs and wait edges, and assert no hang, no partial write and a stable domain conflict or successful commit. Migrate all legacy period-ID slot locks and V63 predicates together only after these tests pass.
+
+**Decision:** resource identity = school + resource kind + canonical resource ID + weekday (plus a separate exact-scope publication-chain key). Actual conflicts = date-resolved half-open intervals. Global lock acquisition order, retry policy and migration sequence remain open. No schema or runtime code changed in this section.
