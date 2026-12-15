@@ -183,7 +183,6 @@ func TestStaffSubstitutionTimetableHistoryGuardUsesSchoolTimezoneV113PostgresInt
 	}
 	for _, item := range assignments {
 		if err := pool.QueryRow(ctx, `INSERT INTO teacher_subject_assignments
-			(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
 			(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
 			VALUES($1,$2,$3,$4,$5,$6,$7::date-30) RETURNING id`,
 			schoolID, yearID, item.sectionID, subjectID, item.teacherID, actorID, coverDate).Scan(item.target); err != nil {
