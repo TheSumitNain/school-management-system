@@ -698,3 +698,16 @@ If assignment-end commits first, the queued `SELECT FOR UPDATE` rechecks the upd
 The reverse-order integration test now asserts this V114 path and checks zero substitution rows/audits, one assignment-end audit and two timetable replacement audits. The first CI run's failure is retained as evidence of the defect; the fix is not considered verified until the new exact-head backend CI passes.
 
 This is a targeted correctness fix, not a broad lock-order redesign. No timetable versioning DDL is started by this change.
+
+
+## 35. V114 preserves V108 trigger security boundary (2026-12-15)
+
+The first V114 CI attempt stopped at the protected-object ownership audit before Go tests. `CREATE OR REPLACE FUNCTION` resets function attributes unless they are restated; V114 had unintentionally changed `validate_v60_staff_substitution()` from the V108 `SECURITY DEFINER` trigger-only boundary to invoker security.
+
+Corrected both V114 up/down migrations to declare `SECURITY DEFINER` and explicitly reassert:
+
+- owner `school_owner`;
+- `SECURITY DEFINER`;
+- fixed `search_path = pg_catalog, public`.
+
+This preserves the runtime's lack of direct UPDATE privileges while the trusted trigger function takes the required locks. The protected-object ownership/definer audit must pass before the PostgreSQL integration test is meaningful. A fresh exact-head CI is running; do not mark V114 complete until ownership, full integration and vet all pass.
