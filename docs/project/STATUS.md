@@ -4710,7 +4710,7 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 - **DONE (test source):** the repository-writer barrier matrix is expanded from 33 to 41 real writer paths, adding timetable version draft creation, timing-set create/update, weekday update, version period create/update, and version entry create/delete. Each path must wait on the existing school mutex before reaching its root-row write.
 - **DONE (test source):** V127 direct substitution and uncovered-period guard probes now hold the exact school mutex first and assert the V127 rejection message, proving the version-scope guard rather than merely the earlier V115 mutex assertion.
-- **DONE (test hardening):** the version-entry PostgreSQL fixture uses a valid 3–32 character username and defers transaction rollback, preventing a failed fixture insert from leaving the pool blocked.
+- **DONE (test hardening):** the version-entry PostgreSQL fixture uses a valid 3–32 character username, explicitly creates a currently effective ongoing teacher assignment required by V88, and defers transaction rollback so setup failures cannot leave the pool blocked.
 - **DONE (Frontend test source):** the Staff navigation click is scoped to the accessible Main navigation landmark, removing the duplicate dashboard shortcut match without changing application behavior.
 - **RUNNING:** exact-head Backend/Frontend CI is required after these corrections.
 - **NEXT DESIGN GATE:** add both-order PostgreSQL interleavings for the publication candidate against substitution, leave approval, period/entry mutation and assignment lifecycle. Do not add a second resource lock or a publication writer until the 41-writer matrix and those interleavings establish the exact protocol.
