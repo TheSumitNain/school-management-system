@@ -97,6 +97,7 @@ func (r *AcademicRepository) CreateTeacherSubjectAssignmentWithDates(ctx context
 	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
 	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if err = lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	if effectiveFrom.IsZero() {
 		effectiveFrom, err = assignmentEffectiveFromForSchoolYear(ctx, tx, schoolID, yearID, today)
 		if err != nil { return nil, err }
@@ -139,6 +140,7 @@ func (r *AcademicRepository) RevokeTeacherSubjectAssignment(ctx context.Context,
 	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return calendarErr }
 	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
+	if err = lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return err }
 	var yearID,sectionID,subjectID,teacherID int64
 	err=tx.QueryRow(ctx,`UPDATE teacher_subject_assignments SET revoked_at=NOW()
 		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL
