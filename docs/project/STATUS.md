@@ -1,3 +1,19 @@
+## 2026-12-15 — School schedule mutex implementation slice
+
+- Strategy decision DONE: first rollout uses one transaction-scoped school schedule writer mutex; fine-grained resource/day keys remain deferred. Decision/trade-offs: [Timetable Versioning Schema Design](../product/TIMETABLE-VERSIONING-SCHEMA-DESIGN.md), section 37.
+- Code added: `schedule_write_lock.go` helper, plus call sites after timezone `FOR SHARE` and before domain/root-row locks in timetable period save/reorder and entry create/update/delete; teacher-subject assignment create/revoke/end/end-with-resolutions; substitution create/cancel/replace; leave create/decision/cancel; staff profile update; staff account disable/re-enable.
+- DeleteTimetableEntry now acquires the authenticated school timezone lock before the mutex. Re-enable is included because it restores active login eligibility for substitution; username/password-only changes remain outside scope.
+- Added `TestSchoolScheduleWriteMutexSerializesTransactionsPostgresIntegration`, which observes the actual PostgreSQL advisory wait event and verifies acquisition after the first transaction commits.
+- Code commits: helper a4e5e1da; timetable a988257a and 56d169e3; assignment b1425ac4 and 678b8f5e; substitution fd0e5bf3; leave 646f39df; staff profile/disable ac44c84b; re-enable b1f9e477; integration test 4b154f93.
+- **RUNNING / validation pending:** backend and frontend workflows were queued for code head `b1f9e477ae5fee4bb467818fdfa3457439a2b13d` (Backend [49458317761](https://github.com/TheSumitNain/school-management-system/actions/runs/49458317761), Frontend [49458317737](https://github.com/TheSumitNain/school-management-system/actions/runs/49458317737); an additional backend run [49458311806](https://github.com/TheSumitNain/school-management-system/actions/runs/49458311806) was also queued). Older attempts for earlier code heads were cancelled by subsequent pushes; they are not validation failures. Do not duplicate CI.
+- **PENDING:** inspect exact-head CI and repair any existing concurrency tests whose observed wait edge moved to the outer mutex; audit complete writer and direct SQL coverage; add writer-level wait-before-row-lock tests and cross-timing-set interval tests (teacher, section, normalized room, adjacent intervals).
+- **BLOCKED:** no DB migration/trigger-only mutex, fine-grained lock migration or timetable versioning DDL until all writer paths, runtime DML trust boundary and PostgreSQL interleavings pass.
+- Manual Staff Substitution admin acceptance and desktop/mobile Light/Dark acceptance remain PENDING. Production DB-role/deployment proof remains BLOCKED pending the deployment provisioning artifact.
+- Safety: no local/persistent `school_management` database, DB role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+- Documentation commits: schema implementation note a4a407fd; audit implementation inventory d6cee96e; this status entry follows.
+
+---
+
 ## 2026-12-15 — Schedule writer lock strategy selected
 
 - Verified the prior latest-head Backend CI and Frontend CI for code head f595a0b15ac96dc9b89da975255fb38ea52af06f: both completed SUCCESS ([Backend 49456520934](https://github.com/TheSumitNain/school-management-system/actions/runs/49456520934), [Frontend 49456520991](https://github.com/TheSumitNain/school-management-system/actions/runs/49456520991)).
