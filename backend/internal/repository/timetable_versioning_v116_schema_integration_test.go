@@ -65,12 +65,6 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 	}
 
 	if _, err := fixture.pool.Exec(ctx, `
-		UPDATE public.timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
-		 WHERE id=$1 AND school_id=$3`, versionID, fixture.adminPrincipalID, fixture.schoolID); err != nil {
-		t.Fatalf("publish version after publication ledger insert: %v", err)
-	}
-
-	if _, err := fixture.pool.Exec(ctx, `
 		INSERT INTO public.timetable_publications
 			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,
 			 priority,timetable_version_id,effective_from,published_by_principal_id,reason)
@@ -79,6 +73,13 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 	); err != nil {
 		t.Fatalf("append root all-week publication: %v", err)
 	}
+
+	if _, err := fixture.pool.Exec(ctx, `
+		UPDATE public.timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
+		 WHERE id=$1 AND school_id=$3`, versionID, fixture.adminPrincipalID, fixture.schoolID); err != nil {
+		t.Fatalf("publish version after publication ledger insert: %v", err)
+	}
+
 
 	// The same timing-set identity can be attached to a legacy period without
 	// changing its period ID or the existing V26 period uniqueness contract.
