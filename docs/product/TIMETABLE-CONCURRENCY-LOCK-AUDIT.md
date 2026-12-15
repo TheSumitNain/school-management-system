@@ -804,3 +804,40 @@ The open source-inventory items from section 38 are now resolved for the current
 This is not proof of a global lock order. The remaining engineering gate is still the cross-writer acquisition protocol for timetable entries/periods, assignment end/replacement, approved leave, substitution create/cancel/replace, employment-profile changes and publication. In particular, cancellation/replacement and leave approval currently acquire some row/period-ID locks after their root rows. Do not introduce a partial resource/day lock. Decide whether the first safe rollout is a school-wide schedule serialization key or a proven sorted fine-grained key set, then force both transaction orders in PostgreSQL before changing triggers or adding versioning DDL.
 
 No application code, migration, API/UI, or database object changed in this source-audit batch.
+
+## 40. Coarse schedule-writer mutex decision and exact source coverage (2026-12-15)
+
+The initial rollout strategy is now selected: one transaction-scoped advisory mutex per school, acquired after the secured timezone row `FOR SHARE` and before every schedule-affecting root-row lock. The rationale and trade-offs are specified in [Timetable Versioning Schema Design](TIMETABLE-VERSIONING-SCHEMA-DESIGN.md), section 37. This is a decision for implementation planning, not a claim that the mutex exists.
+
+### Current repository prefixes and required insertion point
+
+| Writer | Current observed prefix | Required mutex placement |
+|---|---|---|
+| SaveTimetablePeriod / ReorderTimetablePeriod | authorization → timezone `FOR SHARE` → school/year period advisory key → entry/period row locks | Immediately after timezone; before period-set key |
+| SaveTimetableEntry | authorization → timezone `FOR SHARE` → INSERT/UPDATE; UPDATE tuple lock precedes row triggers | Immediately after timezone; before INSERT/UPDATE |
+| DeleteTimetableEntry | authorization → DELETE (no explicit timezone prefix) | Add timezone snapshot/lock, then mutex, then DELETE |
+| EndTeacherSubjectAssignmentWithResolutions | authorization → timezone `FOR SHARE` → assignment `FOR UPDATE` → linked entries | Immediately after timezone; before assignment row |
+| CreateStaffSubstitution | authorization → timezone `FOR SHARE` → entry pre-read → INSERT; V61 trigger locks entry/legacy slot | After timezone and before entry pre-read/INSERT |
+| CancelStaffSubstitution | authorization → timezone `FOR SHARE` → substitution `FOR UPDATE` | Immediately after timezone; before substitution row |
+| ReplaceStaffSubstitution | authorization → timezone `FOR SHARE` → substitution `FOR UPDATE` → cancel + replacement INSERT | Immediately after timezone; before substitution row |
+| Staff leave create/decision | authorization → timezone `FOR SHARE` → per-staff advisory key → leave/profile row locks; V72/V94 trigger slot locks | Immediately after timezone; before per-staff key |
+| UpdateStaffProfile | timezone `FOR SHARE` → refresh-principal advisory → leave-timeline advisory → user/principal rows → profile upsert | Immediately after timezone; before principal/timeline keys |
+| DisableStaffAccount | timezone `FOR SHARE` → refresh-principal advisory → user/principal rows; V112 guard | Immediately after timezone; before principal key |
+| Publication / section override | not implemented | First lock after timezone, before publication-chain and version/entry rows |
+
+Username, password, qualification/certification/experience-only writes and staff login re-enable do not change schedule allocation/employment eligibility and are outside this mutex's initial scope. New staff-account creation creates no timetable assignment and is also outside the initial scope; any future profile-only import or bulk assignment path must join the protocol before it is implemented.
+
+### Locking and correctness implications
+
+- The school mutex must be acquired before the first tuple lock, not from a row-level trigger. An UPDATE/DELETE may already own its target tuple before the trigger starts.
+- Keep timezone `FOR SHARE` before the mutex so Platform Admin timezone changes cannot race school-local date checks; shared timezone locks remain compatible among writers.
+- Keep existing period-set, per-staff, assignment, entry and legacy slot locks as inner locks during the first rollout. Remove/replace legacy keys only in a later separately tested migration.
+- Do not add the mutex to just one path. It is safe only when the complete writer set participates and the runtime DML boundary excludes uncoordinated mutation.
+- Read-only authorization/preflight queries must not take root-row locks before the mutex. If a future authorization implementation adds row locks, it must be reviewed against this order.
+- Use bounded lock/statement timeouts and explicit wait-state assertions; do not use sleep-only tests.
+
+### Next implementation batch
+
+Implement the shared Go transaction helper and integrate it into the listed existing repository methods as one atomic code batch. Correct DeleteTimetableEntry's timezone prefix at the same time. Add tests for mutex wait-before-row-lock behavior and writer participation. Only after the repository writer matrix and runtime privilege boundary are proven should a DB helper/migration or versioning DDL be considered.
+
+No code, SQL migration, API/UI or database object changed in this source/design batch.
