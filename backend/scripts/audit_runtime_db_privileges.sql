@@ -9,6 +9,16 @@
   \quit 2
 \endif
 
+\echo '=== Actual connected session identity (capture from this exact connection) ==='
+SELECT current_database() AS database_name,
+       session_user,
+       current_user,
+       current_setting('role') AS active_role_setting,
+       current_setting('search_path') AS search_path,
+       current_schema() AS current_schema,
+       current_setting('application_name', true) AS application_name,
+       current_timestamp AS captured_at;
+
 \echo '=== Runtime role attributes ==='
 SELECT rolname, rolsuper, rolinherit, rolcreaterole, rolcreatedb,
        rolcanlogin, rolreplication, rolbypassrls
