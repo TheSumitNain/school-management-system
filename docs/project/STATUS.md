@@ -1,3 +1,14 @@
+## 2026-12-15 — Writer-prefix test compile correction
+
+- Expanded writer-prefix test code head `20545fff8278907fb5b2b23477c6c2e5ef209a81` failed at Go compile only: two new valid staff account cases retained the old struct field name `wantErr` after the test switched to `wantSuccess`. No integration test executed on that head.
+- DONE (code): corrected both struct literals in commit `573e019a579d6a1bf49469bd101ad0506bc5db58`.
+- RUNNING / queued: Backend CI [49462014632](https://github.com/TheSumitNain/school-management-system/actions/runs/49462014632) for corrected code head `573e019a579d6a1bf49469bd101ad0506bc5db58`. Do not duplicate it.
+- Frontend CI [49461698714](https://github.com/TheSumitNain/school-management-system/actions/runs/49461698714) continues on the prior test-only code head; TypeScript/Vite build passed and Playwright shards were running. This latest correction changes only backend integration test source.
+- PENDING: confirm compile + writer-prefix integration tests, then repair only a real new failure. No test pass is claimed for the corrected code head yet.
+- Safety: no local/persistent `school_management` database, role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Expanded writer-prefix coverage submitted for validation
 
 - DONE (code): expanded `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration` from seven to eleven real repository writers. Added teacher-assignment end-with-resolutions, staff profile update, staff account disable and staff account re-enable. The last three valid lifecycle operations mutate only their disposable integration fixture; all invalid-target probes remain non-mutating.
