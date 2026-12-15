@@ -4763,3 +4763,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** implement the publish transaction only after the documented source/effective-grant boundary is evidenced; include ledger-specific invalid-case tests and both-order publication-vs-writer PostgreSQL interleavings with actual wait edges and final persisted-state assertions.
 - **BLOCKED:** deployment-owner effective runtime grants/login identity remain unavailable. The V116 append-only ledger is present, but there is still no publish API or date-effective operational resolver. No publication activation is enabled.
 - No code, migration, local/persistent `school_management` database, role or grant changed. PR #8 remains OPEN + DRAFT.
+
+
+## 2026-12-15 — Publish transaction implementation boundary
+
+- **DONE (implementation contract):** documented the exact runtime transaction prefix: timetable authorization -> READ COMMITTED transaction -> secured school timezone row lock / stale-context check -> existing school advisory mutex -> all resolver and eligibility reads -> full affected-date conflict validation -> append publication -> version transition -> audit -> commit. See `TIMETABLE-CONCURRENCY-LOCK-AUDIT.md` section 80.
+- **DONE (test design):** specified runtime-pool vs owner-setup-pool separation, actual `pg_locks` wait-edge polling, both transaction orders, fresh-connection persisted-state assertions, competing publication lineage checks and rollback injection points.
+- **IMPORTANT ROLE SAFETY:** V117 trigger bypasses mutex assertion for superuser or `school_owner` member sessions. Publish proof must execute as disposable `school_runtime`; never add runtime login to `school_owner` to work around grants.
+- **PENDING PRODUCT POLICY:** define how publication handles existing approved leave, substitution and uncovered-period commitments in the affected date interval. Do not silently rewrite/cancel/orphan them.
+- **BLOCKED:** deployment-owner actual runtime login/effective grant evidence remains unavailable. Publish repository/service/handler, resolver and concurrency tests remain gated; no API or activation.
+- No code, migration, local/persistent `school_management` database, role or grant changed. PR #8 remains OPEN + DRAFT.
