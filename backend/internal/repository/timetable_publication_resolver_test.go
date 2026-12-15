@@ -1,6 +1,9 @@
 package repository
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func publication(id, versionID int64, scope string, sectionID *int64, dayScope string, mask, priority int, effective string) TimetablePublication {
 	return TimetablePublication{
@@ -184,6 +187,49 @@ func TestPrepareTimetablePublicationAppendRejectsInvalidCandidateAndChain(t *tes
 		t.Run(tt.name,func(t *testing.T){
 			if _,err:=PrepareTimetablePublicationAppend(tt.ledger,tt.candidate,"2026-04-01","2027-04-01");err==nil{
 				t.Fatal("expected append plan validation error")
+			}
+		})
+	}
+}
+
+func TestTimetablePublicationAffectedDatesUsesHalfOpenWeekdayScope(t *testing.T) {
+	dates, err := TimetablePublicationAffectedDates("2026-04-06", "2026-04-10", "selected_weekdays", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"2026-04-06", "2026-04-08"}
+	if !reflect.DeepEqual(dates, want) {
+		t.Fatalf("affected dates=%v, want %v", dates, want)
+	}
+
+	allDays, err := TimetablePublicationAffectedDates("2026-04-06", "2026-04-09", "all_week", 127)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantAll := []string{"2026-04-06", "2026-04-07", "2026-04-08"}
+	if !reflect.DeepEqual(allDays, wantAll) {
+		t.Fatalf("all-week dates=%v, want %v", allDays, wantAll)
+	}
+}
+
+func TestTimetablePublicationAffectedDatesRejectsInvalidIntervalsAndMasks(t *testing.T) {
+	tests := []struct {
+		name string
+		start string
+		end string
+		scope string
+		mask int
+	}{
+		{name: "empty interval", start: "2026-04-06", end: "2026-04-06", scope: "all_week", mask: 127},
+		{name: "reversed interval", start: "2026-04-07", end: "2026-04-06", scope: "all_week", mask: 127},
+		{name: "invalid all-week mask", start: "2026-04-06", end: "2026-04-07", scope: "all_week", mask: 1},
+		{name: "invalid selected mask", start: "2026-04-06", end: "2026-04-07", scope: "selected_weekdays", mask: 127},
+		{name: "unknown scope", start: "2026-04-06", end: "2026-04-07", scope: "weekday", mask: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := TimetablePublicationAffectedDates(tt.start, tt.end, tt.scope, tt.mask); err == nil {
+				t.Fatal("expected affected-date validation error")
 			}
 		})
 	}
