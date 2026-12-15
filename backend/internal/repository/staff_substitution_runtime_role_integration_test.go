@@ -364,9 +364,15 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 		}
 	}
 	// The substitution runtime fixture must not have table-level or
-	// column-level DML on the authoritative source relations. Table-level
+	// column-level DML on authoritative school, academic and schedule source
+	// relations. Include the period catalog and every timetable foreign-key
+	// source, not only the relations read by the candidate query. Table-level
 	// checks alone miss column grants, so inspect both surfaces.
-	for _,table:=range []string{"schools","timetable_entries","staff_profiles","users","teacher_subject_assignments","auth_principals","staff_leave_requests"} {
+	for _,table:=range []string{
+		"schools","academic_years","classes","sections","subjects","timetable_periods",
+		"timetable_entries","staff_profiles","users","teacher_subject_assignments",
+		"auth_principals","staff_leave_requests",
+	} {
 		var canInsert,canUpdate,canDelete,canTruncate bool
 		if err=runtimePool.QueryRow(ctx,`SELECT
 			has_table_privilege(current_user,$1,'INSERT'),
