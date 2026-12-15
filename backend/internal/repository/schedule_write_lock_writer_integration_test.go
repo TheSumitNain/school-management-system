@@ -11,8 +11,8 @@ import (
 // TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration holds the
 // outer school mutex, starts representative real repository writers, and
 // observes each transaction waiting on that mutex before it can reach its
-// domain/root-row lock or write. Each operation then resumes and exits through
-// its deliberately missing/invalid target, leaving no business mutation.
+// domain/root-row lock or write. Invalid-target probes remain read-only;
+// valid profile/account probes mutate only this disposable integration fixture.
 func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := NewAcademicRepository(fixture.pool)
@@ -20,7 +20,7 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 	futureCoverDate := time.Now().AddDate(0, 0, 14).Format("2006-01-02")
 	cases := []struct {
 		name    string
-		wantErr bool
+		wantSuccess bool
 		run     func(context.Context) error
 	}{
 		{
@@ -82,7 +82,7 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 		},
 		{
 			name: "staff profile update",
-			wantErr: false,
+			wantSuccess: true,
 			run: func(ctx context.Context) error {
 				_, err := NewUserRepository(fixture.pool).UpdateStaffProfile(ctx, fixture.adminPrincipalID,
 					fixture.schoolID, fixture.staffPrincipalID, models.StaffProfile{
@@ -154,11 +154,11 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 
 			select {
 			case operationErr := <-result:
-				if testCase.wantErr && operationErr == nil {
-					t.Fatal("invalid/missing-target probe unexpectedly succeeded")
-				}
-				if !testCase.wantErr && operationErr != nil {
+				if testCase.wantSuccess && operationErr != nil {
 					t.Fatalf("valid writer probe failed after mutex release: %v", operationErr)
+				}
+				if !testCase.wantSuccess && operationErr == nil {
+					t.Fatal("invalid/missing-target probe unexpectedly succeeded")
 				}
 			case <-ctx.Done():
 				t.Fatalf("repository writer did not resume after mutex release: %v", ctx.Err())
