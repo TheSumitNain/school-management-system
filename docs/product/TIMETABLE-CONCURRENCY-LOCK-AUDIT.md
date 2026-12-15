@@ -1890,3 +1890,25 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - No deployed target runtime is currently identified. Treat its evidence as a future production-release gate, not a blocker to development implementation.
 
 **Status:** source/contract audit only. Development implementation is now authorized by the revised project boundary; no application code, migration, database, role, grant, secret or production setting changed in this documentation batch; no tests run. The next development batch is the atomic publication repository/owner-controlled database operation plus both-order PostgreSQL concurrency and negative actor/tenant tests.
+
+
+## 101. Version-owned timetable slot uniqueness must be isolated from legacy rows (2026-12-15)
+
+### Source finding
+
+- V26 defines `ux_timetable_entries_section_slot` and `ux_timetable_entries_teacher_slot` as unconditional unique indexes. Their keys omit `timetable_version_id`, so they serialize the whole academic year's legacy and version-owned rows into one slot namespace.
+- V116 adds nullable `timetable_entries.timetable_version_id` specifically to support version-owned content while retaining the legacy `NULL` path. V117 guards published-version immutability; it does not change the V26 slot-index key space.
+- Consequence: without a version-aware index migration, two different timetable versions cannot stage alternative entries for the same section or teacher weekly slot. This blocks safe parallel draft revisions and would make publication conflict checks depend on legacy-global uniqueness rather than the selected version's complete schedule.
+
+### V129 implementation
+
+- `000129_isolate_timetable_entry_slot_uniqueness_by_version` replaces the two global indexes with four partial unique indexes: the original index names now apply only to `timetable_version_id IS NULL` legacy rows; two additional indexes enforce section and teacher slot uniqueness within each non-NULL version ID.
+- The down migration checks whether any section or teacher weekly slot is duplicated across rows before restoring V26's global indexes. If parallel-version data exists, rollback fails explicitly rather than deleting or merging timetable entries.
+- `timetable_versioned_entry_slot_indexes_integration_test.go` asserts all four indexes are unique, valid and have the intended NULL/non-NULL predicates and version-aware key columns. This is catalog-level PostgreSQL coverage; a positive/negative multi-version entry-write behavior test remains desirable before publication API exposure.
+
+### Dependency update
+
+- Complete V129 migration-chain and PostgreSQL CI validation before continuing the publish transaction.
+- The publish transaction still must independently validate actor/tenant scope, live `timetable.manage` permission, draft/readiness, chain tip, effective date, operational impact and atomic ledger/version/audit behavior. V129 only enables separate draft-version slot namespaces; it does not establish publication readiness or resolve timetable dates.
+
+**Status:** V129 migration and catalog integration test added to the development branch. No persistent database was migrated. Exact-head CI is required before marking the schema slice validated.
