@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -18,6 +19,16 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 	repo := NewAcademicRepository(fixture.pool)
 
 	futureCoverDate := time.Now().AddDate(0, 0, 14).Format("2006-01-02")
+    var teacherRoleID int64
+    if err := fixture.pool.QueryRow(fixture.ctx, `
+        SELECT id FROM roles
+         WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
+           AND role_key='teacher' AND is_system=TRUE
+    `, fixture.schoolID).Scan(&teacherRoleID); err != nil {
+        t.Fatalf("load school Teacher role for mutex probes: %v", err)
+    }
+    roleRepo := NewRoleRepository(fixture.pool)
+    joiningDate := time.Now().AddDate(0, 0, -30)
 	cases := []struct {
 		name    string
 		wantSuccess bool
@@ -169,6 +180,40 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 				return err
 			},
 		},
+        {
+            name: "staff account onboarding",
+            wantSuccess: true,
+            run: func(ctx context.Context) error {
+                _, err := NewUserRepository(fixture.pool).CreateStaffAccountWithProfile(
+                    ctx, fixture.adminPrincipalID, fixture.schoolID,
+                    fmt.Sprintf("mutex-onboarding-%d", fixture.schoolID),
+                    "mutex-onboarding-password-hash",
+                    models.StaffProfile{
+                        StaffType: "non_teaching",
+                        EmployeeCode: fmt.Sprintf("MUTEX-ONBOARD-%d", fixture.schoolID),
+                        FullName: "Mutex Onboarding Probe",
+                        Designation: "Office Staff",
+                        MobileNumber: "9876543298",
+                        JoiningDate: &joiningDate,
+                    },
+                )
+                return err
+            },
+        },
+        {
+            name: "teacher role assignment",
+            run: func(ctx context.Context) error {
+                return roleRepo.AssignStaffRole(ctx, fixture.adminPrincipalID, fixture.schoolID,
+                    999999999, teacherRoleID)
+            },
+        },
+        {
+            name: "teacher role revocation",
+            run: func(ctx context.Context) error {
+                return roleRepo.RevokeStaffRole(ctx, fixture.adminPrincipalID, fixture.schoolID,
+                    999999999, teacherRoleID)
+            },
+        },
 		{
 			name: "staff account disable",
 			wantSuccess: true,

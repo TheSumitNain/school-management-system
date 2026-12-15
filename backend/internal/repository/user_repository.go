@@ -366,6 +366,16 @@ func (r *UserRepository) CreateStaffAccountWithProfile(
         }
     }
 
+    // Staff profile creation and default Teacher-role onboarding change the
+    // set of principals eligible for timetable assignments and substitution.
+    // Serialize that lifecycle write before inserting the principal/profile.
+    if err := lockStaffProfileSchoolTimezone(ctx, tx, schoolID); err != nil {
+        return nil, fmt.Errorf("verify school timezone before staff onboarding: %w", err)
+    }
+    if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+        return nil, err
+    }
+
 	var user models.User
 	err = tx.QueryRow(ctx, `
 		INSERT INTO users (school_id, username, password_hash, status)
