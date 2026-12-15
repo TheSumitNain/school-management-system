@@ -734,3 +734,28 @@ These keys are valid for today's single period set per academic year, but cannot
 The resource/day protocol must cover, as one atomic design, timetable entry insert/update/delete, period/timing-set edits and reorder, substitution create/replace/cancel, leave approval and date changes, teacher-subject assignment end/replacement, staff employment/login disable and end-date updates, and version publication/section override changes. Each writer must resolve the complete old+new affected resource set, acquire canonical keys in one deterministic order, re-read/revalidate after acquiring them, then mutate. If its dependency set changed, it must abort/retry rather than acquire newly discovered keys out of order.
 
 **No resource/day advisory lock has been added yet.** Do not ship a partial lock migration for only entry or substitution writers. The next work item is a single writer matrix and transaction/trigger lock-order proof, followed by adversarial PostgreSQL tests for concurrent overlapping intervals across distinct timing-set period IDs. Existing V114 assignment-effective-date fix is independently CI-verified (backend run 49455207102 passed migration ownership/ACL audit, full PostgreSQL integration and `go vet`).
+
+
+## 37. Writer matrix and transaction-boundary ordering (2026-12-15)
+
+The source audit has now mapped the principal mutation entry points. This is a design inventory, not a claim that one global order is already satisfied.
+
+| Writer | Current first relevant domain lock | Current additional lock(s) / enforcement | Gap for canonical interval locks |
+|---|---|---|---|
+| Timetable entry create/update | School timezone row `FOR SHARE` in repository | V26 trigger validates assignment; exact period-ID unique indexes | No explicit old/new teacher+section+room/day lock; UPDATE does not explicitly lock/read old resource set before changing it |
+| Timetable entry delete | Repository DELETE (no explicit timezone/resource prefix) | FK and substitution constraints/triggers | No canonical resource/day lock; must lock old teacher+section+room/day before delete |
+| Period save/reorder | Timezone row; period-set advisory key `school+AY` | Linked entries `FOR UPDATE` sorted by ID, then period rows; substitution history check | Needs all affected resource/day keys before timing interval changes; new and old intervals across timing sets must be revalidated |
+| Substitution create/replace | V61 covered timetable entry `FOR UPDATE` | Teacher+weekday+period-ID advisory key; V60 locks eligibility assignment; V71 checks leave | Period-ID key must become canonical time-independent resource/day identity; old and new substitute keys both needed on replace |
+| Substitution cancel | Substitution row mutation | Existing trigger/row constraints | Must release/revalidate affected resource/day state in same transaction; inspect exact cancel path before final order |
+| Leave create/update/approve | Timezone row; per-school/staff advisory key; leave request row lock | V72/V94 trigger locks teacher+weekday+period-ID keys in weekday/period order and checks active covers | Trigger currently takes slot locks after target leave row is being updated; must redesign transaction boundary if resource locks must precede all root rows |
+| Teacher assignment end/replace | Timezone row; assignment row `FOR UPDATE` | Linked timetable entries `FOR UPDATE` sorted by ID; replacement assignment `FOR UPDATE`; deletes/reassignments | Must acquire affected teacher+section+room/day keys before assignment root row and linked entries; replacement may change teacher key set |
+| Staff employment/login lifecycle | Not yet fully mapped across all lifecycle triggers/repositories | V106–V112 enforce employment, leave, joining and login rules | Must enumerate every profile/user update path and prove how it coordinates with assignments, substitutions and resource keys before protocol sign-off |
+| Version publication/section override | Not implemented in current versioned form | Proposed publication chain key by school/AY/scope | Must lock publication chain and complete resource/day set before switching effective snapshots |
+
+### Ordering consequence
+
+The proposed shared resource/day lock cannot simply be inserted into V61 or `SaveTimetableEntry` in isolation. Leave approval's trigger currently acquires period slot keys during a leave-row update; assignment-end owns its assignment row before locking linked entries; period save/reorder uses a separate year-level advisory lock before entry locks. A consistent implementation must move complete dependency discovery and canonical key acquisition to a transaction boundary that runs before the relevant root-row locks, or provide an equally strong, formally proven protocol with no reverse acquisition path.
+
+For updates/replacements, the writer must include both old and new resources (teacher, section, normalized room, weekday) and all days affected by leave/date ranges. It must re-read the complete dependency set after obtaining locks. No code migration is safe until staff lifecycle and cancellation paths are also mapped and the full wait-for graph is acyclic.
+
+**Decision:** continue design and adversarial test planning only. No lock key was added or partially rolled out in this batch.
