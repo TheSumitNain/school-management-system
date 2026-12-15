@@ -160,7 +160,7 @@ CREATE TABLE public.timetable_publications (
         FOREIGN KEY (section_id, school_id, academic_year_id)
         REFERENCES public.sections (id, school_id, academic_year_id) ON DELETE RESTRICT,
     CONSTRAINT timetable_publications_version_scope_fkey
-        FOREIGN KEY (timetable_version_id, school_id, academic_year_id, scope_type, scope_key)
+        FOREIGN KEY (timetable_version_id, school_id, academic_year_id, scope_type, scope_key, day_scope_type, weekday_mask, priority)
         REFERENCES public.timetable_versions (id, school_id, academic_year_id, scope_type, scope_key, day_scope_type, weekday_mask, priority) ON DELETE RESTRICT,
     CONSTRAINT timetable_publications_supersedes_fkey
         FOREIGN KEY (supersedes_publication_id, school_id, academic_year_id, scope_type, scope_key, day_scope_type, weekday_mask)
