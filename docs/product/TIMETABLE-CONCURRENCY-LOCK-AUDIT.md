@@ -610,3 +610,26 @@ V103's `lock_school_timezone_row(bigint)` takes a `FOR SHARE` row lock. Concurre
 4. The first versioned-lock migration must preserve the proven legacy interleavings above while replacing period-ID resource identity. Add corresponding tests to the new resource-key helper before switching any existing writer.
 
 **Decision:** the legacy concurrency baseline is substantially covered; do not rewrite or duplicate those tests. The next new test batch should target the new resource/day key across different timing-set IDs, then publication-vs-substitution once versioning tables exist. No code or DB object changed in this audit.
+
+
+## 31. Critical remaining assignment-row / entry-row cycle (2026-12-15)
+
+A deeper review of the existing test bodies narrows the earlier concurrency conclusion: the legacy suite proves several serial outcomes, but it does **not** yet prove the assignment-end/substitution pair is deadlock-free under the exact crossed-lock interleaving.
+
+### Source-confirmed opposing prefixes
+
+- `EndTeacherSubjectAssignmentWithResolutions` begins by locking the teacher-subject assignment row `FOR UPDATE`, then locks linked timetable entries in ascending ID order `FOR UPDATE`.
+- Substitution creation's V61 BEFORE trigger locks the referenced timetable entry `FOR UPDATE` first. V60 substitution validation later locks the matching `teacher_subject_assignments` row `FOR UPDATE`.
+- Therefore the potential cycle is: assignment-end owns assignment and waits for entry; substitution owns entry and waits for assignment. The school timezone row lock is `FOR SHARE` and compatible between these writers; it does not resolve this assignment/entry row-lock inversion.
+
+### What the existing tests actually prove
+
+- `TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgresIntegration` pauses assignment-end after it has already locked both assignment and linked entry; substitution then waits on the entry. It does not create the crossed state.
+- `TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration` forces the substitution dependency to exist/acquire its assignment before assignment-end proceeds; assignment-end then rejects the end. It does not hold assignment in one transaction and entry in the other at the same time.
+- The entry-update/delete, period edit/reorder and leave/substitution tests listed in section 30 remain valid for their documented orderings. Do not duplicate them.
+
+### Required next proof and likely protocol direction
+
+Before versioning DDL, add a bounded PostgreSQL test that demonstrates the crossed assignment/entry lock state with exact backend PIDs and wait edges. A safe implementation direction is a shared resource/day advisory lock acquired **before** either root row lock by every writer that can affect the same teacher/section/room/day. Assignment-end, substitution, entry edits, timing edits, leave, staff employment/login lifecycle and publication must all participate; otherwise the advisory lock only masks part of the cycle. Resource collection must be read optimistically, locks acquired in deterministic order, then the full resource/dependency set re-read and validated before mutation. If a stable complete resource set cannot be acquired, abort/retry with a bounded domain response rather than waiting in a second inconsistent order.
+
+The resource/day identity in section 30 remains the proposal for cross-timing-set conflicts. The global order and staged migration sequence remain unapproved. No code, migration or DB object changed in this section.
