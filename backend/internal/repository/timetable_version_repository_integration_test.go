@@ -194,6 +194,15 @@ func TestTimetableVersionConfigurationFunctionsPostgresIntegration(t *testing.T)
 	}
 	if _,err := tx.Exec(fixture.ctx,"ROLLBACK TO SAVEPOINT invalid_timing_set_update"); err != nil { t.Fatalf("rollback invalid timing set update: %v",err) }
 
+	var initialReady bool
+	var initialUnresolved, initialMissingPeriods int
+	var initialBlockers []string
+	if err := tx.QueryRow(fixture.ctx, "SELECT is_ready,unresolved_weekday_count,missing_period_count,blockers FROM public.get_timetable_version_readiness($1,$2,$3)", fixture.schoolID,fixture.academicYearID,version.ID).Scan(&initialReady,&initialUnresolved,&initialMissingPeriods,&initialBlockers); err != nil {
+		t.Fatalf("evaluate initial needs-review readiness: %v",err)
+	}
+	if initialReady || initialUnresolved!=1 || initialMissingPeriods!=0 || len(initialBlockers)!=1 {
+		t.Fatalf("initial readiness ready=%v unresolved=%d missing_periods=%d blockers=%v; want unresolved weekday blocker",initialReady,initialUnresolved,initialMissingPeriods,initialBlockers)
+	}
 	var weekdayState string; var linkedTimingSetID *int64
 	if err := tx.QueryRow(fixture.ctx, "SELECT day_state,timing_set_id FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)", fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, 6, "working", timingSetID).Scan(&weekdayState,&linkedTimingSetID); err != nil { t.Fatalf("set selected Saturday as working: %v", err) }
 	if weekdayState != "working" || linkedTimingSetID == nil || *linkedTimingSetID != timingSetID { t.Fatalf("working weekday state=%q timing_set_id=%v, want working and %d", weekdayState,linkedTimingSetID,timingSetID) }

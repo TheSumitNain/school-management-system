@@ -375,6 +375,12 @@ export function TimetableManagementPage({ permissions }: Props) {
         timing_set_id: dayState === "working" ? timingSetID ?? weekday.timing_set_id ?? null : null,
       });
       setVersionWeekdays(current => current.map(item => item.iso_weekday === result.weekday.iso_weekday ? result.weekday : item));
+      try {
+        const readinessResult = await getTimetableVersionReadiness(yearID, selectedVersionID);
+        setVersionReadiness(readinessResult.readiness);
+      } catch {
+        setVersionReadiness(null);
+      }
       notifyToast("success", weekdays[weekday.iso_weekday - 1] + " configuration saved.");
     } catch (reason) {
       const message = errorText(reason);
