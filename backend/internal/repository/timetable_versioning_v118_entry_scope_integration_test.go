@@ -60,13 +60,27 @@ func TestTimetableVersionedEntryMustMatchWeekdayTimingSetPostgresIntegration(t *
 		t.Fatalf("create other timing-set period: %v", err)
 	}
 
-	_, err = tx.Exec(ctx, `
+	weekdaySavepoint, err := tx.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin invalid-weekday savepoint: %v", err)
+	}
+	_, weekdayErr := weekdaySavepoint.Exec(ctx, `
 		INSERT INTO public.timetable_entries(school_id,academic_year_id,timetable_version_id,section_id,period_id,day_of_week)
 		VALUES($1,$2,$3,1,$4,2)`, fixture.schoolID, fixture.academicYearID, versionID, firstPeriodID)
-	requirePostgresSQLState(t, err, "23514")
+	if err := weekdaySavepoint.Rollback(ctx); err != nil {
+		t.Fatalf("rollback invalid-weekday savepoint: %v", err)
+	}
+	requirePostgresSQLState(t, weekdayErr, "23514")
 
-	_, err = tx.Exec(ctx, `
+	timingSavepoint, err := tx.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin mismatched-timing-set savepoint: %v", err)
+	}
+	_, timingErr := timingSavepoint.Exec(ctx, `
 		INSERT INTO public.timetable_entries(school_id,academic_year_id,timetable_version_id,section_id,period_id,day_of_week)
 		VALUES($1,$2,$3,1,$4,1)`, fixture.schoolID, fixture.academicYearID, versionID, secondPeriodID)
-	requirePostgresSQLState(t, err, "23514")
+	if err := timingSavepoint.Rollback(ctx); err != nil {
+		t.Fatalf("rollback mismatched-timing-set savepoint: %v", err)
+	}
+	requirePostgresSQLState(t, timingErr, "23514")
 }
