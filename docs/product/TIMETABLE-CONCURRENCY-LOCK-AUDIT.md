@@ -1363,7 +1363,7 @@ Each test must observe the actual advisory-lock wait edge in `pg_locks`, release
 
 Before implementation, complete a source + effective-grant inventory for every relation read by the resolver/validator and every DML route affecting its inputs. The deployment owner's actual runtime grant artifact remains BLOCKED; disposable CI role grants are not production proof. V127 keeps substitutions on legacy entries until the resolver is implemented, so no version-owned entry may become operational in this batch.
 
-**Status:** resolution/conflict semantics documented; coarse mutex remains CONDITIONAL, not yet accepted. Publication DDL, resolver API, activation and new resource-lock families remain PENDING until the two-order PostgreSQL proof and writer/grant inventory pass. No application code, migration, database, role or grant changed in this design-only batch.
+**Status:** resolution/conflict semantics documented; operational-record policy is decided in section 81. The existing timezone-row-lock → school-mutex prefix is verified in repository source and the 41-writer matrix, but its sufficiency for publication remains CONDITIONAL until publication-specific two-order PostgreSQL proof and deployment-grant evidence pass. Publication DDL, resolver API and activation remain PENDING. No new resource-lock family is proposed.
 
 
 ## 76. V127 exact-head CI fixture correction (2026-12-15)
@@ -1473,11 +1473,11 @@ The V117 mutex trigger is a **check-only assertion** and explicitly bypasses the
 
 ### Still not authorized / unresolved
 
-- Operational policy is not yet specified for an existing approved leave, substitution, or uncovered period that intersects a candidate's affected date interval. The publish validator must not silently cancel, rewrite or orphan these commitments. Product policy must say whether publication is blocked, accepted with preserved snapshot, or requires an explicit reconciliation workflow; do not infer it from the current lock matrix.
+- Operational policy is decided in section 81: preserve leave and historical records; hard-block only affected active future substitutions/open uncovered decisions that would detach from their exact lesson/date; never reconcile inside publish. The validator must expose those blockers in impact preview.
 - Deployment-owner actual runtime identity/effective grant evidence remains BLOCKED. The transaction sequence above is a design contract, not production grant approval.
 - The publish repository method, service interface, handler/route, request/response, audit event schema and effective-date resolver remain unimplemented. Do not expose an API or mark publication complete until the operational commitment policy and grant evidence are resolved and both-order integration proof passes.
 
-**Status:** implementation sequence is review-ready; code remains intentionally gated. No code, migration, local/persistent database, role, grant or production setting changed in this section.
+**Status:** implementation sequence is review-ready; operational policy is decided in section 81. Code remains intentionally gated on deployment evidence and concurrency proof. No code, migration, local/persistent database, role, grant or production setting changed in this section.
 
 ## 81. Operational-record policy for timetable publication — DECIDED (2026-12-15)
 
@@ -1526,7 +1526,7 @@ Do not request or store secret values. Do not run this audit against the persist
 
 ### Consequence
 
-The product-policy proposal in section 81 is now the only remaining product decision identified in this publication design slice. The code implementation remains gated on an explicit accepted policy and deployment-owner evidence. CI remains a separate code-quality signal and cannot clear either gate.
+The operational-record product decision is now recorded in section 81. The remaining external gate is deployment-owner evidence for the actual runtime identity/effective grants. CI remains a separate code-quality signal and cannot clear that gate.
 
 **Status:** repository evidence inventory complete; deployment evidence not supplied. No code, migration, local/persistent database, role, grant, secret, or production setting changed.
 
@@ -1556,11 +1556,51 @@ V117 requires a matching ledger row before a draft can transition to `published`
 
 ### Next implementation slices and gates
 
-1. Obtain explicit product confirmation for section 81's operational-record policy.
+1. Product policy is decided in section 81; no further confirmation is pending for the hard-block rule.
 2. Obtain deployment-owner runtime identity/effective-grant evidence defined in section 82.
-3. Only after both gates, implement the READ COMMITTED publication transaction using section 80's timezone-row-lock → school-mutex → chain-tip/read-set/write order.
+3. Once deployment evidence is reviewed and publication-specific concurrency/source gates pass, implement the READ COMMITTED publication transaction using section 80's timezone-row-lock → school-mutex → chain-tip/read-set/write order.
 4. Add a shared date-effective resolver and non-mutating impact preview using sections 75 and 79; section overrides replace school defaults in full, and gaps remain explicit.
 5. Add both-order PostgreSQL interleavings, real `pg_locks` wait-edge assertions, concurrent publisher/rollback tests, and actual disposable `school_runtime` execution.
 6. Wire the publish/preview UI and all date-resolved timetable views to the same backend resolver.
 
 **Status:** schema/source audit complete; no redundant date-end migration proposed. Publish transaction, resolver, preview, API/UI activation and concurrency proof remain pending/gated. No application code, migration, database, role, grant or production setting changed.
+
+## 84. Publication concurrency proof plan — existing infrastructure cross-check (2026-12-15)
+
+### Existing lock prefix verified in current source
+
+- `backend/internal/repository/academic_repository.go` defines `lockAcademicScheduleWrite`. It obtains the authenticated calendar timezone snapshot, calls `lockAndVerifySchoolTimezone`, then calls `lockSchoolScheduleWrite`. The secured timezone-row lock therefore precedes the shared per-school transaction advisory mutex.
+- `timetable_version_repository.go` uses `lockAcademicScheduleWrite` before reading the academic year or invoking guarded draft/timing-set/weekday write functions.
+- `timetable_repository.go` uses the explicit same prefix for legacy and version-owned period/entry writes, then takes narrower period/version/entry locks.
+- `schedule_write_lock_writer_integration_test.go` holds the outer school mutex and observes the real advisory waiter through `pg_locks`; its 41 repository-writer cases include legacy timetable operations, assignment lifecycle, Teacher-role/employment/account changes, leave/manual attendance leave, substitution/uncovered operations, and version/timing/weekday/period/entry writers.
+- Existing real two-order coverage includes leave approval vs substitution assignment (`staff_leave_substitution_concurrency_v72_integration_test.go`) and substitution vs period reorder in both lock orders (`timetable_period_substitution_concurrency_integration_test.go` and its reverse-order companion). These are reusable patterns, not publication proof.
+
+### Publication-specific gaps that remain
+
+1. No publish repository transaction exists to act as one participant in the races. No publish endpoint or date resolver exists. Do not add a speculative concurrency test against a fake transaction.
+2. The existing 41-writer matrix proves each covered repository writer queues behind the mutex; it does not prove the publication read-set is complete, that the publish caller keeps the mutex through validation/ledger/version/audit commit, or that resolver decisions reflect the winning writer's committed state.
+3. Existing V117 direct-write guard probes prove a restricted runtime write is rejected without the mutex and accepted with it, but do not prove the new publish path's complete transaction prefix or production runtime grants.
+4. Existing leave/substitution and period/substitution race tests use their own domain/slot-lock interleavings. Publication tests must explicitly prove the new coarse-mutex wait edge and final publication/operational/audit state; do not count the existing tests as a substitute.
+
+### Required publication integration suite after the transaction exists
+
+| Race family | Required order A | Required order B | Final-state assertions |
+|---|---|---|---|
+| Substitution create/replace/cancel | writer owns mutex; publish waits, then sees committed cover and hard-blocks only if detached | publish owns mutex and commits; writer re-reads effective lesson and is rejected or proceeds only if still valid | one immutable cover snapshot; no orphan; no unintended audit |
+| Open uncovered decision resolution | resolution commits first; publish sees resolved historical decision and preserves it | publish commits first; resolution revalidates exact lesson/date and rejects if stale | uncovered lifecycle and audit event remain consistent |
+| Leave approval/cancellation/manual leave | leave writer commits first; publish reads canonical effective interval | publish commits first; leave writer revalidates against the new effective timetable | leave state unchanged except requested leave action; no detached cover |
+| Legacy + version-owned period/entry edits | edit commits first; publish validates latest periods/entries | publish commits first; edit revalidates published/draft immutability and conflicts | no partial period swap/entry write; correct audit count |
+| Teacher assignment / Teacher-role / employment lifecycle | lifecycle writer commits first; publish rejects newly ineligible allocation | publish commits first; lifecycle operation applies existing dependency guards | no published ineligible teacher allocation; exact audit count |
+| Competing publication on same chain | publisher A commits; B re-reads chain tip after mutex and appends only a later valid successor or rejects | publisher B wins symmetrically | one linear chain, no fork, one audit per successful publication |
+
+Every case must use independent transactions/connections, assert the matching advisory lock wait edge in `pg_locks`, release the holder, and query committed state on a fresh connection. Add failure injection after ledger insert and after version transition; ledger row, version status and audit must roll back together. Use the disposable `school_runtime` login for the application transaction; owner/setup pool is fixture-only. Keep READ COMMITTED and the timezone-row-lock → mutex prefix.
+
+### Execution order / no duplicate work
+
+- Reuse the existing 41-writer matrix and passing leave/substitution/period race tests; do not expand or rerun them without a source change.
+- First obtain/review deployment-owner identity and effective-grant evidence (section 82). If unavailable, publication runtime implementation remains blocked; do not substitute the developer's persistent database or migration-owner connection.
+- Once the gate is cleared, implement the publication repository transaction and resolver as one coherent backend slice, then add the publication-specific races using the existing fixture/barrier patterns. Only after those pass should handler/service/API and UI be wired.
+- Product policy is already decided in section 81: affected future covers/open uncovered decisions hard-block publish; reconciliation is separate and out of scope for initial publish.
+
+**Status:** source-prefix and existing-test inventory complete; publication-specific concurrency proof remains PENDING because the publication transaction does not yet exist. Deployment runtime evidence remains BLOCKED. No code, migration, database, role, grant or production setting changed in this audit batch.
+
