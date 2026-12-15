@@ -1,14 +1,13 @@
-## 2026-12-15 — V120 updater fixture correction (CI pending)
+## 2026-12-15 — V120 updater fixture correction (exact-head CI running)
 
-- **CI evidence:** Backend run [49496031310](https://github.com/TheSumitNain/school-management-system/actions/runs/49496031310) completed migration application, restricted-runtime ACL audit and protected-object ownership checks successfully, then failed only the V120 integration test. Exact failure: `timetable_entries.updated_by_principal_id` was NULL (SQLSTATE `23502`) in the versioned-entry fixture. Frontend run [49496031487](https://github.com/TheSumitNain/school-management-system/actions/runs/49496031487) **PASS**: TypeScript/Vite build and all four Playwright shards passed.
-- **DONE (fixture correction):** commit `6d89de12d7006c6c6d46e1079dc75f3afa68cb0a` supplies both `created_by_principal_id` and `updated_by_principal_id` from the same authenticated fixture admin principal for the V120 versioned entry. Production schema and behavior are unchanged.
-- **RUNNING / validation pending:** trigger exact-head Backend and Frontend PR CI for commit `6d89de12d7006c6c6d46e1079dc75f3afa68cb0a`; do not claim PASS until PostgreSQL integration and `go vet` complete. Do not duplicate active jobs.
-- **NEXT PENDING:** after exact-head CI passes, continue cross-timing-set teacher/section/normalized-room half-open interval conflict design and adversarial tests (adjacent intervals accepted).
+- **Failure evidence:** Backend run [49496031310](https://github.com/TheSumitNain/school-management-system/actions/runs/49496031310) passed disposable migration application, restricted-runtime ACL audit and protected-object ownership checks, then failed only the V120 integration fixture because `timetable_entries.updated_by_principal_id` was NULL (SQLSTATE `23502`). Frontend run [49496031487](https://github.com/TheSumitNain/school-management-system/actions/runs/49496031487) passed build and all four Playwright shards.
+- **DONE:** code commit `6d89de12d7006c6c6d46e1079dc75f3afa68cb0a` supplies both creator and updater principal IDs from the same fixture admin principal. No production schema/behavior change.
+- **RUNNING / exact-head validation:** docs checkpoint commit `7e1a11d7341898e660f09f4542bc013fac4c508b` triggered Backend run [49507927787](https://github.com/TheSumitNain/school-management-system/actions/runs/49507927787) and Frontend run [49507927689](https://github.com/TheSumitNain/school-management-system/actions/runs/49507927689). Backend disposable migration, role-separation, runtime ACL audit and protected ownership checks have passed; full Go/PostgreSQL integration is running and `go vet` is pending. Frontend TypeScript/Vite build passed; all four Playwright shards are running. An earlier run on the code commit was automatically cancelled when the docs commit triggered the current exact-head runs; it is not counted as validation.
+- **NEXT PENDING:** after exact-head CI passes, implement and adversarially test cross-timing-set teacher, section and normalized-room conflicts using half-open time intervals; adjacent periods must remain valid.
 - **OPEN / BLOCKED:** production runtime-role provisioning evidence and authenticated timetable acceptance remain separate gates. PR #8 remains OPEN + DRAFT.
 - **Safety:** no local/persistent `school_management` DB, migration, role, grant, secret or production setting was touched. CI uses disposable database fixtures only.
 
----
-## 2026-12-15 — Current timetable mutex + V116 foundation checkpoint
+---## 2026-12-15 — Current timetable mutex + V116 foundation checkpoint
 
 - **Branch:** `feature/academic-assignment-lifecycle`; application/test code head: `27330146073e3d0b73a6f27f7e695a8f4c90f175`. PR #8 remains **OPEN + DRAFT**, base `work`.
 - **DONE / backend validated:** 21-case repository writer-prefix matrix, including timetable, assignment, substitution, leave, staff profile/account and class in-charge lifecycle paths, passed Backend CI on `8ed1d2cc` (run [49467132827](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132827)).
