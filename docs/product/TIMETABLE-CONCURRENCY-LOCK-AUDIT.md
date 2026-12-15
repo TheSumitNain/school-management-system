@@ -938,3 +938,13 @@ Files:
 - `backend/migrations/000115_require_schedule_mutex_for_runtime_substitution_writes.down.sql`
 
 Exact-head Backend CI is pending for code head `44e9b0002bbfe4164050b0fcb536f4c60e7ad944`. No local or persistent database was migrated. This closes only the proven disposable-runtime direct-DML surfaces; it does not certify production grants or other runtime identities.
+
+
+## 44. V115 direct-runtime guard probe correction and source DML audit (2026-12-15)
+
+- Backend CI [49464055393](https://github.com/TheSumitNain/school-management-system/actions/runs/49464055393) failed on code head `44e9b0002bbfe4164050b0fcb536f4c60e7ad944` in `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration`: the direct lifecycle UPDATE probe ran during the create-only privilege phase, where `school_runtime` intentionally had no UPDATE privilege. PostgreSQL correctly returned `42501` before the V115 trigger could run; the test incorrectly expected trigger SQLSTATE `55000`.
+- The current branch correction keeps the create-only proof separate and performs the direct lifecycle UPDATE rejection in the Replace privilege phase, where the runtime has only the four approved lifecycle-column UPDATE grants. The V115 assertion can therefore reach the BEFORE UPDATE trigger and must return `55000` without the school mutex. This preserves least privilege while testing the intended guard.
+- The same current-head test extends the disposable runtime audit to inspect both table-level and column-level INSERT/UPDATE/DELETE/TRUNCATE access on authoritative source relations (`schools`, timetable entries, staff profiles, users, assignments, principals and leave requests). Workflow tables with explicitly scoped writes remain audited separately.
+- Current exact branch code head: `68df2ba8402586ef77a7774796a1b0a711464740`. Backend CI [49465264154](https://github.com/TheSumitNain/school-management-system/actions/runs/49465264154) and Frontend CI [49465264144](https://github.com/TheSumitNain/school-management-system/actions/runs/49465264144) are **RUNNING**. At last inspection, backend was initializing its disposable containers and frontend production build was running. Do not start duplicate workflows or claim validation before both complete.
+- No local or persistent database was migrated or modified. No production grants or roles were changed.
+- **Next:** inspect the existing exact-head workflow results. Repair only a reproduced failure; after green backend validation, continue the remaining writer-prefix/direct-DML coverage and then the distinct-period-ID half-open interval conflict matrix. Timetable versioning DDL remains blocked until those proofs pass.
