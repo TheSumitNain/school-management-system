@@ -1,3 +1,14 @@
+## 2026-12-15 — V115 narrow lifecycle UPDATE trigger assertion corrected
+
+- Follow-up source inspection found a second probe in the same runtime integration test: unlike the create-only phase, the Replace phase grants the four narrow lifecycle UPDATE columns to `school_runtime`. That direct UPDATE should reach the V115 BEFORE trigger and be rejected with SQLSTATE `55000`, not ACL `42501`.
+- DONE (test correction): the create-only probe continues to expect `42501` (no UPDATE grant); the Replace-phase direct lifecycle UPDATE probe now expects `55000` (narrow column grants present, mutex absent). This keeps the test honest about the two distinct permission states.
+- Correction commit: `206aed97a21b57551480a691a1b2b7c859a816e2`.
+- RUNNING / pending: Backend CI [49464589558](https://github.com/TheSumitNain/school-management-system/actions/runs/49464589558) and [49464583202](https://github.com/TheSumitNain/school-management-system/actions/runs/49464583202); Frontend CI [49464589367](https://github.com/TheSumitNain/school-management-system/actions/runs/49464589367), for the corrected code head. Older attempts on prior heads are not evidence for this correction.
+- PENDING: verify V115 trigger rejection on the narrow lifecycle UPDATE path, plus restricted-runtime repository Cancel/Replace and uncovered workflows. No passing result is claimed until exact-head CI completes.
+- Safety: no local/persistent `school_management` database, role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — V115 runtime ACL test correction
 
 - Backend CI for V115 code head `44e9b0002bbfe4164050b0fcb536f4c60e7ad944` reached migration-chain, owner/runtime separation, runtime ACL audit and protected-object ownership successfully, then failed one assertion in `TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration`.
