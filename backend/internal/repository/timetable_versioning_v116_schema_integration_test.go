@@ -165,4 +165,14 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 	if selectedVersionID <= 0 {
 		t.Fatal("selected-weekday version did not return a valid ID")
 	}
+	_, err = fixture.pool.Exec(ctx, `
+		UPDATE public.timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
+		 WHERE id=$1`, selectedVersionID, fixture.adminPrincipalID)
+	requirePostgresSQLState(t, err, "55000")
+	_, err = fixture.pool.Exec(ctx, `
+		INSERT INTO public.timetable_versions
+			(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,name,revision_number,status)
+		VALUES($1,$2,'school_default','selected_weekdays',2,10,'Blocked direct publication',2,'published')`,
+		fixture.schoolID, fixture.academicYearID)
+	requirePostgresSQLState(t, err, "55000")
 }

@@ -92,9 +92,20 @@ BEGIN
     END IF;
 
     IF TG_OP = 'UPDATE' AND NEW.status = 'published' THEN
-      IF (to_jsonb(NEW) - 'status' - 'updated_by_principal_id' - 'updated_at')
-         IS DISTINCT FROM
-         (to_jsonb(OLD) - 'status' - 'updated_by_principal_id' - 'updated_at') THEN
+      IF NEW.id IS DISTINCT FROM OLD.id
+         OR NEW.school_id IS DISTINCT FROM OLD.school_id
+         OR NEW.academic_year_id IS DISTINCT FROM OLD.academic_year_id
+         OR NEW.scope_type IS DISTINCT FROM OLD.scope_type
+         OR NEW.section_id IS DISTINCT FROM OLD.section_id
+         OR NEW.day_scope_type IS DISTINCT FROM OLD.day_scope_type
+         OR NEW.weekday_mask IS DISTINCT FROM OLD.weekday_mask
+         OR NEW.priority IS DISTINCT FROM OLD.priority
+         OR NEW.name IS DISTINCT FROM OLD.name
+         OR NEW.revision_number IS DISTINCT FROM OLD.revision_number
+         OR NEW.legacy_compatibility IS DISTINCT FROM OLD.legacy_compatibility
+         OR NEW.source_version_id IS DISTINCT FROM OLD.source_version_id
+         OR NEW.created_by_principal_id IS DISTINCT FROM OLD.created_by_principal_id
+         OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
         RAISE EXCEPTION 'publishing cannot change timetable version content or scope'
           USING ERRCODE = '55000';
       END IF;
