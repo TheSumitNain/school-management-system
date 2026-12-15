@@ -1,3 +1,13 @@
+## 2026-12-15 — Representative writer-prefix integration test added
+
+- DONE (code): added `backend/internal/repository/schedule_write_lock_writer_integration_test.go`, test `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration`. It holds the outer school mutex and verifies real timetable period/entry, assignment revoke, substitution create/cancel and leave decision repository calls queue on it before they can proceed to domain locks. Each probe resumes into a deliberately invalid/missing-target exit.
+- RUNNING: Backend CI [49461043163](https://github.com/TheSumitNain/school-management-system/actions/runs/49461043163) and [49461035470](https://github.com/TheSumitNain/school-management-system/actions/runs/49461035470) for exact code head `3e1fa10f77eec2ea9fba2614378c64f3f1eb9d44`; Frontend CI [49461043143](https://github.com/TheSumitNain/school-management-system/actions/runs/49461043143) also running. These workflows already exist; do not start another.
+- PENDING: inspect the existing run result, repair only any newly exposed failure, then expand the writer-prefix proof to remaining account/profile/assignment-end paths and complete runtime direct-DML bypass review.
+- BLOCKED: timing-set cross-period interval integration tests and timetable versioning DDL until timing-set schema and global writer/runtime proof are accepted.
+- Safety: no local/persistent `school_management` database, role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Schedule mutex backend + frontend CI accepted
 
 - Code head validated: `c58431964680a3a561ddd97ff8a20a047a9b35cb`; current branch HEAD includes only documentation follow-ups after that code head.
