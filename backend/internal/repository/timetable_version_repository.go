@@ -280,7 +280,7 @@ func (r *AcademicRepository) ResolvePublishedTimetableForDate(
 	actorID, schoolID, academicYearID, sectionID int64,
 	schoolLocalDate string,
 ) (*TimetablePublication, error) {
-	if r == nil || r.db == nil || academicYearID <= 0 || sectionID <= 0 {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || academicYearID <= 0 || sectionID <= 0 {
 		return nil, ErrInvalidTimetableInput
 	}
 	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.read"); err != nil {
