@@ -1822,3 +1822,22 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Before implementation, add a disposable PostgreSQL fixture with legacy periods, multiple recurring entries, historical and future substitution/uncovered references, and immutable snapshots. Prove successful atomic conversion, unchanged IDs/counts/references/snapshots, rollback after injected failure at each cutover stage, retry/idempotency, and preservation of legacy NULL-version operation after any rejected attempt.
 
 **Status:** the contradictory Stage B instruction is corrected in `TIMETABLE-VERSIONING-MIGRATION-PROPOSAL.md`. Backfill implementation and its PostgreSQL proof remain PENDING. No application code, migration, local/persistent database, role, grant or production setting changed; no tests run.
+## 98. Timetable display, periods, workload and assignment-dependency consumers are legacy-only (2026-12-15)
+
+### Confirmed consumer paths
+
+- `TimetableManagementPage.tsx` loads its visible weekly grid through `getTimetablePeriods(year)` and `getTimetableEntries(year, section)`. It loads version entries only inside the separate version-configuration manager. The visible weekly grid does not select a publication by school-local date, and it will continue showing legacy rows after a compatibility cutover unless the page is migrated to the resolver.
+- `ListTimetablePeriods` returns only periods with `timing_set_id IS NULL`; `ListTimetableEntries` returns only entries with `timetable_version_id IS NULL`. The legacy period/entry write and delete paths likewise target NULL-version rows. A version-aware display cannot be achieved by changing only the page component; it needs date-aware API/repository support and a deliberate policy for which date the weekly grid represents.
+- `StaffWorkloadPanel.tsx` loads the same legacy period and entry endpoints. `ListTeacherWorkloadReport` explicitly joins only NULL-version entries. Both per-staff visual workload and aggregate workload report will omit published version-owned lessons after cutover unless migrated to a defined reporting date/range and publication resolver.
+- `PreviewTeacherSubjectAssignmentDependencies` currently reads all timetable entries for an assignment without filtering by version or resolving publication dates. This can include draft-version rows as if they were operational dependencies. The assignment-end transaction also acts on linked timetable entry IDs, so its replacement/removal semantics must be reviewed against published and draft versions before activation.
+- Version management routes (`ListTimetableVersionEntries`, timing sets, weekdays and readiness) are configuration reads by explicit version ID; they do not supply the operational display or workload contracts.
+
+### Required migration contract
+
+- Define the operational date explicitly for every consumer. The weekly timetable page should request a school-local date (or an explicitly defined effective week anchor) and render the resolved publication for that date; never infer the publication from `current academic year` alone.
+- Decide workload semantics before implementation: current-week/date-effective operational load versus draft planning load are different reports. Label and filter them separately; never silently combine all draft versions with the effective publication.
+- Make assignment dependency preview/end operations distinguish published operational entries from draft planning entries. Published entries that are operational on or after the assignment end date must block or require explicit replacement/removal; future publication-effective dates and section overrides must be evaluated by date. Draft entries must be surfaced as draft dependencies and must not be represented as current operational lessons.
+- Version-aware period rendering must use the timing set selected by the resolved publication weekday. Legacy period endpoints must not silently return an empty catalogue after a compatibility backfill.
+- Add API/repository/UI integration tests for timetable display, staff workload, workload report, assignment dependency preview/end, and teacher-scoped authorization across legacy baseline, published default, section override, future-effective publication, and draft-only version cases.
+
+**Status:** source audit found additional operational consumers that are not date-aware. No consumer code, API, migration, database, role or grant changed; no tests run. Publication rollout remains gated until these contracts are implemented and tested.
