@@ -841,3 +841,24 @@ Username, password, qualification/certification/experience-only writes and staff
 Implement the shared Go transaction helper and integrate it into the listed existing repository methods as one atomic code batch. Correct DeleteTimetableEntry's timezone prefix at the same time. Add tests for mutex wait-before-row-lock behavior and writer participation. Only after the repository writer matrix and runtime privilege boundary are proven should a DB helper/migration or versioning DDL be considered.
 
 No code, SQL migration, API/UI or database object changed in this source/design batch.
+
+## 41. Initial per-school mutex helper and repository call sites (2026-12-15)
+
+Implementation commit chain on this branch added:
+- `schedule_write_lock.go`: `lockSchoolScheduleWrite` uses a transaction-scoped advisory lock with the stable key namespace `school-schedule-write:{school_id}`.
+- `schedule_write_lock_integration_test.go`: waits for the second backend PID to enter PostgreSQL's actual advisory wait state in `pg_stat_activity`, commits the first transaction, then verifies the second acquires and commits.
+- Repository call sites (all after timezone `FOR SHARE`): timetable period save/reorder and entry create/update/delete; teacher-subject assignment create/revoke/end/end-with-resolutions; substitution create/cancel/replace; leave request create/decision/cancel; staff profile update; staff account disable and re-enable.
+- DeleteTimetableEntry now follows the common timezone → schedule mutex → DELETE prefix.
+- Re-enable is included after a second eligibility review: it transitions an active-employment staff principal back to active login status and therefore can restore substitution eligibility. Username/password-only edits remain excluded.
+
+The helper-only PostgreSQL test proves mutex semantics, not full writer coverage. Exact-head CI is pending; existing concurrency tests may expose assertions that expected waits on legacy inner locks. No test result is claimed yet.
+
+### Not yet proven / next gates
+
+- Review all writer methods and direct SQL routes to confirm no schedule-affecting mutation bypasses the helper. In particular, verify runtime DML grants and any service paths not represented by these repositories.
+- Add writer-level tests that prove each transaction acquires the school mutex before its first root-row lock. A row-level trigger cannot establish this prefix because UPDATE/DELETE can already hold the tuple lock before trigger execution.
+- Reconcile any existing concurrency test whose observed wait edge changes from an entry/assignment/period slot to the outer school advisory mutex.
+- Add interval conflict tests for distinct period IDs in separate timing sets: teacher overlap, section overlap, normalized room overlap, and adjacent intervals accepted.
+- Do not add a database migration, trigger-only mutex, fine-grained keys or timetable versioning DDL until these gates pass.
+
+This implementation is an in-progress first slice, not a completed global concurrency proof.
