@@ -1942,7 +1942,7 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 
 - Added `PrepareTimetablePublicationAppend` and explicit candidate/plan types in `timetable_publication_resolver.go`. The helper validates draft status, readiness, immutable scope/day snapshot, priority range, effective date within the academic-year half-open boundary, and a non-empty trimmed reason bounded to 500 Unicode characters.
 - It rejects a version already present in the publication ledger, validates the existing same-scope/day chain as a single root-to-tip increasing lineage, requires the candidate effective date to be strictly after the current tip, and returns the predecessor ID plus the initial academic-year exclusive end. The candidate reason is normalized in the returned plan.
-- Added unit tests for root and successor plans, predecessor selection, non-draft/not-ready candidates, blank reason, duplicate version publication, non-increasing dates, broken lineage and out-of-year effective dates.
+- Added unit tests for root and successor plans, predecessor selection, non-draft/not-ready candidates, blank and over-limit Unicode reasons, duplicate version publication, non-increasing dates, broken lineage, out-of-year effective dates and defensive copying of section scope snapshots.
 
 **Boundary:** this is a pure preflight/plan only. It does not replace live actor/school authorization, a locked re-read after timezone-row-lock → school mutex, database constraints, impact validation, or atomic publication/audit persistence. Preview/publish routes remain absent; exact-head backend CI is pending.
 
