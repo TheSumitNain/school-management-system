@@ -582,6 +582,24 @@ export type TimetablePeriod = {
   id: number; school_id: number; academic_year_id: number; period_number: number;
   name: string; starts_at: string; ends_at: string; is_break: boolean;
 };
+
+export type TimetableVersion = {
+  id: number; school_id: number; academic_year_id: number; scope_type: "school_default" | "section_override";
+  section_id?: number | null; day_scope_type: "all_week" | "selected_weekdays"; weekday_mask: number;
+  priority: number; name: string; revision_number: number; status: "draft" | "published";
+  legacy_compatibility: boolean; source_version_id?: number | null; created_at: string; updated_at: string;
+};
+export type CreateTimetableVersionInput = {
+  academic_year_id: number; scope_type: "school_default" | "section_override"; section_id?: number | null;
+  day_scope_type: "all_week" | "selected_weekdays"; weekday_mask: number; priority: number; name: string;
+};
+export function getTimetableVersions(academicYearID: number, signal?: AbortSignal) {
+  return api<{ versions: TimetableVersion[] }>(`/school/timetable/versions?academic_year_id=${academicYearID}`, { signal });
+}
+export function createTimetableVersion(input: CreateTimetableVersionInput) {
+  return api<{ version: TimetableVersion }>("/school/timetable/versions", { method: "POST", body: JSON.stringify(input) });
+}
+
 export type TimetableEntry = {
   id: number; school_id: number; academic_year_id: number; section_id: number;
   section_name: string; class_name: string; subject_id: number; subject_name: string;
