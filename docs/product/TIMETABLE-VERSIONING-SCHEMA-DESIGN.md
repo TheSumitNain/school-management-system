@@ -607,7 +607,7 @@ At minimum, integrate the mutex into:
 - teacher-assignment end and replacement;
 - leave request create/update/cancel/approve/reject where the leave timeline can affect schedule eligibility;
 - substitution create/cancel/replace;
-- staff profile/employment-date/status/type updates and account disable (not username/password-only changes or re-enable of an already ineligible employment profile);
+- staff profile/employment-date/status/type updates, account disable and account re-enable (not username/password-only changes or already-ineligible employment profiles). Re-enable is included because it restores login eligibility for an otherwise active teaching employee, which can restore substitution eligibility;
 - future version publication and section-override publication.
 
 The current branch's repository methods use one transaction per operation. Entry delete is a known exception to the common timezone prefix and must be corrected before adding the mutex. All write methods must acquire the mutex before any row lock; authorization queries must remain non-locking. The exact method inventory and ordering are in [Timetable Concurrency Lock Audit](TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 40.
