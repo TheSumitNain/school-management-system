@@ -1,3 +1,14 @@
+## 2026-12-15 — Uncovered-decision writer fixed; runtime bypass identified
+
+- DONE (code): source audit found `MarkStaffSubstitutionUncovered` missing the common writer prefix. It now obtains the school calendar/timezone lock and school mutex before V105's timetable-entry lock. Its restricted-runtime test now attaches the school calendar; writer-prefix test includes this path.
+- RUNNING: Backend CI [49462880218](https://github.com/TheSumitNain/school-management-system/actions/runs/49462880218) and [49462873427](https://github.com/TheSumitNain/school-management-system/actions/runs/49462873427) for code head `9ff06de49cfe229bfc84284f05872ed9d1852f8c`; Frontend CI [49462880201](https://github.com/TheSumitNain/school-management-system/actions/runs/49462880201). Do not duplicate.
+- SOURCE AUDIT FINDING: disposable `school_runtime` matrix grants direct INSERT on `staff_substitutions` and `staff_substitution_uncovered_periods`, plus narrow lifecycle UPDATE on substitutions. Existing V60/V105 triggers do not assert the outer schedule mutex. Direct SQL can therefore bypass the repository mutex on those two paths.
+- NEXT PENDING: after current CI, implement a trigger-side **assertion** (not lock acquisition) that requires the transaction already hold the correct school mutex on substitution INSERT/UPDATE and uncovered INSERT/UPDATE; add restricted-runtime direct-DML negative tests and repository positive tests. Reconcile V108 SECURITY DEFINER owner/search_path. Verify any further effective runtime DML grants before declaring full coverage.
+- BLOCKED: V115/trigger enforcement and timetable versioning DDL until exact CI and trigger design proof pass. No migration has been created yet.
+- Safety: no local/persistent `school_management` database, role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Expanded writer-prefix proof passed Backend CI
 
 - Tested code head: `573e019a579d6a1bf49469bd101ad0506bc5db58`.
