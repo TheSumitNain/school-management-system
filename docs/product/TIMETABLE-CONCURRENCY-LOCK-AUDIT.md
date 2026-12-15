@@ -1753,3 +1753,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Keep the preview/publish validator separate from ordinary timetable display resolution: preview evaluates every affected date and operational dependency under the write transaction; ordinary display resolves one requested date without writes. Both should share one pure selection/precedence rule to avoid drift.
 
 **Status:** legacy/version read paths traced; no reusable date-effective resolver exists. Resolver remains PENDING, and no existing timetable read route was silently changed. No code, migration, database, role or grant changed; no tests run.
+
+## 94. Legacy cutover and V127 substitution guard ordering (2026-12-15)
+
+- V116 is additive: it creates version/publication tables and nullable version links, but explicitly does not backfill or rewrite existing legacy timetable rows. `legacy_compatibility` defaults false; no legacy publication rows are synthesized by this migration.
+- V127 rejects INSERT/UPDATE of substitutions and uncovered-period decisions when the referenced timetable entry has a non-null version ID, until publication is effective. This is an intentional operational isolation boundary, not a temporary UI-only restriction.
+- Trigger order was checked against V115: its `trg_aa_v115_...` mutex assertion sorts before V127's `trg_guard_000_v127_...` row-check trigger on both operational tables. Thus a restricted runtime write without the shared mutex is rejected by V115 before V127 can take the entry `FOR SHARE` lock. With the mutex held, V127 then rejects draft/versioned entries. The uncovered guard is also ordered before V105's snapshot trigger, as intended.
+- Therefore cutover cannot be implemented by simply displaying draft version entries or falling back to a legacy weekly timetable query. Until a publication resolver is deployed, legacy NULL-version entries remain the operational source and V127 continues to prevent version-owned entries from becoming substitution/uncovered targets. The resolver rollout must define how each existing legacy timetable is represented or retired, and must not create a gap where neither legacy nor published schedule is operational.
+
+**Status:** additive legacy behavior and V115/V127 trigger order verified from migration source. No lock-order defect found. Legacy-to-publication cutover policy remains an explicit implementation/release decision; no migration, code, database, role or grant changed.
