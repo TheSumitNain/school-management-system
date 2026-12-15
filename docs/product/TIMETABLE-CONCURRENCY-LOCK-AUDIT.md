@@ -1,7 +1,7 @@
 # Timetable Versioning — Assignment/Substitution Concurrency Audit
 
 **Date:** 2026-12-15  
-**Status:** 33 repository writer-prefix paths and V116–V120 schema/guards passed exact-head CI. V119 restricted version metadata list/create functions and the Timetable page draft-version manager are validated; timing-set/weekday configuration, publication/resolution and cross-timing-set interval enforcement remain pending.  
+**Status:** 33 repository writer-prefix paths and V116–V121 schema/guards passed exact-head CI. V119 restricted version metadata list/create functions and the Timetable page draft-version manager are validated; V121 now seeds the explicit seven-day review calendar. Timing-set/weekday editing APIs and UI, publication/resolution and cross-timing-set interval enforcement remain pending.  
 **Scope:** Shared school schedule mutex, effective runtime DML trust boundary, timetable version/timing-set foundation, assignment/substitution/leave concurrency, and publication rollout prerequisites.
 
 ## 1. Source paths inspected
@@ -1223,6 +1223,24 @@ The V120 fixture correction supplies both `created_by_principal_id` and `updated
 Publication/effective-date resolution follows only after this configuration lifecycle is complete. Cross-timing-set teacher/section/normalized-room conflict checks must use the date-resolved effective timetable (section override replaces the default); never compare every draft or every publication as though simultaneously active. Use half-open intervals so adjacent periods remain valid.
 
 No persistent/local `school_management` database, role, grant, migration or production setting was changed in this validation batch.
+
+---
+
+
+## 65. V121 seven-day calendar initialization
+
+V121 updates the restricted `create_timetable_version_draft` SECURITY DEFINER function so the new draft and its seven ISO weekday rows are inserted in the same transaction. The weekday state is derived from the version's weekday mask:
+
+- In-scope days are initialized as `needs_review`; the system does not assume the school is closed on any weekday.
+- Excluded days are initialized as `out_of_scope`.
+- The primary key on (version, ISO weekday) plus the single INSERT from `generate_series(1,7)` yields exactly seven rows.
+- The runtime role retains EXECUTE on the narrow function and receives no direct weekday table DML or sequence access. The function continues to require the common schedule mutex, and the published-version immutability trigger remains in force.
+
+The selected-weekday integration probe asserts one `needs_review` day and six `out_of_scope` days; the all-week probe asserts seven `needs_review` days and no out-of-scope days. V121 up/down migration chain, owner/runtime separation, runtime ACL and protected-object ownership checks, full Go/PostgreSQL integration suite, and `go vet` passed exact-head Backend CI [49511501577](https://github.com/TheSumitNain/school-management-system/actions/runs/49511501577).
+
+**Next:** implement narrowly scoped timing-set create/list and weekday-state update operations, followed by repository/service/handler/API and compact UI support. Validate that a `working` weekday references a timing set from the same draft version, and that other states clear timing_set_id. A version with any in-scope `needs_review` weekday must remain unpublishable. Keep all writes behind the timezone-row lock then shared schedule mutex. Publication and effective-date resolution remain later work; cross-timing-set conflicts must use the date-resolved timetable.
+
+No persistent/local `school_management` database, role, grant or production setting was changed.
 
 ---
 
