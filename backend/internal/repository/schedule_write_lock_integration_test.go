@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // TestSchoolScheduleWriteMutexSerializesTransactionsPostgresIntegration proves
@@ -83,4 +85,21 @@ func TestSchoolScheduleWriteMutexSerializesTransactionsPostgresIntegration(t *te
 	if err := second.Commit(ctx); err != nil {
 		t.Fatalf("commit second schedule writer: %v", err)
 	}
+}
+
+
+// countSchoolScheduleWriteMutexWaiters observes transactions queued on the
+// outer per-school writer mutex. Concurrency tests should assert this wait
+// edge after the common prefix was introduced, rather than expecting every
+// operation to reach its legacy inner row/slot lock simultaneously.
+func countSchoolScheduleWriteMutexWaiters(ctx context.Context, pool *pgxpool.Pool, schoolID int64) (int, error) {
+	var waiting int
+	err := pool.QueryRow(ctx, `SELECT count(*)
+		FROM pg_locks
+		WHERE locktype='advisory' AND NOT granted AND objsubid=1
+		  AND classid=((hashtextextended('school-schedule-write:' || $1::bigint::text,0) >> 32) & 4294967295)::oid
+		  AND objid=(hashtextextended('school-schedule-write:' || $1::bigint::text,0) & 4294967295)::oid`,
+		schoolID,
+	).Scan(&waiting)
+	return waiting, err
 }
