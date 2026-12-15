@@ -129,7 +129,7 @@ func TestStaffSubstitutionTimetableHistoryGuardUsesSchoolTimezoneV113PostgresInt
 		var principalID int64
 		if err := pool.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status)
 			VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,
-			schoolID, "v113-"+label+"-"+suffix).Scan(&principalID); err != nil {
+			schoolID, "v113-"+string(label[0])+"-"+suffix).Scan(&principalID); err != nil {
 			t.Fatalf("create %s teacher account: %v", label, err)
 		}
 		if _, err := pool.Exec(ctx, `INSERT INTO staff_profiles
