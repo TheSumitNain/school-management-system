@@ -95,7 +95,7 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 		},
 		{
 			name: "staff account disable",
-			wantErr: false,
+			wantSuccess: true,
 			run: func(ctx context.Context) error {
 				return NewUserRepository(fixture.pool).DisableStaffAccount(ctx, fixture.adminPrincipalID,
 					fixture.schoolID, fixture.staffPrincipalID)
@@ -103,7 +103,7 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 		},
 		{
 			name: "staff account re-enable",
-			wantErr: false,
+			wantSuccess: true,
 			run: func(ctx context.Context) error {
 				return NewUserRepository(fixture.pool).EnableStaffAccount(ctx, fixture.adminPrincipalID,
 					fixture.schoolID, fixture.staffPrincipalID, "mutex-writer-reenable-password-hash")
