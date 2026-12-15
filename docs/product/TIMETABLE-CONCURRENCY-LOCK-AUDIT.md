@@ -1718,3 +1718,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Add negative integration cases for inactive actor, parent/platform principal, actor from another school, version from another school/year, and an actor lacking the application permission. The last case must be rejected by the authenticated handler/service before the database function is called. Assert no ledger/version/audit changes for every rejected publish call.
 
 **Status:** actor/tenant binding requirement identified from the V119 precedent and documented for the publication slice. No code, migration, database, role, grant or production setting changed; no tests run because implementation remains gated.
+
+## 91. Existing timetable authorization path — handler/service/repository evidence (2026-12-15)
+
+- `TimetableHandler.ready` obtains actor principal ID and school ID only from middleware context (`ContextPrincipalIDKey`, `ContextSchoolIDKey`); missing/invalid context is rejected as unauthenticated. The version handlers do not take actor or school IDs from request JSON.
+- `TimetableService` forwards these trusted context values to repository methods. `AcademicRepository.CreateTimetableVersion` calls `timetableAuthorize(..., "timetable.manage")` before opening the write transaction and invoking V119's SECURITY DEFINER function. List/read methods use `timetable.read`; configuration writes use `timetable.manage`.
+- `timetableAuthorize` delegates to the shared `authorizeAcademic` live permission check. Therefore the V119 function's missing independent actor validation is not evidence that the current HTTP draft-create path skips authorization; the trusted handler/service/repository path supplies that protection.
+- For the new preview/publish operations, retain this exact trust flow: actor/school from middleware context, `timetable.manage` live authorization in repository/service, target version loaded and school/year-bound before any result is exposed, and actor/school IDs never accepted from client JSON. The narrow SECURITY DEFINER function should still enforce active same-school staff binding as defense in depth, as specified in section 90.
+
+**Status:** current authentication/authorization flow traced end-to-end; no route or permission defect identified in the existing draft lifecycle. Publication requirements clarified; no code, migration, DB, role, grant or production setting changed.
