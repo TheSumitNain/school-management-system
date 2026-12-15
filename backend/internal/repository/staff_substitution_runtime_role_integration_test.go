@@ -690,6 +690,16 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 			t.Fatalf("set inclusive final working date for principal %d: %v",principalID,err)
 		}
 	}
+	// Direct runtime SQL must not bypass the repository's outer school mutex.
+	// The trigger rejects the statement before V60/V61's inner row/slot locks.
+	assertRuntimeTriggerRejected(t,ctx,runtimePool,fmt.Sprintf(
+		`INSERT INTO public.staff_substitutions
+			(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,
+			 substitute_teacher_principal_id,reason,created_by_principal_id)
+			VALUES(%d,%d,%d,DATE '2027-01-04',%d,%d,'Direct mutex bypass probe',%d)`,
+			schoolID,entryID,periodID,originalID,substituteID,actorID),
+		"direct runtime substitution INSERT without school mutex","55000")
+
 	created,err:=NewAcademicRepository(runtimePool).CreateStaffSubstitution(
 		calendarCtx,actorID,schoolID,entryID,originalID,substituteID,"2027-01-04",&approvedLeaveID,"Restricted runtime positive create",
 	)
@@ -707,6 +717,11 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if createHasLifecycleUpdate {
 		t.Fatal("school_runtime unexpectedly has staff_substitutions UPDATE during the create-only proof")
 	}
+	assertRuntimeTriggerRejected(t,ctx,runtimePool,fmt.Sprintf(
+		`UPDATE public.staff_substitutions
+			SET status='cancelled',cancelled_by_principal_id=%d,cancelled_at=now(),updated_at=now()
+			WHERE school_id=%d AND id=%d`,actorID,schoolID,created.ID),
+		"direct runtime substitution UPDATE without school mutex","55000")
 
 	// V109 is the inverse of V106: once an active cover exists, neither
 	// teacher's employment dates may be edited so the cover falls outside them.
