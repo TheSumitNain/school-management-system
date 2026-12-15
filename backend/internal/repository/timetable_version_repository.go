@@ -270,3 +270,66 @@ func (r *AcademicRepository) GetTimetableVersionReadiness(ctx context.Context,ac
  if err!=nil{return nil,fmt.Errorf("evaluate timetable version readiness: %w",err)}
  return item,nil
 }
+
+ 
+// ResolvePublishedTimetableForDate loads the complete immutable publication
+// ledger for one school/year and resolves the schedule for a school-local
+// calendar date. Callers must pass the date in the school's secured timezone.
+func (r *AcademicRepository) ResolvePublishedTimetableForDate(
+	ctx context.Context,
+	actorID, schoolID, academicYearID, sectionID int64,
+	schoolLocalDate string,
+) (*TimetablePublication, error) {
+	if r == nil || r.db == nil || academicYearID <= 0 || sectionID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.read"); err != nil {
+		return nil, err
+	}
+
+	var academicYearStart, academicYearEndExclusive string
+	err := r.db.QueryRow(ctx, `
+		SELECT to_char(starts_on, 'YYYY-MM-DD'),
+		       to_char(ends_on + 1, 'YYYY-MM-DD')
+		FROM public.academic_years
+		WHERE id = $1 AND school_id = $2
+	`, academicYearID, schoolID).Scan(&academicYearStart, &academicYearEndExclusive)
+	if err != nil {
+		return nil, timetableWriteError(err)
+	}
+
+	rows, err := r.db.Query(ctx, `
+		SELECT id, school_id, academic_year_id, scope_type, section_id,
+		       day_scope_type, weekday_mask, priority, timetable_version_id,
+		       to_char(effective_from, 'YYYY-MM-DD'), supersedes_publication_id
+		FROM public.timetable_publications
+		WHERE school_id = $1 AND academic_year_id = $2
+		ORDER BY scope_type, COALESCE(section_id, 0), day_scope_type,
+		         weekday_mask, effective_from, id
+	`, schoolID, academicYearID)
+	if err != nil {
+		return nil, fmt.Errorf("list timetable publication ledger: %w", err)
+	}
+	defer rows.Close()
+
+	publications := make([]TimetablePublication, 0)
+	for rows.Next() {
+		var item TimetablePublication
+		if err := rows.Scan(
+			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.ScopeType,
+			&item.SectionID, &item.DayScopeType, &item.WeekdayMask, &item.Priority,
+			&item.TimetableVersionID, &item.EffectiveFrom, &item.SupersedesPublicationID,
+		); err != nil {
+			return nil, fmt.Errorf("scan timetable publication ledger: %w", err)
+		}
+		publications = append(publications, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate timetable publication ledger: %w", err)
+	}
+
+	return ResolveTimetablePublicationForDate(
+		publications, schoolID, academicYearID, sectionID,
+		schoolLocalDate, academicYearStart, academicYearEndExclusive,
+	)
+}
