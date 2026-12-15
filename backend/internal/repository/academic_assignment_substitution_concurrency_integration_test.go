@@ -502,6 +502,236 @@ func TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresInt
 	}
 }
 
+
+func TestTeacherAssignmentEndFirstRejectsQueuedSubstitutionPostgresIntegration(t *testing.T) {
+	_, pool, actorUserID := newPostgresIntegrationRepository(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+
+	var actorPrincipalID, schoolID int64
+	if err := pool.QueryRow(ctx, `SELECT principal_id,school_id FROM users WHERE id=$1`, actorUserID).Scan(&actorPrincipalID, &schoolID); err != nil {
+		t.Fatalf("load School Admin integration actor: %v", err)
+	}
+	calendarCtx, calendarErr := integrationSchoolCalendarContext(ctx, pool, actorUserID)
+	if calendarErr != nil { t.Fatalf("attach school calendar: %v", calendarErr) }
+	ctx = calendarCtx
+	var schoolAdminRoleID int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND principal_type='staff' AND scope_type='school' AND role_key='school_admin' AND is_system=TRUE`, schoolID).Scan(&schoolAdminRoleID); err != nil {
+		t.Fatalf("load School Admin role: %v", err)
+	}
+	platformAdminID := ensurePlatformAdminLifecycleActor(t, pool)
+	if _, err := pool.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, actorPrincipalID, schoolAdminRoleID, platformAdminID); err != nil {
+		t.Fatalf("grant School Admin role: %v", err)
+	}
+
+	suffix := fmt.Sprintf("%x", time.Now().UnixNano())
+	now := time.Now()
+	schoolToday, schoolTodayDate := integrationSchoolCalendarDateAt(t, ctx, now)
+	daysUntilWednesday := (int(time.Wednesday) - int(schoolToday.Weekday()) + 7) % 7
+	if daysUntilWednesday == 0 {
+		daysUntilWednesday = 7
+	}
+	coverDate := schoolToday.AddDate(0, 0, daysUntilWednesday+14).Format("2006-01-02")
+
+	var yearID, classID, sectionID, subjectID, periodID int64
+	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status) VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`, schoolID, "Assignment Replacement Race "+suffix, schoolTodayDate).Scan(&yearID); err != nil {
+		t.Fatalf("create race academic year: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO classes(school_id,name) VALUES($1,$2) RETURNING id`, schoolID, "Assignment Replacement Race "+suffix).Scan(&classID); err != nil {
+		t.Fatalf("create race class: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'A') RETURNING id`, schoolID, yearID, classID).Scan(&sectionID); err != nil {
+		t.Fatalf("create race section: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO subjects(school_id,name) VALUES($1,$2) RETURNING id`, schoolID, "Assignment Replacement Race "+suffix).Scan(&subjectID); err != nil {
+		t.Fatalf("create race subject: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO timetable_periods(school_id,academic_year_id,period_number,name,starts_at,ends_at) VALUES($1,$2,1,'Assignment Replacement Race Period',TIME '09:00',TIME '09:40') RETURNING id`, schoolID, yearID).Scan(&periodID); err != nil {
+		t.Fatalf("create race period: %v", err)
+	}
+
+	createTeacher := func(label, code string) int64 {
+		t.Helper()
+		var principalID int64
+		if err := pool.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status) VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id`, schoolID, "asb-"+label+"-"+suffix).Scan(&principalID); err != nil {
+			t.Fatalf("create %s teacher account: %v", label, err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type) VALUES($1,$2,$3,$4,'Teacher','9876543210','teaching')`, principalID, schoolID, code+"-"+suffix, "Assignment Replacement "+label); err != nil {
+			t.Fatalf("create %s teacher profile: %v", label, err)
+		}
+		return principalID
+	}
+	endingTeacherID := createTeacher("ending", "ASB-END")
+	replacementTeacherID := createTeacher("replacement", "ASB-REPL")
+	originalTeacherID := createTeacher("cover", "ASB-ORIG")
+
+	var teacherRoleID int64
+	if err := pool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND principal_type='staff' AND scope_type='school' AND role_key='teacher' AND is_system=TRUE`, schoolID).Scan(&teacherRoleID); err != nil {
+		t.Fatalf("load system Teacher role: %v", err)
+	}
+	for _, principalID := range []int64{endingTeacherID, replacementTeacherID, originalTeacherID} {
+		if _, err := pool.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, principalID, teacherRoleID, actorPrincipalID); err != nil {
+			t.Fatalf("grant Teacher role to %d: %v", principalID, err)
+		}
+	}
+
+	var endingAssignmentID, replacementAssignmentID, originalAssignmentID int64
+	for _, item := range []struct { teacherID int64; target *int64 }{
+		{endingTeacherID, &endingAssignmentID},
+		{replacementTeacherID, &replacementAssignmentID},
+		{originalTeacherID, &originalAssignmentID},
+	} {
+		if err := pool.QueryRow(ctx, `INSERT INTO teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id`, schoolID, yearID, sectionID, subjectID, item.teacherID, actorPrincipalID).Scan(item.target); err != nil {
+			t.Fatalf("create teacher-subject assignment for %d: %v", item.teacherID, err)
+		}
+	}
+
+	entryIDs := make([]int64, 0, 2)
+	for _, day := range []int{1, 2} {
+		var entryID int64
+		if err := pool.QueryRow(ctx, `INSERT INTO timetable_entries(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9) RETURNING id`, schoolID, yearID, sectionID, subjectID, endingTeacherID, endingAssignmentID, periodID, day, actorPrincipalID).Scan(&entryID); err != nil {
+			t.Fatalf("create linked timetable entry for weekday %d: %v", day, err)
+		}
+		entryIDs = append(entryIDs, entryID)
+	}
+	var substitutionEntryID int64
+	if err := pool.QueryRow(ctx, `INSERT INTO timetable_entries(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,updated_by_principal_id) VALUES($1,$2,$3,$4,$5,$6,$7,3,$8,$8) RETURNING id`, schoolID, yearID, sectionID, subjectID, originalTeacherID, originalAssignmentID, periodID, actorPrincipalID).Scan(&substitutionEntryID); err != nil {
+		t.Fatalf("create independent substitution entry: %v", err)
+	}
+
+	// Hold the first linked timetable entry. Assignment-end must acquire the
+	// assignment row first, then queue on this entry. A substitution for the
+	// independent cover entry will own that entry and queue on the assignment.
+	barrierConn, err := pool.Acquire(ctx)
+	if err != nil { t.Fatalf("acquire linked-entry barrier: %v", err) }
+	defer barrierConn.Release()
+	barrierTx, err := barrierConn.Begin(ctx)
+	if err != nil { t.Fatalf("begin linked-entry barrier: %v", err) }
+	defer func() { _ = barrierTx.Rollback(context.Background()) }()
+	var lockedEntryID int64
+	if err := barrierTx.QueryRow(ctx, `SELECT id FROM timetable_entries
+		WHERE id=$1 AND school_id=$2 FOR UPDATE`, entryIDs[0], schoolID).Scan(&lockedEntryID); err != nil {
+		t.Fatalf("hold first linked timetable entry: %v", err)
+	}
+
+	type endOutcome struct { result *EndTeacherSubjectAssignmentResult; err error }
+	endResults := make(chan endOutcome, 1)
+	go func() {
+		result, endErr := NewAcademicRepository(pool).EndTeacherSubjectAssignmentWithResolutions(
+			ctx, actorPrincipalID, schoolID, endingAssignmentID, now,
+			[]TeacherAssignmentTimetableResolution{
+				{TimetableEntryID: entryIDs[0], ReplacementAssignmentID: &replacementAssignmentID},
+				{TimetableEntryID: entryIDs[1], ReplacementAssignmentID: &replacementAssignmentID},
+			},
+		)
+		endResults <- endOutcome{result: result, err: endErr}
+	}()
+
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var waiting int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+			WHERE wait_event_type='Lock'
+			  AND query ILIKE '%SELECT id FROM timetable_entries%'`).Scan(&waiting); err != nil {
+			t.Fatalf("inspect assignment-end linked-entry waiter: %v", err)
+		}
+		if waiting == 1 { break }
+		if time.Now().After(deadline) { t.Fatalf("assignment-end did not lock the assignment and queue on linked entry; waiters=%d", waiting) }
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	// The substitution owns a different recurring entry and then waits for the
+	// same substitute assignment row already held by assignment-end. There is
+	// no row-lock cycle: assignment-end does not need this independent entry.
+	substitutionResults := make(chan *StaffSubstitution, 1)
+	substitutionErrors := make(chan error, 1)
+	go func() {
+		result, createErr := NewAcademicRepository(pool).CreateStaffSubstitution(
+			ctx, actorPrincipalID, schoolID, substitutionEntryID, originalTeacherID,
+			endingTeacherID, coverDate, nil, "Queued behind assignment end",
+		)
+		substitutionResults <- result
+		substitutionErrors <- createErr
+	}()
+	deadline = time.Now().Add(10 * time.Second)
+	for {
+		var waiting int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+			WHERE wait_event_type='Lock'
+			  AND query ILIKE '%INSERT INTO staff_substitutions%'`).Scan(&waiting); err != nil {
+			t.Fatalf("inspect queued substitution: %v", err)
+		}
+		if waiting == 1 { break }
+		if time.Now().After(deadline) { t.Fatalf("substitution did not queue on the ending assignment; waiters=%d", waiting) }
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if err := barrierTx.Commit(ctx); err != nil { t.Fatalf("release linked-entry barrier: %v", err) }
+	select {
+	case got := <-endResults:
+		if got.err != nil { t.Fatalf("assignment-end failed unexpectedly: %v", got.err) }
+		if got.result == nil || got.result.ReplacedEntries != 2 || got.result.RemovedEntries != 0 {
+			t.Fatalf("assignment-end result=%+v; want two replacements and no removals", got.result)
+		}
+	case <-ctx.Done():
+		t.Fatalf("assignment-end did not finish after linked-entry release: %v", ctx.Err())
+	}
+
+	select {
+	case got := <-substitutionResults:
+		if got != nil { t.Fatalf("substitution unexpectedly succeeded after its assignment ended: %+v", got) }
+	case <-ctx.Done():
+		t.Fatalf("queued substitution did not finish after assignment-end commit: %v", ctx.Err())
+	}
+	if gotErr := <-substitutionErrors; !errors.Is(gotErr, ErrInvalidStaffSubstitution) {
+		t.Fatalf("queued substitution error=%v; want ErrInvalidStaffSubstitution from V88 effective-date guard", gotErr)
+	}
+
+	var linkedEntriesReplaced int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM timetable_entries
+		WHERE school_id=$1 AND id=ANY($2::bigint[])
+		  AND teacher_principal_id=$3 AND teacher_subject_assignment_id=$4`,
+		schoolID, entryIDs, replacementTeacherID, replacementAssignmentID).Scan(&linkedEntriesReplaced); err != nil {
+		t.Fatalf("verify linked timetable entries were replaced: %v", err)
+	}
+	if linkedEntriesReplaced != 2 { t.Fatalf("linked entries replaced=%d; want 2", linkedEntriesReplaced) }
+
+	var assignmentEnded int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM teacher_subject_assignments
+		WHERE id=$1 AND school_id=$2 AND effective_to=$3::date AND revoked_at IS NULL`,
+		endingAssignmentID, schoolID, schoolTodayDate).Scan(&assignmentEnded); err != nil {
+		t.Fatalf("verify ending assignment effective date: %v", err)
+	}
+	var substitutionRows, substitutionAudits, assignmentAudits, entryAudits int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM staff_substitutions
+		WHERE school_id=$1 AND timetable_entry_id=$2`, schoolID, substitutionEntryID).Scan(&substitutionRows); err != nil {
+		t.Fatalf("verify no partial substitution history: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='staff_substitution'
+		  AND action='staff.substitution.assigned'`, schoolID).Scan(&substitutionAudits); err != nil {
+		t.Fatalf("verify no substitution audit: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='teacher_subject_assignment'
+		  AND resource_id=$2 AND action='school.teacher_subject_assignment.ended'`,
+		schoolID, fmt.Sprint(endingAssignmentID)).Scan(&assignmentAudits); err != nil {
+		t.Fatalf("verify assignment-end audit: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM audit_events
+		WHERE school_id=$1 AND resource_type='timetable_entry'
+		  AND resource_id=ANY($2::text[])
+		  AND action='school.timetable.entry.reassigned_for_assignment_end'`,
+		schoolID, []string{fmt.Sprint(entryIDs[0]), fmt.Sprint(entryIDs[1])}).Scan(&entryAudits); err != nil {
+		t.Fatalf("verify timetable replacement audits: %v", err)
+	}
+	if substitutionRows != 0 || substitutionAudits != 0 || assignmentAudits != 1 || entryAudits != 2 {
+		t.Fatalf("persisted state substitutions=%d substitution audits=%d assignment audits=%d entry audits=%d; want 0,0,1,2",
+			substitutionRows, substitutionAudits, assignmentAudits, entryAudits)
+	}
+
+}
+
 // TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgresIntegration
 // queues assignment-end ahead of substitution on the same replacement-assignment
 // row. The substitution owns a different entry and slot, so both operations must
