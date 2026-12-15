@@ -1326,3 +1326,41 @@ The school-level schedule-write advisory transaction mutex remains the only cand
 V127 direct substitution and uncovered-period guard tests now acquire that exact mutex before attempting the insert and assert the V127-specific rejection message. This distinguishes the version-scope guard from V115's earlier rejection of direct writes that omit the mutex. The version-entry fixture also uses a valid staff username and defers rollback to prevent pool cleanup from hanging after setup errors. The unrelated Staff Monthly Report E2E navigation locator is scoped to Main navigation; application navigation is unchanged.
 
 This evidence extension is not the final acceptance of the coarse mutex as a complete serialization boundary. Both transaction orders still need PostgreSQL coverage for publication candidate vs substitution, leave approval, period/entry mutation and assignment lifecycle, with exact wait edges and final state/audit assertions. Section override replaces school default; conflict intervals remain half-open. No second lock family or publication writer should be introduced until these tests pass.
+
+
+## 75. Date-resolved conflict contract and school-mutex acceptance gate (2026-12-15)
+
+### Resolution contract — design accepted for implementation, not yet runtime behavior
+
+Conflict validation is performed against the timetable that would actually be effective for each school-local calendar date, never against all draft/published versions as if they were simultaneous.
+
+1. Resolve using the school's secured timezone and ISO weekday for the candidate date. A publication is eligible only on/after its `effective_from`, within its own append-only supersession chain, and when its weekday scope includes that day. The end of a publication's effective interval is derived from its successor in that same scope chain; do not update or delete historical publication rows.
+2. Resolve the school-default schedule for each section/date. If an applicable section-override publication exists for that section/date, it replaces the school-default schedule for that section in full. Never merge default entries into an active override. Other sections continue to use the school-default schedule unless they have their own applicable override.
+3. Where multiple weekday scopes within the same applicable scope compete (for example all-week and selected-weekday versions), apply the stored priority ordering first, then the latest eligible effective date, then publication ID as a deterministic final tie-breaker. Section override scope is selected before school-default scope; priority must not allow a school-default schedule to leak into an overridden section.
+4. Expand only the selected version's working-day entries and join their version-owned timing-set periods. Ignore non-working/out-of-scope days and break periods. Draft versions never participate in operational conflict checks. Legacy NULL-version rows remain the operational source until a publication resolver explicitly selects a version for that date.
+5. Compare clock intervals as half-open `[starts_at, ends_at)`. Two allocations conflict when intervals intersect and they share (a) teacher principal, (b) section, or (c) a non-empty normalized room. Adjacent intervals are valid. Room normalization for comparison is trim + collapse internal whitespace + case-insensitive comparison; NULL/blank room means no room resource claim. This normalization is comparison-only and must not rewrite the room label stored for display.
+6. Check the candidate publication's entire affected effective-date interval, not just its first date. The interval ends at the next publication in the same supersession chain, or the academic-year boundary if no successor exists. Include every school-local date in that interval whose ISO weekday is in scope; a selected-weekday version is checked only on its selected weekdays.
+
+### Serialization decision — conditional reuse of the existing coarse mutex
+
+The existing school-level transaction advisory mutex remains the sole proposed serialization primitive. Do not add teacher/day, section/day, or room/day advisory locks: a second lock family would add lock-order complexity without evidence that it is needed. The accepted writer prefix remains secured school-timezone row lock -> `lockSchoolScheduleWrite` -> resource/root-row locks -> writes.
+
+The mutex is sufficient only if every writer that can change the resolved schedule or a conflict dimension participates before its first relevant row lock/write, and the publication validator holds it continuously from effective-date resolution through conflict checks, append-only publication insert, version status transition, audit insert and commit. This includes version/timing/weekday/period/entry writers; legacy period/entry writers; subject and class-in-charge assignment lifecycle; Teacher-role and staff employment lifecycle; approved leave/manual attendance leave; substitution and uncovered-period decisions; and school timezone changes (which serialize on the same secured school row before the mutex-taking writers).
+
+Use READ COMMITTED semantics for the publication transaction and perform all resolver/conflict reads after acquiring the mutex. Do not enter with a repeatable-read snapshot established before waiting on the mutex: that could validate against stale pre-wait state. Keep the timezone-row lock before the mutex to preserve the existing global lock order. Trigger guards remain assertions only; they must not acquire or wait on the mutex themselves.
+
+### Required proof before publication DDL or activation
+
+The 41-writer repository prefix matrix (section 74), V115 substitution/uncovered direct-DML assertions, V117 timetable/version direct-DML assertions and the restricted-runtime source DML audit are necessary evidence, but do not yet prove both transaction orders or production effective grants. Add disposable PostgreSQL two-transaction barrier tests for each pair below, in both lock-acquisition orders:
+
+- candidate publication vs substitution create/replace/cancel and uncovered resolution;
+- candidate publication vs staff leave approval/cancellation and manual attendance leave;
+- candidate publication vs legacy and version-owned period/entry create/update/delete;
+- candidate publication vs teacher-subject and class-in-charge end/revoke/replace, plus Teacher-role/employment disable;
+- candidate publication vs a competing publication for the same default/override chain.
+
+Each test must observe the actual advisory-lock wait edge in `pg_locks`, release the holder, and assert the serialized outcome: either the writer commits first and the publication validator sees its final state and rejects/accepts accordingly, or publication commits first and the writer revalidates against the now-effective version and rejects/accepts accordingly. Assert final publication lineage, version status, substitution/leave state, affected timetable rows and audit-event count; a timeout or merely observing a blocked goroutine is not sufficient.
+
+Before implementation, complete a source + effective-grant inventory for every relation read by the resolver/validator and every DML route affecting its inputs. The deployment owner's actual runtime grant artifact remains BLOCKED; disposable CI role grants are not production proof. V127 keeps substitutions on legacy entries until the resolver is implemented, so no version-owned entry may become operational in this batch.
+
+**Status:** resolution/conflict semantics documented; coarse mutex remains CONDITIONAL, not yet accepted. Publication DDL, resolver API, activation and new resource-lock families remain PENDING until the two-order PostgreSQL proof and writer/grant inventory pass. No application code, migration, database, role or grant changed in this design-only batch.
