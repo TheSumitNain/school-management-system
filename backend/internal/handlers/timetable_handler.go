@@ -32,7 +32,7 @@ type timetableVersionManagementService interface {
 
 type timetableVersionConfigurationService interface {
  ListVersionEntries(context.Context,int64,int64,int64,int64)([]repository.TimetableEntry,error)
- SaveVersionEntry(context.Context,int64,int64,int64,int64,int64,int64,int64,int64,int,int64,*string)(*repository.TimetableEntry,error)
+ SaveVersionEntry(context.Context,int64,int64,int64,int64,int64,int64,int64,int64,int,*string)(*repository.TimetableEntry,error)
  DeleteVersionEntry(context.Context,int64,int64,int64,int64,int64)error
  ListVersionPeriods(context.Context,int64,int64,int64,int64)([]repository.TimetablePeriod,error)
  SaveTimingSetPeriod(context.Context,int64,int64,int64,int64,int64,int64,int,string,string,string,bool)(*repository.TimetablePeriod,error)

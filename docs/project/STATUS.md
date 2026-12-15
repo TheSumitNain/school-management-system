@@ -4704,3 +4704,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PARTIAL / FRONTEND:** [49541227420](https://github.com/TheSumitNain/school-management-system/actions/runs/49541227420) passed TypeScript/Vite and Playwright shards 1–3. Shard 4 failed in the unrelated staff monthly report E2E because `getByRole('button', { name: 'Staff', exact: true })` matches both the sidebar navigation item and the dashboard workspace shortcut. The same ambiguity reproduced on retry. Fix the test by scoping this click to the `Main navigation` landmark; do not change application navigation behavior.
 - **NEXT DESIGN GATE:** reconcile date-resolved half-open interval conflict validation with the existing school-level schedule mutex and DB assertion boundaries before publication DDL. The 33 repository-writer matrix plus V115/V117 assertions are evidence inputs, not a substitute for verifying every effective deployment DML route and both-order PostgreSQL interleavings. Section override replaces school default; do not merge schedules.
 - No local/persistent `school_management` database, role, grant, migration or production setting was changed.
+
+
+## 2026-12-15 — V127 mutex-prefix evidence extension
+
+- **DONE (test source):** the repository-writer barrier matrix is expanded from 33 to 41 real writer paths, adding timetable version draft creation, timing-set create/update, weekday update, version period create/update, and version entry create/delete. Each path must wait on the existing school mutex before reaching its root-row write.
+- **DONE (test source):** V127 direct substitution and uncovered-period guard probes now hold the exact school mutex first and assert the V127 rejection message, proving the version-scope guard rather than merely the earlier V115 mutex assertion.
+- **DONE (test hardening):** the version-entry PostgreSQL fixture uses a valid 3–32 character username and defers transaction rollback, preventing a failed fixture insert from leaving the pool blocked.
+- **DONE (Frontend test source):** the Staff navigation click is scoped to the accessible Main navigation landmark, removing the duplicate dashboard shortcut match without changing application behavior.
+- **RUNNING:** exact-head Backend/Frontend CI is required after these corrections.
+- **NEXT DESIGN GATE:** add both-order PostgreSQL interleavings for the publication candidate against substitution, leave approval, period/entry mutation and assignment lifecycle. Do not add a second resource lock or a publication writer until the 41-writer matrix and those interleavings establish the exact protocol.
+- No local/persistent school_management database, role, grant, migration or production setting was changed.

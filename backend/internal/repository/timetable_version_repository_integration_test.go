@@ -2,6 +2,7 @@ package repository
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -270,12 +271,13 @@ func TestTimetableVersionEntryRepositoryLifecyclePostgresIntegration(t *testing.
  fixture:=newStaffLeaveIntegrationFixture(t)
  ctx:=fixture.ctx
  tx,err:=fixture.pool.Begin(ctx);if err!=nil{t.Fatalf("begin version entry fixture: %v",err)}
+ defer func(){ _ = tx.Rollback(ctx) }()
  suffix:=fmt.Sprint(time.Now().UnixNano())
  var classID,sectionID,subjectID,teacherID,assignmentID,teacherRoleID int64
  if err=tx.QueryRow(ctx,"INSERT INTO public.classes(school_id,name) VALUES($1,$2) RETURNING id",fixture.schoolID,"Version Entry Class "+suffix).Scan(&classID);err!=nil{t.Fatalf("create class: %v",err)}
  if err=tx.QueryRow(ctx,"INSERT INTO public.sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'A') RETURNING id",fixture.schoolID,fixture.academicYearID,classID).Scan(&sectionID);err!=nil{t.Fatalf("create section: %v",err)}
  if err=tx.QueryRow(ctx,"INSERT INTO public.subjects(school_id,name) VALUES($1,$2) RETURNING id",fixture.schoolID,"Version Entry Subject "+suffix).Scan(&subjectID);err!=nil{t.Fatalf("create subject: %v",err)}
- if err=tx.QueryRow(ctx,"INSERT INTO public.users(school_id,username,password_hash,status) VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id",fixture.schoolID,"version-entry-teacher-"+suffix).Scan(&teacherID);err!=nil{t.Fatalf("create teacher user: %v",err)}
+ if err=tx.QueryRow(ctx,"INSERT INTO public.users(school_id,username,password_hash,status) VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id",fixture.schoolID,"vet-"+suffix).Scan(&teacherID);err!=nil{t.Fatalf("create teacher user: %v",err)}
  if _,err=tx.Exec(ctx,"INSERT INTO public.staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type,employment_status) VALUES($1,$2,$3,'Version Entry Teacher','Teacher','9876543290','teaching','active')",teacherID,fixture.schoolID,"VE-"+suffix);err!=nil{t.Fatalf("create teacher profile: %v",err)}
  if err=tx.QueryRow(ctx,"SELECT id FROM public.roles WHERE school_id=$1 AND principal_type='staff' AND scope_type='school' AND role_key='teacher' AND is_system=TRUE",fixture.schoolID).Scan(&teacherRoleID);err!=nil{t.Fatalf("load teacher role: %v",err)}
  if _,err=tx.Exec(ctx,"INSERT INTO public.principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)",teacherID,teacherRoleID,fixture.adminPrincipalID);err!=nil{t.Fatalf("assign teacher role: %v",err)}
@@ -292,18 +294,24 @@ func TestTimetableVersionEntryRepositoryLifecyclePostgresIntegration(t *testing.
  entry,err:=repo.SaveTimetableVersionEntry(ctx,fixture.adminPrincipalID,fixture.schoolID,0,fixture.academicYearID,version.ID,sectionID,assignmentID,period.ID,1,nil)
  if err!=nil{t.Fatalf("create version timetable entry: %v",err)}
  if entry.TimetableVersionID==nil||*entry.TimetableVersionID!=version.ID{t.Fatalf("created entry version id=%v, want %d",entry.TimetableVersionID,version.ID)}
- if _,err:=fixture.pool.Exec(ctx,`INSERT INTO public.staff_substitutions
+ subTx,txErr:=fixture.pool.Begin(ctx);if txErr!=nil{t.Fatalf("begin direct substitution guard probe: %v",txErr)}
+ if txErr=lockSchoolScheduleWrite(ctx,subTx,fixture.schoolID);txErr!=nil{_ = subTx.Rollback(ctx);t.Fatalf("hold school mutex for direct substitution guard probe: %v",txErr)}
+ if _,txErr=subTx.Exec(ctx,`INSERT INTO public.staff_substitutions
   (school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
   VALUES($1,$2,$3,'2027-01-04',$4,$5,'Draft version substitution must be blocked',$6)`,
-  fixture.schoolID,entry.ID,period.ID,teacherID,fixture.staffPrincipalID,fixture.adminPrincipalID);err==nil{
-  t.Fatal("database allowed a substitution against a draft timetable-version entry")
+  fixture.schoolID,entry.ID,period.ID,teacherID,fixture.staffPrincipalID,fixture.adminPrincipalID);txErr==nil||!strings.Contains(txErr.Error(),"versioned timetable entries cannot receive substitutions before publication is effective"){
+  _ = subTx.Rollback(ctx);t.Fatalf("V127 direct substitution guard error=%v",txErr)
  }
- if _,err:=fixture.pool.Exec(ctx,`INSERT INTO public.staff_substitution_uncovered_periods
+ _ = subTx.Rollback(ctx)
+ uncoveredTx,txErr:=fixture.pool.Begin(ctx);if txErr!=nil{t.Fatalf("begin direct uncovered guard probe: %v",txErr)}
+ if txErr=lockSchoolScheduleWrite(ctx,uncoveredTx,fixture.schoolID);txErr!=nil{_ = uncoveredTx.Rollback(ctx);t.Fatalf("hold school mutex for direct uncovered guard probe: %v",txErr)}
+ if _,txErr=uncoveredTx.Exec(ctx,`INSERT INTO public.staff_substitution_uncovered_periods
   (school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
   VALUES($1,$2,'2027-01-04','Draft version uncovered decision must be blocked',$3)`,
-  fixture.schoolID,entry.ID,fixture.adminPrincipalID);err==nil{
-  t.Fatal("database allowed an uncovered-period decision against a draft timetable-version entry")
+  fixture.schoolID,entry.ID,fixture.adminPrincipalID);txErr==nil||!strings.Contains(txErr.Error(),"versioned timetable entries cannot receive substitutions before publication is effective"){
+  _ = uncoveredTx.Rollback(ctx);t.Fatalf("V127 direct uncovered guard error=%v",txErr)
  }
+ _ = uncoveredTx.Rollback(ctx)
  listed,err:=repo.ListTimetableVersionEntries(ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID)
  if err!=nil||len(listed)!=1||listed[0].ID!=entry.ID{t.Fatalf("list version entries=%+v err=%v",listed,err)}
  room:="Room 12"

@@ -19,6 +19,15 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 	repo := NewAcademicRepository(fixture.pool)
 
 	futureCoverDate := time.Now().AddDate(0, 0, 14).Format("2006-01-02")
+
+	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
+		WeekdayMask: 127, Priority: 0, Name: fmt.Sprintf("Mutex matrix version %d", time.Now().UnixNano()),
+	})
+	if err != nil { t.Fatalf("create version seed for writer matrix: %v", err) }
+	timingSet, err := repo.CreateTimetableTimingSet(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, version.ID, fmt.Sprintf("Mutex matrix timing %d", time.Now().UnixNano()), 1)
+	if err != nil { t.Fatalf("create timing-set seed for writer matrix: %v", err) }
     var teacherRoleID int64
     if err := fixture.pool.QueryRow(fixture.ctx, `
         SELECT id FROM roles
@@ -318,6 +327,76 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 			run: func(ctx context.Context) error {
 				return NewUserRepository(fixture.pool).EnableStaffAccount(ctx, fixture.adminPrincipalID,
 					fixture.schoolID, fixture.staffPrincipalID, "mutex-writer-reenable-password-hash")
+			},
+		},
+		{
+			name: "timetable version draft create",
+			wantSuccess: true,
+			run: func(ctx context.Context) error {
+				_, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+					AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
+					WeekdayMask: 127, Priority: 0, Name: fmt.Sprintf("Mutex writer version %d", time.Now().UnixNano()),
+				})
+				return err
+			},
+		},
+		{
+			name: "timetable timing set create",
+			wantSuccess: true,
+			run: func(ctx context.Context) error {
+				_, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID,
+					version.ID, fmt.Sprintf("Mutex writer timing %d", time.Now().UnixNano()), 2)
+				return err
+			},
+		},
+		{
+			name: "timetable timing set update",
+			wantSuccess: true,
+			run: func(ctx context.Context) error {
+				_, err := repo.UpdateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID,
+					version.ID, timingSet.ID, "Mutex writer timing renamed", 1)
+				return err
+			},
+		},
+		{
+			name: "timetable version weekday update",
+			wantSuccess: true,
+			run: func(ctx context.Context) error {
+				_, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID,
+					version.ID, 1, "working", &timingSet.ID)
+				return err
+			},
+		},
+		{
+			name: "timetable version timing-set period create",
+			wantSuccess: true,
+			run: func(ctx context.Context) error {
+				_, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0,
+					fixture.academicYearID, version.ID, timingSet.ID, 1, "Mutex writer period", "09:00", "09:40", false)
+				return err
+			},
+		},
+		{
+			name: "timetable version timing-set period update",
+			run: func(ctx context.Context) error {
+				_, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 999999999,
+					fixture.academicYearID, version.ID, timingSet.ID, 1, "Mutex writer period update", "09:00", "09:40", false)
+				return err
+			},
+		},
+		{
+			name: "timetable version entry create",
+			run: func(ctx context.Context) error {
+				_, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0,
+					fixture.academicYearID, version.ID, 999999999, 999999999, 999999999, 1, nil)
+				return err
+			},
+		},
+		{
+			name: "timetable version entry delete",
+			run: func(ctx context.Context) error {
+				return repo.DeleteTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID,
+					fixture.academicYearID, version.ID, 999999999)
 			},
 		},
 	}
