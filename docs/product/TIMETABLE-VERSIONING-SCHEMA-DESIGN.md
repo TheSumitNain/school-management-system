@@ -522,3 +522,10 @@ Before authoring any new lock test, the current branch was rechecked. The reposi
 This changes the next test plan: do not duplicate the legacy V61/V63/V72/V94 scenarios. The missing coverage is specifically the **new** resource/day lock identity across distinct timing-set period IDs and half-open interval overlaps for teacher/section/room, followed by publication-vs-substitution and concurrent publication-chain append tests when those tables exist.
 
 V103's timezone helper takes `FOR SHARE`, so date-sensitive writers can hold it concurrently; it serializes against Platform Admin timezone updates, not against other shared-lock writers. The downstream entry/assignment/period/leave locks remain the resources whose order the existing forced-interleaving tests prove. No schema or runtime code changed in this audit.
+
+
+## 32. Lock-order gate correction — assignment/entry cycle not yet proven safe (2026-12-15)
+
+The legacy concurrency test inventory in section 31 of the lock audit is useful, but the assignment-end tests must not be interpreted as proof of deadlock freedom. Source inspection confirms an opposing pair: assignment-end takes the assignment row before linked entries; V61 substitution creation takes the entry row before the matching assignment row. Existing tests exercise each serial winner, but do not force both transactions to own the opposing first row simultaneously.
+
+The school timezone helper's `FOR SHARE` lock is compatible between these writers and is not the source of the cycle. The missing shared serialization boundary is the assignment/entry resource itself. The proposed resource/day advisory lock must be acquired before either row prefix by every affected writer, including assignment end/replacement, substitution, timetable entry/period changes, approved leave and staff employment/login lifecycle. Writers must read the resource set, acquire the sorted locks, re-read/revalidate the full dependency set, then mutate. This is a candidate protocol, not an approved implementation order; it requires the forced crossed-lock PostgreSQL test and both transaction orders before migration.
