@@ -4735,3 +4735,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **RUNNING / PENDING:** exact-head Backend and Frontend CI for the corrected test commit; accept only the new runs. V127 remains unvalidated until both complete.
 - **DONE (design ledger):** the date-resolved interval conflict contract and conditional school-mutex proof gate are recorded in `docs/product/TIMETABLE-CONCURRENCY-LOCK-AUDIT.md` section 75. Both-order publication interleavings and deployment-owner runtime-grant evidence remain pending/blocked.
 - No local/persistent `school_management` database, migration, role, grant or production setting was changed. PR #8 remains OPEN + DRAFT.
+
+
+## 2026-12-15 — V127 exact-head CI accepted; concurrency proof is next
+
+- **DONE (exact-head Backend CI):** [49545326948](https://github.com/TheSumitNain/school-management-system/actions/runs/49545326948) passed on PR head `ad89b60e3124b6666ba33ec3d5f7fb5005ad5b2f`; Go tests, PostgreSQL integration and `go vet` all succeeded.
+- **DONE (exact-head Frontend CI):** [49545326979](https://github.com/TheSumitNain/school-management-system/actions/runs/49545326979) passed on the same head; TypeScript/Vite production build and Playwright shards 1–4 all succeeded.
+- **DONE:** the V127 fixture correction from section 76 is validated. Do not repeat the passing CI or earlier V120/V125 suites without a relevant source change.
+- **PENDING:** disposable PostgreSQL two-transaction publication-candidate interleavings against substitution/uncovered, leave/manual leave, legacy and version-owned period/entry changes, assignment/Teacher-role/employment lifecycle, and competing publication. Both transaction orders must expose the real `pg_locks` wait edge and assert final business/lineage/audit state.
+- **BLOCKED:** deployment-owner effective runtime grant evidence remains unavailable; disposable CI ACL is not production grant approval. No publication DDL/API or activation until the concurrency proof and source/effective-grant inventory pass.
+- PR #8 remains OPEN + DRAFT. No local/persistent `school_management` database, role, grant or production setting was touched.
