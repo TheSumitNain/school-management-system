@@ -83,8 +83,83 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
     fixture.schoolID, fixture.academicYearID, timingA)
   requirePostgresSQLState(t, err, "23505")
 
-  // Moving an existing period into a timing set must run the same overlap
-  // predicate; timing_set_id is part of the trigger's UPDATE OF list.
+  // Create one valid versioned allocation so the period's timing-set
+  // ownership cannot later be changed underneath the allocation.
+  var classID, sectionID, subjectID, teacherID, assignmentID int64
+  if err := fixture.pool.QueryRow(ctx, `
+    INSERT INTO public.classes(school_id,name) VALUES($1,'V120 Class') RETURNING id`,
+    fixture.schoolID).Scan(&classID); err != nil {
+    t.Fatalf("create V120 class: %v", err)
+  }
+  if err := fixture.pool.QueryRow(ctx, `
+    INSERT INTO public.sections(school_id,academic_year_id,class_id,name)
+    VALUES($1,$2,$3,'A') RETURNING id`,
+    fixture.schoolID, fixture.academicYearID, classID).Scan(&sectionID); err != nil {
+    t.Fatalf("create V120 section: %v", err)
+  }
+  if err := fixture.pool.QueryRow(ctx, `
+    INSERT INTO public.subjects(school_id,name) VALUES($1,'V120 Subject') RETURNING id`,
+    fixture.schoolID).Scan(&subjectID); err != nil {
+    t.Fatalf("create V120 subject: %v", err)
+  }
+  var teacherRoleID int64
+  if err := fixture.pool.QueryRow(ctx, `
+    SELECT id FROM public.roles
+     WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
+       AND role_key='teacher' AND is_system=TRUE`, fixture.schoolID).Scan(&teacherRoleID); err != nil {
+    t.Fatalf("load Teacher role: %v", err)
+  }
+  if err := fixture.pool.QueryRow(ctx, `
+    INSERT INTO public.users(school_id,username,password_hash,status)
+    VALUES($1,'v120-period-teacher','integration-password-hash','active')
+    RETURNING principal_id`, fixture.schoolID).Scan(&teacherID); err != nil {
+    t.Fatalf("create V120 teacher: %v", err)
+  }
+  if _, err := fixture.pool.Exec(ctx, `
+    INSERT INTO public.staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type)
+    VALUES($1,$2,'V120-TEACHER','V120 Teacher','Teacher','9876543298','teaching')`,
+    teacherID, fixture.schoolID); err != nil {
+    t.Fatalf("create V120 teacher profile: %v", err)
+  }
+  if _, err := fixture.pool.Exec(ctx, `
+    INSERT INTO public.principal_roles(principal_id,role_id,assigned_by)
+    VALUES($1,$2,$3)`, teacherID, teacherRoleID, fixture.adminPrincipalID); err != nil {
+    t.Fatalf("assign Teacher role: %v", err)
+  }
+  if err := fixture.pool.QueryRow(ctx, `
+    INSERT INTO public.teacher_subject_assignments
+      (school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
+    VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
+    fixture.schoolID, fixture.academicYearID, sectionID, subjectID, teacherID, fixture.adminPrincipalID).Scan(&assignmentID); err != nil {
+    t.Fatalf("create V120 teacher assignment: %v", err)
+  }
+  if _, err := fixture.pool.Exec(ctx, `
+    INSERT INTO public.timetable_version_weekdays
+      (school_id,academic_year_id,timetable_version_id,iso_weekday,day_state,timing_set_id)
+    VALUES($1,$2,$3,1,'working',$4)`,
+    fixture.schoolID, fixture.academicYearID, versionA, timingA); err != nil {
+    t.Fatalf("configure V120 Monday timing set: %v", err)
+  }
+  if _, err := fixture.pool.Exec(ctx, `
+    INSERT INTO public.timetable_entries
+      (school_id,academic_year_id,timetable_version_id,section_id,subject_id,
+       teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,1)`,
+    fixture.schoolID, fixture.academicYearID, versionA, sectionID, subjectID,
+    teacherID, assignmentID, summerP1); err != nil {
+    t.Fatalf("create V120 versioned timetable entry: %v", err)
+  }
+
+  // A period cannot be moved to another timing set after a versioned entry
+  // references it, even if its new period number/time would otherwise fit.
+  _, err = fixture.pool.Exec(ctx, `
+    UPDATE public.timetable_periods
+       SET timing_set_id=$1, period_number=2, starts_at=TIME '10:30', ends_at=TIME '11:10'
+     WHERE id=$2`, timingB, summerP1)
+  requirePostgresSQLState(t, err, "23514")
+
+  // Moving an unreferenced period into an overlapping timing set is also
+  // rejected by the period overlap predicate.
   _, err = fixture.pool.Exec(ctx, `
     UPDATE public.timetable_periods SET timing_set_id=$1 WHERE id=$2`,
     timingA, winterP1)

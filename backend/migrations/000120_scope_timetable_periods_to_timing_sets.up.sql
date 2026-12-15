@@ -35,6 +35,22 @@ BEGIN
     hashtextextended(NEW.school_id::text || ':' || NEW.academic_year_id::text, 0)
   );
 
+  -- V118 validates entry ownership when an entry is written. Do not let a
+  -- later period move invalidate an already-valid versioned entry.
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.timing_set_id IS DISTINCT FROM OLD.timing_set_id
+       AND EXISTS (
+         SELECT 1 FROM public.timetable_entries e
+          WHERE e.period_id = OLD.id
+            AND e.school_id = OLD.school_id
+            AND e.academic_year_id = OLD.academic_year_id
+            AND e.timetable_version_id IS NOT NULL
+       ) THEN
+      RAISE EXCEPTION 'period timing set cannot change while versioned timetable entries reference it'
+        USING ERRCODE = '23514';
+    END IF;
+  END IF;
+
   IF EXISTS (
     SELECT 1
       FROM public.timetable_periods p
