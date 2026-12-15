@@ -1,3 +1,15 @@
+## 2026-12-15 — Timetable versioning: cross-timing-set resource identity design
+
+- Rechecked the locked product specification, current V26 schema and the existing versioning migration proposal before proceeding. The product scope remains school-wide default + complete section override, date-driven seasonal activation, per-version working-day patterns and version-owned timing sets; no product decisions reopened.
+- Confirmed V26's `timetable_periods_number_unique` and period-overlap guard are academic-year-wide; V61/V63 conflict identity is `school + teacher + weekday + period_id`. This cannot detect overlapping clock intervals when two timing sets have different period IDs.
+- Added a concrete resource identity proposal: `school_id + resource_kind + canonical_resource_id + ISO_weekday` for teacher, section and normalized room. It intentionally excludes academic-year/version/timing-set/period/interval IDs so different schedules representing the same real resource/day contend. Actual conflicts use half-open interval overlap. A separate exact-scope publication-chain key protects append-only publication lineage.
+- Enumerated resource sets for timetable entry changes, timing-set/period edits, substitution, leave approval, assignment end/replacement and publication. Added explicit handling for user's rule: same subject may have multiple teachers in one section when their periods do not overlap.
+- **Not approved yet:** global lock acquisition order and migration sequence. Existing writers still begin with different locks (assignment row, timetable entry row, period-set key, leave timeline/row). Must force both transaction orders in PostgreSQL before replacing V61/V63/V72/V94 locks.
+- Updated [Timetable Versioning Schema Design](../product/TIMETABLE-VERSIONING-SCHEMA-DESIGN.md) section 30 and [Timetable Versioning Migration Proposal](../product/TIMETABLE-VERSIONING-MIGRATION-PROPOSAL.md) section 19. No SQL migration, API/UI code or DB object changed in this batch.
+- Next: implement the forced concurrency matrix for legacy writer pairs and decide a single acquisition sequence. Timetable versioning DDL remains blocked until that proof. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Timetable V113 timezone guard: behavior tests and CI closure
 
 - Expanded `staff_substitution_v113_calendar_integration_test.go` to dynamically choose a timezone whose local date differs from IST, then exercise actual active-cover UPDATE and substitute-slot reuse outcomes in both directions. A school-current cover must block edits even when IST considers it past; a school-past cover must not block edits even when IST considers it current.
