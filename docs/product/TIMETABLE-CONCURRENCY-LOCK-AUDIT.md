@@ -1781,3 +1781,28 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Add integration coverage for legacy and published recurring lessons across dates before/on/after `effective_from`, school-default and section-override precedence, inactive weekdays, and rejected draft/future publications. Assert both repository behavior and direct-runtime trigger behavior.
 
 **Status:** substitution and uncovered workflows are confirmed legacy-only, beyond the V127 guard itself. Publication rollout must include this integration slice; otherwise the new timetable could display correctly while substitutions, candidate lists, uncovered decisions and cover lists silently fail or omit published lessons. No code, migration, DB, role or grant changed; no tests run.
+## 96. Legacy baseline backfill contract from V26/V116/V118/V121 (2026-12-15)
+
+### What the schema supports
+
+- V116 defines `legacy_compatibility` specifically for an unpublished version container linked to existing V26 timetable rows during a later backfill. The column defaults false; V116 itself creates no such container and rewrites no rows.
+- The V26 model has one academic-year period catalogue and recurring entries keyed by school/year/section/weekday/period. V118 permits a school-default version to contain entries for multiple sections; only a `section_override` version is restricted to its one section. This allows the legacy timetable to be represented by one school-default compatibility version per school/year without inventing one override per section.
+- V121 creates seven explicit weekday rows and initializes every in-scope weekday as `needs_review`. V124 deliberately reports unresolved weekdays as not ready. An absence of legacy entries on a weekday is not proof that the school is closed that day.
+- V118 validates every versioned entry against a `working` weekday and a period whose timing set belongs to that same version. V120 prevents moving a period to another timing set once versioned entries reference it. Therefore the reviewed weekday calendar and timing-set mapping must be prepared before version-linking entries.
+
+### Safe backfill sequence required
+
+1. Inventory each school/year's legacy period catalogue and recurring entries, including all seven weekdays, section/teacher allocations, room labels and existing operational references. Report incomplete or invalid teacher-assignment references as blockers; do not silently drop rows.
+2. Create one `legacy_compatibility=true`, school-default, all-week compatibility version for that school/year, retaining it as draft/unpublished. Create its timing set and seven-day calendar.
+3. Have the school explicitly review every weekday as working or non-working. For each working day, assign the reviewed timing set; unresolved `needs_review` is never auto-converted to closed or working. Validate that every existing entry day is marked working.
+4. Associate the legacy period catalogue with the compatibility version's timing set before linking entries. Preserve period IDs and clock values; do not clone periods unless a separately justified multiple-timing-set conversion is approved.
+5. Update existing timetable entries in place to set the compatibility version ID, preserving their entry IDs and all teacher/section/subject/room/period references. This preserves historical substitution/uncovered foreign-key identity, but those workflows must be switched to date-effective resolution in the same controlled rollout because current repository filters and V127 reject/omit version-owned lessons.
+6. Validate exact row counts and IDs before/after, version/weekday/timing-set scope, all existing recurring allocations, teacher/section/room conflicts, and historical substitution/uncovered references. Publish a baseline effective date only after readiness, full conflict/operational validation, and the same atomic ledger/version/audit transaction used by normal publication.
+
+### Rollout constraint
+
+- This is a design contract, not an approved migration script. No existing migration after V116 currently performs the backfill. Do not backfill during ordinary schema migration or auto-publish a baseline merely because legacy rows exist.
+- The cutover must coordinate backfill, resolver activation, substitution/uncovered repository changes, V127 trigger behavior, and rollback/forward recovery. A mixed state where rows are versioned but substitution paths still require NULL-version rows is not acceptable.
+- Preserve entry primary keys; replacing entries with newly inserted copies would break historical operational references and audit traceability. If a source row cannot be represented faithfully, stop and report the exact school/year/row rather than discarding it.
+
+**Status:** schema-supported baseline strategy and required ordering identified; still requires product/deployment approval and an implementation-specific dry-run. No code, migration, database, role or grant changed; no tests run.
