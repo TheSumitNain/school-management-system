@@ -1,3 +1,15 @@
+## 2026-12-15 — Timetable V113 timezone guard: behavior tests and CI closure
+
+- Expanded `staff_substitution_v113_calendar_integration_test.go` to dynamically choose a timezone whose local date differs from IST, then exercise actual active-cover UPDATE and substitute-slot reuse outcomes in both directions. A school-current cover must block edits even when IST considers it past; a school-past cover must not block edits even when IST considers it current.
+- Fixed test fixture username and employee-code lengths after the first attempt exposed the 32-character username constraint. The earlier failed run is recorded as a fixture failure, not a pass.
+- **Final exact code head:** `88ccd5f934c54fcc1ddc2bb3cf3cf4d244b62b92`.
+- **Backend CI PASS:** [49451332168](https://github.com/TheSumitNain/school-management-system/actions/runs/49451332168) — migrations applied as disposable migration owner; restricted-runtime ACL and protected-object ownership checks passed; full Go tests including PostgreSQL integration passed; `go vet ./...` passed.
+- **Frontend CI PASS:** [49451332019](https://github.com/TheSumitNain/school-management-system/actions/runs/49451332019) — TypeScript/Vite production build and all four Playwright shards passed.
+- V113 date behavior is now verified. **Still open:** forced PostgreSQL lock-wait interleaving for direct SQL timetable-entry mutation versus repository substitution creation; do not call the global lock protocol proven. Cross-timing-set half-open interval identity and timetable versioning/publication DDL remain blocked pending that concurrency design/test matrix.
+- No local/persistent DB or production role/credential changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Timetable V113 timezone guard implementation batch
 
 - Pre-work check completed against current branch source: V60/V61/V63/V88/V101/V103/V111/V112, timetable/leave/assignment/substitution repositories, and existing timezone/concurrency integration tests.
