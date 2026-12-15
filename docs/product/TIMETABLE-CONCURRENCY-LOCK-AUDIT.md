@@ -882,3 +882,17 @@ Exact-head CI is running for code head `3e1fa10f77eec2ea9fba2614378c64f3f1eb9d44
 
 - Backend CI [49461035470](https://github.com/TheSumitNain/school-management-system/actions/runs/49461035470) completed SUCCESS on exact code head `3e1fa10f77eec2ea9fba2614378c64f3f1eb9d44`, including this new writer-prefix test, the full PostgreSQL integration suite and `go vet`.
 - A second workflow instance for the same code head was still running at last poll; the successful exact-head run already provides the required backend validation evidence.
+
+### Expanded writer coverage (2026-12-15)
+
+The same integration test was extended to cover eleven real repository entry points:
+- timetable period save;
+- timetable entry save/delete;
+- teacher-subject assignment revoke;
+- teacher assignment end with resolutions;
+- substitution create/cancel;
+- staff leave decision;
+- staff profile update;
+- staff account disable/re-enable.
+
+Invalid-target probes must return an error after release; profile/account lifecycle probes are valid mutations against the disposable fixture and must succeed. Every case first proves an actual wait on the held school mutex. Exact-head CI is pending for code head `20545fff8278907fb5b2b23477c6c2e5ef209a81`.
