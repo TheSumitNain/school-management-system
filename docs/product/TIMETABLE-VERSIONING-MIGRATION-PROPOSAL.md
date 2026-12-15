@@ -396,3 +396,16 @@ A second read-only pass inspected the existing Platform Admin permission-delegat
 **Newly identified gap:** the current Platform Audit UI cannot display the reason for a timezone change unless the audit response is extended with a narrowly allowlisted metadata projection. This is a required part of the feature, not optional polish.
 
 **Status:** still source/design audit only. No migration, endpoint, frontend code, or tests were changed in this section.
+
+
+## 19. Canonical resource identity refinement (2026-12-15)
+
+The detailed design now specifies the resource identity needed for conflicts across version-owned timing sets:
+
+- Lock key: `school_id + resource_kind + canonical_resource_id + ISO_weekday` for teacher, section and normalized room resources.
+- Exclude academic year, version, timing-set, period and interval boundaries from the resource key. Different IDs and overlapping intervals must still contend; omitting academic year also covers overlapping academic-year dates.
+- Acquire a complete old+new resource set in deterministic tuple order. Include original and substitute teachers for substitution; all affected linked-entry resources for timing changes and assignment-end/replacement; each weekday in leave ranges; and all candidate/currently-resolved resources for publication.
+- Use half-open interval overlap `existing.starts_at < candidate.ends_at AND existing.ends_at > candidate.starts_at` for teacher, section and normalized room checks. Same-section same-subject multi-teacher allocations remain allowed when their intervals do not overlap.
+- Publication lineage has a separate exact-scope chain key `school + academic_year + scope_type + section`; cross-scope conflict serialization comes from shared teacher/section/room resources.
+
+This closes the **resource identity** design question only. It does not authorize replacing the existing V61/V63 locks yet: assignment-first, entry-first, period-set-first and leave-row prefixes must be reconciled with forced two-order PostgreSQL tests before a global acquisition order or migration sequence is approved. See [Timetable Versioning Schema Design](TIMETABLE-VERSIONING-SCHEMA-DESIGN.md), section 30.
