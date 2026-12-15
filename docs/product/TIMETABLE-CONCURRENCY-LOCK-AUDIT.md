@@ -1,8 +1,8 @@
 # Timetable Versioning — Assignment/Substitution Concurrency Audit
 
-**Date:** 2026-12-08  
-**Status:** Targeted forced-concurrency scenarios A–C verified 5/5 each; broader mutation/versioning matrix remains open  
-**Scope:** Assignment-end resolution, dated substitution creation, V60/V61/V62 trigger ordering, and the versioned timetable lock contract.
+**Date:** 2026-12-15  
+**Status:** 21 writer-prefix paths backend-validated; 24-path expansion awaiting exact-head CI. V116 additive versioning schema foundation is present; publication behavior and cross-timing-set interval enforcement remain pending.  
+**Scope:** Shared school schedule mutex, effective runtime DML trust boundary, timetable version/timing-set foundation, assignment/substitution/leave concurrency, and publication rollout prerequisites.
 
 ## 1. Source paths inspected
 

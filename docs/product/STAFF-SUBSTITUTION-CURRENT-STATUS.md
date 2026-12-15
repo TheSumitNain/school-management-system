@@ -1,12 +1,13 @@
-## 2026-12-15 — V115 schedule mutex guard evidence update
+## 2026-12-15 — Current timetable eligibility-writer checkpoint
 
-- Backend CI [49465779024](https://github.com/TheSumitNain/school-management-system/actions/runs/49465779024) passed on code head `ba008905df9139e80286195b069fb2055e702a6e`, including V115, migration-owner/runtime separation, runtime ACL/ownership checks, all PostgreSQL integration tests and `go vet`.
-- Frontend CI [49464589367](https://github.com/TheSumitNain/school-management-system/actions/runs/49464589367) passed TypeScript/Vite and all four Playwright shards on earlier code head `206aed97a21b57551480a691a1b2b7c859a816e2`; subsequent commits were backend-only.
-- V115 trigger-side assertion now rejects restricted-runtime direct writes to substitution and uncovered-decision tables unless the exact school schedule mutex is already held. Negative direct-DML tests and positive repository-path tests pass.
-- Disposable runtime grant test now audits table-level and column-level DML on authoritative source tables; it confirms no direct INSERT/UPDATE/DELETE/TRUNCATE on schools, timetable entries, staff profiles, users, teacher assignments, principals or leave requests. This remains disposable-fixture evidence.
-- **BLOCKED / NOT APPROVED:** production role provisioning and deployment-equivalent restricted-runtime proof remain pending the deployment owner's actual artifact/procedure and explicit review. No production grants are approved by CI.
-- **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance.
-- PR #8 remains OPEN + DRAFT, base `work`. No persistent `school_management` DB, local roles/migrations, production grants, secrets or settings were changed.
+- Staff Substitution page business/UI work is not being reopened in this batch. Current work is the shared Timetable/Staff Substitution eligibility and concurrency boundary.
+- The backend-validated 21-writer schedule mutex matrix includes class in-charge create/revoke/replace/end. A further source pass found staff onboarding with profile and Teacher-role assign/revoke paths missing the common timezone→schedule-mutex prefix; code and three writer probes were added in `3b0f0a36`.
+- The first backend run for that expansion failed only at the existing Guardian repository integration setup because it called Teacher-role assignment without attaching a school calendar. The role handler now forwards the validated AuthMiddleware calendar, and the test fixture attaches its actual school timezone. Corrected exact-head CI is running: Backend [49470123141](https://github.com/TheSumitNain/school-management-system/actions/runs/49470123141), Frontend [49470123171](https://github.com/TheSumitNain/school-management-system/actions/runs/49470123171).
+- V116 timetable version/timing/publication schema foundation is in place and passed its earlier exact-head schema integration CI. It does not yet provide version CRUD, publication resolution, legacy backfill or cross-timing-set interval enforcement.
+- Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner evidence and review. Authenticated School Admin live acceptance and desktop/mobile Light/Dark visual acceptance remain **OPEN**.
+- No persistent/local database, role, grant, secret or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
 
 ---
 
