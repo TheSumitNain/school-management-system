@@ -94,3 +94,32 @@ func (s *TimetableService) CreateVersion(ctx context.Context, actorID, schoolID 
 	if !ok { return nil, repository.ErrTimetableAccessDenied }
 	return repo.CreateTimetableVersion(ctx, actorID, schoolID, input)
 }
+
+
+type timetableVersionConfigurationRepository interface {
+	ListTimetableTimingSets(context.Context,int64,int64,int64,int64)([]repository.TimetableTimingSet,error)
+	ListTimetableVersionWeekdays(context.Context,int64,int64,int64,int64)([]repository.TimetableVersionWeekday,error)
+	CreateTimetableTimingSet(context.Context,int64,int64,int64,int64,string,int)(*repository.TimetableTimingSet,error)
+	SetTimetableVersionWeekday(context.Context,int64,int64,int64,int64,int,string,*int64)(*repository.TimetableVersionWeekday,error)
+}
+
+func (s *TimetableService) ListTimingSets(ctx context.Context,actorID,schoolID,yearID,versionID int64)([]repository.TimetableTimingSet,error){
+	if s==nil||s.repository==nil{return nil,repository.ErrTimetableAccessDenied}
+	repo,ok:=s.repository.(timetableVersionConfigurationRepository);if !ok{return nil,repository.ErrTimetableAccessDenied}
+	return repo.ListTimetableTimingSets(ctx,actorID,schoolID,yearID,versionID)
+}
+func (s *TimetableService) ListVersionWeekdays(ctx context.Context,actorID,schoolID,yearID,versionID int64)([]repository.TimetableVersionWeekday,error){
+	if s==nil||s.repository==nil{return nil,repository.ErrTimetableAccessDenied}
+	repo,ok:=s.repository.(timetableVersionConfigurationRepository);if !ok{return nil,repository.ErrTimetableAccessDenied}
+	return repo.ListTimetableVersionWeekdays(ctx,actorID,schoolID,yearID,versionID)
+}
+func (s *TimetableService) CreateTimingSet(ctx context.Context,actorID,schoolID,yearID,versionID int64,name string,sortOrder int)(*repository.TimetableTimingSet,error){
+	if s==nil||s.repository==nil{return nil,repository.ErrTimetableAccessDenied}
+	repo,ok:=s.repository.(timetableVersionConfigurationRepository);if !ok{return nil,repository.ErrTimetableAccessDenied}
+	return repo.CreateTimetableTimingSet(ctx,actorID,schoolID,yearID,versionID,name,sortOrder)
+}
+func (s *TimetableService) SetVersionWeekday(ctx context.Context,actorID,schoolID,yearID,versionID int64,isoWeekday int,dayState string,timingSetID *int64)(*repository.TimetableVersionWeekday,error){
+	if s==nil||s.repository==nil{return nil,repository.ErrTimetableAccessDenied}
+	repo,ok:=s.repository.(timetableVersionConfigurationRepository);if !ok{return nil,repository.ErrTimetableAccessDenied}
+	return repo.SetTimetableVersionWeekday(ctx,actorID,schoolID,yearID,versionID,isoWeekday,dayState,timingSetID)
+}
