@@ -974,3 +974,14 @@ Exact-head Backend CI is pending for code head `44e9b0002bbfe4164050b0fcb536f4c6
 - Scope limitation: these are disposable CI role grants, not proof of production role provisioning. Production deployment artifact / exact login identity remains BLOCKED. The V115 guard is a check-only trigger; it never waits/acquires the mutex.
 - Frontend CI [49464589367](https://github.com/TheSumitNain/school-management-system/actions/runs/49464589367) passed TypeScript/Vite and all Playwright shards on earlier code head `206aed97...`; subsequent changes were backend-only migrations/tests and did not change frontend source.
 - No local/persistent DB or role was changed. No production grant or deployment setting was changed.
+
+ 
+## 46. Expanded 17-writer matrix exact-head CI accepted (2026-12-15)
+
+- Tested application/test head: `ba008905df9139e80286195b069fb2055e702a6e`.
+- **Backend PASS:** [49465788430](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788430) completed SUCCESS. Disposable owner/runtime separation, full migration chain, read-only runtime privilege audit, protected-object ownership, complete Go/PostgreSQL integration suite and `go vet` all passed. This includes the 17-case `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration`.
+- **Frontend PASS:** [49465788439](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788439) completed SUCCESS. TypeScript/Vite production build and Playwright browser acceptance shards 1–4 all passed.
+- The three status-document commits after the tested code head changed documentation only; no backend/frontend application or test source changed after this validation.
+- **NEXT PENDING:** perform a final source/schema inventory of the existing timetable conflict boundary before proposing interval tests. V26 currently has one period set per school/academic year and prevents period-time overlap within that set; separate timing-set/version schema does not yet exist. Therefore cross-timing-set distinct-period-ID overlap tests are **BLOCKED by the missing schema**, not implementable against the current model without inventing DDL.
+- **NEXT ACTION:** inspect the remaining runtime effective DML routes and confirm every schedule-affecting writer is either in the 17-case matrix or intentionally read-only/maintenance-only. Then document the exact dependency and proceed with timing-set design only after the global writer/runtime proof is accepted.
+- Timetable versioning/publication DDL remains blocked. No persistent/local DB, migration, role or grant was changed.
