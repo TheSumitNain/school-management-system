@@ -1,7 +1,7 @@
 # Timetable Versioning — Assignment/Substitution Concurrency Audit
 
 **Date:** 2026-12-15  
-**Status:** 33 repository writer-prefix paths and V116–V118 schema/guards passed exact-head CI. V119 adds restricted version metadata list/create functions and the Timetable page draft-version manager; publication and cross-timing-set interval enforcement remain pending.  
+**Status:** 33 repository writer-prefix paths and V116–V120 schema/guards passed exact-head CI. V119 restricted version metadata list/create functions and the Timetable page draft-version manager are validated; timing-set/weekday configuration, publication/resolution and cross-timing-set interval enforcement remain pending.  
 **Scope:** Shared school schedule mutex, effective runtime DML trust boundary, timetable version/timing-set foundation, assignment/substitution/leave concurrency, and publication rollout prerequisites.
 
 ## 1. Source paths inspected
@@ -1203,3 +1203,26 @@ The first V120 period-ownership follow-up test reached the real V101/V115 assign
 The test now creates its own disposable active Academic Year with starts_on = CURRENT_DATE - 30 and ends_on = CURRENT_DATE + 335, then uses that year consistently for the two versions, timing sets, periods, assignment and versioned entry. Production code and the assignment guard are unchanged.
 
 Correction commit: 27330146073e3d0b73a6f27f7e695a8f4c90f175. Backend push CI [49491134783](https://github.com/TheSumitNain/school-management-system/actions/runs/49491134783) is queued. The preceding Frontend CI [49490522544](https://github.com/TheSumitNain/school-management-system/actions/runs/49490522544) passed build and all four Playwright shards; this correction changes only a backend integration test.
+## 64. V120 exact-head validation and next configuration slice
+
+The V120 period timing-set scope and the valid versioned-entry ownership probe are now validated on exact-head CI:
+
+- Backend [49508249103](https://github.com/TheSumitNain/school-management-system/actions/runs/49508249103): disposable migrations, owner/runtime separation, runtime ACL and protected-object ownership checks, full Go/PostgreSQL integration tests, and `go vet` passed.
+- Frontend [49508249093](https://github.com/TheSumitNain/school-management-system/actions/runs/49508249093): TypeScript/Vite production build and Playwright shards 1–4 passed. Shards 2 and 4 passed on their successful retry attempts; no successful shard/build was rerun.
+
+The V120 fixture correction supplies both `created_by_principal_id` and `updated_by_principal_id` from the same authenticated fixture principal. The active academic-year fixture ensures V101/V115 assignment lifecycle guards are exercised with a currently effective assignment. These are test-fixture corrections; production guard behavior is unchanged.
+
+**Next implementation slice — timing-set and weekday configuration:**
+
+1. Add narrowly scoped owner-controlled SECURITY DEFINER operations for creating/updating timing sets and setting the seven explicit weekday states.
+2. Keep the existing authenticated timezone-row lock followed by the common school schedule mutex before any version/timing-set/weekday write. Runtime receives EXECUTE only; no direct table DML or sequence grants.
+3. Enforce same-school/same-academic-year/same-version ownership, exactly one weekday row per ISO weekday, and the distinction among `working`, `non_working`, `out_of_scope`, and `needs_review`. A version must not become publishable while any in-scope day remains `needs_review`.
+4. Expose typed repository/handler/API operations and compact Timetable UI editing. Preserve immutable published versions and the existing legacy NULL-version path.
+5. Add disposable PostgreSQL positive/negative/runtime-role tests and focused browser acceptance.
+
+Publication/effective-date resolution follows only after this configuration lifecycle is complete. Cross-timing-set teacher/section/normalized-room conflict checks must use the date-resolved effective timetable (section override replaces the default); never compare every draft or every publication as though simultaneously active. Use half-open intervals so adjacent periods remain valid.
+
+No persistent/local `school_management` database, role, grant, migration or production setting was changed in this validation batch.
+
+---
+
