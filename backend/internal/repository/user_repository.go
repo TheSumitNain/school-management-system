@@ -526,6 +526,9 @@ func (r *UserRepository) UpdateStaffProfile(ctx context.Context, actorPrincipalI
     if err := lockStaffProfileSchoolTimezone(ctx, tx, schoolID); err != nil {
         return nil, fmt.Errorf("verify school timezone before staff profile update: %w", err)
     }
+    if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+        return nil, err
+    }
 
     // Acquire the same principal lock used by refresh rotation before locking
     // auth_principals below. This preserves a single lock order and prevents a
@@ -1179,6 +1182,9 @@ func (r *UserRepository) DisableStaffAccount(ctx context.Context, actorPrincipal
 	// Hold the tenant timezone before any principal advisory or account row lock.
 	if err := lockStaffProfileSchoolTimezone(ctx, tx, schoolID); err != nil {
 		return fmt.Errorf("verify school timezone before staff account disable: %w", err)
+	}
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx,
 		`SELECT pg_advisory_xact_lock(hashtextextended('refresh-principal:' || $1::bigint::text,0))`,
