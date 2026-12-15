@@ -446,3 +446,15 @@ The earlier V63 fixed-IST gap has now been addressed on `feature/academic-assign
 - An up/down migration pair and PostgreSQL integration test were added. The test checks the installed trigger/function and two distinct school-local dates for one UTC instant.
 
 **Still open:** exact-head CI, behavior-level active-cover/slot-reuse assertions, and forced concurrent lock-wait tests. This narrow V113 correction does not implement timetable versions/timing sets/publications and does not settle the separate half-open clock-interval lock protocol. See [Timetable Concurrency Lock Audit](TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 28.
+
+
+## 29. V113 behavior validation and CI closure (2026-12-15)
+
+V113's PostgreSQL integration test now checks the installed trigger/function, fixed-instant date resolution in two distinct IANA timezones, and real timetable write outcomes on both sides of the tenant-local date boundary:
+
+- A cover current in the school but past by IST blocks recurring timetable edits and substitute slot reuse.
+- A cover current by IST but past in the school allows those recurring timetable changes.
+
+Exact code head `88ccd5f934c54fcc1ddc2bb3cf3cf4d244b62b92` passed Backend CI [49451332168](https://github.com/TheSumitNain/school-management-system/actions/runs/49451332168) (migration-owner migration chain, restricted-runtime ACL/ownership checks, full Go/PostgreSQL integration suite and `go vet`) and Frontend CI [49451332019](https://github.com/TheSumitNain/school-management-system/actions/runs/49451332019) (TypeScript, Vite build and all four Playwright shards).
+
+The tenant-local V63 guard date gap is now closed and CI-verified. The separate forced direct-SQL-vs-repository lock-wait test and cross-timing-set half-open interval resource protocol remain open; timetable versioning DDL remains blocked until those are resolved. No local/persistent database was changed. See [Timetable Concurrency Lock Audit](TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 29.
