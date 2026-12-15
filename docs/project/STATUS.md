@@ -1,3 +1,16 @@
+## 2026-12-15 — V120 exact-head validation complete; timing-set configuration next
+
+- **DONE / Backend PASS:** exact-head Backend CI [49508249103](https://github.com/TheSumitNain/school-management-system/actions/runs/49508249103) completed the disposable migration chain, owner/runtime separation and ACL checks, full Go/PostgreSQL integration suite, and `go vet`.
+- **DONE / Frontend PASS:** exact-head Frontend CI [49508249093](https://github.com/TheSumitNain/school-management-system/actions/runs/49508249093) passed TypeScript/Vite production build and Playwright shards 1–4. Shards 2 and 4 required retry after cancellation; the final attempts both passed. Do not rerun successful jobs.
+- **DONE / V120 fixture correction:** commit `6d89de12d7006c6c6d46e1079dc75f3afa68cb0a` supplies creator and updater principals in the valid versioned-entry fixture. No production schema behavior changed by that correction.
+- **DONE / V116–V120 foundation:** version/timing-set/weekday/publication schema, published-content guards, versioned-entry scope validation, restricted version list/create functions, and timing-set-scoped period numbering/overlap are present. V120's period ownership probe now uses an active disposable academic year.
+- **PENDING / next implementation:** add owner-controlled, narrow SECURITY DEFINER operations and repository/handler/UI support to configure the seven weekday states and create/update version-owned timing sets. Preserve the shared timezone-lock → schedule-mutex prefix; validate all seven weekday states and timing-set ownership atomically. Add PostgreSQL integration and browser acceptance coverage.
+- **PENDING / later:** effective-date publication/replacement/resolution, then date-resolved cross-timing-set teacher/section/normalized-room conflict validation with half-open intervals. Do not implement overlap checks by comparing all drafts or all published versions globally; resolve the effective version/section override for the requested date first.
+- **BLOCKED:** production runtime-role provisioning remains gated on deployment-owner evidence and review. PR #8 remains OPEN + DRAFT.
+- **Safety:** no local/persistent `school_management` database, migration, role, grant, secret or production setting was touched. CI used disposable databases only.
+
+---
+
 ## 2026-12-15 — V120 updater fixture correction (exact-head CI running)
 
 - **Failure evidence:** Backend run [49496031310](https://github.com/TheSumitNain/school-management-system/actions/runs/49496031310) passed disposable migration application, restricted-runtime ACL audit and protected-object ownership checks, then failed only the V120 integration fixture because `timetable_entries.updated_by_principal_id` was NULL (SQLSTATE `23502`). Frontend run [49496031487](https://github.com/TheSumitNain/school-management-system/actions/runs/49496031487) passed build and all four Playwright shards.
