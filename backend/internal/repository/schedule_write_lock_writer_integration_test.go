@@ -46,9 +46,31 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 			},
 		},
 		{
+			name: "timetable period reorder",
+			run: func(ctx context.Context) error {
+				_, err := repo.ReorderTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 999999999, 999999999, "up")
+				return err
+			},
+		},
+		{
+			name: "teacher subject assignment create",
+			run: func(ctx context.Context) error {
+				_, err := repo.CreateTeacherSubjectAssignmentWithDates(ctx, fixture.adminPrincipalID, fixture.schoolID,
+					999999999, 1, 1, fixture.staffPrincipalID, time.Time{}, nil)
+				return err
+			},
+		},
+		{
 			name: "teacher subject assignment revoke",
 			run: func(ctx context.Context) error {
 				return repo.RevokeTeacherSubjectAssignment(ctx, fixture.adminPrincipalID, fixture.schoolID, 999999999)
+			},
+		},
+		{
+			name: "teacher subject assignment end",
+			run: func(ctx context.Context) error {
+				return repo.EndTeacherSubjectAssignment(ctx, fixture.adminPrincipalID, fixture.schoolID,
+					999999999, time.Now().AddDate(0, 0, 7))
 			},
 		},
 		{
@@ -75,9 +97,26 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 			},
 		},
 		{
+			name: "staff leave request create",
+			run: func(ctx context.Context) error {
+				_, err := fixture.repo.CreateRequest(ctx, fixture.adminPrincipalID, fixture.schoolID, StaffLeaveRequest{
+					StaffPrincipalID: fixture.staffPrincipalID, LeaveTypeID: 999999999,
+					StartDate: futureCoverDate, EndDate: futureCoverDate,
+					DurationType: "full_day", Reason: "Schedule mutex writer-prefix probe",
+				})
+				return err
+			},
+		},
+		{
 			name: "staff leave decision",
 			run: func(ctx context.Context) error {
 				return fixture.repo.Decide(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, true, nil)
+			},
+		},
+		{
+			name: "staff leave cancellation",
+			run: func(ctx context.Context) error {
+				return fixture.repo.Cancel(ctx, fixture.adminPrincipalID, fixture.schoolID, 999999999)
 			},
 		},
 		{
