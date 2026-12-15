@@ -17,6 +17,10 @@ CREATE TABLE public.timetable_versions (
         CHECK (scope_type IN ('school_default', 'section_override')),
     section_id BIGINT,
     scope_key BIGINT GENERATED ALWAYS AS (COALESCE(section_id, 0)) STORED,
+    day_scope_type TEXT NOT NULL DEFAULT 'all_week'
+        CHECK (day_scope_type IN ('all_week', 'selected_weekdays')),
+    weekday_mask SMALLINT NOT NULL DEFAULT 127,
+    priority INTEGER NOT NULL DEFAULT 0,
     name VARCHAR(120) NOT NULL
         CHECK (length(btrim(name)) BETWEEN 1 AND 120),
     revision_number INTEGER NOT NULL CHECK (revision_number > 0),
@@ -31,6 +35,10 @@ CREATE TABLE public.timetable_versions (
     CONSTRAINT timetable_versions_scope_check CHECK (
         (scope_type = 'school_default' AND section_id IS NULL)
         OR (scope_type = 'section_override' AND section_id IS NOT NULL)
+    ),
+    CONSTRAINT timetable_versions_day_scope_check CHECK (
+        (day_scope_type = 'all_week' AND weekday_mask = 127)
+        OR (day_scope_type = 'selected_weekdays' AND weekday_mask BETWEEN 1 AND 126)
     ),
     CONSTRAINT timetable_versions_academic_year_fkey
         FOREIGN KEY (academic_year_id, school_id)
@@ -50,13 +58,15 @@ CREATE TABLE public.timetable_versions (
     CONSTRAINT timetable_versions_id_school_year_unique
         UNIQUE (id, school_id, academic_year_id),
     CONSTRAINT timetable_versions_scope_reference_unique
-        UNIQUE (id, school_id, academic_year_id, scope_type, scope_key),
+        UNIQUE (id, school_id, academic_year_id, scope_type, scope_key, day_scope_type, weekday_mask),
+    CONSTRAINT timetable_versions_publication_snapshot_unique
+        UNIQUE (id, school_id, academic_year_id, scope_type, scope_key, day_scope_type, weekday_mask, priority),
     CONSTRAINT timetable_versions_revision_unique
-        UNIQUE (school_id, academic_year_id, scope_type, scope_key, revision_number)
+        UNIQUE (school_id, academic_year_id, scope_type, scope_key, day_scope_type, weekday_mask, revision_number)
 );
 
 CREATE INDEX ix_timetable_versions_school_year_scope
-    ON public.timetable_versions (school_id, academic_year_id, scope_type, scope_key, status);
+    ON public.timetable_versions (school_id, academic_year_id, scope_type, scope_key, day_scope_type, weekday_mask, priority DESC, status);
 
 CREATE TABLE public.timetable_timing_sets (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -92,7 +102,7 @@ CREATE TABLE public.timetable_version_weekdays (
     timetable_version_id BIGINT NOT NULL,
     iso_weekday SMALLINT NOT NULL CHECK (iso_weekday BETWEEN 1 AND 7),
     day_state TEXT NOT NULL
-        CHECK (day_state IN ('needs_review', 'working', 'non_working')),
+        CHECK (day_state IN ('out_of_scope', 'needs_review', 'working', 'non_working')),
     timing_set_id BIGINT,
     updated_by_principal_id BIGINT,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT statement_timestamp(),
@@ -109,7 +119,7 @@ CREATE TABLE public.timetable_version_weekdays (
         REFERENCES public.users (principal_id, school_id) ON DELETE RESTRICT,
     CONSTRAINT timetable_version_weekdays_state_timing_check CHECK (
         (day_state = 'working' AND timing_set_id IS NOT NULL)
-        OR (day_state <> 'working' AND timing_set_id IS NULL)
+        OR (day_state IN ('out_of_scope', 'needs_review', 'non_working') AND timing_set_id IS NULL)
     )
 );
 
@@ -125,6 +135,10 @@ CREATE TABLE public.timetable_publications (
         CHECK (scope_type IN ('school_default', 'section_override')),
     section_id BIGINT,
     scope_key BIGINT GENERATED ALWAYS AS (COALESCE(section_id, 0)) STORED,
+    day_scope_type TEXT NOT NULL
+        CHECK (day_scope_type IN ('all_week', 'selected_weekdays')),
+    weekday_mask SMALLINT NOT NULL,
+    priority INTEGER NOT NULL,
     timetable_version_id BIGINT NOT NULL,
     effective_from DATE NOT NULL,
     supersedes_publication_id BIGINT,
@@ -135,6 +149,10 @@ CREATE TABLE public.timetable_publications (
         (scope_type = 'school_default' AND section_id IS NULL)
         OR (scope_type = 'section_override' AND section_id IS NOT NULL)
     ),
+    CONSTRAINT timetable_publications_day_scope_check CHECK (
+        (day_scope_type = 'all_week' AND weekday_mask = 127)
+        OR (day_scope_type = 'selected_weekdays' AND weekday_mask BETWEEN 1 AND 126)
+    ),
     CONSTRAINT timetable_publications_academic_year_fkey
         FOREIGN KEY (academic_year_id, school_id)
         REFERENCES public.academic_years (id, school_id) ON DELETE RESTRICT,
@@ -143,15 +161,15 @@ CREATE TABLE public.timetable_publications (
         REFERENCES public.sections (id, school_id, academic_year_id) ON DELETE RESTRICT,
     CONSTRAINT timetable_publications_version_scope_fkey
         FOREIGN KEY (timetable_version_id, school_id, academic_year_id, scope_type, scope_key)
-        REFERENCES public.timetable_versions (id, school_id, academic_year_id, scope_type, scope_key) ON DELETE RESTRICT,
+        REFERENCES public.timetable_versions (id, school_id, academic_year_id, scope_type, scope_key, day_scope_type, weekday_mask, priority) ON DELETE RESTRICT,
     CONSTRAINT timetable_publications_supersedes_fkey
-        FOREIGN KEY (supersedes_publication_id, school_id, academic_year_id, scope_type, scope_key)
-        REFERENCES public.timetable_publications (id, school_id, academic_year_id, scope_type, scope_key) ON DELETE RESTRICT,
+        FOREIGN KEY (supersedes_publication_id, school_id, academic_year_id, scope_type, scope_key, day_scope_type, weekday_mask)
+        REFERENCES public.timetable_publications (id, school_id, academic_year_id, scope_type, scope_key, day_scope_type, weekday_mask) ON DELETE RESTRICT,
     CONSTRAINT timetable_publications_publisher_fkey
         FOREIGN KEY (published_by_principal_id, school_id)
         REFERENCES public.users (principal_id, school_id) ON DELETE RESTRICT,
     CONSTRAINT timetable_publications_id_scope_unique
-        UNIQUE (id, school_id, academic_year_id, scope_type, scope_key)
+        UNIQUE (id, school_id, academic_year_id, scope_type, scope_key, day_scope_type, weekday_mask)
 );
 
 CREATE UNIQUE INDEX ux_timetable_publications_successor
@@ -159,24 +177,24 @@ CREATE UNIQUE INDEX ux_timetable_publications_successor
     WHERE supersedes_publication_id IS NOT NULL;
 
 CREATE UNIQUE INDEX ux_timetable_publications_default_root
-    ON public.timetable_publications (school_id, academic_year_id)
+    ON public.timetable_publications (school_id, academic_year_id, day_scope_type, weekday_mask)
     WHERE scope_type = 'school_default' AND supersedes_publication_id IS NULL;
 
 CREATE UNIQUE INDEX ux_timetable_publications_section_root
-    ON public.timetable_publications (school_id, academic_year_id, section_id)
+    ON public.timetable_publications (school_id, academic_year_id, section_id, day_scope_type, weekday_mask)
     WHERE scope_type = 'section_override' AND supersedes_publication_id IS NULL;
 
 CREATE UNIQUE INDEX ux_timetable_publications_default_effective_from
-    ON public.timetable_publications (school_id, academic_year_id, effective_from)
+    ON public.timetable_publications (school_id, academic_year_id, day_scope_type, weekday_mask, effective_from)
     WHERE scope_type = 'school_default';
 
 CREATE UNIQUE INDEX ux_timetable_publications_section_effective_from
-    ON public.timetable_publications (school_id, academic_year_id, section_id, effective_from)
+    ON public.timetable_publications (school_id, academic_year_id, section_id, day_scope_type, weekday_mask, effective_from)
     WHERE scope_type = 'section_override';
 
 CREATE INDEX ix_timetable_publications_resolve
     ON public.timetable_publications
-       (school_id, academic_year_id, scope_type, scope_key, effective_from DESC, id DESC);
+       (school_id, academic_year_id, scope_type, scope_key, day_scope_type, weekday_mask, priority DESC, effective_from DESC, id DESC);
 
 -- The publication ledger is append-only. A replacement is a new row that
 -- references its predecessor; UPDATE/DELETE is never a valid workflow.
@@ -236,9 +254,9 @@ COMMENT ON COLUMN public.timetable_versions.legacy_compatibility IS
 COMMENT ON TABLE public.timetable_timing_sets IS
 'Version-owned clock-time sets; each ISO weekday maps to one timing set only when marked working.';
 COMMENT ON TABLE public.timetable_version_weekdays IS
-'Explicit seven-day version calendar; needs_review is distinct from non_working and cannot be published as an unresolved day.';
+'Explicit seven-day version calendar; out_of_scope distinguishes day-specific versions, while needs_review is distinct from non_working and cannot be published unresolved.';
 COMMENT ON TABLE public.timetable_publications IS
-'Append-only publication lineage. Effective end dates are derived from the next publication in the same scope chain.';
+'Append-only publication lineage keyed by school/section and weekday scope. Higher priority wins among overlapping applicable weekday scopes; effective end dates derive from the next publication in the same chain.';
 
 DO $v116_assert$
 DECLARE
