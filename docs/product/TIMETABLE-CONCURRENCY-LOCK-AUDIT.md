@@ -1041,3 +1041,19 @@ The restricted-runtime source-DML audit currently covers school, academic, timet
 
 `principal_roles` was added to the table-level and column-level INSERT/UPDATE/DELETE/TRUNCATE privilege audit in code commit `92f26fa4`. Exact-head Backend CI [49472104823](https://github.com/TheSumitNain/school-management-system/actions/runs/49472104823) passed, confirming that the disposable `school_runtime` fixture has no direct DML on this relation. This fixture does not establish production effective grants. Continue the remaining schedule-writer source inventory and inspect the actual deployment-owner runtime grant artifact before claiming production protection.
 
+
+
+## 53. Manual staff leave from the Attendance page — shared mutex coverage
+
+A remaining repository source path was found in `staff_attendance_repository.go`: `MarkLeave` creates an approved canonical `staff_leave_requests` row plus a linked attendance record, and `UpdateLeave` updates or creates that canonical approved leave request. Both paths already acquired the secure school-timezone row lock and the staff leave-timeline advisory lock, but did not acquire the shared school schedule mutex.
+
+Both now use the common prefix:
+1. Secure school-timezone row lock.
+2. School schedule-write mutex.
+3. Leave-timeline advisory lock.
+4. Attendance / leave root-row locks and writes.
+
+The ordinary attendance-only `Mark` and `Update` methods do not change leave eligibility and deliberately remain outside the schedule mutex.
+
+The writer-prefix matrix adds two valid disposable-fixture probes (manual leave mark, then update of the created record), bringing coverage from 24 to 26 repository writer paths. Exact-head Backend CI [49473149870](https://github.com/TheSumitNain/school-management-system/actions/runs/49473149870) and Frontend CI [49473149774](https://github.com/TheSumitNain/school-management-system/actions/runs/49473149774) are running. No local or production database was changed.
+
