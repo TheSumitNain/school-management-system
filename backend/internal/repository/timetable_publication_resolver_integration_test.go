@@ -82,6 +82,51 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 	if selected == nil || selected.ID != publicationID || selected.TimetableVersionID != version.ID {
 		t.Fatalf("resolved publication = %+v, want publication %d for version %d", selected, publicationID, version.ID)
 	}
+	if _, err := repo.ResolvePublishedTimetableForDate(
+		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, sectionID+1000000, yearStart,
+	); err != ErrTimetableNotFound {
+		t.Fatalf("out-of-scope section error = %v, want ErrTimetableNotFound", err)
+	}
+
+	draft, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "selected_weekdays",
+		WeekdayMask: 1,
+		Priority: 1,
+		Name: "Unpublished ledger guard",
+	})
+	if err != nil {
+		t.Fatalf("create draft for unpublished-ledger guard: %v", err)
+	}
+	draftTx, err := fixture.pool.Begin(fixture.ctx)
+	if err != nil {
+		t.Fatalf("begin unpublished-ledger fixture: %v", err)
+	}
+	defer func() { _ = draftTx.Rollback(fixture.ctx) }()
+	if err := lockAcademicScheduleWrite(fixture.ctx, draftTx, fixture.schoolID); err != nil {
+		t.Fatalf("lock unpublished-ledger fixture: %v", err)
+	}
+	if _, err := draftTx.Exec(fixture.ctx, `
+		INSERT INTO public.timetable_publications (
+			school_id, academic_year_id, scope_type, section_id,
+			day_scope_type, weekday_mask, priority, timetable_version_id,
+			effective_from, supersedes_publication_id, published_by_principal_id, reason
+		) VALUES ($1, $2, 'school_default', NULL, 'selected_weekdays', 1, 1, $3, $4, NULL, $5, 'unpublished guard')
+	`, fixture.schoolID, fixture.academicYearID, draft.ID, yearStart, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("insert unpublished ledger fixture: %v", err)
+	}
+	if err := draftTx.Commit(fixture.ctx); err != nil {
+		t.Fatalf("commit unpublished-ledger fixture: %v", err)
+	}
+	if _, err := repo.ResolvePublishedTimetableForDate(
+		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, sectionID, yearStart,
+	); err == nil {
+		t.Fatal("resolver accepted a ledger containing an unpublished version")
+	}
+
 	if yearEndExclusive <= yearStart {
 		t.Fatalf("invalid academic-year boundaries: [%s,%s)", yearStart, yearEndExclusive)
 	}
