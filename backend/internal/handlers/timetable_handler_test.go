@@ -23,8 +23,18 @@ type timetableListEntriesTestService struct {
 	gotLessonPage int
 	gotLessonSize int
 	gotLessonEntryID int64
+	gotVersionYearID int64
+	gotCreateVersion repository.CreateTimetableVersionInput
 }
 
+func (s *timetableListEntriesTestService) ListVersions(_ context.Context, actor, school, year int64) ([]repository.TimetableVersion, error) {
+	s.gotActor, s.gotSchool, s.gotVersionYearID = actor, school, year
+	return []repository.TimetableVersion{{ID: 501, AcademicYearID: year, ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127, RevisionNumber: 1, Status: "draft", Name: "Regular"}}, nil
+}
+func (s *timetableListEntriesTestService) CreateVersion(_ context.Context, actor, school int64, input repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error) {
+	s.gotActor, s.gotSchool, s.gotCreateVersion = actor, school, input
+	return &repository.TimetableVersion{ID: 502, AcademicYearID: input.AcademicYearID, ScopeType: input.ScopeType, DayScopeType: input.DayScopeType, WeekdayMask: input.WeekdayMask, RevisionNumber: 1, Status: "draft", Name: input.Name}, nil
+}
 func (s *timetableListEntriesTestService) CurrentYear(context.Context, int64, int64) (*repository.AcademicYear, error) {
 	return nil, nil
 }
@@ -253,4 +263,40 @@ func TestTimetableHistoryProtectedDeletionReturnsConflict(t *testing.T) {
 	if !strings.Contains(body, "timetable_history_protected") || !strings.Contains(body, "has substitution history and cannot be removed") {
 		t.Fatalf("history-protection response is unclear: %s", body)
 	}
+}
+
+
+func TestTimetableListVersionsUsesAuthenticatedSchoolAndYear(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=2027")
+	handler.ListVersions(ctx)
+	if recorder.Code != 200 { t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String()) }
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotVersionYearID != 2027 {
+		t.Fatalf("unexpected timetable version scope actor=%d school=%d year=%d", service.gotActor, service.gotSchool, service.gotVersionYearID)
+	}
+	if !strings.Contains(recorder.Body.String(), `"revision_number":1`) { t.Fatalf("version metadata missing: %s", recorder.Body.String()) }
+}
+
+func TestTimetableCreateVersionPassesDraftMetadata(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/versions", strings.NewReader(`{"academic_year_id":2027,"scope_type":"school_default","day_scope_type":"selected_weekdays","weekday_mask":63,"priority":10,"name":"Saturday pattern"}`))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	handler.CreateVersion(ctx)
+	if recorder.Code != 201 { t.Fatalf("expected status 201, got %d: %s", recorder.Code, recorder.Body.String()) }
+	got := service.gotCreateVersion
+	if service.gotActor != 41 || service.gotSchool != 7 || got.AcademicYearID != 2027 || got.ScopeType != "school_default" || got.DayScopeType != "selected_weekdays" || got.WeekdayMask != 63 || got.Priority != 10 || got.Name != "Saturday pattern" {
+		t.Fatalf("unexpected draft metadata passed to service: actor=%d school=%d input=%+v", service.gotActor, service.gotSchool, got)
+	}
+}
+
+func TestTimetableListVersionsRejectsMissingAcademicYear(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	handler.ListVersions(ctx)
+	if recorder.Code != 400 { t.Fatalf("expected status 400, got %d: %s", recorder.Code, recorder.Body.String()) }
+	if service.gotVersionYearID != 0 { t.Fatal("version service must not run without an academic year") }
 }
