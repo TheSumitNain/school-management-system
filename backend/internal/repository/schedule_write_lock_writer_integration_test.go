@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"school-management-system/internal/models"
 )
 
 // TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration holds the
@@ -17,8 +19,9 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 
 	futureCoverDate := time.Now().AddDate(0, 0, 14).Format("2006-01-02")
 	cases := []struct {
-		name string
-		run  func(context.Context) error
+		name    string
+		wantErr bool
+		run     func(context.Context) error
 	}{
 		{
 			name: "timetable period save",
@@ -69,6 +72,43 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 				return fixture.repo.Decide(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, true, nil)
 			},
 		},
+		{
+			name: "teacher assignment end with resolutions",
+			run: func(ctx context.Context) error {
+				_, err := repo.EndTeacherSubjectAssignmentWithResolutions(ctx, fixture.adminPrincipalID,
+					fixture.schoolID, 999999999, time.Now().AddDate(0, 0, 7), nil)
+				return err
+			},
+		},
+		{
+			name: "staff profile update",
+			wantErr: false,
+			run: func(ctx context.Context) error {
+				_, err := NewUserRepository(fixture.pool).UpdateStaffProfile(ctx, fixture.adminPrincipalID,
+					fixture.schoolID, fixture.staffPrincipalID, models.StaffProfile{
+						StaffType: "non_teaching", EmployeeCode: "MUTEX-PROFILE-TEST",
+						FullName: "Mutex Writer Profile", Designation: "Office Staff",
+						MobileNumber: "9876543299", EmploymentStatus: "active",
+					})
+				return err
+			},
+		},
+		{
+			name: "staff account disable",
+			wantErr: false,
+			run: func(ctx context.Context) error {
+				return NewUserRepository(fixture.pool).DisableStaffAccount(ctx, fixture.adminPrincipalID,
+					fixture.schoolID, fixture.staffPrincipalID)
+			},
+		},
+		{
+			name: "staff account re-enable",
+			wantErr: false,
+			run: func(ctx context.Context) error {
+				return NewUserRepository(fixture.pool).EnableStaffAccount(ctx, fixture.adminPrincipalID,
+					fixture.schoolID, fixture.staffPrincipalID, "mutex-writer-reenable-password-hash")
+			},
+		},
 	}
 
 	for _, testCase := range cases {
@@ -114,8 +154,11 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 
 			select {
 			case operationErr := <-result:
-				if operationErr == nil {
+				if testCase.wantErr && operationErr == nil {
 					t.Fatal("invalid/missing-target probe unexpectedly succeeded")
+				}
+				if !testCase.wantErr && operationErr != nil {
+					t.Fatalf("valid writer probe failed after mutex release: %v", operationErr)
 				}
 			case <-ctx.Done():
 				t.Fatalf("repository writer did not resume after mutex release: %v", ctx.Err())
