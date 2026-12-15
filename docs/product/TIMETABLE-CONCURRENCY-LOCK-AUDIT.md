@@ -1170,3 +1170,20 @@ Both corrections are in code commit 54b162c5a00c08ee64f7080087e9db0ef0c18d95. Ex
 All three were queued/running when recorded. The preceding Frontend PR failed only on the recurring Staff Experience datepicker focus assertion near staff-management.spec.ts:3175; Vite build and three other Playwright shards passed. Do not classify this as a Timetable regression or modify Staff Experience in this batch.
 
 Next: validate the corrected exact-head workflows, then implement timing-set/weekday configuration before publication/resolution and interval conflict enforcement. Do not start publication DDL until the global conflict contract is proven. No persistent/local/production database, role, grant, secret or deployment setting was changed.
+
+## 61. V120 period catalogue and clock-overlap scope follows timing sets
+
+V26 originally enforced one period-number catalogue and no overlapping clock periods across an entire school/academic year. That prevents independent Summer/Winter timing sets from reusing period numbers or clock ranges even though V116 introduced version-owned timing sets.
+
+V120 changes only the period-definition scope:
+- Legacy periods with NULL timing_set_id retain one academic-year-wide number catalogue and overlap rule.
+- Version-owned periods may reuse period numbers in different timing sets; numbering is unique within one timing set.
+- Half-open clock intervals may overlap across different timing sets; overlap within one timing set remains rejected.
+- Adjacent periods (end == next start) remain accepted.
+- The existing school/year advisory serialization key is preserved. The overlap trigger now fires when timing_set_id changes as well as when school/year/time changes.
+- The trigger checks the NEW timing-set scope on UPDATE, so moving a period into another set cannot bypass the same-set overlap predicate.
+- The down migration refuses rollback if period numbers or clock intervals are reused/overlapping across timing sets; it does not silently invalidate the restored V26 global constraint.
+
+Added PostgreSQL integration coverage for cross-set same-number/same-time acceptance, same-set overlap rejection, adjacent-period acceptance, same-set duplicate-number rejection, UPDATE timing-set validation, and preservation of legacy NULL-set behavior.
+
+Code commit: e9269b21df186f1131944ef9f33d68542d35d97e. Exact-head Backend PR [49489711079](https://github.com/TheSumitNain/school-management-system/actions/runs/49489711079) and Frontend PR [49489711437](https://github.com/TheSumitNain/school-management-system/actions/runs/49489711437) are running. V119 exact-head CI passed before this migration: Backend push [49488987301](https://github.com/TheSumitNain/school-management-system/actions/runs/49488987301), Backend PR [49488994221](https://github.com/TheSumitNain/school-management-system/actions/runs/49488994221), Frontend PR [49488994185](https://github.com/TheSumitNain/school-management-system/actions/runs/49488994185). No persistent/local/production database, role, grant or deployment setting was changed.
