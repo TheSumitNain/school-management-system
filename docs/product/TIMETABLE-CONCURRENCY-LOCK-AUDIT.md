@@ -959,3 +959,18 @@ Exact-head Backend CI is pending for code head `44e9b0002bbfe4164050b0fcb536f4c6
 - Exact-head Frontend CI [49465788439](https://github.com/TheSumitNain/school-management-system/actions/runs/49465788439): TypeScript/Vite production build **PASS**; all four Playwright shards are **RUNNING**.
 - **PENDING:** accept the expanded writer matrix only after backend integration + vet pass and all Playwright shards pass. Then add adversarial distinct-period-ID half-open interval tests for teacher, section and normalized room conflicts across timing sets, including adjacent intervals accepted.
 - **BLOCKED:** timetable versioning/publication DDL until full writer-prefix/runtime boundary and interval-conflict proofs pass. No persistent/local database, migration, role or grant was changed in this batch.
+
+## 44. V115 guard and restricted-runtime DML boundary verified (2026-12-15)
+
+- Backend CI [49465256278](https://github.com/TheSumitNain/school-management-system/actions/runs/49465256278) completed SUCCESS on code head `68df9c...` (runtime column-privilege audit extension); the subsequent expanded writer-prefix test code head `ba008905df9139e80286195b069fb2055e702a6e` also completed Backend CI SUCCESS [49465779024](https://github.com/TheSumitNain/school-management-system/actions/runs/49465779024).
+- Migration chain, runtime login/owner separation, read-only runtime ACL audit, protected-object ownership, all PostgreSQL integration tests and `go vet` passed with V115 installed.
+- Runtime negative tests prove:
+  - direct `INSERT staff_substitutions` without the mutex is rejected with SQLSTATE `55000`;
+  - direct lifecycle `UPDATE staff_substitutions` without the mutex is rejected after the narrow lifecycle UPDATE grant is present;
+  - direct `INSERT staff_substitution_uncovered_periods` without the mutex is rejected with SQLSTATE `55000`;
+  - repository create/replace/cancel/Mark paths succeed because they acquire the mutex before DML.
+- Expanded runtime ACL test now checks both table-level and column-level INSERT/UPDATE grants. In the disposable `school_runtime` fixture there is no table- or column-level INSERT/UPDATE/DELETE/TRUNCATE on `schools`, `timetable_entries`, `staff_profiles`, `users`, `teacher_subject_assignments`, `auth_principals` or `staff_leave_requests`. The permitted direct DML surfaces are the two substitution workflow tables and append-only audit insert; V115 guards the two workflow tables.
+- The repository writer-prefix integration test now covers 17 paths: timetable period save/reorder; timetable entry save/delete; teacher assignment create/revoke/end/end-with-resolutions; substitution create/cancel/uncovered; leave request create/decision/cancel; staff profile update; staff account disable/re-enable.
+- Scope limitation: these are disposable CI role grants, not proof of production role provisioning. Production deployment artifact / exact login identity remains BLOCKED. The V115 guard is a check-only trigger; it never waits/acquires the mutex.
+- Frontend CI [49464589367](https://github.com/TheSumitNain/school-management-system/actions/runs/49464589367) passed TypeScript/Vite and all Playwright shards on earlier code head `206aed97...`; subsequent changes were backend-only migrations/tests and did not change frontend source.
+- No local/persistent DB or role was changed. No production grant or deployment setting was changed.
