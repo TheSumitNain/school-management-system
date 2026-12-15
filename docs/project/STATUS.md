@@ -4242,3 +4242,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 ---
 
+## 2026-12-15 — Existing timetable lock keys audited against versioning
+
+- Backend CI for V114 exact code head `1bd24323cb3a456454c49a48ea3b058303e58a1a` passed: migration chain, restricted runtime ACL, protected-object ownership, full PostgreSQL integration suite and `go vet ./...` (run [49455207102](https://github.com/TheSumitNain/school-management-system/actions/runs/49455207102)). PR #8 remains OPEN + DRAFT.
+- Source audit verified period save/reorder lock order: timezone row, academic-year period-set advisory key, linked entries in ID order, then period rows. Entry save lacks a canonical resource/day advisory lock; delete has no explicit such lock. V61 substitution and V72/V94 leave approval use teacher/weekday/period-ID keys. V26 teacher/section unique indexes are exact-period-ID based; room interval conflicts are not enforced.
+- These keys do not protect clock-overlap conflicts across distinct period IDs in separate timing sets. A shared canonical teacher/section/normalized-room + ISO-weekday key must be adopted atomically by all timetable, substitution, leave, assignment lifecycle, staff lifecycle and publication writers.
+- No partial lock migration or timetable versioning DDL was started. Next gate is a complete writer matrix + transaction/trigger lock-order proof, then adversarial PostgreSQL tests for distinct-period-ID overlapping intervals. Existing V114 remains independently verified.
+- No user local DB or production DB was accessed.
+
+---
+
