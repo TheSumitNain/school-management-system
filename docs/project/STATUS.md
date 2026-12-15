@@ -1,3 +1,16 @@
+## 2026-12-15 — Timetable continuation: pre-work source check and design status
+
+- Checked branch `feature/academic-assignment-lifecycle` and PR #8 at exact head `99add3cc0c1d3140f39169b78e142e32ff86be1a`. PR #8 remains **OPEN + DRAFT**, base `work`; no merge/ready action taken.
+- Exact-head CI already completed successfully: Backend [49211264217](https://github.com/TheSumitNain/school-management-system/actions/runs/49211264217) and Frontend [49211264235](https://github.com/TheSumitNain/school-management-system/actions/runs/49211264235). Do not rerun unchanged workflows.
+- Read the product specification, V26 timetable migration, timetable repository/UI, existing versioning schema/migration design, concurrency audit, and current migration inventory (V1–V112) before selecting the next task.
+- Corrected the timetable design record: Platform Admin timezone capture/resolution is already implemented (V95 nullable column, onboarding validation, existing-school resolution UI/API, and V111/V112 tenant-local substitution lifecycle guards). Legacy unresolved schools remain supported; no blanket timezone backfill is allowed.
+- **Timberline status:** V26 recurring timetable foundation exists; version/timing-set/publication lifecycle is not implemented. No timetable versioning migration or runtime code was added in this checkpoint.
+- **Next engineering gate:** complete the canonical date-resolved, half-open interval resource and lock-order contract across timetable mutations, substitutions, approved leave, assignment end/replacement and publication. Existing V61/V63/V72/V94 period-ID locking cannot by itself protect overlapping clock intervals across different timing sets.
+- **Safety:** preserve V26 timetable IDs, substitution FKs/snapshots and history. Do not write versioning DDL or weaken legacy guards before the shared protocol and forced PostgreSQL interleaving tests are reviewed.
+- This checkpoint is documentation-only; no local/persistent database, roles, secrets, migrations or application source changed. Detailed evidence: [Timetable Versioning Schema Design](../product/TIMETABLE-VERSIONING-SCHEMA-DESIGN.md), section 27.
+
+---
+
 ## 2026-12-14 — Exact current PR-head CI and release-gate checkpoint
 
 - PR #8 / branch head `2ba3e778ec04ba89b35371f893de612aaa102896` (base `work`), **OPEN + DRAFT**. Frontend and Backend PR workflows both completed successfully on this exact head.
