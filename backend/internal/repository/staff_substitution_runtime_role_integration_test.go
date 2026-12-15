@@ -363,10 +363,41 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 			t.Fatalf("trigger function %s has unsafe execution boundary: security_definer=%v owner=%q config=%q",functionName,isSecurityDefiner,functionOwner,configuration)
 		}
 	}
-	for _,table:=range []string{"timetable_entries","staff_profiles","users","teacher_subject_assignments","auth_principals","staff_leave_requests","staff_substitution_uncovered_periods","audit_events","staff_substitutions"} {
+	// The substitution runtime fixture must not have table-level or
+	// column-level DML on the authoritative source relations. Table-level
+	// checks alone miss column grants, so inspect both surfaces.
+	for _,table:=range []string{"schools","timetable_entries","staff_profiles","users","teacher_subject_assignments","auth_principals","staff_leave_requests"} {
+		var canInsert,canUpdate,canDelete,canTruncate bool
+		if err=runtimePool.QueryRow(ctx,`SELECT
+			has_table_privilege(current_user,$1,'INSERT'),
+			has_table_privilege(current_user,$1,'UPDATE'),
+			has_table_privilege(current_user,$1,'DELETE'),
+			has_table_privilege(current_user,$1,'TRUNCATE')`,table).Scan(
+			&canInsert,&canUpdate,&canDelete,&canTruncate);err!=nil {
+			t.Fatalf("inspect runtime table DML privileges on %s: %v",table,err)
+		}
+		if canInsert||canUpdate||canDelete||canTruncate {
+			t.Fatalf("school_runtime unexpectedly has table DML on authoritative source %s: insert=%v update=%v delete=%v truncate=%v",table,canInsert,canUpdate,canDelete,canTruncate)
+		}
+		var columnDML int
+		if err=runtimePool.QueryRow(ctx,`SELECT count(*)
+			FROM pg_catalog.pg_attribute a
+			WHERE a.attrelid=pg_catalog.to_regclass('public.' || $1)
+			  AND a.attnum>0 AND NOT a.attisdropped
+			  AND (
+			    pg_catalog.has_column_privilege(current_user,a.attrelid,a.attnum,'INSERT')
+			    OR pg_catalog.has_column_privilege(current_user,a.attrelid,a.attnum,'UPDATE')
+			  )`,table).Scan(&columnDML);err!=nil {
+			t.Fatalf("inspect runtime column DML privileges on %s: %v",table,err)
+		}
+		if columnDML!=0 {
+			t.Fatalf("school_runtime unexpectedly has %d column-level INSERT/UPDATE grants on authoritative source %s",columnDML,table)
+		}
+	}
+	for _,table:=range []string{"staff_substitution_uncovered_periods","audit_events","staff_substitutions"} {
 		var canUpdate bool
 		if err=runtimePool.QueryRow(ctx,`SELECT has_table_privilege(current_user,$1,'UPDATE')`,table).Scan(&canUpdate);err!=nil { t.Fatalf("inspect runtime UPDATE privilege on %s: %v",table,err) }
-		if canUpdate { t.Fatalf("school_runtime unexpectedly has UPDATE on protected table %s",table) }
+		if canUpdate { t.Fatalf("school_runtime unexpectedly has table-level UPDATE on protected workflow table %s",table) }
 	}
 	for _,column:=range []string{"school_id","timetable_entry_id","period_id","cover_date","original_teacher_principal_id","substitute_teacher_principal_id","reason","created_by_principal_id"} {
 		var canUpdate bool
