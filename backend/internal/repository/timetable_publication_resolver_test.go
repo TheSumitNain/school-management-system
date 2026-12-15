@@ -2,6 +2,7 @@ package repository
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -232,5 +233,39 @@ func TestTimetablePublicationAffectedDatesRejectsInvalidIntervalsAndMasks(t *tes
 				t.Fatal("expected affected-date validation error")
 			}
 		})
+	}
+}
+
+func TestPrepareTimetablePublicationAppendBoundsReasonByUnicodeCharacters(t *testing.T) {
+	candidate := TimetablePublicationCandidate{
+		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01",
+		Reason: strings.Repeat("श", 500),
+	}
+	if _, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01"); err != nil {
+		t.Fatalf("500 Unicode characters should be accepted: %v", err)
+	}
+	candidate.Reason = strings.Repeat("श", 501)
+	if _, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01"); err == nil {
+		t.Fatal("501 Unicode characters should be rejected")
+	}
+}
+
+func TestPrepareTimetablePublicationAppendCopiesSectionSnapshot(t *testing.T) {
+	sectionID := int64(22)
+	candidate := TimetablePublicationCandidate{
+		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "section_override", SectionID: &sectionID,
+		DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01", Reason: "Override",
+	}
+	plan, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sectionID = 99
+	if plan.Publication.SectionID == nil || *plan.Publication.SectionID != 22 {
+		t.Fatalf("plan section snapshot changed with caller input: %+v", plan.Publication.SectionID)
 	}
 }
