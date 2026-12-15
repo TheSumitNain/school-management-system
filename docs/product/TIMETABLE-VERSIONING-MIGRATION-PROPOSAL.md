@@ -133,14 +133,15 @@ Use expand–backfill–verify–switch–contract. Do not combine destructive c
 
 ### Stage B — Deterministic legacy backfill
 For each school/year with existing timetable data:
-1. Create one published legacy version with the owning academic-year date range and a clear system-generated name.
-2. Create one legacy timing set containing the existing period catalogue.
-3. Mark weekdays working when existing entries exist. For weekdays with no entries, do not infer non-working status. Preserve uncertainty in migration metadata or require admin confirmation before setup is considered complete.
-4. Attach every existing period to the legacy timing set without changing its ID, number, name or time.
-5. Attach every existing entry to the legacy version without changing its ID, weekday, period, assignment, room or audit identity.
-6. Leave substitution rows and their period/entry references untouched.
+1. Inventory the existing period catalogue, recurring entries and historical operational references. Do not publish or rewrite legacy rows during an unattended schema migration.
+2. Create one unpublished `legacy_compatibility=true`, school-default compatibility draft with a clear system-generated name, one timing set and seven explicit weekday rows initialized to `needs_review`.
+3. Require an authorized school administrator to review all seven weekdays as working or non-working. Every working day must select the compatibility timing set; no weekday may remain `needs_review`. Do not infer non-working status from an empty legacy weekday.
+4. Attach every existing period to the compatibility timing set without changing its ID, number, name or time. Validate that every weekday used by an existing entry is explicitly working.
+5. Prepare a read-only reconciliation proving every existing entry can be represented without changing its ID, weekday, period, assignment, room or audit identity. Preserve all substitution/uncovered references and snapshots.
+6. In one bounded, retry-safe cutover transaction, acquire the established timezone-row-lock → school schedule mutex prefix, revalidate the reconciliation and all operational dependencies, attach existing entries to the compatibility version in place, append its initial publication with the approved school-local effective date, transition the version to published, and write the audit event. If any check fails, roll back the entire cutover so legacy rows remain operational and NULL-versioned.
+7. Leave substitution rows and their period/entry references untouched. Switch substitution/uncovered consumers and the V127 guard to date-effective publication resolution in the same coordinated release; do not create a mixed state where linked version entries are operationally invisible.
 
-If no timetable data exists, do not fabricate a published version. If academic-year dates are missing/invalid, stop for that school/year and report it rather than guessing. Backfill must be idempotent or safely resumable.
+If no timetable data exists, do not fabricate a published version. If academic-year dates, school timezone, weekday review, teacher/assignment references or reconciliation are missing/invalid, stop for that school/year and report it rather than guessing. Backfill must be idempotent or safely resumable; no partially linked rows may be committed.
 
 ### Stage C — Verify before switching
 Run read-only reconciliation per school/year:
