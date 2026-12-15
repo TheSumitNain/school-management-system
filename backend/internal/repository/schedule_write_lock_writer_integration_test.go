@@ -13,7 +13,7 @@ import (
 // outer school mutex, starts representative real repository writers, and
 // observes each transaction waiting on that mutex before it can reach its
 // domain/root-row lock or write. Invalid-target probes remain read-only;
-// valid profile/account probes mutate only this disposable integration fixture.
+// valid profile/account/manual-leave probes mutate only this disposable fixture.
 func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := NewAcademicRepository(fixture.pool)
@@ -28,7 +28,9 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
         t.Fatalf("load school Teacher role for mutex probes: %v", err)
     }
     roleRepo := NewRoleRepository(fixture.pool)
+    attendanceRepo := NewStaffAttendanceRepository(fixture.pool)
     joiningDate := time.Now().AddDate(0, 0, -30)
+    var manualLeaveRecordID int64
 	cases := []struct {
 		name    string
 		wantSuccess bool
@@ -147,6 +149,36 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 				return err
 			},
 		},
+        {
+            name: "manual staff leave mark",
+            wantSuccess: true,
+            run: func(ctx context.Context) error {
+                today, err := staffAttendanceToday(ctx, time.Now().UTC())
+                if err != nil { return err }
+                day, err := time.Parse("2006-01-02", today)
+                if err != nil { return err }
+                record, err := attendanceRepo.MarkLeave(ctx, fixture.adminPrincipalID, fixture.schoolID,
+                    fixture.staffPrincipalID, day, "CL", "full_day", nil, nil)
+                if err != nil { return err }
+                if record == nil || record.ID == nil {
+                    return fmt.Errorf("manual staff leave mark returned no attendance ID")
+                }
+                manualLeaveRecordID = *record.ID
+                return nil
+            },
+        },
+        {
+            name: "manual staff leave update",
+            wantSuccess: true,
+            run: func(ctx context.Context) error {
+                if manualLeaveRecordID <= 0 {
+                    return fmt.Errorf("manual staff leave mark did not create an attendance record")
+                }
+                _, err := attendanceRepo.UpdateLeave(ctx, fixture.adminPrincipalID, fixture.schoolID,
+                    manualLeaveRecordID, "CL", "full_day", nil, nil)
+                return err
+            },
+        },
 		{
 			name: "staff leave decision",
 			run: func(ctx context.Context) error {
