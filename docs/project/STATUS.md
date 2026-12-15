@@ -4222,3 +4222,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 ---
 
+## 2026-12-15 — V114 fixes post-lock substitute assignment eligibility
+
+- The new reverse-order PostgreSQL test first failed: after assignment-end committed `effective_to=school_today`, a queued substitution for a future cover date still succeeded. This was a real stale-snapshot gap, not a false-positive deadlock.
+- Root cause: V60 locked the matching assignment `FOR UPDATE` but checked only `revoked_at IS NULL`; V88's later trigger checked the date range against a potentially stale outer INSERT statement snapshot.
+- Added additive migration V114, `000114_recheck_substitute_assignment_effective_date`, which puts the cover-date range directly into V60's locking SELECT. PostgreSQL rechecks that predicate on the updated row after lock wait. V92's staff/user `FOR SHARE` behavior is preserved. A down migration restores V92 behavior.
+- Updated the reverse-order integration test to identify the V114 post-lock rejection. It asserts the queued substitution creates no history/audit while assignment-end and both timetable replacement audits commit.
+- Initial backend CI at code head `4a64aeba` failed on this newly exposed case. New exact-head CI after V114 is required; do not mark this fix passed until PostgreSQL integration and `go vet` pass.
+- No local/persistent/production database was touched. PR #8 remains OPEN + DRAFT. Timetable versioning DDL remains blocked on the broader cross-timing-set lock/interval design.
+
+---
+
