@@ -574,3 +574,39 @@ Code head: `88ccd5f934c54fcc1ddc2bb3cf3cf4d244b62b92`.
 - The shared half-open interval resource identity across separate timing sets remains unapproved. Version/timing-set/publication DDL must wait for that protocol and its two-order concurrency matrix.
 
 No local/persistent database was accessed, no migration was applied to the user's machine, and no production role/credential changed. PR #8 remains OPEN + DRAFT.
+
+
+## 30. Reconciliation with existing PostgreSQL concurrency coverage (2026-12-15)
+
+A full inventory of `academic_assignment_substitution_concurrency_integration_test.go`, the V61/V72/V94 tests and both period-edit/reorder direction tests shows that several concurrency cases previously listed as pending are already implemented. Do not duplicate them.
+
+### Existing forced interleavings
+
+| Existing test | Proven ordering/outcome |
+|---|---|
+| `TestTeacherAssignmentEndAndSubstitutionCreationSerializeOnLinkedEntryPostgresIntegration` | Assignment-end locks assignment + linked entry first; substitution waits on entry, then revalidates the reassigned entry and fails without partial history. |
+| `TestTeacherAssignmentEndRejectsFutureSubstitutionOnEndingTeacherPostgresIntegration` | Future substitution dependency is present first; assignment end rejects rather than orphaning active cover. |
+| `TestTeacherAssignmentReplacementSerializesWithSubstitutionEligibilityPostgresIntegration` | Assignment-end queues on replacement assignment while substitution validates eligibility; both complete in the expected lock-queue order. |
+| `TestSubstitutionCreationSerializesWithTimetableEntryDeletionPostgresIntegration` | Substitution owns entry first; delete waits, then is rejected by immutable history. |
+| `TestSubstitutionCreationSerializesWithTimetableEntryUpdatePostgresIntegration` | Substitution owns entry first; concurrent recurring-entry update waits and is rejected after active cover commits. |
+| `TestTimetableEntryUpdateBeforeSubstitutionCreationRejectsStaleEntryPostgresIntegration` | Entry update commits first; later substitution request using stale teacher identity is rejected without history/audit writes. |
+| `TestTimetablePeriodEditSerializesBehindSubstitutionCreationPostgresIntegration` | Substitution owns entry first; period timing edit waits and then conflicts. |
+| `TestTimetablePeriodReorderSerializesBehindSubstitutionCreationPostgresIntegration` | Substitution owns entry first; reorder waits and is rejected with no partial reorder/audit. |
+| `TestSubstitutionCreationSerializesBehindTimetablePeriodReorderPostgresIntegration` | Reorder owns entry/period first; substitution waits and then succeeds against the committed reordered timetable. |
+| `TestStaffLeaveApprovalAndSubstitutionAssignmentShareSlotLockPostgresIntegration` | Leave approval vs substitute assignment share the V72 slot lock; exactly one operation commits. |
+| `TestStaffLeaveApprovalDoesNotLockPeriodsFromNonOverlappingAcademicYearsPostgresIntegration` | V94 does not take unrelated period locks from non-overlapping academic years. |
+
+These tests use real PostgreSQL barriers/wait observations and bounded timeouts. The two entry-update tests cover both orders; assignment-end, period edit/reorder and leave paths also have meaningful opposing-order coverage.
+
+### Timezone lock compatibility clarification
+
+V103's `lock_school_timezone_row(bigint)` takes a `FOR SHARE` row lock. Concurrent date-sensitive repository/trigger writers taking the same school-row `FOR SHARE` lock are compatible with each other; the lock blocks a conflicting Platform Admin timezone UPDATE (`FOR UPDATE`). Therefore the shared timezone-row lock itself does not serialize ordinary writers against one another. The row/advisory locks after that prefix determine their actual ordering. V113 retains this helper pattern; the existing V88 timetable-entry guard already used the same helper on its selected UPDATE columns.
+
+### Remaining gaps — narrowed, not erased
+
+1. The existing tests establish legacy V61/V63/V72/V94 behavior. They do **not** prove the proposed resource/day lock protocol across different timing sets/period IDs because that schema does not yet exist.
+2. No simultaneous publication/lineage append test or publication-vs-substitution test can exist until the publication ledger is implemented.
+3. No test yet proves overlapping half-open intervals across distinct timing-set periods for teacher, section and room. This remains the key pre-publication acceptance gate.
+4. The first versioned-lock migration must preserve the proven legacy interleavings above while replacing period-ID resource identity. Add corresponding tests to the new resource-key helper before switching any existing writer.
+
+**Decision:** the legacy concurrency baseline is substantially covered; do not rewrite or duplicate those tests. The next new test batch should target the new resource/day key across different timing-set IDs, then publication-vs-substitution once versioning tables exist. No code or DB object changed in this audit.
