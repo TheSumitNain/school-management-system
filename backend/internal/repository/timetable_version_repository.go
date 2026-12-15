@@ -137,3 +137,100 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version create: %w", err) }
 	return item, nil
 }
+
+
+type TimetableTimingSet struct {
+	ID int64 `json:"id"`
+	SchoolID int64 `json:"school_id"`
+	AcademicYearID int64 `json:"academic_year_id"`
+	TimetableVersionID int64 `json:"timetable_version_id"`
+	Name string `json:"name"`
+	SortOrder int `json:"sort_order"`
+	CreatedByPrincipalID *int64 `json:"created_by_principal_id,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type TimetableVersionWeekday struct {
+	SchoolID int64 `json:"school_id"`
+	AcademicYearID int64 `json:"academic_year_id"`
+	TimetableVersionID int64 `json:"timetable_version_id"`
+	ISOWeekday int `json:"iso_weekday"`
+	DayState string `json:"day_state"`
+	TimingSetID *int64 `json:"timing_set_id,omitempty"`
+	UpdatedByPrincipalID *int64 `json:"updated_by_principal_id,omitempty"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func scanTimetableTimingSet(row interface{ Scan(...any) error }) (*TimetableTimingSet,error) {
+	var item TimetableTimingSet
+	err:=row.Scan(&item.ID,&item.SchoolID,&item.AcademicYearID,&item.TimetableVersionID,&item.Name,&item.SortOrder,&item.CreatedByPrincipalID,&item.CreatedAt)
+	if err!=nil{return nil,timetableWriteError(err)}
+	return &item,nil
+}
+func scanTimetableVersionWeekday(row interface{ Scan(...any) error }) (*TimetableVersionWeekday,error) {
+	var item TimetableVersionWeekday
+	err:=row.Scan(&item.SchoolID,&item.AcademicYearID,&item.TimetableVersionID,&item.ISOWeekday,&item.DayState,&item.TimingSetID,&item.UpdatedByPrincipalID,&item.UpdatedAt)
+	if err!=nil{return nil,timetableWriteError(err)}
+	return &item,nil
+}
+
+const timetableTimingSetColumns = `id,school_id,academic_year_id,timetable_version_id,name,sort_order,created_by_principal_id,created_at`
+const timetableWeekdayColumns = `school_id,academic_year_id,timetable_version_id,iso_weekday,day_state,timing_set_id,updated_by_principal_id,updated_at`
+
+func (r *AcademicRepository) ListTimetableTimingSets(ctx context.Context,actorID,schoolID,yearID,versionID int64)([]TimetableTimingSet,error){
+	if r==nil||r.db==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0{return nil,ErrInvalidTimetableInput}
+	if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.read");err!=nil{return nil,err}
+	var exists bool
+	if err:=r.db.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3)`,versionID,schoolID,yearID).Scan(&exists);err!=nil{return nil,fmt.Errorf("verify timetable version: %w",err)}
+	if !exists{return nil,ErrTimetableNotFound}
+	rows,err:=r.db.Query(ctx,`SELECT `+timetableTimingSetColumns+` FROM public.list_timetable_timing_sets($1,$2,$3)`,schoolID,yearID,versionID)
+	if err!=nil{return nil,fmt.Errorf("list timetable timing sets: %w",err)}
+	defer rows.Close()
+	items:=make([]TimetableTimingSet,0)
+	for rows.Next(){item,err:=scanTimetableTimingSet(rows);if err!=nil{return nil,fmt.Errorf("scan timetable timing set: %w",err)};items=append(items,*item)}
+	if err:=rows.Err();err!=nil{return nil,fmt.Errorf("iterate timetable timing sets: %w",err)}
+	return items,nil
+}
+
+func (r *AcademicRepository) ListTimetableVersionWeekdays(ctx context.Context,actorID,schoolID,yearID,versionID int64)([]TimetableVersionWeekday,error){
+	if r==nil||r.db==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0{return nil,ErrInvalidTimetableInput}
+	if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.read");err!=nil{return nil,err}
+	var exists bool
+	if err:=r.db.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3)`,versionID,schoolID,yearID).Scan(&exists);err!=nil{return nil,fmt.Errorf("verify timetable version: %w",err)}
+	if !exists{return nil,ErrTimetableNotFound}
+	rows,err:=r.db.Query(ctx,`SELECT `+timetableWeekdayColumns+` FROM public.list_timetable_version_weekdays($1,$2,$3)`,schoolID,yearID,versionID)
+	if err!=nil{return nil,fmt.Errorf("list timetable version weekdays: %w",err)}
+	defer rows.Close()
+	items:=make([]TimetableVersionWeekday,0,7)
+	for rows.Next(){item,err:=scanTimetableVersionWeekday(rows);if err!=nil{return nil,fmt.Errorf("scan timetable version weekday: %w",err)};items=append(items,*item)}
+	if err:=rows.Err();err!=nil{return nil,fmt.Errorf("iterate timetable version weekdays: %w",err)}
+	return items,nil
+}
+
+func (r *AcademicRepository) CreateTimetableTimingSet(ctx context.Context,actorID,schoolID,yearID,versionID int64,name string,sortOrder int)(*TimetableTimingSet,error){
+	if r==nil||r.db==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0||sortOrder<=0{return nil,ErrInvalidTimetableInput}
+	name=strings.TrimSpace(name)
+	if len(name)==0||len(name)>80{return nil,ErrInvalidTimetableInput}
+	if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.manage");err!=nil{return nil,err}
+	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin timetable timing set create: %w",err)}
+	defer func(){_ = tx.Rollback(ctx)}()
+	if err:=lockAcademicScheduleWrite(ctx,tx,schoolID);err!=nil{return nil,err}
+	item,err:=scanTimetableTimingSet(tx.QueryRow(ctx,`SELECT `+timetableTimingSetColumns+` FROM public.create_timetable_timing_set($1,$2,$3,$4,$5,$6)`,actorID,schoolID,yearID,versionID,name,sortOrder))
+	if err!=nil{return nil,fmt.Errorf("create timetable timing set: %w",err)}
+	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit timetable timing set: %w",err)}
+	return item,nil
+}
+
+func (r *AcademicRepository) SetTimetableVersionWeekday(ctx context.Context,actorID,schoolID,yearID,versionID int64,isoWeekday int,dayState string,timingSetID *int64)(*TimetableVersionWeekday,error){
+	if r==nil||r.db==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0||isoWeekday<1||isoWeekday>7{return nil,ErrInvalidTimetableInput}
+	switch dayState{case "out_of_scope","needs_review","working","non_working":default:return nil,ErrInvalidTimetableInput}
+	if dayState=="working"{if timingSetID==nil||*timingSetID<=0{return nil,ErrInvalidTimetableInput}}else if timingSetID!=nil{return nil,ErrInvalidTimetableInput}
+	if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.manage");err!=nil{return nil,err}
+	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin timetable weekday update: %w",err)}
+	defer func(){_ = tx.Rollback(ctx)}()
+	if err:=lockAcademicScheduleWrite(ctx,tx,schoolID);err!=nil{return nil,err}
+	item,err:=scanTimetableVersionWeekday(tx.QueryRow(ctx,`SELECT `+timetableWeekdayColumns+` FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)`,actorID,schoolID,yearID,versionID,isoWeekday,dayState,timingSetID))
+	if err!=nil{return nil,fmt.Errorf("set timetable version weekday: %w",err)}
+	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit timetable weekday update: %w",err)}
+	return item,nil
+}
