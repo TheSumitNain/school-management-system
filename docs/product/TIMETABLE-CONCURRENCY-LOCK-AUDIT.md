@@ -1863,3 +1863,29 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - These are publication rollout gaps, not authorization to implement/activate publication. Existing legacy behavior remains unchanged until resolver, migration and runtime-evidence gates pass.
 
 **Status:** source audit only. No code, migration, database, role or grant changed; no tests run.
+
+
+## 100. Publication implementation boundary and dependency order revalidated (2026-12-15)
+
+### Current API/repository boundary
+
+- Rechecked `backend/cmd/api/main.go`: the version route family currently exposes list/create, timing-set and weekday configuration, readiness, and version-entry/period CRUD. There is no publication-preview, publish, or date-resolved operational-read route. The version routes use `timetable.read` for configuration reads and `timetable.manage` for draft writes.
+- Rechecked `timetable_handler.go` and `timetable_service.go`: the handler/service interfaces contain version management and configuration methods only. They do not define a publication command, preview operation, or date resolver contract. The frontend therefore has no backend publication operation to invoke.
+- V116 already creates the append-only `timetable_publications` ledger, version scope/snapshot foreign keys, unique successor/root/effective-date indexes, and a trigger rejecting publication UPDATE/DELETE. This is storage/invariant groundwork, not a publish workflow.
+- V119 exposes only list and create-draft SECURITY DEFINER functions. Its draft function validates positive actor/school/year IDs, scope, open year and the pre-acquired school mutex, then inserts the draft and audit event. It does not establish the authenticated actor's active same-school staff identity itself; the existing service authorization boundary must remain authoritative. V124 readiness is read-only configuration readiness and explicitly does not prove entry completeness/conflict freedom or publishability.
+
+### Safe implementation dependency order
+
+1. **External deployment gate first:** obtain the deployment owner's redacted evidence from the actual application runtime connection: captured database/session/current role, search_path and effective grants/ownership. Review it against section 82. Disposable CI roles, developer connections and the persistent local database are not substitutes. Until this is reviewed, do not add runtime publication functions/grants or publication handlers.
+2. **Backend transaction and database proof:** after gate 1, implement a narrow owner-controlled atomic publication operation that revalidates actor/school/version scope, live `timetable.manage` authorization, version draft status/readiness, publication chain tip and effective-date/scope constraints after the established timezone-row-lock → school schedule mutex. Insert the immutable ledger row, transition the version, and write the audit event in one transaction. Add both-order publication concurrency tests and negative cross-school/inactive/non-staff actor tests before exposing the route.
+3. **Read-only resolver and preview:** implement a school-local date resolver over the append-only ledger, applying default/section-override precedence and half-open effective intervals. Preview is informational only; publish must recompute under locks and must not trust a client predecessor or preview token. Preserve explicit distinction between configuration readiness and operational publish blockers.
+4. **Migrate operational consumers as one coordinated rollout:** timetable grid and period catalogue; staff workload and workload report; assignment dependency preview/end; substitution candidate/cover/uncovered paths. Use the decisions and test contracts in sections 95, 98 and 99. Do not activate a partial resolver while any consumer still silently filters to legacy NULL-version rows.
+5. **Legacy compatibility cutover:** only after the reviewed seven-day calendar, timing-set/period mapping, exact row/ID/reference reconciliation and resolver/consumer rollout are ready. Prepare an unpublished compatibility draft; perform entry linking, initial publication and audit atomically. Preserve entry/period IDs and substitution/uncovered references; rollback the whole cutover on any mismatch. This requires explicit product/deployment approval and implementation-specific dry-run evidence.
+6. **Frontend and acceptance last:** add preview/publish UI only after backend routes, resolver and all operational consumers are proven. Then run changed-input CI and authenticated School Admin/manual desktop/mobile Light/Dark acceptance; automated CI alone is not live acceptance.
+
+### Explicit stop conditions
+
+- No publish UI/API, resolver activation, compatibility backfill, persistent database change, local role/grant change, or production provisioning is authorized by this source audit.
+- The missing deployment-owner runtime evidence is the current external blocker. Once supplied and reviewed, the next implementation batch is the narrow backend publication transaction plus its two-order PostgreSQL tests—not frontend controls or a backfill migration.
+
+**Status:** source/contract audit only. Confirms the precise missing publication surface and orders the implementation dependencies; no application code, migration, database, role, grant, secret or production setting changed; no tests run.
