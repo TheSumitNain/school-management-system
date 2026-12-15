@@ -1757,8 +1757,27 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 ## 94. Legacy cutover and V127 substitution guard ordering (2026-12-15)
 
 - V116 is additive: it creates version/publication tables and nullable version links, but explicitly does not backfill or rewrite existing legacy timetable rows. `legacy_compatibility` defaults false; no legacy publication rows are synthesized by this migration.
-- V127 rejects INSERT/UPDATE of substitutions and uncovered-period decisions when the referenced timetable entry has a non-null version ID, until publication is effective. This is an intentional operational isolation boundary, not a temporary UI-only restriction.
+- V127 rejects INSERT/UPDATE of substitutions and uncovered-period decisions whenever the referenced timetable entry has a non-null version ID. The current trigger does not inspect publication rows or effective dates, so it blocks version-owned entries unconditionally, including entries whose version might later be published. This is an intentional pre-publication isolation boundary today, but it must be revised as part of activation; it is not already date-aware.
 - Trigger order was checked against V115: its `trg_aa_v115_...` mutex assertion sorts before V127's `trg_guard_000_v127_...` row-check trigger on both operational tables. Thus a restricted runtime write without the shared mutex is rejected by V115 before V127 can take the entry `FOR SHARE` lock. With the mutex held, V127 then rejects draft/versioned entries. The uncovered guard is also ordered before V105's snapshot trigger, as intended.
 - Therefore cutover cannot be implemented by simply displaying draft version entries or falling back to a legacy weekly timetable query. Until a publication resolver is deployed, legacy NULL-version entries remain the operational source and V127 continues to prevent version-owned entries from becoming substitution/uncovered targets. The resolver rollout must define how each existing legacy timetable is represented or retired, and must not create a gap where neither legacy nor published schedule is operational.
 
 **Status:** additive legacy behavior and V115/V127 trigger order verified from migration source. No lock-order defect found. Legacy-to-publication cutover policy remains an explicit implementation/release decision; no migration, code, database, role or grant changed.
+## 95. Substitution repositories and V127 are legacy-only today (2026-12-15)
+
+### Confirmed write-path restrictions
+
+- `staff_substitution_repository.go` validates a selected lesson with `timetable_version_id IS NULL` before creating a cover.
+- `staff_substitution_uncovered_repository.go` considers an entry operational only when its version ID is NULL.
+- `staff_substitution_candidates.go` resolves the selected lesson and candidate availability against legacy NULL-version entries only.
+- `timetable_substitution_covers.go` joins covers back to recurring timetable entries with `te.timetable_version_id IS NULL`, so version-owned lessons are omitted from the cover-list result even if a cover row exists.
+- V127's trigger is stricter still: it rejects all substitution/uncovered INSERT/UPDATE rows whose lesson has any non-NULL version ID; it does not query `timetable_publications` or the requested `cover_date`.
+
+### Required activation work
+
+- The date-effective resolver must be the shared source of truth for substitution eligibility, candidate availability, uncovered-period creation, cover-list lesson expansion, and V127's database guard. Each path must resolve the recurring lesson on the operational date and verify that the exact entry belongs to the selected published version for that date.
+- Preserve the existing school-timezone row lock → schedule mutex prefix before operational writes. For date reads, use the secured school timezone/calendar helper; do not use UTC weekday or client-local timezone.
+- Replace the legacy-only SQL predicates with date-resolved selection, not a permissive `timetable_version_id IS NOT NULL` condition. Keep historical substitution and uncovered rows readable and tied to their original entry IDs; do not retarget them during cutover.
+- Update the SECURITY DEFINER trigger only through a reviewed migration that checks publication effective-date/scope selection without introducing a second lock family or a lock-order inversion. If a trigger cannot safely call the resolver under the current lock model, retain the hard rejection until the write repository has resolved and bound the effective version in the same serialized transaction; the trigger must still prevent bypass via direct runtime DML.
+- Add integration coverage for legacy and published recurring lessons across dates before/on/after `effective_from`, school-default and section-override precedence, inactive weekdays, and rejected draft/future publications. Assert both repository behavior and direct-runtime trigger behavior.
+
+**Status:** substitution and uncovered workflows are confirmed legacy-only, beyond the V127 guard itself. Publication rollout must include this integration slice; otherwise the new timetable could display correctly while substitutions, candidate lists, uncovered decisions and cover lists silently fail or omit published lessons. No code, migration, DB, role or grant changed; no tests run.
