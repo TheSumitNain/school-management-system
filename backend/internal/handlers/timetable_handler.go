@@ -31,6 +31,9 @@ type timetableVersionManagementService interface {
 }
 
 type timetableVersionConfigurationService interface {
+ ListVersionEntries(context.Context,int64,int64,int64,int64)([]repository.TimetableEntry,error)
+ SaveVersionEntry(context.Context,int64,int64,int64,int64,int64,int64,int64,int64,int,int64,*string)(*repository.TimetableEntry,error)
+ DeleteVersionEntry(context.Context,int64,int64,int64,int64,int64)error
  ListVersionPeriods(context.Context,int64,int64,int64,int64)([]repository.TimetablePeriod,error)
  SaveTimingSetPeriod(context.Context,int64,int64,int64,int64,int64,int64,int,string,string,string,bool)(*repository.TimetablePeriod,error)
  GetVersionReadiness(context.Context,int64,int64,int64,int64)(*repository.TimetableVersionReadiness,error)
@@ -209,6 +212,40 @@ func (h *TimetableHandler) CreateVersion(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"status":"success","version":item})
 }
 
+
+func (h *TimetableHandler) ListVersionEntries(c *gin.Context) {
+ actor,schoolID,ok:=h.ready(c);if !ok{return}
+ yearID,valid:=timetableQueryID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"academic_year_id is required"});return}
+ versionID,valid:=timetableQueryID(c,"version_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"version_id is required"});return}
+ service,ok:=h.service.(timetableVersionConfigurationService);if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Version timetable entries are unavailable"});return}
+ items,err:=service.ListVersionEntries(c.Request.Context(),actor,schoolID,yearID,versionID)
+ if err!=nil{timetableError(c,err,"Timetable version entries");return}
+ c.JSON(http.StatusOK,gin.H{"status":"success","entries":items})
+}
+
+func (h *TimetableHandler) SaveVersionEntry(c *gin.Context) {
+ actor,schoolID,ok:=h.ready(c);if !ok{return}
+ versionID,valid:=timetablePathID(c,"versionID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable version ID"});return}
+ entryID:=int64(0)
+ if raw:=c.Param("entryID");raw!=""{var err error;entryID,err=strconv.ParseInt(raw,10,64);if err!=nil||entryID<=0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable entry ID"});return}}
+ var req struct{AcademicYearID int64 `json:"academic_year_id"`;SectionID int64 `json:"section_id"`;AssignmentID int64 `json:"teacher_subject_assignment_id"`;PeriodID int64 `json:"period_id"`;DayOfWeek int `json:"day_of_week"`;Room *string `json:"room"`}
+ if c.ShouldBindJSON(&req)!=nil||req.AcademicYearID<=0{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid version timetable entry payload"});return}
+ service,ok:=h.service.(timetableVersionConfigurationService);if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Version timetable entries are unavailable"});return}
+ item,err:=service.SaveVersionEntry(timetableOperationContext(c),actor,schoolID,entryID,req.AcademicYearID,versionID,req.SectionID,req.AssignmentID,req.PeriodID,req.DayOfWeek,req.Room)
+ if err!=nil{timetableError(c,err,"Timetable version entry");return}
+ status:=http.StatusOK;if entryID==0{status=http.StatusCreated}
+ c.JSON(status,gin.H{"status":"success","entry":item})
+}
+
+func (h *TimetableHandler) DeleteVersionEntry(c *gin.Context) {
+ actor,schoolID,ok:=h.ready(c);if !ok{return}
+ versionID,valid:=timetablePathID(c,"versionID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable version ID"});return}
+ entryID,valid:=timetablePathID(c,"entryID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable entry ID"});return}
+ yearID,valid:=timetableQueryID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"academic_year_id is required"});return}
+ service,ok:=h.service.(timetableVersionConfigurationService);if !ok{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Version timetable entries are unavailable"});return}
+ if err:=service.DeleteVersionEntry(timetableOperationContext(c),actor,schoolID,yearID,versionID,entryID);err!=nil{timetableError(c,err,"Timetable version entry");return}
+ c.JSON(http.StatusOK,gin.H{"status":"success","message":"Timetable version entry deleted"})
+}
 
 func (h *TimetableHandler) ListVersionPeriods(c *gin.Context) {
  actor,schoolID,ok:=h.ready(c);if !ok{return}

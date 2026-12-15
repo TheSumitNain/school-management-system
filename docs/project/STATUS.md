@@ -4664,6 +4664,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (application source):** added version-scoped period listing and create/update operations inside a selected draft timing set. Writes retain timezone-row lock → shared schedule mutex → period-set lock, verify the same-school/year draft version and timing-set ownership, preserve period-entry lock order and substitution protections, and rely on V120 half-open overlap enforcement within one timing set.
 - **DONE (UI source):** version editor now displays each timing set's own period catalogue and allows draft-only period creation/editing. Period numbers are scoped to the timing set; equal clock ranges in separate timing sets are allowed.
 - **DONE (test source):** disposable PostgreSQL integration coverage includes adjacent periods accepted, same-set overlaps rejected, same clock range across distinct timing sets accepted, and cross-timing-set edit rejected.
-- **RUNNING:** V125 exact-head Backend/Frontend CI is pending.
+- **DONE (CI verified):** V125 exact-head Backend push [49536435583](https://github.com/TheSumitNain/school-management-system/actions/runs/49536435583), Backend PR [49536443914](https://github.com/TheSumitNain/school-management-system/actions/runs/49536443914), and Frontend [49536443985](https://github.com/TheSumitNain/school-management-system/actions/runs/49536443985) passed Go/PostgreSQL integration, vet, TypeScript/Vite and Playwright shards 1–4.
 - **PENDING:** versioned timetable entry allocation using V118's same-version timing-set/working-weekday guard, then publication/effective-date lifecycle and date-resolved conflict enforcement.
+- No local or persistent school_management database, role, grant, migration or production setting was changed.
+
+## 2026-12-15 — V126 version-owned timetable entry allocation
+
+- **DONE (application source):** added version-scoped entry list/create/update/delete APIs. Writes require a same-school/year draft version, lock timezone then the shared schedule mutex, and keep the version ID immutable. Assignment-to-section resolution is server-side; V26 validates active teacher/subject/section/period/assignment, V117 protects published versions, and V118 enforces version weekday mask, working state, same-version timing set and non-break period.
+- **DONE (test source):** added PostgreSQL integration coverage for versioned entry create/list/update/delete with a real teacher-subject assignment. Negative weekday/timing-set/break constraints remain enforced by V118/V26 integration coverage.
+- **RUNNING:** V126 exact-head Backend/Frontend CI is pending.
+- **PENDING:** add the version-entry editor to the Timetable version panel, then publication/effective-date lifecycle and date-resolved conflict enforcement.
 - No local or persistent school_management database, role, grant, migration or production setting was changed.

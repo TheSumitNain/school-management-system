@@ -262,3 +262,41 @@ func TestTimetableVersionTimingSetPeriodCataloguePostgresIntegration(t *testing.
  if err!=nil{t.Fatalf("list version periods: %v",err)}
  if len(listed)!=3{t.Fatalf("version period catalogue returned %d rows, want 3",len(listed))}
 }
+
+ 
+func TestTimetableVersionEntryRepositoryLifecyclePostgresIntegration(t *testing.T) {
+ fixture:=newStaffLeaveIntegrationFixture(t)
+ ctx:=fixture.ctx
+ tx,err:=fixture.pool.Begin(ctx);if err!=nil{t.Fatalf("begin version entry fixture: %v",err)}
+ suffix:=fmt.Sprint(time.Now().UnixNano())
+ var classID,sectionID,subjectID,teacherID,assignmentID,teacherRoleID int64
+ if err=tx.QueryRow(ctx,"INSERT INTO public.classes(school_id,name) VALUES($1,$2) RETURNING id",fixture.schoolID,"Version Entry Class "+suffix).Scan(&classID);err!=nil{t.Fatalf("create class: %v",err)}
+ if err=tx.QueryRow(ctx,"INSERT INTO public.sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'A') RETURNING id",fixture.schoolID,fixture.academicYearID,classID).Scan(&sectionID);err!=nil{t.Fatalf("create section: %v",err)}
+ if err=tx.QueryRow(ctx,"INSERT INTO public.subjects(school_id,name) VALUES($1,$2) RETURNING id",fixture.schoolID,"Version Entry Subject "+suffix).Scan(&subjectID);err!=nil{t.Fatalf("create subject: %v",err)}
+ if err=tx.QueryRow(ctx,"INSERT INTO public.users(school_id,username,password_hash,status) VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id",fixture.schoolID,"version-entry-teacher-"+suffix).Scan(&teacherID);err!=nil{t.Fatalf("create teacher user: %v",err)}
+ if _,err=tx.Exec(ctx,"INSERT INTO public.staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type,employment_status) VALUES($1,$2,$3,'Version Entry Teacher','Teacher','9876543290','teaching','active')",teacherID,fixture.schoolID,"VE-"+suffix);err!=nil{t.Fatalf("create teacher profile: %v",err)}
+ if err=tx.QueryRow(ctx,"SELECT id FROM public.roles WHERE school_id=$1 AND principal_type='staff' AND scope_type='school' AND role_key='teacher' AND is_system=TRUE",fixture.schoolID).Scan(&teacherRoleID);err!=nil{t.Fatalf("load teacher role: %v",err)}
+ if _,err=tx.Exec(ctx,"INSERT INTO public.principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)",teacherID,teacherRoleID,fixture.adminPrincipalID);err!=nil{t.Fatalf("assign teacher role: %v",err)}
+ if err=tx.QueryRow(ctx,"INSERT INTO public.teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",fixture.schoolID,fixture.academicYearID,sectionID,subjectID,teacherID,fixture.adminPrincipalID).Scan(&assignmentID);err!=nil{t.Fatalf("create teacher subject assignment: %v",err)}
+ if err=tx.Commit(ctx);err!=nil{t.Fatalf("commit entry fixture: %v",err)}
+ repo:=NewAcademicRepository(fixture.pool)
+ version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",WeekdayMask:127,Priority:0,Name:"Version entry lifecycle"})
+ if err!=nil{t.Fatalf("create version: %v",err)}
+ set,err:=repo.CreateTimetableTimingSet(ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,"Regular",1)
+ if err!=nil{t.Fatalf("create timing set: %v",err)}
+ if _,err=repo.SetTimetableVersionWeekday(ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,1,"working",&set.ID);err!=nil{t.Fatalf("set Monday working: %v",err)}
+ period,err:=repo.SaveTimetableTimingSetPeriod(ctx,fixture.adminPrincipalID,fixture.schoolID,0,fixture.academicYearID,version.ID,set.ID,1,"Period 1","08:00","08:45",false)
+ if err!=nil{t.Fatalf("create version period: %v",err)}
+ entry,err:=repo.SaveTimetableVersionEntry(ctx,fixture.adminPrincipalID,fixture.schoolID,0,fixture.academicYearID,version.ID,sectionID,assignmentID,period.ID,1,nil)
+ if err!=nil{t.Fatalf("create version timetable entry: %v",err)}
+ if entry.TimetableVersionID==nil||*entry.TimetableVersionID!=version.ID{t.Fatalf("created entry version id=%v, want %d",entry.TimetableVersionID,version.ID)}
+ listed,err:=repo.ListTimetableVersionEntries(ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID)
+ if err!=nil||len(listed)!=1||listed[0].ID!=entry.ID{t.Fatalf("list version entries=%+v err=%v",listed,err)}
+ room:="Room 12"
+ updated,err:=repo.SaveTimetableVersionEntry(ctx,fixture.adminPrincipalID,fixture.schoolID,entry.ID,fixture.academicYearID,version.ID,sectionID,assignmentID,period.ID,1,&room)
+ if err!=nil{t.Fatalf("update version timetable entry: %v",err)}
+ if updated.Room==nil||*updated.Room!=room{t.Fatalf("updated room=%v want %q",updated.Room,room)}
+ if err=repo.DeleteTimetableVersionEntry(ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,entry.ID);err!=nil{t.Fatalf("delete version timetable entry: %v",err)}
+ listed,err=repo.ListTimetableVersionEntries(ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID)
+ if err!=nil||len(listed)!=0{t.Fatalf("version entries after delete=%+v err=%v",listed,err)}
+}

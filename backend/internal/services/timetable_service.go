@@ -97,6 +97,9 @@ func (s *TimetableService) CreateVersion(ctx context.Context, actorID, schoolID 
 
 
 type timetableVersionConfigurationRepository interface {
+ ListTimetableVersionEntries(context.Context,int64,int64,int64,int64)([]repository.TimetableEntry,error)
+ SaveTimetableVersionEntry(context.Context,int64,int64,int64,int64,int64,int64,int64,int64,int,int64,*string)(*repository.TimetableEntry,error)
+ DeleteTimetableVersionEntry(context.Context,int64,int64,int64,int64,int64)error
  ListTimetableVersionPeriods(context.Context,int64,int64,int64,int64)([]repository.TimetablePeriod,error)
  SaveTimetableTimingSetPeriod(context.Context,int64,int64,int64,int64,int64,int64,int,string,string,string,bool)(*repository.TimetablePeriod,error)
  GetTimetableVersionReadiness(context.Context,int64,int64,int64,int64)(*repository.TimetableVersionReadiness,error)
@@ -111,6 +114,22 @@ func (s *TimetableService) GetVersionReadiness(ctx context.Context,actorID,schoo
  if s==nil||s.repository==nil{return nil,repository.ErrTimetableAccessDenied}
  repo,ok:=s.repository.(timetableVersionConfigurationRepository);if !ok{return nil,repository.ErrTimetableAccessDenied}
  return repo.GetTimetableVersionReadiness(ctx,actorID,schoolID,yearID,versionID)
+}
+
+func (s *TimetableService) ListVersionEntries(ctx context.Context,actorID,schoolID,yearID,versionID int64)([]repository.TimetableEntry,error){
+ if s==nil||s.repository==nil{return nil,repository.ErrTimetableAccessDenied}
+ repo,ok:=s.repository.(timetableVersionConfigurationRepository);if !ok{return nil,repository.ErrTimetableAccessDenied}
+ return repo.ListTimetableVersionEntries(ctx,actorID,schoolID,yearID,versionID)
+}
+func (s *TimetableService) SaveVersionEntry(ctx context.Context,actorID,schoolID,id,yearID,versionID,sectionID,assignmentID,periodID int64,day int,room *string)(*repository.TimetableEntry,error){
+ if s==nil||s.repository==nil{return nil,repository.ErrTimetableAccessDenied}
+ repo,ok:=s.repository.(timetableVersionConfigurationRepository);if !ok{return nil,repository.ErrTimetableAccessDenied}
+ return repo.SaveTimetableVersionEntry(ctx,actorID,schoolID,id,yearID,versionID,sectionID,assignmentID,periodID,day,room)
+}
+func (s *TimetableService) DeleteVersionEntry(ctx context.Context,actorID,schoolID,yearID,versionID,entryID int64)error{
+ if s==nil||s.repository==nil{return repository.ErrTimetableAccessDenied}
+ repo,ok:=s.repository.(timetableVersionConfigurationRepository);if !ok{return repository.ErrTimetableAccessDenied}
+ return repo.DeleteTimetableVersionEntry(ctx,actorID,schoolID,yearID,versionID,entryID)
 }
 
 func (s *TimetableService) ListVersionPeriods(ctx context.Context,actorID,schoolID,yearID,versionID int64)([]repository.TimetablePeriod,error){
