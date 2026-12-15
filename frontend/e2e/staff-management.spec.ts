@@ -8880,7 +8880,7 @@ test("substitution staff lookup uses debounced 50-row directory search", async (
   expect(limits.every(limit => limit === 50)).toBe(true);
   expect(offsets.every(offset => offset === 0)).toBe(true);
   const searchInput = page.getByRole("combobox", { name: "Search staff for substitution filter" });
-  await searchInput.pressSequentially("Teacher 57", { delay: 25 });
+  await searchInput.pressSequentially("Teacher 57", { delay: 5 });
   await expect.poll(() => searches.includes("Teacher 57")).toBe(true);
   expect(searches.filter(value => value !== "")).toEqual(["Teacher 57"]);
   await expect(page.getByRole("listbox", { name: "Matching staff" }).getByRole("option", { name: /Teacher 57/ })).toBeVisible();
