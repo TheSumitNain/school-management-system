@@ -776,3 +776,31 @@ A further source pass narrowed the previously open staff lifecycle row in sectio
 The profile update and leave creation share a stable per-staff advisory key, but leave approval's period-slot locks still occur from its trigger after the leave row mutation has begun. Account disable has a separate refresh-principal lock prefix. Substitution locks the covered timetable entry and assignment before its staff-profile `FOR SHARE` guard. These existing prefixes must be incorporated into the eventual wait-for graph; do not simply prepend a new advisory lock to one trigger and assume it solves cross-writer ordering.
 
 Remaining inventory items: every profile update route (including import/admin flows), account disable/reenable, cancellation/replace paths, and any platform-admin operation that changes school timezone or staff lifecycle state. No DDL or application code changed in this source-audit batch.
+
+## 39. Remaining staff lifecycle and substitution writer paths closed (2026-12-15)
+
+A final pass over the current repository and handler paths closes the specific inventory items left open in sections 37–38.
+
+### Staff profile/account paths
+
+- UpdateStaffProfile performs a non-locking same-school/authorization preflight, then school-timezone FOR SHARE, refresh-principal:{principal} advisory lock, school_id:principal_id leave-timeline advisory lock, and finally users + auth_principals FOR UPDATE; its profile upsert and leave-date check occur in that transaction. It is the only inspected current endpoint that changes employment dates/status and staff type.
+- CreateStaffAccountWithProfile is the current single-create path. It inserts the login identity and staff_profiles in one transaction; the profile-only identity/import model is not implemented. docs/backend/STAFF-BULK-IMPORT-DESIGN.md explicitly keeps bulk import proposal-only behind the independent staff-identity schema gate. No separate admin/import profile mutation path exists in the current tree.
+- DisableStaffAccount takes the school-timezone lock before refresh-principal and account/principal row locks. V112's auth_principals status trigger independently takes the timezone row lock and rejects disable while a current/future active substitution exists.
+- EnableStaffAccount takes refresh-principal before users/auth_principals FOR UPDATE, then reads staff_profiles and requires employment_status='active'. It changes login credentials/status only; it does not change employment dates/status or acquire timetable resource locks. V112's trigger is specifically the active-to-disabled guard, not an enable-time calendar check.
+- UpdateStaffAccount changes only the username and credential versions under refresh-principal plus account/principal row locks. It does not change staff scheduling eligibility.
+- Qualification, certification and experience repository operations mutate staff-record rows only; they do not mutate employment dates, staff type, login state or timetable eligibility. They are not timetable resource writers.
+
+### Substitution lifecycle paths
+
+- Create: timezone row FOR SHARE; pre-read covered entry/period; INSERT invokes V61/V60 and subsequent eligibility guards (entry row, period-ID slot key, assignment and staff profile checks).
+- Cancel: timezone row FOR SHARE; staff_substitutions row FOR UPDATE; conditional status update and audit. It does not explicitly lock the timetable entry or acquire a canonical teacher/section/room/day key in the repository.
+- Replace: timezone row FOR SHARE; existing substitution row FOR UPDATE; cancel/audit; INSERT replacement invokes the create-side triggers and their entry/period/assignment locks. Old and new substitute identities are not pre-locked under one canonical resource/day key.
+- These paths are now mapped, but their current period-ID keys remain insufficient for different timing sets with overlapping clock intervals.
+
+### Inventory conclusion
+
+The open source-inventory items from section 38 are now resolved for the current code tree: no profile-only import writer exists; disable and enable are distinct login lifecycle paths; username-only account edits and staff-record edits do not change scheduling eligibility; substitution cancel and replace lock paths are known.
+
+This is not proof of a global lock order. The remaining engineering gate is still the cross-writer acquisition protocol for timetable entries/periods, assignment end/replacement, approved leave, substitution create/cancel/replace, employment-profile changes and publication. In particular, cancellation/replacement and leave approval currently acquire some row/period-ID locks after their root rows. Do not introduce a partial resource/day lock. Decide whether the first safe rollout is a school-wide schedule serialization key or a proven sorted fine-grained key set, then force both transaction orders in PostgreSQL before changing triggers or adding versioning DDL.
+
+No application code, migration, API/UI, or database object changed in this source-audit batch.
