@@ -65,11 +65,7 @@ func (r *AcademicRepository) ListTimetableVersions(ctx context.Context, actorID,
 		return nil, fmt.Errorf("verify timetable version academic year: %w", err)
 	}
 	if !yearExists { return nil, ErrTimetableNotFound }
-	rows, err := r.db.Query(ctx, `SELECT `+timetableVersionColumns+`
-		FROM public.timetable_versions
-		WHERE school_id=$1 AND academic_year_id=$2
-		ORDER BY scope_type, COALESCE(section_id,0), priority DESC, day_scope_type, weekday_mask, revision_number DESC, id DESC`,
-		schoolID, yearID)
+	rows, err := r.db.Query(ctx, `SELECT * FROM public.list_timetable_versions($1,$2)`, schoolID, yearID)
 	if err != nil { return nil, fmt.Errorf("list timetable versions: %w", err) }
 	defer rows.Close()
 	items := make([]TimetableVersion, 0)
@@ -132,37 +128,12 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 		if !sectionExists { return nil, ErrTimetableNotFound }
 	}
 
-	var revision int
-	if err := tx.QueryRow(ctx, `
-		SELECT COALESCE(MAX(revision_number),0)+1
-		FROM public.timetable_versions
-		WHERE school_id=$1 AND academic_year_id=$2 AND scope_type=$3
-		  AND scope_key=COALESCE($4::bigint,0)
-		  AND day_scope_type=$5 AND weekday_mask=$6`,
-		schoolID, input.AcademicYearID, input.ScopeType, input.SectionID,
-		input.DayScopeType, input.WeekdayMask).Scan(&revision); err != nil {
-		return nil, fmt.Errorf("allocate timetable version revision: %w", err)
-	}
-
 	item, err := scanTimetableVersion(tx.QueryRow(ctx, `
-		INSERT INTO public.timetable_versions
-			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,
-			 priority,name,revision_number,status,created_by_principal_id,updated_by_principal_id)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'draft',$10,$10)
-		RETURNING `+timetableVersionColumns,
-		schoolID, input.AcademicYearID, input.ScopeType, input.SectionID, input.DayScopeType,
-		input.WeekdayMask, input.Priority, input.Name, revision, actorID))
+		SELECT * FROM public.create_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		actorID, schoolID, input.AcademicYearID, input.ScopeType, input.SectionID,
+		input.DayScopeType, input.WeekdayMask, input.Priority, input.Name))
 	if err != nil { return nil, fmt.Errorf("create timetable version: %w", err) }
 
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO public.audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
-		VALUES($1,$2,'school.timetable.version.created','timetable_version',$3,'success',
-		       jsonb_build_object('name',$4::text,'scope_type',$5::text,'section_id',$6::bigint,
-		                          'day_scope_type',$7::text,'weekday_mask',$8::integer,'revision_number',$9::integer))`,
-		actorID, schoolID, fmt.Sprint(item.ID), input.Name, input.ScopeType, input.SectionID,
-		input.DayScopeType, input.WeekdayMask, revision); err != nil {
-		return nil, fmt.Errorf("audit timetable version creation: %w", err)
-	}
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version create: %w", err) }
 	return item, nil
 }
