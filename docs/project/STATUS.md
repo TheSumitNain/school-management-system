@@ -1,3 +1,13 @@
+## 2026-12-15 — Timetable lock audit: V63 tenant-calendar gap identified
+
+- Continued the required pre-work check against V61, V63, V72, V93, V94, V101, V111 and V112 plus current timetable, leave, assignment and substitution repository write paths.
+- **New confirmed gap:** the active V63 `guard_v60_timetable_substitution_history()` still uses `Asia/Kolkata` for current/future timetable-entry update and active substitute-slot reuse checks. V101, V111 and V112 do not replace this V63 function. Non-IST tenants can therefore get incorrect boundary decisions around local midnight.
+- Repository write paths now commonly acquire the school timezone row before their application-level row/advisory locks. This is a shared prefix, not a complete global lock order. V61/V63/V94 still serialize by period ID and cannot detect clock-interval overlap across separate timing sets.
+- **Next batch:** design a narrow additive migration to make the V63 guard use `school_local_date`, preserving DELETE/history rules and the existing advisory key. First prove trigger/tuple-lock ordering and add two-timezone PostgreSQL boundary + concurrency tests. Do not mix this fix with the future interval-lock redesign.
+- Timetable versioning DDL remains blocked until the V63 consumer is reconciled and the shared half-open interval resource protocol is proven. No runtime code, migration or tests changed in this checkpoint.
+
+---
+
 ## 2026-12-15 — Timetable continuation: pre-work source check and design status
 
 - Checked branch `feature/academic-assignment-lifecycle` and PR #8 at exact head `99add3cc0c1d3140f39169b78e142e32ff86be1a`. PR #8 remains **OPEN + DRAFT**, base `work`; no merge/ready action taken.
