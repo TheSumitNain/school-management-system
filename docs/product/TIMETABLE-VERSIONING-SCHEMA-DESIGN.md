@@ -562,3 +562,64 @@ The initial V114 CI caught a security regression before integration tests: repla
 The repository audit confirms the present period mutation path uses an academic-year period-set advisory lock, then linked timetable entry locks in ID order, then period row locks. Timetable entry save uses the school timezone lock but no canonical resource/day lock; delete has no explicit resource/timezone lock prefix. V61 substitution and V72/V94 leave approval share a teacher/weekday/period-ID advisory key, not a canonical clock-interval identity. V26 teacher/section uniqueness is also period-ID based and has no room-overlap exclusion.
 
 This is safe for the current one-period-set-per-academic-year schema but is insufficient for the approved multi-version/multi-timing-set design. Distinct period IDs with overlapping time ranges would not contend on existing unique indexes or advisory keys. The resource/day key proposal in section 30 remains the intended target, but it must be introduced atomically across every writer path; a partial migration is explicitly prohibited. Next gate: complete writer matrix and transaction lock-order proof, then cross-timing-set overlapping-interval PostgreSQL race tests. No versioning DDL is authorized yet.
+
+## 37. Initial rollout lock strategy decision — school-wide schedule writer mutex
+
+The two candidate strategies were compared against the actual writer paths in the current branch.
+
+### Coarse school-wide mutex
+
+Use one transaction-scoped advisory key per school, conceptually `school-schedule-write:{school_id}`. Every schedule-affecting transaction must acquire it after the secured school-timezone `FOR SHARE` lock and before taking any schedule root-row/advisory lock or issuing schedule-affecting DML. The mutex is held to commit/rollback.
+
+Advantages for the first rollout:
+- It removes the need to discover complete old/new teacher, section, room, weekday and leave-date resource sets before locking. This avoids a stale pre-read/dependency-expansion problem during the first migration.
+- It serializes all schedule writers in one tenant, so existing row locks, period-set locks and legacy period-ID slot locks execute under one common outer prefix. Cross-timing-set interval checks can then be performed against a stable schedule state.
+- It permits a staged migration without changing every legacy trigger's lock key in the same release. Legacy locks remain as inner defensive locks until a later removal is separately proven.
+
+Costs:
+- A single school cannot perform independent timetable/leave/substitution schedule writes concurrently. This is intentionally accepted as the safe initial trade-off; read paths remain concurrent.
+- Long-running write transactions become tenant-wide scheduling bottlenecks. All transactions must remain short, use bounded lock/statement timeouts, and never perform network calls while holding the mutex.
+- This is a first correctness rollout, not the target high-concurrency design. Fine-grained resource/day locks may replace it only after production-like wait/throughput evidence and a complete interleaving proof.
+
+### Fine-grained resource/day keys
+
+The existing proposal in section 30 remains the eventual scale-up design: sorted teacher/section/normalized-room + ISO-weekday keys plus a separate publication-chain key. It permits independent resources to proceed concurrently, but every update/replacement must pre-read and lock the complete old+new dependency set, expand leave date ranges, re-read and revalidate after locking, and abort/retry if any dependency changed. The current writers have incompatible root-row prefixes, so introducing only these keys into one repository or trigger would be unsafe.
+
+### Decision and hard prerequisites
+
+**Decision for the first implementation:** choose the coarse per-school transaction mutex. Do not implement the fine-grained keys in this first pass. This decision does not authorize partial adoption.
+
+Required order for every relevant repository transaction:
+
+1. Perform authorization/read-only validation.
+2. Acquire the secured school timezone row `FOR SHARE` (and derive school-local date from that locked timezone).
+3. Acquire the same per-school schedule writer mutex.
+4. Only then acquire existing principal/staff/assignment/entry/leave/substitution/period rows and legacy advisory locks.
+5. Revalidate the requested state and execute all writes/audit records in the same transaction.
+6. Commit/rollback releases both locks.
+
+The timezone lock precedes the mutex consistently. The mutex must precede the first root-row lock; acquiring it inside a row trigger is too late for UPDATE/DELETE because PostgreSQL may already hold the target tuple lock before row-level trigger execution.
+
+### Writer coverage required before merge
+
+At minimum, integrate the mutex into:
+- timetable period save/reorder, entry create/update/delete;
+- teacher-assignment end and replacement;
+- leave request create/update/cancel/approve/reject where the leave timeline can affect schedule eligibility;
+- substitution create/cancel/replace;
+- staff profile/employment-date/status/type updates and account disable (not username/password-only changes or re-enable of an already ineligible employment profile);
+- future version publication and section-override publication.
+
+The current branch's repository methods use one transaction per operation. Entry delete is a known exception to the common timezone prefix and must be corrected before adding the mutex. All write methods must acquire the mutex before any row lock; authorization queries must remain non-locking. The exact method inventory and ordering are in [Timetable Concurrency Lock Audit](TIMETABLE-CONCURRENCY-LOCK-AUDIT.md), section 40.
+
+### Runtime trust boundary and proof
+
+The mutex is an application transaction protocol, not a trigger-only guarantee. Before merge:
+- enumerate every runtime DML grant and every repository/service writer for the covered relations;
+- prove no uncoordinated runtime SQL path can mutate those relations outside the repository protocol (or route such writes through a trusted entry point that acquires the mutex before DML);
+- add PostgreSQL integration tests that hold the mutex in one transaction and prove every writer waits before its first root-row lock;
+- force both transaction orders for substitution vs assignment end/replacement, entry update/delete, period edit/reorder, leave approval/date update, profile inactivation, and cancellation/replacement;
+- add distinct-period-ID overlapping interval tests for teacher, section and normalized room, including adjacent non-overlapping intervals;
+- retain migration-owner/runtime-role separation, protected-object ownership, negative direct-DML tests, bounded timeouts and no-partial-write/audit assertions.
+
+No helper, migration, repository change or database object is included in this design-only decision. Do not begin versioning DDL until the full writer coverage, runtime trust boundary and PostgreSQL interleavings pass.
