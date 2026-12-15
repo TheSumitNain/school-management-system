@@ -1443,3 +1443,38 @@ A focused schema review of V116 identifies invariants that are not fully represe
 - publication vs each writer family in section 75, both orders, with real `pg_locks` wait edge and final persisted state assertions.
 
 **Status:** these invariants are now specified for implementation. The existing V116 ledger remains schema-only until a transaction/service/API implements and proves them. Deployment-owner effective grants remain BLOCKED. No code, migration, database, role or grant changed in this batch.
+
+
+## 80. Concrete publish-transaction implementation boundary (2026-12-15)
+
+This section converts the source review into an implementation sequence without prematurely adding a publish endpoint. It is deliberately specific enough to review against the repository helpers and V117 trigger contract.
+
+### Transaction prefix (must not be reordered)
+
+1. Authenticate and authorize `timetable.manage` for the actor/school before opening the write transaction, following the existing timetable repository authorization convention. Treat route school/year/version IDs as untrusted scope inputs.
+2. Begin one PostgreSQL transaction at **READ COMMITTED**. Do not execute any version, academic-year, assignment, publication-chain, timetable, leave, staff or substitution SELECT FOR UPDATE before the timezone lock and mutex.
+3. Call `lockAndVerifySchoolTimezone(ctx, tx, schoolID, expectedTimezone)` as the first row-locking operation. This invokes the secured `lock_school_timezone_row` helper, validates the actual zone and rejects a stale authenticated timezone snapshot.
+4. Immediately call `lockSchoolScheduleWrite(ctx, tx, schoolID)`. It obtains the transaction-scoped `pg_advisory_xact_lock(hashtextextended('school-schedule-write:' || schoolID, 0))`. No second publication/resource lock is introduced.
+5. Only after the mutex is held, read and validate the academic-year date range, draft version/scope snapshot, selected chain tip, existing publication lineage, weekday/timing/period/entry content, assignment/staff eligibility, and affected operational commitments. READ COMMITTED ensures statements issued after waiting on the mutex see the preceding writer's commit.
+6. Evaluate readiness and the date-resolved candidate schedule for every affected school-local date in the candidate interval. Re-check teacher, section and normalized-room conflicts across all applicable selected scopes; section override is a complete replacement. Use half-open period intervals.
+7. If valid, append exactly one publication row (root or current-tip successor), transition only that draft version to `published`, and insert the audit event in the same transaction. V117 requires publication row existence before the version status update. Commit only after all three succeed; every error rolls back.
+
+### V117 trigger/role implication
+
+The V117 mutex trigger is a **check-only assertion** and explicitly bypasses the assertion for a superuser session or a session that is a member of `school_owner`. Therefore a successful migration-owner test or a connection that inherits `school_owner` is not proof of the production runtime path. The publish repository integration test must connect as the disposable `school_runtime` login (not the setup/migration pool), invoke the same application transaction sequence, and verify the V117 assertion is active for that login. Deployment must separately provide its actual login identity and effective grants. Never solve a permission failure by adding the runtime login to `school_owner`.
+
+### Test fixture and proof shape
+
+- Reuse the existing disposable PostgreSQL fixture pattern (`newStaffLeaveIntegrationFixture`) for tenant, admin principal, active academic year and currently effective teacher assignments. Setup/cleanup uses the owner pool; the tested publish operation uses the runtime pool.
+- To prove a wait edge, hold the school mutex in transaction A, start the real competing writer in transaction B, and poll `pg_locks` joined to `pg_stat_activity` until B is visibly waiting on the matching advisory lock (bounded context; fail if it merely times out). Release A, await B, and inspect committed rows through a fresh connection.
+- Repeat with publication first and writer first. Assert exact publication lineage and version status, writer/leave/substitution row state, and audit count. A blocked goroutine or successful advisory-lock probe alone is insufficient.
+- For publication-vs-publication, both callers start from the same observed tip. The second caller must re-read after acquiring the mutex; assert one linear chain, no duplicate root/successor, and exactly one audit per committed publication.
+- Inject failure after ledger insert and after version transition in separate cases; assert publication row, version status and audit all roll back together.
+
+### Still not authorized / unresolved
+
+- Operational policy is not yet specified for an existing approved leave, substitution, or uncovered period that intersects a candidate's affected date interval. The publish validator must not silently cancel, rewrite or orphan these commitments. Product policy must say whether publication is blocked, accepted with preserved snapshot, or requires an explicit reconciliation workflow; do not infer it from the current lock matrix.
+- Deployment-owner actual runtime identity/effective grant evidence remains BLOCKED. The transaction sequence above is a design contract, not production grant approval.
+- The publish repository method, service interface, handler/route, request/response, audit event schema and effective-date resolver remain unimplemented. Do not expose an API or mark publication complete until the operational commitment policy and grant evidence are resolved and both-order integration proof passes.
+
+**Status:** implementation sequence is review-ready; code remains intentionally gated. No code, migration, local/persistent database, role, grant or production setting changed in this section.
