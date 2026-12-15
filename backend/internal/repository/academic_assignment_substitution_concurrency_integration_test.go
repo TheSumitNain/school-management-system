@@ -686,7 +686,7 @@ func TestTeacherAssignmentEndFirstRejectsQueuedSubstitutionPostgresIntegration(t
 		t.Fatalf("queued substitution did not finish after assignment-end commit: %v", ctx.Err())
 	}
 	if gotErr := <-substitutionErrors; !errors.Is(gotErr, ErrInvalidStaffSubstitution) {
-		t.Fatalf("queued substitution error=%v; want ErrInvalidStaffSubstitution from V88 effective-date guard", gotErr)
+		t.Fatalf("queued substitution error=%v; want ErrInvalidStaffSubstitution from V114 post-lock eligibility recheck", gotErr)
 	}
 
 	var linkedEntriesReplaced int
