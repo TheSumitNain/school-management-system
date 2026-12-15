@@ -10,9 +10,9 @@ import (
 )
 
 // TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration
-// temporarily grants one DML operation to the disposable school_runtime role,
-// then proves V117 rejects the direct write without the repository mutex and
-// permits the same write after the mutex has been acquired.
+// temporarily grants DML on the six guarded relations to the disposable
+// school_runtime role, then proves every direct write is rejected unless the
+// common repository mutex is already held.
 func TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration(t *testing.T) {
 	if os.Getenv("RUN_POSTGRES_INTEGRATION_TESTS") != "1" {
 		t.Skip("set RUN_POSTGRES_INTEGRATION_TESTS=1 to run PostgreSQL integration tests")
@@ -39,37 +39,120 @@ func TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration(t 
 		RETURNING id`, schoolID, yearName).Scan(&yearID); err != nil {
 		t.Fatalf("create disposable academic year: %v", err)
 	}
+
+	var seedVersionID int64
+	if err := setupPool.QueryRow(ctx, `
+		INSERT INTO public.timetable_versions
+			(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,name,revision_number,status,created_by_principal_id)
+		VALUES($1,$2,'school_default','all_week',127,0,'V117 guard seed',2,'draft',$3)
+		RETURNING id`, schoolID, yearID, actorID).Scan(&seedVersionID); err != nil {
+		t.Fatalf("seed draft version for direct-write probes: %v", err)
+	}
+	var seedTimingSetID int64
+	if err := setupPool.QueryRow(ctx, `
+		INSERT INTO public.timetable_timing_sets
+			(school_id,academic_year_id,timetable_version_id,name,sort_order,created_by_principal_id)
+		VALUES($1,$2,$3,'V117 guard timing',1,$4)
+		RETURNING id`, schoolID, yearID, seedVersionID, actorID).Scan(&seedTimingSetID); err != nil {
+		t.Fatalf("seed timing set for direct-write probes: %v", err)
+	}
 	defer func() {
-		_, _ = setupPool.Exec(context.Background(), `DELETE FROM timetable_versions WHERE school_id=$1 AND academic_year_id=$2`, schoolID, yearID)
-		_, _ = setupPool.Exec(context.Background(), `DELETE FROM academic_years WHERE school_id=$1 AND id=$2`, schoolID, yearID)
+		cleanup := context.Background()
+		_, _ = setupPool.Exec(cleanup, `DELETE FROM timetable_version_weekdays WHERE school_id=$1 AND academic_year_id=$2`, schoolID, yearID)
+		_, _ = setupPool.Exec(cleanup, `DELETE FROM timetable_timing_sets WHERE school_id=$1 AND academic_year_id=$2`, schoolID, yearID)
+		_, _ = setupPool.Exec(cleanup, `DELETE FROM timetable_versions WHERE school_id=$1 AND academic_year_id=$2`, schoolID, yearID)
+		_, _ = setupPool.Exec(cleanup, `DELETE FROM academic_years WHERE school_id=$1 AND id=$2`, schoolID, yearID)
 	}()
 
-	if _, err := setupPool.Exec(ctx, `GRANT SELECT,INSERT ON TABLE public.timetable_versions TO school_runtime`); err != nil {
-		t.Fatalf("grant temporary version insert probe: %v", err)
+	grantTables := []string{
+		"timetable_versions", "timetable_timing_sets", "timetable_version_weekdays",
+		"timetable_publications", "timetable_periods", "timetable_entries",
 	}
-	if _, err := setupPool.Exec(ctx, `GRANT USAGE,SELECT ON SEQUENCE public.timetable_versions_id_seq TO school_runtime`); err != nil {
-		t.Fatalf("grant temporary version identity sequence probe: %v", err)
+	for _, table := range grantTables {
+		if _, err := setupPool.Exec(ctx, `GRANT SELECT,INSERT ON TABLE public.`+table+` TO school_runtime`); err != nil {
+			t.Fatalf("grant temporary %s insert probe: %v", table, err)
+		}
+	}
+	grantSequences := []string{
+		"timetable_versions_id_seq", "timetable_timing_sets_id_seq",
+		"timetable_publications_id_seq", "timetable_periods_id_seq", "timetable_entries_id_seq",
+	}
+	for _, sequence := range grantSequences {
+		if _, err := setupPool.Exec(ctx, `GRANT USAGE,SELECT ON SEQUENCE public.`+sequence+` TO school_runtime`); err != nil {
+			t.Fatalf("grant temporary %s identity probe: %v", sequence, err)
+		}
 	}
 	defer func() {
-		_, _ = setupPool.Exec(context.Background(), `REVOKE INSERT ON TABLE public.timetable_versions FROM school_runtime`)
-		_, _ = setupPool.Exec(context.Background(), `REVOKE ALL ON SEQUENCE public.timetable_versions_id_seq FROM school_runtime`)
+		cleanup := context.Background()
+		for _, table := range grantTables {
+			_, _ = setupPool.Exec(cleanup, `REVOKE INSERT ON TABLE public.`+table+` FROM school_runtime`)
+		}
+		for _, sequence := range grantSequences {
+			_, _ = setupPool.Exec(cleanup, `REVOKE ALL ON SEQUENCE public.`+sequence+` FROM school_runtime`)
+		}
 	}()
 
 	runtimePool := newStaffSubstitutionRuntimePool(t, runtimeUser, runtimePassword)
 	defer runtimePool.Close()
 
-	insertDraft := func(db repositoryDB) (int64, error) {
+	insertDraft := func(db repositoryDB, name string, revision int) (int64, error) {
 		var id int64
 		err := db.QueryRow(ctx, `
 			INSERT INTO public.timetable_versions
 				(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,name,revision_number,status,created_by_principal_id)
-			VALUES($1,$2,'school_default','all_week',127,0,'Runtime mutex probe',1,'draft',$3)
-			RETURNING id`, schoolID, yearID, actorID).Scan(&id)
+			VALUES($1,$2,'school_default','all_week',127,0,$3,$4,'draft',$5)
+			RETURNING id`, schoolID, yearID, name, revision, actorID).Scan(&id)
 		return id, err
 	}
 
-	_, err := insertDraft(runtimePool)
-	requirePostgresSQLState(t, err, "55000")
+	probes := []struct {
+		name string
+		run  func() error
+	}{
+		{"timetable_versions", func() error {
+			_, err := insertDraft(runtimePool, "Direct runtime version", 3)
+			return err
+		}},
+		{"timetable_timing_sets", func() error {
+			return runtimePool.QueryRow(ctx, `
+				INSERT INTO public.timetable_timing_sets
+					(school_id,academic_year_id,timetable_version_id,name,sort_order)
+				VALUES($1,$2,$3,'Direct runtime timing',2) RETURNING id`,
+				schoolID, yearID, seedVersionID).Scan(new(int64))
+		}},
+		{"timetable_version_weekdays", func() error {
+			_, err := runtimePool.Exec(ctx, `
+				INSERT INTO public.timetable_version_weekdays
+					(school_id,academic_year_id,timetable_version_id,iso_weekday,day_state)
+				VALUES($1,$2,$3,1,'non_working')`, schoolID, yearID, seedVersionID)
+			return err
+		}},
+		{"timetable_publications", func() error {
+			return runtimePool.QueryRow(ctx, `
+				INSERT INTO public.timetable_publications
+					(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,
+					 timetable_version_id,effective_from,published_by_principal_id,reason)
+				VALUES($1,$2,'school_default','all_week',127,0,$3,DATE '2095-04-01',$4,'Direct runtime publication')
+				RETURNING id`, schoolID, yearID, seedVersionID, actorID).Scan(new(int64))
+		}},
+		{"timetable_periods", func() error {
+			_, err := runtimePool.Exec(ctx, `
+				INSERT INTO public.timetable_periods(school_id,academic_year_id)
+				VALUES($1,$2)`, schoolID, yearID)
+			return err
+		}},
+		{"timetable_entries", func() error {
+			_, err := runtimePool.Exec(ctx, `
+				INSERT INTO public.timetable_entries(school_id,academic_year_id)
+				VALUES($1,$2)`, schoolID, yearID)
+			return err
+		}},
+	}
+	for _, probe := range probes {
+		t.Run(probe.name, func(t *testing.T) {
+			requirePostgresSQLState(t, probe.run(), "55000")
+		})
+	}
 
 	tx, err := runtimePool.Begin(ctx)
 	if err != nil {
@@ -79,7 +162,7 @@ func TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration(t 
 	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
 		t.Fatalf("acquire school schedule mutex as runtime: %v", err)
 	}
-	versionID, err := insertDraft(tx)
+	versionID, err := insertDraft(tx, "Runtime mutex probe", 1)
 	if err != nil {
 		t.Fatalf("runtime draft insert with schedule mutex: %v", err)
 	}
