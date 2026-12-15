@@ -1,3 +1,13 @@
+## 2026-12-15 — Expanded writer-prefix coverage submitted for validation
+
+- DONE (code): expanded `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration` from seven to eleven real repository writers. Added teacher-assignment end-with-resolutions, staff profile update, staff account disable and staff account re-enable. The last three valid lifecycle operations mutate only their disposable integration fixture; all invalid-target probes remain non-mutating.
+- RUNNING: Backend CI [49461698770](https://github.com/TheSumitNain/school-management-system/actions/runs/49461698770) and [49461692686](https://github.com/TheSumitNain/school-management-system/actions/runs/49461692686) for code head `20545fff8278907fb5b2b23477c6c2e5ef209a81`; Frontend CI [49461698714](https://github.com/TheSumitNain/school-management-system/actions/runs/49461698714) running. These workflows already exist; do not start more.
+- PENDING: inspect exact-head CI; repair only newly exposed failures. Then complete runtime direct-DML bypass review and lock-prefix coverage audit.
+- BLOCKED: timetable versioning DDL and fine-grained lock migration until all writer paths and runtime trust boundary are proven.
+- Safety: no local/persistent `school_management` database, DB role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Writer-prefix proof batch CI accepted
 
 - Tested code head: `3e1fa10f77eec2ea9fba2614378c64f3f1eb9d44`; current branch HEAD contains only documentation updates after that code head.
