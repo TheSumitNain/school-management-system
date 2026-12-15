@@ -407,3 +407,30 @@ A read-only source audit checked the school table, onboarding write path, platfo
 **Decision:** the timezone architecture remains school-level IANA timezone, but the required authoritative tenant mapping is absent from the current schema/onboarding data. The next implementation prerequisite is product-level capture and explicit existing-tenant reconciliation, not a bulk `Asia/Kolkata` backfill. No schema, migration, API or UI code was changed by this audit.
 
 **Validation:** read-only source inspection only; no local tests claimed.
+
+
+## 27. Current-branch implementation reconciliation (2026-12-15)
+
+This section supersedes earlier statements in this design that described school-timezone capture and the Platform Admin resolution workflow as not yet implemented. It records a read-only source audit of branch `feature/academic-assignment-lifecycle` at exact head `99add3cc0c1d3140f39169b78e142e32ff86be1a`.
+
+### Confirmed current implementation
+
+- V95 adds nullable `schools.timezone`; legacy schools can remain unresolved. The column is intentionally not globally NOT NULL.
+- New-school onboarding now accepts a timezone, validates the identifier in the Go and PostgreSQL timezone databases, stores it with the school, and includes it in the atomic school/admin/role/audit transaction (`school_onboarding_handler.go`, `school_onboarding.go`, `school_onboarding_repository.go`).
+- Existing-school resolution/change is implemented through the Platform Admin timezone workflow. The UI exposes unresolved/invalid/validated states, requires a reason, and asks for confirmation when changing an already configured value (`SchoolTimezoneManagement.tsx`). The repository checks `platform.schools.update`, locks the school row, compares the expected previous timezone, writes the new value and audit metadata in one transaction.
+- V111 replaces the substitution staff/principal lifecycle and approved-leave date guards with `lock_school_timezone_row` + `school_local_date`; V112 does the same for the substitute-login disable guard. These definitions no longer use fixed `Asia/Kolkata` comparisons.
+- Date-sensitive Go write paths obtain a school calendar and call `lockAndVerifySchoolTimezone`; this locks and validates the configured school timezone before the remaining transaction work.
+- Current migration inventory ends at V112. V26 remains the active timetable schema: one academic-year period catalogue and recurring weekly entries. No `timetable_versions`, `timetable_timing_sets`, `timetable_version_weekdays` or `timetable_publications` tables/migrations are present at this head.
+
+### Remaining implementation blockers — unchanged
+
+1. Existing V61/V63/V72/V94 substitution, leave and recurring-entry serialization is still based on period IDs / weekday slots. It does not represent half-open clock intervals across separate timing sets. V111 makes the leave guard timezone-aware but retains the legacy period-ID lock set. A versioned timetable must not introduce a second incompatible lock protocol.
+2. Before publication/resolver DDL, define a canonical date-resolved interval resource identity and stable acquisition order that includes every affected writer: timetable entry/period mutation, substitution create/replace/cancel, leave approval, assignment end/replacement and publication. Preserve the verified entry-first and assignment-first prefixes or migrate them together under forced PostgreSQL interleavings.
+3. Keep the existing V26 period and entry IDs, both substitution FKs, immutable substitution snapshots and audit history. Any expand/backfill must be retry-safe and reconcile IDs/counts before read/write cutover.
+4. Keep legacy timezone values nullable until each tenant is explicitly resolved. The current Platform Admin workflow is the approved resolution path; do not add a blanket `Asia/Kolkata` backfill or infer timezone from browser/server location.
+
+### Decision and next batch
+
+The timezone-capture prerequisite is now implemented; the previous design note that treated it as an unbuilt prerequisite is historical and must not be repeated as current status. The timetable versioning feature itself remains design/source-audit stage. Next batch is to finish the cross-writer interval-resource/lock protocol and its forced-test matrix. Do not author timetable versioning DDL or change the legacy trigger guards until that protocol is reviewed and both transaction orders are testable.
+
+**Validation:** GitHub source inspection only for this documentation update. No application code, SQL migration, API, UI, persistent database or local test suite was changed or run. Exact-head automated CI already completed successfully on this source head: Backend run [49211264217](https://github.com/TheSumitNain/school-management-system/actions/runs/49211264217) and Frontend run [49211264235](https://github.com/TheSumitNain/school-management-system/actions/runs/49211264235).
