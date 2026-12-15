@@ -4807,3 +4807,9 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **GATED:** do not implement publish API/UI until section 81 operational-record policy is explicitly approved and section 82 deployment runtime identity/effective-grant evidence is supplied.
 - **RUNNING (reuse only):** exact head `569231527e547f118d5334b9e147e3791b7f267a`: Backend run `49548894866`; Frontend run `49548894379` (TypeScript/Vite passed; Playwright shards 1–4 in progress at last poll). These runs will be superseded by this documentation commit; check latest-head workflows rather than treating them as final acceptance.
 - No application code, migration, local/persistent database, role, grant, secret, or production setting changed. PR #8 remains OPEN + DRAFT.
+
+## 2026-12-15 — Previous-head CI final poll
+
+- Backend run `49548894866` on superseded head `569231527e547f118d5334b9e147e3791b7f267a`: **success** (Go tests, PostgreSQL integration and vet).
+- Frontend run `49548894379` on that same superseded head: TypeScript/Vite **success**; Playwright shard 3/4 and 2/4 **cancelled**, shards 1/4 and 4/4 still in progress at final poll. This is not a complete browser-acceptance pass.
+- Latest branch head is documentation-only `2e381d04a8d11fe2fbdbea8f8ad44932ec060647`; no workflow was created for it. Do not infer full frontend CI success from the prior run.
