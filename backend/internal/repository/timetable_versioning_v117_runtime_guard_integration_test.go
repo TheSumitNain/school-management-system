@@ -69,7 +69,7 @@ func TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration(t 
 		"timetable_publications", "timetable_periods", "timetable_entries",
 	}
 	for _, table := range grantTables {
-		if _, err := setupPool.Exec(ctx, `GRANT SELECT,INSERT ON TABLE public.`+table+` TO school_runtime`); err != nil {
+		if _, err := setupPool.Exec(ctx, `GRANT INSERT ON TABLE public.`+table+` TO school_runtime`); err != nil {
 			t.Fatalf("grant temporary %s insert probe: %v", table, err)
 		}
 	}
@@ -78,7 +78,7 @@ func TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration(t 
 		"timetable_publications_id_seq", "timetable_periods_id_seq", "timetable_entries_id_seq",
 	}
 	for _, sequence := range grantSequences {
-		if _, err := setupPool.Exec(ctx, `GRANT USAGE,SELECT ON SEQUENCE public.`+sequence+` TO school_runtime`); err != nil {
+		if _, err := setupPool.Exec(ctx, `GRANT USAGE ON SEQUENCE public.`+sequence+` TO school_runtime`); err != nil {
 			t.Fatalf("grant temporary %s identity probe: %v", sequence, err)
 		}
 	}
@@ -95,30 +95,25 @@ func TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration(t 
 	runtimePool := newStaffSubstitutionRuntimePool(t, runtimeUser, runtimePassword)
 	defer runtimePool.Close()
 
-	insertDraft := func(db repositoryDB, name string, revision int) (int64, error) {
-		var id int64
-		err := db.QueryRow(ctx, `
-			INSERT INTO public.timetable_versions
-				(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,name,revision_number,status,created_by_principal_id)
-			VALUES($1,$2,'school_default','all_week',127,0,$3,$4,'draft',$5)
-			RETURNING id`, schoolID, yearID, name, revision, actorID).Scan(&id)
-		return id, err
-	}
-
 	probes := []struct {
 		name string
 		run  func() error
 	}{
 		{"timetable_versions", func() error {
-			_, err := insertDraft(runtimePool, "Direct runtime version", 3)
+			_, err := runtimePool.Exec(ctx, `
+				INSERT INTO public.timetable_versions
+					(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,name,revision_number,status)
+				VALUES($1,$2,'school_default','all_week',127,0,'Direct runtime version',3,'draft')`,
+				schoolID, yearID)
 			return err
 		}},
 		{"timetable_timing_sets", func() error {
-			return runtimePool.QueryRow(ctx, `
+			_, err := runtimePool.Exec(ctx, `
 				INSERT INTO public.timetable_timing_sets
 					(school_id,academic_year_id,timetable_version_id,name,sort_order)
-				VALUES($1,$2,$3,'Direct runtime timing',2) RETURNING id`,
-				schoolID, yearID, seedVersionID).Scan(new(int64))
+				VALUES($1,$2,$3,'Direct runtime timing',2)`,
+				schoolID, yearID, seedVersionID)
+			return err
 		}},
 		{"timetable_version_weekdays", func() error {
 			_, err := runtimePool.Exec(ctx, `
@@ -128,12 +123,13 @@ func TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration(t 
 			return err
 		}},
 		{"timetable_publications", func() error {
-			return runtimePool.QueryRow(ctx, `
+			_, err := runtimePool.Exec(ctx, `
 				INSERT INTO public.timetable_publications
 					(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,
 					 timetable_version_id,effective_from,published_by_principal_id,reason)
-				VALUES($1,$2,'school_default','all_week',127,0,$3,DATE '2095-04-01',$4,'Direct runtime publication')
-				RETURNING id`, schoolID, yearID, seedVersionID, actorID).Scan(new(int64))
+				VALUES($1,$2,'school_default','all_week',127,0,$3,DATE '2095-04-01',$4,'Direct runtime publication')`,
+				schoolID, yearID, seedVersionID, actorID)
+			return err
 		}},
 		{"timetable_periods", func() error {
 			_, err := runtimePool.Exec(ctx, `
@@ -162,14 +158,23 @@ func TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration(t 
 	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
 		t.Fatalf("acquire school schedule mutex as runtime: %v", err)
 	}
-	versionID, err := insertDraft(tx, "Runtime mutex probe", 1)
-	if err != nil {
-		t.Fatalf("runtime draft insert with schedule mutex: %v", err)
+	var versionID int64
+	if err := tx.QueryRow(ctx, `
+		SELECT id FROM public.create_timetable_version_draft($1,$2,$3,'school_default',NULL,'all_week',127,0,'Runtime mutex probe')`,
+		actorID, schoolID, yearID).Scan(&versionID); err != nil {
+		t.Fatalf("runtime draft create through guarded function with mutex: %v", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatalf("commit runtime draft insert with schedule mutex: %v", err)
 	}
 	if versionID <= 0 {
 		t.Fatal("runtime draft insert did not return a version ID")
+	}
+	var visibleVersions int
+	if err := runtimePool.QueryRow(ctx, `SELECT count(*) FROM public.list_timetable_versions($1,$2)`, schoolID, yearID).Scan(&visibleVersions); err != nil {
+		t.Fatalf("list timetable versions through restricted read function: %v", err)
+	}
+	if visibleVersions != 2 {
+		t.Fatalf("restricted version list returned %d rows, want seed and created draft", visibleVersions)
 	}
 }
