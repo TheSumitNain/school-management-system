@@ -1536,9 +1536,9 @@ The operational-record product decision is now recorded in section 81. The remai
 
 Reviewed the current branch's timetable handler, service, repository and frontend API/page contracts:
 
-- Handler/service/repository operations cover version list/create, draft configuration and readiness. No publish, publication-preview, or date-effective resolver operation is wired through the inspected contracts.
+- The registered routes in `backend/cmd/api/main.go` expose version list/create, timing-set/weekday/period/entry configuration and readiness. `TimetableHandler`/`TimetableManagementService` and `TimetableService` have no publish or publication-preview methods; the frontend `features/school-admin/api.ts` exposes the same configuration/readiness operations only.
 - The backend `TimetableVersion` model and frontend `TimetableVersion` type describe the draft/published version container; effective dates belong to the publication ledger, not these version models.
-- The page manages draft configuration/readiness; no publish/preview API is wired in the inspected page/API contract.
+- `TimetableManagementPage.tsx` manages draft configuration/readiness; no publish/preview API is wired in the inspected page/API contract.
 
 ### Exact V116 publication-ledger shape
 
@@ -1603,4 +1603,44 @@ Every case must use independent transactions/connections, assert the matching ad
 - Product policy is already decided in section 81: affected future covers/open uncovered decisions hard-block publish; reconciliation is separate and out of scope for initial publish.
 
 **Status:** source-prefix and existing-test inventory complete; publication-specific concurrency proof remains PENDING because the publication transaction does not yet exist. Deployment runtime evidence remains BLOCKED. No code, migration, database, role, grant or production setting changed in this audit batch.
+
+## 85. Proposed publication preview/publish API contract (2026-12-15)
+
+This is a backend contract decision for the first publication slice, not an implementation claim. It follows the existing `/school/timetable/versions` route family, school-scoped `timetable.manage` authorization, and the section 80 transaction boundary.
+
+### Routes and request
+
+- `POST /school/timetable/versions/:versionID/publication-preview` — read-only preview. Requires `timetable.read` plus an explicit server-side check that the actor may view/manage the target timetable scope. Request JSON: `{ "academic_year_id": number, "effective_from": "YYYY-MM-DD" }`.
+- `POST /school/timetable/versions/:versionID/publish` — commits publication. Requires `timetable.manage`. Request JSON: `{ "academic_year_id": number, "effective_from": "YYYY-MM-DD", "reason": string }`; reason is required, trimmed, and bounded (maximum 500 Unicode characters).
+- The client must not submit `scope_type`, `section_id`, `day_scope_type`, `weekday_mask`, `priority`, predecessor publication ID, or school ID as authoritative data. Load those from the locked draft version and authenticated school context. The predecessor is always selected by the server after the mutex.
+- Preview and publish use the same validator/resolver. Publish always recomputes under the transaction; it never trusts a preview response, client-supplied blocker list, preview token, or stale chain-tip ID.
+
+### Preview response
+
+Return `{ status: "success", preview: { version, effective_from, effective_until_exclusive, affected_dates, affected_sections, affected_teachers, affected_rooms, blockers, warnings, can_publish } }`.
+
+- `effective_until_exclusive` is the immediate successor date in the relevant chain, or the academic-year exclusive end boundary. It is derived, not persisted.
+- `affected_dates` contains the exact school-local dates checked; selected-weekday scopes include only matching weekdays.
+- `blockers` is a structured array with stable `code`, `date`, optional `section_id`, `timetable_entry_id`, `operational_record_type`, `operational_record_id`, and a concise display `message`. Include teacher/section/normalized-room timetable conflicts, invalid/ineligible allocations, affected future substitution detachments and affected open uncovered decisions.
+- `warnings` contains non-blocking workload warnings with affected teacher/date/impact and the rule that produced each warning. Do not convert a soft warning into a hard blocker unless a separately approved rule requires it.
+- `can_publish` is true only when there are no blockers. Preview performs no insert/update, no audit write, and no operational-record mutation.
+
+### Publish response and error semantics
+
+- Success: `{ status: "success", publication: { id, timetable_version_id, effective_from, effective_until_exclusive, supersedes_publication_id, published_at }, message }`.
+- A validation race or newly introduced blocker returns HTTP 409 with a stable code and a fresh blocker summary; clients must refresh preview. Never partially publish.
+- Invalid date/reason/request returns HTTP 400; missing school/year/version returns HTTP 404; unauthorized scope returns HTTP 403; stale authenticated timezone returns the existing timezone conflict response.
+- Chain-tip races, duplicate publication of a version, non-increasing dates, wrong predecessor/scope, and an already-published version return deterministic 409 codes. The unique constraints remain the final database backstop.
+- Publish audit action is `school.timetable.version.published`, resource type is `timetable_publication`, and resource ID is the new ledger row ID. Audit insert is in the same transaction as ledger append and version status transition; failure rolls back all three.
+- A preview is informational, not a reservation. The publish operation must rerun all validations after taking timezone-row lock and schedule mutex, in READ COMMITTED.
+
+### Scope and safety
+
+- Initial publish supports one immutable version per publication, with append-only successor lineage; no same-version republish or cross-chain reuse.
+- Initial preview/publish handles exactly one candidate scope chain and computes the full effective interval affected by its append. It must also resolve competing weekday scopes and section override precedence for every affected section/date.
+- Section overrides replace school defaults in full. Affected active future substitutions/open uncovered decisions hard-block only when the exact recurring lesson/date mapping changes (section 81).
+- Do not add an `effective_to` column, a second advisory-lock family, an automatic reconciliation path, or a preview-token persistence table for this slice.
+- The deployment-runtime evidence gate in section 82 remains independent. This contract does not authorize implementation against an unverified production login/grant set.
+
+**Status:** API contract selected for implementation planning; not wired in handler/service/repository/routes/frontend. Runtime implementation remains gated on deployment evidence and publication-specific concurrency proof.
 
