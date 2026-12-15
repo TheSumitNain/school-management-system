@@ -1929,3 +1929,11 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Added unit tests for chain successor selection, override precedence independent of default priority, weekday fallback to default, priority ordering, academic-year boundaries, duplicate effective dates, broken predecessor links, derived effective interval ends, year-end fallback, forks and wrong-scope successors.
 
 **Boundary:** these are pure ledger-selection/interval primitives only. They do not query PostgreSQL, load version entries/periods, run conflict or operational-impact validation, or expose a route. Publication preview/publish and operational consumer integration remain pending. No migration, persistent database, role, grant or route changed; exact-head CI is pending.
+
+## 104. Database-backed date resolver read path (2026-12-15)
+
+- Added `AcademicRepository.ResolvePublishedTimetableForDate` in `backend/internal/repository/timetable_version_repository.go`. It applies the existing live `timetable.read` authorization, scopes the academic-year and publication-ledger reads to the authenticated school, loads the year start and exclusive end (`ends_on + 1`), reads the complete immutable ledger in deterministic order, then delegates selection and lineage validation to the pure resolver in section 103.
+- Added `backend/internal/repository/timetable_publication_resolver_integration_test.go`, which creates a draft version, inserts a publication fixture under the existing timezone-row-lock → school-mutex prefix, transitions the version to published in the same fixture transaction, and verifies the repository resolves the expected publication.
+- The repository method accepts a school-local `YYYY-MM-DD` date; it does not derive the date from a timestamp or silently fall back to a server timezone. The future handler/consumer must use the secured school timezone context to produce this date.
+
+**Boundary:** this is an authorized database read path only. It does not expose an HTTP route, derive effective date from current time, load entries/periods, run conflict/operational impact validation, or implement preview/publish. No migration, persistent database, role or grant changed; exact-head backend CI is pending.
