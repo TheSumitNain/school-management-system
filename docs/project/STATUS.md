@@ -4755,3 +4755,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** specify the final resolver SQL/read set and operational commitment policy (how existing leave, cover and uncovered records affect a candidate publication), then implement the publication transaction and its both-order PostgreSQL interleavings. The tests must assert real `pg_locks` wait edges and final publication lineage/version status/operational rows/audit count.
 - **BLOCKED:** deployment-owner evidence for actual runtime login identity and effective grants (including inherited/column/default/sequence/SECURITY DEFINER privileges) remains unavailable. Disposable CI grants are not production evidence.
 - No code, migration, local/persistent `school_management` database, role, grant or production setting changed in this audit batch. PR #8 remains OPEN + DRAFT.
+
+
+## 2026-12-15 — V116 publication-ledger invariant review
+
+- **DONE (schema review):** recorded missing application-enforced invariants for append-only chain-tip selection, chronological successor dates, exact scope snapshot, one publication per immutable version, academic-year date bounds, atomic version/audit writes and deterministic resolution of overlapping weekday scopes. See `TIMETABLE-CONCURRENCY-LOCK-AUDIT.md` section 79.
+- **PENDING:** implement the publish transaction only after the documented source/effective-grant boundary is evidenced; include ledger-specific invalid-case tests and both-order publication-vs-writer PostgreSQL interleavings with actual wait edges and final persisted-state assertions.
+- **BLOCKED:** deployment-owner effective runtime grants/login identity remain unavailable. The V116 append-only ledger is present, but there is still no publish API or date-effective operational resolver. No publication activation is enabled.
+- No code, migration, local/persistent `school_management` database, role or grant changed. PR #8 remains OPEN + DRAFT.
