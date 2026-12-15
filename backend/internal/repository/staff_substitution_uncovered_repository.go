@@ -61,6 +61,16 @@ func (r *AcademicRepository) MarkStaffSubstitutionUncovered(ctx context.Context,
 	if reason == "" || len([]rune(reason)) > 1000 {
 		return nil, ErrInvalidStaffSubstitution
 	}
+	timezone, _, calendarErr := staffSubstitutionCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil {
+		return nil, calendarErr
+	}
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil {
+		return nil, err
+	}
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+		return nil, err
+	}
 	var id int64
 	err = tx.QueryRow(ctx, `INSERT INTO staff_substitution_uncovered_periods
 		(school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
