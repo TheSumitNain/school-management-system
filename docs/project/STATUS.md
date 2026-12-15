@@ -1,3 +1,17 @@
+## 2026-12-15 — Current mutex/runtime guard release checkpoint
+
+- **Backend PASS:** [49465779024](https://github.com/TheSumitNain/school-management-system/actions/runs/49465779024) passed on code head `ba008905df9139e80286195b069fb2055e702a6e`: V115 migration chain, migration-owner/runtime separation, restricted-runtime ACL audit, protected-object ownership, all Go/PostgreSQL integration tests and `go vet`.
+- **Frontend PASS:** [49464589367](https://github.com/TheSumitNain/school-management-system/actions/runs/49464589367) passed TypeScript/Vite and Playwright shards 1–4 on code head `206aed97a21b57551480a691a1b2b7c859a816e2`; later commits changed only backend code/tests.
+- **DONE:** V115 rejects restricted-runtime direct INSERT/UPDATE to `staff_substitutions` and direct INSERT to `staff_substitution_uncovered_periods` unless the current transaction already holds the exact school schedule mutex. Repository paths pass after acquiring the mutex.
+- **DONE:** disposable runtime privilege audit checks table and column grants. Source relations (`schools`, `timetable_entries`, `staff_profiles`, `users`, `teacher_subject_assignments`, `auth_principals`, `staff_leave_requests`) have no runtime table/column INSERT/UPDATE/DELETE/TRUNCATE privileges in the fixture.
+- **DONE:** 17-case repository writer-prefix integration test covers period save/reorder, timetable entry save/delete, assignment create/revoke/end/end-with-resolutions, substitution create/cancel/uncovered, leave create/decision/cancel, staff profile update and account disable/re-enable.
+- **BLOCKED / NOT APPROVED:** production DB-role provisioning remains blocked because the actual deployment-owner provisioning artifact/procedure and deployment-equivalent restricted-runtime proof are not in the repository. Disposable CI grants do not approve production.
+- **OPEN / PENDING:** authenticated School Admin live workflow acceptance and actual desktop/mobile Light/Dark visual acceptance. These require approved authenticated school environment evidence.
+- **NEXT:** obtain deployment-owner role/provisioning artifact and review its exact effective grants; then design cross-timing-set interval conflict checks. Timetable versioning DDL remains blocked until those external gates close.
+- Safety: no local/persistent `school_management` database, DB role, migration, production grant, secret or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — V115 runtime guard + expanded writer proof accepted
 
 - **DONE / PASS:** V115 migration chain, owner/security/search_path checks, runtime direct-DML guard tests, 17-case repository writer-prefix test, full PostgreSQL integration suite and `go vet` passed in Backend CI [49465779024](https://github.com/TheSumitNain/school-management-system/actions/runs/49465779024) on code head `ba008905df9139e80286195b069fb2055e702a6e`.
