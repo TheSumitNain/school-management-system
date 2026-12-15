@@ -475,7 +475,6 @@ func (r *StaffAttendanceRepository) Mark(ctx context.Context, actorID, schoolID,
     today, err := staffAttendanceToday(ctx, time.Now().UTC())
     if err != nil { return nil, err }
     if err := lockStaffAttendanceSchoolTimezone(ctx, tx, schoolID); err != nil { return nil, err }
-    if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
     if err := authorizeStaffAttendanceDatePermission(markPermissionErr, pastPermissionErr, date, today); err != nil { return nil, err }
     if staffID <= 0 || day.Year() < 1 || !validStaffAttendanceWriteStatus(status) || date > today {
         return nil, ErrInvalidStaffAttendance
@@ -528,6 +527,7 @@ func (r *StaffAttendanceRepository) MarkLeave(ctx context.Context, actorID, scho
     today, err := staffAttendanceToday(ctx, time.Now().UTC())
     if err != nil { return nil, err }
     if err := lockStaffAttendanceSchoolTimezone(ctx, tx, schoolID); err != nil { return nil, err }
+    if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
     if err := authorizeStaffAttendanceDatePermission(markPermissionErr, pastPermissionErr, date, today); err != nil { return nil, err }
     if date > today { return nil, ErrStaffAttendanceFutureDate }
     if err := ensureStaffLeaveTypeForSchool(ctx, tx, schoolID, leaveCode); err != nil { return nil, err }
