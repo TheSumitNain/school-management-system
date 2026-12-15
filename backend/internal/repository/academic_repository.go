@@ -299,6 +299,20 @@ func academicWriteError(err error) error {
 	return err
 }
 
+// lockAcademicScheduleWrite serializes academic-structure changes with timetable,
+// assignment and substitution writers. The authenticated school calendar is
+// required so a stale timezone snapshot cannot pass the shared lock prefix.
+func lockAcademicScheduleWrite(ctx context.Context, tx pgx.Tx, schoolID int64) error {
+	timezone, _, err := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil {
+		return err
+	}
+	return lockSchoolScheduleWrite(ctx, tx, schoolID)
+}
+
 func (r *AcademicRepository) ListAcademicYears(ctx context.Context, actorID, schoolID int64) ([]AcademicYear, error) {
 	if r == nil || r.db == nil { return nil, ErrAcademicAccessDenied }
 	if err := authorizeAcademic(ctx, r.db, actorID, schoolID, "academic_years.read"); err != nil { return nil, err }
@@ -318,6 +332,7 @@ func (r *AcademicRepository) SaveAcademicYear(ctx context.Context, actorID, scho
 	if len([]rune(name))<4 || len([]rune(name))>80 || !endsOn.After(startsOn) || (status!="planned" && status!="active" && status!="closed") || (current && status!="active") { return nil,ErrInvalidAcademicInput }
 	tx,err:=r.db.Begin(ctx); if err!=nil{return nil,fmt.Errorf("begin academic year save: %w",err)}; defer func(){_ = tx.Rollback(ctx)}()
 	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"academic_years.manage"); err!=nil{return nil,err}
+	if err = lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	if id>0 {
 		if _,err=tx.Exec(ctx,`UPDATE academic_years SET is_current=FALSE, updated_at=NOW() WHERE school_id=$1 AND id<>$2 AND $3=TRUE`,schoolID,id,current); err!=nil{return nil,fmt.Errorf("clear current academic year: %w",err)}
 	} else if current {
@@ -429,6 +444,7 @@ func (r *AcademicRepository) SaveClassWithDeactivationConfirmation(ctx context.C
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin confirmed class deactivation: %w",err)}
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"classes.manage");err!=nil{return nil,err}
+	if err = lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	var lockedID int64
 	if err=tx.QueryRow(ctx,`SELECT id FROM classes WHERE id=$1 AND school_id=$2 AND is_active=TRUE FOR UPDATE`,classID,schoolID).Scan(&lockedID);err!=nil{return nil,academicWriteError(err)}
 	if err=lockClassDeactivationDependencies(ctx,tx,schoolID,classID);err!=nil{return nil,err}
@@ -453,6 +469,7 @@ func (r *AcademicRepository) SaveClass(ctx context.Context, actorID, schoolID, i
 	tx, err := r.db.Begin(ctx); if err != nil { return nil, fmt.Errorf("begin class save: %w", err) }
 	defer func(){ _ = tx.Rollback(ctx) }()
 	if err = authorizeAcademic(ctx, tx, actorID, schoolID, "classes.manage"); err != nil { return nil, err }
+	if err = lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	if id>0 && !active { var wasActive bool; checkErr:=tx.QueryRow(ctx, `SELECT is_active FROM classes WHERE id=$1 AND school_id=$2`,id,schoolID).Scan(&wasActive); if checkErr!=nil { return nil,academicWriteError(checkErr) }; if wasActive { return nil,ErrClassDeactivationConfirmationRequired } }
 	var v AcademicClass
 	if id == 0 {
@@ -576,6 +593,7 @@ func (r *AcademicRepository) SaveSectionWithDeactivationConfirmation(ctx context
 	tx, err := r.db.Begin(ctx); if err != nil { return nil, fmt.Errorf("begin confirmed section deactivation: %w",err) }
 	defer func(){ _ = tx.Rollback(ctx) }()
 	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"classes.manage"); err!=nil { return nil,err }
+	if err = lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	var lockedID int64
 	if err=tx.QueryRow(ctx, `SELECT id FROM sections WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND class_id=$4 AND is_active=TRUE FOR UPDATE`, id,schoolID,yearID,classID).Scan(&lockedID); err!=nil { return nil,academicWriteError(err) }
 	if err = lockSectionDeactivationDependencies(ctx,tx,schoolID,id); err != nil { return nil,err }
@@ -606,6 +624,7 @@ func (r *AcademicRepository) SaveSectionWithMedium(ctx context.Context, actorID,
 	tx, err := r.db.Begin(ctx); if err != nil { return nil, fmt.Errorf("begin section save: %w",err) }
 	defer func(){ _ = tx.Rollback(ctx) }()
 	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"classes.manage"); err!=nil { return nil,err }
+	if err = lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	if id>0 && !active { var wasActive bool; checkErr:=tx.QueryRow(ctx, `SELECT is_active FROM sections WHERE id=$1 AND school_id=$2`,id,schoolID).Scan(&wasActive); if checkErr!=nil { return nil,academicWriteError(checkErr) }; if wasActive { return nil,ErrSectionDeactivationConfirmationRequired } }
 	var v AcademicSection
 	if id==0 {
@@ -723,6 +742,7 @@ func (r *AcademicRepository) SaveSubjectWithDeactivationConfirmation(ctx context
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin confirmed subject deactivation: %w",err)}
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"subjects.manage");err!=nil{return nil,err}
+	if err = lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	var lockedID int64
 	if err=tx.QueryRow(ctx,`SELECT id FROM subjects WHERE id=$1 AND school_id=$2 AND is_active=TRUE FOR UPDATE`,subjectID,schoolID).Scan(&lockedID);err!=nil{return nil,academicWriteError(err)}
 	if err=lockSubjectDeactivationDependencies(ctx,tx,schoolID,subjectID);err!=nil{return nil,err}
@@ -748,6 +768,7 @@ func (r *AcademicRepository) SaveSubject(ctx context.Context, actorID, schoolID,
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin subject save: %w",err)}
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err=authorizeAcademic(ctx,tx,actorID,schoolID,"subjects.manage");err!=nil{return nil,err}
+	if err = lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	if id>0 && !active { var wasActive bool; checkErr:=tx.QueryRow(ctx, `SELECT is_active FROM subjects WHERE id=$1 AND school_id=$2`,id,schoolID).Scan(&wasActive); if checkErr!=nil{return nil,academicWriteError(checkErr)}; if wasActive{return nil,ErrSubjectDeactivationConfirmationRequired} }
 	var v AcademicSubject
 	if id==0 {

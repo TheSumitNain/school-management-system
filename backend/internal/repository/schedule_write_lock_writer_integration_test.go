@@ -65,6 +65,64 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 				return err
 			},
 		},
+        {
+            name: "academic year save",
+            run: func(ctx context.Context) error {
+                _, err := repo.SaveAcademicYear(ctx, fixture.adminPrincipalID, fixture.schoolID,
+                    999999999, "Mutex probe academic year", time.Date(2090, 4, 1, 0, 0, 0, 0, time.UTC),
+                    time.Date(2091, 3, 31, 0, 0, 0, 0, time.UTC), "planned", false)
+                return err
+            },
+        },
+        {
+            name: "class save",
+            run: func(ctx context.Context) error {
+                _, err := repo.SaveClass(ctx, fixture.adminPrincipalID, fixture.schoolID, 999999999,
+                    "Mutex Probe Class", 999, true)
+                return err
+            },
+        },
+        {
+            name: "class deactivation confirmation save",
+            run: func(ctx context.Context) error {
+                _, err := repo.SaveClassWithDeactivationConfirmation(ctx, fixture.adminPrincipalID,
+                    fixture.schoolID, 999999999, "Mutex Probe Class", 999, "expected-impact-fingerprint")
+                return err
+            },
+        },
+        {
+            name: "section save",
+            run: func(ctx context.Context) error {
+                _, err := repo.SaveSectionWithMedium(ctx, fixture.adminPrincipalID, fixture.schoolID,
+                    999999999, fixture.academicYearID, 999999999, "Mutex Probe Section", nil, 999, true)
+                return err
+            },
+        },
+        {
+            name: "section deactivation confirmation save",
+            run: func(ctx context.Context) error {
+                _, err := repo.SaveSectionWithDeactivationConfirmation(ctx, fixture.adminPrincipalID,
+                    fixture.schoolID, 999999999, fixture.academicYearID, 999999999,
+                    "Mutex Probe Section", nil, 999, "expected-impact-fingerprint")
+                return err
+            },
+        },
+        {
+            name: "subject save",
+            run: func(ctx context.Context) error {
+                _, err := repo.SaveSubject(ctx, fixture.adminPrincipalID, fixture.schoolID,
+                    999999999, "Mutex Probe Subject", nil, true)
+                return err
+            },
+        },
+        {
+            name: "subject deactivation confirmation save",
+            run: func(ctx context.Context) error {
+                _, err := repo.SaveSubjectWithDeactivationConfirmation(ctx, fixture.adminPrincipalID,
+                    fixture.schoolID, 999999999, "Mutex Probe Subject", nil, "expected-impact-fingerprint")
+                return err
+            },
+        },
 		{
 			name: "teacher subject assignment create",
 			run: func(ctx context.Context) error {
