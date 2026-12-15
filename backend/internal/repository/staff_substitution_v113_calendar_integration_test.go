@@ -58,22 +58,6 @@ func TestStaffSubstitutionTimetableHistoryGuardUsesSchoolTimezoneV113PostgresInt
 	defer func() {
 		_, _ = pool.Exec(context.Background(), `UPDATE schools SET timezone=$2 WHERE id=$1`, schoolID, originalTimezone)
 	}()
-	if _, err := pool.Exec(ctx, `UPDATE schools SET timezone='Pacific/Pago_Pago' WHERE id=$1`, schoolID); err != nil {
-		t.Fatalf("configure non-IST integration timezone: %v", err)
-	}
-
-	var schoolDate, istDate string
-	if err := pool.QueryRow(ctx, `
-		SELECT public.school_local_date(id,statement_timestamp())::text,
-		       (statement_timestamp() AT TIME ZONE 'Asia/Kolkata')::date::text
-		  FROM schools WHERE id=$1
-	`, schoolID).Scan(&schoolDate, &istDate); err != nil {
-		t.Fatalf("resolve school and legacy IST dates: %v", err)
-	}
-	if schoolDate >= istDate {
-		t.Fatalf("Pacific/Pago_Pago date %s must be earlier than IST date %s for this boundary test", schoolDate, istDate)
-	}
-
 	// Keep the same instant fixed so the timezone helper is tested across a
 	// deterministic UTC date boundary, independent of the CI runner's clock.
 	cases := []struct {
@@ -98,10 +82,29 @@ func TestStaffSubstitutionTimetableHistoryGuardUsesSchoolTimezoneV113PostgresInt
 		}
 	}
 
-	// Use Pago_Pago, whose local date is behind IST. A cover dated today for
-	// this school is earlier than IST today but still current for the tenant.
-	if _, err := pool.Exec(ctx, `UPDATE schools SET timezone='Pacific/Pago_Pago' WHERE id=$1`, schoolID); err != nil {
-		t.Fatalf("restore non-IST boundary timezone: %v", err)
+	// Select a timezone whose current local date differs from IST regardless
+	// of the CI runner's UTC hour. Kiritimati is ahead of IST; Pago_Pago is
+	// behind. The chosen cover date is current in the school only when the
+	// legacy fixed-IST guard would have treated it as past.
+	var pagoDate, kiritimatiDate, istDate string
+	if err := pool.QueryRow(ctx, `
+		SELECT (statement_timestamp() AT TIME ZONE 'Pacific/Pago_Pago')::date::text,
+		       (statement_timestamp() AT TIME ZONE 'Pacific/Kiritimati')::date::text,
+		       (statement_timestamp() AT TIME ZONE 'Asia/Kolkata')::date::text
+	`).Scan(&pagoDate, &kiritimatiDate, &istDate); err != nil {
+		t.Fatalf("resolve cross-timezone boundary dates: %v", err)
+	}
+	schoolTimezone, schoolDate, coverDate := "Pacific/Pago_Pago", pagoDate, pagoDate
+	coverIsCurrentForSchool := true
+	if pagoDate == istDate {
+		schoolTimezone, schoolDate, coverDate = "Pacific/Kiritimati", kiritimatiDate, istDate
+		coverIsCurrentForSchool = false
+	}
+	if schoolDate == istDate {
+		t.Fatalf("could not select a school date distinct from IST: school=%s IST=%s", schoolDate, istDate)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE schools SET timezone=$2 WHERE id=$1`, schoolID, schoolTimezone); err != nil {
+		t.Fatalf("configure boundary timezone %q: %v", schoolTimezone, err)
 	}
 	ctx = integrationSchoolCalendarContextForSchool(t, ctx, pool, schoolID)
 
@@ -147,7 +150,7 @@ func TestStaffSubstitutionTimetableHistoryGuardUsesSchoolTimezoneV113PostgresInt
 	var yearID, classID, sectionA, sectionB, subjectID, periodID int64
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status)
 		VALUES($1,$2,$3::date-30,$3::date+365,'active') RETURNING id`,
-		schoolID, "V113 "+suffix, schoolDate).Scan(&yearID); err != nil {
+		schoolID, "V113 "+suffix, coverDate).Scan(&yearID); err != nil {
 		t.Fatalf("create academic year: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO classes(school_id,name) VALUES($1,$2) RETURNING id`,
@@ -190,7 +193,7 @@ func TestStaffSubstitutionTimetableHistoryGuardUsesSchoolTimezoneV113PostgresInt
 	var entryID int64
 	weekday := int(time.Now().Weekday())
 	// Compute weekday from the school's local date, not the CI host calendar.
-	parsedSchoolDate, err := time.Parse("2006-01-02", schoolDate)
+	parsedSchoolDate, err := time.Parse("2006-01-02", coverDate)
 	if err != nil {
 		t.Fatalf("parse school-local date %q: %v", schoolDate, err)
 	}
@@ -207,27 +210,36 @@ func TestStaffSubstitutionTimetableHistoryGuardUsesSchoolTimezoneV113PostgresInt
 	}
 
 	_, createErr := NewAcademicRepository(pool).CreateStaffSubstitution(ctx, actorID, schoolID,
-		entryID, originalID, substituteID, schoolDate, nil, "V113 school-local-date boundary")
+		entryID, originalID, substituteID, coverDate, nil, "V113 school-local-date boundary")
 	if createErr != nil {
 		t.Fatalf("create current school-local substitution: %v", createErr)
 	}
 
 	_, updateErr := pool.Exec(ctx, `UPDATE timetable_entries SET room='V113 changed room'
 		WHERE school_id=$1 AND id=$2`, schoolID, entryID)
-	var updatePGErr *pgconn.PgError
-	if !errors.As(updateErr, &updatePGErr) || updatePGErr.Code != "23514" ||
-		!strings.Contains(updatePGErr.Message, "current or future dated substitutions") {
-		t.Fatalf("timetable entry update on school-local current cover error=%v; want V113 23514 guard (legacy IST would treat cover as past)", updateErr)
-	}
-
 	_, insertErr := pool.Exec(ctx, `INSERT INTO timetable_entries
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,
 		 period_id,day_of_week,created_by_principal_id,updated_by_principal_id)
 		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9)`,
 		schoolID, yearID, sectionB, subjectID, substituteID, substituteAssignmentB, periodID, weekday, actorID)
-	var insertPGErr *pgconn.PgError
-	if !errors.As(insertErr, &insertPGErr) || insertPGErr.Code != "23505" ||
-		insertPGErr.ConstraintName != "ux_staff_substitutions_substitute_period_active" {
-		t.Fatalf("reusing the active substitute's weekly slot error=%v; want V113 active-cover slot guard", insertErr)
+
+	if coverIsCurrentForSchool {
+		var updatePGErr *pgconn.PgError
+		if !errors.As(updateErr, &updatePGErr) || updatePGErr.Code != "23514" ||
+			!strings.Contains(updatePGErr.Message, "current or future dated substitutions") {
+			t.Fatalf("timetable entry update on school-local current cover error=%v; want V113 23514 guard", updateErr)
+		}
+		var insertPGErr *pgconn.PgError
+		if !errors.As(insertErr, &insertPGErr) || insertPGErr.Code != "23505" ||
+			insertPGErr.ConstraintName != "ux_staff_substitutions_substitute_period_active" {
+			t.Fatalf("reusing the active substitute's current weekly slot error=%v; want V113 active-cover slot guard", insertErr)
+		}
+	} else {
+		if updateErr != nil {
+			t.Fatalf("past school-local substitution must not block a recurring timetable edit: %v", updateErr)
+		}
+		if insertErr != nil {
+			t.Fatalf("past school-local substitution must not block reuse of the weekly slot: %v", insertErr)
+		}
 	}
 }
