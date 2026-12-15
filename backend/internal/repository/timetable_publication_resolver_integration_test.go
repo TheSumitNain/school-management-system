@@ -1,0 +1,82 @@
+package repository
+
+import "testing"
+
+func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+
+	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "all_week",
+		WeekdayMask: 127,
+		Priority: 0,
+		Name: "Resolver integration",
+	})
+	if err != nil {
+		t.Fatalf("create timetable version: %v", err)
+	}
+
+	var yearStart, yearEndExclusive string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT to_char(starts_on, 'YYYY-MM-DD'),
+		       to_char(ends_on + 1, 'YYYY-MM-DD')
+		FROM public.academic_years
+		WHERE id = $1 AND school_id = $2
+	`, fixture.academicYearID, fixture.schoolID).Scan(&yearStart, &yearEndExclusive); err != nil {
+		t.Fatalf("load academic-year bounds: %v", err)
+	}
+	var sectionID int64
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT id FROM public.sections
+		WHERE school_id = $1 AND academic_year_id = $2
+		ORDER BY id LIMIT 1
+	`, fixture.schoolID, fixture.academicYearID).Scan(&sectionID); err != nil {
+		t.Fatalf("load section for resolver: %v", err)
+	}
+
+	tx, err := fixture.pool.Begin(fixture.ctx)
+	if err != nil {
+		t.Fatalf("begin publication fixture transaction: %v", err)
+	}
+	defer func() { _ = tx.Rollback(fixture.ctx) }()
+	if err := lockAcademicScheduleWrite(fixture.ctx, tx, fixture.schoolID); err != nil {
+		t.Fatalf("lock timetable writer prefix: %v", err)
+	}
+	var publicationID int64
+	if err := tx.QueryRow(fixture.ctx, `
+		INSERT INTO public.timetable_publications (
+			school_id, academic_year_id, scope_type, section_id,
+			day_scope_type, weekday_mask, priority, timetable_version_id,
+			effective_from, supersedes_publication_id, published_by_principal_id, reason
+		) VALUES ($1, $2, 'school_default', NULL, 'all_week', 127, 0, $3, $4, NULL, $5, 'resolver integration')
+		RETURNING id
+	`, fixture.schoolID, fixture.academicYearID, version.ID, yearStart, fixture.adminPrincipalID).Scan(&publicationID); err != nil {
+		t.Fatalf("insert publication fixture: %v", err)
+	}
+	if _, err := tx.Exec(fixture.ctx, `
+		UPDATE public.timetable_versions
+		SET status = 'published', updated_by_principal_id = $2, updated_at = statement_timestamp()
+		WHERE id = $1 AND school_id = $3 AND status = 'draft'
+	`, version.ID, fixture.adminPrincipalID, fixture.schoolID); err != nil {
+		t.Fatalf("mark fixture version published: %v", err)
+	}
+	if err := tx.Commit(fixture.ctx); err != nil {
+		t.Fatalf("commit publication fixture: %v", err)
+	}
+
+	selected, err := repo.ResolvePublishedTimetableForDate(
+		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, sectionID, yearStart,
+	)
+	if err != nil {
+		t.Fatalf("resolve published timetable: %v", err)
+	}
+	if selected == nil || selected.ID != publicationID || selected.TimetableVersionID != version.ID {
+		t.Fatalf("resolved publication = %+v, want publication %d for version %d", selected, publicationID, version.ID)
+	}
+	if yearEndExclusive <= yearStart {
+		t.Fatalf("invalid academic-year boundaries: [%s,%s)", yearStart, yearEndExclusive)
+	}
+}
