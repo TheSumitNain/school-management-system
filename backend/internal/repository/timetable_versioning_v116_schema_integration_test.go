@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"context"
 	"errors"
 	"testing"
 
@@ -145,6 +144,4 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 	if selectedVersionID <= 0 {
 		t.Fatal("selected-weekday version did not return a valid ID")
 	}
-
-	_ = context.Background()
 }
