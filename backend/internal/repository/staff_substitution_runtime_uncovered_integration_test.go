@@ -150,6 +150,12 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 
 	repo := NewAcademicRepository(runtimePool)
 	const coverDate = "2027-01-04" // Monday, inside the fixture Academic Year.
+	assertRuntimeTriggerRejected(t,ctx,runtimePool,fmt.Sprintf(
+		`INSERT INTO public.staff_substitution_uncovered_periods
+			(school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
+			VALUES(%d,%d,DATE '%s','Direct mutex bypass probe',%d)`,
+			schoolID,entryID,coverDate,actorID),
+		"direct runtime uncovered INSERT without school mutex","55000")
 	created, err := repo.MarkStaffSubstitutionUncovered(ctx, actorID, schoolID, entryID, coverDate, "No eligible substitute available")
 	if err != nil {
 		t.Fatalf("mark lesson uncovered as restricted runtime: %v", err)
