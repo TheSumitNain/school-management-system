@@ -923,3 +923,18 @@ V60/V61 and V105 triggers validate and acquire their existing row/slot locks, bu
 - Reconcile trigger execution owner/search_path with V108; do not grant runtime direct EXECUTE on trigger-only functions.
 - This guard would cover only the two tables with proven direct runtime DML in the disposable matrix. The production deployment role/provisioning artifact remains unavailable; verify all other effective DML grants before claiming complete coverage.
 - No V115 migration has been created, no persistent role/grant changed, and no local database was touched.
+
+### V115 implementation slice (2026-12-15)
+
+Added additive migration V115:
+- Creates `guard_v115_school_schedule_write_mutex()`, a fixed-search-path SECURITY DEFINER trigger assertion owned by `school_owner`.
+- Adds BEFORE INSERT/UPDATE triggers to `staff_substitutions` and `staff_substitution_uncovered_periods`.
+- For restricted sessions that are neither superusers nor members of `school_owner`, the trigger checks `pg_locks` for the exact transaction-level advisory key used by `lockSchoolScheduleWrite`. If absent, it raises SQLSTATE `55000`.
+- The trigger **never waits for or acquires** the mutex. Repository code must acquire the mutex before any root-row lock. Trusted owner/migration sessions are exempt so privileged fixture seeding and maintenance continue to work.
+- Added negative direct-runtime INSERT tests for both tables and a direct-runtime lifecycle UPDATE rejection test; successful repository create/cancel/replace/Mark paths are the positive cases and acquire the mutex through the Go helper.
+
+Files:
+- `backend/migrations/000115_require_schedule_mutex_for_runtime_substitution_writes.up.sql`
+- `backend/migrations/000115_require_schedule_mutex_for_runtime_substitution_writes.down.sql`
+
+Exact-head Backend CI is pending for code head `44e9b0002bbfe4164050b0fcb536f4c60e7ad944`. No local or persistent database was migrated. This closes only the proven disposable-runtime direct-DML surfaces; it does not certify production grants or other runtime identities.
