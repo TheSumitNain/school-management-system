@@ -4715,3 +4715,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **RUNNING:** exact-head Backend/Frontend CI is required after these corrections.
 - **NEXT DESIGN GATE:** add both-order PostgreSQL interleavings for the publication candidate against substitution, leave approval, period/entry mutation and assignment lifecycle. Do not add a second resource lock or a publication writer until the 41-writer matrix and those interleavings establish the exact protocol.
 - No local/persistent school_management database, role, grant, migration or production setting was changed.
+
+
+## 2026-12-15 — Date-resolved timetable conflict contract (design batch)
+
+- **DONE (design):** updated `docs/product/TIMETABLE-CONCURRENCY-LOCK-AUDIT.md` section 75 with the operational resolver contract: school-local date/weekday selection, append-only supersession interval, section override replacing school default, same-scope priority tie-break, half-open intervals, teacher/section/normalized-room resource conflicts, and full affected-date-range validation.
+- **CONDITIONAL (not approved yet):** retain the existing timezone-row lock -> school schedule mutex as the sole serialization candidate. No second resource/day lock family is proposed. Publication must acquire the mutex before resolver reads and hold it through conflict validation, append-only publication, version transition, audit and commit; use READ COMMITTED and avoid a pre-wait repeatable-read snapshot.
+- **PENDING:** prove both transaction orders in disposable PostgreSQL for publication vs substitution/uncovered, leave/manual leave, period/entry edits, assignment/Teacher-role/employment lifecycle, and competing publication. Tests must assert actual `pg_locks` wait edges plus final lineage/business/audit state.
+- **PENDING / BLOCKED:** complete resolver input/DML inventory and obtain deployment-owner effective runtime grant evidence. Disposable CI ACL evidence is not production approval. V127 continues to keep draft-version entries out of substitution operations.
+- **RUNNING:** exact current-head Backend CI [49544308431](https://github.com/TheSumitNain/school-management-system/actions/runs/49544308431) has passed disposable migration, runtime ACL and protected-object ownership steps; Go/PostgreSQL integration is running and vet is pending. Frontend CI [49544308305](https://github.com/TheSumitNain/school-management-system/actions/runs/49544308305) has passed TypeScript/Vite build; Playwright shards 1–4 are running. Reuse these exact-head workflows; do not duplicate.
+- **Safety:** no application code, migration, local/persistent `school_management` database, role, grant or production setting changed in this design batch. PR #8 remains OPEN + DRAFT.
