@@ -194,3 +194,64 @@ func ResolveTimetablePublicationForDate(
 	selected := candidates[0]
 	return &selected, nil
 }
+
+ 
+// TimetablePublicationEffectiveUntilExclusive derives the end of a
+// publication's half-open effective interval from its immediate successor in
+// the same scope/day chain. The append-only ledger is never updated.
+func TimetablePublicationEffectiveUntilExclusive(
+	publications []TimetablePublication,
+	selected TimetablePublication,
+	academicYearEndExclusive string,
+) (string, error) {
+	yearEnd, err := time.Parse("2006-01-02", academicYearEndExclusive)
+	if err != nil {
+		return "", fmt.Errorf("invalid academic-year end %q: %w", academicYearEndExclusive, err)
+	}
+	selectedDate, err := time.Parse("2006-01-02", selected.EffectiveFrom)
+	if err != nil {
+		return "", fmt.Errorf("publication %d has invalid effective date: %w", selected.ID, err)
+	}
+	if selected.ID <= 0 || selected.SchoolID <= 0 || selected.AcademicYearID <= 0 || !selectedDate.Before(yearEnd) {
+		return "", fmt.Errorf("invalid selected publication interval")
+	}
+
+	sectionKey := int64(0)
+	if selected.SectionID != nil {
+		sectionKey = *selected.SectionID
+	}
+	var successor *TimetablePublication
+	for i := range publications {
+		candidate := publications[i]
+		if candidate.SupersedesPublicationID == nil || *candidate.SupersedesPublicationID != selected.ID {
+			continue
+		}
+		candidateSection := int64(0)
+		if candidate.SectionID != nil {
+			candidateSection = *candidate.SectionID
+		}
+		if candidate.SchoolID != selected.SchoolID ||
+			candidate.AcademicYearID != selected.AcademicYearID ||
+			candidate.ScopeType != selected.ScopeType ||
+			candidateSection != sectionKey ||
+			candidate.DayScopeType != selected.DayScopeType ||
+			candidate.WeekdayMask != selected.WeekdayMask {
+			return "", fmt.Errorf("publication %d has a successor outside its chain", selected.ID)
+		}
+		if successor != nil {
+			return "", fmt.Errorf("publication %d has multiple successors", selected.ID)
+		}
+		successor = &candidate
+	}
+	if successor == nil {
+		return academicYearEndExclusive, nil
+	}
+	successorDate, err := time.Parse("2006-01-02", successor.EffectiveFrom)
+	if err != nil {
+		return "", fmt.Errorf("successor publication %d has invalid effective date: %w", successor.ID, err)
+	}
+	if !successorDate.After(selectedDate) || !successorDate.Before(yearEnd) {
+		return "", fmt.Errorf("successor publication %d has an invalid effective date", successor.ID)
+	}
+	return successor.EffectiveFrom, nil
+}
