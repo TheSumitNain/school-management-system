@@ -1150,6 +1150,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 - Shared schedule mutex review found class in-charge Create/Revoke/Replace/End were not participating in the common writer prefix, despite validating active teacher employment and mutating staff responsibility history.
 - Commit `8ed1d2cc72112a719cd817ebab9bf0a73445d4b4` adds the mutex after the timezone lock in all four paths and adds four writer-prefix probes (21 total).
-- Backend CI [49467132827](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132827) and Frontend CI [49467132945](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132945) are running on the exact head; do not claim validation yet.
+- Backend CI [49467132827](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132827): PostgreSQL integration suite passed; `go vet` running. Frontend CI [49467132945](https://github.com/TheSumitNain/school-management-system/actions/runs/49467132945): production build passed; all four Playwright shards running. Keep the class in-charge mutex change pending until both workflows finish.
 - Previous restricted runtime source DML audit is validated by Backend [49466465087](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465087) and Frontend [49466465086](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465086).
 - No database/role/grant changed. Production provisioning remains blocked on deployment-owner evidence.
