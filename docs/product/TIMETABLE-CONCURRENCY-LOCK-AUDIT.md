@@ -1264,3 +1264,11 @@ V123 adds one restricted write operation for updating an existing timing set. It
 The repository starts a transaction and preserves the required school timezone row lock followed by the common schedule mutex before calling the V123 function. The handler exposes a timetable.manage-protected PATCH endpoint; the editor supports editing the name and order for draft timing sets and sorts the saved list by order then ID. Published versions remain immutable through the existing V117 trigger.
 
 The V123 integration test exercises successful rename/reorder and rejects blank names/non-positive order. Exact-head Backend CI [49519595044](https://github.com/TheSumitNain/school-management-system/actions/runs/49519595044) passed Go tests, PostgreSQL integration and `go vet`; Frontend CI [49519595020](https://github.com/TheSumitNain/school-management-system/actions/runs/49519595020) passed the TypeScript/Vite production build and Playwright shards 1–4. Publish-readiness and period allocation remain pending; no publication behavior is implied by this update operation.
+
+## 68. V124 publication prerequisite readiness gate
+
+V124 introduces a read-only database evaluator for timetable-version configuration prerequisites. It checks that exactly seven weekday rows exist, all weekday states match the version mask, no in-scope day remains needs_review, each working day maps to a timing set owned by the same version, and every timing set used by a working day contains at least one non-break period. The result includes explicit blocker messages and counts and is exposed through the authenticated timetable.read API.
+
+The evaluator is SECURITY DEFINER, owned by school_owner, uses a fixed pg_catalog/public search path, revokes PUBLIC, and grants school_runtime EXECUTE only. It does not change data, publish, or imply timetable-entry completeness. The editor explicitly states that publication remains disabled until version-owned allocations and publication/effective-date behavior exist.
+
+The disposable PostgreSQL integration test covers the blocked state when a working day has no non-break period and the ready state after a version-owned period is added. Exact-head Backend/Frontend CI is pending; no persistent/local database, role, grant, or migration was changed.

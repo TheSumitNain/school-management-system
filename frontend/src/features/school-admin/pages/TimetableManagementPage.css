@@ -163,3 +163,11 @@
 .timetable-version-weekdays .timetable-checkbox{min-width:0}
 .timetable-version-note{margin:0;color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:1.45}
 @media(max-width:420px){.timetable-version-weekdays{grid-template-columns:1fr}}
+
+.timetable-version-readiness{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-muted)}
+.timetable-version-readiness>div{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--color-text);font-size:12px}
+.timetable-version-readiness strong{font-size:12px}
+.timetable-version-readiness strong.ready{color:var(--color-success)}
+.timetable-version-readiness strong.blocked{color:var(--color-danger)}
+.timetable-version-readiness p,.timetable-version-readiness small{margin:0;color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:1.45}
+.timetable-version-readiness ul{margin:0;padding-left:18px;color:var(--color-text);font-size:var(--font-size-2sm);line-height:1.5}

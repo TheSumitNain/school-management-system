@@ -5,9 +5,9 @@ import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, updateTimetableTimingSet, getTimetableVersionWeekdays, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
+  getTimetablePeriods, getTimetableEntries, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, updateTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
-  type TimetablePeriod, type TimetableEntry, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type StaffSubstitution,
+  type TimetablePeriod, type TimetableEntry, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type StaffSubstitution,
 } from "../api";
 import "./TimetableManagementPage.css";
 
@@ -41,6 +41,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [selectedVersionID, setSelectedVersionID] = useState(0);
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
   const [versionWeekdays, setVersionWeekdays] = useState<TimetableVersionWeekday[]>([]);
+  const [versionReadiness, setVersionReadiness] = useState<TimetableVersionReadiness | null>(null);
   const [timingSetName, setTimingSetName] = useState("");
   const [timingSetSortOrder, setTimingSetSortOrder] = useState("1");
   const [configurationLoading, setConfigurationLoading] = useState(false);
@@ -272,16 +273,19 @@ export function TimetableManagementPage({ permissions }: Props) {
     setConfigurationLoading(true);
     setConfigurationError("");
     try {
-      const [setsResult, weekdaysResult] = await Promise.all([
+      const [setsResult, weekdaysResult, readinessResult] = await Promise.all([
         getTimetableTimingSets(yearID, version.id),
         getTimetableVersionWeekdays(yearID, version.id),
+        getTimetableVersionReadiness(yearID, version.id),
       ]);
       setTimingSets(setsResult.timing_sets ?? []);
       setVersionWeekdays(weekdaysResult.weekdays ?? []);
+      setVersionReadiness(readinessResult.readiness);
     } catch (reason) {
       setConfigurationError(errorText(reason));
       setTimingSets([]);
       setVersionWeekdays([]);
+      setVersionReadiness(null);
     } finally {
       setConfigurationLoading(false);
     }
@@ -302,6 +306,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         setSelectedVersionID(0);
         setTimingSets([]);
         setVersionWeekdays([]);
+        setVersionReadiness(null);
       }
     } catch (reason) {
       setVersionError(errorText(reason));
@@ -689,6 +694,14 @@ export function TimetableManagementPage({ permissions }: Props) {
           {selectedVersionID > 0 && <section className="timetable-period-impact" aria-label="Timing set and weekday configuration">
             <div><b>Version configuration</b><strong>{versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</strong></div>
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
+              <section className="timetable-version-readiness" aria-live="polite" aria-label="Publication prerequisites">
+                <div><b>Publication prerequisites</b><strong className={versionReadiness?.is_ready ? "ready" : "blocked"}>{versionReadiness?.is_ready ? "Configuration ready" : "Blocked"}</strong></div>
+                {versionReadiness ? <>
+                  <p>{versionReadiness.weekday_count}/7 weekdays · {versionReadiness.working_weekday_count} working · {versionReadiness.missing_period_count} working days without a teaching period</p>
+                  {versionReadiness.blockers.length > 0 && <ul>{versionReadiness.blockers.map((blocker,index) => <li key={index}>{blocker}</li>)}</ul>}
+                </> : <p>Readiness could not be evaluated. Refresh the version configuration.</p>}
+                <small>This checks weekday and period prerequisites only. It does not publish the version or certify timetable-entry completeness; publication remains disabled until the allocation and publication workflow is implemented.</small>
+              </section>
               <form onSubmit={submitTimingSet} className="timetable-form" noValidate>
                 <b>Timing sets</b>
                 {timingSets.length ? <ul>{timingSets.map(set => <li key={set.id}>
