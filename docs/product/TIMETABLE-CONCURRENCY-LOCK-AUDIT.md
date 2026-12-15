@@ -658,3 +658,18 @@ The warning in section 31 was too broad and is superseded by this source-level c
 Do **not** add an expected-deadlock regression test for this pair; that would codify a false positive. The remaining test opportunity is to add the reverse V93 ordering explicitly: assignment-end obtains assignment A first; substitution for a different entry E using A as substitute queues on A; assignment-end completes its linked-entry work; substitution then revalidates and must fail if A is no longer effective on the cover date. Verify no partial substitution/audit writes. This is a serialization/eligibility test, not a deadlock test.
 
 No runtime code or migration changed in this correction. The proposed cross-timing-set resource/day key remains a separate future design gate.
+
+
+## 33. Reverse V93 assignment-row serialization test added (2026-12-15)
+
+Added `TestTeacherAssignmentEndFirstRejectsQueuedSubstitutionPostgresIntegration` to exercise the reverse order not covered by the existing substitution-first test:
+
+1. A barrier transaction locks the first linked timetable entry.
+2. The real `EndTeacherSubjectAssignmentWithResolutions` repository operation acquires the substitute teacher's assignment row, then waits on that linked entry.
+3. The real `CreateStaffSubstitution` operation creates its own independent covered-entry lock and queues on the same assignment row.
+4. Releasing the linked-entry barrier lets assignment-end replace its linked entries, set the school-local `effective_to` date and commit.
+5. The queued substitution must then fail the V88 effective-date guard as `ErrInvalidStaffSubstitution`, with no substitution row or assignment audit; the assignment-end and two entry-replacement audit events must persist exactly once.
+
+The fixture uses the school-local date for `effective_to`, a future cover date inside the academic year, a separate covered timetable entry and an entry-scoped audit assertion to avoid contamination from other tests.
+
+**Validation:** Backend CI run [49454272969](https://github.com/TheSumitNain/school-management-system/actions/runs/49454272969) is running at code head `4a64aebaadbecdb74e8023dc646cae5078e84cb9`. Do not count the test as passed until PostgreSQL integration and `go vet` complete. Frontend was not changed. No local/persistent/production database was accessed.
