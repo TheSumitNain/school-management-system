@@ -220,9 +220,28 @@ func TimetablePublicationEffectiveUntilExclusive(
 	if selected.SectionID != nil {
 		sectionKey = *selected.SectionID
 	}
+	foundSelected := false
 	var successor *TimetablePublication
 	for i := range publications {
 		candidate := publications[i]
+		if candidate.ID == selected.ID {
+			candidateSection := int64(0)
+			if candidate.SectionID != nil {
+				candidateSection = *candidate.SectionID
+			}
+			if candidate.SchoolID != selected.SchoolID ||
+				candidate.AcademicYearID != selected.AcademicYearID ||
+				candidate.ScopeType != selected.ScopeType ||
+				candidateSection != sectionKey ||
+				candidate.DayScopeType != selected.DayScopeType ||
+				candidate.WeekdayMask != selected.WeekdayMask ||
+				candidate.Priority != selected.Priority ||
+				candidate.TimetableVersionID != selected.TimetableVersionID ||
+				candidate.EffectiveFrom != selected.EffectiveFrom {
+				return "", fmt.Errorf("selected publication %d does not match the ledger snapshot", selected.ID)
+			}
+			foundSelected = true
+		}
 		if candidate.SupersedesPublicationID == nil || *candidate.SupersedesPublicationID != selected.ID {
 			continue
 		}
@@ -242,6 +261,9 @@ func TimetablePublicationEffectiveUntilExclusive(
 			return "", fmt.Errorf("publication %d has multiple successors", selected.ID)
 		}
 		successor = &candidate
+	}
+	if !foundSelected {
+		return "", fmt.Errorf("selected publication %d is absent from the ledger", selected.ID)
 	}
 	if successor == nil {
 		return academicYearEndExclusive, nil
