@@ -4211,3 +4211,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Code commit: `dca559df30a4eb157a8755b39471a8614b35770e`. **Validation pending:** the previous run did not include this correction; wait for the new Frontend CI run to execute before calling either scenario fixed. No local test result is claimed.
 - The latest subsequent Frontend CI attempt [49115799265](https://github.com/TheSumitNain/school-management-system/actions/runs/49115799265) and its targeted retry were cancelled during checkout, before Playwright started. These are infrastructure/cancellation outcomes, not test failures.
 - No Staff Substitution runtime code or passing substitution scenarios were changed. No database, migration, or production configuration was touched. PR #8 remains Draft.
+## 2026-12-15 — Reverse assignment-end-first substitution race test added
+
+- Added `TestTeacherAssignmentEndFirstRejectsQueuedSubstitutionPostgresIntegration` to cover the reverse V93 order complementary to the existing substitution-first test.
+- The test uses real repository operations and PostgreSQL barriers: assignment-end owns the substitute assignment and waits on a linked entry; substitution owns its independent covered entry and waits on the assignment. After releasing the barrier, assignment-end commits the school-local effective-to date and timetable replacements; queued substitution must fail V88 without partial substitution history/audit.
+- Assertions cover two replacement entries, one assignment-end audit, two entry-replacement audits, and zero substitution rows/audits for the covered entry. Fixture effective-to is parsed from the school's local date.
+- Source audit correction and design/status updates are in [Timetable Concurrency Lock Audit](../product/TIMETABLE-CONCURRENCY-LOCK-AUDIT.md) sections 32–33 and [Timetable Versioning Schema Design](../product/TIMETABLE-VERSIONING-SCHEMA-DESIGN.md) sections 33–34.
+- Code head: `4a64aebaadbecdb74e8023dc646cae5078e84cb9`. Backend CI [49454272969](https://github.com/TheSumitNain/school-management-system/actions/runs/49454272969) is running; do not count as passed until the full PostgreSQL integration suite and `go vet ./...` pass. Frontend unchanged.
+- No local/persistent/production DB or deployment role was touched. PR #8 remains OPEN + DRAFT.
+
+---
+
