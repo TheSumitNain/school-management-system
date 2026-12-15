@@ -185,8 +185,12 @@ func TestTimetableVersionConfigurationFunctionsPostgresIntegration(t *testing.T)
 	if err := tx.QueryRow(fixture.ctx,"SELECT count(*) FROM public.list_timetable_timing_sets($1,$2,$3)",fixture.schoolID,fixture.academicYearID,version.ID).Scan(&listedSets); err != nil { t.Fatalf("list timing sets: %v",err) }
 	if err := tx.QueryRow(fixture.ctx,"SELECT count(*) FROM public.list_timetable_version_weekdays($1,$2,$3)",fixture.schoolID,fixture.academicYearID,version.ID).Scan(&listedDays); err != nil { t.Fatalf("list weekdays: %v",err) }
 	if listedSets != 1 || listedDays != 7 { t.Fatalf("listed timing sets=%d weekdays=%d, want 1 and 7",listedSets,listedDays) }
+	if _,err := tx.Exec(fixture.ctx,"SAVEPOINT invalid_weekday_scope"); err != nil { t.Fatalf("savepoint invalid weekday scope: %v",err) }
 	if _,err := tx.Exec(fixture.ctx,"SELECT * FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)",fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,1,"working",timingSetID); err == nil { t.Fatal("expected weekday-scope mismatch to be rejected") }
+	if _,err := tx.Exec(fixture.ctx,"ROLLBACK TO SAVEPOINT invalid_weekday_scope"); err != nil { t.Fatalf("rollback invalid weekday scope: %v",err) }
+	if _,err := tx.Exec(fixture.ctx,"SAVEPOINT invalid_non_working_timing_set"); err != nil { t.Fatalf("savepoint invalid non-working timing set: %v",err) }
 	if _,err := tx.Exec(fixture.ctx,"SELECT * FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)",fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,6,"non_working",timingSetID); err == nil { t.Fatal("expected non-working weekday with a timing set to be rejected") }
+	if _,err := tx.Exec(fixture.ctx,"ROLLBACK TO SAVEPOINT invalid_non_working_timing_set"); err != nil { t.Fatalf("rollback invalid non-working timing set: %v",err) }
 	if _,err := tx.Exec(fixture.ctx,"SELECT * FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)",fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,1,"out_of_scope",nil); err != nil { t.Fatalf("retain out-of-scope weekday: %v",err) }
 	if err := tx.Commit(fixture.ctx); err != nil { t.Fatalf("commit timetable configuration transaction: %v",err) }
 }
