@@ -1,11 +1,15 @@
 ## 2026-12-15 — Current timetable eligibility-writer checkpoint
 
-- Staff Substitution page business/UI work is not being reopened in this batch. Current work is the shared Timetable/Staff Substitution eligibility and concurrency boundary.
-- The backend-validated 21-writer schedule mutex matrix includes class in-charge create/revoke/replace/end. A further source pass found staff onboarding with profile and Teacher-role assign/revoke paths missing the common timezone→schedule-mutex prefix; code and three writer probes were added in `3b0f0a36`.
-- The first backend run for that expansion failed only at the existing Guardian repository integration setup because it called Teacher-role assignment without attaching a school calendar. The role handler now forwards the validated AuthMiddleware calendar, and the test fixture attaches its actual school timezone. Corrected exact-head CI is running: Backend [49470123141](https://github.com/TheSumitNain/school-management-system/actions/runs/49470123141), Frontend [49470123171](https://github.com/TheSumitNain/school-management-system/actions/runs/49470123171).
-- V116 timetable version/timing/publication schema foundation is in place and passed its earlier exact-head schema integration CI. It does not yet provide version CRUD, publication resolution, legacy backfill or cross-timing-set interval enforcement.
+- Staff Substitution UI/business flow is not being reopened in this batch. Current work is the shared Timetable/Staff Substitution eligibility and concurrency boundary.
+- The 24-writer repository barrier matrix now includes staff onboarding with profile and Teacher-role assign/revoke, in addition to the previously validated timetable, assignment, substitution, leave, staff profile/account and class in-charge writers. Exact-head Backend CI passed PostgreSQL integration and `go vet` [49471322028](https://github.com/TheSumitNain/school-management-system/actions/runs/49471322028).
+- Teacher-role repository writes now take the authenticated school-timezone lock followed by the shared schedule mutex. Role API handlers propagate the validated AuthMiddleware calendar. The earlier missing-calendar integration failure was corrected.
+- Frontend build and all four Playwright shards passed [49471322065](https://github.com/TheSumitNain/school-management-system/actions/runs/49471322065). The retry-only substitution directory search flake was traced to a 25 ms/key typing cadence crossing the 300 ms debounce interval; the E2E probe now uses 5 ms/key and passed without flakiness (249 tests total).
+- V116 timetable version/timing/publication schema foundation is in place and its schema integration passed. It does not yet provide version CRUD, publication resolution, legacy backfill or cross-timing-set interval enforcement.
+- **NEXT PENDING:** include `principal_roles` in the restricted-runtime table/column DML audit because Teacher-role membership changes schedule eligibility; then review deployment-owner evidence for effective production grants.
 - Production DB-role provisioning remains **BLOCKED / NOT APPROVED** pending deployment-owner evidence and review. Authenticated School Admin live acceptance and desktop/mobile Light/Dark visual acceptance remain **OPEN**.
 - No persistent/local database, role, grant, secret or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
 
 ---
 

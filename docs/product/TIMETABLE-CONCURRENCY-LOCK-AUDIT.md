@@ -1,7 +1,7 @@
 # Timetable Versioning — Assignment/Substitution Concurrency Audit
 
 **Date:** 2026-12-15  
-**Status:** 21 writer-prefix paths backend-validated; 24-path expansion awaiting exact-head CI. V116 additive versioning schema foundation is present; publication behavior and cross-timing-set interval enforcement remain pending.  
+**Status:** 24 repository writer-prefix paths passed exact-head Backend CI; frontend build and all four Playwright shards passed without flaky tests. V116 additive versioning schema foundation is present; publication behavior and cross-timing-set interval enforcement remain pending.  
 **Scope:** Shared school schedule mutex, effective runtime DML trust boundary, timetable version/timing-set foundation, assignment/substitution/leave concurrency, and publication rollout prerequisites.
 
 ## 1. Source paths inspected
@@ -1006,3 +1006,38 @@ Exact-head Backend CI is pending for code head `44e9b0002bbfe4164050b0fcb536f4c6
 - Previous expanded source DML audit on code head `e26c36ee` passed Backend push [49466456639](https://github.com/TheSumitNain/school-management-system/actions/runs/49466456639) and Backend PR [49466465087](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465087); Frontend PR [49466465086](https://github.com/TheSumitNain/school-management-system/actions/runs/49466465086) passed build and all Playwright shards.
 - **PENDING:** verify this exact-head lock addition with PostgreSQL integration and `go vet`; if successful, continue remaining writer inventory. Timing-set interval tests remain blocked until a separate timing-set/version schema exists.
 - No local/persistent database, migration, role or grant was changed.
+
+
+## 49. 24-writer repository barrier matrix — exact-head CI accepted
+
+The shared writer-prefix integration matrix now covers 24 repository entry points. The previously validated 21 paths included timetable period/entry writes, teacher subject assignment lifecycle, class in-charge create/revoke/replace/end, substitution create/cancel/uncovered decision, staff leave create/decision/cancel, staff profile update, and staff account disable/re-enable.
+
+The three additional paths are:
+- Staff account onboarding with an employee profile, including default Teacher-role onboarding when applicable.
+- Teacher system-role assignment.
+- Teacher system-role revocation.
+
+All three take the common school-timezone row lock before the school schedule mutex and before mutation/root-row locking. The matrix holds the mutex externally, observes each repository writer waiting at the prefix, then verifies the operation resumes after release. The staff onboarding probe is a valid disposable-fixture mutation; role probes use a valid Teacher system role and a missing target so they remain non-mutating after the barrier.
+
+Exact-head Backend CI [49470516398](https://github.com/TheSumitNain/school-management-system/actions/runs/49470516398) passed PostgreSQL integration and `go vet`. The follow-up E2E test-only commit `21637f08` was also validated by Backend CI [49471322028](https://github.com/TheSumitNain/school-management-system/actions/runs/49471322028).
+
+## 50. Teacher-role API calendar propagation
+
+The first 24-writer validation attempt exposed an existing integration path that called Teacher-role assignment without an authenticated school calendar. The repository correctly failed closed because its timezone lock requires the validated school calendar snapshot.
+
+The role handler now forwards the validated calendar from AuthMiddleware for Teacher-role assign/revoke operations. If no calendar is available, non-teacher role changes retain their prior behavior, while Teacher-role eligibility changes fail closed with a conflict response. The guardian repository integration fixture now attaches the actual timezone loaded from its school row.
+
+The initial failure was in `TestGuardianRepositoryPostgresIntegration` due to missing test context, not a mutex barrier failure. Corrected-head Backend CI passed. No production timezone, DB role or grant was changed.
+
+## 51. Debounced substitution staff lookup — flaky E2E corrected
+
+Frontend run [49470516436](https://github.com/TheSumitNain/school-management-system/actions/runs/49470516436) passed all shards but recorded one retry-only flaky assertion in the 50-row substitution staff directory search. The failed attempt recorded both `Teacher 5` and `Teacher 57`: the test's 25 ms/key cadence could exceed the 300 ms debounce window under CI scheduling.
+
+The test now types at 5 ms/key, keeping the rapid sequence well within the debounce interval while still exercising sequential input. Exact-head Frontend CI [49471322065](https://github.com/TheSumitNain/school-management-system/actions/runs/49471322065) passed all four shards with no flaky tests (63 + 62 + 62 + 62).
+
+## 52. Remaining runtime DML trust-boundary check
+
+The restricted-runtime source-DML audit currently covers school, academic, timetable, staff profile/account, assignment and leave relations, but omits `principal_roles`. The source inventory confirms that Teacher-role assign/revoke writes `principal_roles`, and those memberships affect timetable/substitution eligibility.
+
+Next actionable item: add `principal_roles` to the table-level and column-level INSERT/UPDATE/DELETE/TRUNCATE privilege audit, then inspect the actual deployment-owner runtime grant artifact before claiming production protection. The disposable `school_runtime` fixture grants only the read surface for this relation; that fixture alone does not establish the production role's effective grants.
+
