@@ -1375,3 +1375,14 @@ Root cause confirmed from the fixture source: the test reused `newStaffLeaveInte
 **Correction:** commit `de60ec9cae679cdddcb7ebb6ad8e5d660e872dc3` changes only this integration test. It creates a separate disposable active Academic Year spanning `CURRENT_DATE - 30` through `CURRENT_DATE + 335` and consistently uses that year for the test's section, assignment, version, period and entries. Production repository behavior, migration source, fixture shared by other leave tests and persistent databases are unchanged.
 
 **RUNNING / PENDING:** exact-head Backend and Frontend CI for `de60ec9c` must complete before V127 is marked validated. Do not rerun the prior unchanged V120/V125 passes. No local/persistent `school_management` database, role, grant or production setting was touched.
+
+
+## 77. V127 exact-head CI acceptance (2026-12-15)
+
+The corrected V127 fixture at exact PR head `ad89b60e3124b6666ba33ec3d5f7fb5005ad5b2f` is now validated:
+
+- Backend CI [49545326948](https://github.com/TheSumitNain/school-management-system/actions/runs/49545326948) completed successfully. Its single job, Go tests + PostgreSQL integration + `go vet`, passed.
+- Frontend CI [49545326979](https://github.com/TheSumitNain/school-management-system/actions/runs/49545326979) completed successfully. TypeScript/Vite production build and Playwright shards 1–4 all passed.
+- This closes the exact-head validation item from section 76. The earlier failing/cancelled runs remain historical evidence only; they are not the acceptance basis.
+
+**Next PENDING gate:** implement disposable PostgreSQL two-transaction tests for the prospective publication validator against the listed conflict-dimension writers, in both transaction orders, with actual `pg_locks` wait edges and persisted state/audit assertions. Existing leave-vs-substitution slot-lock tests and the 41-writer mutex-prefix matrix are inputs, not substitutes for publication interleavings. No publication DDL/API, production grant approval, or local/persistent database change is implied by this CI pass. PR #8 remains OPEN + DRAFT.
