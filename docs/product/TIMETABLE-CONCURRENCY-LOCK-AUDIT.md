@@ -1701,3 +1701,20 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - This source review is not production grant evidence and does not clear section 82. It is a design constraint to include in the publication transaction implementation and disposable-runtime integration tests.
 
 **Status:** restricted-runtime write-path constraint identified and documented. No code, migration, database, role, grant or production setting changed; no tests run because implementation has not changed.
+
+## 90. SECURITY DEFINER actor and tenant binding — V119 precedent review (2026-12-15)
+
+### Exact source finding
+
+- V119's `create_timetable_version_draft` is a `school_owner`-owned SECURITY DEFINER function granted to `school_runtime`. It accepts `p_actor_principal_id`, `p_school_id`, and `p_academic_year_id`, validates that the numeric IDs are positive, checks the school mutex, and verifies the academic year belongs to the supplied school.
+- The function does not independently verify that `p_actor_principal_id` is an active staff principal belonging to `p_school_id`, nor does it verify the actor's `timetable.manage` permission. It uses the supplied actor ID in the new version metadata and audit event.
+- This means the SECURITY DEFINER boundary is a narrow table-write boundary, not a substitute for application authentication/authorization or proof that arbitrary function arguments are trustworthy. The handler/service must authorize the authenticated principal and derive school/principal IDs from trusted request context, never request JSON.
+
+### Additional requirement for publication
+
+- The publication entry point must bind actor, school and target version together: verify the version and academic year are in the authenticated school; verify the actor is an active staff principal with a same-school staff account; and ensure the caller's service path has already enforced `timetable.manage`. Do not accept actor or school identifiers from client payloads.
+- The owner-controlled function must receive the actor ID only from the trusted service call and still reject missing, inactive, non-staff, or cross-school actor/version combinations before writing publisher metadata or audit events. The application layer remains responsible for live permission resolution and authorization; the database check is defense in depth and prevents inconsistent/cross-school audit attribution.
+- Apply equivalent tenant binding to the preview/read resolver path: derive school from authenticated context, and ensure the version's school/year/scope match before returning affected staff or operational records. A SECURITY DEFINER read function must never treat caller-supplied school ID as authorization.
+- Add negative integration cases for inactive actor, parent/platform principal, actor from another school, version from another school/year, and an actor lacking the application permission. The last case must be rejected by the authenticated handler/service before the database function is called. Assert no ledger/version/audit changes for every rejected publish call.
+
+**Status:** actor/tenant binding requirement identified from the V119 precedent and documented for the publication slice. No code, migration, database, role, grant or production setting changed; no tests run because implementation remains gated.
