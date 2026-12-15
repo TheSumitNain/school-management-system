@@ -862,3 +862,18 @@ The helper-only PostgreSQL test proves mutex semantics, not full writer coverage
 - Do not add a database migration, trigger-only mutex, fine-grained keys or timetable versioning DDL until these gates pass.
 
 This implementation is an in-progress first slice, not a completed global concurrency proof.
+
+## 42. Representative repository-writer mutex prefix proof (2026-12-15)
+
+Added `schedule_write_lock_writer_integration_test.go` with `TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration`.
+
+The test holds the per-school mutex in a barrier transaction, starts each real repository method on another pool connection, and requires an observed waiter on that exact school mutex before releasing it. The representative writer set is:
+- timetable period save;
+- timetable entry save and delete;
+- teacher-subject assignment revoke;
+- staff substitution create and cancel;
+- staff leave decision.
+
+Each operation uses a deliberately invalid or missing target so it exits after the mutex is released without a business mutation. This proves these selected repository paths reach the shared mutex before their first domain/root-row lock. It is not a complete method-by-method proof of every call site; remaining writers and the runtime direct-DML boundary still need coverage.
+
+Exact-head CI is running for code head `3e1fa10f77eec2ea9fba2614378c64f3f1eb9d44`; do not treat the test as passed until Backend CI completes successfully.
