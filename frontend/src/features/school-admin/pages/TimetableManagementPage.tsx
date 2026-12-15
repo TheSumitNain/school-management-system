@@ -5,9 +5,9 @@ import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getTimetableVersions, createTimetableVersion, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
+  getTimetablePeriods, getTimetableEntries, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
-  type TimetablePeriod, type TimetableEntry, type TimetableVersion, type StaffSubstitution,
+  type TimetablePeriod, type TimetableEntry, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type StaffSubstitution,
 } from "../api";
 import "./TimetableManagementPage.css";
 
@@ -38,6 +38,15 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [versionSaving, setVersionSaving] = useState(false);
   const [versionError, setVersionError] = useState("");
   const [versionDraft, setVersionDraft] = useState({ name: "", scope_type: "school_default" as "school_default" | "section_override", section_id: "", day_scope_type: "all_week" as "all_week" | "selected_weekdays", weekdays: [1, 2, 3, 4, 5, 6, 7] as number[], priority: "0" });
+  const [selectedVersionID, setSelectedVersionID] = useState(0);
+  const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
+  const [versionWeekdays, setVersionWeekdays] = useState<TimetableVersionWeekday[]>([]);
+  const [timingSetName, setTimingSetName] = useState("");
+  const [timingSetSortOrder, setTimingSetSortOrder] = useState("1");
+  const [configurationLoading, setConfigurationLoading] = useState(false);
+  const [configurationSaving, setConfigurationSaving] = useState(false);
+  const [configurationError, setConfigurationError] = useState("");
+
   const [myCoversLoading, setMyCoversLoading] = useState(false);
   const [myCoversPage, setMyCoversPage] = useState(1);
   const [myCoversTotal, setMyCoversTotal] = useState(0);
@@ -258,6 +267,26 @@ export function TimetableManagementPage({ permissions }: Props) {
     };
   }, [yearID, canReadSections, canReadAssignments, canManage]);
 
+  async function loadVersionConfiguration(version: TimetableVersion) {
+    setSelectedVersionID(version.id);
+    setConfigurationLoading(true);
+    setConfigurationError("");
+    try {
+      const [setsResult, weekdaysResult] = await Promise.all([
+        getTimetableTimingSets(yearID, version.id),
+        getTimetableVersionWeekdays(yearID, version.id),
+      ]);
+      setTimingSets(setsResult.timing_sets ?? []);
+      setVersionWeekdays(weekdaysResult.weekdays ?? []);
+    } catch (reason) {
+      setConfigurationError(errorText(reason));
+      setTimingSets([]);
+      setVersionWeekdays([]);
+    } finally {
+      setConfigurationLoading(false);
+    }
+  }
+
   async function openVersionManager() {
     if (!yearID) return;
     setVersionDialogOpen(true);
@@ -265,11 +294,65 @@ export function TimetableManagementPage({ permissions }: Props) {
     setVersionError("");
     try {
       const result = await getTimetableVersions(yearID);
-      setVersions(result.versions ?? []);
+      const available = result.versions ?? [];
+      setVersions(available);
+      const initial = available.find(version => version.status === "draft") ?? available[0];
+      if (initial) await loadVersionConfiguration(initial);
+      else {
+        setSelectedVersionID(0);
+        setTimingSets([]);
+        setVersionWeekdays([]);
+      }
     } catch (reason) {
       setVersionError(errorText(reason));
     } finally {
       setVersionsLoading(false);
+    }
+  }
+
+  async function submitTimingSet(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = timingSetName.trim();
+    const sortOrder = Number(timingSetSortOrder);
+    if (!selectedVersionID || !name || name.length > 80 || !Number.isInteger(sortOrder) || sortOrder < 1) {
+      setConfigurationError("Enter a timing-set name (1–80 characters) and a positive whole-number order.");
+      return;
+    }
+    setConfigurationSaving(true);
+    setConfigurationError("");
+    try {
+      const result = await createTimetableTimingSet(selectedVersionID, { academic_year_id: yearID, name, sort_order: sortOrder });
+      setTimingSets(current => [...current, result.timing_set].sort((a,b) => a.sort_order-b.sort_order || a.id-b.id));
+      setTimingSetName("");
+      setTimingSetSortOrder(String(sortOrder + 1));
+      notifyToast("success", "Timing set created.");
+    } catch (reason) {
+      const message = errorText(reason);
+      setConfigurationError(message);
+      notifyToast("error", message);
+    } finally {
+      setConfigurationSaving(false);
+    }
+  }
+
+  async function changeVersionWeekday(weekday: TimetableVersionWeekday, dayState: TimetableVersionWeekday["day_state"], timingSetID?: number) {
+    if (!selectedVersionID || configurationSaving) return;
+    setConfigurationSaving(true);
+    setConfigurationError("");
+    try {
+      const result = await setTimetableVersionWeekday(selectedVersionID, weekday.iso_weekday, {
+        academic_year_id: yearID,
+        day_state: dayState,
+        timing_set_id: dayState === "working" ? timingSetID ?? weekday.timing_set_id ?? null : null,
+      });
+      setVersionWeekdays(current => current.map(item => item.iso_weekday === result.weekday.iso_weekday ? result.weekday : item));
+      notifyToast("success", weekdays[weekday.iso_weekday - 1] + " configuration saved.");
+    } catch (reason) {
+      const message = errorText(reason);
+      setConfigurationError(message);
+      notifyToast("error", message);
+    } finally {
+      setConfigurationSaving(false);
     }
   }
 
@@ -575,9 +658,35 @@ export function TimetableManagementPage({ permissions }: Props) {
                 <b>{version.name} · Rev {version.revision_number}</b>
                 <span>{version.scope_type === "section_override" ? "Section override" : "School default"}{version.section_id ? " · Section " + version.section_id : ""}</span>
                 <span>{version.day_scope_type === "all_week" ? "All week" : "Selected weekdays · mask " + version.weekday_mask} · Priority {version.priority} · {version.status}</span>
+                <button type="button" className="timetable-secondary" onClick={() => void loadVersionConfiguration(version)} disabled={configurationLoading}>Configure weekdays</button>
               </li>)}</ul>
               : <p>No timetable versions have been created for this academic year.</p>}
           </section>
+          {selectedVersionID > 0 && <section className="timetable-period-impact" aria-label="Timing set and weekday configuration">
+            <div><b>Version configuration</b><strong>{versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</strong></div>
+            {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
+              <form onSubmit={submitTimingSet} className="timetable-form" noValidate>
+                <b>Timing sets</b>
+                {timingSets.length ? <ul>{timingSets.map(set => <li key={set.id}><b>{set.name}</b><span>Order {set.sort_order}</span></li>)}</ul> : <p>No timing sets created for this draft.</p>}
+                <label>New timing-set name *<input value={timingSetName} maxLength={80} onChange={event => setTimingSetName(event.target.value)} placeholder="e.g. Summer timings" required/></label>
+                <label>Display order *<input type="number" min="1" step="1" value={timingSetSortOrder} onChange={event => setTimingSetSortOrder(event.target.value)} required/></label>
+                <button type="submit" className="timetable-primary" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add timing set"}</button>
+              </form>
+              <div className="timetable-period-impact">
+                <b>Weekday calendar</b>
+                {versionWeekdays.map(day => <div key={day.iso_weekday} className="timetable-slot-review-result">
+                  <strong>{weekdays[day.iso_weekday - 1]}</strong>
+                  {day.day_state === "out_of_scope" ? <span>Outside this version's selected weekday scope</span> : <>
+                    <Select ariaLabel={weekdays[day.iso_weekday - 1] + " state"} value={day.day_state} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day, value as TimetableVersionWeekday["day_state"])} options={[
+                      {value:"needs_review",label:"Needs review"},{value:"working",label:"Working day"},{value:"non_working",label:"Non-working day"},
+                    ]}/>
+                    {day.day_state === "working" && <Select ariaLabel={weekdays[day.iso_weekday - 1] + " timing set"} value={day.timing_set_id ? String(day.timing_set_id) : ""} disabled={configurationSaving || !timingSets.length || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day,"working",Number(value))} options={timingSets.map(set => ({value:String(set.id),label:set.name}))} placeholder="Choose timing set"/>}
+                  </>}
+                </div>)}
+              </div>
+            </>}
+            {configurationError && <div className="timetable-feedback error" role="alert">{configurationError}</div>}
+          </section>}
           <form onSubmit={submitVersion} noValidate>
             <label>Version name *
               <input value={versionDraft.name} maxLength={120} placeholder="e.g. Regular, Summer, Winter" onChange={event => setVersionDraft(current => ({ ...current, name: event.target.value }))} required/>
@@ -602,7 +711,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             {versionError && <div className="timetable-feedback error" role="alert">{versionError}</div>}
             <div className="timetable-form-actions"><button type="button" className="timetable-secondary" onClick={() => setVersionDialogOpen(false)} disabled={versionSaving}>Close</button><button type="submit" className="timetable-primary" disabled={versionSaving || versionsLoading}>{versionSaving ? "Creating…" : "Create draft version"}</button></div>
           </form>
-          <p className="timetable-version-note">This creates version metadata only. Timing sets, weekday mapping, periods, allocations and publication will be configured in the next workflow step.</p>
+          <p className="timetable-version-note">Draft timing sets and the seven-day working calendar can now be configured here. Period allocation and publication remain separate later steps.</p>
         </div>
       </Modal>
 
