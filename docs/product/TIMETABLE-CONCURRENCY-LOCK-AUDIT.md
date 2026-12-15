@@ -673,3 +673,28 @@ Added `TestTeacherAssignmentEndFirstRejectsQueuedSubstitutionPostgresIntegration
 The fixture uses the school-local date for `effective_to`, a future cover date inside the academic year, a separate covered timetable entry and an entry-scoped audit assertion to avoid contamination from other tests.
 
 **Validation:** Backend CI run [49454272969](https://github.com/TheSumitNain/school-management-system/actions/runs/49454272969) is running at code head `4a64aebaadbecdb74e8023dc646cae5078e84cb9`. Do not count the test as passed until PostgreSQL integration and `go vet` complete. Frontend was not changed. No local/persistent/production database was accessed.
+
+
+## 34. V60 stale-snapshot eligibility gap fixed by V114 (2026-12-15)
+
+The reverse-order test initially failed in a useful way: substitution succeeded after assignment-end had committed an inclusive `effective_to` date earlier than the future `cover_date`.
+
+### Root cause
+
+- V60's `validate_v60_staff_substitution()` selected the substitute's assignment `FOR UPDATE`, but its predicate only required `revoked_at IS NULL`; it did not include the cover-date effective range.
+- V88 had a later BEFORE INSERT trigger that checked `effective_from <= cover_date` and `effective_to >= cover_date`. However, after the V60 trigger waited for assignment-end, relying on a subsequent trigger query was unsafe: it could still use the outer INSERT statement snapshot and observe the pre-update assignment version.
+- PostgreSQL's `SELECT ... FOR UPDATE` rechecks its WHERE predicate against the concurrently updated row after waiting. Therefore the date predicate belongs in the same locking SELECT, not only in a later trigger.
+
+### V114 correction
+
+Additive migration `000114_recheck_substitute_assignment_effective_date` replaces the V92 version of V60's validator while preserving its staff/user `FOR SHARE` locks. The assignment row lock now requires:
+
+- `effective_from <= NEW.cover_date`
+- `effective_to IS NULL OR effective_to >= NEW.cover_date`
+- `revoked_at IS NULL`
+
+If assignment-end commits first, the queued `SELECT FOR UPDATE` rechecks the updated row, returns no eligible assignment and V60 rejects the substitution before inserting history or audit. If substitution obtains the assignment lock first, V93 continues to make assignment-end observe the active future cover and reject an incompatible end.
+
+The reverse-order integration test now asserts this V114 path and checks zero substitution rows/audits, one assignment-end audit and two timetable replacement audits. The first CI run's failure is retained as evidence of the defect; the fix is not considered verified until the new exact-head backend CI passes.
+
+This is a targeted correctness fix, not a broad lock-order redesign. No timetable versioning DDL is started by this change.
