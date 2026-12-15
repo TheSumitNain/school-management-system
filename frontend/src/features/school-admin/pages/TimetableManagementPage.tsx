@@ -5,7 +5,7 @@ import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
+  getTimetablePeriods, getTimetableEntries, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, updateTimetableTimingSet, getTimetableVersionWeekdays, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type StaffSubstitution,
 } from "../api";
@@ -326,6 +326,30 @@ export function TimetableManagementPage({ permissions }: Props) {
       setTimingSetName("");
       setTimingSetSortOrder(String(sortOrder + 1));
       notifyToast("success", "Timing set created.");
+    } catch (reason) {
+      const message = errorText(reason);
+      setConfigurationError(message);
+      notifyToast("error", message);
+    } finally {
+      setConfigurationSaving(false);
+    }
+  }
+
+  async function saveTimingSet(timingSet: TimetableTimingSet) {
+    if (!selectedVersionID || configurationSaving) return;
+    const name = timingSet.name.trim();
+    if (!name || name.length > 80 || !Number.isInteger(timingSet.sort_order) || timingSet.sort_order < 1) {
+      setConfigurationError("Enter a timing-set name (1–80 characters) and a positive whole-number order.");
+      return;
+    }
+    setConfigurationSaving(true);
+    setConfigurationError("");
+    try {
+      const result = await updateTimetableTimingSet(selectedVersionID, timingSet.id, {
+        academic_year_id: yearID, name, sort_order: timingSet.sort_order,
+      });
+      setTimingSets(current => current.map(item => item.id === result.timing_set.id ? result.timing_set : item).sort((a,b) => a.sort_order-b.sort_order || a.id-b.id));
+      notifyToast("success", "Timing set updated.");
     } catch (reason) {
       const message = errorText(reason);
       setConfigurationError(message);
@@ -667,7 +691,11 @@ export function TimetableManagementPage({ permissions }: Props) {
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               <form onSubmit={submitTimingSet} className="timetable-form" noValidate>
                 <b>Timing sets</b>
-                {timingSets.length ? <ul>{timingSets.map(set => <li key={set.id}><b>{set.name}</b><span>Order {set.sort_order}</span></li>)}</ul> : <p>No timing sets created for this draft.</p>}
+                {timingSets.length ? <ul>{timingSets.map(set => <li key={set.id}>
+                  <label>Timing-set name<input aria-label={"Timing set " + set.id + " name"} value={set.name} maxLength={80} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setTimingSets(current => current.map(item => item.id === set.id ? { ...item, name: event.target.value } : item))}/></label>
+                  <label>Display order<input aria-label={"Timing set " + set.id + " order"} type="number" min="1" step="1" value={String(set.sort_order)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setTimingSets(current => current.map(item => item.id === set.id ? { ...item, sort_order: Number(event.target.value) } : item))}/></label>
+                  <button type="button" className="timetable-secondary" onClick={() => void saveTimingSet(set)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Save</button>
+                </li>)}</ul> : <p>No timing sets created for this draft.</p>}
                 <label>New timing-set name *<input value={timingSetName} maxLength={80} onChange={event => setTimingSetName(event.target.value)} placeholder="e.g. Summer timings" required/></label>
                 <label>Display order *<input type="number" min="1" step="1" value={timingSetSortOrder} onChange={event => setTimingSetSortOrder(event.target.value)} required/></label>
                 <button type="submit" className="timetable-primary" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add timing set"}</button>

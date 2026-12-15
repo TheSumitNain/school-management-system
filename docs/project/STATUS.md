@@ -4638,3 +4638,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **RUNNING:** exact-head Backend CI [49513945939](https://github.com/TheSumitNain/school-management-system/actions/runs/49513945939) is provisioning its disposable PostgreSQL environment. Frontend CI [49513923703](https://github.com/TheSumitNain/school-management-system/actions/runs/49513923703) was queued for the UI change; inspect its existing result rather than starting a duplicate.
 - **PENDING:** fix only any confirmed exact-head CI failure; then add update/rename/reorder timing-set support and prevent version publication until every in-scope weekday is resolved. Period catalogue selection and versioned entry allocation into the selected timing set remain the next UI/data slice.
 - No local or persistent school_management database, role, grant, migration or production setting was touched. PR #8 remains OPEN + DRAFT.
+
+
+## 2026-12-15 — V123 timing-set rename and ordering lifecycle
+
+- **DONE (implementation):** added V123 `update_timetable_timing_set`, a narrow SECURITY DEFINER operation that changes a timing set's trimmed 1–80 character name and positive display order only when it belongs to the requested same-school/academic-year draft version. It verifies the common schedule mutex, locks the draft version and timing-set row, writes an audit event, and grants `school_runtime` EXECUTE without direct table UPDATE.
+- **DONE (application wiring):** added repository/service/handler/PATCH route and typed frontend API operation. The draft editor now allows inline timing-set name/order edits and saves them through the secured operation; published versions remain read-only.
+- **DONE (test source):** extended the existing V122 configuration PostgreSQL integration test with positive rename/reorder and invalid metadata rejection. The test runs in the disposable CI PostgreSQL environment only.
+- **RUNNING:** exact-head Backend and Frontend CI must validate V123 and the editor update before this slice is considered verified. Reuse the workflows triggered by this commit; do not start duplicate runs.
+- **PENDING:** publish-readiness enforcement (all in-scope weekdays resolved; working days mapped to valid timing sets), then version-owned period catalogue and versioned timetable allocations.
+- No local or persistent `school_management` database, role, grant, or migration was changed. Staff Substitution remains development DONE; integrated manual testing stays pending until the effective Timetable workflow is ready.

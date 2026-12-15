@@ -615,6 +615,9 @@ export function getTimetableTimingSets(academicYearID: number, versionID: number
 export function createTimetableTimingSet(versionID: number, input: { academic_year_id: number; name: string; sort_order: number }) {
   return api<{ timing_set: TimetableTimingSet }>(`/school/timetable/versions/${versionID}/timing-sets`, { method: "POST", body: JSON.stringify(input) });
 }
+export function updateTimetableTimingSet(versionID: number, timingSetID: number, input: { academic_year_id: number; name: string; sort_order: number }) {
+  return api<{ timing_set: TimetableTimingSet }>(`/school/timetable/versions/${versionID}/timing-sets/${timingSetID}`, { method: "PATCH", body: JSON.stringify(input) });
+}
 export function getTimetableVersionWeekdays(academicYearID: number, versionID: number, signal?: AbortSignal) {
   return api<{ weekdays: TimetableVersionWeekday[] }>(`/school/timetable/version-weekdays?academic_year_id=${academicYearID}&version_id=${versionID}`, { signal });
 }

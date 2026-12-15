@@ -1255,3 +1255,12 @@ The Timetable version manager now selects a draft version, lists its timing sets
 V122 migration-level positive/negative SQL integration coverage and security/ACL assertions passed Backend CI [49512377466](https://github.com/TheSumitNain/school-management-system/actions/runs/49512377466). The new repository/service/handler/API/UI integration is under exact-head validation: Backend [49513945939](https://github.com/TheSumitNain/school-management-system/actions/runs/49513945939) is running. Frontend run [49513923703](https://github.com/TheSumitNain/school-management-system/actions/runs/49513923703) was created for the UI commit; its result must be checked before marking the UI validated.
 
 Remaining configuration lifecycle: update/rename/reorder timing sets, enforce publish-readiness from weekday state, and expose the selected timing-set period catalogue and versioned timetable allocations. Publication/effective-date resolution and date-resolved cross-timing-set teacher/section/normalized-room conflict enforcement remain later work. No persistent/local school_management database, role, grant, migration or production setting was changed.
+
+
+## 67. V123 draft timing-set rename and display-order update
+
+V123 adds one restricted write operation for updating an existing timing set. It verifies the requested version is a draft owned by the same school and academic year, locks that version and timing-set row, and updates only the name and positive display order. The existing case-insensitive version/name unique index continues to reject duplicate names. The operation writes an audit event and is SECURITY DEFINER, owned by `school_owner`, uses a fixed search path, revokes PUBLIC, and grants runtime EXECUTE only. It does not grant direct runtime UPDATE on `timetable_timing_sets`.
+
+The repository starts a transaction and preserves the required school timezone row lock followed by the common schedule mutex before calling the V123 function. The handler exposes a timetable.manage-protected PATCH endpoint; the editor supports editing the name and order for draft timing sets and sorts the saved list by order then ID. Published versions remain immutable through the existing V117 trigger.
+
+The V123 integration test exercises successful rename/reorder and rejects blank names/non-positive order. Exact-head CI is the validation gate. Publish-readiness and period allocation remain pending; no publication behavior is implied by this update operation.
