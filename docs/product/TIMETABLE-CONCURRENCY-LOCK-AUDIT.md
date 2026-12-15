@@ -1533,29 +1533,37 @@ The product-policy proposal in section 81 is now the only remaining product deci
 
 **Status:** repository evidence inventory complete; deployment evidence not supplied. No code, migration, local/persistent database, role, grant, secret, or production setting changed.
 
-## 83. Version lifecycle and publication API gap audit (2026-12-15)
+## 83. Timetable version lifecycle and V116 ledger source audit (2026-12-15)
 
-### Verified current implementation boundary
+### Verified implementation boundary
 
 Reviewed the current branch's timetable handler, service, repository and frontend API/page contracts:
 
-- The handler exposes version list/create and draft configuration/readiness operations. Its version-management service interface contains `ListVersions` and `CreateVersion`; there is no publish, unpublish, publication-preview, or effective-date resolution operation in that interface.
-- The service/repository version contracts expose list/create and readiness/configuration methods; no publication repository contract or date-effective resolver was found in the inspected files.
-- The repository `TimetableVersion` model contains scope, weekday mask, priority, name, revision, draft/published status and lineage metadata, but no effective-from/effective-to date fields.
-- The frontend API `TimetableVersion` type mirrors this absence. The page currently manages draft version configuration and readiness; no publish/preview API is wired in the inspected page/API contract.
-- This matches the specification's own implementation note: date-bounded season/override lifecycle is not established merely by the existing version foundation.
+- Handler/service/repository operations cover version list/create, draft configuration and readiness. No publish, publication-preview, or date-effective resolver operation is wired through the inspected contracts.
+- The backend `TimetableVersion` model and frontend `TimetableVersion` type describe the draft/published version container; effective dates belong to the publication ledger, not these version models.
+- The page manages draft configuration/readiness; no publish/preview API is wired in the inspected page/API contract.
 
-### Required implementation slices (not yet authorized to start)
+### Exact V116 publication-ledger shape
 
-1. **Date-range persistence and invariants:** design the migration against the actual V116 ledger schema and current version tables. Persist school-local effective start/end dates, define inclusive/exclusive boundary convention explicitly, enforce valid ranges and lineage/revision uniqueness, and prevent overlap for same scope while allowing section overrides to overlap school defaults and other sections.
-2. **Resolver:** a deterministic read-only resolver taking school, academic year, section and school-local date; section override wins over school default; no fallback across academic years; gaps remain explicit; historical dates resolve to the publication that was effective then.
-3. **Preview:** return candidate readiness plus affected date interval, sections, teachers, rooms, hard conflicts, soft workload warnings and operational-record impact. Preview must not mutate data.
-4. **Publish transaction:** use the section 80 lock order; re-read candidate and chain tip after locks; append ledger, transition draft, write audit event atomically; enforce policy from section 81 only after explicit product confirmation.
-5. **Runtime proof:** execute the real operation using a disposable runtime login that is not a superuser and not a `school_owner` member; prove both-order mutex waits, concurrent publisher serialization, and rollback after injected failures.
-6. **UI:** show effective range, scope, readiness, preview impact and confirmation; disable publish when blockers exist; render date-effective views using the same backend resolver.
+The V116 `timetable_publications` table stores `effective_from`, `supersedes_publication_id`, immutable publisher/time/reason metadata and a composite version/scope snapshot. It does **not** store `effective_to`. The effective interval is therefore derived as:
 
-### Gate ordering
+- start: inclusive `effective_from`;
+- end: exclusive effective date of the immediate successor in the same chain;
+- final successor-free row: academic-year end boundary (exclusive day after the academic year's inclusive `ends_on`).
 
-Do not implement the publish operation or add a UI action before both gates are satisfied: (a) product owner confirms the section 81 operational-record policy, and (b) deployment owner supplies the section 82 runtime identity/effective-grant evidence. Date-range/resolver schema design can be reviewed independently, but migration/API implementation still requires the actual V116 schema and a migration compatibility review.
+This is consistent with the resolver contract in section 75 and the append-only replacement rules in section 79. Do not add an `effective_to` column merely to duplicate a value derivable from the successor chain.
 
-**Status:** gap audit complete; all six implementation slices remain pending or gated. No code, migration, database, role, grant, or production setting changed.
+Schema constraints already provide a unique successor, one root per school/academic-year/scope/day-mask chain, unique effective dates per chain key, and same-school/year/scope foreign keys. They do **not** fully enforce publish semantics: the transaction must still lock/re-read the current chain tip, require strictly increasing effective dates, reject wrong-chain/predecessor forks and duplicate publication of a version, validate the effective date within the academic year, and atomically insert ledger → transition draft to published → audit. The detailed cases remain in section 79.
+
+V117 requires a matching ledger row before a draft can transition to `published`, rejects mutation of published content, and asserts the existing schedule mutex; it does not acquire that mutex. V124 readiness is read-only and validates the seven-day calendar/timing-set prerequisites; it explicitly does not establish allocation completeness or cross-version conflict freedom.
+
+### Next implementation slices and gates
+
+1. Obtain explicit product confirmation for section 81's operational-record policy.
+2. Obtain deployment-owner runtime identity/effective-grant evidence defined in section 82.
+3. Only after both gates, implement the READ COMMITTED publication transaction using section 80's timezone-row-lock → school-mutex → chain-tip/read-set/write order.
+4. Add a shared date-effective resolver and non-mutating impact preview using sections 75 and 79; section overrides replace school defaults in full, and gaps remain explicit.
+5. Add both-order PostgreSQL interleavings, real `pg_locks` wait-edge assertions, concurrent publisher/rollback tests, and actual disposable `school_runtime` execution.
+6. Wire the publish/preview UI and all date-resolved timetable views to the same backend resolver.
+
+**Status:** schema/source audit complete; no redundant date-end migration proposed. Publish transaction, resolver, preview, API/UI activation and concurrency proof remain pending/gated. No application code, migration, database, role, grant or production setting changed.
