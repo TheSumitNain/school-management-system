@@ -896,3 +896,30 @@ The same integration test was extended to cover eleven real repository entry poi
 - staff account disable/re-enable.
 
 Invalid-target probes must return an error after release; profile/account lifecycle probes are valid mutations against the disposable fixture and must succeed. Every case first proves an actual wait on the held school mutex. Exact-head CI is pending for code head `20545fff8278907fb5b2b23477c6c2e5ef209a81`.
+
+## 43. Uncovered-decision writer and restricted-runtime direct-DML review (2026-12-15)
+
+### Repository writer omission corrected
+
+Source inspection found `MarkStaffSubstitutionUncovered` was not in the first mutex inventory. It directly inserts `staff_substitution_uncovered_periods`; V105 then locks the linked timetable entry. It now follows the same prefix: school calendar → secured timezone row `FOR SHARE` → school schedule mutex → V105 entry lock/insert/audit. Its restricted-runtime integration fixture now attaches the school calendar before calling the repository. The writer-prefix integration test includes this method with an invalid entry probe.
+
+Exact-head CI for code head `9ff06de49cfe229bfc84284f05872ed9d1852f8c` is running; no pass is claimed yet.
+
+### Direct-DML bypass evidence
+
+The existing disposable runtime grant matrix (`STAFF-SUBSTITUTION-OPERATION-GRANT-MATRIX-SUPPLEMENT-99`) documents direct runtime privileges for substitution create/cancel/replace and uncovered Mark/List:
+- `INSERT staff_substitutions` for create/replace;
+- narrow `UPDATE` of cancellation lifecycle columns for cancel/replace;
+- `INSERT staff_substitution_uncovered_periods` for Mark;
+- SELECT on the associated read/authorization relations and INSERT `audit_events` for substitution lifecycle audit.
+
+V60/V61 and V105 triggers validate and acquire their existing row/slot locks, but they do not currently assert that the outer `school-schedule-write:{school_id}` mutex is already held. Therefore a direct SQL INSERT/UPDATE using those disposable runtime privileges can bypass the repository helper while still passing existing trigger checks. The runtime matrix is disposable-fixture evidence only, not a production grant manifest.
+
+### Decision / next gate
+
+- Do not claim the outer mutex is database-enforced yet.
+- Next implementation candidate: an owner-controlled BEFORE INSERT/UPDATE guard on `staff_substitutions` and `staff_substitution_uncovered_periods` that checks the current backend already holds the exact school advisory key and rejects otherwise. It must **check only**, never wait/acquire the mutex from the row trigger; this avoids creating a new row-lock → mutex wait edge. The repository remains responsible for acquiring the mutex before root-row locks.
+- Add restricted-runtime negative direct-DML tests without the mutex and positive repository-path tests with it; assert the direct statement fails before changing business/audit rows.
+- Reconcile trigger execution owner/search_path with V108; do not grant runtime direct EXECUTE on trigger-only functions.
+- This guard would cover only the two tables with proven direct runtime DML in the disposable matrix. The production deployment role/provisioning artifact remains unavailable; verify all other effective DML grants before claiming complete coverage.
+- No V115 migration has been created, no persistent role/grant changed, and no local database was touched.
