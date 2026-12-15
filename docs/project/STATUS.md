@@ -1,3 +1,12 @@
+## 2026-12-15 — Assignment/substitution crossed-lock gap confirmed
+
+- Deeper review of `academic_assignment_substitution_concurrency_integration_test.go` found an important remaining gap: assignment-end locks `teacher_subject_assignments FOR UPDATE` before linked `timetable_entries`; V61 substitution locks the timetable entry first and V60 later locks the matching assignment. The crossed state (A owns assignment/waits entry; B owns entry/waits assignment) is not forced by the existing tests.
+- Existing tests prove several serialized outcomes but do not prove this exact deadlock cycle is impossible. The timezone helper's `FOR SHARE` lock is compatible between these writers and is not the cause.
+- Updated [Timetable Concurrency Lock Audit](../product/TIMETABLE-CONCURRENCY-LOCK-AUDIT.md) section 31 and [Timetable Versioning Schema Design](../product/TIMETABLE-VERSIONING-SCHEMA-DESIGN.md) section 32. The next engineering gate is a bounded crossed-lock PostgreSQL test, then a shared resource/day advisory lock acquired before root row locks by every relevant writer (including staff lifecycle/leave), followed by re-read/revalidation.
+- No code, SQL migration, API/UI or DB object changed. Timetable versioning DDL remains blocked until the cycle is resolved and tested. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Timetable lock test inventory reconciled
 
 - Checked all existing PostgreSQL concurrency test files before adding any new test. Confirmed current branch already covers assignment-end/replacement vs substitution, timetable-entry update/delete vs substitution, both directions of entry update, period edit/reorder in both directions, leave approval vs substitution, and V94 non-overlapping academic-year lock scope.
