@@ -167,3 +167,26 @@ func TestTimetableVersionCreateInitializesSevenDayReviewCalendarPostgresIntegrat
 		t.Fatalf("all-week initial calendar needs_review=%d out_of_scope=%d, want 7 and 0", needsReview, outsideScope)
 	}
 }
+
+
+func TestTimetableVersionConfigurationFunctionsPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "selected_weekdays", WeekdayMask: 32, Priority: 0, Name: "Saturday configuration"})
+	if err != nil { t.Fatalf("create timetable version: %v", err) }
+	tx, err := fixture.pool.Begin(fixture.ctx); if err != nil { t.Fatalf("begin configuration transaction: %v", err) }; defer func(){ _ = tx.Rollback(fixture.ctx) }()
+	if err := lockAcademicScheduleWrite(fixture.ctx, tx, fixture.schoolID); err != nil { t.Fatalf("lock schedule before configuration functions: %v", err) }
+	var timingSetID int64
+	if err := tx.QueryRow(fixture.ctx, "SELECT id FROM public.create_timetable_timing_set($1,$2,$3,$4,$5,$6)", fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, "Saturday clock", 1).Scan(&timingSetID); err != nil { t.Fatalf("create timing set through restricted function: %v", err) }
+	var weekdayState string; var linkedTimingSetID *int64
+	if err := tx.QueryRow(fixture.ctx, "SELECT day_state,timing_set_id FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)", fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, 6, "working", timingSetID).Scan(&weekdayState,&linkedTimingSetID); err != nil { t.Fatalf("set selected Saturday as working: %v", err) }
+	if weekdayState != "working" || linkedTimingSetID == nil || *linkedTimingSetID != timingSetID { t.Fatalf("working weekday state=%q timing_set_id=%v, want working and %d", weekdayState,linkedTimingSetID,timingSetID) }
+	var listedSets,listedDays int
+	if err := tx.QueryRow(fixture.ctx,"SELECT count(*) FROM public.list_timetable_timing_sets($1,$2,$3)",fixture.schoolID,fixture.academicYearID,version.ID).Scan(&listedSets); err != nil { t.Fatalf("list timing sets: %v",err) }
+	if err := tx.QueryRow(fixture.ctx,"SELECT count(*) FROM public.list_timetable_version_weekdays($1,$2,$3)",fixture.schoolID,fixture.academicYearID,version.ID).Scan(&listedDays); err != nil { t.Fatalf("list weekdays: %v",err) }
+	if listedSets != 1 || listedDays != 7 { t.Fatalf("listed timing sets=%d weekdays=%d, want 1 and 7",listedSets,listedDays) }
+	if _,err := tx.Exec(fixture.ctx,"SELECT * FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)",fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,1,"working",timingSetID); err == nil { t.Fatal("expected weekday-scope mismatch to be rejected") }
+	if _,err := tx.Exec(fixture.ctx,"SELECT * FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)",fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,6,"non_working",timingSetID); err == nil { t.Fatal("expected non-working weekday with a timing set to be rejected") }
+	if _,err := tx.Exec(fixture.ctx,"SELECT * FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)",fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,1,"out_of_scope",nil); err != nil { t.Fatalf("retain out-of-scope weekday: %v",err) }
+	if err := tx.Commit(fixture.ctx); err != nil { t.Fatalf("commit timetable configuration transaction: %v",err) }
+}
