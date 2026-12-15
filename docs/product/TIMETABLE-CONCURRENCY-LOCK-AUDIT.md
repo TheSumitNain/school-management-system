@@ -1892,23 +1892,20 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 **Status:** source/contract audit only. Development implementation is now authorized by the revised project boundary; no application code, migration, database, role, grant, secret or production setting changed in this documentation batch; no tests run. The next development batch is the atomic publication repository/owner-controlled database operation plus both-order PostgreSQL concurrency and negative actor/tenant tests.
 
 
-## 101. Version-owned timetable slot uniqueness must be isolated from legacy rows (2026-12-15)
+## 101. Version-owned timetable slot uniqueness review — V129 withdrawn (2026-12-15)
 
-### Source finding
+### Corrected source analysis
 
-- V26 defines `ux_timetable_entries_section_slot` and `ux_timetable_entries_teacher_slot` as unconditional unique indexes. Their keys omit `timetable_version_id`, so they serialize the whole academic year's legacy and version-owned rows into one slot namespace.
-- V116 adds nullable `timetable_entries.timetable_version_id` specifically to support version-owned content while retaining the legacy `NULL` path. V117 guards published-version immutability; it does not change the V26 slot-index key space.
-- Consequence: without a version-aware index migration, two different timetable versions cannot stage alternative entries for the same section or teacher weekly slot. This blocks safe parallel draft revisions and would make publication conflict checks depend on legacy-global uniqueness rather than the selected version's complete schedule.
+- V26's section and teacher unique indexes include `period_id` in their keys.
+- V120 scopes every non-legacy period to a timing set and makes period numbers unique within that timing set. V116 binds each timing set to exactly one timetable version.
+- V118's `guard_v118_timetable_entry_version_scope` requires a version-owned entry's period timing set to belong to the same `timetable_version_id` as the entry. Therefore, a period ID cannot be shared by two different timetable versions.
+- Because the existing V26 unique-index keys include `period_id`, entries in separate versions necessarily use different period IDs. The old global indexes therefore do **not** block two versions from staging the same section/teacher weekly slot using their own version-owned periods. The previous section's claim that they blocked parallel drafts was incorrect.
 
-### V129 implementation
+### Disposition
 
-- `000129_isolate_timetable_entry_slot_uniqueness_by_version` replaces the two global indexes with four partial unique indexes: the original index names now apply only to `timetable_version_id IS NULL` legacy rows; two additional indexes enforce section and teacher slot uniqueness within each non-NULL version ID.
-- The down migration checks whether any section or teacher weekly slot is duplicated across rows before restoring V26's global indexes. If parallel-version data exists, rollback fails explicitly rather than deleting or merging timetable entries.
-- `timetable_versioned_entry_slot_indexes_integration_test.go` asserts all four indexes are unique, valid and have the intended NULL/non-NULL predicates and version-aware key columns. This is catalog-level PostgreSQL coverage; a positive/negative multi-version entry-write behavior test remains desirable before publication API exposure.
+- Withdrawn and deleted the unneeded V129 up/down migrations and their catalog integration test. No database migration was applied anywhere.
+- Keep V26's existing global unique indexes unchanged; their `period_id` component already separates version-owned timing-set namespaces while preserving same-period duplicate protection.
+- Do not add a migration merely to include a redundant `timetable_version_id` key. Revisit only if a future schema change permits period IDs to be shared across versions or a concrete failing test demonstrates a real collision.
+- This correction does not change publication requirements: actor/tenant authorization, live `timetable.manage`, draft/readiness, chain-tip/effective-date validation, impact validation, atomic ledger/version/audit and both-order concurrency tests remain pending.
 
-### Dependency update
-
-- Complete V129 migration-chain and PostgreSQL CI validation before continuing the publish transaction.
-- The publish transaction still must independently validate actor/tenant scope, live `timetable.manage` permission, draft/readiness, chain tip, effective date, operational impact and atomic ledger/version/audit behavior. V129 only enables separate draft-version slot namespaces; it does not establish publication readiness or resolve timetable dates.
-
-**Status:** V129 migration and catalog integration test added to the development branch. No persistent database was migrated. Exact-head CI is required before marking the schema slice validated.
+**Status:** V129 proposal withdrawn after tracing V120 period ownership and V118 entry-scope enforcement. No persistent database changed.
