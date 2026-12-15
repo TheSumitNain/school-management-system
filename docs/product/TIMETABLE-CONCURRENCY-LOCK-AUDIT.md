@@ -759,3 +759,20 @@ The proposed shared resource/day lock cannot simply be inserted into V61 or `Sav
 For updates/replacements, the writer must include both old and new resources (teacher, section, normalized room, weekday) and all days affected by leave/date ranges. It must re-read the complete dependency set after obtaining locks. No code migration is safe until staff lifecycle and cancellation paths are also mapped and the full wait-for graph is acyclic.
 
 **Decision:** continue design and adversarial test planning only. No lock key was added or partially rolled out in this batch.
+
+
+## 38. Staff profile and login lifecycle lock paths mapped (2026-12-15)
+
+A further source pass narrowed the previously open staff lifecycle row in section 37:
+
+- Staff profile update in `UserRepository` takes the school timezone row lock, then `refresh-principal:{principal}` advisory lock, then `school_id:principal_id` leave-timeline advisory lock, then locks `users` and `auth_principals` `FOR UPDATE`; the staff profile upsert follows in the same transaction. Its code comment states the leave-timeline advisory key is shared with leave creation.
+- Leave creation takes the school timezone lock, then the same `school_id:staff_principal_id` advisory key, then reads the staff profile `FOR SHARE`. Leave update/approval also takes that principal advisory key before locking the leave request row; V111's trigger later takes the school timezone lock and the V94 period-ID slot advisory keys.
+- Staff account disable takes the timezone row lock, then `refresh-principal:{principal}`, then locks target user/principal rows `FOR UPDATE`; V112's login lifecycle trigger rechecks school-local current-date rules. This path does not itself acquire the leave-timeline advisory key in the inspected disable section.
+- Substitution's V106 trigger locks both original and substitute `staff_profiles` rows `FOR SHARE` in principal-ID order; V109 blocks a later employment-period update that would put an active cover outside joining/end dates. V110 separately protects joining-date eligibility.
+- Password change takes the refresh-principal advisory key before user/auth-principal updates; it does not change employment dates. Credential-only operations are not yet shown to need timetable resource locks, but any path that changes employment/active eligibility must be included.
+
+### Implications
+
+The profile update and leave creation share a stable per-staff advisory key, but leave approval's period-slot locks still occur from its trigger after the leave row mutation has begun. Account disable has a separate refresh-principal lock prefix. Substitution locks the covered timetable entry and assignment before its staff-profile `FOR SHARE` guard. These existing prefixes must be incorporated into the eventual wait-for graph; do not simply prepend a new advisory lock to one trigger and assume it solves cross-writer ordering.
+
+Remaining inventory items: every profile update route (including import/admin flows), account disable/reenable, cancellation/replace paths, and any platform-admin operation that changes school timezone or staff lifecycle state. No DDL or application code changed in this source-audit batch.
