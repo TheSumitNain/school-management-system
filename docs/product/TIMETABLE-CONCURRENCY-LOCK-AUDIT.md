@@ -1055,5 +1055,13 @@ Both now use the common prefix:
 
 The ordinary attendance-only `Mark` and `Update` methods do not change leave eligibility and deliberately remain outside the schedule mutex.
 
-The writer-prefix matrix adds two valid disposable-fixture probes (manual leave mark, then update of the created record), bringing coverage from 24 to 26 repository writer paths. Exact-head Backend CI [49473149870](https://github.com/TheSumitNain/school-management-system/actions/runs/49473149870) and Frontend CI [49473149774](https://github.com/TheSumitNain/school-management-system/actions/runs/49473149774) are running. No local or production database was changed.
+The writer-prefix matrix adds two valid disposable-fixture probes (manual leave mark, then update of the created record), bringing coverage from 24 to 26 repository writer paths. Exact-head Backend CI [49473149870](https://github.com/TheSumitNain/school-management-system/actions/runs/49473149870) passed PostgreSQL integration and `go vet`. Frontend CI [49473149774](https://github.com/TheSumitNain/school-management-system/actions/runs/49473149774) passed build and all four Playwright shards. One retry-only Staff Experience datepicker focus flake was observed in the same shard; it is unrelated to manual leave and deferred to the Staff Experience UI batch. No local or production database was changed.
+
+
+
+## 54. Manual Attendance Leave writer matrix — exact-head validation
+
+The two new valid probes, `manual staff leave mark` and `manual staff leave update`, passed in the 26-writer schedule mutex matrix. They exercise the canonical approved leave-request path and prove the writer waits on the held school schedule mutex before leave-timeline/attendance row locks.
+
+Exact-head Backend CI [49473149870](https://github.com/TheSumitNain/school-management-system/actions/runs/49473149870) passed the full Go/PostgreSQL integration suite and `go vet`. Frontend CI [49473149774](https://github.com/TheSumitNain/school-management-system/actions/runs/49473149774) passed the build and all four Playwright shards. A retry-only focus flake occurred in the unrelated Staff Experience datepicker helper (`chooseDatePickerValue`, test near line 3175); no change was made to that separate page in this batch.
 
