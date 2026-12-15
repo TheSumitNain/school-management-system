@@ -135,7 +135,7 @@ func TestStaffSubstitutionTimetableHistoryGuardUsesSchoolTimezoneV113PostgresInt
 		if _, err := pool.Exec(ctx, `INSERT INTO staff_profiles
 			(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type)
 			VALUES($1,$2,$3,$4,'Teacher','9876543210','teaching')`,
-			principalID, schoolID, "V113-"+label+"-"+suffix, "V113 "+label); err != nil {
+			principalID, schoolID, "V113-"+string(label[0])+"-"+suffix, "V113 "+label); err != nil {
 			t.Fatalf("create %s teacher profile: %v", label, err)
 		}
 		if _, err := pool.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by)
