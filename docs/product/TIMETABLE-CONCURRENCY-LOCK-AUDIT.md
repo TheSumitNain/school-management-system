@@ -1909,3 +1909,13 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - This correction does not change publication requirements: actor/tenant authorization, live `timetable.manage`, draft/readiness, chain-tip/effective-date validation, impact validation, atomic ledger/version/audit and both-order concurrency tests remain pending.
 
 **Status:** V129 proposal withdrawn after tracing V120 period ownership and V118 entry-scope enforcement. No persistent database changed.
+
+## 102. Pure timetable allocation conflict evaluator (2026-12-15)
+
+- Added `backend/internal/repository/timetable_publication_conflicts.go` as a pure, side-effect-free evaluator for allocations already selected for one school-local date and one effective timetable version.
+- It validates `HH:MM` intervals, rejects zero/negative or malformed intervals, uses half-open `[start,end)` overlap semantics, and detects shared teacher, section and non-empty room resources.
+- Room comparison trims and collapses whitespace and compares case-insensitively without rewriting the stored room label. Blank/NULL rooms do not claim a shared room resource.
+- Added unit tests for adjacent periods, overlapping shared resources, normalized room equality, blank rooms and invalid intervals.
+- This helper is not yet connected to publication preview/publish, does not resolve publication chains or dates, and does not check staff/assignment eligibility, substitutions, uncovered decisions, leave, or workload warnings. Callers must supply only the selected version's non-break allocations for a single date; those higher-level validators remain pending.
+
+**Status:** pure allocation-conflict primitive and focused unit tests added. Exact-head backend CI is pending. No route, migration, database, role, grant, or operational consumer changed.
