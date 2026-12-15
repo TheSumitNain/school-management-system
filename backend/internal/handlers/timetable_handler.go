@@ -25,6 +25,11 @@ type TimetableManagementService interface {
 	DeleteEntry(context.Context,int64,int64,int64,int64)error
 }
 
+type timetableVersionManagementService interface {
+	ListVersions(context.Context, int64, int64, int64) ([]repository.TimetableVersion, error)
+	CreateVersion(context.Context, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
+}
+
 type timetableSubstitutionLessonOptionsService interface { SubstitutionLessonOptions(context.Context,int64,int64,int64,string,int,int,int64)(repository.TimetableEntryOptionsPage,error) }
 
 type timetableMySubstitutionCoverService interface {
@@ -154,4 +159,41 @@ func(h *TimetableHandler) DeleteEntry(c *gin.Context){
 	year,valid:=timetableQueryID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"academic_year_id is required"});return}
 	if err:=h.service.DeleteEntry(c.Request.Context(),a,s,year,id);err!=nil{timetableError(c,err,"Timetable entry");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","message":"Timetable entry deleted"})
+}
+
+
+func (h *TimetableHandler) ListVersions(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	yearID, valid := timetableQueryID(c, "academic_year_id")
+	if !valid {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"academic_year_id is required"})
+		return
+	}
+	service, ok := h.service.(timetableVersionManagementService)
+	if !ok {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable version management is unavailable"})
+		return
+	}
+	items, err := service.ListVersions(c.Request.Context(), actor, schoolID, yearID)
+	if err != nil { timetableError(c, err, "Timetable version"); return }
+	c.JSON(http.StatusOK, gin.H{"status":"success","versions":items})
+}
+
+func (h *TimetableHandler) CreateVersion(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	var input repository.CreateTimetableVersionInput
+	if c.ShouldBindJSON(&input) != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version payload"})
+		return
+	}
+	service, ok := h.service.(timetableVersionManagementService)
+	if !ok {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable version management is unavailable"})
+		return
+	}
+	item, err := service.CreateVersion(timetableOperationContext(c), actor, schoolID, input)
+	if err != nil { timetableError(c, err, "Timetable version"); return }
+	c.JSON(http.StatusCreated, gin.H{"status":"success","version":item})
 }

@@ -377,6 +377,8 @@ func setupRouterWithHandlers(
 	if timetableHandler != nil {
 		timetableAuth := authMiddleware()
 		router.GET("/school/timetable/current-year", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.CurrentYear)
+		router.GET("/school/timetable/versions", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListVersions)
+		router.POST("/school/timetable/versions", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.CreateVersion)
 		router.GET("/school/timetable/workload-report", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.WorkloadReport)
 		router.GET("/school/timetable/periods", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListPeriods)
 		router.POST("/school/timetable/periods", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SavePeriod)
