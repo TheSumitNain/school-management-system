@@ -6,19 +6,29 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
   fixture := newStaffLeaveIntegrationFixture(t)
   ctx := fixture.ctx
 
+  // Use an active Academic Year spanning today so the real V101/V115
+  // assignment lifecycle guards accept the versioned entry fixture.
+  var yearID int64
+  if err := fixture.pool.QueryRow(ctx, `
+    INSERT INTO public.academic_years(school_id,name,starts_on,ends_on,status)
+    VALUES($1,'V120 active test year',CURRENT_DATE - 30,CURRENT_DATE + 335,'active')
+    RETURNING id`, fixture.schoolID).Scan(&yearID); err != nil {
+    t.Fatalf("create active V120 Academic Year: %v", err)
+  }
+
   var versionA, versionB, timingA, timingB int64
   if err := fixture.pool.QueryRow(ctx, `
     INSERT INTO public.timetable_versions
       (school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,name,revision_number,status)
     VALUES($1,$2,'school_default','all_week',127,'V120 Summer',1,'draft')
-    RETURNING id`, fixture.schoolID, fixture.academicYearID).Scan(&versionA); err != nil {
+    RETURNING id`, fixture.schoolID, yearID).Scan(&versionA); err != nil {
     t.Fatalf("create Summer version: %v", err)
   }
   if err := fixture.pool.QueryRow(ctx, `
     INSERT INTO public.timetable_versions
       (school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,name,revision_number,status)
     VALUES($1,$2,'school_default','all_week',127,'V120 Winter',2,'draft')
-    RETURNING id`, fixture.schoolID, fixture.academicYearID).Scan(&versionB); err != nil {
+    RETURNING id`, fixture.schoolID, yearID).Scan(&versionB); err != nil {
     t.Fatalf("create Winter version: %v", err)
   }
   for _, item := range []struct {
@@ -33,7 +43,7 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
       INSERT INTO public.timetable_timing_sets
         (school_id,academic_year_id,timetable_version_id,name,sort_order)
       VALUES($1,$2,$3,$4,1) RETURNING id`,
-      fixture.schoolID, fixture.academicYearID, item.versionID, item.name).Scan(item.dest); err != nil {
+      fixture.schoolID, yearID, item.versionID, item.name).Scan(item.dest); err != nil {
       t.Fatalf("create %s: %v", item.name, err)
     }
   }
@@ -45,14 +55,14 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
     INSERT INTO public.timetable_periods
       (school_id,academic_year_id,timing_set_id,period_number,name,starts_at,ends_at)
     VALUES($1,$2,$3,1,'Summer P1',TIME '09:00',TIME '09:40')
-    RETURNING id`, fixture.schoolID, fixture.academicYearID, timingA).Scan(&summerP1); err != nil {
+    RETURNING id`, fixture.schoolID, yearID, timingA).Scan(&summerP1); err != nil {
     t.Fatalf("create Summer P1: %v", err)
   }
   if err := fixture.pool.QueryRow(ctx, `
     INSERT INTO public.timetable_periods
       (school_id,academic_year_id,timing_set_id,period_number,name,starts_at,ends_at)
     VALUES($1,$2,$3,1,'Winter P1',TIME '09:00',TIME '09:40')
-    RETURNING id`, fixture.schoolID, fixture.academicYearID, timingB).Scan(&winterP1); err != nil {
+    RETURNING id`, fixture.schoolID, yearID, timingB).Scan(&winterP1); err != nil {
     t.Fatalf("create same-number overlapping Winter P1 in another timing set: %v", err)
   }
   if summerP1 == winterP1 { t.Fatal("different timing sets unexpectedly shared a period ID") }
@@ -62,7 +72,7 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
     INSERT INTO public.timetable_periods
       (school_id,academic_year_id,timing_set_id,period_number,name,starts_at,ends_at)
     VALUES($1,$2,$3,2,'Summer P2',TIME '09:40',TIME '10:20')`,
-    fixture.schoolID, fixture.academicYearID, timingA); err != nil {
+    fixture.schoolID, yearID, timingA); err != nil {
     t.Fatalf("adjacent Summer period should be accepted: %v", err)
   }
 
@@ -71,7 +81,7 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
     INSERT INTO public.timetable_periods
       (school_id,academic_year_id,timing_set_id,period_number,name,starts_at,ends_at)
     VALUES($1,$2,$3,3,'Overlapping Summer P3',TIME '10:00',TIME '10:40')`,
-    fixture.schoolID, fixture.academicYearID, timingA)
+    fixture.schoolID, yearID, timingA)
   requirePostgresSQLState(t, err, "23514")
 
   // Period numbering is unique within one timing set even when clock ranges
@@ -80,7 +90,7 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
     INSERT INTO public.timetable_periods
       (school_id,academic_year_id,timing_set_id,period_number,name,starts_at,ends_at)
     VALUES($1,$2,$3,1,'Duplicate Summer P1 number',TIME '10:30',TIME '11:00')`,
-    fixture.schoolID, fixture.academicYearID, timingA)
+    fixture.schoolID, yearID, timingA)
   requirePostgresSQLState(t, err, "23505")
 
   // Create one valid versioned allocation so the period's timing-set
@@ -94,7 +104,7 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
   if err := fixture.pool.QueryRow(ctx, `
     INSERT INTO public.sections(school_id,academic_year_id,class_id,name)
     VALUES($1,$2,$3,'A') RETURNING id`,
-    fixture.schoolID, fixture.academicYearID, classID).Scan(&sectionID); err != nil {
+    fixture.schoolID, yearID, classID).Scan(&sectionID); err != nil {
     t.Fatalf("create V120 section: %v", err)
   }
   if err := fixture.pool.QueryRow(ctx, `
@@ -130,14 +140,14 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
     INSERT INTO public.teacher_subject_assignments
       (school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
     VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
-    fixture.schoolID, fixture.academicYearID, sectionID, subjectID, teacherID, fixture.adminPrincipalID).Scan(&assignmentID); err != nil {
+    fixture.schoolID, yearID, sectionID, subjectID, teacherID, fixture.adminPrincipalID).Scan(&assignmentID); err != nil {
     t.Fatalf("create V120 teacher assignment: %v", err)
   }
   if _, err := fixture.pool.Exec(ctx, `
     INSERT INTO public.timetable_version_weekdays
       (school_id,academic_year_id,timetable_version_id,iso_weekday,day_state,timing_set_id)
     VALUES($1,$2,$3,1,'working',$4)`,
-    fixture.schoolID, fixture.academicYearID, versionA, timingA); err != nil {
+    fixture.schoolID, yearID, versionA, timingA); err != nil {
     t.Fatalf("configure V120 Monday timing set: %v", err)
   }
   if _, err := fixture.pool.Exec(ctx, `
@@ -145,7 +155,7 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
       (school_id,academic_year_id,timetable_version_id,section_id,subject_id,
        teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,1)`,
-    fixture.schoolID, fixture.academicYearID, versionA, sectionID, subjectID,
+    fixture.schoolID, yearID, versionA, sectionID, subjectID,
     teacherID, assignmentID, summerP1); err != nil {
     t.Fatalf("create V120 versioned timetable entry: %v", err)
   }
@@ -170,13 +180,13 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
     INSERT INTO public.timetable_periods
       (school_id,academic_year_id,period_number,name,starts_at,ends_at)
     VALUES($1,$2,1,'Legacy P1',TIME '12:00',TIME '12:40')`,
-    fixture.schoolID, fixture.academicYearID); err != nil {
+    fixture.schoolID, yearID); err != nil {
     t.Fatalf("create legacy P1: %v", err)
   }
   _, err = fixture.pool.Exec(ctx, `
     INSERT INTO public.timetable_periods
       (school_id,academic_year_id,period_number,name,starts_at,ends_at)
     VALUES($1,$2,2,'Overlapping legacy P2',TIME '12:30',TIME '13:10')`,
-    fixture.schoolID, fixture.academicYearID)
+    fixture.schoolID, yearID)
   requirePostgresSQLState(t, err, "23514")
 }
