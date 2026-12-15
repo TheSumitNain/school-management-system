@@ -258,6 +258,7 @@ func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID
 	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
 	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return nil, err }
 
 	// Lock recurring entries first, in the same order as period edits and
