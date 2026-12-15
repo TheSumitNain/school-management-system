@@ -1945,3 +1945,11 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Added unit tests for root and successor plans, predecessor selection, non-draft/not-ready candidates, blank reason, duplicate version publication, non-increasing dates, broken lineage and out-of-year effective dates.
 
 **Boundary:** this is a pure preflight/plan only. It does not replace live actor/school authorization, a locked re-read after timezone-row-lock → school mutex, database constraints, impact validation, or atomic publication/audit persistence. Preview/publish routes remain absent; exact-head backend CI is pending.
+
+## 106. Publication affected-date expansion (2026-12-15)
+
+- Added `TimetablePublicationAffectedDates` to expand `[effective_from, effective_until_exclusive)` into school-local dates selected by the immutable weekday mask.
+- Uses ISO weekday numbering (Monday=1 through Sunday=7), validates all-week versus selected-weekday mask shape, and excludes the exclusive end date. The helper does not apply server timezone conversion; callers supply school-local date boundaries.
+- Added unit coverage for selected Monday/Wednesday dates, all-week expansion, half-open end exclusion, empty/reversed intervals and invalid day-scope masks.
+
+**Boundary:** this supplies the date list primitive for preview/impact analysis only. It does not load section schedules, resolve all sections for each date, validate conflicts/eligibility or inspect operational cover records. Exact-head backend CI is pending.
