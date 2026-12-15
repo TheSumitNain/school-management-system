@@ -1,3 +1,15 @@
+## 2026-12-15 — Schedule mutex test repair verified by Backend CI
+
+- Code head tested: `c58431964680a3a561ddd97ff8a20a047a9b35cb`. Documentation-only follow-up commits advanced branch HEAD to `998041728ad51fea6f2407201685c14da78e09ae`; no code changed after the tested code head.
+- **DONE / PASS:** Backend CI [49460052545](https://github.com/TheSumitNain/school-management-system/actions/runs/49460052545) and duplicate workflow instance [49460044845](https://github.com/TheSumitNain/school-management-system/actions/runs/49460044845) both completed SUCCESS on code head `c58431964680a3a561ddd97ff8a20a047a9b35cb`. This includes disposable migration owner/runtime separation, full migration chain, runtime privilege audit, protected-object ownership, all Go/PostgreSQL integration tests and `go vet`.
+- **DONE:** concurrency test assertions now distinguish first writer waiting on its legacy row/slot barrier from second writer waiting on the outer per-school mutex. `EnableStaffAccount` preserves its `ErrUserNotFound` contract with a non-locking preflight before timezone/mutex acquisition, then rechecks under `FOR UPDATE`.
+- **RUNNING:** Frontend CI [49460052488](https://github.com/TheSumitNain/school-management-system/actions/runs/49460052488): TypeScript/Vite production build PASS; Playwright shards 1–4 still running at last poll. Do not duplicate the workflow.
+- **PENDING:** after frontend CI, add representative writer-level PostgreSQL tests proving each repository writer acquires the mutex before its first root-row lock; finish the runtime direct-DML bypass proof. Cross-timing-set interval conflict integration tests depend on the future timing-set schema because V26 currently forbids overlapping periods within one academic year.
+- **BLOCKED:** timetable versioning DDL/fine-grained lock migration until complete writer coverage, runtime trust boundary and concurrency proof pass.
+- Safety: no local/persistent `school_management` database, DB role, migration, production grant or deployment setting changed. PR #8 remains OPEN + DRAFT.
+
+---
+
 ## 2026-12-15 — Mutex concurrency test repair and exact-head validation
 
 - Current branch head: `c58431964680a3a561ddd97ff8a20a047a9b35cb`.
