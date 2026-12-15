@@ -136,6 +136,7 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatalf("commit privileged uncovered fixture: %v", err)
 	}
+	ctx = integrationSchoolCalendarContextForSchool(t, ctx, setupPool, schoolID)
 
 	runtimePool := newStaffSubstitutionRuntimePool(t, runtimeUser, runtimePassword)
 	defer runtimePool.Close()
