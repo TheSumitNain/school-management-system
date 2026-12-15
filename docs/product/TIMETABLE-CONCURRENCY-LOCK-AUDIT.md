@@ -1610,7 +1610,7 @@ This is a backend contract decision for the first publication slice, not an impl
 
 ### Routes and request
 
-- `POST /school/timetable/versions/:versionID/publication-preview` — read-only preview. Requires `timetable.read` plus an explicit server-side check that the actor may view/manage the target timetable scope. Request JSON: `{ "academic_year_id": number, "effective_from": "YYYY-MM-DD" }`.
+- `POST /school/timetable/versions/:versionID/publication-preview` — read-only preview. Requires `timetable.manage`, the same permission as publish, because the preview discloses affected staff and operational-cover records. Request JSON: `{ "academic_year_id": number, "effective_from": "YYYY-MM-DD" }`.
 - `POST /school/timetable/versions/:versionID/publish` — commits publication. Requires `timetable.manage`. Request JSON: `{ "academic_year_id": number, "effective_from": "YYYY-MM-DD", "reason": string }`; reason is required, trimmed, and bounded (maximum 500 Unicode characters).
 - The client must not submit `scope_type`, `section_id`, `day_scope_type`, `weekday_mask`, `priority`, predecessor publication ID, or school ID as authoritative data. Load those from the locked draft version and authenticated school context. The predecessor is always selected by the server after the mutex.
 - Preview and publish use the same validator/resolver. Publish always recomputes under the transaction; it never trusts a preview response, client-supplied blocker list, preview token, or stale chain-tip ID.
