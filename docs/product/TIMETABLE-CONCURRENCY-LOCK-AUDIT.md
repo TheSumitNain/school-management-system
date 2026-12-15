@@ -825,7 +825,7 @@ The initial rollout strategy is now selected: one transaction-scoped advisory mu
 | DisableStaffAccount | timezone `FOR SHARE` → refresh-principal advisory → user/principal rows; V112 guard | Immediately after timezone; before principal key |
 | Publication / section override | not implemented | First lock after timezone, before publication-chain and version/entry rows |
 
-Username, password, qualification/certification/experience-only writes and staff login re-enable do not change schedule allocation/employment eligibility and are outside this mutex's initial scope. New staff-account creation creates no timetable assignment and is also outside the initial scope; any future profile-only import or bulk assignment path must join the protocol before it is implemented.
+Username/password-only edits and qualification/certification/experience-only writes do not change schedule allocation or employment eligibility and are outside this mutex's initial scope. Staff account re-enable is included: it restores active login eligibility for an otherwise active teaching employee, which can restore substitution eligibility. New staff-account creation creates no timetable assignment and is outside the initial scope; any future profile-only import or bulk assignment path must join the protocol before it is implemented.
 
 ### Locking and correctness implications
 
