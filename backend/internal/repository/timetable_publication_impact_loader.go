@@ -65,7 +65,12 @@ func effectiveTimetableEntriesForPublicationDate(
 			continue
 		}
 		selectedVersionID, ok := selectedVersionBySection[entry.SectionID]
-		if !ok || entry.TimetableVersionID == nil || *entry.TimetableVersionID != selectedVersionID {
+		if !ok {
+			continue
+		}
+		if selectedVersionID == 0 {
+			if entry.TimetableVersionID != nil { continue }
+		} else if entry.TimetableVersionID == nil || *entry.TimetableVersionID != selectedVersionID {
 			continue
 		}
 		effective = append(effective, entry)
@@ -277,6 +282,10 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			if previous != nil {
 				previousBySection[sectionID] = previous.TimetableVersionID
 				selectedVersionIDs[previous.TimetableVersionID] = struct{}{}
+			} else {
+				// No ledger publication means the legacy timetable is the
+				// before-state for this section/date.
+				previousBySection[sectionID] = 0
 			}
 			changedSections[sectionID] = previous == nil || previous.TimetableVersionID != selected.TimetableVersionID
 			snapshot.Selections = append(snapshot.Selections, TimetablePublicationImpactSelection{
@@ -331,6 +340,48 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		return nil, fmt.Errorf("iterate effective timetable entries: %w", err)
 	}
 	entryRows.Close()
+
+	// Legacy timetable entries are the pre-publication effective schedule
+	// wherever the ledger has no selected publication yet. Include them only
+	// for before/after detachment analysis; post-publication resolution never
+	// selects legacy rows.
+	legacyRows, legacyErr := r.db.Query(ctx, `
+		SELECT `+timetableEntryColumns+`,NULL::bigint
+		FROM public.timetable_entries te
+		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
+		JOIN public.classes c ON c.id=s.class_id AND c.school_id=s.school_id
+		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
+		JOIN public.users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
+		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
+		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.timetable_version_id IS NULL
+		ORDER BY te.day_of_week,p.period_number,s.display_order,s.name,te.id
+	`, schoolID, academicYearID)
+	if legacyErr != nil {
+		return nil, fmt.Errorf("load legacy timetable entries for publication detachment: %w", legacyErr)
+	}
+	for legacyRows.Next() {
+		var item TimetableEntry
+		var legacyVersionID *int64
+		if err := legacyRows.Scan(
+			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.SectionID, &item.SectionName,
+			&item.ClassName, &item.SubjectID, &item.SubjectName, &item.TeacherPrincipalID,
+			&item.TeacherUsername, &item.TeacherSubjectAssignmentID, &item.PeriodID,
+			&item.PeriodNumber, &item.PeriodName, &item.StartsAt, &item.EndsAt,
+			&item.DayOfWeek, &item.Room, &item.HasSubstitutionHistory,
+			&item.CreatedByPrincipalID, &item.UpdatedByPrincipalID, &item.CreatedAt,
+			&item.UpdatedAt, &legacyVersionID,
+		); err != nil {
+			legacyRows.Close()
+			return nil, fmt.Errorf("scan legacy timetable entry: %w", err)
+		}
+		item.TimetableVersionID = legacyVersionID
+		snapshot.Entries = append(snapshot.Entries, item)
+	}
+	if err := legacyRows.Err(); err != nil {
+		legacyRows.Close()
+		return nil, fmt.Errorf("iterate legacy timetable entries: %w", err)
+	}
+	legacyRows.Close()
 
 	// Validate assignments for new candidate allocations and identify old
 	// effective entries that would be detached by the hypothetical append.
