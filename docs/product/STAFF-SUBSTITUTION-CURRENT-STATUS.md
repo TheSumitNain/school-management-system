@@ -1367,3 +1367,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - PostgreSQL login roles are cluster-wide, not scoped to school_management_test. Automatically creating, altering, or dropping school_runtime / school_timetable_publisher from an integration test could affect other databases on the same PostgreSQL cluster, including school_management.
 - The concurrency audit now specifies a safer role-boundary test contract: use a dedicated disposable PostgreSQL instance/cluster, pre-provision runtime and publisher logins outside the test, and make integration tests connect read-only with explicit credentials and assert identity, membership options, V129 EXECUTE ACLs, runtime direct-call denial, and successful publisher-path execution.
 - No role DDL, grants, credentials, migrations, application code, or database changes were made. Tests remain NOT EXECUTED. Do not treat a database-name guard by itself as sufficient isolation for cluster-wide role changes.
+
+
+## 2026-12-16 — Concrete publisher wiring design (source review only)
+
+- Confirmed `TimetableService` can retain its current interface. The narrow seam is an `AcademicRepository` with separate runtime and publication DB dependencies: ordinary methods and publication preview remain on runtime; only `PublishTimetableVersion` begins on the dedicated publisher pool. Its authorization, timezone/schedule locks, impact reload, V129 call and commit remain on one publisher transaction; nested impact loading must use that transaction.
+- `main.go` must keep Academic, Guardian, Attendance and Staff Substitution repositories on runtime. Only the repository supplied to TimetableService receives both DB dependencies. Missing publisher dependency must fail closed with no runtime fallback.
+- Publisher user/password are an all-or-nothing pair; no default to runtime credentials. Common host/port/database/SSL settings are reused. Validate the expected publisher login name before connecting. Register each pool's close immediately after successful connection so every subsequent startup error closes both.
+- **NOT IMPLEMENTED / NOT EXECUTED:** this is design documentation only. No application/config code, tests, role, ACL, migration, secret or database change. Do not activate the publisher connector until dedicated role provisioning and the V129 ACL boundary have been approved.
