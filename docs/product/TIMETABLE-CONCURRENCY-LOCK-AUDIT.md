@@ -2131,3 +2131,10 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Teacher-assignment ineligibility, detached active substitution, detached open uncovered decision and schedule-allocation conflict are represented in the structured blocker array; `can_publish` is false whenever any blocker/conflict exists.
 - Extended the detached-record integration to assert exact operational record IDs/types and the handler preview test to assert affected sections and `can_publish`.
 - Exact code/test head `34941e6aed7367afa65fa0fd7f213eb38dde2f4f` Backend CI `49722800842` is in progress.
+
+
+### Section 116 publication response completion and assignment-test correction
+
+- Publish response now includes the immutable ledger row's `published_at` timestamp and the derived `effective_until_exclusive` boundary, plus a success message. Integration asserts both fields are populated.
+- Backend CI `49722800842` found that the assignment blocker test attempted to end an assignment already referenced by a recurring timetable entry; the production dependency guard correctly rejected that mutation. The test now seeds a separate candidate teacher assignment that is effective through school-local today but ends today, uses it only on the new draft entry, and verifies the future publication date is blocked. Legacy lesson owners/assignments remain unchanged for substitution/uncovered detach checks.
+- Exact code/test head `9818d5a4ca3dfd784dbc3b2ec4c949b4652bbe42` Backend CI `49723425127` pending. The previous run failed at the invalid test mutation; migration/runtime privilege checks passed.
