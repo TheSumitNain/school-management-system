@@ -28,6 +28,7 @@ type TimetablePublicationOperationalBlocker struct {
 }
 
 type TimetablePublicationImpactSnapshot struct {
+	Version                  TimetableVersion                           `json:"version"`
 	Plan                   TimetablePublicationAppendPlan           `json:"plan"`
 	EffectiveFrom          string                                    `json:"effective_from"`
 	EffectiveUntilExclusive string                                   `json:"effective_until_exclusive"`
@@ -103,6 +104,14 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		return nil, timetableWriteError(err)
 	}
 
+	version, err := scanTimetableVersion(r.db.QueryRow(ctx, `
+		SELECT `+timetableVersionColumns+`
+		FROM public.timetable_versions
+		WHERE id=$1 AND school_id=$2 AND academic_year_id=$3
+	`, versionID, schoolID, academicYearID))
+	if err != nil {
+		return nil, err
+	}
 	var candidate TimetablePublicationCandidate
 	if err := r.db.QueryRow(ctx, `
 		SELECT id,school_id,academic_year_id,scope_type,section_id,
@@ -229,7 +238,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 
 	snapshot := &TimetablePublicationImpactSnapshot{
-		Plan: *plan, EffectiveFrom: plan.Publication.EffectiveFrom,
+		Version: *version, Plan: *plan, EffectiveFrom: plan.Publication.EffectiveFrom,
 		EffectiveUntilExclusive: plan.EffectiveUntilExclusive,
 		AffectedDates: affectedDates, AffectedSections: make([]int64, 0),
 		AffectedTeachers: make([]int64, 0), AffectedRooms: make([]string, 0),
