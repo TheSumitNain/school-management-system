@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
-	"math"
+	"time"
 	"sort"
 )
 
@@ -83,14 +83,6 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 	candidate.IsReady = readiness.IsReady
 
-	plan, err := PrepareTimetablePublicationAppend(nil, candidate, yearStart, yearEnd)
-	if err != nil {
-		// The append planner needs the existing lineage. Load it below and run
-		// the planner again; only basic candidate/readiness checks are repeated.
-		if candidate.VersionStatus != "draft" || !candidate.IsReady {
-			return nil, err
-		}
-	}
 
 	publicationRows, err := r.db.Query(ctx, `
 		SELECT id,school_id,academic_year_id,scope_type,section_id,
@@ -140,7 +132,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	// Use a non-persisted sentinel identity only for hypothetical resolution.
 	// It cannot collide with a real identity sequence value.
 	hypothetical := plan.Publication
-	hypothetical.ID = math.MaxInt64
+	hypothetical.ID = int64(1<<63 - 1)
 	publications = append(publications, hypothetical)
 
 	sectionRows, err := r.db.Query(ctx, `
@@ -174,7 +166,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		Entries: make([]TimetableEntry, 0), Conflicts: make([]TimetablePublicationDateConflict, 0),
 		Readiness: readiness,
 	}
-	selectedVersionIDs := make(map[int64]struct{})
+	selectedVersionIDs := map[int64]struct{}{candidate.VersionID: {}}
 	selectedByDate := make(map[string]map[int64]int64, len(affectedDates))
 	for _, date := range affectedDates {
 		bySection := make(map[int64]int64, len(sectionIDs))
@@ -242,7 +234,9 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	entryRows.Close()
 
 	for _, date := range affectedDates {
-		parsedWeekday, parseErr := parseISOWeekday(date)
+		parsed, parseErr := time.Parse("2006-01-02", date)
+		parsedWeekday := int(parsed.Weekday())
+		if parsedWeekday == 0 { parsedWeekday = 7 }
 		if parseErr != nil {
 			return nil, parseErr
 		}
