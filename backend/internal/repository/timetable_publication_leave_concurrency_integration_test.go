@@ -7,6 +7,24 @@ import (
 	"time"
 )
 
+func createPublicationScopeSection(t *testing.T, ctx context.Context, fixture *staffLeaveIntegrationFixture, label string) int64 {
+	t.Helper()
+	suffix := fmt.Sprint(time.Now().UnixNano())
+	var classID, sectionID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		INSERT INTO public.classes(school_id,name) VALUES($1,$2) RETURNING id
+	`, fixture.schoolID, label+" Class "+suffix).Scan(&classID); err != nil {
+		t.Fatalf("create publication-scope class: %v", err)
+	}
+	if err := fixture.pool.QueryRow(ctx, `
+		INSERT INTO public.sections(school_id,academic_year_id,class_id,name)
+		VALUES($1,$2,$3,'A') RETURNING id
+	`, fixture.schoolID, fixture.academicYearID, classID).Scan(&sectionID); err != nil {
+		t.Fatalf("create publication-scope section: %v", err)
+	}
+	return sectionID
+}
+
 func staffLeaveRaceEffectiveDate(t *testing.T, fixture *staffLeaveIntegrationFixture) (time.Time, string) {
 	t.Helper()
 	var yearStart, yearEnd time.Time
@@ -54,6 +72,7 @@ func TestTimetablePublicationAndStaffLeaveApprovalShareSchoolScheduleMutexPostgr
 
 	_, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture)
 	leave := fixture.request(t, fixture.staffPrincipalID, effectiveFrom, effectiveFrom)
+	createPublicationScopeSection(t, ctx, fixture, "Leave approval publication race")
 
 	repo := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
@@ -682,6 +701,7 @@ func runTimetablePublicationLeaveCancellationRace(t *testing.T, publisherFirst b
 
 	_, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture)
 	leave := fixture.request(t, fixture.staffPrincipalID, effectiveFrom, effectiveFrom)
+	createPublicationScopeSection(t, ctx, fixture, "Leave cancellation publication race")
 	if err := fixture.repo.Decide(ctx, fixture.adminPrincipalID, fixture.schoolID, leave.ID, true, nil); err != nil {
 		t.Fatalf("approve leave before cancellation race: %v", err)
 	}
