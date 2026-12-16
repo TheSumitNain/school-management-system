@@ -1,3 +1,15 @@
+## CURRENT STATUS — Atomic publication concurrent-writer proof added (2026-12-16)
+
+- **DONE:** V129 owner-controlled publication function and repository transaction: authorization, timezone-row-lock → shared schedule mutex, same-transaction impact revalidation, append-only ledger + version status + audit.
+- **DONE:** Stable publication conflict handling for already-published versions and stale chain dates.
+- **DONE (test added, CI pending):** PostgreSQL integration test races two concurrent publish calls for the same draft/version/date; expects one winner and one stable conflict, then verifies one ledger row, published status and one audit row.
+- **PASS (previous code head):** Happy-path atomic publication and impact preview passed Backend CI `49718512176` on `c672ab601446b1b20d3307141d57b41026237db7`; this does not validate the new concurrent test.
+- **RUNNING:** Backend CI `49718913766` and PR Backend CI `49718918575` for code/test head `d910242d3ea2cbf1b10abae3d08b673a345c440e`.
+- **PENDING:** Failure/rollback proof; publisher-vs-schedule-writer in both transaction orders; mixed default/override and negative assignment/substitution/uncovered blocker integration; then API preview/publish wiring.
+- No persistent `school_management`, production DB, role/grant or production setting changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Atomic publication happy path CI accepted (2026-12-16)
 
 - **DONE:** V129 owner-controlled SECURITY DEFINER publication function and Go `PublishTimetableVersion` transaction workflow. The workflow authorizes, acquires timezone row lock → shared schedule mutex, reloads impact in the same transaction, blocks conflicts/dependencies, appends ledger, transitions version to published and writes audit atomically.
