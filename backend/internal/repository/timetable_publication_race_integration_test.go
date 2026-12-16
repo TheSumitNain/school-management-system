@@ -101,6 +101,42 @@ func waitForPublicationLockWaitBlockedBy(t *testing.T, ctx context.Context, obse
 	}
 }
 
+func waitForBackendLockWaitChainedThrough(t *testing.T, ctx context.Context, observer interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}, waiterPID, upstreamBlockerPID int32, result <-chan error) []string {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		var waitingQueries []string
+		if err := observer.QueryRow(ctx, `
+			SELECT COALESCE(array_agg(COALESCE(a.query, '<unknown>')), ARRAY[]::text[])
+			FROM pg_catalog.pg_stat_activity a
+			WHERE a.datname=current_database()
+			  AND a.pid=$1
+			  AND a.wait_event_type='Lock'
+			  AND EXISTS (
+				SELECT 1
+				FROM unnest(pg_catalog.pg_blocking_pids(a.pid)) AS downstream_blocker(pid)
+				WHERE $2 = ANY(pg_catalog.pg_blocking_pids(downstream_blocker.pid))
+			  )
+		`, waiterPID, upstreamBlockerPID).Scan(&waitingQueries); err != nil {
+			t.Fatalf("inspect PostgreSQL lock-wait chain for waiter pid %d via blocker pid %d: %v", waiterPID, upstreamBlockerPID, err)
+		}
+		if len(waitingQueries) > 0 {
+			return waitingQueries
+		}
+		select {
+		case operationErr := <-result:
+			t.Fatalf("timezone barrier waiter pid %d exited before joining the lock-wait chain: %v", waiterPID, operationErr)
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for PostgreSQL lock waiter pid %d to queue behind a backend blocked by pid %d; observed queries=%q", waiterPID, upstreamBlockerPID, waitingQueries)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func waitForSchoolScheduleMutexWaiters(t *testing.T, ctx context.Context, observer interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, schoolID int64, minimum int) []string {
