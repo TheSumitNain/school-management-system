@@ -2333,3 +2333,13 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Both orders assert the same committed final state: linked timetable entry points to the replacement teacher and assignment, the original assignment has the inclusive school-local end date, and the candidate version is published.
 - This tests serialization under both queue orders; it does not establish that PostgreSQL integration execution has passed. Tests and go vet remain pending.
 - No runtime code, migration, persistent DB, role/grant, or operational timetable read path changed.
+
+
+## 2026-12-16 — Publication/assignment race fixture and cleanup review
+
+- Reviewed both linked teacher-assignment-resolution/publication lock-order tests, their shared setup helper, the PostgreSQL lock-wait observer, and the underlying staff-leave/PostgreSQL integration fixtures.
+- The first-writer observation is deterministic: only the designated operation is started before the one-waiter barrier; its competitor starts only after the shared school-schedule advisory lock is observed waiting. The second barrier observes both waiters before the session-level test barrier is released. The two test wrappers exercise both queue orders independently.
+- The barrier connection is dedicated and session-scoped; normal completion explicitly unlocks it, while test-failure cleanup attempts the unlock before releasing the connection. The test context is bounded to 60 seconds and deliberately uses `context.WithoutCancel(fixture.ctx)` so fixture calendar values survive while the race gets its own timeout/cancellation lifecycle.
+- Fixture creation is guarded by `newPostgresIntegrationRepository` requiring `DBName=school_management_test`. The helper intentionally retains minimal school/user/principal fixtures in that isolated database because system roles are immutable and audit rows can retain actor references; this is not a write to the user's `school_management` database. The race-specific academic, timetable, assignment and replacement-principal rows are unique test fixtures in that same dedicated database.
+- Final-state assertions verify the linked entry remains present with the exact replacement teacher and assignment, the original assignment ends on school-local today, and the candidate version is published. No concrete cleanup, ordering or assertion defect was found in this source review.
+- **NOT EXECUTED:** PostgreSQL integration tests and `go vet` remain pending; this checkpoint is source inspection only. No persistent database, migration, role, grant, runtime code or operational timetable read path changed.
