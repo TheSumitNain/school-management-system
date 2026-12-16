@@ -3469,3 +3469,18 @@ A same-second regression fixture initially added a positive 100ms offset to an i
 Added a focused test for the existing assertion key-ID contract: a 64-character ASCII identifier from the permitted character set is accepted; identifiers over the byte limit, containing separators/whitespace, or containing non-ASCII characters are rejected. No production validation logic or key lifecycle behavior changed.
 
 **Validation:** test source committed; Go tests and go vet were not run. Database key storage, verifier, replay protection, grants and migrations remain unimplemented and blocked on deployment-owner confirmation of the PostgreSQL HMAC primitive, installation authority, trusted schema and ACL model.
+
+
+## 146. Go publication assertion variable-field binding review (2026-12-16)
+
+Completed a source-level review of the 13-field canonical payload against the documented order and V129's seven publication arguments.
+
+- The Go serializer emits the format marker, key ID, operation, permission, actor principal, school, academic year, timetable version, effective date, normalized reason, nullable predecessor, UTC Unix-second issuance time and lowercase-hex nonce in the documented order.
+- Dynamic string fields use UTF-8 byte-count length prefixes. A NULL predecessor is encoded as the exact `-1:` marker; a positive predecessor uses the ordinary length-prefixed decimal representation.
+- V129 independently validates the seven actual publication arguments and currently trims/stores the reason using PostgreSQL `btrim`; its 1–500 UTF-8-octet check matches the Go reason normalizer. V129 does **not** yet read or verify the remaining assertion metadata, HMAC, freshness or nonce. Therefore this source review is Go serializer/documentation parity only, not a database authorization proof.
+- Added `TestTimetablePublicationAssertionBindsEveryVariableField` to prove that changing each of the ten variable assertion fields (key ID, actor, school, academic year, version, effective date, reason, predecessor, issuance second and nonce) changes the canonical payload. Static format/operation/permission fields remain fixed by package constants.
+- No production code, SQL, migration, extension, key storage, role, grant, database or API wiring changed. Go tests and `go vet` were **NOT EXECUTED**.
+
+**Code commit:** `0f8e5dedf2d7995cbbbe03fed4ccf471a4992ccb`.
+
+**Remaining gate:** obtain deployment-owner confirmation of the supported PostgreSQL HMAC primitive, extension installation authority, trusted schema and ACL model before designing/implementing the independent DB verifier and replay ledger. Keep V129 grants and API startup unchanged until that gate is approved.
