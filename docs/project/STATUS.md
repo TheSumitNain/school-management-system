@@ -10406,3 +10406,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **VALIDATION:** New tests have not yet run; no CI result is claimed for the implementation commits.
 - **SAFETY:** Production DB access, migration execution, role/password provisioning, secret-manager writes and deployment changes remain blocked pending separate explicit approval. No production or local DB was accessed.
 - **NEXT:** Complete verifier/replay migration and Go writer integration in source; run targeted tests only after those changes.
+
+
+## CURRENT STATUS — Signed timetable publication implementation (2026-12-16)
+
+- **DONE:** V130 source migration adds fingerprint-only key registry, HMAC assertion verification, 2-minute freshness / 30-second future skew, durable unique nonce consumption, and a publisher-only wrapper. V129's unverified function is private and runtime EXECUTE is revoked by V130.
+- **DONE:** Go publication writer signs a fresh one-time assertion and calls the new wrapper. API conditionally opens a dedicated publisher pool and closes it independently. No runtime credential fallback.
+- **DONE:** Added a deployment-owner fingerprint provisioning/rotation SQL artifact; previous active key receives a 7-day verify-only window, retired key IDs cannot be reused.
+- **PENDING:** Backend CI review; migration/integration tests for invalid HMAC, freshness boundaries, key expiry, duplicate nonce, and rollback atomicity.
+- **BLOCKED (deployment only):** pgcrypto preinstallation, publisher role provisioning, key fingerprint registration, secret-manager configuration, V130 execution, and deployment remain pending separate explicit production approval. No DB or production state changed.
+- **USER FLOW:** No new UI or admin setup steps. Signing, rotation verification, freshness and replay checks remain server-side.
