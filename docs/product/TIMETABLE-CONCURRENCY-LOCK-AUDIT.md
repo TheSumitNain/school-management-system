@@ -2042,3 +2042,15 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Extended the PostgreSQL publication integration test with a disposable trigger that deliberately rejects the publication audit insert after the function has attempted its ledger append and version status transition. The test asserts the transaction leaves zero publication rows and the version remains `draft`, removes the trigger, and then continues into the two-publisher race.
 - Exact code/test head `20391a57f8f697508f0c75a35f75b6f4cff3f084` Backend CI run `49719403371` is queued/in progress. Rollback and prior concurrency coverage are not accepted until this exact head passes.
 - Schedule-writer-first/publisher-first lock-order races remain the next concurrency proof; this rollback test does not replace them.
+
+
+### Section 110 API wiring and rollback-test correction
+
+- The first rollback-test attempt failed because the trigger function and trigger were sent as one multi-statement command and the dollar-quote delimiter was malformed in the generated Go test source. This was a test setup failure, not a production migration/runtime failure.
+- Corrected the test to create the trigger function and trigger in separate SQL statements using an explicit `$fn$` delimiter, and to drop them separately. It still asserts failed audit insertion rolls back both the ledger append and version status.
+- Added service and handler support for read-only publication impact preview and atomic publish; added authenticated routes:
+  - `POST /school/timetable/versions/:versionID/publication-impact`
+  - `POST /school/timetable/versions/:versionID/publish`
+- Added handler tests for authenticated scope/input forwarding, response payloads and invalid payload rejection.
+- Exact code/test head `9520bd7c76c6946d00ac3c34f6d815666977503b` Backend CI `49719905491` is in progress. The failed earlier run `49719403371` is superseded and not accepted.
+- Not yet wired to frontend or operational timetable reads; transaction-order races and mixed-scope/blocker integration tests remain pending.
