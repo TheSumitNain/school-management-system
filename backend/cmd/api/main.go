@@ -28,6 +28,15 @@ type databasePinger interface {
 	Ping(ctx context.Context) error
 }
 
+// validateTimetablePublisherStartupConfig keeps optional publisher credentials
+// fail-closed at the API boundary without opening or activating a publisher pool.
+func validateTimetablePublisherStartupConfig(cfg config.Config) error {
+	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
+		return fmt.Errorf("invalid timetable publisher database configuration: %w", err)
+	}
+	return nil
+}
+
 func setupRouter(
 	db databasePinger,
 	authHandler *handlers.AuthHandler,
@@ -542,11 +551,9 @@ func run() error {
 		return fmt.Errorf("invalid database configuration: %w", err)
 	}
 
-	// Validate the optional publisher credential pair even while publisher
-	// connectivity remains disabled. Misconfigured partial credentials must
-	// not be silently ignored by API startup.
-	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
-		return fmt.Errorf("invalid timetable publisher database configuration: %w", err)
+	// Validate optional publisher credentials without opening a publisher pool.
+	if err := validateTimetablePublisherStartupConfig(cfg); err != nil {
+		return err
 	}
 
 	if err := cfg.ValidateJWT(); err != nil {
