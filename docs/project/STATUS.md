@@ -1,10 +1,10 @@
-## CURRENT STATUS — V129 direct-call test boundary reviewed (2026-12-16)
+## CURRENT STATUS — Publication API capability regression covered (2026-12-16)
 
-- **DONE:** V129 migration-owner CI audit verifies exact function owner, SECURITY DEFINER, fixed search_path and no PUBLIC EXECUTE; details in timetable concurrency audit §§165–166.
-- **DONE:** Reviewed publisher writer tests and CI ordering. Unit coverage proves no runtime-pool fallback and tests PZ001/HMAC primitives; CI audits effective runtime function ACLs.
-- **BLOCKED:** There is no SQL-side HMAC verifier/replay ledger, and `school_runtime` still has V129 EXECUTE. No direct-call rejection test can pass safely until the DB verifier and approved publisher ACL boundary are implemented together. Do not encode the present bypass as expected behavior.
-- **NEXT PENDING:** Continue review of publication API boundary and migration/role integration coverage for any safe, implementation-independent regression tests; then resume only after approved verifier/role contract.
-- **VALIDATION:** Documentation-only update in this batch. Backend CI run `49799627889` and Frontend CI run `49799627977` were last observed in progress; no pass is claimed.
+- **DONE (code):** Added handler regression coverage for publication preview and publish returning HTTP 503 when the optional publication service capability is unavailable. This verifies the API type-assertion boundary fails closed.
+- **DONE (docs):** Timetable concurrency audit §167 records the test and its scope.
+- **BLOCKED:** V129 direct SQL invocation remains a separate DB trust-boundary issue: `school_runtime` still has EXECUTE and no DB-side HMAC verifier/replay ledger exists. The API test does not mitigate that path.
+- **NEXT PENDING:** Review route registration and middleware ordering for the publication endpoints, then cover route-level authentication/permission enforcement without treating handler-level test doubles as proof of database authorization.
+- **VALIDATION:** Test source committed; CI execution is pending. No test pass is claimed.
 - **SAFETY:** No database, role, grant, secret, extension, migration or deployment setting changed. PR #8 remains OPEN + DRAFT; `main` untouched.
 
 
