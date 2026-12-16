@@ -1,3 +1,16 @@
+## CURRENT STATUS — Publication API wired; corrected rollback test (2026-12-16)
+
+- **DONE:** Added service and authenticated handler routes for read-only impact preview and atomic publish:
+  - `POST /school/timetable/versions/:versionID/publication-impact`
+  - `POST /school/timetable/versions/:versionID/publish`
+- **DONE (tests added):** Handler tests cover authenticated school/actor/version/year scoping, input forwarding, success responses and invalid payload rejection.
+- **DONE (test corrected):** Rollback integration now creates audit-rejection trigger function and trigger in separate statements; forced audit failure must leave no ledger row and preserve draft status. The first attempt failed in test SQL setup because its multi-statement/dollar-quote syntax was malformed; that run is superseded.
+- **RUNNING:** Backend CI `49719905491` for code/test head `9520bd7c76c6946d00ac3c34f6d815666977503b`.
+- **PENDING:** Accept exact-head CI; prove schedule-writer-first and publisher-first mutex order; mixed default/override and negative assignment/substitution/uncovered blockers; frontend preview/confirm flow; do not switch operational timetable reads until impact and concurrency evidence is complete.
+- No persistent `school_management`, production database, role/grant setup or production setting changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication rollback test added (2026-12-16)
 
 - **PASS (previous exact code head):** Concurrent same-version publisher test passed Backend CI `49718913766`: one committed publisher and one stable conflict.
