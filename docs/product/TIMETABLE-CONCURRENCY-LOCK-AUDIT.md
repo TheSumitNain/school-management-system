@@ -2010,3 +2010,14 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 
 - Backend CI run [49717911811](https://github.com/TheSumitNain/school-management-system/actions/runs/49717911811) **SUCCESS** on exact application/test head `8f775e2633e5fa9d6cf0af0801a83af15f37d3f1`: disposable migration-owner/runtime-role setup, complete migration chain, restricted-runtime privilege audit, protected-object ownership checks, Go tests including the new publication-impact PostgreSQL integration test, and `go vet` all passed.
 - Documentation-only commits after the tested code/test head do not require rerunning unchanged CI. This pass validates the read-only loader and its one-section/default-scope integration case only; mixed-scope/operational-blocker scenarios and the atomic publisher remain pending.
+
+
+## 109. Atomic timetable publication writer (2026-12-16)
+
+- Added migration V129 with `public.publish_timetable_version`, a narrowly granted `school_owner` SECURITY DEFINER function. It requires the shared school-schedule mutex, validates active actor/school, open academic year, draft/non-legacy version, readiness, effective-date bounds and the exact current chain tip, then appends the publication row, transitions the version to `published`, and writes the publication audit event in one transaction.
+- The function rechecks the expected predecessor under the mutex and returns serialization SQLSTATE `40001` when the chain tip changed. Database unique constraints remain the final guard for duplicate version publication and chain forks. Runtime receives EXECUTE only; no direct publication INSERT or version UPDATE grant is added.
+- Added `PublishTimetableVersion` repository workflow. It authorizes within the transaction, acquires the school timezone row lock then shared schedule mutex, runs the full impact loader through the same transaction, refuses conflicts/assignment/coverage blockers, and invokes V129 only after successful revalidation. Preview is not trusted as a token.
+- Candidate planning and impact loading now explicitly reject legacy-compatibility versions pending conversion/review.
+- Extended the PostgreSQL integration test to call the real atomic writer and verify returned ledger identity/effective date, published version status and exactly one audit row after the prior read-only preview assertion.
+- Exact code/test head `c672ab601446b1b20d3307141d57b41026237db7` has Backend CI `49718512176` in progress and PR Backend CI `49718521063` queued. Do not count this batch validated until the exact-head run completes.
+- Still pending after this batch: publication failure/rollback proof, concurrent same-chain publisher race, schedule-writer-first and publisher-first transaction order tests, mixed default/override integration and API/preview wiring. No live database or production activation.
