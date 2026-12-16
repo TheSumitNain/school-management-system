@@ -207,6 +207,48 @@ func TestNewTimetablePublicationAssertionNonce(t *testing.T) {
 	}
 }
 
+func TestTimetablePublicationAssertionRejectsInvalidUTF8AndMissingEntropy(t *testing.T) {
+	assertion := validTimetablePublicationAssertion()
+	assertion.Reason = string([]byte{0xff, 0xfe})
+	if _, err := assertion.CanonicalBytes(); err == nil {
+		t.Fatal("accepted an invalid UTF-8 reason")
+	}
+
+	assertion = validTimetablePublicationAssertion()
+	assertion.IssuedAt = time.Time{}
+	if _, err := assertion.CanonicalBytes(); err == nil {
+		t.Fatal("accepted a zero issuance timestamp")
+	}
+
+	assertion = validTimetablePublicationAssertion()
+	assertion.Nonce = [32]byte{}
+	if _, err := assertion.CanonicalBytes(); err == nil {
+		t.Fatal("accepted an all-zero nonce")
+	}
+}
+
+func TestVerifyTimetablePublicationAssertionRejectsInvalidKeyAndSignatureLengths(t *testing.T) {
+	assertion := validTimetablePublicationAssertion()
+	key := bytes.Repeat([]byte{0x5a}, timetablePublicationAssertionKeyMinBytes)
+	payload, signature, err := SignTimetablePublicationAssertion(assertion, key)
+	if err != nil {
+		t.Fatalf("SignTimetablePublicationAssertion returned error: %v", err)
+	}
+	if len(signature) != 32 {
+		t.Fatalf("HMAC-SHA-256 signature length = %d, want 32", len(signature))
+	}
+
+	if VerifyTimetablePublicationAssertion(payload, signature, key[:timetablePublicationAssertionKeyMinBytes-1]) {
+		t.Fatal("verified assertion with a key shorter than 256 bits")
+	}
+	for _, size := range []int{0, 31, 33} {
+		malformed := make([]byte, size)
+		if VerifyTimetablePublicationAssertion(payload, malformed, key) {
+			t.Errorf("verified assertion with signature length %d", size)
+		}
+	}
+}
+
 func TestSignTimetablePublicationAssertionRejectsShortKey(t *testing.T) {
 	_, _, err := SignTimetablePublicationAssertion(validTimetablePublicationAssertion(), []byte("short"))
 	if err == nil {
