@@ -2148,3 +2148,13 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Added E2E coverage for preview request shape, returned impact summary, reason-gated confirmation, publish request shape and transition of the version list to published.
 - Exact frontend/backend CI for current code head `0bb488aff41bf6f954c0c7b58b675d5a72f14c22`: PR Frontend CI `49724447969` in progress; Backend CI `49724441534` queued and PR Backend CI `49724447925` pending.
 - Operational timetable reads still do not resolve through the publication ledger; this UI only publishes versions and does not activate runtime timetable consumption.
+
+
+### Section 118 exact-head CI failure correction (2026-12-16)
+
+- Frontend CI [49724576551](https://github.com/TheSumitNain/school-management-system/actions/runs/49724576551) **SUCCESS** on application head `468ce306a05905153a16349ffab14405285dde2f`: TypeScript/Vite build and all four Playwright shards passed.
+- Backend CI [49724576578](https://github.com/TheSumitNain/school-management-system/actions/runs/49724576578) applied the full migration chain and passed disposable owner/runtime separation, restricted-runtime privilege audit and protected-object ownership checks, but Go/PostgreSQL integration failed for two test-harness reasons:
+  1. Detached legacy blocker fixture generated a username longer than the DB's 32-character normalized username limit. The timestamp suffix is now bounded to nine digits.
+  2. Writer-first race waited for a SQL substring that did not match the actual timezone-row lock query. Both race-order observers now match the concrete `public.schools` query issued by `lockAndVerifySchoolTimezone`.
+- Corrective code/test head: `b526611b8156675bef2244ce0418c1644766271e`. Backend CI `49728865959` is running. Do not count the previous backend run as a pass.
+- No production/persistent DB changes; no operational timetable consumer is switched.
