@@ -41,7 +41,7 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM pg_catalog.pg_roles
      WHERE oid=v_publisher_oid
-       AND (rolsuper OR rolinherit OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)
+       AND (NOT rolcanlogin OR rolsuper OR rolinherit OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)
   ) THEN
     RAISE EXCEPTION 'publisher role has a prohibited elevated role attribute';
   END IF;
