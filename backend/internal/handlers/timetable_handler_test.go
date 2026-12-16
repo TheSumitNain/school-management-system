@@ -515,3 +515,20 @@ func TestTimetablePublicationEndpointsFailClosedWhenCapabilityIsUnavailable(t *t
 		})
 	}
 }
+
+
+func TestTimetablePublisherUnavailableReturnsServiceUnavailable(t *testing.T) {
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	timetableError(ctx, repository.ErrTimetablePublisherUnavailable, "Timetable publication")
+
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusServiceUnavailable, recorder.Body.String())
+	}
+	body := recorder.Body.String()
+	if !strings.Contains(body, `"code":"timetable_publisher_unavailable"`) {
+		t.Fatalf("stable publisher-unavailable code missing: %s", body)
+	}
+	if strings.Contains(body, "database") || strings.Contains(body, "connection") {
+		t.Fatalf("internal publisher connection details leaked: %s", body)
+	}
+}
