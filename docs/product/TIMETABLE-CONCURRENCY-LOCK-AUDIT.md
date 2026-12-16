@@ -3380,3 +3380,22 @@ The migration inventory pass is now complete for all **127 existing `.up.sql` fi
 - **NO MUTATIONS:** no source SQL, Go code, roles, grants, secrets, deployment settings, extensions, or database was changed as part of this lineage pass. No tests were run for this documentation-only audit.
 
 **Decision:** the historical fixed-zone expressions found in V063/V070/V071/V080/V082/V086/V087/V088/V089/V093 are superseded for the inspected guard paths by V103/V111–V113. Preserve the V103 migration-owner/ACL verification and the V115/V117/V129 schedule-mutex gates. Do not infer that installed catalog definitions or ACLs are correct from migration source alone.
+
+
+## 140. Critical timezone and publication rollback-path review (2026-12-16)
+
+A targeted down-migration review covered V102–V104, V111–V113, V115, V117, V119–V124, and V129. This pass focuses on reverse behavior of the timezone helper, schedule mutex, and publication function; it is not a complete review of all down-migrations.
+
+### Confirmed reverse behavior
+
+- V103 down restores the prior attendance, student-date, teacher-assignment, class-incharge, and future-substitution trigger function bodies, revokes `school_runtime` execution from `lock_school_timezone_row(bigint)` when the role exists, and drops the helper. The restored bodies contain hard-coded `Asia/Kolkata` date resolution.
+- V102 down likewise restores fixed-`Asia/Kolkata` teacher-subject and class-incharge effective-date guards. V104 down restores the prior fixed-zone substitution assignment lifecycle guard. V111/V112/V113 down restore fixed-zone substitution principal/staff/leave/login/timetable-history guard bodies.
+- Therefore, a rollback across V102–V104 or V111–V113 is not timezone-neutral: it deliberately returns the affected guards to the legacy India-only date semantics. That may be acceptable only if the deployment's school-timezone support and tenant data policy explicitly permit the downgrade; it must not be treated as a routine zero-impact rollback for a multi-timezone deployment.
+- V115 down removes the schedule-mutex triggers and helper. V117 down removes timetable write-mutex and published-content immutability triggers/helpers. V119/V121–V124 down remove or replace version metadata/configuration/readiness functions; V129 down drops `publish_timetable_version(...)`. These are capability removals, not data-preserving reversions of the feature contract.
+- The observed ordering is consistent with descending migration rollback: V117 is reverted before V115, and V113/V112/V111 before V103, so later consumers are removed before the shared guard/helper they depend on. This is source-order evidence only; no rollback was executed.
+
+### Operational gate
+
+Any production rollback plan crossing V103 or V111–V113 must explicitly document the resulting fixed-zone semantics and verify that the affected schools are compatible before execution. Any rollback crossing V115/V117/V129 must account for the removal of schedule serialization, published-content immutability, and the publication procedure; it must not be treated as a simple code rollback while publication data or consumers remain active.
+
+**Decision:** no down-migration was executed or changed. Add rollback compatibility to the release approval checklist. Preserve the current no-DB-mutation boundary and require an explicit deployment owner decision before any rollback touching these migrations.
