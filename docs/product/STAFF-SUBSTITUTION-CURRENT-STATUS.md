@@ -1334,3 +1334,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 follow-up: made the approved-leave-cancellation/publication race assertions non-vacuous by requiring exactly one pre-existing future attendance projection, then verifying it is removed and both cancellation audit events are written. Source commit `c6171df974b9e7f726b68ae9ee111414173d960d`; PostgreSQL tests remain **NOT EXECUTED**.
+
+
+- 2026-12-16 follow-up: publication-vs-leave/assignment race tests now derive their next future Monday from the leave fixture's academic-year bounds and school-local calendar instead of hard-coding 2027-01-04. Assignment start/end and publication/leave dates share that derived date. The broader leave fixture and holiday workflow still use a fixed 2027 dataset; suite-wide fixture expiry is a separate pending maintenance item. Source commits: `f7439852`, `5cd0d9b2`, `c3f7ce49`, `dc41f7af`. **NOT EXECUTED:** PostgreSQL tests and `go vet` remain pending.
