@@ -378,14 +378,17 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	// SECURITY DEFINER function, pg_stat_activity may expose its inner SQL
 	// rather than the outer function-call text. The held row is the unique
 	// blocker, so observe the lock edge without coupling to query text.
-	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "", 1, publisherResult)
+	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "", "transactionid", 1, publisherResult)
 
 	secondWriterResult := make(chan error, 1)
 	go func() {
 		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Second Update", "11:10", "11:50", false)
 		secondWriterResult <- writeErr
 	}()
-	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "%lock_school_timezone_row%", 1, secondWriterResult)
+	// The publisher is already blocked on the held draft row (transactionid).
+	// A second transactionid waiter proves the writer is blocked on the held
+	// timezone row; an advisory wait here would mean it acquired the mutex too early.
+	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "", "transactionid", 2, secondWriterResult)
 	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
 	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
 	if err := <-secondWriterResult; err != nil { t.Fatalf("schedule writer failed after publisher-first commit: %v", err) }
