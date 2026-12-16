@@ -3724,3 +3724,12 @@ A narrow test-intent gap was safe to close without changing database state or ac
 Added `('publish_timetable_version', TRUE)` to that inventory. The existing CI step runs this read-only assertion after all migrations have been applied, so a future ownership regression in V129 now fails the migration-owner audit. The V129 migration's own assertions still check its exact signature, owner, SECURITY DEFINER flag, fixed search_path, PUBLIC EXECUTE revocation and intended runtime grant; this addition extends the cross-migration ownership inventory rather than replacing those checks.
 
 This does not solve the direct-call authorization gap, runtime EXECUTE grant, absent database HMAC verifier/replay ledger, missing publisher login provisioning, or API startup wiring. It does not create the publisher role or alter any grant. The change is a CI test-intent change and will naturally trigger the normal PR backend workflow; no duplicate/manual workflow dispatch was made.
+
+
+## 165. V129 migration-owner audit now pins search_path and PUBLIC ACL (2026-12-16)
+
+Extended the existing read-only `assert_migration_object_ownership.sql` CI check beyond owner/SECURITY DEFINER identity for the exact V129 signature. It now independently requires the function's `proconfig` to contain exactly the pinned `search_path=pg_catalog, public` setting and rejects any PUBLIC EXECUTE ACL entry (including an implicit/default ACL expansion).
+
+The check resolves the exact seven-argument function through `regprocedure`, avoiding an ambiguous name-only match. This complements the V129 migration's own security assertions and makes the migration-owner audit explicitly cover the two critical SECURITY DEFINER hardening properties. It does not alter grants or remove the existing `school_runtime` EXECUTE grant; direct-call authorization remains a separate blocked trust-boundary issue.
+
+This is a CI test-intent change only. No database, role, grant, migration, extension, secret or deployment setting changed. No manual workflow dispatch was made.
