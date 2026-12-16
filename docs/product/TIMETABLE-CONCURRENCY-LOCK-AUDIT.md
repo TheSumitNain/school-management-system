@@ -1976,3 +1976,14 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Backend CI run [49716509619](https://github.com/TheSumitNain/school-management-system/actions/runs/49716509619) **SUCCESS** on exact code/test head `76e42da22100adec0a2eb9cab8f71d579f491c3d`: disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership checks, Go tests including PostgreSQL integration, and `go vet` all passed.
 - The later commits `c18d5083c7f1e8e1e5b5fcd7f5c5bdee5454d288` and `c303ab73ae4944b16b0896a9d7c05e5db15330f9` update only this audit and the project status ledger; no application/test inputs changed. Do not rerun unchanged CI.
 - This validates only the new pure candidate-scope affected-date evaluator and its tests. Cross-scope schedule resolution, DB impact loading, eligibility and operational-record blockers, atomic publication, publication-specific concurrency, and API wiring remain pending.
+
+
+## 108. Read-only publication impact loader (2026-12-16)
+
+- Added `LoadTimetablePublicationImpact` in `backend/internal/repository/timetable_publication_impact_loader.go`. It authorizes `timetable.manage`, loads the candidate version and readiness, rejects a publication ledger whose referenced versions are not published, loads the full school/year append-only publication ledger, and validates a hypothetical append using the same pure chain planner.
+- Expands the candidate's half-open effective interval to school-local dates selected by its immutable weekday mask; resolves the hypothetical candidate together with all existing school-default and section-override chains for every section/date; and loads the distinct selected version entry sets plus the candidate's entries.
+- Applies the resolver's selected version per section/date before evaluating the merged effective allocations. This avoids incorrectly retaining default-version entries in a section where a section override wins, while still detecting teacher, section, and room overlaps across the effective timetable.
+- Added unit coverage for section-specific selected-version filtering, weekday filtering and invalid date rejection.
+- **Boundary:** this is a read-only impact snapshot and allocation-conflict evaluation only. Assignment eligibility, active future substitutions, open uncovered periods, transaction revalidation/atomic append, PostgreSQL publication races, and API wiring remain pending. Preview output must never be treated as a publish token.
+- Code commits: `bb4bd45c`, `43be6495`, `afacd365`, `04ca8519`, `6d1d7e69`, `e7f9e015`. CI status for the latest code head had not yet appeared at documentation time; do not claim validation.
+- No migration, route, persistent database, role, grant, production setting or operational consumer changed. `school_management` remains untouched.
