@@ -1,3 +1,15 @@
+## 2026-12-16 — API shutdown/resource ownership review
+
+- **DONE:** Extracted HTTP listener/server lifecycle into `serveHTTPUntilShutdown`. The API now waits for the Serve goroutine on normal shutdown and also drains it after a shutdown timeout/forced close, so `run()` does not return to deferred database-pool cleanup while the HTTP serving goroutine is still outstanding.
+- **DONE (tests added):** Added coverage that graceful shutdown waits for an active request and that an unexpected listener/Serve failure is surfaced. The test source is committed; exact-head CI remains the validation authority.
+- **RESOURCE ORDER:** `run()` owns both pools. Runtime pool is opened first and deferred first; optional publisher pool is opened second and deferred second, so Go's LIFO defer order closes the publisher pool before the runtime pool after HTTP serving has stopped. The publisher pool is never substituted for the runtime pool.
+- **POOL-SIZING FINDING / PENDING:** `ConnectAs` currently uses pgxpool defaults and does not set explicit per-pool `MaxConns`. Do not guess production connection budgets: final limits need deployment replica count, PostgreSQL connection budget, and reserved capacity for migrations/operations. Before publisher activation, define and validate a bounded publisher pool limit independently of the runtime pool.
+- **CONFIG DOCUMENTATION FINDING:** `backend/.env.example` currently describes publisher credentials as validation-only, while `run()` connects the dedicated pool when the complete approved credential pair and keyring are present. Correct that operator-facing wording before any deployment handoff; do not add credentials or enable the pool in production as part of this work.
+- **CI:** Current source head `6b18f9ab907823997dfb778bbe9c281811f89b6d`. Backend CI [49829185924](https://github.com/TheSumitNain/school-management-system/actions/runs/49829185924) is in progress; Backend CI [49829206042](https://github.com/TheSumitNain/school-management-system/actions/runs/49829206042) and Frontend CI [49829205936](https://github.com/TheSumitNain/school-management-system/actions/runs/49829205936) are pending. No exact-head pass is claimed; do not dispatch duplicate workflows.
+- **SAFETY:** No database, role, grant, migration, extension, secret, persistent data, or deployment was changed. Publisher activation and production provisioning remain blocked pending separate deployment approval.
+
+---
+
 ## 114. PostgreSQL HMAC verifier dependency and text parity review (2026-12-16)
 
 - Reviewed V129 SQL and found a contract mismatch: PostgreSQL `length(text)` counts characters while the Go canonical contract counts UTF-8 octets. Corrected V129 to enforce `octet_length(convert_to(btrim(p_reason),'UTF8')) BETWEEN 1 AND 500`; the Go boundary rejects NUL, which PostgreSQL text cannot represent. The later independent DB HMAC verifier must retain the same byte-count rule and rebuild the exact normalized reason bytes; do not rely on character count.
