@@ -3771,3 +3771,12 @@ API startup now calls `ValidateTimetablePublisherDatabase` immediately after ord
 Extended the existing live-permission route test with publication preview and publish cases. Requests without `timetable.manage` must be forbidden; authorized requests proceed to the handler's existing unavailable-capability response. This confirms route middleware enforcement without implying that the DB direct-call trust boundary is fixed.
 
 No database, role, grant, migration, extension, secret or deployment setting changed. Source/test changes are committed; CI execution is pending.
+
+
+## 170. Isolated API startup validation regression coverage (2026-12-16)
+
+Extracted the optional publisher credential check into `validateTimetablePublisherStartupConfig`, which is called by API startup after ordinary database configuration validation. This keeps the behavior testable without invoking `run()`, opening a database connection, or creating a publisher pool.
+
+Added a table-driven API-package test for four states: publisher disabled (accepted), approved dedicated publisher identity (accepted), partial credentials (rejected), and runtime identity (rejected). This specifically protects the startup call-site contract, complementing the lower-level config parser/validator tests. It does not test or enable network connectivity, role provisioning, or SQL authorization.
+
+No database, role, grant, migration, extension, secret or deployment setting changed. The change is source/test-only; CI execution is pending.
