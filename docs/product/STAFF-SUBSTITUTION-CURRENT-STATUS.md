@@ -1346,3 +1346,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 follow-up: pinned the dynamic fixture year/timezone on each `staffLeaveIntegrationFixture` instance, so date helpers cannot drift across a New Year boundary during a long test run. Source commit: `9d2c6ae7a8b5b0564e6725fcec083bcd7ddadce1`. Tests and `go vet` remain **NOT EXECUTED**.
+
+
+- 2026-12-16 V129 authorization boundary follow-up: confirmed the application currently uses one shared database pool/credential for all repositories, while V129 EXECUTE is granted to `school_runtime`. The supported HTTP publication path performs live `timetable.manage` authorization and the complete lock/impact transaction, but the SECURITY DEFINER function cannot bind its caller-supplied actor ID to that authenticated middleware principal. The concurrency audit now records a dedicated publisher-login/pool design, ACL test requirements, and a hard approval gate. **DESIGN ONLY — NOT IMPLEMENTED:** no migration, role, grant, secret, pool, or production DB changed. Explicit approval is required before those changes.
