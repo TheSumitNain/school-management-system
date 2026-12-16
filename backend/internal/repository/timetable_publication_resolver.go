@@ -294,6 +294,7 @@ type TimetablePublicationCandidate struct {
 	WeekdayMask     int
 	Priority        int
 	VersionStatus   string
+	LegacyCompatibility bool
 	IsReady         bool
 	EffectiveFrom   string
 	Reason          string
@@ -324,6 +325,9 @@ func PrepareTimetablePublicationAppend(
 	}
 	if candidate.VersionStatus != "draft" {
 		return nil, fmt.Errorf("only a draft timetable version can be published")
+	}
+	if candidate.LegacyCompatibility {
+		return nil, fmt.Errorf("legacy compatibility timetable versions require explicit conversion before publication")
 	}
 	if !candidate.IsReady {
 		return nil, fmt.Errorf("timetable version configuration is not ready")
