@@ -388,7 +388,11 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	// The publisher is already blocked on the held draft row (transactionid).
 	// A second transactionid waiter proves the writer is blocked on the held
 	// timezone row; an advisory wait here would mean it acquired the mutex too early.
-	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "", "transactionid", 2, secondWriterResult)
+	// SECURITY DEFINER exposes the helper's inner SELECT against schools in
+	// pg_stat_activity, not the outer lock_school_timezone_row call. Match that
+	// inner row-lock query specifically so unrelated permission-query waits
+	// cannot satisfy this ordering assertion.
+	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "%FROM public.schools%", "transactionid", 1, secondWriterResult)
 	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
 	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
 	if err := <-secondWriterResult; err != nil { t.Fatalf("schedule writer failed after publisher-first commit: %v", err) }
