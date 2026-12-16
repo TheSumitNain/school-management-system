@@ -10444,3 +10444,7 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** Confirm corrected V130/V131 migrations and PostgreSQL assertion integration tests pass in disposable CI. Address only concrete failures.
 - **BLOCKED (production only):** No production role creation, password setting, secret-manager entry, pgcrypto installation, migration, ACL change, or deployment has been performed. Each remains subject to separate explicit production approval.
 - **USER EXPERIENCE:** No new screens, confirmation dialogs, or manual end-user steps. Signing, rotation, expiry, and replay protection are backend-only.
+
+
+- **DONE (tests added):** PostgreSQL integration coverage now includes altered HMAC bytes and rollback of nonce consumption with its transaction, in addition to replay, stale/future assertion, wrong fingerprint, rotation overlap, and expiry cases.
+- **PENDING:** Corrected-head Backend CI and Frontend CI are queued; wait for those existing runs rather than dispatching duplicates.
