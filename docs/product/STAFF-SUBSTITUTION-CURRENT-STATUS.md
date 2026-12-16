@@ -1439,3 +1439,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - **2026-12-16 publication reason validation parity:** fixed an HTTP-boundary mismatch where `strings.TrimSpace` rejected non-breaking-space reason text even though the Go assertion contract and V129 PostgreSQL `btrim` contract trim ASCII spaces only. Handler now uses ASCII-space-only trimming for the empty-reason check; a handler regression test verifies the non-ASCII reason reaches the service unchanged. Audit section 152. Code commits: `71aa0c5b`, `5ec13256` and `0ef7c663` (Unicode-escape fixture correction). Tests and `go vet` **NOT EXECUTED**. No DB/security/deployment wiring changed.
+
+
+- 2026-12-16 publication reason consistency fix: the impact loader previously validated the normalized reason but kept the raw request string in the candidate plan. It now stores the normalized ASCII-space-trimmed reason, aligning preview plan, publication writer/V129 input and the future canonical assertion payload. Source commit `ed9d23cc`; audit section 153, documentation commit `65423a28`. Existing normalization unit coverage applies; tests and `go vet` **NOT EXECUTED**. No DB, migration, extension, role, grant, key or API startup wiring changed.
