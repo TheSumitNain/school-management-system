@@ -189,7 +189,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if len(blockedImpact.Blockers) != 1 || blockedImpact.Blockers[0].Kind != "teacher_assignment_ineligible" {
 		t.Fatalf("expired assignment blockers=%+v; want one teacher_assignment_ineligible blocker", blockedImpact.Blockers)
 	}
-	if _, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, PublishTimetableVersionInput{
+	if _, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
 		EffectiveFrom: effectiveFrom, Reason: "Must not publish with expired assignment",
 	}); !errors.Is(err, ErrTimetablePublicationBlocked) {
 		t.Fatalf("publish with expired teacher assignment error=%v; want ErrTimetablePublicationBlocked", err)
