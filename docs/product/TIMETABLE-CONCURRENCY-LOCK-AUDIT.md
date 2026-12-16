@@ -2054,3 +2054,9 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Added handler tests for authenticated scope/input forwarding, response payloads and invalid payload rejection.
 - Exact code/test head `9520bd7c76c6946d00ac3c34f6d815666977503b` Backend CI `49719905491` is in progress. The failed earlier run `49719403371` is superseded and not accepted.
 - Not yet wired to frontend or operational timetable reads; transaction-order races and mixed-scope/blocker integration tests remain pending.
+
+
+### Section 110 assignment-blocker negative case
+
+- Added an integration negative case: the teacher-subject assignment is temporarily ended on school-local today using the same timezone-row-lock → schedule-mutex order as production writers. The candidate's later effective date must yield exactly one `teacher_assignment_ineligible` blocker, and the publish workflow must return `ErrTimetablePublicationBlocked` without appending a ledger row. The fixture restores the assignment under the same locks before continuing rollback and concurrency checks.
+- Exact code/test head `1b287ea4d344f6ef8a54a71b84b6101fec0bdea1`: Backend CI push `49720048641`, PR Backend CI `49720054847`, and PR Frontend CI `49720054875` pending/queued. The earlier `9520bd7` run does not validate these latest changes.
