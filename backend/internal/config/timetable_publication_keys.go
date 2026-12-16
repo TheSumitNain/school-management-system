@@ -13,17 +13,15 @@ const timetablePublicationKeyBytes = 32
 type TimetablePublicationKeyring struct {
 	ActiveKeyID string
 	ActiveKey   []byte
-	VerifyKeys  map[string][]byte
-}
+	}
 
 // parseTimetablePublicationKeyring accepts a Base64 active key and optional
 // comma-separated keyID:Base64 verify-only entries. Key material is never
 // included in validation errors.
-func parseTimetablePublicationKeyring(activeKeyID, activeEncoded, verifyEncoded string) (TimetablePublicationKeyring, string) {
+func parseTimetablePublicationKeyring(activeKeyID, activeEncoded string) (TimetablePublicationKeyring, string) {
 	activeKeyID = strings.TrimSpace(activeKeyID)
 	activeEncoded = strings.TrimSpace(activeEncoded)
-	verifyEncoded = strings.TrimSpace(verifyEncoded)
-	if activeKeyID == "" && activeEncoded == "" && verifyEncoded == "" {
+	if activeKeyID == "" && activeEncoded == "" {
 		return TimetablePublicationKeyring{}, ""
 	}
 	if activeKeyID == "" || activeEncoded == "" {
@@ -37,12 +35,7 @@ func parseTimetablePublicationKeyring(activeKeyID, activeEncoded, verifyEncoded 
 		return TimetablePublicationKeyring{}, "TIMETABLE_PUBLICATION_SIGNING_KEY must be Base64 encoding of exactly 32 bytes"
 	}
 
-	verifyKeys := make(map[string][]byte)
-	if verifyEncoded != "" {
-		for _, entry := range strings.Split(verifyEncoded, ",") {
-			parts := strings.SplitN(strings.TrimSpace(entry), ":", 2)
-			if len(parts) != 2 {
-				return TimetablePublicationKeyring{}, "TIMETABLE_PUBLICATION_VERIFY_KEYS entries must use keyID:Base64 format"
+	return TimetablePublicationKeyring{}, "TIMETABLE_PUBLICATION_VERIFY_KEYS entries must use keyID:Base64 format"
 			}
 			keyID := strings.TrimSpace(parts[0])
 			if !validPublicationKeyID(keyID) || keyID == activeKeyID {
@@ -58,7 +51,7 @@ func parseTimetablePublicationKeyring(activeKeyID, activeEncoded, verifyEncoded 
 			verifyKeys[keyID] = key
 		}
 	}
-	return TimetablePublicationKeyring{ActiveKeyID: activeKeyID, ActiveKey: activeKey, VerifyKeys: verifyKeys}, ""
+	return TimetablePublicationKeyring{ActiveKeyID: activeKeyID, ActiveKey: activeKey}, ""
 }
 
 func validPublicationKeyID(value string) bool {
@@ -77,7 +70,7 @@ func validPublicationKeyID(value string) bool {
 func (cfg Config) ValidateTimetablePublicationKeys() error {
 	if cfg.TimetablePublisherDBUser == "" && cfg.TimetablePublisherDBPassword == "" &&
 		cfg.TimetablePublicationSigningKeyID == "" && len(cfg.TimetablePublicationSigningKey) == 0 &&
-		len(cfg.TimetablePublicationVerifyKeys) == 0 && cfg.TimetablePublicationKeysError == "" {
+		cfg.TimetablePublicationKeysError == "" {
 		return nil
 	}
 	if cfg.TimetablePublicationKeysError != "" {
