@@ -1328,3 +1328,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 follow-up: reviewed the linked assignment-resolution/publication race helper, both queue-order wrappers, waiter observer and PostgreSQL fixture lifecycle. The first-writer barrier is sequential, the session advisory lock has explicit normal/failure cleanup, and the integration fixture rejects any database other than `school_management_test`. Race-specific records are isolated test data; minimal school/principal fixtures are intentionally retained by the shared integration harness. No source defect found; PostgreSQL tests and `go vet` remain **NOT EXECUTED**.
+
+
+- 2026-12-16 follow-up: completed the invalid publication version-ID test matrix for both preview and publish handlers (nonnumeric, zero and negative IDs; HTTP 400 and no service call). Source commit `82bb0626ee6b37e2d5c924e7bbe23e84c3cf8fe6`. Focused handler tests and exact-head PostgreSQL/vet validation remain **NOT EXECUTED / PENDING**.
