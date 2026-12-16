@@ -887,7 +887,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
-      <Modal open={versionDialogOpen} title="Timetable versions" description="Create draft schedule versions for the selected academic year. Published schedules and automatic effective-date resolution are not enabled yet." onClose={() => { if (!versionSaving) setVersionDialogOpen(false); }} closeDisabled={versionSaving}>
+      <Modal open={versionDialogOpen} title="Timetable versions" description="Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear." onClose={() => { if (!versionSaving && !publicationSaving) setVersionDialogOpen(false); }} closeDisabled={versionSaving || publicationSaving}>
         <div className="timetable-form">
           <section className="timetable-period-impact">
             <div><b>Existing versions</b><strong>{versions.length} {versions.length === 1 ? "version" : "versions"}</strong></div>
@@ -909,8 +909,36 @@ export function TimetableManagementPage({ permissions }: Props) {
                   <p>{versionReadiness.weekday_count}/7 weekdays · {versionReadiness.working_weekday_count} working · {versionReadiness.missing_period_count} working days without a teaching period</p>
                   {versionReadiness.blockers.length > 0 && <ul>{versionReadiness.blockers.map((blocker,index) => <li key={index}>{blocker}</li>)}</ul>}
                 </> : <p>Readiness could not be evaluated. Refresh the version configuration.</p>}
-                <small>This checks weekday and period prerequisites only. It does not publish the version or certify timetable-entry completeness; publication remains disabled until the allocation and publication workflow is implemented.</small>
+                <small>Readiness checks weekday and period prerequisites. The publication preview also checks effective allocations and operational dependencies; publishing always revalidates inside the locked transaction.</small>
               </section>
+              {versions.find(version => version.id === selectedVersionID)?.status === "draft" && <section className="timetable-period-impact" aria-label="Timetable publication preview">
+                <div><b>Publication preview</b><strong>{publicationPreview?.can_publish ? "Ready to publish" : publicationPreview ? "Blocked" : "Preview required"}</strong></div>
+                <label>Effective from *
+                  <input type="date" value={publicationEffectiveFrom} disabled={publicationPreviewLoading || publicationSaving}
+                    onChange={event => { setPublicationEffectiveFrom(event.target.value); setPublicationPreview(null); setPublicationError(""); setPublicationSuccess(""); }}/>
+                </label>
+                <button type="button" className="timetable-secondary" onClick={() => void loadPublicationPreview()}
+                  disabled={!publicationEffectiveFrom || !versionReadiness?.is_ready || publicationPreviewLoading || publicationSaving}>
+                  {publicationPreviewLoading ? "Checking impact…" : "Preview publication impact"}
+                </button>
+                {publicationPreview && <>
+                  <p>{publicationPreview.version.name} · Effective {publicationPreview.effective_from} through {publicationPreview.effective_until_exclusive} (exclusive)</p>
+                  <p>{publicationPreview.affected_dates.length} affected dates · Sections: {publicationPreview.affected_sections.join(", ") || "None"} · Teachers: {publicationPreview.affected_teachers.join(", ") || "None"} · Rooms: {publicationPreview.affected_rooms.join(", ") || "None"}</p>
+                  {publicationPreview.conflicts.length > 0 && <div role="alert"><b>Schedule conflicts</b><ul>{publicationPreview.conflicts.map((item,index) => <li key={index}>{item.date}: allocation conflict</li>)}</ul></div>}
+                  {publicationPreview.blockers.length > 0 && <div role="alert"><b>Publication blockers</b><ul>{publicationPreview.blockers.map((item,index) => <li key={index}>{item.date} · {item.code}: {item.message}</li>)}</ul></div>}
+                  {publicationPreview.warnings.length > 0 && <div><b>Warnings</b><ul>{publicationPreview.warnings.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
+                  <label>Publication reason *
+                    <textarea value={publicationReason} maxLength={500} rows={3} disabled={publicationSaving}
+                      onChange={event => setPublicationReason(event.target.value)} placeholder="Explain why this timetable version is being published."/>
+                  </label>
+                  <button type="button" className="timetable-primary" onClick={() => void confirmPublication()}
+                    disabled={!publicationPreview.can_publish || !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving}>
+                    {publicationSaving ? "Publishing…" : "Confirm publish"}
+                  </button>
+                </>}
+                {publicationError && <p role="alert">{publicationError}</p>}
+                {publicationSuccess && <p role="status">{publicationSuccess}</p>}
+              </section>}
               <form onSubmit={submitTimingSet} className="timetable-form" noValidate>
                 <b>Timing sets</b>
                 {timingSets.length ? <ul>{timingSets.map(set => <li key={set.id}>
