@@ -2193,3 +2193,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - These workflows are the current RUNNING validation; do not start duplicates or call the race proof accepted until both interleavings and full backend CI pass.
 - Operational timetable consumers remain on legacy reads. Production runtime identity/effective privileges and authenticated live acceptance remain release gates. No persistent database, role/grant, secret or deployment setting changed.
 
+
+
+## 123. Empty candidate schedule must still scan detached future covers (2026-12-16)
+
+- Found a guard-placement defect in `LoadTimetablePublicationImpact`: the future active-substitution/open-uncovered scan was nested under `len(impactEntryIDs) > 0`. A valid empty candidate schedule can have zero candidate entry IDs but still detach legacy lessons with future operational records.
+- Changed the guard to execute when either candidate entry IDs or detached future entry IDs are present. Assignment-eligibility validation receives empty arrays when there are no candidate entries; detached operational-record validation remains independent.
+- Added PostgreSQL regression coverage to `timetable_publication_detachment_integration_test.go`: create a valid empty Monday replacement (working weekday and non-break period, no entries) while the legacy Monday schedule has a future active substitution and open uncovered decision. Preview must return both exact record identities and publish must be blocked.
+- Code/test commits: `d87c21944761bc9686ac3adbb920f91133d3779a` and `420ae4ba98e47b30e85fd025f2cec6d1babacc73`. Exact-head PostgreSQL integration + `go vet` remain pending; do not switch operational timetable reads.
+- No migration, database, role, grant, or production setting changed.
