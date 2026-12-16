@@ -3693,3 +3693,25 @@ Required PostgreSQL integration tests, using the actual restricted publisher log
 ### F. Decisions intentionally not made
 
 Do not implement V130 or change V129 grants until deployment owner confirms: (a) approved HMAC primitive and exact installed schema/function signature, (b) authority and rollback plan for extension installation, (c) key provisioning/rotation/custody and clock synchronization, (d) the exact publisher/runtime login and effective membership/ACL, and (e) whether the publisher is a separate service boundary or merely a separate DB pool in the same process. No extension, role, key, grant, migration or database was changed in this design batch.
+
+
+## 163. Publisher activation wiring and CI capability audit (2026-12-16)
+
+This source-only audit checked whether the §162 design can be implemented safely against the currently committed startup and CI topology.
+
+### Findings
+
+1. `ConnectTimetablePublisher` exists in `backend/internal/database/connection.go`, and configuration validation requires the optional `TIMETABLE_PUBLISHER_DB_USER` / password pair together. However, `backend/cmd/api/main.go` still calls only `database.Connect(ctx, cfg)` and constructs `repository.NewAcademicRepository(db)`. It never calls `ConnectTimetablePublisher` or `NewAcademicRepositoryWithPublicationDB`. Therefore the dedicated publisher connection is not wired into the running API at all; the current production writer returns `ErrTimetablePublisherUnavailable` even if the optional credentials are configured.
+2. `backend/.env.example` documents no publisher credential pair, and `.github/workflows/backend-ci.yml` provisions only `school_owner`, `school_migrator` and `school_runtime`. It does not create a `school_timetable_publisher` login, grant a publisher-only function privilege, or test its effective ACL.
+3. Backend CI uses the stock `postgres:18` service and the inspected workflow does not install or enable `pgcrypto` (nor any other HMAC extension). This is not evidence that a deployment lacks the extension; it is evidence that the current CI contract does not provision or assert the crypto primitive needed by V130. V130 cannot safely assume it exists.
+4. V129 explicitly grants `public.publish_timetable_version(...)` EXECUTE to `school_runtime`; it does not grant the function to `school_timetable_publisher`. V129 also requires the caller to pre-acquire the timezone row lock and schedule advisory mutex, while the SQL function verifies only the latter. Thus simply wiring the optional pool or renaming the login would neither close direct runtime invocation nor establish the §162 trust boundary.
+5. `TimetablePublicationAssertion`, canonical serialization, nonce generation, HMAC-SHA-256 signing and signature verification are currently Go-side primitives with unit tests. The production publication writer does not construct/sign an assertion or transport it to SQL. No database verifier or replay ledger exists in the inspected V129 migration.
+
+### Disposition
+
+- Do not wire the optional publisher pool into API startup as an isolated change: V129 has no DB assertion verifier and the dedicated login is not provisioned/granted by the committed CI contract. Doing so could expose a misleading partially activated publisher path without the required DB trust boundary.
+- Do not grant the dedicated role or revoke runtime EXECUTE speculatively. Both changes require the deployment owner's effective ACL/login inventory and a coordinated guarded-function migration.
+- Do not add a V130 migration using assumed `pgcrypto`; first make the CI disposable PostgreSQL service explicitly provision the approved primitive and dedicated publisher role, then assert the actual role capabilities in integration tests.
+- The safe next implementation batch, after deployment decisions are supplied, is a coordinated change across V130, CI provisioning/ACL assertions, API startup pool wiring, repository constructor injection, and writer assertion signing/transport. These must land together behind fail-closed configuration, not as independent partial changes.
+
+No application code, migration, extension, role, grant, secret, DB or deployment setting was changed in this audit.
