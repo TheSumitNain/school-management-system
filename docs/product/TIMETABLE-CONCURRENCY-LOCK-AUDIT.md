@@ -1,3 +1,14 @@
+## 108. Explicit timetable publisher connection boundary (2026-12-16)
+
+- AcademicRepository now has separate runtime (db) and publication (publicationDB) dependencies. Existing NewAcademicRepository(db) configures runtime access only; it deliberately does not alias the runtime pool as the publisher.
+- NewAcademicRepositoryWithPublicationDB(runtimeDB, publisherDB) is the explicit injection point. PublishTimetableVersion starts its complete authorization → timezone lock → school schedule mutex → impact reload → V129 publication → commit transaction on publicationDB. The transaction-scoped impact loader continues using the same transaction, so the locks and append remain atomic.
+- If the publisher dependency is absent, publication returns ErrTimetablePublisherUnavailable before opening a transaction. There is no runtime-pool fallback. Preview and ordinary academic/guardian/attendance/staff-substitution operations remain on the runtime repository.
+- Publication integration fixtures now use the explicit constructor. At this stage they pass the same disposable fixture pool for both arguments to preserve existing test coverage; this proves the injection seam, not restricted-role privilege separation. Deployment/CI role proof still requires the dedicated publisher identity.
+- API startup intentionally continues to construct the runtime-only repository. Publisher credentials, role provisioning, grants, migrations, secrets and school_management were not changed. Do not enable publisher startup wiring until provisioning evidence and deployment review are approved.
+- Code commits: 01810e25627e49fd215ca07b66fb19a54e2a4aa7 (repository dependency), 95e1cb4b3190ae744b66287d63d33430aba95613 (fail-closed writer), d1001b5a19ff9566e5003db4b7a16b829bfbfd8f, 814d3689f5fe1fb46290c4d772b3ae4b6396600b and 9fb150eaf68af8dfb10ad44f78ca8faeb59e8ce7 (integration fixture injection). Tests have NOT BEEN EXECUTED in this environment.
+
+---
+
 
 ## 107. Affected-date allocation conflict expansion (2026-12-16)
 
