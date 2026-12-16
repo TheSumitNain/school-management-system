@@ -1343,3 +1343,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 follow-up: the publication-detachment integration test no longer embeds the isolated 2026–2027 academic year or 2027-01-04. Its academic-year window and assignment/publication dates now derive from school-local today and the next Monday. Source commit: `63a87172a2b7e6e81b5edb739d81354eaa7a2e05`. PostgreSQL integration and `go vet` remain **NOT EXECUTED**.
+
+
+- 2026-12-16 follow-up: pinned the dynamic fixture year/timezone on each `staffLeaveIntegrationFixture` instance, so date helpers cannot drift across a New Year boundary during a long test run. Source commit: `9d2c6ae7a8b5b0564e6725fcec083bcd7ddadce1`. Tests and `go vet` remain **NOT EXECUTED**.
