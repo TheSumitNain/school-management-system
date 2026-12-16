@@ -1412,3 +1412,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - **2026-12-16 Go caller audit (verified subset):** inspected seven production repository files; identified 19 direct shared-timezone-lock call/delegation sites across timetable publication, academic assignments, substitutions, leave, staff attendance and student attendance. The inventory is explicitly incomplete because all 294 backend Go files were not scanned and GitHub code search returned no indexed matches. See Section 133 in TIMETABLE-CONCURRENCY-LOCK-AUDIT.md. No application code, SQL, role/grant or database changes; tests NOT EXECUTED.
+
+
+- 2026-12-16 timezone-lock caller follow-up: traced the attendance wrappers to their transitive production uses. Student-attendance wrapper: 2 invocations; staff-attendance wrapper: 6 invocations. The wrappers preserve the shared helper delegation and validated calendar snapshot; these are transitive uses, not extra direct helper calls. Audit section 134 records the exact scope and keeps the repository-wide scan explicitly incomplete. No code/SQL/ACL/role/DB changes; tests NOT EXECUTED.
