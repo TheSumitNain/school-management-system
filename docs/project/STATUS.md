@@ -1,3 +1,14 @@
+## CURRENT STATUS — Timetable publication impact validation (2026-12-16)
+
+- **DONE:** Added the pure affected-date allocation evaluator in `backend/internal/repository/timetable_publication_impact.go`; focused unit tests cover weekday/date selection, shared-resource conflicts, adjacent half-open intervals, and invalid inputs. See audit section 107.
+- **RUNNING:** Backend CI run `49716389468` for code/test head `d0067057f5b8110c62d196787dafa15b0bf4104d`. Reuse this run; do not start duplicate CI.
+- **PENDING:** Build the read-only impact loader that loads candidate version entries/periods and the applicable published scopes for every affected section/date; add assignment eligibility and the decided active-future-cover/open-uncovered hard-block checks. Then implement the owner-controlled atomic publication function/repository transaction and publication-specific two-order PostgreSQL proof before wiring the route.
+- **SCOPE LIMIT:** The new evaluator only checks entries inside the candidate version/scope. It does not yet evaluate cross-scope collisions or operational records and is not publishability proof.
+- Development implementation and disposable PostgreSQL CI are authorized per audit section 100. Production runtime evidence remains a future release gate. Do not apply migrations or access/modify persistent `school_management`; no database, role, grant, route, production setting or operational consumer changed in this batch.
+- PR #8 remains OPEN + DRAFT; `main` remains untouched.
+
+---
+
 ## CURRENT STATUS — Timetable version lifecycle (2026-12-15)
 
 - **DONE — persistent AI-agent operating instructions:** root `AGENTS.md` now requires every supported repository coding agent to read the project workflow rules and current status before acting; `docs/project/AI-AGENT-WORKFLOW-RULES.md` records session startup, DONE/RUNNING/PENDING/BLOCKED discipline, CI restraint, implementation evidence, database/deployment safety, documentation updates and batch close-out. This makes the rules repository-persistent rather than chat-only. Agents/tools that do not automatically load repository instructions must still be explicitly directed to read `AGENTS.md` at session start. Documentation-only change; no application/test input changed and no CI run is warranted.
