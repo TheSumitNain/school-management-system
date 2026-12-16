@@ -313,6 +313,24 @@ func TestResolveTimetablePublicationForDateUsesDateThenPublicationIDTieBreakers(
 	}
 }
 
+func TestTimetablePublicationAffectedDatesRejectsPostgreSQLYearZeroAndNonCanonicalDates(t *testing.T) {
+	tests := []struct {
+		name, start, end string
+	}{
+		{name: "year-zero start", start: "0000-12-31", end: "0001-01-02"},
+		{name: "year-zero end", start: "0001-01-01", end: "0000-12-31"},
+		{name: "non-canonical start", start: "0001-1-01", end: "0001-01-02"},
+		{name: "non-canonical end", start: "0001-01-01", end: "0001-1-02"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := TimetablePublicationAffectedDates(tt.start, tt.end, "all_week", 127); err == nil {
+				t.Fatal("expected PostgreSQL DATE domain validation error")
+			}
+		})
+	}
+}
+
 func TestPrepareTimetablePublicationAppendRejectsYearZeroAcademicBoundaries(t *testing.T) {
 	candidate := TimetablePublicationCandidate{
 		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
