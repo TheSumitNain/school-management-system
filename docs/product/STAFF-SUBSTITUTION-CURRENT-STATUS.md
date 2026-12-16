@@ -1264,3 +1264,5 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Source review confirmed publication preview/publish handlers use authenticated middleware actor/school context and reject malformed/nonpositive version path IDs before calling the service. Repository methods still perform authoritative `timetable.manage` checks and tenant-scoped version resolution.
 - Added handler regression cases for nonnumeric, zero and negative version IDs on both preview and publish endpoints; each asserts HTTP 400 and no service invocation. Commit: `4ba7daccda7964aefb8e92802865b8d5db9b215e`.
 - **PENDING:** run focused handler tests, then exact-head PostgreSQL integration + `go vet`; no test pass is claimed. Persistent DB, migrations, roles, grants and operational timetable reads remain unchanged.
+
+- Compile-readiness follow-up added the missing `net/http` test import in commit `9d3e64462c757e5ae408dc72a7988e98a6e7bcfe`; focused tests remain pending.
