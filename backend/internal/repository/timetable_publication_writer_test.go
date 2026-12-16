@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -65,12 +67,17 @@ func TestNewAcademicRepositoryDoesNotConfigurePublisherDatabase(t *testing.T) {
 }
 
 func TestTimetablePublicationAuthorizationSQLStateHasDedicatedMapping(t *testing.T) {
-	err := timetablePublicationWriteError(&pgconn.PgError{Code: "PZ001", Message: "sensitive verifier detail"})
+	err := timetablePublicationWriteError(fmt.Errorf("append timetable publication: %w", &pgconn.PgError{
+		Code: "PZ001", Message: "sensitive verifier detail",
+	}))
 	if !errors.Is(err, ErrTimetablePublicationAuthorization) {
 		t.Fatalf("PZ001 mapped to %v, want ErrTimetablePublicationAuthorization", err)
 	}
 	if errors.Is(err, ErrTimetablePublicationConflict) || errors.Is(err, ErrInvalidTimetableInput) {
 		t.Fatalf("PZ001 must not be mapped as conflict or invalid input: %v", err)
+	}
+	if strings.Contains(err.Error(), "sensitive verifier detail") {
+		t.Fatalf("repository error leaked database verifier detail: %v", err)
 	}
 }
 
