@@ -228,3 +228,20 @@ SELECT role_path,
 FROM membership_paths
 ORDER BY depth, role_path;
 
+
+
+\echo '=== Timetable publication direct-execution boundary (explicit review signal) ==='
+SELECT :'runtime_role' AS audited_role,
+       COALESCE(pg_catalog.pg_get_userbyid(p.proowner), '<function not installed>') AS function_owner,
+       COALESCE(p.prosecdef, FALSE) AS security_definer,
+       CASE
+         WHEN p.oid IS NULL THEN 'NOT_INSTALLED'
+         WHEN pg_catalog.has_function_privilege(:'runtime_role', p.oid, 'EXECUTE')
+           THEN 'REVIEW_REQUIRED: role can directly invoke publication SECURITY DEFINER function'
+         ELSE 'RESTRICTED: role cannot directly invoke publication function'
+       END AS publication_execution_boundary
+FROM (SELECT pg_catalog.to_regprocedure(
+        'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'
+      ) AS function_oid) target
+LEFT JOIN pg_catalog.pg_proc p ON p.oid = target.function_oid;
+
