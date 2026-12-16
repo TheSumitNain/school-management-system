@@ -1,10 +1,10 @@
-## CURRENT STATUS — V129 SECURITY DEFINER audit tightened (2026-12-16)
+## CURRENT STATUS — V129 direct-call test boundary reviewed (2026-12-16)
 
-- **DONE (code):** The migration-owner CI audit checks exact V129 function ownership and SECURITY DEFINER state, exact signature, pinned `search_path=pg_catalog, public`, and absence of PUBLIC EXECUTE.
-- **DONE (docs):** Audit §165 records the added assertions and explicitly preserves the unresolved runtime direct-call grant as a separate blocker.
-- **STILL BLOCKED:** V129 still grants EXECUTE to `school_runtime`; there is no DB HMAC verifier/replay ledger or confirmed publisher-role trust boundary. Do not revoke/grant roles or activate V130 without deployment-owner ACL, crypto and key-custody decisions.
-- **NEXT PENDING:** Inspect CI's actual execution order and ensure the migration-owner audit runs after V129 and against the intended migration-owner connection; then extend restricted-role negative tests only within the approved disposable CI setup.
-- **VALIDATION:** Test-intent code change committed; rely on the normal PR workflow, do not manually dispatch a duplicate. No local DB test is claimed.
+- **DONE:** V129 migration-owner CI audit verifies exact function owner, SECURITY DEFINER, fixed search_path and no PUBLIC EXECUTE; details in timetable concurrency audit §§165–166.
+- **DONE:** Reviewed publisher writer tests and CI ordering. Unit coverage proves no runtime-pool fallback and tests PZ001/HMAC primitives; CI audits effective runtime function ACLs.
+- **BLOCKED:** There is no SQL-side HMAC verifier/replay ledger, and `school_runtime` still has V129 EXECUTE. No direct-call rejection test can pass safely until the DB verifier and approved publisher ACL boundary are implemented together. Do not encode the present bypass as expected behavior.
+- **NEXT PENDING:** Continue review of publication API boundary and migration/role integration coverage for any safe, implementation-independent regression tests; then resume only after approved verifier/role contract.
+- **VALIDATION:** Documentation-only update in this batch. Backend CI run `49799627889` and Frontend CI run `49799627977` were last observed in progress; no pass is claimed.
 - **SAFETY:** No database, role, grant, secret, extension, migration or deployment setting changed. PR #8 remains OPEN + DRAFT; `main` untouched.
 
 
