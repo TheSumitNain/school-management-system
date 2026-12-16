@@ -3216,3 +3216,24 @@ This pass did not fetch and inspect all 294 Go files in the backend tree. The Gi
 - migration-defined triggers and any non-repository writers.
 
 **Decision:** confirmed callers now span six domain repositories and 19 direct call/delegation sites in the inspected subset. The inventory is not yet exhaustive. No Go code, SQL, migration, role, grant or database was changed; no tests were run.
+
+
+## 134. Attendance wrapper fan-out — verified transitive uses (2026-12-16)
+
+This pass followed the two attendance-side wrapper functions into their concrete production callers. It improves the call graph for the already inspected repository files; it does **not** close the repository-wide scan.
+
+| Wrapper | Definition / delegation | Production invocations confirmed |
+|---|---|---|
+| `lockAttendanceSchoolTimezone(ctx, tx, schoolID, timezone)` | `internal/repository/attendance_repository.go`; delegates directly to `lockAndVerifySchoolTimezone`. | 2 calls in the same file, in the attendance-record write/correction transactions (around source lines 211 and 260 at this revision). |
+| `lockStaffAttendanceSchoolTimezone(ctx, tx, schoolID)` | `internal/repository/staff_attendance_repository.go`; obtains the validated school calendar from context, resolves its timezone, then delegates to `lockAndVerifySchoolTimezone`. | 6 calls in the same file, across single-record marking, leave-linked attendance operations, update, and bulk marking (around source lines 477, 529, 570, 651, 751 and 799 at this revision). |
+
+The transitive graph therefore adds 8 confirmed wrapper invocations to the 19 direct helper call/delegation sites recorded in Section 133. These are not 8 additional direct calls to the helper: the two wrapper definitions are the delegation points. The staff-attendance wrapper's six invocations all execute after the transaction begins and before the later staff timeline/profile/attendance/leave locks visible in the inspected paths. The student-attendance wrapper's two invocations likewise precede the subsequent attendance identity/row work in those transactions.
+
+### What this establishes — and what it does not
+
+- The helper's capability is reached transitively from both student-attendance and staff-attendance write paths; the staff wrapper also depends on a validated calendar in request context.
+- A privilege redesign must preserve wrapper behavior, the context-derived timezone snapshot, and the current first-lock ordering—not merely update the six repository files listed in Section 133.
+- This is still a partial source scan. No complete backend tree was available through the inspected GitHub search interface (symbol searches returned no indexed matches), and no claim is made that all wrapper definitions, indirect callers, raw SQL references, or non-Go writers have been found.
+- The exact call counts are revision-specific and should be regenerated from a full checkout/tree before any ACL or capability migration.
+
+**Decision:** retain the Section 131 security hold. Do not change helper EXECUTE ACLs, trigger security modes, roles, schemas, migrations, or database state on the strength of this partial call graph. No application code or SQL changed; no tests were run.
