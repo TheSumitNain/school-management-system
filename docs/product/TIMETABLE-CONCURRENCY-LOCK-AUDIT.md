@@ -3461,3 +3461,9 @@ Added focused Go test-source coverage for the timestamp portion of the V129 auth
 This pins the existing IssuedAt.UTC().Unix() behavior without changing the canonical format, key handling, signing, database verifier, or publication call chain.
 
 **Validation:** test source committed; Go tests and go vet were not run in this batch. This is source-level regression coverage only and does not establish PostgreSQL verifier parity or authorize any database/ACL change.
+
+## 145. Publication assertion key-ID allowlist regression (2026-12-16)
+
+Added a focused test for the existing assertion key-ID contract: a 64-character ASCII identifier from the permitted character set is accepted; identifiers over the byte limit, containing separators/whitespace, or containing non-ASCII characters are rejected. No production validation logic or key lifecycle behavior changed.
+
+**Validation:** test source committed; Go tests and go vet were not run. Database key storage, verifier, replay protection, grants and migrations remain unimplemented and blocked on deployment-owner confirmation of the PostgreSQL HMAC primitive, installation authority, trusted schema and ACL model.
