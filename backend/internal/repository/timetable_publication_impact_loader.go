@@ -596,6 +596,11 @@ func (r *AcademicRepository) LoadTimetablePublicationImpactForVersion(
 	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
 		return nil, ErrInvalidTimetableInput
 	}
+	// Authorize before resolving the version's academic year so callers without
+	// timetable access cannot use version IDs to distinguish existing resources.
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, err
+	}
 	var academicYearID int64
 	if err := r.db.QueryRow(ctx, `
 		SELECT academic_year_id FROM public.timetable_versions
