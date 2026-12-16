@@ -3506,3 +3506,10 @@ The independent PostgreSQL verifier remains blocked on deployment-owner confirma
 Source review found that the assertion rejected Go's zero time but still accepted a non-zero timestamp before the Unix epoch. Such a value cannot be a legitimate issuance instant for this deployment contract and would only be rejected later by the planned database freshness verifier. Tightened canonicalization to fail closed when the UTC Unix-second value is zero or negative, and added a regression case for a pre-epoch timestamp. This is an input-contract guard only; it does not replace database-side freshness enforcement or activate signing in the publication call chain.
 
 Code commits: `83d123dd0e20baabf06193c873d5f5c698810e2e` and `5f24fad1cc5f0b95b86092979b49e16a1278d9a5`. Tests and go vet were **NOT EXECUTED**. No SQL, migration, extension, key storage, role, grant, database, or API wiring changed.
+
+
+## 149. PostgreSQL connection password opacity (2026-12-16)
+
+Source review of the opt-in publisher connector found that the shared `ConnectAs` identity check used `strings.TrimSpace(password)` to decide whether a password was present. PostgreSQL passwords are opaque values: whitespace is significant, and a non-empty all-space password must not be silently rejected or normalized by a generic connection helper. Extracted identity validation and changed it to reject only an exactly empty password while continuing to reject blank usernames. The publisher-specific configuration validator retains its explicit non-blank policy, so this does not weaken the dedicated publisher credential policy.
+
+Added focused source tests for all-space password acceptance and empty/blank credential rejection. Commits: `a072f079ab7bde3ac51ebd4136806ad38706411e` and `992e835f6beee1614528b5b10300fff2780beb50`. Tests and go vet were **NOT EXECUTED**; no connection was made and no database, migration, role, grant, secret or API startup setting changed.
