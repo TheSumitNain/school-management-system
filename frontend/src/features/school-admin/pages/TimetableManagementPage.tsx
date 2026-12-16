@@ -285,6 +285,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     setPublicationPreview(null);
     setPublicationReason("");
     setPublicationError("");
+    setPublicationSuccess("");
     setConfigurationLoading(true);
     setConfigurationError("");
     try {
