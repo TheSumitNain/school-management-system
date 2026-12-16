@@ -51,7 +51,9 @@ func (a TimetablePublicationAssertion) CanonicalBytes() ([]byte, error) {
 		return nil, ErrInvalidTimetablePublicationAssertion
 	}
 	effectiveDate, err := time.Parse("2006-01-02", a.EffectiveFrom)
-	if err != nil || effectiveDate.Format("2006-01-02") != a.EffectiveFrom {
+	// PostgreSQL DATE has no year zero; reject it here so the signed domain
+	// cannot contain a date that PostgreSQL cannot represent identically.
+	if err != nil || effectiveDate.Year() < 1 || effectiveDate.Format("2006-01-02") != a.EffectiveFrom {
 		return nil, ErrInvalidTimetablePublicationAssertion
 	}
 	// Match PostgreSQL btrim(text)'s default behavior: trim ASCII spaces only.
