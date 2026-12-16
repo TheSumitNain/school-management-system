@@ -381,5 +381,5 @@ func (h *TimetableHandler) PublishVersion(c *gin.Context) {
 	publication, err := service.PublishVersion(timetableOperationContext(c), actor, schoolID, versionID,
 		repository.PublishTimetableVersionInput{EffectiveFrom:req.EffectiveFrom, Reason:req.Reason})
 	if err != nil { timetableError(c, err, "Timetable publication"); return }
-	c.JSON(http.StatusCreated, gin.H{"status":"success","publication":publication})
+	c.JSON(http.StatusCreated, gin.H{"status":"success","publication":publication,"message":"Timetable version published successfully"})
 }
