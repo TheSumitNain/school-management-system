@@ -315,22 +315,22 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	if len(impactEntryIDs) > 0 {
 		assignmentRows, queryErr := r.db.Query(ctx, `
 			SELECT impact.cover_date::text,impact.timetable_entry_id
-			FROM unnest($2::date[],$3::bigint[]) AS impact(cover_date,timetable_entry_id)
+			FROM unnest($2::text[],$3::bigint[]) AS impact(cover_date,timetable_entry_id)
 			JOIN public.timetable_entries te
 			  ON te.id=impact.timetable_entry_id AND te.school_id=$1
 			LEFT JOIN public.teacher_subject_assignments a
 			  ON a.id=te.teacher_subject_assignment_id AND a.school_id=te.school_id
 			 AND a.academic_year_id=te.academic_year_id AND a.section_id=te.section_id
 			 AND a.subject_id=te.subject_id AND a.teacher_principal_id=te.teacher_principal_id
-			 AND a.revoked_at IS NULL AND a.effective_from<=impact.cover_date
-			 AND (a.effective_to IS NULL OR a.effective_to>=impact.cover_date)
+			 AND a.revoked_at IS NULL AND a.effective_from<=impact.cover_date::date
+			 AND (a.effective_to IS NULL OR a.effective_to>=impact.cover_date::date)
 			LEFT JOIN public.staff_profiles sp
 			  ON sp.principal_id=te.teacher_principal_id AND sp.school_id=te.school_id
 			LEFT JOIN public.users u
 			  ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
 			WHERE a.id IS NULL OR sp.principal_id IS NULL
 			   OR sp.employment_status<>'active'
-			   OR (sp.employment_end_date IS NOT NULL AND sp.employment_end_date<impact.cover_date)
+			   OR (sp.employment_end_date IS NOT NULL AND sp.employment_end_date<impact.cover_date::date)
 			   OR u.status IS DISTINCT FROM 'active'
 			ORDER BY impact.cover_date,impact.timetable_entry_id`,
 			schoolID, impactDates, impactEntryIDs)
@@ -368,7 +368,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 					SELECT 1 FROM public.%s record
 					WHERE record.school_id=$1
 					  AND record.timetable_entry_id=impact.timetable_entry_id
-					  AND record.cover_date=impact.cover_date
+					  AND record.cover_date=impact.cover_date::date
 					  AND record.status=$4
 				)
 				ORDER BY impact.cover_date,impact.timetable_entry_id`, kind.table)
