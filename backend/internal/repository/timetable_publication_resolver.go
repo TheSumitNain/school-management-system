@@ -337,9 +337,9 @@ func PrepareTimetablePublicationAppend(
 	if !candidate.IsReady {
 		return nil, fmt.Errorf("timetable version configuration is not ready")
 	}
-	reason := strings.TrimSpace(candidate.Reason)
-	if reason == "" || utf8.RuneCountInString(reason) > 500 {
-		return nil, fmt.Errorf("publication reason must contain 1 to 500 characters")
+	reason, reasonErr := normalizeTimetablePublicationReason(candidate.Reason)
+	if reasonErr != nil {
+		return nil, fmt.Errorf("publication reason must contain 1 to 500 UTF-8 bytes after ASCII-space trimming")
 	}
 	switch candidate.ScopeType {
 	case "school_default":
