@@ -384,6 +384,10 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	timezoneBarrier, err := fixture.pool.Begin(ctx)
 	if err != nil { t.Fatalf("begin publisher-first timezone row barrier: %v", err) }
 	defer func() { _ = timezoneBarrier.Rollback(context.Background()) }()
+	var timezoneBarrierPID int32
+	if err := timezoneBarrier.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&timezoneBarrierPID); err != nil {
+		t.Fatalf("read timezone barrier backend pid: %v", err)
+	}
 	timezoneBarrierResult := make(chan error, 1)
 	go func() {
 		timezoneBarrierResult <- timezoneBarrier.QueryRow(ctx, `
@@ -401,17 +405,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	// The exclusive timezone-row request is queued behind the publisher's
 	// SHARE lock. The writer's SHARE request must queue behind that exclusive
 	// request, so both sessions wait on transaction IDs involving schools.
-	schoolRowWaiters := waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "%FROM public.schools%", "transactionid", 2, secondWriterResult)
-	barrierObserved := false
-	for _, query := range schoolRowWaiters {
-		if strings.Contains(query, "timetable-publication-timezone-row-barrier") {
-			barrierObserved = true
-			break
-		}
-	}
-	if !barrierObserved {
-		t.Fatalf("expected the timezone barrier among school-row lock waiters, observed %q", schoolRowWaiters)
-	}
+	waitForPublicationLockWaitBlockedBy(t, ctx, versionBarrier, "%FROM public.schools%", "transactionid", timezoneBarrierPID, secondWriterResult)
 	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
 	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
 	if err := <-timezoneBarrierResult; err != nil { t.Fatalf("timezone barrier failed after publisher commit: %v", err) }
