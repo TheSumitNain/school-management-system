@@ -333,4 +333,50 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if publicationCount != 1 {
 		t.Fatalf("publication audit rows=%d, want exactly 1", publicationCount)
 	}
+
+	// Publisher-first order: hold the next draft's row so its publisher owns
+	// timezone + schedule mutex while blocked inside V129. A real period writer
+	// must wait at the timezone-row lock and proceed only after publish commits.
+	secondVersion, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: academicYearID, ScopeType: "school_default", DayScopeType: "selected_weekdays",
+		WeekdayMask: 1, Priority: 0, Name: "Impact Monday Second Revision",
+	})
+	if err != nil { t.Fatalf("create second revision for publisher-first race: %v", err) }
+	secondSet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, secondVersion.ID, "Second revision clock", 1)
+	if err != nil { t.Fatalf("create second revision timing set: %v", err) }
+	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, secondVersion.ID, 1, "working", &secondSet.ID); err != nil {
+		t.Fatalf("set second revision Monday working: %v", err)
+	}
+	secondPeriod, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, secondVersion.ID, secondSet.ID, 1, "Second revision P1", "09:00", "09:40", false)
+	if err != nil { t.Fatalf("create second revision period: %v", err) }
+	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, secondVersion.ID, sectionID, assignmentID, secondPeriod.ID, 1, nil); err != nil {
+		t.Fatalf("create second revision entry: %v", err)
+	}
+	firstEffectiveDate, err := time.Parse("2006-01-02", effectiveFrom)
+	if err != nil { t.Fatalf("parse first publication effective date: %v", err) }
+	secondEffectiveFrom := firstEffectiveDate.AddDate(0, 0, 7).Format("2006-01-02")
+
+	versionBarrier, err := fixture.pool.Begin(ctx)
+	if err != nil { t.Fatalf("begin publisher-first version row barrier: %v", err) }
+	if err := versionBarrier.QueryRow(ctx, "SELECT id FROM public.timetable_versions WHERE id=$1 FOR UPDATE", secondVersion.ID).Scan(new(int64)); err != nil {
+		t.Fatalf("hold second draft row for publisher-first race: %v", err)
+	}
+	publisherResult := make(chan error, 1)
+	go func() {
+		_, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, secondVersion.ID, PublishTimetableVersionInput{
+			EffectiveFrom: secondEffectiveFrom, Reason: "Publisher-first schedule writer race",
+		})
+		publisherResult <- publishErr
+	}()
+	waitForPublicationLockWait(t, ctx, fixture.pool, "%publish_timetable_version%", 1)
+
+	secondWriterResult := make(chan error, 1)
+	go func() {
+		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Second Update", "11:10", "11:50", false)
+		secondWriterResult <- writeErr
+	}()
+	waitForPublicationLockWait(t, ctx, fixture.pool, "%lock_school_timezone_row%", 1)
+	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
+	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
+	if err := <-secondWriterResult; err != nil { t.Fatalf("schedule writer failed after publisher-first commit: %v", err) }
 }
