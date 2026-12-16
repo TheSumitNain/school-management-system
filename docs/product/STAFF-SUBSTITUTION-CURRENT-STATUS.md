@@ -1232,3 +1232,12 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - This closes a test gap not covered by the existing same-draft/two-publisher race, which only proved duplicate requests against one version. It does not yet constitute runtime proof: the exact-head PostgreSQL integration test and `go vet` have not been run/accepted for this change.
 - Code/test commits: `49752b0f96f96c1b574eea2a0b2788c25aa906f4` (test) and `4e4a36c36708937891e91ce48589a41fa000295a` (effective-date fixture correction).
 - No migration, persistent database, role, grant, deployment setting, or operational timetable read path changed. PR #8 remains OPEN + DRAFT.
+
+
+## 2026-12-16 — Empty-draft detached-cover blocker correction
+
+- Source review found that the publication impact loader ran the future operational-cover scan only inside `if len(impactEntryIDs) > 0`. A valid empty timetable draft can still replace a legacy schedule and detach old lessons, so it can have zero candidate entry IDs while old future lessons still carry active substitutions or open uncovered decisions.
+- Widened the guard to run the validation block when either candidate entries or detached future entry IDs exist. The teacher-assignment query remains harmless for an empty candidate (empty unnested input), while the independent substitution/uncovered scan now executes.
+- Added a PostgreSQL regression to `TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegration`: after validating a populated replacement, it builds a ready empty Monday version (weekday + timing set + period, no entries) and requires the existing future uncovered decision and active substitution to remain explicit blockers; publish must return `ErrTimetablePublicationBlocked`.
+- Code/test commits: `d87c21944761bc9686ac3adbb920f91133d3779a` (loader fix) and `420ae4ba98e47b30e85fd025f2cec6d1babacc73` (empty-draft regression). Exact-head PostgreSQL integration and `go vet` have not yet been run/accepted; no test pass is claimed.
+- No migration, persistent database, role, grant, deployment setting or operational timetable read path changed.
