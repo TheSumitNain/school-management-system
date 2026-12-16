@@ -319,8 +319,9 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("writer-first publication outcomes: successes=%d conflicts=%d publication=%+v; want one winner and one stable conflict", successes, conflicts, published)
 	}
 
-	if published.TimetableVersionID != version.ID || published.EffectiveFrom != effectiveFrom {
-		t.Fatalf("unexpected published ledger row: %+v", published)
+	if published.TimetableVersionID != version.ID || published.EffectiveFrom != effectiveFrom ||
+		published.EffectiveUntilExclusive == "" || published.PublishedAt.IsZero() {
+		t.Fatalf("unexpected published ledger response: %+v", published)
 	}
 	var status string
 	if err := fixture.pool.QueryRow(ctx, "SELECT status FROM public.timetable_versions WHERE id=$1 AND school_id=$2", version.ID, fixture.schoolID).Scan(&status); err != nil {
