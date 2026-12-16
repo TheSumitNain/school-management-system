@@ -158,7 +158,7 @@ func TestTimetablePublicationAndTeacherAssignmentRevocationShareSchoolScheduleMu
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
 	defer cancel()
 
-	effectiveDate, effectiveDate, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture)
+	effectiveDate, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture)
 	if err := fixture.pool.QueryRow(ctx, `SELECT id FROM public.roles
 		WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
 		  AND role_key='teacher' AND is_system=TRUE`, fixture.schoolID).Scan(&teacherRoleID); err != nil {
@@ -294,7 +294,7 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
 	defer cancel()
 
-	effectiveDate, _, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture)
+	effectiveDate, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture)
 	var teacherRoleID int64
 	if err := fixture.pool.QueryRow(ctx, `SELECT id FROM public.roles
 		WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
