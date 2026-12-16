@@ -1223,3 +1223,12 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Reviewed staff qualification/certification/experience CRUD: those records are not read by the current substitution candidate eligibility query and do not mutate employment status, teacher-role membership or teacher-subject assignments. They remain outside the schedule mutex unless a future eligibility rule starts depending on them.
 - Reviewed general staff attendance status updates and the live substitution-candidate SQL. Candidate eligibility currently checks active employment, active user, effective teacher-subject assignment, recurring slot occupancy, approved leave and active dated covers; it does not read general attendance status. Manual Leave mark/update and leave workflow paths remain covered separately by the shared writer matrix.
 - These are source-level dependency findings only. No runtime behavior or database state changed; no test result is inferred. Publication writer-first/publisher-first race acceptance remains pending before operational timetable reads can move to the publication ledger.
+
+
+## 2026-12-16 — Distinct-draft publication successor race coverage
+
+- Extended `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration` with two separately created, fully configured draft versions in the same school-default scope and the same next effective date. Both publication calls start concurrently and contend for the same school schedule mutex.
+- The new assertions require exactly one publication success and one stable `ErrTimetablePublicationConflict`; the prior chain tip must have exactly one successor, the winning version must become published with one ledger row, and the losing version must remain draft.
+- This closes a test gap not covered by the existing same-draft/two-publisher race, which only proved duplicate requests against one version. It does not yet constitute runtime proof: the exact-head PostgreSQL integration test and `go vet` have not been run/accepted for this change.
+- Code/test commits: `49752b0f96f96c1b574eea2a0b2788c25aa906f4` (test) and `4e4a36c36708937891e91ce48589a41fa000295a` (effective-date fixture correction).
+- No migration, persistent database, role, grant, deployment setting, or operational timetable read path changed. PR #8 remains OPEN + DRAFT.
