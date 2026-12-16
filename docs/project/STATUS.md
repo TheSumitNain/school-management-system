@@ -1,3 +1,15 @@
+## CURRENT STATUS — Publish response completed; assignment blocker fixture corrected (2026-12-16)
+
+- **DONE:** Publish response includes `published_at`, derived `effective_until_exclusive`, snake_case ledger fields and success message.
+- **DONE (test correction):** Removed direct mutation of a teacher assignment already used by a recurring entry; the production dependency guard correctly prevented it. The detached-lesson fixture now seeds a separate candidate teacher assignment that ends on school-local today, uses it only on the candidate draft entry, and expects `teacher_assignment_ineligible` alongside detached active substitution and open uncovered blockers.
+- **DONE (race tests added):** Both writer-first and publisher-first real schedule-writer transaction orders are in the PostgreSQL suite; exact lock wait edges are observed.
+- **FAILED / SUPERSEDED:** Backend CI `49722800842` failed only in the assignment test fixture mutation after migration/runtime audits passed. Corrected test is in the latest head.
+- **RUNNING:** Backend CI `49723425127` for code/test head `9818d5a4ca3dfd784dbc3b2ec4c949b4652bbe42`.
+- **PENDING:** Exact-head CI/race stabilization; then frontend preview/confirm. Operational timetable reads remain unchanged.
+- No persistent `school_management`, production DB, role/grant setup or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Structured publication blockers added (2026-12-16)
 
 - **DONE:** Preview blockers now include stable code/kind, date, timetable entry ID, section ID where applicable, related entry ID for conflicts, operational record type/ID and concise message.
