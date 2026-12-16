@@ -2983,3 +2983,35 @@ A focused call-site review exposed a privilege requirement that must be explicit
 - This is a deployment provisioning prerequisite, not a reason to modify V129 now. The publisher pool is currently opt-in/offline, no role/grant change was made, and API startup remains runtime-only.
 
 **Required next check:** inspect the complete publisher query footprint (`timetableAuthorize`, timezone lock, schedule mutex, publication-impact loader and V129 call) and derive the minimum table/function ACL set for the dedicated publisher identity. Then add a deployment-owner-approved provisioning artifact and restricted-role integration test before enabling the pool. Until then, publisher-backed publication remains unavailable by design; do not fall back to runtime credentials.
+
+
+## 128. Publisher transaction read footprint and tenant-isolation boundary (2026-12-16)
+
+The publisher EXECUTE grant is only one part of provisioning. The current Go transaction performs live authorization and a complete publication-impact reload through the same publisher connection before calling V129.
+
+### Confirmed read footprint from the current call chain
+
+- Actor/school validation in `authorizeAcademic`: `auth_principals`, `users`, `schools`.
+- Effective permission evaluation: `principal_roles`, `roles`, `role_permissions`, `permissions`, `role_permission_delegations`, `staff_profiles`, `user_permission_overrides`.
+- Publication plan and readiness: `academic_years`, `timetable_versions`, `get_timetable_version_readiness`, `timetable_publications`, `sections`.
+- Impact resolution: `timetable_entries`, `classes`, `subjects`, `users`, `timetable_periods`, `teacher_subject_assignments`, `staff_profiles`; the loader also checks substitution/leave-related impact records through additional queries.
+- Publication writer: re-reads the target version and calls `publish_timetable_version`; it also acquires the shared advisory schedule mutex and verifies the school timezone through separate helpers.
+
+This is a source-derived inventory of the inspected functions, not yet a complete SQL privilege manifest. The full loader contains additional branches and dynamically selected relation names; the final grant matrix must be generated from every executed query path, not this summary alone.
+
+### Security consequence
+
+- Granting table-level SELECT on these shared `public` tables to a dedicated publisher login may permit reading rows across all schools unless row-level security, restricted views, column grants or another database boundary demonstrably constrains it.
+- The Go predicates include `school_id` and tenant joins, but application predicates are not a database privilege boundary against a compromised publisher credential issuing its own SQL.
+- Do not treat a dedicated username by itself as tenant isolation. Inspect each relation's RLS state/policies, owner bypass behavior, column-level grants, view security mode and effective privileges for the actual publisher login.
+- The existing runtime ACL audit script is parameterized for one runtime role; it is useful inventory evidence but is not yet a publisher-specific approved policy or tenant-isolation proof.
+
+### Required design decision before publisher activation
+
+1. Produce a query-by-query relation/column inventory for every authorization, impact, timezone, lock and publication statement, including dynamic branches and nested helper calls.
+2. Determine which reads can be moved behind owner-controlled SECURITY DEFINER functions or safe security-barrier views so the publisher role does not need broad base-table SELECT.
+3. If any broad cross-school SELECT remains, record the explicit accepted threat boundary, protect credentials as a high-trust API secret, prevent interactive login where deployment permits, and prove network/connection restrictions. Do not claim database-enforced tenant isolation.
+4. Add a dedicated publisher audit script that checks role attributes, membership/SET ROLE paths, function EXECUTE, relation/column SELECT, RLS policies and object ownership. It must fail on unexpected grants and must never repair them.
+5. Exercise a restricted publisher identity against a second school's rows and direct SQL probes. If the intended design is tenant isolation, those probes must fail at the database layer, not merely return no rows because application code added a school predicate.
+
+**Decision:** publisher provisioning remains blocked. The current implementation needs a much larger read footprint than V129 EXECUTE alone, and broad table grants may expose cross-school data. Do not enable `TIMETABLE_PUBLISHER_DB_USER` / password until this read boundary is designed and verified. No runtime code, SQL grants, role, RLS policy or database was changed.
