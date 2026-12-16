@@ -2249,3 +2249,14 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Follow-up compile-readiness review added the standard `net/http` import required by the new HTTP status assertions; correction commit `9d3e64462c757e5ae408dc72a7988e98a6e7bcfe`. Still not executed.
 
 - Added explicit unauthenticated-scope regression cases for both publication preview and publish handlers. They clear the authenticated principal/school middleware context and assert HTTP 401 with no publication service invocation. Commit: `f4c4d768940c52e80c790e7f36e24460cb791ee4`.
+
+
+## 129. Publication versus leave/assignment/substitution write-lock review (2026-12-16)
+
+- Compared the publication writer lock prefix with all relevant supported schedule-mutating repository paths.
+- `PublishTimetableVersion` obtains the school timezone row lock, then `lockSchoolScheduleWrite`, before version lookup, impact reload, and append.
+- Teacher-subject assignment create/revoke/end/resolve, class-incharge create/revoke/replace/end, substitution create/cancel/replace, and staff-leave create/decide/cancel use the same timezone-row-lock → school-schedule-mutex prefix before mutating schedule eligibility or operational cover state.
+- Leave approval then takes the per-staff leave timeline advisory lock, updates the request, and lets the V72 trigger acquire affected substitution-slot locks; substitution writes use the same school mutex before slot-level validation. Assignment end uses the school mutex before assignment/entry row locks. The inspected supported paths therefore share a consistent outer serialization boundary; no lock-order inversion or missing mutex was demonstrated in this source pass.
+- The publication impact loader currently validates candidate teacher assignment/employment eligibility and checks active substitutions/open uncovered records only when future old entries would be detached. It does not query leave attendance rows; this review does not classify approved leave as a publication blocker because leave is date-specific operational absence, not an assignment revocation, and no current product invariant was found requiring publication to reject it.
+- **PENDING coverage:** add deterministic PostgreSQL interleaving tests for publication against leave approval/cancellation and assignment lifecycle writes, asserting one side waits on the school mutex and the post-commit impact is re-read. Existing assignment/substitution concurrency tests do not substitute for publication-writer interleaving proof.
+- No runtime code defect was established in this pass. No test was run. Exact-head PostgreSQL integration + `go vet` remain pending; no DB, migration, role/grant, or operational read-path change.
