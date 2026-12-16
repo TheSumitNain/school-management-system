@@ -2082,3 +2082,11 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Removed client-supplied `academic_year_id` from both requests. The preview wrapper derives year from the school-scoped target version; the publish transaction derives year from the version after taking timezone-row-lock → shared schedule mutex, then revalidates the same version/chain inside the transaction.
 - The authenticated school context remains authoritative. Client cannot supply scope, priority, weekday mask, predecessor or school ID.
 - Updated repository integration call sites and handler tests to the server-resolved year contract. Exact latest code/test head `ddd729b4b0f11d3b73beb0c834b88b119d7d1875` CI status is being checked; earlier runs are not evidence for these contract-alignment changes.
+
+
+### Section 112 preview response enrichment
+
+- Added the server-resolved version metadata to the preview and exposed effective-from/effective-until-exclusive, affected dates, affected section IDs, candidate teachers, candidate room labels, conflict/blocker arrays, warnings (currently empty), and `can_publish`.
+- Candidate assignment eligibility is now limited to entries introduced by the candidate; unchanged override scopes are still included in combined schedule conflict evaluation but are not revalidated as a side effect.
+- Extended the mixed-scope PostgreSQL integration assertion: the candidate default affects section A only, preserves section B's override, reports the expected teacher, and returns `can_publish=true` with the effective interval.
+- Exact code/test head `18d840d113ad07d94a7339a2d4c609bd845ccb3e` Backend CI `49721009474` is in progress. Do not accept previous runs for this enriched preview shape.
