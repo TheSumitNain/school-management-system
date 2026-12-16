@@ -12,7 +12,7 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	suffix := fmt.Sprint(time.Now().UnixNano())
 	const effectiveFrom = "2027-01-04" // Monday, inside the isolated 2027 academic year.
 
-	var yearID, classID, sectionID, subjectID, teacherID, substituteID, roleID, assignmentID, substituteAssignmentID int64
+	var yearID, classID, sectionID, subjectID, teacherID, substituteID, candidateTeacherID, roleID, assignmentID, substituteAssignmentID, candidateAssignmentID int64
 	if err := fixture.pool.QueryRow(ctx, `
 		INSERT INTO public.academic_years(school_id,name,starts_on,ends_on,status)
 		VALUES($1,$2,DATE '2026-01-01',DATE '2027-12-31','active') RETURNING id
@@ -69,6 +69,26 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 		fixture.schoolID, yearID, sectionID, subjectID, substituteID, fixture.adminPrincipalID).Scan(&substituteAssignmentID); err != nil {
 		t.Fatalf("create substitute teacher assignment: %v", err)
 	}
+	_, schoolToday, err := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if err != nil { t.Fatalf("resolve school-local date for candidate assignment: %v", err) }
+	if err := fixture.pool.QueryRow(ctx, "INSERT INTO public.users(school_id,username,password_hash,status) VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id", fixture.schoolID, "detached-candidate-"+suffix).Scan(&candidateTeacherID); err != nil {
+		t.Fatalf("create candidate teacher account: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, `INSERT INTO public.staff_profiles
+		(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type,employment_status)
+		VALUES($1,$2,$3,'Expired Candidate Teacher','Teacher','9876543214','teaching','active')`,
+		candidateTeacherID, fixture.schoolID, "DETCAND-"+suffix); err != nil {
+		t.Fatalf("create candidate teacher profile: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, "INSERT INTO public.principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)", candidateTeacherID, roleID, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("assign candidate Teacher role: %v", err)
+	}
+	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
+		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from,effective_to)
+		VALUES($1,$2,$3,$4,$5,$6,DATE '2026-01-01',$7::date) RETURNING id`,
+		fixture.schoolID, yearID, sectionID, subjectID, candidateTeacherID, fixture.adminPrincipalID, schoolToday).Scan(&candidateAssignmentID); err != nil {
+		t.Fatalf("create candidate teacher assignment ending today: %v", err)
+	}
 
 	repo := NewAcademicRepository(fixture.pool)
 	legacyPeriod, err := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, 1, "Legacy Monday", "09:00", "09:40", false)
@@ -96,7 +116,7 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	}
 	period, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, candidate.ID, set.ID, 1, "Replacement P1", "10:00", "10:40", false)
 	if err != nil { t.Fatalf("create candidate period: %v", err) }
-	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, candidate.ID, sectionID, assignmentID, period.ID, 1, nil); err != nil {
+	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, candidate.ID, sectionID, candidateAssignmentID, period.ID, 1, nil); err != nil {
 		t.Fatalf("create candidate timetable entry: %v", err)
 	}
 
@@ -104,16 +124,20 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 		EffectiveFrom: effectiveFrom, Reason: "First publication preview",
 	})
 	if err != nil { t.Fatalf("load publication impact with detached legacy uncovered decision: %v", err) }
-	if len(impact.Blockers) != 2 {
-		t.Fatalf("detached legacy blockers=%+v; want uncovered and active substitution blockers", impact.Blockers)
+	if len(impact.Blockers) != 3 {
+		t.Fatalf("publication blockers=%+v; want assignment, uncovered and active substitution blockers", impact.Blockers)
 	}
 	blockersByKind := map[string]TimetablePublicationOperationalBlocker{}
 	for _, blocker := range impact.Blockers {
-		if blocker.Date != effectiveFrom { t.Fatalf("detached blocker date=%s; want %s", blocker.Date, effectiveFrom) }
+		if blocker.Date != effectiveFrom { t.Fatalf("publication blocker date=%s; want %s", blocker.Date, effectiveFrom) }
 		blockersByKind[blocker.Kind] = blocker
 	}
+	assignmentBlocker := blockersByKind["teacher_assignment_ineligible"]
 	uncoveredBlocker := blockersByKind["open_uncovered_period"]
 	substitutionBlocker := blockersByKind["active_substitution"]
+	if assignmentBlocker.EntryID == 0 || assignmentBlocker.Code != "teacher_assignment_ineligible" || assignmentBlocker.SectionID != sectionID {
+		t.Fatalf("candidate assignment blocker identity mismatch: %+v", assignmentBlocker)
+	}
 	if uncoveredBlocker.EntryID != legacyEntry.ID || uncoveredBlocker.OperationalRecordType != "staff_substitution_uncovered_periods" || uncoveredBlocker.OperationalRecordID != uncovered.ID {
 		t.Fatalf("detached uncovered blocker identity mismatch: %+v", uncoveredBlocker)
 	}
