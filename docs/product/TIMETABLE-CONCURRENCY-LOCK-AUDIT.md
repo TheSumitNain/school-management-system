@@ -3605,3 +3605,33 @@ A final scan of `timetable_publication_resolver.go` found three remaining `time.
 Replaced those conversions with direct comparisons of canonical fixed-width `YYYY-MM-DD` strings. Lexicographic order is chronological for this representation; publication ID remains the deterministic tie-breaker, and the existing date-domain validation remains the single parser boundary. No resolution precedence or chain semantics were intentionally changed.
 
 **Code commit:** `7ec543d0db9e562e6528e351ad5e59dd522bb7f7`. Exact-head Backend/Frontend CI is pending. No SQL, V129, migration, database, extension, key, role, grant or API startup wiring changed.
+
+
+## 161. V129 SECURITY DEFINER direct-invocation trust-boundary gap (2026-12-16)
+
+A targeted call-boundary review of `000129_publish_timetable_version.up.sql`, `timetable_publication_writer.go`, `timetable_publication_assertion.go`, `timetable_repository.go`, `academic_repository.go`, and the V129 detachment integration test establishes that the current V129 function is not independently safe as an executable database boundary.
+
+**Confirmed function contract and grants**
+- V129 is `SECURITY DEFINER`, owned by `school_owner`, fixes `search_path=pg_catalog, public`, revokes PUBLIC EXECUTE, and conditionally grants EXECUTE to `school_runtime`.
+- Inside the function, the supplied actor is checked only for an active `public.users` row belonging to the supplied school. The function does not evaluate the application's live effective RBAC permission `timetable.manage`.
+- The function verifies that the transaction already holds the school schedule advisory mutex. It does not verify that the school timezone row lock is held.
+- It rechecks version readiness, draft status, academic-year scope, chain predecessor and one-publication-per-version. It does not independently re-run the Go impact loader's full detached-entry / active-substitution / uncovered-record checks.
+- The SQL comment documents caller obligations (timezone lock, mutex, complete impact revalidation), but a comment is not an enforceable guard.
+- The Go writer currently performs live `timetable.manage` authorization, timezone-row locking, schedule-mutex acquisition and impact reload before calling V129. This protects that one supported service call path, not direct SQL invocation by another EXECUTE grantee.
+- The HMAC assertion package and the `PZ001` error mapping exist as source scaffolding, but the writer does not construct/sign/transport an assertion and V129 does not independently verify one. The database verifier/replay boundary is therefore not active.
+
+**Direct-call consequence**
+A caller holding V129 EXECUTE can supply the ID of any active user in the target school and, after acquiring the schedule mutex, call the function without proving that actor's `timetable.manage` permission, the timezone-row lock, or the Go impact-loader result. The function's own readiness/chain checks do not substitute for those three checks. The migration's `school_runtime` EXECUTE grant makes this more than a hypothetical private-function concern; the exact effective role membership/ACL of the dedicated `school_timetable_publisher` connection still requires deployment-equivalent evidence.
+
+**Release disposition — BLOCKED**
+- Do not treat V129's current caller convention as a database-enforced security boundary, and do not enable/approve publisher use based solely on the Go writer path.
+- Before activation, implement and test an owner-controlled database assertion verifier that binds the exact operation, permission, actor, tenant, academic year, version, date, normalized reason and predecessor; verifies HMAC with an approved PostgreSQL primitive/key-custody model; enforces freshness and one-time nonce/replay protection; and proves the required authorization/lock/impact evidence in the same transaction.
+- Until the verifier and effective ACL are proven, remove broad application-role invocation from the approved deployment design or keep publication disabled. Do not guess an extension, create keys, alter roles/grants, or modify a deployed database in this source-only batch.
+- Add PostgreSQL negative integration cases for direct calls with no assertion, wrong tenant/actor/permission, missing timezone lock, missing mutex, stale/replayed assertion, and impact that would detach future operational records. Positive tests must prove the exact publisher connection can publish only after the complete guard passes.
+
+**Source call-site inventory**
+- Production Go call site found: `AcademicRepository.PublishTimetableVersion` in `timetable_publication_writer.go`.
+- Direct SQL call also exists in `timetable_publication_detachment_integration_test.go` as a V129 reason-input test helper; it intentionally tests SQL input guards and is not a production caller.
+- No other production Go invocation of `publish_timetable_version` was found in the reviewed backend source tree.
+
+No code, SQL migration, role, grant, extension, key, deployment setting, or database was changed in this audit. Exact-head PostgreSQL integration and `go vet` remain pending.
