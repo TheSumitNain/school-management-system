@@ -122,6 +122,29 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("impact loader wrote %d publication ledger rows; want read-only behavior", publicationCount)
 	}
 
+	// An assignment that expires before the candidate's effective Monday
+	// must become a hard blocker, and the publish workflow must refuse it.
+	if _, err := fixture.pool.Exec(ctx, "UPDATE public.teacher_subject_assignments SET effective_to=$1::date WHERE id=$2 AND school_id=$3", schoolToday, assignmentID, fixture.schoolID); err != nil {
+		t.Fatalf("expire impact teacher assignment for blocker test: %v", err)
+	}
+	blockedImpact, err := repo.LoadTimetablePublicationImpact(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, TimetablePublicationImpactInput{
+		EffectiveFrom: effectiveFrom, Reason: "Verify assignment blocker",
+	})
+	if err != nil {
+		t.Fatalf("load impact with expired assignment: %v", err)
+	}
+	if len(blockedImpact.Blockers) != 1 || blockedImpact.Blockers[0].Kind != "teacher_assignment_ineligible" {
+		t.Fatalf("expired assignment blockers=%+v; want one teacher_assignment_ineligible blocker", blockedImpact.Blockers)
+	}
+	if _, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, PublishTimetableVersionInput{
+		EffectiveFrom: effectiveFrom, Reason: "Must not publish with expired assignment",
+	}); !errors.Is(err, ErrTimetablePublicationBlocked) {
+		t.Fatalf("publish with expired teacher assignment error=%v; want ErrTimetablePublicationBlocked", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, "UPDATE public.teacher_subject_assignments SET effective_to=NULL WHERE id=$1 AND school_id=$2", assignmentID, fixture.schoolID); err != nil {
+		t.Fatalf("restore impact teacher assignment after blocker test: %v", err)
+	}
+
 	// Force an error after the immutable publication INSERT and version
 	// transition have run. The audit failure must roll the entire transaction
 	// back, leaving both the ledger and draft state untouched.
