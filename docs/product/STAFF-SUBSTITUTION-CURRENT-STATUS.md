@@ -1256,3 +1256,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Reviewed date-based publication selection, append-plan validation, effective interval derivation, and the repository ledger loader. Section override precedence/fallback, priority/date/ID tie-breaks, chain lineage validation, academic-year bounds, and unpublished-version ledger guard are present in source and covered by existing unit/PostgreSQL integration tests.
 - No reproducible resolver defect was identified, so no speculative runtime change or duplicate test was added.
 - **PENDING:** exact-head PostgreSQL integration and `go vet` acceptance for the publication writer/race matrix; authenticated School Admin live acceptance and desktop/mobile Light/Dark visual acceptance remain outstanding. Operational timetable reads remain on legacy resolution.
+
+
+
+## 2026-12-16 — Publication handler path validation coverage
+
+- Source review confirmed publication preview/publish handlers use authenticated middleware actor/school context and reject malformed/nonpositive version path IDs before calling the service. Repository methods still perform authoritative `timetable.manage` checks and tenant-scoped version resolution.
+- Added handler regression cases for nonnumeric, zero and negative version IDs on both preview and publish endpoints; each asserts HTTP 400 and no service invocation. Commit: `4ba7daccda7964aefb8e92802865b8d5db9b215e`.
+- **PENDING:** run focused handler tests, then exact-head PostgreSQL integration + `go vet`; no test pass is claimed. Persistent DB, migrations, roles, grants and operational timetable reads remain unchanged.
