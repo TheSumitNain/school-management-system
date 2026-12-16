@@ -13,7 +13,7 @@
 
 
 
-- 2026-12-16 follow-up: added a separate PostgreSQL barrier scenario for approved future leave cancellation racing publication. It verifies both writers wait on the shared school mutex, then both commit; the leave becomes cancelled, its attendance projections are removed, and the timetable candidate is published. Source commit `831fbbc9c0a0a23d244836b5d43af78529a862e4`; **NOT EXECUTED**. Exact-head PostgreSQL integration and `go vet` remain pending.
+- 2026-12-16 follow-up: added a separate PostgreSQL barrier scenario for approved future leave cancellation racing publication. It now covers cancellation-first and publication-first queue order in separate tests, observing the designated first writer before starting its competitor. Both commit; the leave becomes cancelled, its attendance projections are removed, and the timetable candidate is published. Source commits `831fbbc9c0a0a23d244836b5d43af78529a862e4` and `138d9211f0e02341e7746006c7475460f03f3dd4`; **NOT EXECUTED**. Exact-head PostgreSQL integration and `go vet` remain pending.
 
 ---
 
