@@ -10495,3 +10495,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** Review whether CI coverage needs explicit provisioning-script safety tests; finalize production connection-pool sizing only after deployment replica count and PostgreSQL connection budget are known.
 - **SAFETY:** CI used disposable PostgreSQL only. No local or production database, production role/password, secret manager, extension, migration, ACL, or deployment was changed. Production activation still requires separate explicit approval.
 - **USER FLOW:** Security remains backend-only; school admins retain one clear timetable publish action without signing/key setup or extra confirmation steps.
+
+## CURRENT STATUS — Publisher lifecycle CI smoke-test hardening (2026-12-16)
+
+- **CONFIRMED:** On source head 756cb8b8, disposable CI completed migration application, publisher exact-column allowlist audit, runtime privilege audit, and protected-object ownership assertions successfully. Backend Go/PostgreSQL integration tests were still running at last inspection; no final backend pass claimed for this head.
+- **FIXED IN SOURCE:** Replaced shell-escaped inline DO-block SQL in the provisioning/revocation smoke test with a single-quoted heredoc. This prevents shell expansion and fragile closing-dollar-quote escaping while preserving the revocation assertions.
+- **VALIDATION PENDING:** The fix is committed as 6b43b94bd31b43760b3f64b568d2f43e40de801a. Wait for CI on this exact head; do not count earlier in-progress runs as validation of the fix.
+- **SAFETY / UX:** The smoke test uses only disposable CI PostgreSQL and a synthetic fingerprint. No local/production DB, secret manager, role, credential, or deployment was changed. School-admin timetable publication remains one simple action.
