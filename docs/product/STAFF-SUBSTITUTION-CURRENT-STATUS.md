@@ -1,7 +1,7 @@
 # Current Status — School Management System
 
 - **Verified branch:** `feature/academic-assignment-lifecycle`
-- **Verified branch / PR #8 head:** `fac591e63375f08c67ec306f5a051ba31bbdcfdc`; PR #8 is **OPEN + DRAFT**, base `work`.
+- **Verified branch / PR #8 head:** `9148206bb9963d5c2b33afee2332de057edd232f`; PR #8 is **OPEN + DRAFT**, base `work`.
 - Staff Substitution UI/business flow remains closed for redesign; current engineering focus is timetable publication correctness, authorization boundaries and shared schedule-writer concurrency.
 - **DONE / source coverage added:** publication impact preview authorization-before-version-lookup, malformed/nonpositive publication path IDs and missing authenticated middleware scope; detached-cover blocking for empty replacement drafts; same-scope competing draft publication successor race; and publication interleavings against leave approval and approved-leave cancellation, assignment revocation/end, and linked assignment-end replacement resolution in both lock-queue orders.
 - **RUNNING / NOT ACCEPTED:** the publication/assignment/leave PostgreSQL concurrency test matrix is committed but has not been executed on this head. No test pass is inferred from source inspection or documentation.
