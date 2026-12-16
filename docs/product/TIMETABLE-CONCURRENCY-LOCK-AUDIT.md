@@ -2280,3 +2280,10 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - This covers the independent lifecycle interleaving without bypassing assignment's own linked-entry/future-cover constraints.
 - **Not run:** source coverage added, but PostgreSQL execution and `go vet` remain pending.
 - No runtime code, migrations, persistent DB, role/grant, or operational timetable read path changed.
+
+## 2026-12-16 — Publication/assignment end interleaving coverage added
+
+- Extended `timetable_publication_leave_concurrency_integration_test.go` with a deterministic PostgreSQL barrier test for `EndTeacherSubjectAssignment` racing timetable publication. Both transactions must be observed waiting on the exact shared school schedule mutex before release; afterward the assignment must retain history with the expected inclusive `effective_to` date and the independent empty candidate must be published.
+- This complements the leave-approval and assignment-revocation races. It covers the non-resolution end path with no linked timetable entries; linked-entry removal/reassignment remains a separate transactional path guarded by the same mutex and requires its own focused scenario if later risk review warrants it.
+- Test source commits: `69fa875876a114f57c97f1723b3cd5b93ba3d9ac` and assertion correction `1338454e148e5df66b8658a027a4b70b41670d0e`. **NOT YET EXECUTED**; no test pass is claimed. Exact-head PostgreSQL integration and `go vet` remain pending.
+- No migration, persistent database, role, grant, deployment setting, or operational timetable read path changed.
