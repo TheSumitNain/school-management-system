@@ -10228,3 +10228,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **CONFIRMED:** infrastructure exists for future direct SQL security tests, but current V129 has no assertion verifier/replay guard and still grants function EXECUTE to school_runtime. Existing tests do not establish database-side publication authorization.
 - **SAFETY:** V117-style temporary grants are strictly disposable-DB-only. Do not run them against school_management or shared environments. Future direct SQL tests require the exact dedicated publisher/runtime login identities.
 - **BLOCKED:** defer direct SQL bypass/replay/tenant-isolation tests until the verifier and dedicated publisher ACL contract are implemented and approved. No source, database, role, grant, migration, extension, secret, deployment setting, or CI workflow changed.
+
+
+## 2026-12-16 — Explicit publication ACL audit signal
+
+- **DONE:** enhanced the existing read-only runtime privilege audit SQL to report the V129 publication function's owner, SECURITY DEFINER status, and whether the selected runtime role can execute it. See timetable concurrency audit §174.
+- **EXPECTED CURRENT FINDING:** school_runtime is reported as REVIEW_REQUIRED because V129 currently grants it direct EXECUTE. This is a transparent warning, not a permission change or proof of remediation.
+- **SAFETY:** no DB connection, role/grant/migration/extension/secret/deployment change; no direct SQL rejection test before verifier implementation.
