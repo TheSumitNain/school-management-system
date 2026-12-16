@@ -1,3 +1,14 @@
+## CURRENT STATUS — Timetable publication affected-date validation (2026-12-16)
+
+- **DONE:** Added `FindTimetablePublicationScheduleConflicts` to validate candidate-version allocations on every school-local affected date and report conflicts with their date. Added tests for Monday/Wednesday/Sunday filtering, same-day resource collisions, adjacent half-open intervals, invalid/duplicate dates, invalid weekdays, invalid intervals, and malformed singleton allocations.
+- **FIX APPLIED BEFORE VALIDATION:** A review caught that singleton weekday allocations were skipped by the interval parser. The evaluator now validates every non-empty weekday group. Earlier run `49716389468` was cancelled after this correction.
+- **RUNNING:** Exact-head Backend CI run `49716509619` for `76e42da22100adec0a2eb9cab8f71d579f491c3d`; disposable migration-owner/runtime-role setup and full migration chain passed; PostgreSQL integration and `go vet` are in progress. Reuse this run.
+- **PENDING:** Read-only impact loader for all affected sections/dates and applicable competing publication scopes; assignment eligibility; hard blockers for detached active future substitutions/open uncovered decisions; then owner-controlled atomic publication transaction and publication-specific two-order PostgreSQL races.
+- **LIMIT:** Current helper validates allocations in the candidate version/scope only. It is not full publishability proof and does not yet resolve other scopes or operational records.
+- Development implementation/disposable CI are authorized under audit section 100. Production target-runtime evidence remains a future activation gate. No persistent `school_management`, production database, roles, grants, routes or operational consumers changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Timetable publication impact validation (2026-12-16)
 
 - **DONE:** Added the pure affected-date allocation evaluator in `backend/internal/repository/timetable_publication_impact.go`; focused unit tests cover weekday/date selection, shared-resource conflicts, adjacent half-open intervals, and invalid inputs. See audit section 107.
