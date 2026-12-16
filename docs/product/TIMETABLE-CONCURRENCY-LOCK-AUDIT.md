@@ -1,3 +1,13 @@
+
+## 107. Affected-date allocation conflict expansion (2026-12-16)
+
+- Added `FindTimetablePublicationScheduleConflicts` in `backend/internal/repository/timetable_publication_impact.go`. It groups the immutable candidate version's recurring entries by ISO weekday, evaluates only the exact school-local affected dates from section 106, and attaches each half-open interval/resource conflict to its date.
+- Validation rejects malformed/non-canonical/duplicate affected dates, invalid ISO weekdays, and malformed/non-positive intervals. Results are deterministic by date and the existing conflict evaluator's stable entry ordering.
+- Added focused unit tests for Monday/Wednesday/Sunday date selection, same-day resource collisions, adjacent non-overlapping periods, invalid/duplicate dates, invalid weekdays and invalid intervals.
+- **Boundary:** this evaluates allocations inside the candidate version/scope only. It does not merge competing published scopes, load all sections/entries/periods from PostgreSQL, validate assignment eligibility, inspect active future substitutions/open uncovered decisions, or expose preview/publish. Those are the next impact-loader/transaction tasks; do not treat this helper as publication readiness.
+- Code commits: `887b75904592e68fc0ba398a364b9eb8d5ba63f5` (helper) and `d0067057f5b8110c62d196787dafa15b0bf4104d` (tests). Backend CI run `49716389468` was queued/pending at documentation time; do not claim validation until it completes.
+- No route, migration, persistent database, role, grant, production setting or operational consumer changed. `school_management` remains untouched.
+
 # Timetable Versioning — Assignment/Substitution Concurrency Audit
 
 **Date:** 2026-12-15  
