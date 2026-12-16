@@ -2247,3 +2247,5 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Test commit: `4ba7daccda7964aefb8e92802865b8d5db9b215e`. Tests have not been run in this checkpoint; exact-head PostgreSQL integration + `go vet` remain pending. No migration, persistent database, role/grant, or operational timetable read path changed.
 
 - Follow-up compile-readiness review added the standard `net/http` import required by the new HTTP status assertions; correction commit `9d3e64462c757e5ae408dc72a7988e98a6e7bcfe`. Still not executed.
+
+- Added explicit unauthenticated-scope regression cases for both publication preview and publish handlers. They clear the authenticated principal/school middleware context and assert HTTP 401 with no publication service invocation. Commit: `f4c4d768940c52e80c790e7f36e24460cb791ee4`.
