@@ -70,6 +70,8 @@ DECLARE
   v_payload TEXT;
   v_field TEXT;
   v_expected BYTEA;
+  v_signature_matches BOOLEAN := TRUE;
+  v_byte_index INTEGER;
 BEGIN
   IF p_key_id IS NULL OR p_key_id='' OR length(p_key_id)>64
      OR p_key IS NULL OR octet_length(p_key)<>32
@@ -125,7 +127,13 @@ BEGIN
   v_payload := v_payload || octet_length(convert_to(v_field,'UTF8'))::TEXT || ':' || v_field;
 
   v_expected := public.hmac(convert_to(v_payload,'UTF8'),p_key,'sha256');
-  IF v_expected IS DISTINCT FROM p_signature THEN
+  -- Compare every signature byte; do not stop at the first mismatch.
+  FOR v_byte_index IN 0..31 LOOP
+    IF get_byte(v_expected,v_byte_index) <> get_byte(p_signature,v_byte_index) THEN
+      v_signature_matches := FALSE;
+    END IF;
+  END LOOP;
+  IF NOT v_signature_matches THEN
     RAISE EXCEPTION 'invalid timetable publication assertion' USING ERRCODE='PZ001';
   END IF;
 
