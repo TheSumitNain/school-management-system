@@ -385,4 +385,116 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
 	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
 	if err := <-secondWriterResult; err != nil { t.Fatalf("schedule writer failed after publisher-first commit: %v", err) }
+
+	// Two different ready drafts in the same publication chain and with the
+	// same effective date must not both append as successors of the same tip.
+	// This is distinct from the duplicate-request test above: each contender
+	// owns a different version row and can otherwise pass its own draft checks.
+	nextDate := secondEffectiveDate.AddDate(0, 0, 7).Format("2006-01-02")
+	makeReadyCandidate := func(name string) (*TimetableVersion, error) {
+		candidate, createErr := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+			AcademicYearID: academicYearID, ScopeType: "school_default",
+			DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0, Name: name,
+		})
+		if createErr != nil { return nil, createErr }
+		candidateSet, setErr := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID,
+			academicYearID, candidate.ID, name+" clock", 1)
+		if setErr != nil { return nil, setErr }
+		if _, setErr = repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID,
+			academicYearID, candidate.ID, 1, "working", &candidateSet.ID); setErr != nil { return nil, setErr }
+		candidatePeriod, periodErr := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID,
+			0, academicYearID, candidate.ID, candidateSet.ID, 1, name+" P1", "09:00", "09:40", false)
+		if periodErr != nil { return nil, periodErr }
+		if _, entryErr := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0,
+			academicYearID, candidate.ID, sectionID, assignmentID, candidatePeriod.ID, 1, nil); entryErr != nil {
+			return nil, entryErr
+		}
+		return candidate, nil
+	}
+	contenders := make([]*TimetableVersion, 0, 2)
+	for _, name := range []string{"Competing successor A", "Competing successor B"} {
+		candidate, createErr := makeReadyCandidate(name)
+		if createErr != nil { t.Fatalf("create competing publication candidate %q: %v", name, createErr) }
+		contenders = append(contenders, candidate)
+	}
+
+	type competingResult struct {
+		versionID int64
+		publication *TimetablePublication
+		err error
+	}
+	competeStart := make(chan struct{})
+	competeResults := make(chan competingResult, len(contenders))
+	for _, candidate := range contenders {
+		candidate := candidate
+		go func() {
+			<-competeStart
+			publication, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID,
+				candidate.ID, PublishTimetableVersionInput{
+					EffectiveFrom: nextDate, Reason: "Concurrent distinct-version successor proof",
+				})
+			competeResults <- competingResult{versionID: candidate.ID, publication: publication, err: publishErr}
+		}()
+	}
+	close(competeStart)
+	competingSuccesses, competingConflicts := 0, 0
+	var winningVersionID, winningPublicationID int64
+	for range contenders {
+		result := <-competeResults
+		if result.err == nil {
+			competingSuccesses++
+			if result.publication == nil { t.Fatal("successful competing publisher returned no publication") }
+			winningVersionID, winningPublicationID = result.versionID, result.publication.ID
+			continue
+		}
+		if errors.Is(result.err, ErrTimetablePublicationConflict) {
+			competingConflicts++
+			continue
+		}
+		t.Fatalf("distinct-version concurrent publication returned unexpected error: %v", result.err)
+	}
+	if competingSuccesses != 1 || competingConflicts != 1 || winningPublicationID <= 0 {
+		t.Fatalf("distinct-version successor outcomes: successes=%d conflicts=%d winner_version=%d publication=%d; want one winner and one conflict",
+			competingSuccesses, competingConflicts, winningVersionID, winningPublicationID)
+	}
+
+	var priorTipPublicationID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT id FROM public.timetable_publications
+		 WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3
+	`, fixture.schoolID, academicYearID, secondVersion.ID).Scan(&priorTipPublicationID); err != nil {
+		t.Fatalf("load prior publication chain tip: %v", err)
+	}
+	var successorCount int
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT count(*) FROM public.timetable_publications
+		 WHERE school_id=$1 AND academic_year_id=$2 AND supersedes_publication_id=$3
+	`, fixture.schoolID, academicYearID, priorTipPublicationID).Scan(&successorCount); err != nil {
+		t.Fatalf("count competing successors from prior tip: %v", err)
+	}
+	if successorCount != 1 {
+		t.Fatalf("publication chain tip has %d successors; want exactly one", successorCount)
+	}
+	for _, candidate := range contenders {
+		var status string
+		if err := fixture.pool.QueryRow(ctx, `
+			SELECT status FROM public.timetable_versions WHERE id=$1 AND school_id=$2
+		`, candidate.ID, fixture.schoolID).Scan(&status); err != nil {
+			t.Fatalf("read competing candidate %d status: %v", candidate.ID, err)
+		}
+		if candidate.ID == winningVersionID {
+			if status != "published" { t.Fatalf("winning candidate %d status=%q, want published", candidate.ID, status) }
+		} else if status != "draft" {
+			t.Fatalf("losing candidate %d status=%q, want draft", candidate.ID, status)
+		}
+	}
+	var winnerLedgerCount int
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT count(*) FROM public.timetable_publications
+		 WHERE id=$1 AND timetable_version_id=$2
+	`, winningPublicationID, winningVersionID).Scan(&winnerLedgerCount); err != nil {
+		t.Fatalf("verify winning publication ledger row: %v", err)
+	}
+	if winnerLedgerCount != 1 { t.Fatalf("winning publication ledger rows=%d, want exactly one", winnerLedgerCount) }
+
 }
