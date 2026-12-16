@@ -2352,3 +2352,10 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Two independently executed cases now cover cancellation-first and publication-first queue order. Each starts the designated first writer, observes it waiting on the shared mutex, starts the competitor, and observes both waiters before barrier release. Both transactions must commit. Final-state checks require the leave request to be cancelled from its future start date, all linked leave-attendance projections to be removed, and the timetable candidate to be published.
 - This closes the source-coverage gap for cancellation separately from the existing leave-approval interleaving; it does not introduce a publication blocker for date-specific leave.
 - Source commits: `831fbbc9c0a0a23d244836b5d43af78529a862e4` and `138d9211f0e02341e7746006c7475460f03f3dd4`. **NOT EXECUTED:** PostgreSQL integration and `go vet` remain pending. No runtime code, migration, persistent database, role, grant or operational timetable read path changed.
+
+
+## 2026-12-16 — Publication handler invalid-ID matrix completion
+
+- Expanded `TestTimetablePublicationEndpointsRejectInvalidVersionPathBeforeService` so both preview and publish endpoints independently cover all three invalid path-ID classes: nonnumeric, zero and negative.
+- Every case asserts HTTP 400 and verifies the publication service is not invoked. This complements the authenticated-middleware-scope and invalid-payload handler regressions; no handler production behavior changed.
+- Source commit: `82bb0626ee6b37e2d5c924e7bbe23e84c3cf8fe6`. **NOT EXECUTED:** focused handler tests remain pending; do not infer a test pass from source changes.
