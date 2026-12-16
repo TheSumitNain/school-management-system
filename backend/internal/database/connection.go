@@ -30,7 +30,7 @@ func ConnectTimetablePublisher(ctx context.Context, cfg config.Config) (*pgxpool
 		cfg.TimetablePublisherDBPassword == "" {
 		return nil, nil
 	}
-	return ConnectAs(ctx, cfg, cfg.TimetablePublisherDBUser, cfg.TimetablePublisherDBPassword)
+	return ConnectAs(ctx, cfg, strings.TrimSpace(cfg.TimetablePublisherDBUser), cfg.TimetablePublisherDBPassword)
 }
 
 // ConnectAs opens a pool against the validated common database endpoint using
