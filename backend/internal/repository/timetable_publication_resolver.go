@@ -24,6 +24,17 @@ type TimetablePublication struct {
 	PublishedAt              *time.Time `json:"published_at,omitempty"`
 }
 
+
+// parseTimetablePublicationDate enforces PostgreSQL DATE's supported year
+// domain and the single canonical representation used by publication signing.
+func parseTimetablePublicationDate(value string) (time.Time, error) {
+	parsed, err := time.Parse("2006-01-02", value)
+	if err != nil || parsed.Year() < 1 || parsed.Format("2006-01-02") != value {
+		return time.Time{}, fmt.Errorf("invalid canonical publication date")
+	}
+	return parsed, nil
+}
+
 type timetablePublicationChainKey struct {
 	scopeType    string
 	sectionID    int64
@@ -43,15 +54,15 @@ func ResolveTimetablePublicationForDate(
 	if schoolID <= 0 || academicYearID <= 0 || sectionID <= 0 {
 		return nil, fmt.Errorf("invalid timetable resolver scope")
 	}
-	targetDate, err := time.Parse("2006-01-02", date)
+	targetDate, err := parseTimetablePublicationDate(date)
 	if err != nil {
 		return nil, fmt.Errorf("invalid timetable resolver date %q: %w", date, err)
 	}
-	yearStart, err := time.Parse("2006-01-02", academicYearStart)
+	yearStart, err := parseTimetablePublicationDate(academicYearStart)
 	if err != nil {
 		return nil, fmt.Errorf("invalid academic-year start %q: %w", academicYearStart, err)
 	}
-	yearEnd, err := time.Parse("2006-01-02", academicYearEndExclusive)
+	yearEnd, err := parseTimetablePublicationDate(academicYearEndExclusive)
 	if err != nil {
 		return nil, fmt.Errorf("invalid academic-year end %q: %w", academicYearEndExclusive, err)
 	}
@@ -103,7 +114,7 @@ func ResolveTimetablePublicationForDate(
 		default:
 			return nil, fmt.Errorf("publication %d has invalid day scope %q", publication.ID, publication.DayScopeType)
 		}
-		effectiveFrom, parseErr := time.Parse("2006-01-02", publication.EffectiveFrom)
+		effectiveFrom, parseErr := parseTimetablePublicationDate(publication.EffectiveFrom)
 		if parseErr != nil {
 			return nil, fmt.Errorf("publication %d has invalid effective date %q: %w", publication.ID, publication.EffectiveFrom, parseErr)
 		}
@@ -206,11 +217,11 @@ func TimetablePublicationEffectiveUntilExclusive(
 	selected TimetablePublication,
 	academicYearEndExclusive string,
 ) (string, error) {
-	yearEnd, err := time.Parse("2006-01-02", academicYearEndExclusive)
+	yearEnd, err := parseTimetablePublicationDate(academicYearEndExclusive)
 	if err != nil {
-		return "", fmt.Errorf("invalid academic-year end %q: %w", academicYearEndExclusive, err)
+		return "", fmt.Errorf("invalid academic-year end")
 	}
-	selectedDate, err := time.Parse("2006-01-02", selected.EffectiveFrom)
+	selectedDate, err := parseTimetablePublicationDate(selected.EffectiveFrom)
 	if err != nil {
 		return "", fmt.Errorf("publication %d has invalid effective date: %w", selected.ID, err)
 	}
@@ -270,7 +281,7 @@ func TimetablePublicationEffectiveUntilExclusive(
 	if successor == nil {
 		return academicYearEndExclusive, nil
 	}
-	successorDate, err := time.Parse("2006-01-02", successor.EffectiveFrom)
+	successorDate, err := parseTimetablePublicationDate(successor.EffectiveFrom)
 	if err != nil {
 		return "", fmt.Errorf("successor publication %d has invalid effective date: %w", successor.ID, err)
 	}
@@ -364,16 +375,16 @@ func PrepareTimetablePublicationAppend(
 		return nil, fmt.Errorf("invalid timetable publication day scope %q", candidate.DayScopeType)
 	}
 
-	yearStart, err := time.Parse("2006-01-02", academicYearStart)
-	if err != nil || yearStart.Year() < 1 {
+	yearStart, err := parseTimetablePublicationDate(academicYearStart)
+	if err != nil {
 		return nil, fmt.Errorf("invalid academic-year start")
 	}
-	yearEnd, err := time.Parse("2006-01-02", academicYearEndExclusive)
-	if err != nil || yearEnd.Year() < 1 {
+	yearEnd, err := parseTimetablePublicationDate(academicYearEndExclusive)
+	if err != nil {
 		return nil, fmt.Errorf("invalid academic-year end")
 	}
-	effectiveFrom, err := time.Parse("2006-01-02", candidate.EffectiveFrom)
-	if err != nil || effectiveFrom.Year() < 1 || effectiveFrom.Format("2006-01-02") != candidate.EffectiveFrom {
+	effectiveFrom, err := parseTimetablePublicationDate(candidate.EffectiveFrom)
+	if err != nil {
 		return nil, fmt.Errorf("invalid publication effective date")
 	}
 	if !yearStart.Before(yearEnd) || effectiveFrom.Before(yearStart) || !effectiveFrom.Before(yearEnd) {
@@ -419,7 +430,7 @@ func PrepareTimetablePublicationAppend(
 	var predecessorID *int64
 	var previousDate time.Time
 	for i, publication := range chain {
-		publicationDate, parseErr := time.Parse("2006-01-02", publication.EffectiveFrom)
+		publicationDate, parseErr := parseTimetablePublicationDate(publication.EffectiveFrom)
 		if parseErr != nil || publication.ID <= 0 {
 			return nil, fmt.Errorf("publication chain contains an invalid row")
 		}
@@ -443,7 +454,7 @@ func PrepareTimetablePublicationAppend(
 		predecessorID = &id
 	}
 	if len(chain) > 0 {
-		tipDate, _ := time.Parse("2006-01-02", chain[len(chain)-1].EffectiveFrom)
+		tipDate, _ := parseTimetablePublicationDate(chain[len(chain)-1].EffectiveFrom)
 		if !effectiveFrom.After(tipDate) {
 			return nil, ErrTimetablePublicationConflict
 		}
