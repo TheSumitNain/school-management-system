@@ -243,9 +243,17 @@ DO $v130_assert$
 BEGIN
   IF has_function_privilege('school_runtime','public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
      OR NOT has_function_privilege('school_timetable_publisher','public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
+     OR NOT has_function_privilege('school_timetable_publisher','public.lock_school_timezone_row(bigint)','EXECUTE')
+     OR NOT has_function_privilege('school_timetable_publisher','public.get_timetable_version_readiness(bigint,bigint,bigint)','EXECUTE')
      OR has_table_privilege('school_timetable_publisher','public.timetable_publication_signing_keys','SELECT')
-     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_assertion_nonces','INSERT') THEN
-    RAISE EXCEPTION 'V130 publisher function and table privilege boundary is invalid';
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_assertion_nonces','INSERT')
+     OR has_table_privilege('school_timetable_publisher','public.users','SELECT')
+     OR has_table_privilege('school_timetable_publisher','public.users','UPDATE')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_entries','INSERT')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_entries','UPDATE')
+     OR NOT has_column_privilege('school_timetable_publisher','public.users','username','SELECT')
+     OR NOT has_column_privilege('school_timetable_publisher','public.timetable_entries','teacher_principal_id','SELECT') THEN
+    RAISE EXCEPTION 'V130 publisher function and least-privilege column-read boundary is invalid';
   END IF;
 END;
 $v130_assert$;
