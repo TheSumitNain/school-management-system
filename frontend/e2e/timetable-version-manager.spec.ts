@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 
 test("School Admin creates and reviews a draft timetable version", async ({ page }) => {
   let createdPayload: Record<string, unknown> | null = null;
+  let previewPayload: Record<string, unknown> | null = null;
+  let publishPayload: Record<string, unknown> | null = null;
+  let published = false;
   const permissions = ["academic_years.read", "classes.read", "teacher_assignments.read", "timetable.read", "timetable.manage"];
 
   await page.route("**/api/**", async route => {
@@ -43,7 +46,53 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       return;
     }
     if (path === "/school/timetable/versions" && method === "GET") {
-      await route.fulfill({ json: { versions: [] } });
+      await route.fulfill({ json: { versions: published ? [{
+        id: 701, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
+        section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 0,
+        name: "Regular", revision_number: 1, status: "published", legacy_compatibility: false,
+        created_at: "2026-12-15T06:00:00Z", updated_at: "2026-12-16T06:00:00Z",
+      }] : [] } });
+      return;
+    }
+    if (path === "/school/timetable/timing-sets" && method === "GET") {
+      await route.fulfill({ json: { timing_sets: [] } });
+      return;
+    }
+    if (path === "/school/timetable/version-weekdays" && method === "GET") {
+      await route.fulfill({ json: { weekdays: [] } });
+      return;
+    }
+    if (path === "/school/timetable/version-readiness" && method === "GET") {
+      await route.fulfill({ json: { readiness: { is_ready: true, weekday_count: 7, unresolved_weekday_count: 0, scope_mismatch_count: 0, working_weekday_count: 5, invalid_timing_set_count: 0, missing_period_count: 0, blockers: [] } } });
+      return;
+    }
+    if (path === "/school/timetable/version-periods" && method === "GET") {
+      await route.fulfill({ json: { periods: [] } });
+      return;
+    }
+    if (path === "/school/timetable/version-entries" && method === "GET") {
+      await route.fulfill({ json: { entries: [] } });
+      return;
+    }
+    if (path === "/school/timetable/versions/701/publication-preview" && method === "POST") {
+      previewPayload = request.postDataJSON() as Record<string, unknown>;
+      await route.fulfill({ json: { preview: {
+        version: { id: 701, name: "Regular", revision_number: 1, status: "draft" },
+        effective_from: "2026-12-21", effective_until_exclusive: "2027-04-01",
+        affected_dates: ["2026-12-21", "2026-12-28"], affected_sections: [12], affected_teachers: [51],
+        affected_rooms: ["Science Lab"], conflicts: [], blockers: [], warnings: [], can_publish: true,
+      } } });
+      return;
+    }
+    if (path === "/school/timetable/versions/701/publish" && method === "POST") {
+      publishPayload = request.postDataJSON() as Record<string, unknown>;
+      published = true;
+      await route.fulfill({ status: 201, json: { publication: {
+        id: 901, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
+        section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 0,
+        timetable_version_id: 701, effective_from: "2026-12-21", effective_until_exclusive: "2027-04-01",
+        published_at: "2026-12-16T06:00:00Z",
+      }, message: "Timetable version published successfully" } });
       return;
     }
     if (path === "/school/timetable/versions" && method === "POST") {
@@ -75,6 +124,17 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(dialog).toContainText("Regular · Rev 1");
   await expect(dialog).toContainText("School default");
   await expect(dialog).toContainText("All week · Priority 0 · draft");
+  await dialog.getByRole("button", { name: "Configure weekdays" }).click();
+  await expect(dialog.getByText("Configuration ready")).toBeVisible();
+  await dialog.getByLabel("Effective from *").fill("2026-12-21");
+  await dialog.getByRole("button", { name: "Preview publication impact" }).click();
+  await expect(dialog).toContainText("Ready to publish");
+  await expect(dialog).toContainText("Science Lab");
+  expect(previewPayload).toEqual({ effective_from: "2026-12-21" });
+  await dialog.getByLabel("Publication reason *").fill("Approved term timetable");
+  await dialog.getByRole("button", { name: "Confirm publish" }).click();
+  await expect(dialog).toContainText("Timetable version published successfully");
+  expect(publishPayload).toEqual({ effective_from: "2026-12-21", reason: "Approved term timetable" });
   expect(createdPayload).toMatchObject({
     academic_year_id: 2026,
     scope_type: "school_default",
