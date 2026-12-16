@@ -374,7 +374,11 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		})
 		publisherResult <- publishErr
 	}()
-	// The barrier holds the draft version row; while PostgreSQL executes a\n\t// SECURITY DEFINER function, pg_stat_activity may expose its inner SQL\n\t// rather than the outer function-call text. The held row is the unique\n\t// blocker, so observe the lock edge without coupling to query text.\n\twaitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "", 1, publisherResult)
+	// The barrier holds the draft version row; while PostgreSQL executes a
+	// SECURITY DEFINER function, pg_stat_activity may expose its inner SQL
+	// rather than the outer function-call text. The held row is the unique
+	// blocker, so observe the lock edge without coupling to query text.
+	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "", 1, publisherResult)
 
 	secondWriterResult := make(chan error, 1)
 	go func() {
