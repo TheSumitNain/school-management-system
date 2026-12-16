@@ -3951,3 +3951,24 @@ This section records the decisions required before implementation. It is not app
 - **DECISION:** No code change is justified before the deployment-owner contract in §185 is approved. In particular, do not wire the pool into `main.go`, instantiate `NewAcademicRepositoryWithPublicationDB`, or add a second pool lifecycle until the publisher role/ACL and assertion-verifier design are approved.
 - **SCOPE:** Read-only source/config/test inspection and documentation only.
 
+
+
+## 187. Read-only role/ACL audit execution protocol (2026-12-16)
+
+The existing `backend/scripts/audit_runtime_db_privileges.sql` is a parameterized read-only report, not proof that the API uses the audited identity. It reports the actual connected session separately from effective privileges calculated for `runtime_role`.
+
+When the deployment owner approves evidence collection, preserve two distinct captures:
+
+1. **Runtime session capture:** connect using the exact API runtime credential/connection settings and run with `-v runtime_role=school_runtime`. Confirm the printed `session_user` is `school_runtime` and record `current_user`, active role setting, database, application name and capture time. Do not substitute an administrator session and describe it as the API identity.
+2. **Publisher session capture:** connect using the exact dedicated publisher credential/connection settings and run with `-v runtime_role=school_timetable_publisher`. Confirm printed `session_user` is `school_timetable_publisher`. This capture must independently include direct and transitive membership paths, `SET ROLE` reachability, and the V129 effective EXECUTE result.
+3. **Independent administrator review (optional):** an approved read-only administrator may run the report for both role names to inspect catalog privileges, but those reports establish effective grants for the named role only; they do not establish which identity the API process actually authenticated as.
+
+Example invocation (repeat on the corresponding exact credential/session; do not put passwords on the command line):
+
+```powershell
+psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -v runtime_role=school_runtime -f backend/scripts/audit_runtime_db_privileges.sql
+psql "$env:PUBLISHER_DATABASE_URL" -v ON_ERROR_STOP=1 -v runtime_role=school_timetable_publisher -f backend/scripts/audit_runtime_db_privileges.sql
+```
+
+Capture outputs as restricted operational evidence. Redact connection strings and credentials; do not commit secrets or raw sensitive catalog output. The report's `RESTRICTED` label is a narrow function-boundary result, not a blanket certification of the role. For this release, publisher must have only the specifically approved invocation path; runtime must not have direct V129 EXECUTE or any direct/transitive `SET ROLE` path to publisher authority. No execution was performed as part of this source review.
+
