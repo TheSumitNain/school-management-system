@@ -34,9 +34,8 @@ func FindTimetablePublicationScheduleConflicts(
 	dates := append([]string(nil), affectedDates...)
 	sort.Strings(dates)
 	for i, date := range dates {
-		parsed, err := time.Parse("2006-01-02", date)
-		if err != nil || parsed.Format("2006-01-02") != date {
-			return nil, fmt.Errorf("invalid affected school-local date %q", date)
+		if _, err := parseTimetablePublicationDate(date); err != nil {
+			return nil, fmt.Errorf("invalid affected school-local date %q: %w", date, err)
 		}
 		if i > 0 && dates[i-1] == date {
 			return nil, fmt.Errorf("duplicate affected school-local date %q", date)
@@ -45,7 +44,7 @@ func FindTimetablePublicationScheduleConflicts(
 
 	conflicts := make([]TimetablePublicationDateConflict, 0)
 	for _, date := range dates {
-		parsed, _ := time.Parse("2006-01-02", date)
+		parsed, _ := parseTimetablePublicationDate(date)
 		weekday := int(parsed.Weekday())
 		if weekday == 0 {
 			weekday = 7
