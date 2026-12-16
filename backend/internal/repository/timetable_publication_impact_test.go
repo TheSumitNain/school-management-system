@@ -70,3 +70,12 @@ func TestFindTimetablePublicationScheduleConflictsPropagatesInvalidAllocation(t 
 		t.Fatal("expected invalid allocation interval to fail closed")
 	}
 }
+
+func TestFindTimetablePublicationScheduleConflictsValidatesSingleAllocation(t *testing.T) {
+	entries := []TimetableEntry{
+		{ID: 99, DayOfWeek: 1, TeacherPrincipalID: 7, SectionID: 100, StartsAt: "09:40", EndsAt: "09:00"},
+	}
+	if _, err := FindTimetablePublicationScheduleConflicts(entries, []string{"2026-12-14"}); err == nil {
+		t.Fatal("expected a malformed single allocation to fail closed")
+	}
+}
