@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func TestLoadTimetablePublicationImpactPostgresIntegration(t *testing.T) {
+func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	ctx := fixture.ctx
 	_, schoolToday, err := attendanceCalendarSnapshot(ctx, time.Now().UTC())
@@ -118,5 +118,32 @@ func TestLoadTimetablePublicationImpactPostgresIntegration(t *testing.T) {
 	}
 	if publicationCount != 0 {
 		t.Fatalf("impact loader wrote %d publication ledger rows; want read-only behavior", publicationCount)
+	}
+
+	published, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, PublishTimetableVersionInput{
+		EffectiveFrom: effectiveFrom, Reason: "Initial timetable publication atomic integration",
+	})
+	if err != nil {
+		t.Fatalf("atomically publish timetable version: %v", err)
+	}
+	if published.TimetableVersionID != version.ID || published.EffectiveFrom != effectiveFrom {
+		t.Fatalf("unexpected published ledger row: %+v", published)
+	}
+	var status string
+	if err := fixture.pool.QueryRow(ctx, "SELECT status FROM public.timetable_versions WHERE id=$1 AND school_id=$2", version.ID, fixture.schoolID).Scan(&status); err != nil {
+		t.Fatalf("read published timetable version status: %v", err)
+	}
+	if status != "published" {
+		t.Fatalf("version status=%q, want published", status)
+	}
+	if err := fixture.pool.QueryRow(ctx, `SELECT count(*) FROM public.audit_events
+		WHERE school_id=$1 AND actor_principal_id=$2
+		  AND action='school.timetable.version.published'
+		  AND resource_type='timetable_publication' AND resource_id=$3`,
+		fixture.schoolID, fixture.adminPrincipalID, fmt.Sprint(published.ID)).Scan(&publicationCount); err != nil {
+		t.Fatalf("verify atomic publication audit event: %v", err)
+	}
+	if publicationCount != 1 {
+		t.Fatalf("publication audit rows=%d, want exactly 1", publicationCount)
 	}
 }
