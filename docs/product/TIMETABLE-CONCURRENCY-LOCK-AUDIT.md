@@ -3550,3 +3550,10 @@ Changed the handler's empty-reason check to trim ASCII spaces only, leaving the 
 - A follow-up trace after Section 153 found a second normalization boundary: `PrepareTimetablePublicationAppend` still used `strings.TrimSpace` plus a 500-rune limit. That silently re-trimmed non-ASCII whitespace and accepted reasons whose UTF-8 representation exceeded V129's 500-byte limit, even though the impact loader had already normalized the value.
 - The append planner now calls the shared `normalizeTimetablePublicationReason` helper and carries its exact normalized result into `TimetablePublicationAppendPlan.Reason`. Obsolete `strings`/`unicode/utf8` imports were removed. Resolver regression coverage now checks 500-byte acceptance, 502-byte rejection, and preservation of non-ASCII whitespace under PostgreSQL `btrim` parity.
 - Source commits: `8b60f9dc`, `447da90b`, `29cf647a`. **NOT EXECUTED:** Go tests, gofmt, PostgreSQL integration and `go vet` remain pending. No database, migration, extension, role, grant, key or API-startup change was made.
+
+
+## 155. Publication append-plan PostgreSQL DATE year-zero parity (2026-12-16)
+
+- Continued the append-plan contract review and found that Go's date parser accepts year zero, while PostgreSQL DATE does not. The canonical assertion builder already rejects year-zero effective dates, but the standalone append planner did not, allowing a candidate/boundary domain that cannot be represented identically by the database.
+- The planner now rejects year-zero academic-year start/end boundaries and year-zero effective dates, and explicitly requires the effective date to round-trip in canonical `YYYY-MM-DD` form. Regression cases cover a year-zero candidate date and both academic-year boundaries.
+- Source commits: `ba8aaf1f` and `493751f2`. **NOT EXECUTED:** Go tests, gofmt, PostgreSQL integration and `go vet` remain pending. No DB, migration, extension, role, grant, key or API-startup wiring changed.
