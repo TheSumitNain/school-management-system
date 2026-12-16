@@ -3557,3 +3557,12 @@ Changed the handler's empty-reason check to trim ASCII spaces only, leaving the 
 - Continued the append-plan contract review and found that Go's date parser accepts year zero, while PostgreSQL DATE does not. The canonical assertion builder already rejects year-zero effective dates, but the standalone append planner did not, allowing a candidate/boundary domain that cannot be represented identically by the database.
 - The planner now rejects year-zero academic-year start/end boundaries and year-zero effective dates, and explicitly requires the effective date to round-trip in canonical `YYYY-MM-DD` form. Regression cases cover a year-zero candidate date and both academic-year boundaries.
 - Source commits: `ba8aaf1f` and `493751f2`. **NOT EXECUTED:** Go tests, gofmt, PostgreSQL integration and `go vet` remain pending. No DB, migration, extension, role, grant, key or API-startup wiring changed.
+
+
+## 156. Affected-date expansion PostgreSQL DATE parity (2026-12-16)
+
+A follow-up date-domain trace found that `TimetablePublicationAffectedDates` still accepted Go year-zero dates even though PostgreSQL DATE cannot represent year zero. It also relied only on `time.Parse` without explicitly requiring canonical `YYYY-MM-DD` round-tripping. This left the affected-date expansion helper with a wider input domain than the append planner, assertion serializer and database.
+
+The helper now rejects year-zero start/end values and non-canonical date strings before expanding the half-open interval. Added regression cases for year-zero start/end and non-canonical start/end. This is Go source/test hardening only; it does not change SQL, V129, signing, database verification, key custody, replay protection, migration, grants or API startup wiring.
+
+**Code commits:** `08db3b62e582c21d576d3cd5aa598952372615b2` and `9e647612fd970308e2acfad5358c89fbea5b7d21`. Go tests, gofmt, PostgreSQL integration and `go vet` were **NOT EXECUTED**.
