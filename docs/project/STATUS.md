@@ -1,3 +1,14 @@
+## CURRENT STATUS — Atomic timetable publication writer implemented (2026-12-16)
+
+- **DONE (implementation):** Added V129 owner-controlled `publish_timetable_version` SECURITY DEFINER function. It verifies shared schedule mutex, active actor/school, academic-year bounds, draft/non-legacy status, readiness and exact current predecessor; then appends ledger, marks version published and writes audit in one transaction. Runtime receives EXECUTE only, no direct publication/version DML.
+- **DONE (repository):** `PublishTimetableVersion` acquires timezone-row-lock → shared schedule mutex, authorizes in transaction, runs the full read-only impact loader through the same transaction, refuses conflicts/blockers, then invokes V129. Legacy-compatibility versions are rejected by planner/loader.
+- **DONE (test added, CI pending):** PostgreSQL integration test now verifies impact preview is read-only, then calls atomic publish and checks ledger row, published status and audit row.
+- **RUNNING:** Backend CI `49718512176` for code/test head `c672ab601446b1b20d3307141d57b41026237db7`; PR Backend CI `49718521063` queued. Do not count this batch validated until exact-head CI completes.
+- **PENDING:** Failure/rollback proof; same-chain concurrent publisher race; schedule-writer-first and publisher-first transaction-order tests; mixed default/override and negative blocker integration tests; then API preview/publish wiring.
+- No persistent `school_management`, production database, role/grant setup or production setting changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication impact loader CI accepted (2026-12-16)
 
 - **DONE:** Read-only loader resolves hypothetical candidate publication across affected sections/dates and default/override chains, selects each section's effective version, loads entries, and detects teacher/section/room overlaps.
