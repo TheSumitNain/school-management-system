@@ -3939,3 +3939,15 @@ This section records the decisions required before implementation. It is not app
 
 **Approval record required before implementation:** named deployment owner; approved publisher role/ACL diagram; key source and rotation/revocation procedure; freshness and replay parameters; database crypto capability and installation authority; lock/impact proof design; operational runbook owner. Until every item is approved, keep publisher activation disabled and do not add migrations, key configuration, database verifier, ACL changes, or credentials.
 
+
+
+## 186. Publisher configuration and identity reachability review (2026-12-16)
+
+- **CONFIG VERIFIED:** Publisher credentials are optional only as an entirely absent pair. Partial credentials fail validation; the only accepted login name is `school_timetable_publisher`; blank password is rejected. Password bytes are preserved rather than trimmed because PostgreSQL passwords are opaque and whitespace-significant.
+- **CONNECTION VERIFIED:** `ConnectTimetablePublisher` uses the dedicated configured username/password via `ConnectAs` and has no runtime-credential fallback. An absent pair returns nil pool; invalid pair fails closed.
+- **STARTUP VERIFIED:** API startup validates optional publisher credentials but does not connect or activate the publisher pool. Current `main.go` still opens only the runtime pool and constructs `NewAcademicRepository(db)`; publication DB remains nil, so publish requests fail closed with 503 rather than falling back.
+- **TEST COVERAGE VERIFIED:** Config tests cover absent pair, valid dedicated identity, partial pair, postgres/runtime identity rejection, blank password, and preservation of whitespace in a configured password.
+- **LIMITATION:** Source/config validation does not prove the database role exists, its LOGIN/NOINHERIT attributes, membership graph, effective privileges, connection provenance, or whether another credential holder can assume its authority. Those require read-only evidence from the approved exact deployment connection; no database was contacted.
+- **DECISION:** No code change is justified before the deployment-owner contract in §185 is approved. In particular, do not wire the pool into `main.go`, instantiate `NewAcademicRepositoryWithPublicationDB`, or add a second pool lifecycle until the publisher role/ACL and assertion-verifier design are approved.
+- **SCOPE:** Read-only source/config/test inspection and documentation only.
+
