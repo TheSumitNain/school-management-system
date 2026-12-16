@@ -10426,3 +10426,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** Verify CI, inspect publisher role's complete effective privilege boundary (including inherited memberships and default privileges), and document the exact deployment-side fingerprint activation/retirement sequence. No production DB or deployment action is authorized by this implementation approval.
 - **USER EXPERIENCE RULE:** Timetable publication must remain a single clear school-admin action; signing, key rotation and replay defense are backend-only and must not add manual user steps or extra confirmations.
 - **SAFETY:** No local or production DB was accessed; no production migration, role/grant, secret-manager or deployment changes were performed.
+
+
+## CURRENT STATUS — Publication key rotation enforcement (2026-12-16)
+
+- **DONE:** Added V131 source migration to enforce a maximum seven-day verify-only key overlap, prevent reactivation of retired keys, and make key identity/fingerprint immutable. Added PostgreSQL integration coverage for rotation limits and emergency early retirement.
+- **DONE:** V130 SQL key-ID validation is fully anchored; signed publisher integration fixtures now seed only test fingerprints in the disposable CI database.
+- **CI:** Backend CI for the latest source head is pending. No pass claimed.
+- **PENDING:** Review CI output, then finish effective publisher privilege/inheritance audit and deployment-side key fingerprint activation/retirement runbook. Production DB/deployment remains separately gated.
+- **UX RULE:** Security stays invisible to school users; timetable publishing remains one clear action without extra manual key, confirmation, or setup steps.
