@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -246,7 +247,15 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Updated", "11:05", "11:45", false)
 		writerResult <- writeErr
 	}()
-	waitForPublicationLockWait(t, ctx, writerBarrier, "%period_number%", 1)
+	select {
+	case writeErr := <-writerResult:
+		t.Fatalf("schedule writer completed before the held period row was released: %v", writeErr)
+	case <-time.After(100 * time.Millisecond):
+	}
+	writerWaitQueries := waitForPublicationLockWait(t, ctx, writerBarrier, "", 1)
+	if !strings.Contains(strings.ToLower(strings.Join(writerWaitQueries, "\n")), "timetable_periods") {
+		t.Fatalf("schedule writer is waiting on an unexpected lock before the period row: %q", writerWaitQueries)
+	}
 
 	type publishResult struct {
 		publication *TimetablePublication
