@@ -10301,3 +10301,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **CI:** Documentation-only head `eda349ddc844fa99c9f31388c2aacbed707ed39d` has frontend build passed; four Playwright shards and backend integration/vet were still in progress at last observation. Do not infer final CI status from the earlier green code head.
 - **NEXT PENDING:** Keep publisher activation disabled. Continue read-only review and prepare an explicit deployment-owner security contract for publisher identity/ACL, signed assertion semantics, trusted key custody/rotation, DB crypto capability, freshness/replay policy, and proof of timezone/impact validation. Do not implement these without approval.
 - **SAFETY:** Documentation/source review only. No persistent DB access, migrations, role/grant changes, secrets, extensions, or deployment changes.
+
+
+## 2026-12-16 — Deployment-owner contract prepared
+
+- **DONE:** Added audit §185 with the explicit decisions and acceptance evidence required to close the V129 trust boundary: dedicated publisher principal/effective ACL, signed assertion claims, independent key custody and rotation/revocation, freshness/clock, atomic replay protection, DB crypto capability, same-transaction lock/impact proof, and operational ownership.
+- **NOT APPROVED / NOT IMPLEMENTED:** This is a decision contract only. No key, secret, credential, migration, verifier, extension, publisher connection, role, grant, or deployment setting was created or changed.
+- **CI:** On current docs head `36180f88bfc1b334ff67039c45c9dc93257adc6b`, frontend TypeScript/Vite build passed; four Playwright shards and Backend CI were still in progress at last observation. No final CI conclusion is claimed.
+- **NEXT PENDING:** Continue non-invasive review of publisher configuration and identity reachability; prepare the exact effective-role/ACL evidence needed from the approved deployment connection. Do not connect to a database or change ACLs before explicit approval.
