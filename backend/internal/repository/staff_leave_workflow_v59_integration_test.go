@@ -489,7 +489,7 @@ func TestStaffLeaveReportDateRangePostgresIntegration(t *testing.T) {
   {name: "partial range", fromDate: staffLeaveFixtureDate(3,1)},
   {name: "reversed range", fromDate: staffLeaveFixtureDate(3,31), toDate: staffLeaveFixtureDate(3,1)},
   {name: "invalid calendar date", onDate: fmt.Sprintf("%04d-02-30", staffLeaveFixtureYear())},
-  {name: "non-canonical date", onDate: fmt.Sprintf("%d-3-1", staffLeaveFixtureYear())"},
+  {name: "non-canonical date", onDate: fmt.Sprintf("%d-3-1", staffLeaveFixtureYear())},
  }
  for _, testCase := range invalidFilters {
   t.Run("rejects "+testCase.name+" leave list filter", func(t *testing.T) {
