@@ -37,7 +37,8 @@ BEGIN
      OR p_academic_year_id IS NULL OR p_academic_year_id <= 0
      OR p_timetable_version_id IS NULL OR p_timetable_version_id <= 0
      OR p_effective_from IS NULL
-     OR p_reason IS NULL OR length(btrim(p_reason)) NOT BETWEEN 1 AND 500 THEN
+     OR p_reason IS NULL
+     OR octet_length(convert_to(btrim(p_reason),'UTF8')) NOT BETWEEN 1 AND 500 THEN
     RAISE EXCEPTION 'invalid timetable publication input' USING ERRCODE = '23514';
   END IF;
 
