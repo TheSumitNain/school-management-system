@@ -374,7 +374,7 @@ func (h *TimetableHandler) PublishVersion(c *gin.Context) {
 		EffectiveFrom string `json:"effective_from"`
 		Reason string `json:"reason"`
 	}
-	if c.ShouldBindJSON(&req) != nil || strings.TrimSpace(req.EffectiveFrom) == "" || strings.TrimSpace(req.Reason) == "" {
+	if c.ShouldBindJSON(&req) != nil || strings.TrimSpace(req.EffectiveFrom) == "" || strings.Trim(req.Reason, " ") == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A valid effective_from date and reason are required"})
 		return
 	}
