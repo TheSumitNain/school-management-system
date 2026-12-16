@@ -34,6 +34,9 @@ func validateTimetablePublisherStartupConfig(cfg config.Config) error {
 	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
 		return fmt.Errorf("invalid timetable publisher database configuration: %w", err)
 	}
+	if err := cfg.ValidateTimetablePublicationKeys(); err != nil {
+		return fmt.Errorf("invalid timetable publication key configuration: %w", err)
+	}
 	return nil
 }
 
