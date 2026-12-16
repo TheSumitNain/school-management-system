@@ -132,6 +132,12 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("publish existing section override: %v", err)
 	}
 
+	if _, err := repo.LoadTimetablePublicationImpactForVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, TimetablePublicationImpactInput{
+		EffectiveFrom: "not-a-date", Reason: "Invalid preview input",
+	}); !errors.Is(err, ErrInvalidTimetableInput) {
+		t.Fatalf("invalid preview date error=%v; want ErrInvalidTimetableInput", err)
+	}
+
 	snapshot, err := repo.LoadTimetablePublicationImpact(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, TimetablePublicationImpactInput{
 		EffectiveFrom: effectiveFrom, Reason: "Initial timetable publication impact integration",
 	})
