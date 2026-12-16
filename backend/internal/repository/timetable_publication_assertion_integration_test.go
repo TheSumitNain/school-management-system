@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -172,5 +174,105 @@ func TestV131PublicationKeyRotationWindowIsBoundedToSevenDaysPostgresIntegration
 		 WHERE key_id='integration-seven-day-key'
 	`); err != nil {
 		t.Fatalf("allow emergency early retirement of previous key: %v", err)
+	}
+}
+
+
+func TestV130PublicationAssertionRejectsTamperedSignaturePostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	_ = newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
+	assertion, err := func() (TimetablePublicationAssertion, error) {
+		nonce, nonceErr := NewTimetablePublicationAssertionNonce()
+		if nonceErr != nil {
+			return TimetablePublicationAssertion{}, nonceErr
+		}
+		return TimetablePublicationAssertion{
+			KeyID: timetablePublicationIntegrationKeyID,
+			ActorPrincipalID: fixture.adminPrincipalID,
+			SchoolID: fixture.schoolID,
+			AcademicYearID: fixture.academicYearID,
+			TimetableVersionID: 1,
+			EffectiveFrom: "2027-04-01",
+			Reason: "tampered signature integration",
+			IssuedAt: time.Now().UTC().Truncate(time.Second),
+			Nonce: nonce,
+		}, nil
+	}()
+	if err != nil {
+		t.Fatalf("build assertion: %v", err)
+	}
+	_, signature, err := SignTimetablePublicationAssertion(assertion, timetablePublicationIntegrationKey)
+	if err != nil {
+		t.Fatalf("sign assertion: %v", err)
+	}
+	signature[0] ^= 0xff
+	_, err = fixture.pool.Exec(fixture.ctx, `
+		SELECT public.consume_timetable_publication_assertion(
+			$1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11,$12
+		)
+	`,
+		assertion.KeyID, timetablePublicationIntegrationKey, signature,
+		assertion.IssuedAt, assertion.Nonce[:], assertion.ActorPrincipalID,
+		assertion.SchoolID, assertion.AcademicYearID, assertion.TimetableVersionID,
+		assertion.EffectiveFrom, assertion.Reason, assertion.ExpectedPredecessorID,
+	)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "PZ001" {
+		t.Fatalf("tampered signature error=%v, want SQLSTATE PZ001", err)
+	}
+}
+
+func TestV130PublicationAssertionNonceConsumptionRollsBackWithTransaction(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	_ = newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
+	nonce, err := NewTimetablePublicationAssertionNonce()
+	if err != nil {
+		t.Fatalf("generate assertion nonce: %v", err)
+	}
+	assertion := TimetablePublicationAssertion{
+		KeyID: timetablePublicationIntegrationKeyID,
+		ActorPrincipalID: fixture.adminPrincipalID,
+		SchoolID: fixture.schoolID,
+		AcademicYearID: fixture.academicYearID,
+		TimetableVersionID: 1,
+		EffectiveFrom: "2027-04-01",
+		Reason: "nonce rollback integration",
+		IssuedAt: time.Now().UTC().Truncate(time.Second),
+		Nonce: nonce,
+	}
+	_, signature, err := SignTimetablePublicationAssertion(assertion, timetablePublicationIntegrationKey)
+	if err != nil {
+		t.Fatalf("sign assertion: %v", err)
+	}
+
+	tx, err := fixture.pool.BeginTx(fixture.ctx, pgx.TxOptions{})
+	if err != nil {
+		t.Fatalf("begin assertion transaction: %v", err)
+	}
+	if _, err := tx.Exec(fixture.ctx, `
+		SELECT public.consume_timetable_publication_assertion(
+			$1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11,$12
+		)
+	`,
+		assertion.KeyID, timetablePublicationIntegrationKey, signature,
+		assertion.IssuedAt, assertion.Nonce[:], assertion.ActorPrincipalID,
+		assertion.SchoolID, assertion.AcademicYearID, assertion.TimetableVersionID,
+		assertion.EffectiveFrom, assertion.Reason, assertion.ExpectedPredecessorID,
+	); err != nil {
+		_ = tx.Rollback(fixture.ctx)
+		t.Fatalf("consume assertion nonce inside transaction: %v", err)
+	}
+	if err := tx.Rollback(fixture.ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+		t.Fatalf("rollback assertion transaction: %v", err)
+	}
+
+	var count int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT COUNT(*) FROM public.timetable_publication_assertion_nonces WHERE nonce=$1
+	`, nonce[:]).Scan(&count); err != nil {
+		t.Fatalf("check rolled-back nonce: %v", err)
+	}
+	if count != 0 {
+		t.Fatalf("rolled-back assertion nonce remains in ledger: count=%d", count)
 	}
 }
