@@ -77,9 +77,25 @@ BEGIN
          OR pg_catalog.has_table_privilege(v_publisher,c.oid,'UPDATE')
          OR pg_catalog.has_table_privilege(v_publisher,c.oid,'DELETE')
          OR pg_catalog.has_table_privilege(v_publisher,c.oid,'TRUNCATE')
+         OR pg_catalog.has_table_privilege(v_publisher,c.oid,'REFERENCES')
+         OR pg_catalog.has_table_privilege(v_publisher,c.oid,'TRIGGER')
        )
   ) THEN
-    RAISE EXCEPTION 'publisher role has direct table-level DML privileges';
+    RAISE EXCEPTION 'publisher role has direct table mutation, trigger, or reference privileges';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+     WHERE n.nspname='public' AND c.relkind='S'
+       AND (
+         pg_catalog.has_sequence_privilege(v_publisher,c.oid,'USAGE')
+         OR pg_catalog.has_sequence_privilege(v_publisher,c.oid,'SELECT')
+         OR pg_catalog.has_sequence_privilege(v_publisher,c.oid,'UPDATE')
+       )
+  ) THEN
+    RAISE EXCEPTION 'publisher role has direct sequence privileges; publication writes must remain inside the SECURITY DEFINER wrapper';
   END IF;
 
   v_function := pg_catalog.to_regprocedure(
