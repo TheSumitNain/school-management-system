@@ -1987,3 +1987,10 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - **Boundary:** this is a read-only impact snapshot and allocation-conflict evaluation only. Assignment eligibility, active future substitutions, open uncovered periods, transaction revalidation/atomic append, PostgreSQL publication races, and API wiring remain pending. Preview output must never be treated as a publish token.
 - Code commits: `bb4bd45c`, `43be6495`, `afacd365`, `04ca8519`, `6d1d7e69`, `e7f9e015`. CI status for the latest code head had not yet appeared at documentation time; do not claim validation.
 - No migration, route, persistent database, role, grant, production setting or operational consumer changed. `school_management` remains untouched.
+
+
+### Section 108 follow-up — operational hard blockers (2026-12-16)
+
+- Extended the read-only loader to validate every effective entry/date pair against its exact teacher-subject assignment (school/year/section/subject/teacher identity, non-revoked state, effective-from/effective-to coverage), active staff employment including employment end date, and active user login.
+- The loader now also reports hard blockers for active dated substitutions and open uncovered-period decisions on the exact effective lesson/date pairs. Blockers are deterministic and include date, timetable entry ID and blocker kind.
+- The previous CI run `49717267240` was cancelled during backend tests after these changes. Exact latest code head `8879959277d34939591dba9c537fb26c74d269b2` has Backend CI `49717548691` queued; do not count the cancelled run as validation.
