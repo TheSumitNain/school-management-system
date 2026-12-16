@@ -1,3 +1,16 @@
+## CURRENT STATUS — Publication preview response enriched (2026-12-16)
+
+- **DONE:** Approved API contract aligned: preview `POST /school/timetable/versions/:versionID/publication-preview` accepts only `effective_from`; publish accepts `effective_from` + `reason`. Academic year and scope are server-derived from target version/school.
+- **DONE:** Preview response includes target version metadata, effective-from/until-exclusive, affected dates/sections/teachers/rooms, conflicts, blockers, warnings array and `can_publish`.
+- **DONE:** Candidate assignment blockers apply only to candidate-introduced entries; unchanged section overrides still participate in combined schedule conflict checks.
+- **DONE (integration):** Two-section mixed default/override fixture asserts section A switches to candidate default, section B keeps its override, preview summary is correct, and ledger remains read-only.
+- **DONE (integration):** Expired candidate assignment blocker, audit-failure atomic rollback, same-version one-winner publisher race and shared-mutex prefix coverage.
+- **RUNNING:** Backend CI `49721009474` for code/test head `18d840d113ad07d94a7339a2d4c609bd845ccb3e`.
+- **PENDING:** Exact-head CI; detached old-entry active substitution/open uncovered blockers (future affected cover records must hard-block); publisher-vs-real-schedule-writer races in both orders; frontend preview/confirm; operational timetable reads remain unchanged.
+- No persistent `school_management`, production DB, role/grant setup or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication API aligned to approved contract (2026-12-16)
 
 - **DONE:** Preview route corrected to `POST /school/timetable/versions/:versionID/publication-preview`; request contains only `effective_from`; response envelope is `preview`.
