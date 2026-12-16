@@ -1276,3 +1276,12 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Leave approval then acquires the per-staff timeline lock and V72 substitution-slot locks; assignment end takes assignment/entry row locks after the school mutex. No source-level lock-order inversion was demonstrated.
 - Publication impact checks assignment/employment eligibility and detached future substitution/uncovered records. Approved leave remains date-specific operational absence, not an assignment revocation; no product invariant currently justifies treating every approved leave as a publication blocker.
 - **PENDING:** deterministic PostgreSQL publication-vs-leave and publication-vs-assignment lifecycle interleavings, followed by exact-head PostgreSQL integration and `go vet`. No tests run or pass claimed; no persistent DB, migration, roles/grants, or operational timetable reads changed.
+
+
+## 2026-12-16 — Publication/leave interleaving regression coverage added
+
+- Added a PostgreSQL integration test that holds the exact school schedule mutex, starts timetable publication and staff leave approval concurrently, confirms both transactions are waiting on that mutex, then releases the barrier.
+- The expected final state is both valid operations committed: leave approved and timetable version published. The test deliberately does not treat dated leave as a publication blocker.
+- New test file: `backend/internal/repository/timetable_publication_leave_concurrency_integration_test.go`.
+- **RUNNING / NOT YET ACCEPTED:** test source committed; execution and exact-head PostgreSQL integration/`go vet` validation have not been performed.
+- **PENDING:** publication versus assignment lifecycle interleavings; then exact-head integration and vet. No persistent database, migration, roles/grants, or operational timetable reads changed.
