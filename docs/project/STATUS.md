@@ -10273,3 +10273,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (test-only correction):** The timezone barrier assertion now targets its captured backend PID and requires a lock-wait blocker that is itself blocked by the exact version-barrier PID. This proves the intended two-hop queue chain without SQL-text matching.
 - **VALIDATION:** Not yet run on the updated source. No claim of passing tests. No production DB, migrations, roles/grants, secrets, extensions or deployment configuration touched.
 - **NEXT PENDING:** Review the exact-head Backend CI result once; if this race test passes, continue the existing publisher lifecycle and least-privilege release gates without repeating completed audits.
+
+
+## CURRENT STATUS — Second-writer timezone queue assertion uses exact blocker PID (2026-12-16)
+
+- **FAILED / ROOT CAUSE:** Backend CI [49806209094](https://github.com/TheSumitNain/school-management-system/actions/runs/49806209094) passed the publisher-first two-hop timezone barrier assertion, then failed because the competing-writer assertion still depended on `pg_stat_activity.query` containing `FROM public.schools`.
+- **DONE (test-only correction):** Removed the SQL-text matcher for the competing writer. The assertion retains the exact timezone-barrier blocker PID and `transactionid` lock-wait requirement.
+- **VALIDATION:** Updated source is not yet validated by CI. Frontend TypeScript/Vite build passed on the previous head; browser acceptance shards are still running. Backend `go vet` was skipped because integration tests failed first.
+- **NEXT PENDING:** Inspect one exact-head Backend CI result and the existing frontend browser acceptance run. No further CI dispatch, DB access, migrations, role/grant changes, secrets or deployment configuration changes.
