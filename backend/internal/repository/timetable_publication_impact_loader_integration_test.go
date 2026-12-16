@@ -339,9 +339,12 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("publication audit rows=%d, want exactly 1", publicationCount)
 	}
 
-	// Publisher-first order: hold the next draft's row so its publisher owns
-	// timezone + schedule mutex while blocked inside V129. A real period writer
-	// must wait at the timezone-row lock and proceed only after publish commits.
+	// Publisher-first order: hold the draft row so publication acquires the
+	// timezone SHARE lock and schedule mutex before it blocks inside V129.
+	// Then queue an exclusive timezone update ahead of a competing writer.
+	// PostgreSQL's row-lock queue makes the writer's SHARE request wait behind
+	// that exclusive request, proving it attempts the timezone lock before
+	// it can reach the schedule advisory mutex.
 	secondVersion, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: academicYearID, ScopeType: "school_default", DayScopeType: "selected_weekdays",
 		WeekdayMask: 1, Priority: 0, Name: "Impact Monday Second Revision",
@@ -374,27 +377,40 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		})
 		publisherResult <- publishErr
 	}()
-	// The barrier holds the draft version row; while PostgreSQL executes a
-	// SECURITY DEFINER function, pg_stat_activity may expose its inner SQL
-	// rather than the outer function-call text. The held row is the unique
-	// blocker, so observe the lock edge without coupling to query text.
+	// The publisher is blocked by the draft-row barrier only after it has
+	// acquired the school timezone SHARE lock and schedule mutex.
 	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "", "transactionid", 1, publisherResult)
+
+	timezoneBarrier, err := fixture.pool.Begin(ctx)
+	if err != nil { t.Fatalf("begin publisher-first timezone row barrier: %v", err) }
+	defer func() { _ = timezoneBarrier.Rollback(context.Background()) }()
+	timezoneBarrierResult := make(chan error, 1)
+	go func() {
+		timezoneBarrierResult <- timezoneBarrier.QueryRow(ctx, `
+			SELECT id FROM public.schools /* timetable-publication-timezone-row-barrier */
+			WHERE id=$1 FOR UPDATE
+		`, fixture.schoolID).Scan(new(int64))
+	}()
+	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "%timetable-publication-timezone-row-barrier%", "transactionid", 1, timezoneBarrierResult)
 
 	secondWriterResult := make(chan error, 1)
 	go func() {
 		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Second Update", "11:10", "11:50", false)
 		secondWriterResult <- writeErr
 	}()
-	// The publisher is already blocked on the held draft row (transactionid).
-	// A second transactionid waiter proves the writer is blocked on the held
-	// timezone row; an advisory wait here would mean it acquired the mutex too early.
-	// SECURITY DEFINER exposes the helper's inner SELECT against schools in
-	// pg_stat_activity, not the outer lock_school_timezone_row call. Match that
-	// inner row-lock query specifically so unrelated permission-query waits
-	// cannot satisfy this ordering assertion.
-	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "%FROM public.schools%", "transactionid", 1, secondWriterResult)
+	// The exclusive timezone-row request is queued behind the publisher's
+	// SHARE lock. The writer's SHARE request must queue behind that exclusive
+	// request, so both sessions wait on transaction IDs involving schools.
+	schoolRowWaiters := waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "%FROM public.schools%", "transactionid", 2, secondWriterResult)
+	if !slices.ContainsFunc(schoolRowWaiters, func(query string) bool {
+		return strings.Contains(query, "timetable-publication-timezone-row-barrier")
+	}) {
+		t.Fatalf("expected the timezone barrier among school-row lock waiters, observed %q", schoolRowWaiters)
+	}
 	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
 	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
+	if err := <-timezoneBarrierResult; err != nil { t.Fatalf("timezone barrier failed after publisher commit: %v", err) }
+	if err := timezoneBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first timezone row barrier: %v", err) }
 	if err := <-secondWriterResult; err != nil { t.Fatalf("schedule writer failed after publisher-first commit: %v", err) }
 
 	// Two different ready drafts in the same publication chain and with the
