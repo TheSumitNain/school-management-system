@@ -348,6 +348,21 @@ func TestTimetablePublishVersionPassesAuthenticatedScopeAndReason(t *testing.T) 
 	}
 }
 
+func TestTimetablePublishVersionAcceptsNonASCIISpaceReasonPerDatabaseContract(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/versions/502/publish", strings.NewReader(`{"effective_from":"2026-12-21","reason":"\\u00a0"}`))
+	ctx.Params = gin.Params{{Key:"versionID", Value:"502"}}
+	handler.PublishVersion(ctx)
+	if recorder.Code != 201 {
+		t.Fatalf("expected status 201 for a non-ASCII whitespace reason accepted by PostgreSQL btrim contract, got %d: %s", recorder.Code, recorder.Body.String())
+	}
+	if service.gotPublishInput.Reason != "\u00a0" {
+		t.Fatalf("handler changed non-ASCII reason: got %q", service.gotPublishInput.Reason)
+	}
+}
+
 func TestTimetablePublicationEndpointsRejectInvalidPayloadBeforeService(t *testing.T) {
 	for _, tc := range []struct{name, path, body string; impact bool}{
 		{name:"preview missing effective date", path:"/school/timetable/versions/502/publication-preview", body:`{}`, impact:true},
