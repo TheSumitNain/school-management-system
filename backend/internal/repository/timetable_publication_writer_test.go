@@ -121,3 +121,42 @@ func TestTimetablePublicationUnknownUniqueConstraintKeepsExistingMapping(t *test
 		t.Fatalf("unrelated unique violation was misclassified as assertion rejection: %v", err)
 	}
 }
+
+func TestPublishTimetableVersionFailsClosedWithoutSigningKey(t *testing.T) {
+	publisherDB := &timetablePublisherBoundaryDB{}
+	repo := NewAcademicRepositoryWithPublicationSecurity(
+		publisherDB,
+		publisherDB,
+		"pub-2026-01",
+		nil,
+	)
+
+	_, err := repo.PublishTimetableVersion(
+		context.Background(),
+		11,
+		22,
+		33,
+		PublishTimetableVersionInput{
+			EffectiveFrom: "2026-12-21",
+			Reason:        "missing signing key must fail closed",
+		},
+	)
+	if !errors.Is(err, ErrTimetablePublisherUnavailable) {
+		t.Fatalf("PublishTimetableVersion error = %v, want %v", err, ErrTimetablePublisherUnavailable)
+	}
+	if publisherDB.beginCalls != 0 {
+		t.Fatalf("publisher database Begin called %d times without a signing key", publisherDB.beginCalls)
+	}
+}
+
+func TestNewAcademicRepositoryWithPublicationSecurityCopiesSigningKey(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	repo := NewAcademicRepositoryWithPublicationSecurity(nil, nil, "pub-2026-01", key)
+	key[0] ^= 0xff
+	if repo.publicationSigningKey[0] == key[0] {
+		t.Fatal("repository retained caller-owned mutable signing key bytes")
+	}
+	if repo.publicationKeyID != "pub-2026-01" {
+		t.Fatalf("publication key ID = %q", repo.publicationKeyID)
+	}
+}
