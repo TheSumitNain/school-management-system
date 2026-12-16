@@ -2287,3 +2287,9 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - This complements the leave-approval and assignment-revocation races. It covers the non-resolution end path with no linked timetable entries; linked-entry removal/reassignment remains a separate transactional path guarded by the same mutex and requires its own focused scenario if later risk review warrants it.
 - Test source commits: `69fa875876a114f57c97f1723b3cd5b93ba3d9ac` and assertion correction `1338454e148e5df66b8658a027a4b70b41670d0e`. **NOT YET EXECUTED**; no test pass is claimed. Exact-head PostgreSQL integration and `go vet` remain pending.
 - No migration, persistent database, role, grant, deployment setting, or operational timetable read path changed.
+
+## 2026-12-16 — Linked assignment-end resolution vs publication
+
+- Added `TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolScheduleMutexPostgresIntegration` in `timetable_publication_leave_concurrency_integration_test.go`. It seeds a legacy operational timetable entry linked to a teacher assignment, races publication of an empty school-default candidate against `EndTeacherSubjectAssignmentWithResolutions` removing that entry, and waits until both transactions are queued on the same school schedule mutex before release.
+- The final assertions require the recurring entry to be removed, the assignment to retain its inclusive school-local end date, and the candidate version to be published. This extends the no-linked-entry end race with a linked-entry transactional resolution scenario.
+- **Source added, NOT EXECUTED.** PostgreSQL integration and `go vet` remain pending; no test pass is claimed. No migration, persistent DB, role/grant, deployment setting, or operational read path changed.
