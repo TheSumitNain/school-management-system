@@ -632,6 +632,14 @@ func runTimetablePublicationAssignmentResolutionRace(t *testing.T, publisherFirs
 // school-wide mutex. Cancelling future leave is an independent operational
 // change and must not make an otherwise valid empty timetable publication fail.
 func TestTimetablePublicationAndApprovedStaffLeaveCancellationShareSchoolScheduleMutexPostgresIntegration(t *testing.T) {
+	runTimetablePublicationLeaveCancellationRace(t, false)
+}
+
+func TestTimetablePublicationFirstAndApprovedStaffLeaveCancellationShareSchoolScheduleMutexPostgresIntegration(t *testing.T) {
+	runTimetablePublicationLeaveCancellationRace(t, true)
+}
+
+func runTimetablePublicationLeaveCancellationRace(t *testing.T, publisherFirst bool) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
 	defer cancel()
@@ -692,17 +700,30 @@ func TestTimetablePublicationAndApprovedStaffLeaveCancellationShareSchoolSchedul
 		err  error
 	}
 	results := make(chan outcome, 2)
-	go func() {
-		results <- outcome{name: "approved leave cancellation", err: fixture.repo.Cancel(ctx, fixture.adminPrincipalID, fixture.schoolID, leave.ID, "Publication/leave cancellation serialization integration test")}
-	}()
-	go func() {
-		_, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
-			EffectiveFrom: effectiveFrom,
-			Reason:        "Publication/leave cancellation serialization integration test",
-		})
-		results <- outcome{name: "timetable publication", err: publishErr}
-	}()
-
+	startCancellation := func() {
+		go func() {
+			results <- outcome{name: "approved leave cancellation", err: fixture.repo.Cancel(ctx, fixture.adminPrincipalID, fixture.schoolID, leave.ID, "Publication/leave cancellation serialization integration test")}
+		}()
+	}
+	startPublication := func() {
+		go func() {
+			_, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
+				EffectiveFrom: effectiveFrom,
+				Reason:        "Publication/leave cancellation serialization integration test",
+			})
+			results <- outcome{name: "timetable publication", err: publishErr}
+		}()
+	}
+	// Exercise both queue orders without relying on goroutine scheduling.
+	if publisherFirst {
+		startPublication()
+		waitForSchoolScheduleMutexWaiters(t, ctx, fixture.pool, fixture.schoolID, 1)
+		startCancellation()
+	} else {
+		startCancellation()
+		waitForSchoolScheduleMutexWaiters(t, ctx, fixture.pool, fixture.schoolID, 1)
+		startPublication()
+	}
 	waitForSchoolScheduleMutexWaiters(t, ctx, fixture.pool, fixture.schoolID, 2)
 	if _, err := barrier.Exec(ctx, "SELECT pg_advisory_unlock($1)", mutexKey); err != nil {
 		t.Fatalf("release school schedule mutex: %v", err)
