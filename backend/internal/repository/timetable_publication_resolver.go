@@ -365,16 +365,16 @@ func PrepareTimetablePublicationAppend(
 	}
 
 	yearStart, err := time.Parse("2006-01-02", academicYearStart)
-	if err != nil {
-		return nil, fmt.Errorf("invalid academic-year start: %w", err)
+	if err != nil || yearStart.Year() < 1 {
+		return nil, fmt.Errorf("invalid academic-year start")
 	}
 	yearEnd, err := time.Parse("2006-01-02", academicYearEndExclusive)
-	if err != nil {
-		return nil, fmt.Errorf("invalid academic-year end: %w", err)
+	if err != nil || yearEnd.Year() < 1 {
+		return nil, fmt.Errorf("invalid academic-year end")
 	}
 	effectiveFrom, err := time.Parse("2006-01-02", candidate.EffectiveFrom)
-	if err != nil {
-		return nil, fmt.Errorf("invalid publication effective date: %w", err)
+	if err != nil || effectiveFrom.Year() < 1 || effectiveFrom.Format("2006-01-02") != candidate.EffectiveFrom {
+		return nil, fmt.Errorf("invalid publication effective date")
 	}
 	if !yearStart.Before(yearEnd) || effectiveFrom.Before(yearStart) || !effectiveFrom.Before(yearEnd) {
 		return nil, fmt.Errorf("publication effective date is outside academic year")
