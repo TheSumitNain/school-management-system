@@ -1,3 +1,12 @@
+## 2026-12-16 — Publisher privilege audit CI correction
+
+- **CI FAILURE DIAGNOSED:** Backend run [49830041629](https://github.com/TheSumitNain/school-management-system/actions/runs/49830041629) failed in the new publisher audit step. PostgreSQL 18 grants database TEMP to PUBLIC by default; the audit had incorrectly treated this default TEMP privilege as a publisher-specific CREATE privilege. The publisher identity was not shown to have schema CREATE or database CREATE.
+- **FIX COMMITTED:** Removed TEMP from the prohibited privilege assertion while retaining explicit schema CREATE and database CREATE denial. Added an explanatory comment: the audit does not mutate the database-wide PUBLIC default; SECURITY DEFINER publication functions use a fixed search_path and qualified application objects. This preserves least privilege without broad unrelated ACL changes.
+- **NEXT VALIDATION:** Commit `46b4bc1966e75ee68536efd1c52be0f6f2793822` is the corrected source. Wait for its Backend CI result; do not treat the previous failed run as passing.
+- **SAFETY:** No production database, role, grant, secret, or deployment was changed.
+
+---
+
 ## 2026-12-16 — Dedicated publisher least-privilege audit
 
 - **DONE:** Added `backend/scripts/audit_timetable_publisher_db_privileges.sql`, a read-only, fail-closed deployment/CI audit that must run as the actual dedicated publisher login. It checks standalone LOGIN attributes, no role memberships or schema/database creation rights, no direct table-level DML, no access to signing-key/nonce ledger tables, no direct assertion-consumption or unverified-publication execution, and runtime denial of the signed publication wrapper. It also checks the intended narrow column-read boundary and excludes the password hash.
