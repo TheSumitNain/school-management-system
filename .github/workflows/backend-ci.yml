@@ -165,6 +165,20 @@ jobs:
           fi
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "DO \$sequence_revoke\$ DECLARE v_sequence regclass; BEGIN SELECT c.oid::regclass INTO v_sequence FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='S' ORDER BY c.relname LIMIT 1; IF v_sequence IS NOT NULL THEN EXECUTE format('REVOKE USAGE, SELECT, UPDATE ON SEQUENCE %s FROM school_timetable_publisher', v_sequence); END IF; END \$sequence_revoke\$"
 
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT UPDATE (room) ON TABLE public.timetable_entries TO school_timetable_publisher"
+          if audit_output="$(PGPASSWORD=ci-publisher-only psql -h "$DB_HOST" -p "$DB_PORT" -U school_timetable_publisher -d "$DB_NAME" -v ON_ERROR_STOP=1 -v publisher_role=school_timetable_publisher -v runtime_role=school_runtime -f backend/scripts/audit_timetable_publisher_db_privileges.sql 2>&1)"; then
+            PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "REVOKE UPDATE (room) ON TABLE public.timetable_entries FROM school_timetable_publisher"
+            echo "publisher audit accepted a direct column-level UPDATE grant"
+            exit 1
+          fi
+          if ! printf '%s' "$audit_output" | grep -q "publisher role has direct column-level mutation or reference privileges"; then
+            PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "REVOKE UPDATE (room) ON TABLE public.timetable_entries FROM school_timetable_publisher"
+            printf '%s\n' "$audit_output"
+            echo "publisher audit failed for an unexpected reason during column-level UPDATE negative test"
+            exit 1
+          fi
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "REVOKE UPDATE (room) ON TABLE public.timetable_entries FROM school_timetable_publisher"
+
       - name: Validate read-only runtime privilege audit SQL as restricted runtime login
         working-directory: backend
         env:

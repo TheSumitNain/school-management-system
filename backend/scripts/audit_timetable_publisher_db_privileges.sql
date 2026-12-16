@@ -198,9 +198,23 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'publisher effective SELECT privileges do not exactly match the approved column allowlist';
   END IF;
-  IF pg_catalog.has_table_privilege(v_publisher,'public.users','UPDATE')
-     OR pg_catalog.has_column_privilege(v_publisher,'public.timetable_entries','teacher_principal_id','UPDATE') THEN
-    RAISE EXCEPTION 'publisher must not have direct UPDATE privileges';
+  -- Column-level grants are independent of table-level grants in PostgreSQL.
+  -- Check every live column so an UPDATE/INSERT/REFERENCES grant cannot hide
+  -- outside the narrow SELECT allowlist.
+  IF EXISTS (
+    SELECT 1
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+      JOIN pg_catalog.pg_attribute a ON a.attrelid=c.oid
+     WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f')
+       AND a.attnum>0 AND NOT a.attisdropped
+       AND (
+         pg_catalog.has_column_privilege(v_publisher,c.oid,a.attname,'INSERT')
+         OR pg_catalog.has_column_privilege(v_publisher,c.oid,a.attname,'UPDATE')
+         OR pg_catalog.has_column_privilege(v_publisher,c.oid,a.attname,'REFERENCES')
+       )
+  ) THEN
+    RAISE EXCEPTION 'publisher role has direct column-level mutation or reference privileges';
   END IF;
 END;
 $publisher_audit$;
