@@ -3575,3 +3575,15 @@ The Section 156 finding was narrower than the remaining date surface. Resolver i
 Added one shared `parseTimetablePublicationDate` guard (PostgreSQL DATE year >= 1 plus exact `YYYY-MM-DD` round-trip) and routed resolver scope/date inputs, publication ledger dates, selected/successor interval dates, and append-planner boundaries/ledger rows through it. Added focused regression coverage for resolver dates, academic-year end values, and invalid existing ledger rows. This remains standalone Go source hardening; no DB or migration behavior was changed.
 
 **Code commits:** `483f914e7ca86c3e232ee5617905979736edd32a` and `98cfca02fd81d5950400e86eb458db59ddc2e023`. Go tests, gofmt, PostgreSQL integration and `go vet` were **NOT EXECUTED**.
+
+
+## 158. Publication impact loader and conflict evaluator date-domain parity (2026-12-16)
+
+A follow-up call-chain scan after Section 157 found two remaining publication-specific date parsers outside the resolver/append-plan path:
+
+- `effectiveTimetableEntriesForPublicationDate` parsed each impact date directly with `time.Parse`, and the impact loader validated the requested effective date the same way. Go accepts year zero, so these paths still admitted a date PostgreSQL DATE cannot represent.
+- `FindTimetablePublicationScheduleConflicts` independently parsed affected dates and then reparsed them for weekday calculation, also leaving year-zero acceptance in the publication conflict evaluator.
+
+Both paths now call the shared `parseTimetablePublicationDate` helper. The impact evaluator uses the validated parsed date for weekday selection. Added focused test-source cases for year-zero and non-canonical impact dates and year-zero conflict-evaluator dates. This closes the remaining independently identified date-parser paths in the publication impact pipeline; it is source/test review, not runtime validation.
+
+**Code commits:** `719a770dcbbf2be584e5ecd51827b959b385741a`, `4ee160d48e65f75c9aa547163101e0575f8b3d08`, `e329086402a5edb4c718f25756db4de56e448df2`, `7db41e0072b4286ef6f171a9e212082968de9b49`, `6c561bbd1d766f326b3818156f6b4cefb82eab05`. Go tests, gofmt, PostgreSQL integration and `go vet` were **NOT EXECUTED**. No SQL, V129, migration, database, extension, key, role, grant or API startup wiring changed.
