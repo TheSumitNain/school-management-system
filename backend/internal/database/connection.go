@@ -39,8 +39,8 @@ func ConnectAs(ctx context.Context, cfg config.Config, username, password string
 	if err := cfg.ValidateDatabase(); err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(username) == "" || strings.TrimSpace(password) == "" {
-		return nil, fmt.Errorf("database connection identity is incomplete")
+	if err := validateDatabaseIdentity(username, password); err != nil {
+		return nil, err
 	}
 
 	u := &url.URL{
@@ -65,4 +65,13 @@ func ConnectAs(ctx context.Context, cfg config.Config, username, password string
 	}
 
 	return pool, nil
+}
+
+// validateDatabaseIdentity validates the login name without altering the
+// password. PostgreSQL passwords are opaque bytes; whitespace is significant.
+func validateDatabaseIdentity(username, password string) error {
+	if strings.TrimSpace(username) == "" || password == "" {
+		return fmt.Errorf("database connection identity is incomplete")
+	}
+	return nil
 }
