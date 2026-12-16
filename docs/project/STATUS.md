@@ -10204,3 +10204,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DECISION CONFIRMED:** both new preview and publish operations remain POST routes guarded by `timetable.manage`. Preview intentionally does not use the existing read-only readiness permission because its response exposes affected teachers and operational substitution/uncovered records and must share the publication authorization boundary.
 - **DONE:** API contract consistency correction is reflected in audit sections 85–86; year is derived from the path version, not duplicated in request JSON. Runtime evidence capture script change is tracked in audit section 87.
 - **PENDING/BLOCKED unchanged:** no handler/repository code is wired while deployment-owner effective-runtime evidence remains unavailable. No local/persistent database was accessed.
+
+
+## 2026-12-16 — API database-pool lifecycle review
+
+- **DONE:** reviewed API startup, runtime-pool ownership, server shutdown, publisher connection helper, and repository constructor semantics; detailed evidence is in timetable concurrency audit §171.
+- **CONFIRMED:** current API opens only the runtime pool and closes it after the server exits. Publisher connection helper returns a separate pool whose caller must own cleanup; repository constructors do not own or close supplied pools.
+- **BLOCKED / NOT APPROVED:** do not wire or activate a publisher pool until deployment identity/effective ACL, DB-side assertion verifier, key custody/rotation, and crypto implementation approvals are supplied. Current API continues to construct NewAcademicRepository(db), keeping publication unavailable with no runtime-pool fallback.
+- No source lifecycle defect was found in the current single-pool topology; no speculative pool abstraction was added. No database, role, grant, migration, extension, secret, or deployment setting changed. No duplicate CI workflow was dispatched.
