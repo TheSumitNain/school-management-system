@@ -1,3 +1,42 @@
+## 111. V129 authenticated-actor provenance — design proposal (2026-12-16)
+
+### Threat statement
+
+V129 currently accepts `p_actor_principal_id` as an ordinary function argument. Its SECURITY DEFINER body checks that the supplied principal is active in the supplied school and that the caller holds the school-schedule advisory mutex, but neither fact proves that the value came from the authenticated HTTP request or that the application completed the live `timetable.manage` authorization check. A caller holding a database role with EXECUTE can choose another active principal ID. The publisher login boundary by itself does not solve this: a stolen publisher credential can invoke the function with arbitrary arguments.
+
+### Proposed trust bridge
+
+Use a short-lived, operation-scoped application authorization assertion, cryptographically signed by the API only after its existing live authorization check succeeds in the same publication transaction.
+
+1. The API continues to authenticate the request and run `timetableAuthorize(..., "timetable.manage")` before publication. It creates a cryptographically random request nonce and a canonical assertion payload containing at minimum: assertion format/key version, actor principal ID, school ID, permission key (`timetable.manage`), operation name (`publish_timetable_version`), timetable version ID, academic-year ID, effective date, normalized reason digest, expected predecessor publication ID (including an explicit null marker), issued-at time and nonce.
+2. The API signs the canonical payload with HMAC-SHA-256 using a dedicated high-entropy assertion key held in the application secret store. It sends the payload and signature to PostgreSQL only through transaction-local settings (`set_config(..., true)`) on the already-open publisher transaction. No key or unsigned actor identity is stored in a session/global setting.
+3. A narrowly scoped SECURITY DEFINER verifier, owned by `school_owner`, reads the transaction-local assertion, reconstructs the canonical payload from the actual V129 arguments, checks the signature in constant time, checks key version and a strict short validity window, and verifies exact equality of every operation/argument field. It rejects missing, malformed, stale, mismatched or unsupported assertions before any publication write.
+4. The HMAC verification key is stored in an owner-only secret table or equivalent protected database-side secret facility. The publisher/runtime login roles receive no SELECT access to it. Only the verifier function can read it. The database secret and API secret must be provisioned/rotated as one coordinated deployment operation; no key is committed to source or migration text.
+5. Bind the nonce to the exact assertion and consume it atomically in a protected replay ledger inside the same publication transaction. Enforce uniqueness and bounded retention. A failed or rolled-back publication must not leave a consumed nonce; a committed publication cannot reuse it. The replay ledger and verifier must be inaccessible for direct DML by application roles.
+6. Keep the existing Go live-authorization check, timezone lock, school-schedule mutex, complete impact reload, V129 append and audit write in one transaction. The assertion supplements the Go check; it does not replace it, bypass impact revalidation, or authorize any other operation.
+
+### Required controls and validation before implementation
+
+- Canonical serialization must be byte-for-byte specified and tested across Go and PostgreSQL; do not sign ambiguous delimiter concatenations or rely on incidental JSON formatting.
+- Use a constant-time MAC comparison, strict maximum assertion age, explicit clock-skew policy, key IDs/rotation overlap and fail-closed behavior.
+- Include every security-relevant V129 argument in the signed payload. Reject an assertion for a different school, actor, operation, version, date, reason or predecessor.
+- Prove publisher/runtime roles cannot read signing material, insert/delete replay records, replace verifier functions, or bypass the verifier. Verify SECURITY DEFINER owner, fixed search_path, PUBLIC revocation and exact EXECUTE grants.
+- Test missing/forged/tampered/stale/replayed assertions, wrong actor/school/permission/operation, every argument mismatch, key rotation, rollback/retry behavior, concurrent nonce reuse and unauthorized direct SQL calls using the real restricted roles in disposable PostgreSQL.
+- Treat compromise of the API signing key as compromise of the application authorization boundary; protect it as a deployment secret, monitor key use, and document emergency rotation.
+- Do not claim this makes a compromised API process safe: the API is the trusted signer. It specifically prevents a database-only caller with EXECUTE but without the signing key from inventing an authenticated actor assertion.
+
+### Alternatives rejected
+
+- Trusting `current_user`, `session_user`, `application_name`, custom GUC actor IDs or a caller-supplied principal ID is insufficient: these do not authenticate the HTTP actor, and user-settable GUCs are forgeable.
+- Giving the publisher role a broad database-side role/permission evaluation path would duplicate the complex live authorization semantics (system roles, custom delegation, overrides, explicit DENY and School Admin allow-list) and risks drift.
+- Removing EXECUTE without a separately designed owner-controlled API would simply disable publication; it would not supply an authenticated provenance mechanism.
+
+### Decision status
+
+This is a proposed design, not an implemented or approved security control. It requires review of the canonical payload, key custody, database secret storage, replay semantics, role grants and operational rotation before any migration, grant, secret, startup or production database change. V129 and all current grants remain unchanged.
+
+---
+
 ## 110. Opt-in publisher pool connector (2026-12-16)
 
 - Added `database.ConnectTimetablePublisher(ctx, cfg)`. With both dedicated credentials absent it returns `(nil, nil)` and opens no pool. Partial or invalid credentials fail before connection. A configured pair connects through `ConnectAs` using only the dedicated publisher username/password and the shared validated endpoint/SSL policy; there is no runtime identity fallback.
