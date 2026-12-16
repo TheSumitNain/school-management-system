@@ -3890,3 +3890,11 @@ The first §177 correction exposed a second test assumption: even while V129 is 
 - **FAILED / EVIDENCE:** Backend CI run [49806801747](https://github.com/TheSumitNain/school-management-system/actions/runs/49806801747) passed the earlier publisher-to-timezone-barrier chain, then timed out at the second-writer assertion while requiring `wait_event='transactionid'`. The observer found no session satisfying that subtype plus the exact timezone-barrier blocker PID.
 - **DONE (test-only correction):** The competing writer assertion now requires PostgreSQL's `wait_event_type='Lock'` and the exact timezone-barrier backend PID in `pg_blocking_pids`, without constraining `wait_event` to `transactionid`. The exact blocker remains the proof of queue ordering; the lock subtype is not part of the contract.
 - **SCOPE:** No production lock order, SQL, migration, database, role, grant, secret, extension, or deployment setting changed. The source correction requires fresh exact-head Backend CI validation; no pass is claimed.
+
+
+## 182. Second-writer observer follows the complete PostgreSQL blocker chain (2026-12-16)
+
+- **FAILED / ROOT CAUSE:** Backend CI run [49808414588](https://github.com/TheSumitNain/school-management-system/actions/runs/49808414588) passed the publisher-to-timezone-barrier chain, then timed out because the second writer was not directly blocked by the timezone-barrier backend PID. PostgreSQL lock queues can expose an intermediate waiter or the publisher as the direct blocker; requiring one direct PID does not represent the transitive queue.
+- **DONE (test-only correction):** Added a bounded recursive pg_blocking_pids observer. The second-writer assertion now requires at least three distinct lock-waiting backends whose blocker chain reaches the exact version-row barrier PID: publisher, timezone barrier, and competing writer. It continues to require wait_event_type='Lock', and does not depend on SQL text, a particular wait subtype, or a single direct blocker.
+- **VALIDATION:** Source commits daee9780, a9544725, and e67c12a9 are not yet validated by exact-head CI. This is an observer correction, not a production lock change; no pass is claimed.
+- **SCOPE / SAFETY:** No production locking, SQL, migrations, database, role/grant, secret, extension, or deployment setting changed. No database was connected.
