@@ -3760,3 +3760,14 @@ Reviewed the production route registration in `backend/cmd/api/main.go`: both pu
 Added an explicit mapping of that sentinel to HTTP 503 with stable code `timetable_publisher_unavailable` and a generic operator-facing message. Added a handler test asserting the status/code and ensuring internal database/connection details are not exposed. The separate handler capability-absent regression from §167 also covers HTTP 503 when the optional publication service interface is not implemented.
 
 This makes the existing fail-closed configuration state observable as service unavailable rather than an internal-server error; it does not wire or enable a publisher connection. Route registration already applies authentication and `timetable.manage`; no route permission changes were needed. No database, role, grant, migration, extension, secret or deployment setting changed. CI execution remains pending.
+
+
+## 169. Publisher configuration startup validation and route authorization tests (2026-12-16)
+
+Source review found `ValidateTimetablePublisherDatabase` and `ConnectTimetablePublisher` already reject partial credentials and identities other than `school_timetable_publisher`, and the connection helper does not fall back to the runtime DB identity. However, API startup called only `ValidateDatabase`; the optional publisher validation was not invoked, so a malformed partial pair could be silently ignored while the API continued with publisher disabled.
+
+API startup now calls `ValidateTimetablePublisherDatabase` immediately after ordinary database configuration validation. This validates configuration only; it does not open a publisher pool, alter the runtime identity, or activate publication. The example environment file documents both optional variables and explicitly says to leave them blank until separately approved/provisioned.
+
+Extended the existing live-permission route test with publication preview and publish cases. Requests without `timetable.manage` must be forbidden; authorized requests proceed to the handler's existing unavailable-capability response. This confirms route middleware enforcement without implying that the DB direct-call trust boundary is fixed.
+
+No database, role, grant, migration, extension, secret or deployment setting changed. Source/test changes are committed; CI execution is pending.
