@@ -152,3 +152,29 @@ func TestSignTimetablePublicationAssertionRejectsShortKey(t *testing.T) {
 		t.Fatal("accepted a signing key shorter than 256 bits")
 	}
 }
+
+func TestTimetablePublicationAssertionLengthPrefixPreservesDelimiterAndMultilineText(t *testing.T) {
+	assertion := validTimetablePublicationAssertion()
+	assertion.Reason = "  first:line\nदूसरी पंक्ति  "
+
+	payload, err := assertion.CanonicalBytes()
+	if err != nil {
+		t.Fatalf("CanonicalBytes returned error: %v", err)
+	}
+	normalizedReason := "first:line\nदूसरी पंक्ति"
+	encodedReason := assertionField(normalizedReason)
+	if !bytes.Contains(payload, []byte(encodedReason)) {
+		t.Fatalf("canonical payload did not preserve the exact length-prefixed reason: %q", payload)
+	}
+
+	predecessor := int64(88)
+	withPredecessor := assertion
+	withPredecessor.ExpectedPredecessorID = &predecessor
+	withPredecessorPayload, err := withPredecessor.CanonicalBytes()
+	if err != nil {
+		t.Fatalf("CanonicalBytes with predecessor returned error: %v", err)
+	}
+	if bytes.Equal(payload, withPredecessorPayload) {
+		t.Fatal("NULL predecessor and positive predecessor produced identical canonical payloads")
+	}
+}
