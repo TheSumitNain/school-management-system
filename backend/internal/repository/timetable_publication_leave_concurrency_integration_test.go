@@ -389,10 +389,17 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 }
 
 
-// Publication and linked-assignment end-with-replacement share the school
-// schedule mutex. The resolution reassigns the live recurring entry to another
-// eligible teacher; publication must serialize with that complete transaction.
+// Both lock-queue orders are exercised independently so the serialization
+// guarantee does not depend on goroutine scheduling.
 func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolScheduleMutexPostgresIntegration(t *testing.T) {
+	runTimetablePublicationAssignmentResolutionRace(t, false)
+}
+
+func TestTimetablePublicationFirstAndTeacherAssignmentEndResolutionShareSchoolScheduleMutexPostgresIntegration(t *testing.T) {
+	runTimetablePublicationAssignmentResolutionRace(t, true)
+}
+
+func runTimetablePublicationAssignmentResolutionRace(t *testing.T, publisherFirst bool) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
 	defer cancel()
@@ -550,25 +557,34 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 		err error
 	}
 	results := make(chan outcome, 2)
-	go func() {
-		_, endErr := repo.EndTeacherSubjectAssignmentWithResolutions(
-			ctx, fixture.adminPrincipalID, fixture.schoolID, assignment.ID, today,
-			[]TeacherAssignmentTimetableResolution{{TimetableEntryID: entryID, ReplacementAssignmentID: &replacementAssignment.ID}},
-		)
-		results <- outcome{name: "assignment end with replacement", err: endErr}
-	}()
-	// Establish the first transaction's queue position before starting the
-	// publisher. Counting two waiters only after launching both goroutines does
-	// not prove which writer reaches the advisory-lock queue first.
-	waitForSchoolScheduleMutexWaiters(t, ctx, fixture.pool, fixture.schoolID, 1)
-	go func() {
-		_, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
-			EffectiveFrom: effectiveFromText,
-			Reason: "Publication/assignment-resolution serialization integration test",
-		})
-		results <- outcome{name: "timetable publication", err: publishErr}
-	}()
-
+	startAssignmentEnd := func() {
+		go func() {
+			_, endErr := repo.EndTeacherSubjectAssignmentWithResolutions(
+				ctx, fixture.adminPrincipalID, fixture.schoolID, assignment.ID, today,
+				[]TeacherAssignmentTimetableResolution{{TimetableEntryID: entryID, ReplacementAssignmentID: &replacementAssignment.ID}},
+			)
+			results <- outcome{name: "assignment end with replacement", err: endErr}
+		}()
+	}
+	startPublication := func() {
+		go func() {
+			_, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
+				EffectiveFrom: effectiveFromText,
+				Reason: "Publication/assignment-resolution serialization integration test",
+			})
+			results <- outcome{name: "timetable publication", err: publishErr}
+		}()
+	}
+	// Wait for the designated first writer before starting its competitor.
+	if publisherFirst {
+		startPublication()
+		waitForSchoolScheduleMutexWaiters(t, ctx, fixture.pool, fixture.schoolID, 1)
+		startAssignmentEnd()
+	} else {
+		startAssignmentEnd()
+		waitForSchoolScheduleMutexWaiters(t, ctx, fixture.pool, fixture.schoolID, 1)
+		startPublication()
+	}
 	waitForSchoolScheduleMutexWaiters(t, ctx, fixture.pool, fixture.schoolID, 2)
 	if _, err := barrier.Exec(ctx, "SELECT pg_advisory_unlock($1)", mutexKey); err != nil {
 		t.Fatalf("release school schedule mutex: %v", err)
