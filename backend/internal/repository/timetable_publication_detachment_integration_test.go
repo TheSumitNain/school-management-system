@@ -15,7 +15,7 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	var yearID, classID, sectionID, subjectID, teacherID, substituteID, roleID, assignmentID, substituteAssignmentID int64
 	if err := fixture.pool.QueryRow(ctx, `
 		INSERT INTO public.academic_years(school_id,name,starts_on,ends_on,status)
-		VALUES($1,$2,DATE '2027-01-01',DATE '2027-12-31','active') RETURNING id
+		VALUES($1,$2,DATE '2026-01-01',DATE '2027-12-31','active') RETURNING id
 	`, fixture.schoolID, "Detached uncovered publication "+suffix).Scan(&yearID); err != nil {
 		t.Fatalf("create active academic year: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	}
 	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
-		VALUES($1,$2,$3,$4,$5,$6,DATE '2027-01-01') RETURNING id`,
+		VALUES($1,$2,$3,$4,$5,$6,DATE '2026-01-01') RETURNING id`,
 		fixture.schoolID, yearID, sectionID, subjectID, teacherID, fixture.adminPrincipalID).Scan(&assignmentID); err != nil {
 		t.Fatalf("create teacher assignment: %v", err)
 	}
