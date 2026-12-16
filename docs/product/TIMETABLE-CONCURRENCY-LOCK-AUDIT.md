@@ -2184,3 +2184,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Code/test commits: `622e5691a79f7f2fca8e31212345992153dbbb88` and `d8e030f212ca0d52ad511816b4328d60264c3cf7`. The first CI run was on an intermediate test state and cannot validate the final publisher-first correction.
 - **Validation pending:** exact-head Backend CI must pass both writer-first and publisher-first interleavings before any operational timetable consumer is migrated. This is a test-observer correction only; no runtime SQL, schema, migration or production behavior was changed.
 
+
+
+### Section 122 exact-head validation tracking (2026-12-16)
+
+- Both writer-first and publisher-first observers now match the parameterized advisory-lock statement, with expected waiter counts preserved. Application/test correction head: `d8e030f212ca0d52ad511816b4328d60264c3cf7`.
+- Exact PR-head Backend CI [49732905667](https://github.com/TheSumitNain/school-management-system/actions/runs/49732905667) reached the Go/PostgreSQL integration step; Frontend CI [49732905625](https://github.com/TheSumitNain/school-management-system/actions/runs/49732905625) completed TypeScript/Vite build and is running all four Playwright shards. PR head at dispatch: `1223f53e4e7b9ab3e18552cee8e755ba91ef9cdd`.
+- These workflows are the current RUNNING validation; do not start duplicates or call the race proof accepted until both interleavings and full backend CI pass.
+- Operational timetable consumers remain on legacy reads. Production runtime identity/effective privileges and authenticated live acceptance remain release gates. No persistent database, role/grant, secret or deployment setting changed.
+
