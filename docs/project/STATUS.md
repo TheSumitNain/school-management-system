@@ -10220,3 +10220,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **CONFIRMED GAP:** the writer does not sign or transport assertion metadata; V129 has no database verifier, key lookup, freshness check or replay ledger. V129 still grants EXECUTE to school_runtime when present. Existing HMAC tests are primitive-only, not database-boundary proof.
 - **BLOCKED:** no V130 or writer activation until deployment owner approves database crypto primitive/install authority, trusted schema, key custody/rotation, clock/freshness policy, effective publisher identity/ACL and dedicated pool lifecycle.
 - No source, database, role, grant, migration, extension, secret or deployment setting changed. No persistent database was accessed and no duplicate CI workflow was dispatched.
+
+
+## 2026-12-16 — PostgreSQL publication security test readiness
+
+- **DONE:** reviewed disposable integration fixture, existing publication/race/uniqueness tests, V117 restricted-role test pattern, V118 savepoint/SQLSTATE pattern, and read-only effective-privilege audit script; details in timetable concurrency audit §173.
+- **CONFIRMED:** infrastructure exists for future direct SQL security tests, but current V129 has no assertion verifier/replay guard and still grants function EXECUTE to school_runtime. Existing tests do not establish database-side publication authorization.
+- **SAFETY:** V117-style temporary grants are strictly disposable-DB-only. Do not run them against school_management or shared environments. Future direct SQL tests require the exact dedicated publisher/runtime login identities.
+- **BLOCKED:** defer direct SQL bypass/replay/tenant-isolation tests until the verifier and dedicated publisher ACL contract are implemented and approved. No source, database, role, grant, migration, extension, secret, deployment setting, or CI workflow changed.
