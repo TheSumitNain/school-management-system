@@ -1,8 +1,12 @@
 package repository
 
 import (
+	"errors"
 	"fmt"
+	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
 	"time"
 )
 
@@ -190,5 +194,35 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	}
 	if publicationCount != 0 {
 		t.Fatalf("blocked publication wrote %d ledger rows; want none", publicationCount)
+	}
+}
+
+
+func TestV129PublicationReasonLimitUsesUTF8BytesPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	ctx := fixture.ctx
+
+	callPublication := func(reason string) error {
+		var publicationID int64
+		return fixture.pool.QueryRow(ctx, `
+			SELECT id
+			FROM public.publish_timetable_version($1,$2,$3,$4,$5::date,$6,$7)
+		`, fixture.adminPrincipalID, fixture.schoolID, int64(1), int64(1), "2026-12-16", reason, nil).Scan(&publicationID)
+	}
+
+	// 251 Unicode characters occupy 502 UTF-8 bytes. The old character-count
+	// check accepted this even though Go's signed canonical contract caps bytes.
+	err := callPublication(strings.Repeat("é", 251))
+	var tooLong *pgconn.PgError
+	if !errors.As(err, &tooLong) || tooLong.Code != "23514" {
+		t.Fatalf("502-byte reason error = %v, want SQLSTATE 23514 before actor/lock checks", err)
+	}
+
+	// Exactly 500 UTF-8 bytes must pass the input-length guard and reach the
+	// next invariant. This fixture deliberately holds no schedule mutex.
+	err = callPublication(strings.Repeat("é", 250))
+	var missingMutex *pgconn.PgError
+	if !errors.As(err, &missingMutex) || missingMutex.Code != "55000" {
+		t.Fatalf("500-byte reason error = %v, want SQLSTATE 55000 from missing schedule mutex", err)
 	}
 }
