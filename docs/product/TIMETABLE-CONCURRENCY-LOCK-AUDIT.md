@@ -3143,3 +3143,45 @@ The safe migration sequence must therefore be staged:
 - Multi-school tests: ordinary runtime cannot lock another tenant; authenticated publisher cannot cross its assertion's school; each trigger still locks its own school; timezone updates serialize; rollback releases locks; no unrelated trigger regression.
 
 **Decision:** retain the current helper/grant until a fully tested replacement is ready; do not grant it to the dedicated publisher and do not revoke runtime EXECUTE prematurely. This is a security hold, not a request to apply a partial ACL migration. No source SQL, trigger, function, role, grant, migration or database was changed.
+
+
+## 132. Source-level trigger attachment and execution-mode inventory (2026-12-16)
+
+This section closes the migration-source portion of Section 131's trigger-attachment inventory. It is a reconstruction from the checked-in migration chain, not a claim about the live database catalog.
+
+### Exact trigger attachments found in migration source
+
+| Timezone-lock trigger function | Trigger / table | Event and timing |
+|---|---|---|
+| `validate_staff_attendance_date()` | `trg_validate_staff_attendance_date` / `public.staff_attendance_records` (V058) | BEFORE INSERT OR UPDATE OF attendance_date |
+| `validate_v20_attendance_record()` | `trg_validate_v20_attendance_record` / `attendance_records` (V020) | BEFORE INSERT OR UPDATE |
+| `validate_student_birth_date_school_timezone()` | `student_basic_details_school_timezone_date_guard` / `public.student_basic_details` (V099) | BEFORE INSERT OR UPDATE OF school_id, date_of_birth |
+| `validate_student_physical_date_school_timezone()` | `student_physical_details_school_timezone_date_guard` / `public.student_physical_details` (V099) | BEFORE INSERT OR UPDATE OF school_id, measured_on |
+| `guard_v88_timetable_assignment_effective_range()` | `trg_v88_timetable_assignment_effective_range` / `public.timetable_entries` (V088) | BEFORE INSERT OR UPDATE OF teacher_subject_assignment_id, school_id, academic_year_id, section_id, subject_id, teacher_principal_id |
+| `guard_v93_teacher_assignment_future_substitutions()` | `trg_guard_v93_teacher_assignment_future_substitutions` / `public.teacher_subject_assignments` (V093) | BEFORE UPDATE OF effective_to, revoked_at |
+| `validate_v87_teacher_subject_assignment_dates()` | `trg_validate_v87_teacher_subject_assignment_dates` / `public.teacher_subject_assignments` (V087) | BEFORE INSERT |
+| `validate_v89_class_incharge_effective_dates()` | `trg_validate_v89_class_incharge_effective_dates` / `public.class_incharge_assignments` (V089) | BEFORE INSERT OR UPDATE OF school_id, academic_year_id, section_id, effective_from, effective_to, revoked_at |
+| `guard_v60_substitution_principal_lifecycle()` | `trg_guard_v60_substitution_principal_lifecycle` / `public.auth_principals` (V060) | BEFORE UPDATE OF status |
+| `guard_v60_substitution_staff_lifecycle()` | `trg_guard_v60_substitution_staff_lifecycle` / `public.staff_profiles` (V060) | BEFORE UPDATE OF employment_status |
+| `guard_v71_leave_approval_against_substitution()` | `trg_guard_v71_leave_approval_against_substitution` / `public.staff_leave_requests` (V071) | BEFORE INSERT OR UPDATE OF status, start_date, end_date, staff_principal_id, school_id |
+| `guard_v60_substitution_login_lifecycle()` | `trg_guard_v60_substitution_login_lifecycle` / `public.users` (V060) | BEFORE UPDATE OF status |
+| `guard_v60_timetable_substitution_history()` | `trg_guard_v60_timetable_substitution_update` / `public.timetable_entries` (V060) | BEFORE INSERT OR UPDATE OR DELETE |
+
+V103/V111/V112/V113 replace the bodies of these already-attached trigger functions; they do not create replacement triggers. V020, V058, V060, V071, V087–V089, V093 and V099 contain the source attachment statements above. The 13-function set is therefore tied to concrete migration-created triggers, rather than merely inferred from function names.
+
+### Source-level execution mode and helper facts
+
+- The 13 trigger functions are declared as ordinary PL/pgSQL trigger functions without `SECURITY DEFINER`; PostgreSQL's default is SECURITY INVOKER. The V103 replacement for `validate_staff_attendance_date()` also has no explicit function-level `SET search_path`; the other inspected definitions generally pin `pg_catalog, public` (with spacing varying by migration).
+- `public.lock_school_timezone_row(bigint)` is explicitly SECURITY DEFINER with `SET search_path = pg_catalog, public`; V103 revokes PUBLIC and conditionally grants EXECUTE to `school_runtime`. V103 does not explicitly assign/assert its owner.
+- V096 creates `public.school_local_date(bigint,timestamptz)` as an ordinary STABLE PL/pgSQL function, with no explicit SECURITY DEFINER, owner assignment, function-level search_path, REVOKE or GRANT in that migration. Effective owner and ACL can still be affected by deployment role/default privileges; do not infer live PUBLIC EXECUTE from source alone.
+- The migration source proves the trigger functions call the timezone lock and local-date helper. It does not prove current database owners, effective ACLs, trigger enablement, constraint-trigger state, extra out-of-band triggers, or live `pg_get_triggerdef` output.
+
+### Remaining live-catalog and caller gates
+
+1. On a disposable deployment-equivalent PostgreSQL cluster, compare the source map against `pg_trigger` / `pg_get_triggerdef`, including trigger enabled state, relation OID, function OID and any extra attachments.
+2. Query `pg_proc` for owner, `prosecdef`, `proconfig` and complete ACL for the lock helper, all 13 trigger functions and `school_local_date`; calculate effective `has_function_privilege` for runtime, publisher, owner and migration roles.
+3. Verify schema USAGE/CREATE, role membership options and default privileges. Trigger-function attachment permission and nested helper EXECUTE must be evaluated separately.
+4. Complete the direct Go call-site inventory and all other writer-role paths before designing a trigger-only capability. Preserve the shared school-row lock and transaction lock order.
+5. Obtain actual `pg_get_triggerdef` and ACL evidence before treating this source map as the deployed state.
+
+**Decision:** source-level attachment inventory is now mapped for all 13 functions. The database catalog, effective ACL, owner and role evidence remain pending; no trigger, function, migration, role, grant or database change is authorized by this audit. Keep the Section 131 security hold in force.
