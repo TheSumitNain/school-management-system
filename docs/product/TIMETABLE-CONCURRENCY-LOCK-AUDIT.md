@@ -2202,3 +2202,11 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Added PostgreSQL regression coverage to `timetable_publication_detachment_integration_test.go`: create a valid empty Monday replacement (working weekday and non-break period, no entries) while the legacy Monday schedule has a future active substitution and open uncovered decision. Preview must return both exact record identities and publish must be blocked.
 - Code/test commits: `d87c21944761bc9686ac3adbb920f91133d3779a`, `420ae4ba98e47b30e85fd025f2cec6d1babacc73`, and `baaa9c501e7983711f6a93c3752f8dae16459abc`. Exact-head PostgreSQL integration + `go vet` remain pending; do not switch operational timetable reads.
 - No migration, database, role, grant, or production setting changed.
+
+
+## 124. Distinct draft versions racing to append one chain successor (2026-12-16)
+
+- Extended the atomic publication PostgreSQL integration with two different, fully configured draft versions in the same school-default scope, both requesting the same next effective date concurrently.
+- The test requires one successful append, one stable publication conflict, exactly one successor from the previous chain tip, exactly one winner ledger row, winner status `published`, and loser status `draft`. This is distinct from two requests racing to publish the same draft version.
+- Code/test commits: `49752b0f96f96c1b574eea2a0b2788c25aa906f4`, `4e4a36c36708937891e91ce48589a41fa000295a`, and `baaa9c501e7983711f6a93c3752f8dae16459abc`. Exact-head PostgreSQL integration + `go vet` are pending; no pass is claimed.
+- Operational timetable reads remain on legacy resolution until exact-head concurrency proof and remaining release gates are accepted.
