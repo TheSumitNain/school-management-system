@@ -406,11 +406,11 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Second Update", "11:10", "11:50", false)
 		secondWriterResult <- writeErr
 	}()
-	// The exclusive timezone-row request is queued behind the publisher's
-	// SHARE lock. The writer's SHARE request must queue behind that exclusive
-	// request. Assert the exact blocker PID and PostgreSQL Lock wait state, but
-	// do not assume PostgreSQL reports one specific wait_event subtype.
-	waitForPublicationLockWaitBlockedBy(t, ctx, versionBarrier, "", "", timezoneBarrierPID, secondWriterResult)
+	// The schedule writer must remain blocked somewhere in the PostgreSQL lock
+	// chain rooted at the publisher's draft-row barrier. PostgreSQL can report
+	// the direct blocker as the publisher or a queued timezone-row waiter, so
+	// assert the complete transitive chain rather than one direct blocker PID.
+	waitForPublicationLockChainCount(t, ctx, versionBarrier, versionBarrierPID, 3, secondWriterResult)
 	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
 	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
 	if err := <-timezoneBarrierResult; err != nil { t.Fatalf("timezone barrier failed after publisher commit: %v", err) }
