@@ -1307,3 +1307,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Corrected the test's academic-year fixture to span school-local today and the next Monday. This resolves the mismatch between the leave fixture's 2027-only year and the linked assignment end-date rule.
 - The lock-wait helper filters on the exact school-schedule advisory lock key and only ungranted advisory locks; it waits for both operations before releasing the barrier.
 - **NOT EXECUTED:** source review only. Exact-head PostgreSQL integration and `go vet` remain pending.
+
+
+- 2026-12-16 replacement-path follow-up: the linked assignment-end/publication race now exercises `ReplacementAssignmentID` rather than `Remove`. It creates a separate active teaching principal, Teacher role and eligible assignment, then verifies the recurring entry is reassigned to that exact principal/assignment while publication commits. Source commits `bab93f44` and `9a768da9`; still **NOT EXECUTED**.
