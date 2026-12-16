@@ -1969,3 +1969,10 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 
 - Review found the date evaluator skipped the interval parser when a weekday contained exactly one allocation. Changed it to validate every non-empty day's allocations, not only days with a pair to compare, and added a regression proving a malformed singleton interval fails closed.
 - Follow-up code/test commits: `87e356f53885922ad16ffcb3de70ea9e9c0bfe05` and `76e42da22100adec0a2eb9cab8f71d579f491c3d`. The earlier run `49716389468` was cancelled after this correction; exact-head Backend CI `49716509619` is running migrations, PostgreSQL integration tests and vet. Do not count the cancelled run as validation.
+
+
+### Section 107 exact-head CI acceptance (2026-12-16)
+
+- Backend CI run [49716509619](https://github.com/TheSumitNain/school-management-system/actions/runs/49716509619) **SUCCESS** on exact code/test head `76e42da22100adec0a2eb9cab8f71d579f491c3d`: disposable migration-owner/runtime-role separation, full migration chain, restricted-runtime privilege audit, protected-object ownership checks, Go tests including PostgreSQL integration, and `go vet` all passed.
+- The later commits `c18d5083c7f1e8e1e5b5fcd7f5c5bdee5454d288` and `c303ab73ae4944b16b0896a9d7c05e5db15330f9` update only this audit and the project status ledger; no application/test inputs changed. Do not rerun unchanged CI.
+- This validates only the new pure candidate-scope affected-date evaluator and its tests. Cross-scope schedule resolution, DB impact loading, eligibility and operational-record blockers, atomic publication, publication-specific concurrency, and API wiring remain pending.
