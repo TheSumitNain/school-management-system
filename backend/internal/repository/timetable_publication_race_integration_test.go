@@ -16,7 +16,7 @@ func waitForPublicationLockWait(t *testing.T, ctx context.Context, observer inte
 	for {
 		var waitingQueries []string
 		if err := observer.QueryRow(ctx, `
-			SELECT COALESCE(array_agg(query), ARRAY[]::text[])
+			SELECT COALESCE(array_agg(COALESCE(query, '<unknown>')), ARRAY[]::text[])
 			FROM pg_catalog.pg_stat_activity
 			WHERE datname=current_database()
 			  AND pid<>pg_backend_pid()
