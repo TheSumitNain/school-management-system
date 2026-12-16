@@ -20,9 +20,9 @@ type staffLeaveIntegrationFixture struct {
 	academicYearID int64
 	adminPrincipalID int64
 	staffPrincipalID int64
-	leaveTypeID int64
-	fixtureYear int
-	fixtureLocation *time.Location
+	leaveTypeID      int64
+	fixtureYear      int
+	fixtureLocation  *time.Location
 }
 
 func newStaffLeaveIntegrationFixture(t *testing.T) *staffLeaveIntegrationFixture {
@@ -78,7 +78,6 @@ func newStaffLeaveIntegrationFixture(t *testing.T) *staffLeaveIntegrationFixture
 	}
 	return &staffLeaveIntegrationFixture{pool:pool,repo:repo,ctx:ctx,schoolID:schoolID,academicYearID:academicYearID,adminPrincipalID:adminPrincipalID,staffPrincipalID:staffPrincipalID,leaveTypeID:leaveTypeID,fixtureYear:fixtureYear,fixtureLocation:fixtureLocation}
 }
-
 
 
 func (f *staffLeaveIntegrationFixture) fixtureDate(month, day int) string {
