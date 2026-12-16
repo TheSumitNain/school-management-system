@@ -1,3 +1,14 @@
+## CURRENT STATUS — Publication impact loader + operational blockers (2026-12-16)
+
+- **DONE (implementation):** Read-only loader resolves hypothetical candidate publication across all affected sections/dates and school-default/section-override chains, filters each section to its selected version, loads effective entries, and detects cross-section teacher/section/room overlaps.
+- **DONE (hard-blocker collection):** Validates each effective lesson/date against its exact non-revoked teacher-subject assignment and date range, active staff employment (including employment end date), and active login; reports active dated substitutions and open uncovered-period decisions for exact lesson/date pairs. Blockers include date, entry ID and kind. See audit section 108.
+- **RUNNING:** Backend CI `49717548691` for code/test head `8879959277d34939591dba9c537fb26c74d269b2`. Previous run `49717267240` was cancelled during tests after follow-up code landed; do not reuse it as validation.
+- **PENDING:** Add integration coverage for mixed default/override resolution, assignment expiry/revocation and operational blockers; then atomic owner-controlled publication transaction with timezone lock → schedule mutex, full in-transaction revalidation, append-only ledger + version status + audit in one transaction, rollback and both transaction-order PostgreSQL races.
+- **LIMIT:** Loader is read-only and does not publish. It is not a publish token; atomic revalidation is mandatory.
+- No migration, route, persistent database, role, grant, production setting or operational consumer changed. `school_management` untouched. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Read-only timetable publication impact loader (2026-12-16)
 
 - **DONE:** Added the read-only impact loader. It validates the candidate version/readiness, validates the full existing publication chain, builds a hypothetical append, expands the affected dates, resolves every affected section/date across default and override scopes, loads the effective version entries, and checks merged effective allocations for teacher/section/room collisions. Added unit tests for effective-version filtering and invalid dates. Details: audit section 108.
