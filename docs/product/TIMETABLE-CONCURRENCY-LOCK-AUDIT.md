@@ -2295,3 +2295,13 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - **Source added, NOT EXECUTED.** PostgreSQL integration and `go vet` remain pending; no test pass is claimed. No migration, persistent DB, role/grant, deployment setting, or operational read path changed.
 
 - Follow-up fixture review found the first linked-resolution test draft reused the leave fixture's planned 2027 academic year while requiring an assignment end date of school-local today. Corrected the test to create its own active academic year spanning today and the future publication date; all section, period, assignment, entry and candidate rows now reference that dedicated year. This was a test-fixture validity correction, not a product-code change. Still **NOT EXECUTED**.
+
+
+## 132. Linked assignment-end resolution fixture and legacy-before-state review (2026-12-16)
+
+- Confirmed the impact loader represents a section with no prior publication as legacy before-state (`version_id=0`) and separately loads legacy `timetable_entries`; the empty school-default candidate therefore identifies the linked weekly entry as detached on the next Monday. The impact loader rechecks that entry's assignment eligibility and future operational cover blockers.
+- The race test's assignment end-with-resolution path removes the linked legacy entry and ends the assignment in one transaction. Publication and resolution both queue on the exact school-schedule mutex. Either serialized order is expected to succeed: publication first sees an eligible assignment and no open cover blocker; resolution first removes the entry before publication reloads its impact.
+- Corrected the fixture to create an active academic year spanning school-local today and the next Monday, satisfying both the inclusive assignment-end rule and publication's academic-year bounds.
+- Reviewed `waitForSchoolScheduleMutexWaiters`: it matches the exact two-key advisory-lock identity derived from `school-schedule-write:<school_id>` and counts only ungranted advisory locks. No helper change was indicated.
+- **NOT EXECUTED:** this is source/fixture review, not runtime validation. Exact-head PostgreSQL integration and `go vet` remain pending.
+- No runtime code, migration, persistent DB, role/grant, or operational timetable read-path change.
