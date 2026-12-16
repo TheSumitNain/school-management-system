@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"sort"
-	"strings"
 	"time"
 )
 
@@ -128,8 +127,8 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	if dateErr != nil || effectiveDate.Format("2006-01-02") != input.EffectiveFrom {
 		return nil, ErrInvalidTimetableInput
 	}
-	trimmedReason := strings.TrimSpace(input.Reason)
-	if len([]rune(trimmedReason)) < 1 || len([]rune(trimmedReason)) > 500 {
+	trimmedReason, reasonErr := normalizeTimetablePublicationReason(input.Reason)
+	if reasonErr != nil {
 		return nil, ErrInvalidTimetableInput
 	}
 	if input.EffectiveFrom < yearStart || input.EffectiveFrom >= yearEnd {
