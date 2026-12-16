@@ -2777,3 +2777,30 @@ This is a design contract only. No SQLSTATE, sentinel, verifier, logging, metric
 6. Do not weaken or alter existing V129 grants as part of this design note. Any later grant/path/schema migration requires explicit deployment approval, a rollback plan and exact restricted-role tests on a disposable PostgreSQL cluster. Never use `school_management` for role/ACL experiments.
 
 **Current decision:** V129's existing `pg_catalog, public` path is broader than needed by its reviewed, fully qualified body. The next implementation should tighten it to `pg_catalog` and call a private owner-controlled verifier by qualified name, but only in a separately reviewed migration after ACL/extension prerequisites are proven. No migration, schema, role, grant, extension, key, ledger or live database was changed in this batch.
+
+## 123. SECURITY DEFINER dependency closure and namespace hardening scope (2026-12-16)
+
+Review of the publication call graph found that hardening V129 alone would be incomplete:
+
+- V129 calls `public.get_timetable_version_readiness(bigint,bigint,bigint)` before its first publication write. The V124 migration defines this helper as `SECURITY DEFINER`, owner `school_owner`, with `search_path=pg_catalog, public`; its SQL body uses schema-qualified application tables.
+- V122 defines four more SECURITY DEFINER functions owned by `school_owner`, each pinned to `pg_catalog, public`: `list_timetable_timing_sets`, `list_timetable_version_weekdays`, `create_timetable_timing_set`, and `set_timetable_version_weekday`. The reviewed bodies use `public.`-qualified tables.
+- These functions form a broader timetable-version security surface even though the V122 functions are not called by V129 publication. Tightening only V129 and V124 would leave the four V122 SECURITY DEFINER entry points with the same writable-`public` search-path exposure if the live schema ACLs are permissive.
+- V129 and V124 each grant EXECUTE to `school_runtime` and revoke PUBLIC EXECUTE. V122 also grants runtime EXECUTE to its four functions. This is intentional API entry-point access; it does not make the runtime role a trusted owner and does not establish that schema `public` is non-writable.
+- The migration source confirms function bodies qualify application objects, but does not establish effective schema CREATE ACLs, role memberships, extension placement, or absence of attacker-controlled temporary objects on the live server.
+
+### Correct hardening scope
+
+1. Treat V122's four functions, V124 readiness, and V129 publication as one reviewed SECURITY DEFINER namespace-hardening set. Do not tighten only the terminal writer while leaving its related entry points with a broader path.
+2. For every reviewed function, verify all relations, types, operators, collations, functions and casts resolve safely when the path is only `pg_catalog`; explicitly schema-qualify every non-catalog dependency. Do not assume that qualifying table names alone proves all dependencies safe.
+3. Set each function's fixed path to `pg_catalog` only, retaining its existing owner, SECURITY DEFINER property, runtime EXECUTE grants and PUBLIC revocation unless a separate authorization review approves a change.
+4. Add a migration assertion over the exact six function OIDs that checks owner, `prosecdef`, exact `proconfig`, PUBLIC EXECUTE absence and expected runtime EXECUTE state. Assert no unexpected grantees rather than checking only that PUBLIC is absent.
+5. Exercise all six functions as runtime and publisher identities on a disposable PostgreSQL cluster with hostile `public` shadow objects, temporary objects and manipulated session search paths. Verify expected behavior and no privilege escalation.
+6. Keep the private assertion verifier/key/replay objects in a separate owner-controlled schema; this does not justify adding that schema to the SECURITY DEFINER search path. V129 can call the verifier by fully qualified name while retaining `pg_catalog` as its only path.
+
+### Additional application mapping regression coverage
+
+- Added test source proving ordinary SQLSTATE `42501` is not classified as the assertion-specific `PZ001` failure.
+- Added test source proving an unrelated `23505` unique constraint retains the existing generic timetable conflict mapping and is not classified as assertion rejection.
+- These tests are source-only and have not been executed. No V122/V124/V129 SQL, grants, role membership, schema ACL or production database was changed.
+
+**Decision:** any future search-path hardening migration must cover the full six-function SECURITY DEFINER set, preserve intended runtime entry points, and fail closed on unexpected ACL/owner state. HMAC availability and deployment-owner approval remain separate prerequisites for assertion-verifier implementation.
