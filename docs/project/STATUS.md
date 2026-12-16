@@ -10374,3 +10374,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NEXT PENDING:** Review existing permission schema and HMAC assertion primitives together; define a minimal signed-assertion contract without wiring keys, changing migrations, or activating publisher infrastructure. Verify CI for the audit SQL change before calling it validated.
 - **CI:** Backend CI run `49812293152` remains in progress; Frontend CI `49812293093` build passed and Playwright shards were queued at last observation. No full CI pass is claimed.
 - **SAFETY:** No DB access, migration execution, ACL/role change, publisher activation, credentials, secrets, or deployment settings changed.
+
+
+## 2026-12-16 — Signed publication assertion and RBAC contract
+
+- **DONE:** Reviewed V1 assertion canonicalization and tests. It binds format, key ID, operation, `timetable.manage`, actor, school, academic year, version, effective date, reason, predecessor, issuance time and random nonce; HMAC-SHA-256 uses constant-time verification.
+- **RBAC:** The current Go writer invokes live `timetableAuthorize` inside the transaction. The evaluator resolves active system/custom role grants, exact delegation identity, ALLOW and DENY overrides. This is the trusted writer's authorization decision; the SQL verifier would attest that decision, not independently reproduce the full RBAC graph.
+- **GAP:** No writer signing/key selection, database HMAC verifier, trusted key lookup, freshness enforcement or nonce replay ledger exists. V1 does not prove timezone row lock ownership or schedule-lock provenance.
+- **CONTRACT:** §193 records the minimal same-transaction verifier contract and the dedicated publisher trust boundary. TOTP and Parent OTP secrets remain separate-purpose and are not candidates for reuse.
+- **NEXT PENDING:** Resolve publication key custody/rotation and the exact publisher identity/effective ACL trust boundary before implementation. After those owner decisions, design a narrowly scoped verifier/replay migration and writer handoff; do not invent secret material or activate the publisher.
+- **CI:** Backend CI run `49812572166` and Frontend CI run `49812572226` were still in progress at last observation. No full pass is claimed.
+- **SAFETY:** No DB access, migrations, role/ACL changes, key/config additions, publisher activation, credentials or deployment settings changed.
