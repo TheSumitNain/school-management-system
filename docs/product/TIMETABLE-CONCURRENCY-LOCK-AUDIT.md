@@ -3499,3 +3499,10 @@ This is unit-test source hardening only. It does not change the assertion wire f
 **Code commit:** `30546049b6701ed93134bc82529fb9203561e70a`. Go tests and `go vet` were **NOT EXECUTED**.
 
 The independent PostgreSQL verifier remains blocked on deployment-owner confirmation of the supported HMAC primitive, extension installation authority, trusted schema and ACL model.
+
+
+## 148. Publication assertion issuance timestamp lower-bound regression (2026-12-16)
+
+Source review found that the assertion rejected Go's zero time but still accepted a non-zero timestamp before the Unix epoch. Such a value cannot be a legitimate issuance instant for this deployment contract and would only be rejected later by the planned database freshness verifier. Tightened canonicalization to fail closed when the UTC Unix-second value is zero or negative, and added a regression case for a pre-epoch timestamp. This is an input-contract guard only; it does not replace database-side freshness enforcement or activate signing in the publication call chain.
+
+Code commits: `83d123dd0e20baabf06193c873d5f5c698810e2e` and `5f24fad1cc5f0b95b86092979b49e16a1278d9a5`. Tests and go vet were **NOT EXECUTED**. No SQL, migration, extension, key storage, role, grant, database, or API wiring changed.
