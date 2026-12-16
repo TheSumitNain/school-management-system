@@ -1,3 +1,14 @@
+## CURRENT STATUS — Read-only publication impact loader (2026-12-16)
+
+- **DONE (implementation):** Loader resolves hypothetical candidate publication across all affected sections/dates and default/override chains, filters each section to its selected version, loads effective entries, and detects cross-section teacher/section/room overlaps.
+- **DONE (hard-blocker collection):** Checks every affected date against exact non-revoked teacher-subject assignment scope/date range, active staff employment/end date and active login. Reports active dated substitutions and open uncovered-period decisions only for effective lesson/date pairs on or after the school's local today. See audit section 108.
+- **RUNNING:** Backend CI `49717702141` for code head `4b4baec4afbe0e7ca4243361cff0a09ad4824bdb`. Earlier runs were superseded after the local-date boundary correction; do not count cancelled runs as validation.
+- **PENDING:** Integration coverage for mixed default/override resolution, assignment expiry/revocation and operational blockers; then atomic owner-controlled publication transaction with timezone lock → schedule mutex, full in-transaction revalidation, append-only ledger + version status + audit in one transaction, rollback and both transaction-order PostgreSQL races.
+- **LIMIT:** Loader is read-only and does not publish. It is not a publish token; atomic revalidation is mandatory.
+- No migration, route, persistent database, role, grant, production setting or operational consumer changed. `school_management` untouched. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication impact loader + operational blockers (2026-12-16)
 
 - **DONE (implementation):** Read-only loader resolves hypothetical candidate publication across all affected sections/dates and school-default/section-override chains, filters each section to its selected version, loads effective entries, and detects cross-section teacher/section/room overlaps.
