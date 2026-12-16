@@ -150,9 +150,24 @@ type AcademicSubject struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-type AcademicRepository struct { db repositoryDB }
+type AcademicRepository struct {
+	db             repositoryDB
+	publicationDB  repositoryDB
+}
 
-func NewAcademicRepository(db repositoryDB) *AcademicRepository { return &AcademicRepository{db: db} }
+// NewAcademicRepository keeps ordinary academic reads and writes on the
+// runtime database identity. Timetable publication is intentionally disabled
+// unless a separately provisioned publisher connection is supplied.
+func NewAcademicRepository(db repositoryDB) *AcademicRepository {
+	return &AcademicRepository{db: db}
+}
+
+// NewAcademicRepositoryWithPublicationDB explicitly separates the runtime
+// repository connection from the restricted timetable-publisher connection.
+// The publisher connection is used only by the atomic publication writer.
+func NewAcademicRepositoryWithPublicationDB(db, publicationDB repositoryDB) *AcademicRepository {
+	return &AcademicRepository{db: db, publicationDB: publicationDB}
+}
 
 func isTeacherWithoutSchoolAdmin(ctx context.Context, db repositoryDB, principalID, schoolID int64) (bool, error) {
 	var isTeacher, isSchoolAdmin bool
