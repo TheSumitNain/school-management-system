@@ -387,3 +387,179 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 		t.Fatalf("timetable version status=%q, want published", versionStatus)
 	}
 }
+
+
+// Publication and linked-assignment end-with-resolution share the school
+// schedule mutex. The resolution removes the live recurring entry; publication
+// must serialize with that complete transaction rather than observe a partial
+// assignment/entry state.
+func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolScheduleMutexPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
+	defer cancel()
+
+	_, schoolToday, err := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if err != nil {
+		t.Fatalf("resolve school-local today: %v", err)
+	}
+	today, err := time.Parse("2006-01-02", schoolToday)
+	if err != nil {
+		t.Fatalf("parse school-local today: %v", err)
+	}
+	effectiveFrom := today.AddDate(0, 0, (8-int(today.Weekday())+7)%7)
+	if effectiveFrom.Equal(today) {
+		effectiveFrom = effectiveFrom.AddDate(0, 0, 7)
+	}
+	effectiveFromText := effectiveFrom.Format("2006-01-02")
+
+	var teacherRoleID int64
+	if err := fixture.pool.QueryRow(ctx, `SELECT id FROM public.roles
+		WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
+		  AND role_key='teacher' AND is_system=TRUE`, fixture.schoolID).Scan(&teacherRoleID); err != nil {
+		t.Fatalf("load Teacher role: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, `UPDATE public.staff_profiles SET staff_type='teaching'
+		WHERE principal_id=$1 AND school_id=$2`, fixture.staffPrincipalID, fixture.schoolID); err != nil {
+		t.Fatalf("classify assignment teacher as Teaching staff: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, `INSERT INTO public.principal_roles(principal_id,role_id,assigned_by)
+		VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, fixture.staffPrincipalID, teacherRoleID, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("assign Teacher role: %v", err)
+	}
+
+	suffix := fmt.Sprint(time.Now().UnixNano())
+	var classID, sectionID, subjectID, periodID int64
+	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.classes(school_id,name)
+		VALUES($1,$2) RETURNING id`, fixture.schoolID, "Publication Resolution Race "+suffix).Scan(&classID); err != nil {
+		t.Fatalf("create race class: %v", err)
+	}
+	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.sections(school_id,academic_year_id,class_id,name)
+		VALUES($1,$2,$3,'A') RETURNING id`, fixture.schoolID, fixture.academicYearID, classID).Scan(&sectionID); err != nil {
+		t.Fatalf("create race section: %v", err)
+	}
+	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.subjects(school_id,name)
+		VALUES($1,$2) RETURNING id`, fixture.schoolID, "Publication Resolution Race "+suffix).Scan(&subjectID); err != nil {
+		t.Fatalf("create race subject: %v", err)
+	}
+	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.timetable_periods
+		(school_id,academic_year_id,period_number,name,starts_at,ends_at)
+		VALUES($1,$2,1,'Publication Resolution Race Period',TIME '09:00',TIME '09:40')
+		RETURNING id`, fixture.schoolID, fixture.academicYearID).Scan(&periodID); err != nil {
+		t.Fatalf("create operational timetable period: %v", err)
+	}
+	assignment, err := NewAcademicRepository(fixture.pool).CreateTeacherSubjectAssignmentWithDates(
+		ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID,
+		sectionID, subjectID, fixture.staffPrincipalID, today, nil,
+	)
+	if err != nil {
+		t.Fatalf("create teacher-subject assignment: %v", err)
+	}
+	var entryID int64
+	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.timetable_entries
+		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,
+		 teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,updated_by_principal_id)
+		VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$8) RETURNING id`,
+		fixture.schoolID, fixture.academicYearID, sectionID, subjectID,
+		fixture.staffPrincipalID, assignment.ID, periodID, fixture.adminPrincipalID,
+	).Scan(&entryID); err != nil {
+		t.Fatalf("create linked operational timetable entry: %v", err)
+	}
+
+	repo := NewAcademicRepository(fixture.pool)
+	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID, ScopeType: "school_default",
+		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0,
+		Name: "Publication concurrent with assignment resolution " + suffix,
+	})
+	if err != nil {
+		t.Fatalf("create empty publication candidate: %v", err)
+	}
+	set, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, "Resolution race clock", 1)
+	if err != nil {
+		t.Fatalf("create publication timing set: %v", err)
+	}
+	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, 1, "working", &set.ID); err != nil {
+		t.Fatalf("set publication Monday as working: %v", err)
+	}
+	if _, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, fixture.academicYearID, version.ID, set.ID, 1, "Resolution race period", "09:00", "09:40", false); err != nil {
+		t.Fatalf("create publication period: %v", err)
+	}
+
+	var mutexKey int64
+	if err := fixture.pool.QueryRow(ctx,
+		"SELECT hashtextextended('school-schedule-write:' || $1::bigint::text,0)",
+		fixture.schoolID,
+	).Scan(&mutexKey); err != nil {
+		t.Fatalf("compute school schedule mutex key: %v", err)
+	}
+	barrier, err := fixture.pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire school schedule mutex barrier connection: %v", err)
+	}
+	defer barrier.Release()
+	if _, err := barrier.Exec(ctx, "SELECT pg_advisory_lock($1)", mutexKey); err != nil {
+		t.Fatalf("hold school schedule mutex: %v", err)
+	}
+	barrierHeld := true
+	defer func() {
+		if barrierHeld {
+			_, _ = barrier.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", mutexKey)
+		}
+	}()
+
+	type outcome struct {
+		name string
+		err error
+	}
+	results := make(chan outcome, 2)
+	go func() {
+		_, endErr := repo.EndTeacherSubjectAssignmentWithResolutions(
+			ctx, fixture.adminPrincipalID, fixture.schoolID, assignment.ID, today,
+			[]TeacherAssignmentTimetableResolution{{TimetableEntryID: entryID, Remove: true}},
+		)
+		results <- outcome{name: "assignment end with entry removal", err: endErr}
+	}()
+	go func() {
+		_, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
+			EffectiveFrom: effectiveFromText,
+			Reason: "Publication/assignment-resolution serialization integration test",
+		})
+		results <- outcome{name: "timetable publication", err: publishErr}
+	}()
+
+	waitForSchoolScheduleMutexWaiters(t, ctx, fixture.pool, fixture.schoolID, 2)
+	if _, err := barrier.Exec(ctx, "SELECT pg_advisory_unlock($1)", mutexKey); err != nil {
+		t.Fatalf("release school schedule mutex: %v", err)
+	}
+	barrierHeld = false
+	for i := 0; i < 2; i++ {
+		select {
+		case got := <-results:
+			if got.err != nil {
+				t.Fatalf("%s failed after serialized lock release: %v", got.name, got.err)
+			}
+		case <-ctx.Done():
+			t.Fatalf("timed out collecting publication/assignment-resolution outcomes: %v", ctx.Err())
+		}
+	}
+
+	var remainingEntries int
+	if err := fixture.pool.QueryRow(ctx, `SELECT count(*) FROM public.timetable_entries
+		WHERE id=$1 AND school_id=$2`, entryID, fixture.schoolID).Scan(&remainingEntries); err != nil {
+		t.Fatalf("verify resolved timetable entry: %v", err)
+	}
+	var effectiveTo *time.Time
+	if err := fixture.pool.QueryRow(ctx, `SELECT effective_to FROM public.teacher_subject_assignments
+		WHERE id=$1 AND school_id=$2`, assignment.ID, fixture.schoolID).Scan(&effectiveTo); err != nil {
+		t.Fatalf("verify ended assignment: %v", err)
+	}
+	var versionStatus string
+	if err := fixture.pool.QueryRow(ctx, `SELECT status FROM public.timetable_versions
+		WHERE id=$1 AND school_id=$2`, version.ID, fixture.schoolID).Scan(&versionStatus); err != nil {
+		t.Fatalf("verify published version: %v", err)
+	}
+	if remainingEntries != 0 || effectiveTo == nil || effectiveTo.Format("2006-01-02") != schoolToday || versionStatus != "published" {
+		t.Fatalf("final state entries=%d effective_to=%v version_status=%q; want 0, %s, published",
+			remainingEntries, effectiveTo, versionStatus, schoolToday)
+	}
+}
