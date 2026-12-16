@@ -9,7 +9,7 @@ import (
 func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	ctx := fixture.ctx
-	suffix := fmt.Sprint(time.Now().UnixNano())
+	suffix := fmt.Sprintf("%09d", time.Now().UnixNano()%1_000_000_000)
 	const effectiveFrom = "2027-01-04" // Monday, inside the isolated 2027 academic year.
 
 	var yearID, classID, sectionID, subjectID, teacherID, substituteID, candidateTeacherID, roleID, assignmentID, substituteAssignmentID, candidateAssignmentID int64
