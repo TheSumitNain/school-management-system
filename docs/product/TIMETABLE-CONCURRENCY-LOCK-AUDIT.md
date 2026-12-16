@@ -3715,3 +3715,12 @@ This source-only audit checked whether the §162 design can be implemented safel
 - The safe next implementation batch, after deployment decisions are supplied, is a coordinated change across V130, CI provisioning/ACL assertions, API startup pool wiring, repository constructor injection, and writer assertion signing/transport. These must land together behind fail-closed configuration, not as independent partial changes.
 
 No application code, migration, extension, role, grant, secret, DB or deployment setting was changed in this audit.
+
+
+## 164. V129 function ownership added to migration-owner CI audit (2026-12-16)
+
+A narrow test-intent gap was safe to close without changing database state or activating the publisher: `backend/scripts/assert_migration_object_ownership.sql` already verifies that protected SECURITY DEFINER functions are owned by the NOLOGIN migration owner, but its explicit function inventory omitted `public.publish_timetable_version`.
+
+Added `('publish_timetable_version', TRUE)` to that inventory. The existing CI step runs this read-only assertion after all migrations have been applied, so a future ownership regression in V129 now fails the migration-owner audit. The V129 migration's own assertions still check its exact signature, owner, SECURITY DEFINER flag, fixed search_path, PUBLIC EXECUTE revocation and intended runtime grant; this addition extends the cross-migration ownership inventory rather than replacing those checks.
+
+This does not solve the direct-call authorization gap, runtime EXECUTE grant, absent database HMAC verifier/replay ledger, missing publisher login provisioning, or API startup wiring. It does not create the publisher role or alter any grant. The change is a CI test-intent change and will naturally trigger the normal PR backend workflow; no duplicate/manual workflow dispatch was made.
