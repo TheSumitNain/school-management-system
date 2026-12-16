@@ -1,0 +1,3 @@
+-- V131 rollback is intentionally fail-closed.
+-- Do not restore CREATE on schema public to PUBLIC: that would reintroduce
+-- inherited schema-creation privileges for the dedicated publisher login.
