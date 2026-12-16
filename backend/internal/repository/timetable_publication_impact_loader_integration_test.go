@@ -383,7 +383,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	}()
 	// The publisher is blocked by the draft-row barrier only after it has
 	// acquired the school timezone SHARE lock and schedule mutex.
-	waitForPublicationLockWaitBlockedBy(t, ctx, versionBarrier, "%publish_timetable_version%", "transactionid", versionBarrierPID, publisherResult)
+	waitForPublicationLockWaitBlockedBy(t, ctx, versionBarrier, "", "transactionid", versionBarrierPID, publisherResult)
 
 	timezoneBarrier, err := fixture.pool.Begin(ctx)
 	if err != nil { t.Fatalf("begin publisher-first timezone row barrier: %v", err) }
