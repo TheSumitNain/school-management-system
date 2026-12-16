@@ -2324,3 +2324,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - The assertions still require the linked legacy entry to be replaced, the ending assignment to retain its inclusive school-local end date, and the empty candidate publication to commit.
 - **Validation pending:** source change only; PostgreSQL integration execution and go vet have not been run. The opposite publisher-first order remains a separate test gap; do not describe this single ordered interleaving as proof of both orders.
 - No runtime code, migration, persistent DB, role/grant, or operational timetable read path changed.
+
+
+## 134. Both linked assignment-resolution/publication lock orders (2026-12-16)
+
+- The integration scenario is now parameterized and exposed as two independently executed PostgreSQL tests: assignment-resolution-first and publication-first.
+- Each test holds the same school schedule mutex, starts the designated first writer, waits until exactly that writer is queued, starts the competing writer, then waits for both before releasing the barrier.
+- Both orders assert the same committed final state: linked timetable entry points to the replacement teacher and assignment, the original assignment has the inclusive school-local end date, and the candidate version is published.
+- This tests serialization under both queue orders; it does not establish that PostgreSQL integration execution has passed. Tests and go vet remain pending.
+- No runtime code, migration, persistent DB, role/grant, or operational timetable read path changed.
