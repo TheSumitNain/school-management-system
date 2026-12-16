@@ -4002,3 +4002,10 @@ Capture outputs as restricted operational evidence. Redact connection strings an
 - **ACTOR AUTHORIZATION:** V129 checks that the supplied principal maps to an active user in the supplied school. It does not verify the caller's effective `timetable.manage` permission, and the actor ID is an input parameter rather than a cryptographically bound assertion about the authenticated API request.
 - **AUDIT GAP:** Existing read-only audit script inspects attributes and memberships for the caller-supplied runtime role, plus V129 owner/security-definer/search_path/EXECUTE status. It does not inspect the definer owner's role attributes and membership graph, table RLS flags/policies, or prove timezone row-lock ownership. Extend the read-only audit before relying on it for a release decision.
 - **SCOPE:** Read-only inspection of V116/V119/V129 migration source and audit SQL. No database connection, migration, ACL, role, credential, secret, or deployment setting changed.
+
+
+## 191. Read-only definer/RLS audit expanded (2026-12-16)
+
+- **CODE CHANGE:** Extended `backend/scripts/audit_runtime_db_privileges.sql` with read-only catalog sections for the actual V129 SECURITY DEFINER owner role attributes, its transitive membership and SET ROLE reachability, publication table RLS enabled/forced flags, definer effective table privileges, and policies on `timetable_versions` / `timetable_publications`.
+- **SAFETY:** The script remains SELECT/catalog-only. It performs no SET ROLE, DDL, DML, grants, revokes, or connection changes. It reports catalog state; it does not prove runtime transaction lock ownership or application provenance.
+- **VALIDATION:** Change is committed on the feature branch. Fresh CI for the new head is pending/not yet confirmed; do not treat this as a validated release audit until Backend CI's SQL-script validation passes.
