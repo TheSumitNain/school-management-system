@@ -91,7 +91,7 @@ func (r *AcademicRepository) PublishTimetableVersion(
 	err = tx.QueryRow(ctx, `
 		SELECT id,school_id,academic_year_id,scope_type,section_id,
 		       day_scope_type,weekday_mask,priority,timetable_version_id,
-		       to_char(effective_from,'YYYY-MM-DD'),supersedes_publication_id
+		       to_char(effective_from,'YYYY-MM-DD'),supersedes_publication_id,published_at
 		FROM public.publish_timetable_version($1,$2,$3,$4,$5::date,$6,$7)`,
 		actorID, schoolID, academicYearID, versionID,
 		impact.Plan.Publication.EffectiveFrom, impact.Plan.Reason, predecessor,
@@ -99,11 +99,12 @@ func (r *AcademicRepository) PublishTimetableVersion(
 		&publication.ID, &publication.SchoolID, &publication.AcademicYearID,
 		&publication.ScopeType, &publication.SectionID, &publication.DayScopeType,
 		&publication.WeekdayMask, &publication.Priority, &publication.TimetableVersionID,
-		&publication.EffectiveFrom, &publication.SupersedesPublicationID,
+		&publication.EffectiveFrom, &publication.SupersedesPublicationID, &publication.PublishedAt,
 	)
 	if err != nil {
 		return nil, timetablePublicationWriteError(fmt.Errorf("append timetable publication: %w", err))
 	}
+	publication.EffectiveUntilExclusive = impact.Plan.EffectiveUntilExclusive
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("commit timetable publication: %w", err)
 	}
