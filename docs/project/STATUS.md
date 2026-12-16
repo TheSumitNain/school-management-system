@@ -10235,3 +10235,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE:** enhanced the existing read-only runtime privilege audit SQL to report the V129 publication function's owner, SECURITY DEFINER status, and whether the selected runtime role can execute it. See timetable concurrency audit §174.
 - **EXPECTED CURRENT FINDING:** school_runtime is reported as REVIEW_REQUIRED because V129 currently grants it direct EXECUTE. This is a transparent warning, not a permission change or proof of remediation.
 - **SAFETY:** no DB connection, role/grant/migration/extension/secret/deployment change; no direct SQL rejection test before verifier implementation.
+
+
+## 2026-12-16 — Assertion key lifecycle boundary review
+
+- **DONE:** compared Go canonical payload contract, signing primitives, production writer, config and env example; recorded §175 in timetable concurrency audit.
+- **CONFIRMED:** no timetable assertion keyring, trusted key lookup, DB verifier, freshness enforcement, or replay guard exists. Existing TOTP and Parent OTP keys are separate-purpose secrets and must not be reused.
+- **BLOCKED:** publication key custody, rotation/revocation authority, trusted secret source, DB crypto primitive and freshness window require deployment-owner approval. No speculative key env/config or migration was introduced.
+- **SAFETY:** no source, database, role, grant, migration, extension, secret or deployment setting changed; no persistent database accessed.
