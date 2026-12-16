@@ -57,7 +57,7 @@ func waitForPublicationLockWaitOrResult(t *testing.T, ctx context.Context, obser
 		}
 		select {
 		case publishErr := <-result:
-			t.Fatalf("publisher exited before entering the expected PostgreSQL lock wait: %v", publishErr)
+			t.Fatalf("operation exited before entering the expected PostgreSQL lock wait: %v", publishErr)
 		default:
 		}
 		if time.Now().After(deadline) {
