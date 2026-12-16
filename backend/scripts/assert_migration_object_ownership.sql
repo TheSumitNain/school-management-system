@@ -97,7 +97,8 @@ BEGIN
             ('guard_v106_staff_substitution_employment_end_date', TRUE),
             ('guard_v107_staff_substitution_effective_leave_end', TRUE),
             ('guard_v109_staff_substitution_employment_period_update', TRUE),
-            ('guard_v110_staff_substitution_joining_date', TRUE)
+            ('guard_v110_staff_substitution_joining_date', TRUE),
+            ('publish_timetable_version', TRUE)
           ) AS expected_functions(name, is_security_definer)
     LOOP
         SELECT pg_catalog.pg_get_userbyid(p.proowner), p.prosecdef
