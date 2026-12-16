@@ -324,6 +324,9 @@ func PrepareTimetablePublicationAppend(
 		return nil, fmt.Errorf("publication priority is outside the supported range")
 	}
 	if candidate.VersionStatus != "draft" {
+		if candidate.VersionStatus == "published" {
+			return nil, ErrTimetablePublicationConflict
+		}
 		return nil, fmt.Errorf("only a draft timetable version can be published")
 	}
 	if candidate.LegacyCompatibility {
@@ -387,7 +390,7 @@ func PrepareTimetablePublicationAppend(
 			continue
 		}
 		if publication.TimetableVersionID == candidate.VersionID {
-			return nil, fmt.Errorf("timetable version %d is already published", candidate.VersionID)
+			return nil, ErrTimetablePublicationConflict
 		}
 		publicationSection := int64(0)
 		if publication.SectionID != nil {
@@ -442,7 +445,7 @@ func PrepareTimetablePublicationAppend(
 	if len(chain) > 0 {
 		tipDate, _ := time.Parse("2006-01-02", chain[len(chain)-1].EffectiveFrom)
 		if !effectiveFrom.After(tipDate) {
-			return nil, fmt.Errorf("publication effective date must be after current chain tip %s", chain[len(chain)-1].EffectiveFrom)
+			return nil, ErrTimetablePublicationConflict
 		}
 	}
 
