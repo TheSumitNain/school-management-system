@@ -2270,3 +2270,13 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Both operations must then commit, with the leave request `approved` and timetable version `published`. This proves deterministic mutual exclusion without inventing a conflict rule between dated staff absence and timetable publication.
 - The test has been added but **not run** in this environment. Exact-head PostgreSQL integration and `go vet` remain pending.
 - No runtime code, migrations, persistent DB, role/grant, or operational timetable read path changed.
+
+
+## 131. Publication versus teacher-assignment revocation mutex interleaving (2026-12-16)
+
+- Extended `backend/internal/repository/timetable_publication_leave_concurrency_integration_test.go` with a second PostgreSQL integration case.
+- The test creates a valid future-dated teacher-subject assignment with no linked timetable entry, then races its revocation against publication of an empty Monday school-default candidate.
+- A barrier connection holds the exact school schedule mutex; both supported repository writes must be observed waiting on that mutex before release. Both operations must commit, the assignment must have a non-null `revoked_at`, and the timetable version must be `published`.
+- This covers the independent lifecycle interleaving without bypassing assignment's own linked-entry/future-cover constraints.
+- **Not run:** source coverage added, but PostgreSQL execution and `go vet` remain pending.
+- No runtime code, migrations, persistent DB, role/grant, or operational timetable read path changed.
