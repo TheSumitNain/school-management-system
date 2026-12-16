@@ -1,3 +1,14 @@
+## CURRENT STATUS — Both publisher-first barriers use exact blocker-PID assertions (2026-12-16)
+
+- **DONE (observer precision):** The test now captures the backend PID for both the draft-version `FOR UPDATE` barrier and the test-only school-timezone `FOR UPDATE` barrier. Publisher wait must be blocked by the exact draft-barrier PID while querying `timetable_versions`; competing writer wait must be blocked by the exact timezone-barrier PID while querying `public.schools`. This removes reliance on unrelated lock-wait counts and tests the intended lock queue directly.
+- **DONE (code):** Final test wiring commit `b69580dc6ff45961007744ca8fd737f1042193b4`; audit evidence in Section 143. Prior intermediate test CI runs [49780563227](https://github.com/TheSumitNain/school-management-system/actions/runs/49780563227) and [49780821259](https://github.com/TheSumitNain/school-management-system/actions/runs/49780821259) do not validate this final exact-blocker assertion.
+- **RUNNING / PENDING:** Exact source commit Backend CI [49781031866](https://github.com/TheSumitNain/school-management-system/actions/runs/49781031866) is queued. Wait for this run's PostgreSQL integration and `go vet`; do not dispatch another workflow.
+- **DONE (audit):** Sections 139–140 complete the 127-file migration up-source pass and targeted timezone/publication rollback review. Section 141 corrects the compatible SHARE-lock model; Sections 142–143 document exact blocker-PID race assertions.
+- **PENDING:** After CI acceptance, continue publisher least-privilege architecture and legacy timetable consumer release gates. HMAC verifier/publisher activation remains blocked on deployment crypto support, extension authority/schema, effective ACL proof, tenant isolation and coordinated key custody.
+- No production lock semantics, persistent `school_management`, production DB, roles/grants, secrets, deployment settings, extensions, or migrations changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publisher-first race asserts the exact timezone-barrier blocker PID (2026-12-16)
 
 - **FAILED / DIAGNOSED:** Backend CI [49780563227](https://github.com/TheSumitNain/school-management-system/actions/runs/49780563227) for the intermediate lock-queue test failed because the school-row query filter observed no matching waiter. That run did not validate the final barrier design.
