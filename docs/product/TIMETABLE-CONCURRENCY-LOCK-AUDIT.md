@@ -4181,3 +4181,11 @@ This is an operational sequence, not authorization to execute it. Every producti
 **Hard stop conditions:** missing backup/restore evidence; unverified TLS; statement/bind-parameter logging that could expose the HMAC key; absent pgcrypto; unexpected role memberships/ACLs; any publisher allowlist mismatch; missing secret-manager access controls; or an unknown PostgreSQL connection budget. Do not proceed by weakening checks.
 
 **Current execution state:** Documentation and scripts only. No production role, password, fingerprint, secret, extension, migration, DB ACL, pool setting, or deployment has been changed.
+
+### 2026-12-16 — Publisher lifecycle smoke test CI evidence
+
+- **BACKEND CI PASS:** Run 49833081377 on head 969a2c91 completed successfully. Disposable migration-owner provisioning, owner/login separation, complete migrations, publisher effective column-read allowlist, runtime privilege audit, protected-object ownership, Go/PostgreSQL integration tests, fingerprint provisioning and emergency revocation smoke test, and go vet all passed.
+- **SMOKE TEST RESULT:** The provisioning/revocation lifecycle scripts were exercised only against disposable CI PostgreSQL with a synthetic fingerprint. The emergency revocation assertion confirmed the test key was disabled and its verify window expired. This is CI evidence only, not authorization to provision production credentials or keys.
+- **FRONTEND CI:** On run 49833081378, production build and Playwright shards 1–3 passed; shard 4 was cancelled when a newer PR validation run superseded it. A fresh run 49833814914 on head b1fe3b33 is in progress; its production build has passed and all four Playwright shards are running. No complete Frontend CI pass is claimed yet.
+- **SAFETY:** No local/production database, role/password, key/fingerprint, secret manager, extension, ACL, pool setting or deployment was changed.
+- **REMAINING OPERATIONAL GATE:** Confirm deployment replica count and PostgreSQL connection budget before selecting the dedicated publisher pool maximum. Production activation still requires separate explicit approval and the documented preflight/audit sequence.
