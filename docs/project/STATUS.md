@@ -10448,3 +10448,7 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 - **DONE (tests added):** PostgreSQL integration coverage now includes altered HMAC bytes and rollback of nonce consumption with its transaction, in addition to replay, stale/future assertion, wrong fingerprint, rotation overlap, and expiry cases.
 - **PENDING:** Corrected-head Backend CI and Frontend CI are queued; wait for those existing runs rather than dispatching duplicates.
+
+
+- **CI result (head `d677f43`):** V130/V131 migrations, disposable owner-role setup, restricted runtime privilege audit SQL, and protected-object ownership checks passed. Frontend production build and Playwright shards 1–3 passed; shard 4 was still running when the backend failure was diagnosed. Backend tests found two test-fixture regressions from the newly fail-closed publisher setup: startup fixture omitted the mandatory 32-byte signing key, and schedule-mutex publication probe constructed a publisher without a signing key. No production-code failure was identified by these two test failures.
+- **FIXED in source:** Startup test now supplies a valid test-only key and explicitly expects publisher identity without a key to fail closed. Schedule-mutex integration probe now uses the shared disposable signing-key fixture so it reaches the actual mutex boundary. Latest backend CI run `49827628957` is in progress; wait for its result before marking tests done.
