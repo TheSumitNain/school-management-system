@@ -1,3 +1,14 @@
+## CURRENT STATUS — Publication affected-date evaluator CI accepted (2026-12-16)
+
+- **DONE:** Candidate-scope affected-date allocation evaluator and regression tests committed through code/test head `76e42da22100adec0a2eb9cab8f71d579f491c3d`.
+- **PASS:** Backend CI [49716509619](https://github.com/TheSumitNain/school-management-system/actions/runs/49716509619): disposable migration-owner/runtime-role setup, complete migration chain, restricted-runtime privilege audit, protected-object ownership, Go tests including PostgreSQL integration, and `go vet`.
+- Documentation-only commits after the tested code/test head: `c18d5083c7f1e8e1e5b5fcd7f5c5bdee5454d288` and `c303ab73ae4944b16b0896a9d7c05e5db15330f9`; no CI rerun is warranted.
+- **PENDING — NEXT:** implement the read-only impact loader for all affected sections/dates and competing published scopes; then add assignment eligibility and hard blockers for detached active future substitutions/open uncovered decisions. After that implement the owner-controlled atomic publication operation and its two-order PostgreSQL concurrency/rollback tests before handler/service/route wiring.
+- **LIMIT:** Current evaluator only validates allocations inside the candidate version/scope. It does not yet resolve competing scopes or operational records; do not treat it as full publishability proof.
+- Development implementation/disposable CI are authorized under audit section 100. Production target-runtime evidence is a future release gate. Persistent `school_management`, production DB, roles, grants and settings remain untouched. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Timetable publication affected-date validation (2026-12-16)
 
 - **DONE:** Added `FindTimetablePublicationScheduleConflicts` to validate candidate-version allocations on every school-local affected date and report conflicts with their date. Added tests for Monday/Wednesday/Sunday filtering, same-day resource collisions, adjacent half-open intervals, invalid/duplicate dates, invalid weekdays, invalid intervals, and malformed singleton allocations.
