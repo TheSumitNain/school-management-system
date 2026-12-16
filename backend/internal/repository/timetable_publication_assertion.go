@@ -58,7 +58,7 @@ func (a TimetablePublicationAssertion) CanonicalBytes() ([]byte, error) {
 	if !validTimetablePublicationAssertionKeyID(a.KeyID) ||
 		a.ActorPrincipalID <= 0 || a.SchoolID <= 0 ||
 		a.AcademicYearID <= 0 || a.TimetableVersionID <= 0 ||
-		a.IssuedAt.IsZero() || a.Nonce == ([32]byte{}) {
+		a.IssuedAt.IsZero() || a.IssuedAt.UTC().Unix() <= 0 || a.Nonce == ([32]byte{}) {
 		return nil, ErrInvalidTimetablePublicationAssertion
 	}
 	effectiveDate, err := time.Parse("2006-01-02", a.EffectiveFrom)
