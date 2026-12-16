@@ -4101,3 +4101,7 @@ Capture outputs as restricted operational evidence. Redact connection strings an
 - The signing key is sent to PostgreSQL only over the dedicated publisher connection. Production must use verified TLS and ensure database statement/parameter logging does not record bind parameter values; never enable verbose parameter logging for this call path.
 - Corrected the V130 key-ID predicate and removed a duplicated migration tail discovered by the first disposable CI migration attempt. The failed CI run was caused by that SQL syntax defect; a fresh Backend CI run is queued for the corrected head.
 - No operational script has been executed. No production role, key, extension, database, or deployment has been changed.
+
+
+- **Additional integration coverage:** V130 now has explicit PostgreSQL tests for a tampered signature (correct trusted key, altered HMAC bytes) and nonce rollback when the enclosing transaction is rolled back. Existing integration coverage already checks valid signatures, duplicate nonce replay, stale/future issuance, wrong key fingerprints, verify-only overlap, and expired keys; V131 tests enforce the seven-day cap and reject reactivation.
+- **CI:** Corrected source head now has Backend CI and Frontend CI queued. No pass is claimed until the runs complete.
