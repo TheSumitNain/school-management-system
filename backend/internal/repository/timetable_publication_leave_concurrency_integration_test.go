@@ -159,6 +159,7 @@ func TestTimetablePublicationAndTeacherAssignmentRevocationShareSchoolScheduleMu
 	defer cancel()
 
 	effectiveDate, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture)
+	var teacherRoleID int64
 	if err := fixture.pool.QueryRow(ctx, `SELECT id FROM public.roles
 		WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
 		  AND role_key='teacher' AND is_system=TRUE`, fixture.schoolID).Scan(&teacherRoleID); err != nil {
