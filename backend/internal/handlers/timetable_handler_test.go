@@ -41,7 +41,7 @@ func (s *timetableListEntriesTestService) CreateVersion(_ context.Context, actor
 }
 func (s *timetableListEntriesTestService) PublicationImpact(_ context.Context, actor, school, version int64, input repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error) {
 	s.gotActor, s.gotSchool, s.gotPublicationYearID, s.gotPublicationVersionID, s.gotImpactInput = actor, school, 0, version, input
-	return &repository.TimetablePublicationImpactSnapshot{AffectedDates: []string{"2026-12-21"}, Conflicts: []repository.TimetablePublicationDateConflict{}, Blockers: []repository.TimetablePublicationOperationalBlocker{}}, nil
+	return &repository.TimetablePublicationImpactSnapshot{EffectiveFrom:"2026-12-21", AffectedDates: []string{"2026-12-21"}, AffectedSections:[]int64{8}, AffectedTeachers:[]int64{41}, AffectedRooms:[]string{"Lab"}, CanPublish:true, Conflicts: []repository.TimetablePublicationDateConflict{}, Blockers: []repository.TimetablePublicationOperationalBlocker{}}, nil
 }
 func (s *timetableListEntriesTestService) PublishVersion(_ context.Context, actor, school, version int64, input repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error) {
 	s.gotActor, s.gotSchool, s.gotPublicationYearID, s.gotPublicationVersionID, s.gotPublishInput = actor, school, 0, version, input
@@ -323,7 +323,9 @@ func TestTimetablePublicationImpactPassesAuthenticatedScopeAndPreviewInput(t *te
 	ctx.Params = gin.Params{{Key:"versionID", Value:"502"}}
 	handler.PublicationImpact(ctx)
 	if recorder.Code != 200 { t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String()) }
-	if !strings.Contains(recorder.Body.String(), `"affected_dates":["2026-12-21"]`) { t.Fatalf("impact response missing affected date: %s", recorder.Body.String()) }
+	if !strings.Contains(recorder.Body.String(), `"affected_dates":["2026-12-21"]`) || !strings.Contains(recorder.Body.String(), `"can_publish":true`) || !strings.Contains(recorder.Body.String(), `"affected_sections":[8]`) {
+		t.Fatalf("publication preview summary missing fields: %s", recorder.Body.String())
+	}
 	if service.gotActor != 41 || service.gotSchool != 7 || service.gotPublicationYearID != 0 || service.gotPublicationVersionID != 502 ||
 		service.gotImpactInput.EffectiveFrom != "2026-12-21" || service.gotImpactInput.Reason != "Publication impact preview" {
 		t.Fatalf("unexpected publication impact arguments: %+v", service)
