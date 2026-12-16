@@ -1352,3 +1352,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 V129 publisher-pool follow-up: source review mapped exact future code seams in `database/connection.go`, `config.Config`, `cmd/api/main.go`, and `timetable_publication_writer.go`. The publication transaction must start on a dedicated publisher pool while retaining the same transaction for authorization, timezone/schedule locks, impact reload, V129 and commit; ordinary academic/guardian/attendance/timetable/substitution operations must stay on the runtime pool. A nil publisher dependency must fail closed—no default/variadic runtime fallback. The concurrency audit now records config, startup, transaction-identity, role-membership and ACL acceptance tests. **PLANNING ONLY:** no application code/config, migration, DB role/grant, secret or production DB changed. The role/credential change approval gate remains open.
+
+
+## 2026-12-16 — Publisher dependency call-site inventory (source review only)
+
+- Confirmed the single production transaction boundary is `AcademicRepository.PublishTimetableVersion`; it begins on `r.db` and performs authorization, timezone lock, schedule mutex, impact reload, V129 and commit through the same transaction. The nested impact-loader repository must remain transaction-bound.
+- Enumerated direct publication integration callers: detachment (2), impact-loader (6), and publication/leave concurrency (5). These are the fixtures that will require an explicit isolated publisher connection. Resolver and uniqueness integration tests do not invoke the writer; the race file contains lock-wait helpers only.
+- Production wiring currently shares one runtime-backed AcademicRepository across academic, guardian, attendance, timetable and substitution services. The publisher connection must be injected only for publication while every other method remains on runtime.
+- **NOT IMPLEMENTED / NOT EXECUTED:** no code, config, fixture, role, ACL, migration or database change. Do not infer tests passed. Publisher role/credential and ACL changes remain behind the explicit approval gate.
