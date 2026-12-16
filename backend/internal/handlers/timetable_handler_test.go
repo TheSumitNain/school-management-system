@@ -374,8 +374,10 @@ func TestTimetablePublicationEndpointsRejectInvalidVersionPathBeforeService(t *t
 		versionID string
 	}{
 		{name: "preview nonnumeric version", path: "/school/timetable/versions/not-a-number/publication-preview", body: `{"effective_from":"2026-12-21"}`, impact: true, versionID: "not-a-number"},
-		{name: "preview nonpositive version", path: "/school/timetable/versions/0/publication-preview", body: `{"effective_from":"2026-12-21"}`, impact: true, versionID: "0"},
+		{name: "preview zero version", path: "/school/timetable/versions/0/publication-preview", body: `{"effective_from":"2026-12-21"}`, impact: true, versionID: "0"},
+		{name: "preview negative version", path: "/school/timetable/versions/-1/publication-preview", body: `{"effective_from":"2026-12-21"}`, impact: true, versionID: "-1"},
 		{name: "publish nonnumeric version", path: "/school/timetable/versions/not-a-number/publish", body: `{"effective_from":"2026-12-21","reason":"Approved timetable"}`, versionID: "not-a-number"},
+		{name: "publish zero version", path: "/school/timetable/versions/0/publish", body: `{"effective_from":"2026-12-21","reason":"Approved timetable"}`, versionID: "0"},
 		{name: "publish negative version", path: "/school/timetable/versions/-1/publish", body: `{"effective_from":"2026-12-21","reason":"Approved timetable"}`, versionID: "-1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
