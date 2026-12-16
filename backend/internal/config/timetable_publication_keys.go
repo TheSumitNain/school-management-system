@@ -8,16 +8,16 @@ import (
 
 const timetablePublicationKeyBytes = 32
 
-// TimetablePublicationKeyring keeps one active signing key and a set of
-// verify-only keys during rotation. Previous keys are never used to sign.
+// TimetablePublicationKeyring contains only the active signing key. Rotation
+// overlap is controlled by the database fingerprint registry, not extra app
+// configuration.
 type TimetablePublicationKeyring struct {
 	ActiveKeyID string
 	ActiveKey   []byte
-	}
+}
 
-// parseTimetablePublicationKeyring accepts a Base64 active key and optional
-// comma-separated keyID:Base64 verify-only entries. Key material is never
-// included in validation errors.
+// parseTimetablePublicationKeyring accepts one Base64-encoded 256-bit active
+// key. Key material is never included in validation errors.
 func parseTimetablePublicationKeyring(activeKeyID, activeEncoded string) (TimetablePublicationKeyring, string) {
 	activeKeyID = strings.TrimSpace(activeKeyID)
 	activeEncoded = strings.TrimSpace(activeEncoded)
@@ -33,23 +33,6 @@ func parseTimetablePublicationKeyring(activeKeyID, activeEncoded string) (Timeta
 	activeKey, err := base64.StdEncoding.DecodeString(activeEncoded)
 	if err != nil || len(activeKey) != timetablePublicationKeyBytes {
 		return TimetablePublicationKeyring{}, "TIMETABLE_PUBLICATION_SIGNING_KEY must be Base64 encoding of exactly 32 bytes"
-	}
-
-	return TimetablePublicationKeyring{}, "TIMETABLE_PUBLICATION_VERIFY_KEYS entries must use keyID:Base64 format"
-			}
-			keyID := strings.TrimSpace(parts[0])
-			if !validPublicationKeyID(keyID) || keyID == activeKeyID {
-				return TimetablePublicationKeyring{}, "TIMETABLE_PUBLICATION_VERIFY_KEYS contains an invalid or active key ID"
-			}
-			if _, exists := verifyKeys[keyID]; exists {
-				return TimetablePublicationKeyring{}, "TIMETABLE_PUBLICATION_VERIFY_KEYS contains a duplicate key ID"
-			}
-			key, decodeErr := base64.StdEncoding.DecodeString(strings.TrimSpace(parts[1]))
-			if decodeErr != nil || len(key) != timetablePublicationKeyBytes {
-				return TimetablePublicationKeyring{}, "each previous publication key must be Base64 encoding of exactly 32 bytes"
-			}
-			verifyKeys[keyID] = key
-		}
 	}
 	return TimetablePublicationKeyring{ActiveKeyID: activeKeyID, ActiveKey: activeKey}, ""
 }
