@@ -1317,3 +1317,10 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Tightened TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolScheduleMutexPostgresIntegration: assignment resolution must first be observed waiting on the shared school schedule mutex; only then is publication started and observed waiting. This removes nondeterminism in which transaction entered the advisory-lock queue first.
 - Code/test commit: 6694108691452c75f1d38a47b80737db2f86057d.
 - **NOT EXECUTED:** PostgreSQL integration and go vet remain pending. Publisher-first ordering remains a separate coverage item. No production code, migration, persistent DB, role/grant, or operational timetable read path changed.
+
+
+## 2026-12-16 — Both linked assignment-resolution/publication lock orders
+
+- Added a second deterministic PostgreSQL integration case for publisher-first ordering. The existing assignment-first case remains separate; both share one setup helper and assert the same replacement/end/publication outcome.
+- Code/test commit: 5b43b8ca73907eb1591337c5cb59ad0816dfa0d6.
+- **NOT EXECUTED:** PostgreSQL integration tests and go vet remain pending. No production code, migration, persistent DB, role/grant, or operational timetable read path changed.
