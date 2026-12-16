@@ -1,10 +1,11 @@
-## CURRENT STATUS — Publication API capability regression covered (2026-12-16)
+## CURRENT STATUS — Publisher-unavailable API response hardened (2026-12-16)
 
-- **DONE (code):** Added handler regression coverage for publication preview and publish returning HTTP 503 when the optional publication service capability is unavailable. This verifies the API type-assertion boundary fails closed.
-- **DONE (docs):** Timetable concurrency audit §167 records the test and its scope.
-- **BLOCKED:** V129 direct SQL invocation remains a separate DB trust-boundary issue: `school_runtime` still has EXECUTE and no DB-side HMAC verifier/replay ledger exists. The API test does not mitigate that path.
-- **NEXT PENDING:** Review route registration and middleware ordering for the publication endpoints, then cover route-level authentication/permission enforcement without treating handler-level test doubles as proof of database authorization.
-- **VALIDATION:** Test source committed; CI execution is pending. No test pass is claimed.
+- **DONE (code):** Publication preview/publish return HTTP 503 if the optional publication capability is unavailable; handler regression test added (§167).
+- **DONE (code):** `ErrTimetablePublisherUnavailable` now maps to HTTP 503 with stable code `timetable_publisher_unavailable`, without exposing connection/database details; test added.
+- **DONE (review):** Production routes apply AuthMiddleware and `timetable.manage` to both preview and publish endpoints.
+- **BLOCKED:** API startup still has no dedicated publisher DB connection, so publication remains intentionally unavailable. V129 still has the separate SQL direct-call issue: runtime EXECUTE and no DB-side HMAC verifier/replay ledger.
+- **NEXT PENDING:** Continue source review of the service wiring and config contract; implement only fail-closed config validation or wiring tests that do not activate publisher access before deployment owner approval.
+- **VALIDATION:** Code/test sources committed; CI execution pending. No tests are claimed as passed.
 - **SAFETY:** No database, role, grant, secret, extension, migration or deployment setting changed. PR #8 remains OPEN + DRAFT; `main` untouched.
 
 
