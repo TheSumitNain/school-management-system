@@ -56,7 +56,7 @@ func (a TimetablePublicationAssertion) CanonicalBytes() ([]byte, error) {
 	}
 	// Match PostgreSQL btrim(text)'s default behavior: trim ASCII spaces only.
 	reason := strings.Trim(a.Reason, " ")
-	if reason == "" || len(reason) > 500 || !utf8.ValidString(reason) {
+	if reason == "" || len(reason) > 500 || !utf8.ValidString(reason) || strings.ContainsRune(reason, '\x00') {
 		return nil, ErrInvalidTimetablePublicationAssertion
 	}
 
