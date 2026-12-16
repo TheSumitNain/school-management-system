@@ -1340,3 +1340,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 follow-up: removed fixed 2027/2028/2029 dates from the shared staff-leave workflow/holiday integration fixture. The fixture now creates the next school-local calendar year's academic year; leave/report/holiday dates and relative request offsets derive from that year, including the separate cross-year Academic Year scenario. Publication race dates remain derived from the same fixture bounds. Source commits: `510edca8`, `0cee73a0`, `f6a69373`, `93c62936`, `dd7d64ab`. **NOT EXECUTED:** Go/PostgreSQL integration and `go vet` remain pending.
+
+
+- 2026-12-16 follow-up: the publication-detachment integration test no longer embeds the isolated 2026–2027 academic year or 2027-01-04. Its academic-year window and assignment/publication dates now derive from school-local today and the next Monday. Source commit: `63a87172a2b7e6e81b5edb739d81354eaa7a2e05`. PostgreSQL integration and `go vet` remain **NOT EXECUTED**.
