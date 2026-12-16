@@ -3460,7 +3460,9 @@ Added focused Go test-source coverage for the timestamp portion of the V129 auth
 
 This pins the existing IssuedAt.UTC().Unix() behavior without changing the canonical format, key handling, signing, database verifier, or publication call chain.
 
-**Validation:** test source committed; Go tests and go vet were not run in this batch. This is source-level regression coverage only and does not establish PostgreSQL verifier parity or authorize any database/ACL change.
+A same-second regression fixture initially added a positive 100ms offset to an issuance instant at `.987654321` seconds, which crossed into the next Unix second. Corrected the fixture to subtract 100ms and added an explicit assertion that both instants have the same `Unix()` value. The test now genuinely checks sub-second stability rather than accidentally checking a second-boundary change.
+
+**Validation:** test source committed in `977b09bf4bae7acaebd0dcf1832cebc292368aad`; Go tests and go vet were not run.
 
 ## 145. Publication assertion key-ID allowlist regression (2026-12-16)
 
