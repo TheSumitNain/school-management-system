@@ -1,11 +1,11 @@
-## CURRENT STATUS — Publisher startup and CI prerequisites audited (2026-12-16)
+## CURRENT STATUS — V129 migration-owner audit coverage extended (2026-12-16)
 
-- **DONE (source audit §163):** Confirmed the optional publisher connection helper/config exists but API startup never calls it; API constructs `NewAcademicRepository(db)`, so publication writer has no publisher pool. The sample env omits publisher credentials. CI provisions no dedicated publisher login/ACL and does not provision/assert an HMAC primitive.
-- **DONE (security boundary):** V129 currently grants publication-function EXECUTE to `school_runtime`, not the configured dedicated publisher identity; it checks schedule mutex but not timezone row lock; no DB assertion verifier/replay ledger is present. Go HMAC signing primitives remain unused by the writer.
-- **BLOCKED:** Do not wire the pool, alter grants, or add V130 independently. Coordinated implementation requires approved DB HMAC primitive and install authority, key custody/rotation, clock policy, publisher/runtime login+ACL inventory, and CI role/crypto provisioning. Keep activation fail-closed.
-- **NEXT PENDING:** Once owner decisions are available, implement V130 + CI disposable DB provisioning/ACL tests + API publisher-pool wiring + repository injection + signer/transport as one coordinated change. Until then continue source-only contract review; no DB/migration/security activation changes.
-- **NOT VALIDATED:** Exact-head PostgreSQL integration and `go vet` remain pending; no CI was started for this docs-only audit.
-- **SAFETY:** No `school_management`, production DB, roles/grants, secrets, extensions, migrations or deployment settings changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+- **DONE (code):** Added `publish_timetable_version` to `backend/scripts/assert_migration_object_ownership.sql` protected SECURITY DEFINER function inventory. Existing CI's post-migration, read-only ownership assertion now checks that V129 remains owned by the NOLOGIN migration owner.
+- **DONE (docs):** Audit §164 records the precise change and its limited scope.
+- **STILL BLOCKED:** This does not close V129 direct invocation, runtime EXECUTE, missing DB HMAC verifier/replay ledger, absent publisher-role CI provisioning or API startup pool wiring. Do not activate publisher or add V130 until deployment crypto/key/ACL decisions are approved.
+- **NEXT PENDING:** Review remaining protected function ownership and SECURITY DEFINER audit coverage for timetable publication helpers, then coordinate CI/publisher role contract with V130 only after owner decisions.
+- **VALIDATION:** This is a test-intent change; the normal PR backend workflow may run automatically. Do not manually dispatch a duplicate. Exact-head PostgreSQL integration and `go vet` remain required before acceptance.
+- **SAFETY:** No database, role, grant, secret, extension, migration or deployment setting changed. PR #8 remains OPEN + DRAFT; `main` untouched.
 
 
 ---
