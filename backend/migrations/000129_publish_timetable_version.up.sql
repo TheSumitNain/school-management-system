@@ -118,7 +118,7 @@ BEGIN
   END IF;
   IF v_tip_date IS NOT NULL AND p_effective_from <= v_tip_date THEN
     RAISE EXCEPTION 'publication effective date must be after the current chain tip'
-      USING ERRCODE='23514';
+      USING ERRCODE='40001';
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.timetable_publications
