@@ -2138,3 +2138,13 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Publish response now includes the immutable ledger row's `published_at` timestamp and the derived `effective_until_exclusive` boundary, plus a success message. Integration asserts both fields are populated.
 - Backend CI `49722800842` found that the assignment blocker test attempted to end an assignment already referenced by a recurring timetable entry; the production dependency guard correctly rejected that mutation. The test now seeds a separate candidate teacher assignment that is effective through school-local today but ends today, uses it only on the new draft entry, and verifies the future publication date is blocked. Legacy lesson owners/assignments remain unchanged for substitution/uncovered detach checks.
 - Exact code/test head `9818d5a4ca3dfd784dbc3b2ec4c949b4652bbe42` Backend CI `49723425127` pending. The previous run failed at the invalid test mutation; migration/runtime privilege checks passed.
+
+
+### Section 117 frontend publication workflow wired
+
+- Added typed frontend API clients for publication preview and publish using the approved server-scoped routes and payloads.
+- Timetable version manager now collects effective date, requests an impact preview, shows affected dates/sections/teachers/rooms, conflicts, structured blockers, warnings and publishability, then requires a reason before the explicit Confirm publish action.
+- Publish disables draft configuration controls while in flight. A failed publish invalidates the old preview and requires a fresh preview; backend revalidates under locks regardless.
+- Added E2E coverage for preview request shape, returned impact summary, reason-gated confirmation, publish request shape and transition of the version list to published.
+- Exact frontend/backend CI for current code head `0bb488aff41bf6f954c0c7b58b675d5a72f14c22`: PR Frontend CI `49724447969` in progress; Backend CI `49724441534` queued and PR Backend CI `49724447925` pending.
+- Operational timetable reads still do not resolve through the publication ledger; this UI only publishes versions and does not activate runtime timetable consumption.
