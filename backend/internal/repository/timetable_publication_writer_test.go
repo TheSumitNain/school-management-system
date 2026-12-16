@@ -92,3 +92,25 @@ func TestTimetablePublicationUnrelatedSQLStatesKeepExistingMappings(t *testing.T
 		})
 	}
 }
+
+func TestTimetablePublicationAuthorizationMappingDoesNotCaptureOrdinaryPermissionErrors(t *testing.T) {
+	err := timetablePublicationWriteError(&pgconn.PgError{Code: "42501", Message: "permission denied"})
+	if errors.Is(err, ErrTimetablePublicationAuthorization) {
+		t.Fatalf("ordinary PostgreSQL permission failure was misclassified as assertion rejection: %v", err)
+	}
+	if err == nil {
+		t.Fatal("ordinary permission failure was swallowed")
+	}
+}
+
+func TestTimetablePublicationUnknownUniqueConstraintKeepsExistingMapping(t *testing.T) {
+	err := timetablePublicationWriteError(&pgconn.PgError{
+		Code: "23505", ConstraintName: "unrelated_unique_constraint",
+	})
+	if !errors.Is(err, ErrTimetableConflict) {
+		t.Fatalf("unrelated unique violation mapped to %v, want existing ErrTimetableConflict", err)
+	}
+	if errors.Is(err, ErrTimetablePublicationAuthorization) {
+		t.Fatalf("unrelated unique violation was misclassified as assertion rejection: %v", err)
+	}
+}
