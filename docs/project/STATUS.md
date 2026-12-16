@@ -1,3 +1,12 @@
+## CURRENT STATUS — Backend race observer failure isolated (2026-12-16)
+
+- **DONE (CI diagnosis):** Exact-head Backend CI for `eb3392c9e9d97dadeb05295726101c7b176dc1c4` completed with failure (run [49731112977](https://github.com/TheSumitNain/school-management-system/actions/runs/49731112977)); migration-owner/runtime separation, migrations, restricted-runtime privilege audit and protected-object ownership all passed. Frontend CI [49731112994](https://github.com/TheSumitNain/school-management-system/actions/runs/49731112994) passed.
+- **FAILURE:** Only Go/PostgreSQL integration failure: `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration`, at `timetable_publication_impact_loader_integration_test.go:284`; observer timed out after 15.53s waiting for two queries matching `%school-schedule-write:%`, observed zero. The test had already observed the real writer waiting on the held `timetable_periods` row. This is a test-observation/query-filter issue to diagnose; do not weaken the concurrency invariant or infer a product-code failure without evidence.
+- **PENDING (next):** Inspect `waitForPublicationLockWait` query/observer semantics and the actual PostgreSQL `pg_stat_activity` rows during the two publisher waits; correct the observer so it reliably detects both waiters, then run exact-head Backend CI. Keep operational timetable consumers on legacy reads until race proof passes.
+- Frontend Preview/Confirm remains DONE. No persistent `school_management`, production DB, roles/grants, secrets or deployment settings changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Schedule-mutex race observer corrected (2026-12-16)
 
 - **DONE:** Publication preview/confirm frontend flow; Frontend CI [49724576551](https://github.com/TheSumitNain/school-management-system/actions/runs/49724576551) passed build and all four Playwright shards.
