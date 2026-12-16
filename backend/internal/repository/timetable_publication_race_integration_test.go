@@ -34,3 +34,31 @@ func waitForPublicationLockWait(t *testing.T, ctx context.Context, observer inte
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+func waitForSchoolScheduleMutexWaiters(t *testing.T, ctx context.Context, observer interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}, schoolID int64, minimum int) []string {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		var waiting int
+		var queries []string
+		err := observer.QueryRow(ctx, `
+			SELECT count(*), COALESCE(array_agg(a.query), ARRAY[]::text[])
+			FROM pg_catalog.pg_locks l
+			LEFT JOIN pg_catalog.pg_stat_activity a ON a.pid=l.pid
+			WHERE l.locktype='advisory' AND NOT l.granted AND l.objsubid=1
+			  AND l.classid=((hashtextextended('school-schedule-write:' || $1::bigint::text,0) >> 32) & 4294967295)::oid
+			  AND l.objid=(hashtextextended('school-schedule-write:' || $1::bigint::text,0) & 4294967295)::oid
+		`, schoolID).Scan(&waiting, &queries)
+		if err != nil {
+			t.Fatalf("inspect school schedule mutex waiters for school %d: %v", schoolID, err)
+		}
+		if waiting >= minimum {
+			return queries
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %d school schedule mutex waiter(s); observed %d queries=%q", minimum, waiting, queries)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
