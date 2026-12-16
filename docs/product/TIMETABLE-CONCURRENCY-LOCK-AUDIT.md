@@ -4146,3 +4146,11 @@ Capture outputs as restricted operational evidence. Redact connection strings an
 
 - **Additional integration coverage:** V130 now has explicit PostgreSQL tests for a tampered signature (correct trusted key, altered HMAC bytes) and nonce rollback when the enclosing transaction is rolled back. Existing integration coverage already checks valid signatures, duplicate nonce replay, stale/future issuance, wrong key fingerprints, verify-only overlap, and expired keys; V131 tests enforce the seven-day cap and reject reactivation.
 - **CI:** Corrected source head now has Backend CI and Frontend CI queued. No pass is claimed until the runs complete.
+
+
+### 2026-12-16 — Publisher schema CREATE privilege correction
+
+- Backend CI run `49830041629` demonstrated that the dedicated publisher login inherited `CREATE` on schema `public` through the legacy `PUBLIC` ACL. The audit correctly failed closed; no privilege check was relaxed.
+- Added forward migration V132 to revoke schema `CREATE` from `PUBLIC`, `school_runtime`, and `school_timetable_publisher`, then assert the effective publisher/runtime privileges are absent. V131 remains the existing key-rotation migration.
+- V132 has not been applied to any local or production database. CI validation is pending; no production role, ACL, secret, or deployment change occurred.
+- Next: validate V132 and the dedicated-login audit, then enforce the complete explicit column-read allowlist rather than only representative positive/negative column checks.
