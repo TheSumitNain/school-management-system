@@ -1310,3 +1310,10 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 replacement-path follow-up: the linked assignment-end/publication race now exercises `ReplacementAssignmentID` rather than `Remove`. It creates a separate active teaching principal, Teacher role and eligible assignment, then verifies the recurring entry is reassigned to that exact principal/assignment while publication commits. Source commits `bab93f44` and `9a768da9`; still **NOT EXECUTED**.
+
+
+## 2026-12-16 — Ordered linked-assignment resolution/publication race
+
+- Tightened TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolScheduleMutexPostgresIntegration: assignment resolution must first be observed waiting on the shared school schedule mutex; only then is publication started and observed waiting. This removes nondeterminism in which transaction entered the advisory-lock queue first.
+- Code/test commit: 6694108691452c75f1d38a47b80737db2f86057d.
+- **NOT EXECUTED:** PostgreSQL integration and go vet remain pending. Publisher-first ordering remains a separate coverage item. No production code, migration, persistent DB, role/grant, or operational timetable read path changed.
