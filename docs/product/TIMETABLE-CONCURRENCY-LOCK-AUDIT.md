@@ -1,3 +1,12 @@
+## 109. Missing-publisher fail-closed regression coverage (2026-12-16)
+
+- Added repository-level tests proving `NewAcademicRepository(runtimeDB)` does not implicitly configure a publisher and `PublishTimetableVersion` returns `ErrTimetablePublisherUnavailable` when the publisher dependency is absent.
+- The fail-closed test uses a recording runtime DB stub and asserts its `Begin` method is never called, directly guarding against accidental runtime-identity fallback.
+- Publication integration tests are the only fixtures that receive the explicit publication dependency. Assignment setup in the leave/concurrency fixture continues to use the runtime repository constructor; it does not borrow publisher identity for ordinary assignment writes.
+- Source commit: `82b03507c7d18a29b15a29a91943f45cb32991f8`; fixture separation cleanup: `8c15dda17eba9f4c9c152062a9a895e0988636c0`. Tests have **NOT BEEN EXECUTED**; this is source-level regression coverage only.
+
+---
+
 ## 108. Explicit timetable publisher connection boundary (2026-12-16)
 
 - AcademicRepository now has separate runtime (db) and publication (publicationDB) dependencies. Existing NewAcademicRepository(db) configures runtime access only; it deliberately does not alias the runtime pool as the publisher.
