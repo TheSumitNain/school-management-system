@@ -40,6 +40,38 @@ func validateTimetablePublisherStartupConfig(cfg config.Config) error {
 	return nil
 }
 
+// serveHTTPUntilShutdown owns the HTTP listener lifecycle. Database pools remain
+// owned by run and are closed only after this function has drained or closed the server.
+func serveHTTPUntilShutdown(server *http.Server, listener net.Listener, stop <-chan os.Signal, shutdownTimeout time.Duration) error {
+	serverErr := make(chan error, 1)
+	go func() {
+		serverErr <- server.Serve(listener)
+	}()
+
+	select {
+	case err := <-serverErr:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("HTTP server failed: %w", err)
+		}
+		return nil
+	case <-stop:
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		if closeErr := server.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
+			return fmt.Errorf("HTTP shutdown failed: %w (force close failed: %v)", err, closeErr)
+		}
+	}
+
+	err := <-serverErr
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("HTTP server stopped unexpectedly: %w", err)
+	}
+	return nil
+}
+
 func setupRouter(
 	db databasePinger,
 	authHandler *handlers.AuthHandler,
@@ -724,41 +756,8 @@ func run() error {
 
 	log.Printf("Starting API in %s mode on port %s", cfg.AppEnv, cfg.AppPort)
 
-	serverErr := make(chan error, 1)
-
-	go func() {
-		serverErr <- server.Serve(listener)
-	}()
-
-	select {
-	case err := <-serverErr:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("HTTP server failed: %w", err)
-		}
-		return nil
-
-	case <-stop:
-		log.Println("Shutting down API server...")
-	}
-
-	shutdownCtx, cancel := context.WithTimeout(
-		context.Background(),
-		10*time.Second,
-	)
-	defer cancel()
-
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		log.Printf("Graceful shutdown failed: %v", err)
-
-		if closeErr := server.Close(); closeErr != nil &&
-			!errors.Is(closeErr, net.ErrClosed) {
-			log.Printf("Failed to force close server: %v", closeErr)
-		}
-	}
-
-	err = <-serverErr
-	if err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("HTTP server stopped unexpectedly: %w", err)
+	if err := serveHTTPUntilShutdown(server, listener, stop, 10*time.Second); err != nil {
+		return err
 	}
 
 	log.Println("API server stopped")
