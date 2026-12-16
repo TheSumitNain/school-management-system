@@ -398,3 +398,36 @@ func TestTimetablePublicationEndpointsRejectInvalidVersionPathBeforeService(t *t
 		})
 	}
 }
+
+
+func TestTimetablePublicationEndpointsRequireAuthenticatedMiddlewareScope(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		path string
+		body string
+		impact bool
+	}{
+		{name: "preview", path: "/school/timetable/versions/502/publication-preview", body: `{"effective_from":"2026-12-21"}`, impact: true},
+		{name: "publish", path: "/school/timetable/versions/502/publish", body: `{"effective_from":"2026-12-21","reason":"Approved timetable"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &timetableListEntriesTestService{}
+			handler := NewTimetableHandler(service)
+			ctx, recorder := newTimetableListEntriesTestContext("")
+			ctx.Request = httptest.NewRequest("POST", tc.path, strings.NewReader(tc.body))
+			ctx.Params = gin.Params{{Key: "versionID", Value: "502"}}
+			ctx.Keys = nil
+			if tc.impact {
+				handler.PublicationImpact(ctx)
+			} else {
+				handler.PublishVersion(ctx)
+			}
+			if recorder.Code != http.StatusUnauthorized {
+				t.Fatalf("expected status %d, got %d: %s", http.StatusUnauthorized, recorder.Code, recorder.Body.String())
+			}
+			if service.gotPublicationVersionID != 0 {
+				t.Fatal("publication service must not run without authenticated middleware scope")
+			}
+		})
+	}
+}
