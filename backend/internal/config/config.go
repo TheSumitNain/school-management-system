@@ -32,7 +32,6 @@ type Config struct {
 	TimetablePublisherDBPassword string
 	TimetablePublicationSigningKeyID string
 	TimetablePublicationSigningKey []byte
-	TimetablePublicationVerifyKeys map[string][]byte
 	TimetablePublicationKeysError string
 
 	JWTSecret              string
@@ -108,7 +107,6 @@ func Load() Config {
 	publicationKeys, publicationKeysErr := parseTimetablePublicationKeyring(
 		os.Getenv("TIMETABLE_PUBLICATION_SIGNING_KEY_ID"),
 		os.Getenv("TIMETABLE_PUBLICATION_SIGNING_KEY"),
-		os.Getenv("TIMETABLE_PUBLICATION_VERIFY_KEYS"),
 	)
 
 	parentOTPHMACKey := []byte(nil)
@@ -132,7 +130,6 @@ func Load() Config {
 		TimetablePublisherDBPassword: os.Getenv("TIMETABLE_PUBLISHER_DB_PASSWORD"),
 		TimetablePublicationSigningKeyID: publicationKeys.ActiveKeyID,
 		TimetablePublicationSigningKey: publicationKeys.ActiveKey,
-		TimetablePublicationVerifyKeys: publicationKeys.VerifyKeys,
 		TimetablePublicationKeysError: publicationKeysErr,
 		JWTSecret:              os.Getenv("JWT_SECRET"),
 		JWTIssuer:              jwtIssuer,
