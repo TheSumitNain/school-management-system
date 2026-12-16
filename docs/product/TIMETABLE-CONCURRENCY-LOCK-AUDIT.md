@@ -1,3 +1,16 @@
+## 112. Publication call-chain review against the provenance proposal (2026-12-16)
+
+- HTTP entry: `TimetableHandler.PublishVersion` obtains actor/school from `h.ready(c)`, validates the positive path version ID and request date/reason, then passes those values to the service. It does not accept an actor ID from the request body.
+- Service boundary: `TimetableService.PublishVersion` type-asserts the configured repository to `timetablePublicationRepository` and forwards the context, actor, school, version and input without changing identity.
+- Repository boundary: `AcademicRepository.PublishTimetableVersion` begins on the explicit publisher pool, runs live `timetableAuthorize(..., "timetable.manage")`, obtains/locks the school timezone, takes the shared school schedule mutex, loads the academic year, reloads the complete publication impact inside the same transaction, then calls V129 with actor/school/year/version/effective date/reason/predecessor and commits.
+- The signed assertion belongs after the repository's live authorization and after the final predecessor/effective-date plan is known, immediately before the V129 SQL call. It must bind the exact seven V129 arguments and the operation/permission scope; do not sign the preview request or accept an assertion supplied by the HTTP client.
+- The transaction-local assertion must be set on this same `tx`; a separate connection, pool-level setting or request context value would not establish a transaction-bound proof for V129.
+- Direct repository publication tests and PostgreSQL integration fixtures also call the repository writer, so once assertion enforcement is implemented their fixture setup must explicitly provide a test signer and database verifier key. Tests must not silently bypass verification or use production key material.
+- Source files reviewed: `backend/internal/handlers/timetable_handler.go` (PublicationImpact/PublishVersion), `backend/internal/services/timetable_service.go` (publication repository interface and PublishVersion forwarding), `backend/internal/repository/timetable_publication_writer.go` (transaction/auth/lock/impact/V129 sequence). This is source inspection, not runtime test evidence.
+- No call-chain code, SQL function, grants, credentials or database objects changed in this review.
+
+---
+
 ## 111. V129 authenticated-actor provenance — design proposal (2026-12-16)
 
 ### Threat statement
