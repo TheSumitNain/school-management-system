@@ -2343,3 +2343,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Fixture creation is guarded by `newPostgresIntegrationRepository` requiring `DBName=school_management_test`. The helper intentionally retains minimal school/user/principal fixtures in that isolated database because system roles are immutable and audit rows can retain actor references; this is not a write to the user's `school_management` database. The race-specific academic, timetable, assignment and replacement-principal rows are unique test fixtures in that same dedicated database.
 - Final-state assertions verify the linked entry remains present with the exact replacement teacher and assignment, the original assignment ends on school-local today, and the candidate version is published. No concrete cleanup, ordering or assertion defect was found in this source review.
 - **NOT EXECUTED:** PostgreSQL integration tests and `go vet` remain pending; this checkpoint is source inspection only. No persistent database, migration, role, grant, runtime code or operational timetable read path changed.
+
+
+## 2026-12-16 — Publication versus approved leave cancellation interleaving
+
+- Added `TestTimetablePublicationAndApprovedStaffLeaveCancellationShareSchoolScheduleMutexPostgresIntegration` to `backend/internal/repository/timetable_publication_leave_concurrency_integration_test.go`.
+- The test first approves a future-dated leave request, then holds the exact school-schedule advisory mutex while approved-leave cancellation and publication of an empty Monday school-default candidate start concurrently.
+- It requires both writers to be observed waiting before barrier release, then requires both transactions to commit. Final-state checks require the leave request to be cancelled from its future start date, all linked leave-attendance projections to be removed, and the timetable candidate to be published.
+- This closes the source-coverage gap for cancellation separately from the existing leave-approval interleaving; it does not introduce a publication blocker for date-specific leave.
+- Source commit: `831fbbc9c0a0a23d244836b5d43af78529a862e4`. **NOT EXECUTED:** PostgreSQL integration and `go vet` remain pending. No runtime code, migration, persistent database, role, grant or operational timetable read path changed.
