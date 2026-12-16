@@ -1241,3 +1241,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Added a PostgreSQL regression to `TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegration`: after validating a populated replacement, it builds a ready empty Monday version (weekday + timing set + period, no entries) and requires the existing future uncovered decision and active substitution to remain explicit blockers; publish must return `ErrTimetablePublicationBlocked`.
 - Code/test commits: `d87c21944761bc9686ac3adbb920f91133d3779a` (loader fix) and `420ae4ba98e47b30e85fd025f2cec6d1babacc73` (empty-draft regression) and `baaa9c501e7983711f6a93c3752f8dae16459abc` (explicit `can_publish=false` assertion). Exact-head PostgreSQL integration and `go vet` have not yet been run/accepted; no test pass is claimed.
 - No migration, persistent database, role, grant, deployment setting or operational timetable read path changed.
+
+
+## 2026-12-16 — V129 direct-call authorization boundary follow-up
+
+- Traced the supported publication call site and the live RBAC evaluator. Go authorizes `timetable.manage` and obtains the timezone-row-lock → schedule-mutex prefix before calling V129.
+- The SECURITY DEFINER function accepts actor principal ID as a caller-supplied argument and is executable by `school_runtime`. A SQL-side permission join alone would not bind that argument to the authenticated HTTP actor, and it must preserve exact delegation revocation, ALLOW/DENY override and School Admin allow-list semantics.
+- The advisory mutex can be inspected by the function; the preceding timezone row lock has no equivalent simple lock-token check. The database boundary therefore needs a trusted provenance mechanism or a narrower execution API before changing V129/grants.
+- **Status:** design/security review OPEN; no migration or runtime code changed. No persistent DB, role, grant or operational timetable read path changed. Exact-head PostgreSQL publication/concurrency validation remains pending; no test pass is claimed.
