@@ -90,7 +90,7 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	}
 
 
-	repo := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool)
+	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	legacyPeriod, err := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, 1, "Legacy Monday", "09:00", "09:40", false)
 	if err != nil { t.Fatalf("create legacy period: %v", err) }
 	legacyEntry, err := repo.SaveTimetableEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, sectionID, subjectID, teacherID, assignmentID, legacyPeriod.ID, 1, nil)
@@ -206,7 +206,7 @@ func TestV129PublicationReasonLimitUsesUTF8BytesPostgresIntegration(t *testing.T
 		var publicationID int64
 		return fixture.pool.QueryRow(ctx, `
 			SELECT id
-			FROM public.publish_timetable_version($1,$2,$3,$4,$5::date,$6,$7)
+			FROM public.publish_timetable_version_unverified($1,$2,$3,$4,$5::date,$6,$7)
 		`, fixture.adminPrincipalID, fixture.schoolID, int64(1), int64(1), "2026-12-16", reason, nil).Scan(&publicationID)
 	}
 
