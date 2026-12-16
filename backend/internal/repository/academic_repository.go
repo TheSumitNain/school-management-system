@@ -151,8 +151,10 @@ type AcademicSubject struct {
 }
 
 type AcademicRepository struct {
-	db             repositoryDB
-	publicationDB  repositoryDB
+	db repositoryDB
+	publicationDB repositoryDB
+	publicationKeyID string
+	publicationSigningKey []byte
 }
 
 // NewAcademicRepository keeps ordinary academic reads and writes on the
@@ -167,6 +169,18 @@ func NewAcademicRepository(db repositoryDB) *AcademicRepository {
 // The publisher connection is used only by the atomic publication writer.
 func NewAcademicRepositoryWithPublicationDB(db, publicationDB repositoryDB) *AcademicRepository {
 	return &AcademicRepository{db: db, publicationDB: publicationDB}
+}
+
+// NewAcademicRepositoryWithPublicationSecurity configures the separately
+// authenticated publisher and its active signing key. Previous keys remain
+// verify-only at the database boundary and are never used for new assertions.
+func NewAcademicRepositoryWithPublicationSecurity(db, publicationDB repositoryDB, keyID string, signingKey []byte) *AcademicRepository {
+	return &AcademicRepository{
+		db: db,
+		publicationDB: publicationDB,
+		publicationKeyID: keyID,
+		publicationSigningKey: append([]byte(nil), signingKey...),
+	}
 }
 
 func isTeacherWithoutSchoolAdmin(ctx context.Context, db repositoryDB, principalID, schoolID int64) (bool, error) {
