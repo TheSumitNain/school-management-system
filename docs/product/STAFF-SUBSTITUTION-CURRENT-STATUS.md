@@ -1285,3 +1285,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - New test file: `backend/internal/repository/timetable_publication_leave_concurrency_integration_test.go`.
 - **RUNNING / NOT YET ACCEPTED:** test source committed; execution and exact-head PostgreSQL integration/`go vet` validation have not been performed.
 - **PENDING:** publication versus assignment lifecycle interleavings; then exact-head integration and vet. No persistent database, migration, roles/grants, or operational timetable reads changed.
+
+
+## 2026-12-16 — Publication/assignment revocation interleaving coverage added
+
+- Extended the new PostgreSQL integration test file with publication racing a teacher-subject assignment revocation. The fixture creates a valid assignment without linked timetable entries, holds the shared school schedule mutex, and requires both repository transactions to wait before release.
+- Expected final state: assignment revoked and independent empty timetable candidate published.
+- **RUNNING / NOT YET ACCEPTED:** both leave-approval and assignment-revocation interleaving test cases are committed but have not been executed.
+- **PENDING:** exact-head PostgreSQL integration and `go vet`; inspect any fixture/test failure before expanding to replacement/end-assignment variants. No persistent DB, migration, roles/grants, or operational timetable reads changed.
