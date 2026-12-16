@@ -1,13 +1,12 @@
-## CURRENT STATUS — Publisher config validation and route coverage (2026-12-16)
+## CURRENT STATUS — Publisher startup validation regression test (2026-12-16)
 
-- **DONE (code):** API startup validates the optional dedicated publisher credential pair; partial credentials or an unapproved identity now fail startup instead of being silently ignored.
-- **DONE (safety):** Validation does not create a publisher pool or activate publication. Both variables remain optional and blank by default; runtime DB identity is not used as fallback.
-- **DONE (tests):** Publication preview and publish added to live route-permission tests: missing `timetable.manage` is forbidden; authorized requests reach the unavailable handler.
-- **DONE (docs):** `backend/.env.example` explains the optional pair; timetable audit §169 records findings.
-- **BLOCKED:** Dedicated publisher connection is not wired; V129 direct SQL trust-boundary issue remains (runtime EXECUTE, no DB-side HMAC verifier/replay ledger).
-- **NEXT PENDING:** Review startup lifecycle and pool ownership/cleanup design for a future publisher pool, but do not connect it until deployment identity, crypto, key custody and ACL approvals exist. Continue safe tests around configuration and fail-closed wiring only.
-- **VALIDATION:** Source and test changes committed; CI execution pending. No tests are claimed as passed.
-- **SAFETY:** No database, role, grant, secret, extension, migration or deployment setting changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+- **DONE (code):** Extracted optional publisher startup validation into a testable API helper; API startup calls it before opening the ordinary runtime DB connection.
+- **DONE (tests):** Added API-package coverage for publisher disabled, approved dedicated identity, partial credentials, and forbidden runtime identity.
+- **DONE (scope):** Tests do not connect to PostgreSQL or activate a publisher pool. No DB/role/grant/migration/extension/secret/deployment changes.
+- **BLOCKED:** Dedicated publisher pool remains intentionally unwired pending deployment owner approval of publisher identity/ACL, crypto verifier, key custody, clock and trusted-schema boundary. V129 direct SQL trust issue remains.
+- **NEXT PENDING:** Review repository construction and HTTP server shutdown lifecycle to determine a safe, testable resource-ownership seam for a future dedicated pool without activating it.
+- **VALIDATION:** New test source committed; CI result for this exact head is pending. No test pass is claimed.
+- **PR:** #8 OPEN + DRAFT; `main` untouched.
 
 
 ---
