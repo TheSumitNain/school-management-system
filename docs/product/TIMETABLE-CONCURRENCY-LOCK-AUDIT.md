@@ -2060,3 +2060,9 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 
 - Added an integration negative case: the teacher-subject assignment is temporarily ended on school-local today using the same timezone-row-lock → schedule-mutex order as production writers. The candidate's later effective date must yield exactly one `teacher_assignment_ineligible` blocker, and the publish workflow must return `ErrTimetablePublicationBlocked` without appending a ledger row. The fixture restores the assignment under the same locks before continuing rollback and concurrency checks.
 - Exact code/test head `1b287ea4d344f6ef8a54a71b84b6101fec0bdea1`: Backend CI push `49720048641`, PR Backend CI `49720054847`, and PR Frontend CI `49720054875` pending/queued. The earlier `9520bd7` run does not validate these latest changes.
+
+
+### Section 110 shared-mutex writer-prefix coverage
+
+- Extended the existing PostgreSQL schedule-mutex writer matrix with the real `PublishTimetableVersion` repository operation. While the test holds the school schedule mutex, the publisher must wait on that same advisory key; after release it resumes and returns the expected missing-version result. This confirms publication uses the shared lock prefix used by timetable, assignment, leave and substitution writers.
+- Exact code/test head `a6c02df8dee7944753f4d429a7adef305b9613ff` Backend CI `49720193813` is pending. This proves the publisher's mutex prefix, but the dedicated two-order end-to-end publisher-versus-real-schedule-write races remain pending.
