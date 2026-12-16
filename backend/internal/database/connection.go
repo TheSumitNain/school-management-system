@@ -19,9 +19,10 @@ func Connect(ctx context.Context, cfg config.Config) (*pgxpool.Pool, error) {
 
 // ConnectTimetablePublisher opens the optional, separately authenticated
 // timetable publication pool. An entirely absent credential pair leaves the
-// publisher disabled; partial or invalid credentials fail closed. This helper
-// is intentionally opt-in and is not called by API startup until deployment
-// has provisioned and approved the dedicated role.
+// publisher disabled; partial or invalid credentials fail closed. API startup
+// calls this helper after validating the complete publisher credential and
+// signing-key configuration. Deployment must provision and approve the
+// dedicated role before supplying those credentials.
 func ConnectTimetablePublisher(ctx context.Context, cfg config.Config) (*pgxpool.Pool, error) {
 	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
 		return nil, err
