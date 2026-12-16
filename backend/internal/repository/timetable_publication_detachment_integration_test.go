@@ -155,6 +155,9 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 		emptySubstitutionBlocker.EntryID != secondLegacyEntry.ID {
 		t.Fatalf("empty candidate failed to report detached future operational records: %+v", emptyImpact.Blockers)
 	}
+	if emptyImpact.CanPublish {
+		t.Fatal("empty candidate preview says can_publish despite detached future operational records")
+	}
 	if _, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, emptyCandidate.ID, PublishTimetableVersionInput{
 		EffectiveFrom: effectiveFrom, Reason: "Empty candidate must not detach future covers",
 	}); err != ErrTimetablePublicationBlocked {
