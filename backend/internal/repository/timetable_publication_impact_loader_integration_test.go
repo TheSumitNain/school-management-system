@@ -390,6 +390,8 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	// same effective date must not both append as successors of the same tip.
 	// This is distinct from the duplicate-request test above: each contender
 	// owns a different version row and can otherwise pass its own draft checks.
+	secondEffectiveDate, err := time.Parse("2006-01-02", secondEffectiveFrom)
+	if err != nil { t.Fatalf("parse second publication effective date: %v", err) }
 	nextDate := secondEffectiveDate.AddDate(0, 0, 7).Format("2006-01-02")
 	makeReadyCandidate := func(name string) (*TimetableVersion, error) {
 		candidate, createErr := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
