@@ -3535,4 +3535,4 @@ A source-level trace found that the publication HTTP handler used Go's Unicode-a
 
 Changed the handler's empty-reason check to trim ASCII spaces only, leaving the effective-date validation unchanged. Added a handler regression test proving a JSON non-breaking-space reason reaches the publication service unchanged. This keeps request validation aligned with the established UTF-8 byte-level assertion/V129 contract; it does not alter authorization, signing, V129, DB verification or replay protection.
 
-**Code commits:** `71aa0c5b3fbaf788ea6cad8839b53ddaa5a66877` and `5ec13256f5e407612436c5511844b491fa1843ab`. Tests and `go vet` were **NOT EXECUTED**. No database, migration, extension, key, role, grant, secret or startup wiring changed.
+**Code commits:** `71aa0c5b3fbaf788ea6cad8839b53ddaa5a66877` and `5ec13256f5e407612436c5511844b491fa1843ab`; the JSON Unicode-escape fixture correction is `0ef7c66301f8baea8720d35d55f3868af356da92`. Tests and `go vet` were **NOT EXECUTED**. No database, migration, extension, key, role, grant, secret or startup wiring changed.
