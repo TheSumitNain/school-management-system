@@ -42,8 +42,11 @@ func newStaffLeaveIntegrationFixture(t *testing.T) *staffLeaveIntegrationFixture
 	if err != nil { t.Fatalf("attach staff leave fixture calendar: %v", err) }
 	var academicYearID int64
 	suffix:=fmt.Sprint(time.Now().UnixNano())
+	fixtureYear := time.Now().In(calendar.Location()).Year() + 1
+	fixtureYearStart := fmt.Sprintf("%04d-01-01", fixtureYear)
+	fixtureYearEnd := fmt.Sprintf("%04d-12-31", fixtureYear)
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status,is_current)
-		VALUES($1,$2,'2027-01-01','2027-12-31','planned',FALSE) RETURNING id`, schoolID, "Leave Integration AY "+suffix).Scan(&academicYearID); err != nil {
+		VALUES($1,$2,$3::date,$4::date,'planned',FALSE) RETURNING id`, schoolID, "Leave Integration AY "+suffix, fixtureYearStart, fixtureYearEnd).Scan(&academicYearID); err != nil {
 		t.Fatalf("create holiday Academic Year fixture: %v", err)
 	}
 	platformAdminID := ensurePlatformAdminLifecycleActor(t,pool)
@@ -70,6 +73,17 @@ func newStaffLeaveIntegrationFixture(t *testing.T) *staffLeaveIntegrationFixture
 		t.Fatalf("load shared Casual Leave catalogue mapping: %v",err)
 	}
 	return &staffLeaveIntegrationFixture{pool:pool,repo:repo,ctx:ctx,schoolID:schoolID,academicYearID:academicYearID,adminPrincipalID:adminPrincipalID,staffPrincipalID:staffPrincipalID,leaveTypeID:leaveTypeID}
+}
+
+
+func staffLeaveFixtureYear() int {
+	location, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil { panic(err) }
+	return time.Now().In(location).Year() + 1
+}
+
+func staffLeaveFixtureDate(month, day int) string {
+	return fmt.Sprintf("%04d-%02d-%02d", staffLeaveFixtureYear(), month, day)
 }
 
 func (f *staffLeaveIntegrationFixture) request(t *testing.T,staffID int64,start,end string) *StaffLeaveRequest {
@@ -432,15 +446,15 @@ func TestStaffLeaveDecisionRejectRequiresReasonAndPersistsAuditPostgresIntegrati
 
 func TestStaffLeaveReportDateRangePostgresIntegration(t *testing.T) {
  f:=newStaffLeaveIntegrationFixture(t)
- beforeRange:=f.request(t,f.staffPrincipalID,"2027-02-28","2027-03-02")
- inside:=f.request(t,f.staffPrincipalID,"2027-03-10","2027-03-11")
- afterRange:=f.request(t,f.staffPrincipalID,"2027-03-30","2027-04-02")
- outside:=f.request(t,f.staffPrincipalID,"2027-04-10","2027-04-10")
- adminRequest:=f.request(t,f.adminPrincipalID,"2027-03-20","2027-03-20")
+ beforeRange:=f.request(t,f.staffPrincipalID,staffLeaveFixtureDate(2,28),staffLeaveFixtureDate(3,2))
+ inside:=f.request(t,f.staffPrincipalID,staffLeaveFixtureDate(3,10),staffLeaveFixtureDate(3,11))
+ afterRange:=f.request(t,f.staffPrincipalID,staffLeaveFixtureDate(3,30),staffLeaveFixtureDate(4,2))
+ outside:=f.request(t,f.staffPrincipalID,staffLeaveFixtureDate(4,10),staffLeaveFixtureDate(4,10))
+ adminRequest:=f.request(t,f.adminPrincipalID,staffLeaveFixtureDate(3,20),staffLeaveFixtureDate(3,20))
  for _,item:=range []*StaffLeaveRequest{beforeRange,inside,afterRange,outside} {
   if err:=f.repo.Decide(f.ctx,f.adminPrincipalID,f.schoolID,item.ID,true,nil);err!=nil{t.Fatalf("approve leave request %d: %v",item.ID,err)}
  }
- got,err:=f.repo.ListRequests(f.ctx,f.adminPrincipalID,f.schoolID,"approved",0,"","2027-03-01","2027-03-31")
+ got,err:=f.repo.ListRequests(f.ctx,f.adminPrincipalID,f.schoolID,"approved",0,"",staffLeaveFixtureDate(3,1),staffLeaveFixtureDate(3,31))
  if err!=nil{t.Fatalf("list approved leave overlapping March range: %v",err)}
  found:=map[int64]bool{}
  for _,item:=range got{found[item.ID]=true}
@@ -448,7 +462,7 @@ func TestStaffLeaveReportDateRangePostgresIntegration(t *testing.T) {
   t.Fatalf("range returned %+v; want requests %d, %d and %d, excluding %d",got,beforeRange.ID,inside.ID,afterRange.ID,outside.ID)
  }
 
- onDate,err:=f.repo.ListRequests(f.ctx,f.adminPrincipalID,f.schoolID,"approved",0,"2027-03-01","","")
+ onDate,err:=f.repo.ListRequests(f.ctx,f.adminPrincipalID,f.schoolID,"approved",0,staffLeaveFixtureDate(3,1),"","")
  if err!=nil{t.Fatalf("list approved leave on March 1: %v",err)}
  if len(onDate)!=1||onDate[0].ID!=beforeRange.ID {
   t.Fatalf("single-date filter returned %+v; want only overlapping request %d",onDate,beforeRange.ID)
@@ -463,10 +477,10 @@ func TestStaffLeaveReportDateRangePostgresIntegration(t *testing.T) {
  invalidFilters := []struct {
   name, onDate, fromDate, toDate string
  }{
-  {name: "partial range", fromDate: "2027-03-01"},
-  {name: "reversed range", fromDate: "2027-03-31", toDate: "2027-03-01"},
-  {name: "invalid calendar date", onDate: "2027-02-30"},
-  {name: "non-canonical date", onDate: "2027-3-1"},
+  {name: "partial range", fromDate: staffLeaveFixtureDate(3,1)},
+  {name: "reversed range", fromDate: staffLeaveFixtureDate(3,31), toDate: staffLeaveFixtureDate(3,1)},
+  {name: "invalid calendar date", onDate: fmt.Sprintf("%04d-02-30", staffLeaveFixtureYear())},
+  {name: "non-canonical date", onDate: fmt.Sprintf("%d-3-1", staffLeaveFixtureYear())"},
  }
  for _, testCase := range invalidFilters {
   t.Run("rejects "+testCase.name+" leave list filter", func(t *testing.T) {
@@ -475,7 +489,7 @@ func TestStaffLeaveReportDateRangePostgresIntegration(t *testing.T) {
    }
   })
  }
- if _, err := f.repo.ListRequests(f.ctx, f.staffPrincipalID, f.schoolID, "", 0, "2027-02-30", "", ""); !errors.Is(err, ErrStaffLeaveAccessDenied) {
+ if _, err := f.repo.ListRequests(f.ctx, f.staffPrincipalID, f.schoolID, "", 0, fmt.Sprintf("%04d-02-30", staffLeaveFixtureYear()), "", ""); !errors.Is(err, ErrStaffLeaveAccessDenied) {
   t.Fatalf("unauthorized invalid leave-list filter error=%v; want access denied before validation", err)
  }
 
@@ -492,12 +506,12 @@ func TestSchoolHolidayInactiveListingRequiresManagePermissionPostgresIntegration
 	f := newStaffLeaveIntegrationFixture(t)
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
 		AcademicYearID: f.academicYearID,
-		HolidayDate: "2027-01-10", Name: "Active integration holiday", IsActive: true,
+		HolidayDate: staffLeaveFixtureDate(1,10), Name: "Active integration holiday", IsActive: true,
 	}); err != nil {
 		t.Fatalf("create active holiday: %v", err)
 	}
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
-		HolidayDate: "2027-01-11", Name: "Inactive integration holiday", IsActive: true,
+		HolidayDate: staffLeaveFixtureDate(1,11), Name: "Inactive integration holiday", IsActive: true,
 	}); err != nil {
 		t.Fatalf("create holiday to deactivate: %v", err)
 	}
@@ -506,12 +520,12 @@ func TestSchoolHolidayInactiveListingRequiresManagePermissionPostgresIntegration
 		t.Fatalf("load holiday to deactivate: %v", err)
 	}
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, inactiveID, SchoolHoliday{AcademicYearID: f.academicYearID, 
-		HolidayDate: "2027-01-11", Name: "Inactive integration holiday", IsActive: false,
+		HolidayDate: staffLeaveFixtureDate(1,11), Name: "Inactive integration holiday", IsActive: false,
 	}); err != nil {
 		t.Fatalf("deactivate holiday: %v", err)
 	}
 
-	activeOnly, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, "2027-01-01", "2027-01-31", false)
+	activeOnly, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, staffLeaveFixtureDate(1,1), staffLeaveFixtureDate(1,31), false)
 	if err != nil {
 		t.Fatalf("list active holidays: %v", err)
 	}
@@ -519,7 +533,7 @@ func TestSchoolHolidayInactiveListingRequiresManagePermissionPostgresIntegration
 		t.Fatalf("active-only list = %+v; want only the active holiday", activeOnly)
 	}
 
-	all, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, "2027-01-01", "2027-01-31", true)
+	all, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, staffLeaveFixtureDate(1,1), staffLeaveFixtureDate(1,31), true)
 	if err != nil {
 		t.Fatalf("list all holidays as manager: %v", err)
 	}
@@ -536,7 +550,7 @@ func TestSchoolHolidayInactiveListingRequiresManagePermissionPostgresIntegration
 		t.Fatalf("manager holiday list did not include inactive entry: %+v", all)
 	}
 
-	if _, err := f.repo.ListHolidays(f.ctx, f.staffPrincipalID, f.schoolID, f.academicYearID, "2027-01-01", "2027-01-31", true); !errors.Is(err, ErrStaffLeaveAccessDenied) {
+	if _, err := f.repo.ListHolidays(f.ctx, f.staffPrincipalID, f.schoolID, f.academicYearID, staffLeaveFixtureDate(1,1), staffLeaveFixtureDate(1,31), true); !errors.Is(err, ErrStaffLeaveAccessDenied) {
 		t.Fatalf("non-manager inactive holiday listing error=%v; want access denied", err)
 	}
 }
@@ -550,7 +564,7 @@ func TestSchoolHolidayDuplicateAndConflictingUpdatePostgresIntegration(t *testin
 		t.Fatalf("holiday outside selected Academic Year error=%v; want ErrInvalidStaffLeave", err)
 	}
 	first, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
-		HolidayDate: "2027-01-26", Name: "Republic Day", IsActive: true,
+		HolidayDate: staffLeaveFixtureDate(1,26), Name: "Republic Day", IsActive: true,
 	})
 	if err != nil {
 		t.Fatalf("create first holiday: %v", err)
@@ -559,13 +573,13 @@ func TestSchoolHolidayDuplicateAndConflictingUpdatePostgresIntegration(t *testin
 	// The same school/date/name is a duplicate even when the name casing or
 	// surrounding whitespace differs.
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
-		HolidayDate: "2027-01-26", Name: "  republic day  ", IsActive: true,
+		HolidayDate: staffLeaveFixtureDate(1,26), Name: "  republic day  ", IsActive: true,
 	}); !errors.Is(err, ErrStaffLeaveConflict) {
 		t.Fatalf("case-insensitive duplicate holiday error=%v; want conflict", err)
 	}
 
 	second, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
-		HolidayDate: "2027-01-27", Name: "School Foundation Day", IsActive: true,
+		HolidayDate: staffLeaveFixtureDate(1,27), Name: "School Foundation Day", IsActive: true,
 	})
 	if err != nil {
 		t.Fatalf("create second holiday: %v", err)
@@ -574,7 +588,7 @@ func TestSchoolHolidayDuplicateAndConflictingUpdatePostgresIntegration(t *testin
 	// Updating another row into the first row's unique key must fail without
 	// changing the existing row or writing a success audit event.
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, second.ID, SchoolHoliday{AcademicYearID: f.academicYearID, 
-		HolidayDate: "2027-01-26", Name: "REPUBLIC DAY", IsActive: true,
+		HolidayDate: staffLeaveFixtureDate(1,26), Name: "REPUBLIC DAY", IsActive: true,
 	}); !errors.Is(err, ErrStaffLeaveConflict) {
 		t.Fatalf("conflicting holiday update error=%v; want conflict", err)
 	}
@@ -583,7 +597,7 @@ func TestSchoolHolidayDuplicateAndConflictingUpdatePostgresIntegration(t *testin
 	if err := f.pool.QueryRow(f.ctx, `SELECT holiday_date::text,name FROM school_holidays WHERE id=$1 AND school_id=$2`, second.ID, f.schoolID).Scan(&date, &name); err != nil {
 		t.Fatalf("read second holiday after conflicting update: %v", err)
 	}
-	if date != "2027-01-27" || name != "School Foundation Day" {
+	if date != staffLeaveFixtureDate(1,27) || name != "School Foundation Day" {
 		t.Fatalf("conflicting update changed second holiday to %s %q", date, name)
 	}
 
@@ -602,13 +616,13 @@ func TestSchoolHolidayDuplicateAndConflictingUpdatePostgresIntegration(t *testin
 func TestSchoolHolidayCrossSchoolWriteAndAuditRollbackPostgresIntegration(t *testing.T) {
 	f := newStaffLeaveIntegrationFixture(t)
 
-	updateTarget,err:=f.repo.SaveHoliday(f.ctx,f.adminPrincipalID,f.schoolID,0,SchoolHoliday{AcademicYearID: f.academicYearID, HolidayDate:"2027-08-16",Name:"Audit rollback update target",IsActive:true})
+	updateTarget,err:=f.repo.SaveHoliday(f.ctx,f.adminPrincipalID,f.schoolID,0,SchoolHoliday{AcademicYearID: f.academicYearID, HolidayDate:staffLeaveFixtureDate(8,16),Name:"Audit rollback update target",IsActive:true})
 	if err!=nil{t.Fatalf("create holiday update target: %v",err)}
 	var updateAuditBefore int
 	if err:=f.pool.QueryRow(f.ctx,`SELECT COUNT(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='school_holiday' AND resource_id=$3`,f.schoolID,f.adminPrincipalID,fmt.Sprint(updateTarget.ID)).Scan(&updateAuditBefore);err!=nil{t.Fatalf("count holiday update audit before failure: %v",err)}
 
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID+999999, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
-		HolidayDate: "2027-08-15", Name: "Cross-school holiday", IsActive: true,
+		HolidayDate: staffLeaveFixtureDate(8,15), Name: "Cross-school holiday", IsActive: true,
 	}); !errors.Is(err, ErrStaffLeaveAccessDenied) {
 		t.Fatalf("cross-school holiday create error=%v; want access denied", err)
 	}
@@ -627,23 +641,23 @@ func TestSchoolHolidayCrossSchoolWriteAndAuditRollbackPostgresIntegration(t *tes
 	})
 
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{AcademicYearID: f.academicYearID, 
-		HolidayDate: "2027-08-15", Name: "Audit rollback holiday", IsActive: true,
+		HolidayDate: staffLeaveFixtureDate(8,15), Name: "Audit rollback holiday", IsActive: true,
 	}); err == nil {
 		t.Fatal("holiday create unexpectedly succeeded when audit insert failed")
 	}
 
-	if _,err:=f.repo.SaveHoliday(f.ctx,f.adminPrincipalID,f.schoolID,updateTarget.ID,SchoolHoliday{AcademicYearID: f.academicYearID, HolidayDate:"2027-08-17",Name:"Should Not Persist",IsActive:false});err==nil{t.Fatal("holiday update unexpectedly succeeded when audit insert failed")}
+	if _,err:=f.repo.SaveHoliday(f.ctx,f.adminPrincipalID,f.schoolID,updateTarget.ID,SchoolHoliday{AcademicYearID: f.academicYearID, HolidayDate:staffLeaveFixtureDate(8,17),Name:"Should Not Persist",IsActive:false});err==nil{t.Fatal("holiday update unexpectedly succeeded when audit insert failed")}
 	var currentDate,currentName string
 	if err:=f.pool.QueryRow(f.ctx,`SELECT holiday_date::text,name FROM school_holidays WHERE id=$1 AND school_id=$2`,updateTarget.ID,f.schoolID).Scan(&currentDate,&currentName);err!=nil{t.Fatalf("read holiday after update audit failure: %v",err)}
 	var updateAuditAfter int
 	if err:=f.pool.QueryRow(f.ctx,`SELECT COUNT(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND resource_type='school_holiday' AND resource_id=$3`,f.schoolID,f.adminPrincipalID,fmt.Sprint(updateTarget.ID)).Scan(&updateAuditAfter);err!=nil{t.Fatalf("count holiday update audit after failure: %v",err)}
-	if currentDate!="2027-08-16"||currentName!="Audit rollback update target"||updateAuditAfter!=updateAuditBefore{t.Fatalf("holiday update audit failure left partial state: date=%q name=%q audits before=%d after=%d",currentDate,currentName,updateAuditBefore,updateAuditAfter)}
+	if currentDate!=staffLeaveFixtureDate(8,16)||currentName!="Audit rollback update target"||updateAuditAfter!=updateAuditBefore{t.Fatalf("holiday update audit failure left partial state: date=%q name=%q audits before=%d after=%d",currentDate,currentName,updateAuditBefore,updateAuditAfter)}
 
 	var holidayCount, auditCount int
 	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM school_holidays WHERE school_id=$1 AND name='Audit rollback holiday'`, f.schoolID).Scan(&holidayCount); err != nil {
 		t.Fatalf("count holiday rows after audit failure: %v", err)
 	}
-	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='school.holiday.created' AND metadata->>'holiday_date'='2027-08-15'`, f.schoolID, f.adminPrincipalID).Scan(&auditCount); err != nil {
+	if err := f.pool.QueryRow(f.ctx, `SELECT COUNT(*) FROM audit_events WHERE school_id=$1 AND actor_principal_id=$2 AND action='school.holiday.created' AND metadata->>'holiday_date'=$3`, f.schoolID, f.adminPrincipalID, staffLeaveFixtureDate(8,15)).Scan(&auditCount); err != nil {
 		t.Fatalf("count holiday audit rows after audit failure: %v", err)
 	}
 	if holidayCount != 0 || auditCount != 0 {
@@ -655,22 +669,22 @@ func TestSchoolHolidaySupportsInclusiveMultiDayRangesPostgresIntegration(t *test
 	f := newStaffLeaveIntegrationFixture(t)
 	item, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
 		AcademicYearID: f.academicYearID,
-		HolidayDate: "2027-05-20",
-		StartDate: "2027-05-20",
-		EndDate: "2027-06-25",
+		HolidayDate: staffLeaveFixtureDate(5,20),
+		StartDate: staffLeaveFixtureDate(5,20),
+		EndDate: staffLeaveFixtureDate(6,25),
 		Name: "Summer Vacation",
 		IsActive: true,
 	})
 	if err != nil { t.Fatalf("create multi-day summer vacation: %v", err) }
-	if item.StartDate != "2027-05-20" || item.EndDate != "2027-06-25" || item.HolidayDate != item.StartDate {
+	if item.StartDate != staffLeaveFixtureDate(5,20) || item.EndDate != staffLeaveFixtureDate(6,25) || item.HolidayDate != item.StartDate {
 		t.Fatalf("saved range = %+v; want inclusive May 20 through June 25", item)
 	}
-	inside, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, "2027-06-10", "2027-06-12", false)
+	inside, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, staffLeaveFixtureDate(6,10), staffLeaveFixtureDate(6,12), false)
 	if err != nil { t.Fatalf("list a date window inside holiday range: %v", err) }
-	if len(inside) != 1 || inside[0].ID != item.ID || inside[0].StartDate != "2027-05-20" || inside[0].EndDate != "2027-06-25" {
+	if len(inside) != 1 || inside[0].ID != item.ID || inside[0].StartDate != staffLeaveFixtureDate(5,20) || inside[0].EndDate != staffLeaveFixtureDate(6,25) {
 		t.Fatalf("overlapping date-window list = %+v; want the complete matching range", inside)
 	}
-	after, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, "2027-06-26", "2027-06-30", false)
+	after, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, staffLeaveFixtureDate(6,26), staffLeaveFixtureDate(6,30), false)
 	if err != nil { t.Fatalf("list dates after holiday range: %v", err) }
 	if len(after) != 0 { t.Fatalf("dates after holiday end returned holidays: %+v", after) }
 	var otherAcademicYearID int64
@@ -680,7 +694,7 @@ func TestSchoolHolidaySupportsInclusiveMultiDayRangesPostgresIntegration(t *test
 	`, f.schoolID, fmt.Sprintf("Other holiday AY %d", time.Now().UnixNano())).Scan(&otherAcademicYearID); err != nil {
 		t.Fatalf("create second Academic Year for identity-scope check: %v", err)
 	}
-	wrongYear, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, otherAcademicYearID, "2027-06-10", "2027-06-12", false)
+	wrongYear, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, otherAcademicYearID, staffLeaveFixtureDate(6,10), staffLeaveFixtureDate(6,12), false)
 	if err != nil { t.Fatalf("list same dates under another Academic Year: %v", err) }
 	if len(wrongYear) != 0 { t.Fatalf("holiday leaked into another Academic Year: %+v", wrongYear) }
 	winter, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
@@ -695,7 +709,7 @@ func TestSchoolHolidaySupportsInclusiveMultiDayRangesPostgresIntegration(t *test
 		t.Fatalf("cross-year winter vacation was not returned for its AY: %+v", winterWindow)
 	}
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
-		AcademicYearID: f.academicYearID, HolidayDate: "2027-12-20", StartDate: "2027-12-20",
+		AcademicYearID: f.academicYearID, HolidayDate: staffLeaveFixtureDate(12,20), StartDate: staffLeaveFixtureDate(12,20),
 		EndDate: "2028-01-05", Name: "Outside Academic Year Range", IsActive: true,
 	}); !errors.Is(err, ErrInvalidStaffLeave) {
 		t.Fatalf("range extending beyond selected Academic Year error=%v; want ErrInvalidStaffLeave", err)
@@ -924,8 +938,8 @@ func TestSchoolHolidayCategoryPersistsAndRejectsUnknownValuesPostgresIntegration
 
 	created, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
 		AcademicYearID: f.academicYearID,
-		StartDate:      "2027-01-10",
-		EndDate:        "2027-01-10",
+		StartDate:      staffLeaveFixtureDate(1,10),
+		EndDate:        staffLeaveFixtureDate(1,10),
 		Name:           "Summer Vacation",
 		Category:       "vacation_break",
 		IsActive:       true,
@@ -937,7 +951,7 @@ func TestSchoolHolidayCategoryPersistsAndRejectsUnknownValuesPostgresIntegration
 		t.Fatalf("created category = %q; want vacation_break", created.Category)
 	}
 
-	items, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, "2027-01-01", "2027-01-31", false)
+	items, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, f.academicYearID, staffLeaveFixtureDate(1,1), staffLeaveFixtureDate(1,31), false)
 	if err != nil {
 		t.Fatalf("list categorized holiday: %v", err)
 	}
@@ -948,8 +962,8 @@ func TestSchoolHolidayCategoryPersistsAndRejectsUnknownValuesPostgresIntegration
 	for _, invalidCategory := range []string{"unapproved_category", "summer_vacation", "winter_vacation", "autumn_midterm_break"} {
 		if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
 			AcademicYearID: f.academicYearID,
-			StartDate:      "2027-01-11",
-			EndDate:        "2027-01-11",
+			StartDate:      staffLeaveFixtureDate(1,11),
+			EndDate:        staffLeaveFixtureDate(1,11),
 			Name:           "Invalid category holiday",
 			Category:       invalidCategory,
 			IsActive:       true,
