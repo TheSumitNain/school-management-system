@@ -142,22 +142,22 @@ func ResolveTimetablePublicationForDate(
 		var latestEligible *TimetablePublication
 		for i := range chain {
 			current := chain[i]
-			currentDate, _ := time.Parse("2006-01-02", current.EffectiveFrom)
+			currentDate := current.EffectiveFrom
 			if i == 0 {
 				if current.SupersedesPublicationID != nil {
 					return nil, fmt.Errorf("publication chain root %d unexpectedly has a predecessor", current.ID)
 				}
 			} else {
 				previous := chain[i-1]
-				previousDate, _ := time.Parse("2006-01-02", previous.EffectiveFrom)
-				if currentDate.Equal(previousDate) {
+				previousDate := previous.EffectiveFrom
+				if currentDate == previousDate {
 					return nil, fmt.Errorf("publication chain has duplicate effective date %s", current.EffectiveFrom)
 				}
 				if current.SupersedesPublicationID == nil || *current.SupersedesPublicationID != previous.ID {
 					return nil, fmt.Errorf("publication %d does not supersede the previous chain tip %d", current.ID, previous.ID)
 				}
 			}
-			if currentDate.After(targetDate) {
+			if currentDate > date {
 				continue
 			}
 			if current.WeekdayMask&(1<<(isoWeekday-1)) != 0 {
@@ -196,10 +196,9 @@ func ResolveTimetablePublicationForDate(
 		if candidates[i].Priority != candidates[j].Priority {
 			return candidates[i].Priority > candidates[j].Priority
 		}
-		left, _ := time.Parse("2006-01-02", candidates[i].EffectiveFrom)
-		right, _ := time.Parse("2006-01-02", candidates[j].EffectiveFrom)
-		if !left.Equal(right) {
-			return left.After(right)
+		left, right := candidates[i].EffectiveFrom, candidates[j].EffectiveFrom
+		if left != right {
+			return left > right
 		}
 		return candidates[i].ID > candidates[j].ID
 	})
