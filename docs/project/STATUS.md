@@ -1,3 +1,14 @@
+## CURRENT STATUS — V129 UTF-8 publication reason boundary corrected (2026-12-16)
+
+- **DONE (SQL correction):** V129 now enforces the canonical 1–500 UTF-8-byte reason bound with `octet_length(convert_to(btrim(p_reason),'UTF8'))`, matching Go's signed canonical payload contract. Character-count validation was insufficient for multibyte text.
+- **DONE (regression coverage added):** PostgreSQL integration test proves a 502-byte reason (251 × `é`) is rejected with SQLSTATE `23514`, while exactly 500 bytes passes the input guard and reaches the next invariant. Source commits: `f2f0b615b1ce8980e00575a51b86c3f5d7fb58a2` and `26af59a0d5a8e08aee30c778ed906d9ba26f1f8a`.
+- **RUNNING:** Backend CI [49772693885](https://github.com/TheSumitNain/school-management-system/actions/runs/49772693885) on test commit `26af59a0d5a8e08aee30c778ed906d9ba26f1f8a`. Do not claim the new PostgreSQL assertion passes until this run completes.
+- **PENDING:** Accept the exact-head PostgreSQL integration result. Then continue the signed-assertion trust bridge only after the deployment PostgreSQL/crypto prerequisite is evidenced; no pgcrypto extension or secret migration is authorized by this source correction.
+- Operational timetable consumers remain on legacy reads; no consumer migration or publication activation in this batch. Production identity/effective-grant proof and authenticated live acceptance remain release gates.
+- No persistent `school_management`, production database, roles/grants, secrets, deployment settings or extension changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Both publication race observers corrected (2026-12-16)
 
 - **DONE (CI diagnosis):** The old literal-key observer was invalid because `lockSchoolScheduleWrite` sends the mutex key as a bind parameter to `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`; PostgreSQL activity query text exposes the generic SQL, not its parameter value.
