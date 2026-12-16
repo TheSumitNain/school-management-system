@@ -3257,7 +3257,7 @@ A recursive Git tree was successfully retrieved for the exact feature-branch hea
 
 ### Academic schedule wrapper fan-out
 
-The `lockAcademicScheduleWrite` wrapper in `academic_repository.go` has six production call sites (source lines 350, 462, 487, 611, 642, 760 and 786 include seven matches total: one definition and six calls). Its six callers therefore inherit the same timezone-row lock before the schedule advisory lock. This wrapper must be included in any future call-graph and privilege review, even though its callers do not spell the helper name.
+The `lockAcademicScheduleWrite` wrapper in `academic_repository.go` has six production call sites (source lines 350, 462, 487, 611, 642, 760 and 786 include seven call sites (plus the wrapper definition)). Its six callers therefore inherit the same timezone-row lock before the schedule advisory lock. This wrapper must be included in any future call-graph and privilege review, even though its callers do not spell the helper name.
 
 ### Scope and security implications
 
