@@ -2715,3 +2715,29 @@ Implemented limited, inactive groundwork:
 - Bound all setting sizes before decoding to prevent memory/CPU abuse. Reject unknown assertion format/version, unknown settings, malformed encodings, invalid actor/school IDs, missing key, invalid lifecycle state, clock-window violation, payload mismatch, duplicate nonce and all crypto errors with a single safe authorization failure class; preserve detailed diagnostics only in protected server-side audit metadata without secrets.
 - Do not grant application roles direct EXECUTE on a general-purpose verifier that accepts arbitrary payload/key/operation parameters. Prefer a private helper callable only by the V129 owner-controlled function; V129 must perform verification using its own actual arguments. Revoke PUBLIC execute and pin a trusted search_path on every SECURITY DEFINER function.
 - This transport layout is a proposed interface contract, not implementation. It still depends on an approved DB HMAC primitive and deployment-owned key provisioning. No custom GUC, verifier function, SQL, migration, grants, secret or database object was changed.
+
+## 120. Verifier failure semantics, error mapping and observability (2026-12-16)
+
+### Database failure contract
+
+- The verifier must fail closed before V129's first INSERT/UPDATE/DELETE. A verifier error must abort the statement and leave publication rows, timetable-version status, audit rows and replay ledger unchanged.
+- Return one stable, non-secret authorization-failure SQLSTATE for all assertion validation failures (missing/malformed settings, unknown/revoked key, MAC mismatch, argument mismatch, invalid time window and replay). Do not expose which check failed, key existence, expected values, MAC bytes, nonce, canonical payload or secret metadata in SQL error text/detail/hint.
+- Keep infrastructure failures distinguishable from invalid assertions only in protected server diagnostics: unavailable HMAC primitive, inaccessible key registry, unexpected extension error or replay-ledger storage failure must abort publication too. Never downgrade any such failure to "verification skipped" or a weaker digest.
+- Do not use a generic unique-violation path for replay if the application currently translates SQLSTATE 23505 into timetable slot/publication conflicts. Catch only the replay ledger's exact unique constraint inside the verifier and re-raise the stable authorization-failure SQLSTATE; do not catch unrelated unique violations from V129.
+- The Go publication writer currently maps known publication-chain unique constraints and serialization failures to `ErrTimetablePublicationConflict`, while other database errors pass through `timetableWriteError`. Before verifier activation, define and test one explicit mapping from the verifier-only SQLSTATE to a non-retryable authorization/security error; do not map it to a timetable conflict, invalid user input or a retryable error. The HTTP layer must not return internal verifier diagnostics.
+- A replay rejection must not trigger an automatic retry with the same assertion. If a higher layer retries an otherwise safe transaction after a transient database failure, it must obtain a fresh nonce and sign a fresh assertion after rechecking live permission and rebuilding the publication plan.
+
+### Transaction and failure invariants
+
+- The verifier runs exactly once per V129 invocation and before all publication writes. It must not commit, open a second transaction, change isolation level, or swallow exceptions.
+- Any verifier or ledger failure aborts the entire caller transaction. The API must treat an uncertain commit outcome as indeterminate and resolve it by reading the publication ledger; it must not blindly replay the same assertion.
+- The replay ledger must not emit notifications, external messages or non-transactional side effects on insert. Its only effect is the transactional unique claim.
+- Never log raw custom-GUC values, assertion payload, MAC, nonce or key bytes. Protected diagnostics may record a fixed reason code, key ID (non-secret), database transaction ID and outcome. Application telemetry may record only coarse outcome classes and latency; avoid actor/school IDs and nonce/key values as metric labels.
+- Tests must assert no publication/status/audit side effects for every verifier rejection, no committed replay row after rollback, one committed replay row after successful publication, and no leakage of secret-bearing values in SQL errors, API responses or logs.
+
+### Application error mapping acceptance
+
+- Add a dedicated repository sentinel for verifier authorization failure and map only the verifier's dedicated SQLSTATE to it. Handler tests must prove the HTTP response is a generic authorization failure with no database detail; do not convert the failure into a 500 conflict or expose SQL text.
+- Test that unrelated SQLSTATE 42501 permission errors, known publication unique constraints, serialization failures and ordinary validation errors retain their existing mappings. The verifier-specific code must not broaden existing error handling.
+
+This is a design contract only. No SQLSTATE, sentinel, verifier, logging, metrics, migration or database object was added or changed.
