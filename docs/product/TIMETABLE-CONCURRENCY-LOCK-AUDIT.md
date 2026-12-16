@@ -2366,3 +2366,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Strengthened the shared cancellation/publication race helper with a precondition that approval created exactly one attendance projection for the future one-day leave before the mutex race begins.
 - After both writers commit, the test now verifies the projection is gone and checks the corresponding leave-cancellation and projection-removal audit events. This prevents the zero-projection assertion from passing if the setup had never created a projection.
 - Source commit: `c6171df974b9e7f726b68ae9ee111414173d960d`. **NOT EXECUTED:** PostgreSQL integration tests remain pending; this is source-level assertion strengthening, not runtime validation. No production code, migration, persistent DB, role, grant or operational timetable read path changed.
+
+
+## 2026-12-16 — Publication race dates follow the school-local calendar
+
+- Replaced the publication-vs-leave approval, assignment revocation/end, and approved-leave cancellation tests' fixed `2027-01-04` date with a shared helper that reads the fixture academic-year bounds and chooses the next strictly future Monday in `Asia/Kolkata`.
+- Assignment start/end dates and leave/publication effective dates now derive from the same calendar date, avoiding a mismatch and preventing these cases from becoming backdated after the first Monday of the year.
+- The shared leave integration fixture and its broader workflow/holiday tests still intentionally use the 2027 academic-year/date dataset. That separate fixture-wide expiry remains a known future maintenance item; this change does not claim to make the entire leave integration suite year-agnostic.
+- Source commits: `f7439852`, `5cd0d9b2`, `c3f7ce49`, `dc41f7af`. **NOT EXECUTED:** PostgreSQL integration, focused Go tests and `go vet` remain pending; no runtime pass is claimed.
+- No production code, migration, persistent database, role, grant or operational timetable read path changed.
