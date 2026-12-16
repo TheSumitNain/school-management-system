@@ -333,7 +333,7 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 			name: "timetable publication writer",
 			run: func(ctx context.Context) error {
 				_, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID,
-					fixture.academicYearID, 999999999, PublishTimetableVersionInput{
+					999999999, PublishTimetableVersionInput{
 						EffectiveFrom: time.Now().Format("2006-01-02"),
 						Reason: "Schedule mutex writer-prefix probe",
 					})
