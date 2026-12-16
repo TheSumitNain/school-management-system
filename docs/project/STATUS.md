@@ -1,3 +1,13 @@
+## CURRENT STATUS — Read-only timetable publication impact loader (2026-12-16)
+
+- **DONE:** Added the read-only impact loader. It validates the candidate version/readiness, validates the full existing publication chain, builds a hypothetical append, expands the affected dates, resolves every affected section/date across default and override scopes, loads the effective version entries, and checks merged effective allocations for teacher/section/room collisions. Added unit tests for effective-version filtering and invalid dates. Details: audit section 108.
+- **NOT VALIDATED YET:** Latest application/test head `e7f9e0151435c47f58d23e1d14344b16a57d7360`; no workflow run or combined status had appeared when checked. Do not mark this batch CI-passed until exact-head Backend CI completes.
+- **PENDING — NEXT:** Add assignment eligibility checks for every selected entry; hard blockers for active future substitutions and open uncovered periods; tests for mixed default/override resolution and read-only behavior. Then implement owner-controlled atomic publication with timezone lock → schedule mutex, full in-transaction revalidation, append-only ledger + version status + audit in one transaction, plus rollback and both transaction-order PostgreSQL races.
+- **LIMIT:** Loader is a read-only allocation-impact snapshot, not publishability proof. It does not yet check assignments or operational substitution/uncovered records and does not write/publish.
+- No migration, API route, persistent database, role, grant, production setting or operational consumer changed. `school_management` remains untouched. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication affected-date evaluator CI accepted (2026-12-16)
 
 - **DONE:** Candidate-scope affected-date allocation evaluator and regression tests committed through code/test head `76e42da22100adec0a2eb9cab8f71d579f491c3d`.
