@@ -288,7 +288,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	}
 
 	if published.TimetableVersionID != version.ID || published.EffectiveFrom != effectiveFrom ||
-		published.EffectiveUntilExclusive == "" || published.PublishedAt.IsZero() {
+		published.EffectiveUntilExclusive == "" || published.PublishedAt == nil {
 		t.Fatalf("unexpected published ledger response: %+v", published)
 	}
 	var status string
