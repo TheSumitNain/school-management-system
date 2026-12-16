@@ -119,3 +119,58 @@ func TestV130PublicationAssertionEnforcesSignatureFreshnessReplayAndRotationPost
 		assertSQLState("expired previous key", err, "PZ001")
 	}
 }
+
+
+func TestV131PublicationKeyRotationWindowIsBoundedToSevenDaysPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	_ = newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
+
+	assertCheckViolation := func(name string, err error) {
+		t.Helper()
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+			t.Fatalf("%s error=%v, want SQLSTATE 23514", name, err)
+		}
+	}
+
+	eightDayKey := bytes.Repeat([]byte{0x51}, timetablePublicationAssertionKeyMinBytes)
+	_, err := fixture.pool.Exec(fixture.ctx, `
+		INSERT INTO public.timetable_publication_signing_keys
+			(key_id,key_fingerprint,signing_enabled,verify_until)
+		VALUES ('integration-eight-day-key',public.digest($1,'sha256'),FALSE,
+		        statement_timestamp()+INTERVAL '8 days')
+	`, eightDayKey)
+	assertCheckViolation("initial eight-day overlap", err)
+
+	previousKey := bytes.Repeat([]byte{0x52}, timetablePublicationAssertionKeyMinBytes)
+	if _, err := fixture.pool.Exec(fixture.ctx, `
+		INSERT INTO public.timetable_publication_signing_keys
+			(key_id,key_fingerprint,signing_enabled,verify_until)
+		VALUES ('integration-seven-day-key',public.digest($1,'sha256'),FALSE,
+		        statement_timestamp()+INTERVAL '7 days')
+	`, previousKey); err != nil {
+		t.Fatalf("register previous key with exactly seven-day overlap: %v", err)
+	}
+
+	_, err = fixture.pool.Exec(fixture.ctx, `
+		UPDATE public.timetable_publication_signing_keys
+		   SET verify_until=verify_started_at+INTERVAL '8 days'
+		 WHERE key_id='integration-seven-day-key'
+	`)
+	assertCheckViolation("extension beyond seven-day overlap", err)
+
+	_, err = fixture.pool.Exec(fixture.ctx, `
+		UPDATE public.timetable_publication_signing_keys
+		   SET signing_enabled=TRUE,verify_until=NULL
+		 WHERE key_id='integration-seven-day-key'
+	`)
+	assertCheckViolation("reactivation of verify-only key", err)
+
+	if _, err := fixture.pool.Exec(fixture.ctx, `
+		UPDATE public.timetable_publication_signing_keys
+		   SET verify_until=statement_timestamp()-INTERVAL '1 second'
+		 WHERE key_id='integration-seven-day-key'
+	`); err != nil {
+		t.Fatalf("allow emergency early retirement of previous key: %v", err)
+	}
+}
