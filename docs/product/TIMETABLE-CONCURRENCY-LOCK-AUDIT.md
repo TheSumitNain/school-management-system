@@ -2401,3 +2401,31 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - This removes a New-Year-midnight race where a long-running test could create its academic year in one calendar year and later generate request/holiday dates in the next. Relative offsets and deliberately invalid date cases retain their prior semantics.
 - Source commit: `9d2c6ae7a8b5b0564e6725fcec083bcd7ddadce1`. Source scan shows no old global date helper references, hard-coded ISO calendar dates, or wall-clock-relative request offsets in the workflow test file.
 - **NOT EXECUTED:** focused Go/PostgreSQL integration and `go vet` remain pending; no test pass is claimed.
+
+
+## 2026-12-16 — V129 direct-call authorization: execution-principal design
+
+### Confirmed source boundary
+
+- `AcademicRepository.PublishTimetableVersion` performs live `timetable.manage` authorization, locks the school timezone row, acquires the school schedule mutex, reloads impact, and calls V129 inside one transaction.
+- `backend/cmd/api/main.go` currently creates one database pool via `database.Connect` and injects it into the academic repository and all other repositories. `backend/internal/config.Config` currently has only the shared `DB_USER` / `DB_PASSWORD` credentials.
+- V129 is SECURITY DEFINER and checks that the supplied actor is an active user in the supplied school. It checks the schedule advisory mutex, but it cannot bind `p_actor_principal_id` to the authenticated middleware principal or independently reproduce the complete live RBAC evaluator.
+- `school_runtime` currently has EXECUTE on V129. Therefore a caller holding only the shared runtime database credential can invoke the function with another active same-school principal ID if it can satisfy the remaining publication inputs and lock precondition. This is an actor-attribution / authorization boundary gap, not evidence that the supported HTTP handler currently skips RBAC.
+
+### Preferred remediation for implementation planning
+
+Use a dedicated database login for the publication transaction, separate from the general `school_runtime` login:
+
+1. Create a non-shared login role such as `school_timetable_publisher` with its own secret. Grant it membership in `school_runtime` with privilege inheritance enabled and role switching disabled, so it can perform the existing runtime reads/writes needed by the complete publication transaction while retaining its own `current_user`.
+2. Revoke V129 EXECUTE from `school_runtime` and grant it only to `school_timetable_publisher`; keep PUBLIC EXECUTE revoked and retain `school_owner` as function owner.
+3. Add a separately configured publisher pool. Route the entire `PublishTimetableVersion` transaction—live authorization, timezone row lock, school mutex, impact reload, V129 call and commit—through that pool. Do not split impact validation and append across pools/connections.
+4. Keep every other repository on the ordinary runtime pool. Fail closed when publisher credentials are absent; do not silently fall back to `school_runtime`.
+5. Add role-membership/ACL integration assertions proving runtime cannot execute V129 or assume the publisher role, publisher can execute V129, and ordinary application paths still use the runtime pool. Add a direct-call negative regression using the runtime login and an authenticated publisher-path positive regression.
+
+This design narrows the database credential that can cross the V129 boundary without attempting to duplicate the application's full dynamic RBAC semantics in SQL. It does not protect against compromise of the application process or theft of the dedicated publisher credential; that remains an explicit operational threat boundary.
+
+### Safety / approval gate
+
+- **DESIGN ONLY — NOT IMPLEMENTED.** Adding a login role, changing role membership/ACLs, adding a new secret, and changing pool routing are persistent security/operational changes. They require the database-role safety preflight and explicit approval before any migration, role/grant change, or deployment configuration change.
+- Before approval, the next safe work is to prepare code/test changes behind an explicit publisher-pool dependency with fail-closed behavior and isolated test-role fixtures, without altering live role state. Do not grant V129 back to `school_runtime` as a compatibility fallback.
+- No migration, role, grant, secret, runtime pool, or production database changed during this review.
