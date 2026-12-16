@@ -4154,3 +4154,10 @@ Capture outputs as restricted operational evidence. Redact connection strings an
 - Added forward migration V132 to revoke schema `CREATE` from `PUBLIC`, `school_runtime`, and `school_timetable_publisher`, then assert the effective publisher/runtime privileges are absent. V131 remains the existing key-rotation migration.
 - V132 has not been applied to any local or production database. CI validation is pending; no production role, ACL, secret, or deployment change occurred.
 - Next: validate V132 and the dedicated-login audit, then enforce the complete explicit column-read allowlist rather than only representative positive/negative column checks.
+
+
+### 2026-12-16 — Exact publisher column allowlist audit
+
+- The first CI attempt after V132 passed the schema-creation privilege check and advanced to the column boundary assertion. It then exposed an inverted audit predicate: the expected SELECT grant on `timetable_entries.teacher_principal_id` was incorrectly treated as a violation.
+- Corrected the predicate and strengthened the audit to compare the publisher's effective SELECT access across every column in the public schema against the complete explicit V130 allowlist. Missing expected columns and any extra exposed columns now fail closed; direct UPDATE remains denied.
+- **VALIDATION PENDING:** The corrected audit script is committed as `06c4b6d`; wait for the resulting Backend CI. No production/local database, role, secret, or deployment was changed.
