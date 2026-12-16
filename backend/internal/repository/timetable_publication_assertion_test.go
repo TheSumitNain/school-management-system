@@ -1,0 +1,114 @@
+package repository
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+	"time"
+)
+
+func validTimetablePublicationAssertion() TimetablePublicationAssertion {
+	var nonce [32]byte
+	for i := range nonce {
+		nonce[i] = byte(i + 1)
+	}
+	return TimetablePublicationAssertion{
+		KeyID: "key-2026-01",
+		ActorPrincipalID: 17,
+		SchoolID: 3,
+		AcademicYearID: 9,
+		TimetableVersionID: 41,
+		EffectiveFrom: "2027-04-01",
+		Reason: "  approved timetable  ",
+		IssuedAt: time.Unix(1798761600, 987654321).In(time.FixedZone("test", 5*60*60+30*60)),
+		Nonce: nonce,
+	}
+}
+
+func TestTimetablePublicationAssertionCanonicalBytes(t *testing.T) {
+	assertion := validTimetablePublicationAssertion()
+	payload, err := assertion.CanonicalBytes()
+	if err != nil {
+		t.Fatalf("CanonicalBytes returned error: %v", err)
+	}
+	expectedFields := []string{
+		"SMS-TIMETABLE-PUBLISH-AUTH-V1",
+		"key-2026-01",
+		"publish_timetable_version",
+		"timetable.manage",
+		"17",
+		"3",
+		"9",
+		"41",
+		"2027-04-01",
+		"approved timetable",
+		"1798761600",
+		"0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+	}
+	var expected strings.Builder
+	for _, field := range expectedFields {
+		expected.WriteString(assertionField(field))
+	}
+	expected.WriteString("-1:")
+	if !bytes.Equal(payload, []byte(expected.String())) {
+		t.Fatalf("canonical payload mismatch
+ got: %q
+want: %q", payload, expected.String())
+	}
+}
+
+func TestTimetablePublicationAssertionSignsAndVerifies(t *testing.T) {
+	assertion := validTimetablePublicationAssertion()
+	key := bytes.Repeat([]byte{0x5a}, timetablePublicationAssertionKeyMinBytes)
+	payload, signature, err := SignTimetablePublicationAssertion(assertion, key)
+	if err != nil {
+		t.Fatalf("SignTimetablePublicationAssertion returned error: %v", err)
+	}
+	if !VerifyTimetablePublicationAssertion(payload, signature, key) {
+		t.Fatal("valid assertion signature did not verify")
+	}
+	tampered := append([]byte(nil), payload...)
+	tampered[len(tampered)-1] ^= 1
+	if VerifyTimetablePublicationAssertion(tampered, signature, key) {
+		t.Fatal("tampered assertion payload verified")
+	}
+	if VerifyTimetablePublicationAssertion(payload, signature, bytes.Repeat([]byte{0x33}, len(key))) {
+		t.Fatal("assertion verified with a different key")
+	}
+}
+
+func TestTimetablePublicationAssertionEncodesPredecessorAndRejectsInvalidInput(t *testing.T) {
+	assertion := validTimetablePublicationAssertion()
+	predecessor := int64(88)
+	assertion.ExpectedPredecessorID = &predecessor
+	payload, err := assertion.CanonicalBytes()
+	if err != nil {
+		t.Fatalf("CanonicalBytes returned error: %v", err)
+	}
+	if !bytes.HasSuffix(payload, []byte(assertionField("88"))) {
+		t.Fatalf("expected predecessor field at end of canonical payload: %q", payload)
+	}
+
+	assertion.ExpectedPredecessorID = nil
+	assertion.EffectiveFrom = "2027-4-1"
+	if _, err := assertion.CanonicalBytes(); err == nil {
+		t.Fatal("accepted non-canonical effective date")
+	}
+	assertion = validTimetablePublicationAssertion()
+	assertion.ExpectedPredecessorID = &[]int64{0}[0]
+	if _, err := assertion.CanonicalBytes(); err == nil {
+		t.Fatal("accepted non-positive predecessor")
+	}
+	assertion = validTimetablePublicationAssertion()
+	assertion.Reason = strings.Repeat("r", 501)
+	if _, err := assertion.CanonicalBytes(); err == nil {
+		t.Fatal("accepted reason longer than V129 limit")
+	}
+}
+
+func TestSignTimetablePublicationAssertionRejectsShortKey(t *testing.T) {
+	_, _, err := SignTimetablePublicationAssertion(validTimetablePublicationAssertion(), []byte("short"))
+	if err == nil {
+		t.Fatal("accepted a signing key shorter than 256 bits")
+	}
+}
