@@ -144,6 +144,14 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if len(snapshot.Entries) != 2 || len(snapshot.Conflicts) != 0 || len(snapshot.Blockers) != 0 {
 		t.Fatalf("unexpected impact snapshot: entries=%d conflicts=%+v blockers=%+v", len(snapshot.Entries), snapshot.Conflicts, snapshot.Blockers)
 	}
+	if !snapshot.CanPublish || len(snapshot.AffectedSections) != 1 || snapshot.AffectedSections[0] != sectionID ||
+		len(snapshot.AffectedTeachers) != 1 || snapshot.AffectedTeachers[0] != teacherID ||
+		snapshot.EffectiveFrom != effectiveFrom || snapshot.EffectiveUntilExclusive == "" ||
+		snapshot.Version.ID != version.ID {
+		t.Fatalf("unexpected preview summary: can_publish=%v sections=%v teachers=%v effective=%s..%s version=%d",
+			snapshot.CanPublish, snapshot.AffectedSections, snapshot.AffectedTeachers,
+			snapshot.EffectiveFrom, snapshot.EffectiveUntilExclusive, snapshot.Version.ID)
+	}
 	for _, selection := range snapshot.Selections {
 		if selection.SectionID == sectionID && selection.VersionID != version.ID {
 			t.Fatalf("default candidate not selected for section A: %+v", selection)
