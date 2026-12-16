@@ -80,6 +80,7 @@ BEGIN
      OR p_nonce=decode(repeat('00',32),'hex')
      OR p_actor_principal_id<=0 OR p_school_id<=0 OR p_academic_year_id<=0
      OR p_timetable_version_id<=0 OR p_effective_from IS NULL
+     OR (p_expected_predecessor_publication_id IS NOT NULL AND p_expected_predecessor_publication_id<=0)
      OR p_reason IS NULL
      OR octet_length(convert_to(btrim(p_reason),'UTF8')) NOT BETWEEN 1 AND 500 THEN
     RAISE EXCEPTION 'invalid timetable publication assertion' USING ERRCODE='PZ001';
@@ -155,7 +156,7 @@ REVOKE ALL ON FUNCTION public.consume_timetable_publication_assertion(TEXT,BYTEA
 
 ALTER FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT)
   RENAME TO publish_timetable_version_unverified;
-REVOKE ALL ON FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) FROM PUBLIC,school_runtime,school_timetable_publisher;
 DO $v130_revoke_runtime$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='school_runtime') THEN
