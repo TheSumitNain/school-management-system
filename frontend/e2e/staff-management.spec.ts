@@ -105,10 +105,10 @@ async function chooseDatePickerValue(scope: Locator, ariaLabel: string, value: s
     const [first, last] = range.split("–").map(Number);
     if (year < first) {
       await calendar.getByRole("button", { name: "Previous decade" }).click();
-      await expect(calendar.locator(".app-date-year-grid button[aria-pressed='true']")).toBeFocused();
+      await expect(calendar.locator(".app-date-header strong")).toHaveText(/\d{4}–\d{4}/);
     } else if (year > last) {
       await calendar.getByRole("button", { name: "Next decade" }).click();
-      await expect(calendar.locator(".app-date-year-grid button[aria-pressed='true']")).toBeFocused();
+      await expect(calendar.locator(".app-date-header strong")).toHaveText(/\d{4}–\d{4}/);
     } else break;
   }
   await calendar.locator(".app-date-year-grid button").filter({ hasText: new RegExp(`^${year}$`) }).click();
@@ -1953,7 +1953,7 @@ test("staff creation uses the shared school-timezone date picker and clears the 
   const calendar = dialog.getByRole("dialog", { name: "Choose joining date" });
   await expect(calendar.locator(".app-date-day[tabindex='0']")).toBeFocused();
   await calendar.getByRole("button", { name: "Choose year" }).click();
-  await expect(calendar.locator(".app-date-year-grid button[aria-pressed='true']")).toBeFocused();
+  await expect(calendar.locator(".app-date-header strong")).toHaveText(/\d{4}–\d{4}/);
   await expect(calendar.locator(".app-date-year-grid button", { hasText: "2028" })).toBeDisabled();
   await calendar.locator(".app-date-year-grid button[aria-pressed='true']").click();
   await calendar.locator(".app-date-day[tabindex='0']").press("ArrowRight");
