@@ -2035,3 +2035,10 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Publication planner now returns the stable `ErrTimetablePublicationConflict` for already-published versions and stale/non-increasing chain dates; V129 classifies a changed chain tip as serialization conflict.
 - Extended the PostgreSQL publication integration test to start two concurrent publish calls for the same draft/version/date. Required outcome is exactly one committed publication and one stable conflict, followed by one published status and one audit row.
 - Exact code/test head `d910242d3ea2cbf1b10abae3d08b673a345c440e` has Backend CI `49718913766` in progress and PR Backend CI `49718918575` in progress. Do not count the prior happy-path-only run as validation of this concurrency follow-up.
+
+
+### Section 109 rollback proof added
+
+- Extended the PostgreSQL publication integration test with a disposable trigger that deliberately rejects the publication audit insert after the function has attempted its ledger append and version status transition. The test asserts the transaction leaves zero publication rows and the version remains `draft`, removes the trigger, and then continues into the two-publisher race.
+- Exact code/test head `20391a57f8f697508f0c75a35f75b6f4cff3f084` Backend CI run `49719403371` is queued/in progress. Rollback and prior concurrency coverage are not accepted until this exact head passes.
+- Schedule-writer-first/publisher-first lock-order races remain the next concurrency proof; this rollback test does not replace them.
