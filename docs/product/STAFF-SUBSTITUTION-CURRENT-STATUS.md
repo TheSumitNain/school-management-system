@@ -1207,3 +1207,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Added PostgreSQL integration assertions using a teacher without timetable-management permission: both an existing version ID and a deliberately absent version ID must return `ErrTimetableAccessDenied`.
 - Code/test commits: `d30d983d75df005b0f5787a4917fa6e4e3d0af53` and `75d0e06fc98068b76c7372a872c74b78214d78f2`. Exact-head Backend PostgreSQL integration + `go vet`, and Frontend production build + Playwright validation remain pending; no pass is claimed.
 - No migration, database, role, grant, or operational timetable read path changed.
+
+
+## 2026-12-16 — Schedule-writer source inventory follow-up
+
+- Reviewed the remaining academic curriculum repository write paths while extending the schedule-writer inventory: `SaveSectionClassCurriculumWithConfirmations` updates section curriculum subject/group snapshots, and `SaveStudentEnrollmentSubjects` updates an individual student's enrollment subject choices.
+- These paths do not write teacher-subject assignments, timetable entries/periods, staff availability, leave, substitutions, or teacher-role membership. The current timetable/assignment repositories validate against the teacher-subject assignment and timetable records directly; no direct curriculum-table dependency was found in the assignment repository. They are therefore recorded as adjacent academic-data writers, not added to the shared schedule-mutex matrix on the evidence inspected.
+- This is a bounded source-review conclusion, not a guarantee against future coupling: if timetable eligibility begins reading curriculum membership, these curriculum mutations must join the same timezone-lock → schedule-mutex protocol and receive barrier coverage before that dependency ships.
+- No code, migration, database, role, grant, or deployment setting changed in this inventory pass. Publication race acceptance remains pending; operational timetable consumers stay on legacy reads.
