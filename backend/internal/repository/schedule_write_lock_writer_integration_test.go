@@ -16,7 +16,7 @@ import (
 // valid profile/account/manual-leave probes mutate only this disposable fixture.
 func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
-	repo := NewAcademicRepository(fixture.pool)
+	repo := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool)
 
 	futureCoverDate := time.Now().AddDate(0, 0, 14).Format("2006-01-02")
 
