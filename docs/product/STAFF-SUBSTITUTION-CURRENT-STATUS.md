@@ -1181,3 +1181,12 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - The latest previously documented exact-head CI for the earlier V119 signature correction (commit `54b162c5a00c08ee64f7080087e9db0ef0c18d95`) passed Backend PR [49488994221](https://github.com/TheSumitNain/school-management-system/actions/runs/49488994221), Frontend PR [49488994185](https://github.com/TheSumitNain/school-management-system/actions/runs/49488994185), and Backend push [49488987301](https://github.com/TheSumitNain/school-management-system/actions/runs/49488987301). This is not evidence that the later publication writer/integration-test head passed.
 - **PENDING:** identify the exact commit containing the publication writer and integration race matrix, then verify its Backend CI (PostgreSQL integration + vet) and Frontend CI. Do not repeat the already-passing V119 CI.
 - **BLOCKED:** deployment-equivalent `school_runtime` privilege proof still requires deployment-owner provisioning evidence and approval. No persistent database, role, grant or production setting was changed. PR #8 remains OPEN + DRAFT.
+
+
+## 2026-12-16 — Publication race observer scan correction
+
+- Backend PostgreSQL integration exposed a test-observer decoding failure in `waitForSchoolScheduleMutexWaiters`: the LEFT JOIN to `pg_stat_activity` can yield a NULL query for a lock row whose activity row is absent, and pgx cannot scan a NULL array element into `[]string`.
+- Corrected the observer aggregation to normalize each nullable query with `COALESCE(a.query, '<unknown>')` before `array_agg`. The waiter count and advisory-lock matching remain unchanged; the fallback only keeps diagnostic query collection scan-safe.
+- Code/test commit: `f039b35855dfbb7566ff5d20d37cddd85fe4d1a8`. This is a test-harness correction, not a runtime/schema/permission change.
+- **PENDING:** exact-head Backend CI must complete PostgreSQL integration and `go vet`; Frontend CI must complete its production build and Playwright shards. Do not treat the observer fix or publication race matrix as validated until those workflows finish on the exact head.
+- No persistent/local database, role, grant or production setting was changed. Operational timetable reads remain on the legacy path; do not migrate consumers before publication race proof is accepted.
