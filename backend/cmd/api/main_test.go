@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
-	"net"
 	"os"
-	"strings"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -1637,31 +1637,57 @@ func TestServeHTTPUntilShutdownWaitsForActiveRequestBeforeReturning(t *testing.T
 		w.WriteHeader(http.StatusNoContent)
 	})}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil { t.Fatalf("listen: %v", err) }
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
 	stop := make(chan os.Signal, 1)
 	result := make(chan error, 1)
-	go func() { result <- serveHTTPUntilShutdown(server, listener, stop, 2*time.Second) }()
+	go func() {
+		result <- serveHTTPUntilShutdown(server, listener, stop, 2*time.Second)
+	}()
 
 	response := make(chan error, 1)
 	go func() {
 		resp, requestErr := http.Get("http://" + listener.Addr().String())
-		if requestErr != nil { response <- requestErr; return }
+		if requestErr != nil {
+			response <- requestErr
+			return
+		}
 		resp.Body.Close()
-		if resp.StatusCode != http.StatusNoContent { response <- fmt.Errorf("unexpected status: %d", resp.StatusCode); return }
+		if resp.StatusCode != http.StatusNoContent {
+			response <- fmt.Errorf("unexpected status: %d", resp.StatusCode)
+			return
+		}
 		response <- nil
 	}()
-	select { case <-started: case <-time.After(time.Second): t.Fatal("request did not reach handler") }
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("request did not reach handler")
+	}
 	stop <- os.Interrupt
-	select { case err := <-result: t.Fatalf("server returned before active request drained: %v", err); case <-time.After(50*time.Millisecond): }
+	select {
+	case err := <-result:
+		t.Fatalf("server returned before active request drained: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
 	close(release)
-	if err := <-response; err != nil { t.Fatalf("request: %v", err) }
-	if err := <-result; err != nil { t.Fatalf("graceful shutdown: %v", err) }
+	if err := <-response; err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if err := <-result; err != nil {
+		t.Fatalf("graceful shutdown: %v", err)
+	}
 }
 
 func TestServeHTTPUntilShutdownReturnsUnexpectedServeError(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil { t.Fatalf("listen: %v", err) }
-	if err := listener.Close(); err != nil { t.Fatalf("close listener: %v", err) }
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	if err := listener.Close(); err != nil {
+		t.Fatalf("close listener: %v", err)
+	}
 	server := &http.Server{}
 	stop := make(chan os.Signal)
 	err = serveHTTPUntilShutdown(server, listener, stop, time.Second)
