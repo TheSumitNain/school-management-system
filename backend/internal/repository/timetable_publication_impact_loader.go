@@ -439,7 +439,10 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			}
 		}
 	}
-	if len(impactEntryIDs) > 0 {
+	// Assignment validation needs candidate entries, while detached future
+	// operational records can exist even when the candidate intentionally has
+	// no entries. Keep the shared guard open for either kind of impact.
+	if len(impactEntryIDs) > 0 || len(futureImpactEntryIDs) > 0 {
 		assignmentRows, queryErr := r.db.Query(ctx, `
 			SELECT impact.cover_date::text,impact.timetable_entry_id,te.section_id
 			FROM unnest($2::text[],$3::bigint[]) AS impact(cover_date,timetable_entry_id)
