@@ -3399,3 +3399,29 @@ A targeted down-migration review covered V102–V104, V111–V113, V115, V117, V
 Any production rollback plan crossing V103 or V111–V113 must explicitly document the resulting fixed-zone semantics and verify that the affected schools are compatible before execution. Any rollback crossing V115/V117/V129 must account for the removal of schedule serialization, published-content immutability, and the publication procedure; it must not be treated as a simple code rollback while publication data or consumers remain active.
 
 **Decision:** no down-migration was executed or changed. Add rollback compatibility to the release approval checklist. Preserve the current no-DB-mutation boundary and require an explicit deployment owner decision before any rollback touching these migrations.
+
+
+## 141. Publisher-first row-lock test semantics corrected for compatible SHARE locks (2026-12-16)
+
+The publisher-first race observer required a deeper correction after the first two observer changes did not match PostgreSQL's lock compatibility rules.
+
+### Root cause
+
+- V103's `lock_school_timezone_row(bigint)` performs `SELECT ... FOR SHARE` on `public.schools`.
+- Publisher and competing timetable writers both request this compatible SHARE lock. A publisher holding SHARE does **not** block another writer's SHARE request. The shared row lock serializes these writes against a conflicting Platform Admin timezone UPDATE, not against other timetable writers.
+- Therefore the original expectation that the competing timetable writer must wait directly on the publisher's timezone-row SHARE lock was invalid. A writer normally proceeds past the timezone SHARE lock and then waits on the shared school schedule advisory mutex. The previous generic waiter count and query-text filters were not reliable proofs of the intended ordering.
+
+### Test design now committed (acceptance pending)
+
+The publisher-first integration race now makes the row-lock ordering observable without changing production locking:
+
+1. Hold the second draft's timetable-version row. Start the publisher and observe its transactionid wait after it has acquired the timezone SHARE lock and schedule mutex.
+2. Start a separate test-only transaction requesting `FOR UPDATE` on that same school row, with a unique SQL comment marker. This exclusive request must queue behind the publisher's SHARE lock.
+3. Start the competing legacy timetable writer. Its timezone SHARE request must queue behind the already-pending exclusive request, before it can reach the schedule advisory mutex.
+4. Observe both the uniquely marked exclusive barrier and the competing school-row waiter. Release the draft barrier, wait for publication commit, allow the exclusive timezone barrier to acquire and commit, then verify the competing writer completes.
+
+This test uses PostgreSQL's row-lock queue to prove that the writer requests the timezone lock before its later schedule-mutex acquisition. It does not assert that compatible SHARE locks block one another.
+
+**Code commits:** `f4fd242d3331c5999d065d9f0dd6da27e81b393d`, `6a6d0c510fe820852f3b3f79a1f8114563a6aa5f`, and `acf60772e329feaf1ec192916bfe90ef858050dc`. Exact-head PostgreSQL integration acceptance is still required; this design is not marked validated until CI passes.
+
+**Decision:** no production lock order, SQL migration, ACL, role, or database behavior was changed. Only the integration test and its diagnostic helper changed. No persistent database was touched.
