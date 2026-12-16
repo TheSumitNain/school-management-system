@@ -86,7 +86,7 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	}
 
 
-	repo := NewAcademicRepository(fixture.pool)
+	repo := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool)
 	legacyPeriod, err := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, 1, "Legacy Monday", "09:00", "09:40", false)
 	if err != nil { t.Fatalf("create legacy period: %v", err) }
 	legacyEntry, err := repo.SaveTimetableEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, sectionID, subjectID, teacherID, assignmentID, legacyPeriod.ID, 1, nil)
