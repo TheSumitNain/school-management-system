@@ -52,7 +52,7 @@ func TestTimetablePublicationAndStaffLeaveApprovalShareSchoolScheduleMutexPostgr
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
 	defer cancel()
 
-	effectiveDate, _, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture) // Monday, inside the fixture Academic Year.
+	_, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture)
 	leave := fixture.request(t, fixture.staffPrincipalID, effectiveFrom, effectiveFrom)
 
 	repo := NewAcademicRepository(fixture.pool)
@@ -679,7 +679,7 @@ func runTimetablePublicationLeaveCancellationRace(t *testing.T, publisherFirst b
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
 	defer cancel()
 
-	effectiveDate, _, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture) // Monday, inside the fixture Academic Year.
+	_, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture)
 	leave := fixture.request(t, fixture.staffPrincipalID, effectiveFrom, effectiveFrom)
 	if err := fixture.repo.Decide(ctx, fixture.adminPrincipalID, fixture.schoolID, leave.ID, true, nil); err != nil {
 		t.Fatalf("approve leave before cancellation race: %v", err)
