@@ -1,11 +1,12 @@
-## CURRENT STATUS — Publisher-unavailable API response hardened (2026-12-16)
+## CURRENT STATUS — Publisher config validation and route coverage (2026-12-16)
 
-- **DONE (code):** Publication preview/publish return HTTP 503 if the optional publication capability is unavailable; handler regression test added (§167).
-- **DONE (code):** `ErrTimetablePublisherUnavailable` now maps to HTTP 503 with stable code `timetable_publisher_unavailable`, without exposing connection/database details; test added.
-- **DONE (review):** Production routes apply AuthMiddleware and `timetable.manage` to both preview and publish endpoints.
-- **BLOCKED:** API startup still has no dedicated publisher DB connection, so publication remains intentionally unavailable. V129 still has the separate SQL direct-call issue: runtime EXECUTE and no DB-side HMAC verifier/replay ledger.
-- **NEXT PENDING:** Continue source review of the service wiring and config contract; implement only fail-closed config validation or wiring tests that do not activate publisher access before deployment owner approval.
-- **VALIDATION:** Code/test sources committed; CI execution pending. No tests are claimed as passed.
+- **DONE (code):** API startup validates the optional dedicated publisher credential pair; partial credentials or an unapproved identity now fail startup instead of being silently ignored.
+- **DONE (safety):** Validation does not create a publisher pool or activate publication. Both variables remain optional and blank by default; runtime DB identity is not used as fallback.
+- **DONE (tests):** Publication preview and publish added to live route-permission tests: missing `timetable.manage` is forbidden; authorized requests reach the unavailable handler.
+- **DONE (docs):** `backend/.env.example` explains the optional pair; timetable audit §169 records findings.
+- **BLOCKED:** Dedicated publisher connection is not wired; V129 direct SQL trust-boundary issue remains (runtime EXECUTE, no DB-side HMAC verifier/replay ledger).
+- **NEXT PENDING:** Review startup lifecycle and pool ownership/cleanup design for a future publisher pool, but do not connect it until deployment identity, crypto, key custody and ACL approvals exist. Continue safe tests around configuration and fail-closed wiring only.
+- **VALIDATION:** Source and test changes committed; CI execution pending. No tests are claimed as passed.
 - **SAFETY:** No database, role, grant, secret, extension, migration or deployment setting changed. PR #8 remains OPEN + DRAFT; `main` untouched.
 
 
