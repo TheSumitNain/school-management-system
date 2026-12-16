@@ -2385,3 +2385,11 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Source commits: `510edca8`, `0cee73a0`, `f6a69373`, `93c62936`, `dd7d64ab`. Source inspection confirms no hard-coded ISO calendar year or wall-clock-relative request offset remains in this workflow test file.
 - **NOT EXECUTED:** focused Go tests, PostgreSQL integration, and `go vet` remain pending. This is source-level maintenance only; no runtime test pass is claimed.
 - No production code, migration, persistent database, role, grant, or operational timetable read path changed.
+
+
+## 2026-12-16 — Publication detachment integration fixture uses school-local dates
+
+- Removed the isolated 2026–2027 academic-year fixture and the fixed Monday `2027-01-04` from `timetable_publication_detachment_integration_test.go`.
+- The test now resolves school-local today through the attendance calendar snapshot, chooses the next Monday as the effective date, and creates an active academic year spanning 30 days before today through 335 days after today. The original teacher assignment starts today; the substitute assignment starts on the selected Monday.
+- Source commit: `63a87172a2b7e6e81b5edb739d81354eaa7a2e05`. Source inspection confirms no hard-coded ISO calendar dates remain in this test.
+- **NOT EXECUTED:** the detachment PostgreSQL integration test, broader publication integration suite and `go vet` remain pending. No runtime code, migration, persistent database, role/grant or operational timetable read path changed.
