@@ -1428,3 +1428,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 source reconciliation: all 115 production backend Go files were reviewed for timezone-lock/schedule-lock references; all 51 production repository files are now accounted for. A targeted set of 55 relevant test filenames was selected; 52 unique test files were inspected for lock and timezone assertions (not all 119 repository tests). Historical V049/V058/V060/V067 IST implementations were compared with V096–V103 and V111–V113 replacements. V103's helper owner depends on running migrations with effective role school_owner; CI sets DB_MIGRATION_ROLE=school_owner and its catalog test expects that owner. No live DB catalog inspection, tests, code/SQL/ACL/role changes were performed.
+
+
+- 2026-12-16 assertion timestamp lower-bound regression: source review found that non-zero pre-Unix-epoch timestamps were accepted by Go canonicalization. CanonicalBytes now rejects UTC Unix-second values <= 0, with a focused pre-epoch regression case. Audit section 148; commits `83d123dd` and `5f24fad1`. Tests and go vet NOT EXECUTED; DB verifier/freshness policy remains blocked on deployment-owner confirmation.
