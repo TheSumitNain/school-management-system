@@ -331,6 +331,33 @@ func TestTimetablePublicationAffectedDatesRejectsPostgreSQLYearZeroAndNonCanonic
 	}
 }
 
+func TestPublicationDateHelpersRejectYearZeroAndNonCanonicalDates(t *testing.T) {
+	base := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	for _, date := range []string{"0000-12-31", "2026-4-01"} {
+		t.Run("resolver "+date, func(t *testing.T) {
+			if _, err := ResolveTimetablePublicationForDate([]TimetablePublication{base}, 1, 7, 22, date, "2026-04-01", "2027-04-01"); err == nil {
+				t.Fatal("expected invalid canonical date error")
+			}
+		})
+	}
+	for _, date := range []string{"0000-12-31", "2026-4-01"} {
+		t.Run("effective-until "+date, func(t *testing.T) {
+			if _, err := TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{base}, base, date); err == nil {
+				t.Fatal("expected invalid academic-year end")
+			}
+		})
+	}
+	invalidLedger := publication(2, 12, "school_default", nil, "all_week", 127, 0, "0000-12-31")
+	candidate := TimetablePublicationCandidate{
+		VersionID: 13, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-08-01", Reason: "Valid",
+	}
+	if _, err := PrepareTimetablePublicationAppend([]TimetablePublication{invalidLedger}, candidate, "2026-04-01", "2027-04-01"); err == nil {
+		t.Fatal("expected invalid existing ledger date to be rejected")
+	}
+}
+
 func TestPrepareTimetablePublicationAppendRejectsYearZeroAcademicBoundaries(t *testing.T) {
 	candidate := TimetablePublicationCandidate{
 		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
