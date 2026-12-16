@@ -115,6 +115,8 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("TOTP_ENCRYPTION_KEY_VERSION", "")
 	t.Setenv("TOTP_ENCRYPTION_PREVIOUS_KEYS", "")
 	t.Setenv("PARENT_OTP_HMAC_KEY", "")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_USER", "")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_PASSWORD", "")
 
 	cfg := Load()
 
@@ -336,5 +338,55 @@ func TestTOTPPreviousEncryptionKeyConfigurationRejectsMalformedEntries(t *testin
 		if err := Load().ValidateTOTPEncryption(); err == nil {
 			t.Errorf("expected previous key configuration %q to be rejected", raw)
 		}
+	}
+}
+
+
+func TestValidateTimetablePublisherDatabaseCredentials(t *testing.T) {
+	valid := validTestConfig()
+	if err := valid.ValidateTimetablePublisherDatabase(); err != nil {
+		t.Fatalf("unset optional publisher credentials should remain valid before rollout: %v", err)
+	}
+
+	valid.TimetablePublisherDBUser = "school_timetable_publisher"
+	valid.TimetablePublisherDBPassword = "dedicated-test-secret"
+	if err := valid.ValidateTimetablePublisherDatabase(); err != nil {
+		t.Fatalf("valid dedicated publisher credentials rejected: %v", err)
+	}
+
+	tests := []struct {
+		name string
+		user string
+		password string
+	}{
+		{name: "username without password", user: "school_timetable_publisher"},
+		{name: "password without username", password: "dedicated-test-secret"},
+		{name: "runtime identity is not accepted", user: "postgres", password: "dedicated-test-secret"},
+		{name: "blank password", user: "school_timetable_publisher", password: "   "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := validTestConfig()
+			cfg.TimetablePublisherDBUser = tt.user
+			cfg.TimetablePublisherDBPassword = tt.password
+			if err := cfg.ValidateTimetablePublisherDatabase(); err == nil {
+				t.Fatal("expected invalid publisher credentials to be rejected")
+			}
+		})
+	}
+}
+
+func TestLoadTimetablePublisherDatabaseCredentials(t *testing.T) {
+	t.Setenv("TIMETABLE_PUBLISHER_DB_USER", "school_timetable_publisher")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_PASSWORD", "publisher-secret")
+	cfg := Load()
+	if cfg.TimetablePublisherDBUser != "school_timetable_publisher" {
+		t.Fatalf("publisher username not loaded")
+	}
+	if cfg.TimetablePublisherDBPassword != "publisher-secret" {
+		t.Fatalf("publisher password not loaded")
+	}
+	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
+		t.Fatalf("loaded publisher credentials rejected: %v", err)
 	}
 }
