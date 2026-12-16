@@ -2074,3 +2074,11 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Assertions require the candidate default version to be selected for section A while section B continues resolving to its higher-precedence section override for every affected date; both selected versions' entries are loaded and no false conflict is introduced.
 - Read-only preview now asserts the ledger remains at exactly the one pre-existing override row. Forced audit failure asserts rollback leaves that same baseline row and the candidate version remains draft.
 - Exact code/test head `bc8d87b53c0f0a2615feb6d1e3dc689acb250798` Backend CI `49720326256`, PR Backend CI `49720331893`, and PR Frontend CI `49720331808` pending.
+
+
+### Section 112 API contract alignment correction
+
+- Re-read the approved section 85 API contract and corrected the first handler draft to match it: preview route is now `POST /school/timetable/versions/:versionID/publication-preview`, with only `effective_from` in its request and a `preview` response envelope. Publish request contains only `effective_from` and `reason`.
+- Removed client-supplied `academic_year_id` from both requests. The preview wrapper derives year from the school-scoped target version; the publish transaction derives year from the version after taking timezone-row-lock → shared schedule mutex, then revalidates the same version/chain inside the transaction.
+- The authenticated school context remains authoritative. Client cannot supply scope, priority, weekday mask, predecessor or school ID.
+- Updated repository integration call sites and handler tests to the server-resolved year contract. Exact latest code/test head `ddd729b4b0f11d3b73beb0c834b88b119d7d1875` CI status is being checked; earlier runs are not evidence for these contract-alignment changes.
