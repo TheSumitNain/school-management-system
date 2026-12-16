@@ -402,9 +402,14 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	// SHARE lock. The writer's SHARE request must queue behind that exclusive
 	// request, so both sessions wait on transaction IDs involving schools.
 	schoolRowWaiters := waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "%FROM public.schools%", "transactionid", 2, secondWriterResult)
-	if !slices.ContainsFunc(schoolRowWaiters, func(query string) bool {
-		return strings.Contains(query, "timetable-publication-timezone-row-barrier")
-	}) {
+	barrierObserved := false
+	for _, query := range schoolRowWaiters {
+		if strings.Contains(query, "timetable-publication-timezone-row-barrier") {
+			barrierObserved = true
+			break
+		}
+	}
+	if !barrierObserved {
 		t.Fatalf("expected the timezone barrier among school-row lock waiters, observed %q", schoolRowWaiters)
 	}
 	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
