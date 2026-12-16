@@ -19,6 +19,11 @@ type PublishTimetableVersionInput struct {
 func timetablePublicationWriteError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
+		// PZ001 is reserved for a rejected publication authorization assertion.
+		// It must never be translated into a retryable publication conflict.
+		if pgErr.Code == "PZ001" {
+			return ErrTimetablePublicationAuthorization
+		}
 		switch pgErr.Code {
 		case "40001":
 			return ErrTimetablePublicationConflict
