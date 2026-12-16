@@ -2652,3 +2652,10 @@ Implemented limited, inactive groundwork:
 - This is contract-level source coverage only. It does not establish Go/PostgreSQL byte parity until an independent SQL reconstruction test exists, and it does not enable the assertion in the publication writer.
 - Tests NOT EXECUTED; no formatting, compiler or PostgreSQL result is claimed. No SQL, migration, extension, role, grant, secret, API startup or production database changed.
 - Source commit: `bb455adbc034b741b0f7aab4f8510ff40a99a11f`.
+
+## 116. PostgreSQL DATE year-zero parity hardening (2026-12-16)
+
+- Source review found that Go's date parser can accept `0000-01-01`, while PostgreSQL `DATE` has no year zero. The assertion canonicalizer now rejects year-zero dates before signing so the Go accepted domain cannot contain a date PostgreSQL cannot represent identically.
+- Added focused regression-test source for this boundary.
+- Tests NOT EXECUTED; no compiler, formatter or database result is claimed. No SQL, migration, extension, role, grant, secret, API wiring or production database changed.
+- Source commits: `11ed06a8bd342d4cd9034a9a609053e9461980b3`, `97855fbb69a909202df3bee59d733e3ff66aafe9`.
