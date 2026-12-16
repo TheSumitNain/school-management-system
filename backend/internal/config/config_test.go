@@ -377,14 +377,15 @@ func TestValidateTimetablePublisherDatabaseCredentials(t *testing.T) {
 }
 
 func TestLoadTimetablePublisherDatabaseCredentials(t *testing.T) {
+	const configuredPassword = "  publisher-secret \t"
 	t.Setenv("TIMETABLE_PUBLISHER_DB_USER", "school_timetable_publisher")
-	t.Setenv("TIMETABLE_PUBLISHER_DB_PASSWORD", "publisher-secret")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_PASSWORD", configuredPassword)
 	cfg := Load()
 	if cfg.TimetablePublisherDBUser != "school_timetable_publisher" {
 		t.Fatalf("publisher username not loaded")
 	}
-	if cfg.TimetablePublisherDBPassword != "publisher-secret" {
-		t.Fatalf("publisher password not loaded")
+	if cfg.TimetablePublisherDBPassword != configuredPassword {
+		t.Fatalf("publisher password was modified while loading environment configuration")
 	}
 	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
 		t.Fatalf("loaded publisher credentials rejected: %v", err)
