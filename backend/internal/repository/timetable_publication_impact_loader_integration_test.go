@@ -128,17 +128,22 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	auditTrigger := "reject_timetable_publication_audit_" + suffix
 	auditFunction := auditTrigger + "_fn"
 	if _, err := fixture.pool.Exec(ctx, fmt.Sprintf(`
-		CREATE FUNCTION public.%s() RETURNS trigger LANGUAGE plpgsql AS $
+		CREATE FUNCTION public.%s() RETURNS trigger LANGUAGE plpgsql AS $fn$
 		BEGIN
 			IF NEW.action='school.timetable.version.published'
 			   AND NEW.resource_type='timetable_publication' THEN
 				RAISE EXCEPTION 'forced publication audit failure' USING ERRCODE='P0001';
 			END IF;
 			RETURN NEW;
-		END $;
+		END
+		$fn$
+	`, auditFunction)); err != nil {
+		t.Fatalf("create forced publication audit failure function: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, fmt.Sprintf(`
 		CREATE TRIGGER %s BEFORE INSERT ON public.audit_events
 		FOR EACH ROW EXECUTE FUNCTION public.%s()
-	`, auditFunction, auditTrigger, auditFunction)); err != nil {
+	`, auditTrigger, auditFunction)); err != nil {
 		t.Fatalf("install forced publication audit failure trigger: %v", err)
 	}
 	_, rollbackErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, PublishTimetableVersionInput{
@@ -161,8 +166,11 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if rollbackStatus != "draft" {
 		t.Fatalf("failed publication left version status %q; want draft", rollbackStatus)
 	}
-	if _, err := fixture.pool.Exec(ctx, fmt.Sprintf("DROP TRIGGER %s ON public.audit_events; DROP FUNCTION public.%s()", auditTrigger, auditFunction)); err != nil {
+	if _, err := fixture.pool.Exec(ctx, fmt.Sprintf("DROP TRIGGER %s ON public.audit_events", auditTrigger)); err != nil {
 		t.Fatalf("remove forced publication audit failure trigger: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, fmt.Sprintf("DROP FUNCTION public.%s()", auditFunction)); err != nil {
+		t.Fatalf("remove forced publication audit failure function: %v", err)
 	}
 
 	type publishResult struct {
