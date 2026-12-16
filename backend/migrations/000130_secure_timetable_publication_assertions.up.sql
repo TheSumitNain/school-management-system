@@ -96,7 +96,7 @@ BEGIN
    WHERE key_id=p_key_id
    FOR SHARE;
   IF NOT FOUND OR v_fingerprint IS DISTINCT FROM public.digest(p_key,'sha256')
-     OR (NOT v_signing_enabled AND (v_verify_until IS NULL OR v_verify_until < statement_timestamp())) THEN
+     OR (NOT v_signing_enabled AND (v_verify_until IS NULL OR v_verify_until <= statement_timestamp())) THEN
     RAISE EXCEPTION 'invalid timetable publication assertion' USING ERRCODE='PZ001';
   END IF;
 
