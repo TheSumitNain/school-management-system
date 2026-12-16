@@ -2359,3 +2359,10 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Expanded `TestTimetablePublicationEndpointsRejectInvalidVersionPathBeforeService` so both preview and publish endpoints independently cover all three invalid path-ID classes: nonnumeric, zero and negative.
 - Every case asserts HTTP 400 and verifies the publication service is not invoked. This complements the authenticated-middleware-scope and invalid-payload handler regressions; no handler production behavior changed.
 - Source commit: `82bb0626ee6b37e2d5c924e7bbe23e84c3cf8fe6`. **NOT EXECUTED:** focused handler tests remain pending; do not infer a test pass from source changes.
+
+
+## 2026-12-16 — Leave-cancellation race assertions made non-vacuous
+
+- Strengthened the shared cancellation/publication race helper with a precondition that approval created exactly one attendance projection for the future one-day leave before the mutex race begins.
+- After both writers commit, the test now verifies the projection is gone and checks the corresponding leave-cancellation and projection-removal audit events. This prevents the zero-projection assertion from passing if the setup had never created a projection.
+- Source commit: `c6171df974b9e7f726b68ae9ee111414173d960d`. **NOT EXECUTED:** PostgreSQL integration tests remain pending; this is source-level assertion strengthening, not runtime validation. No production code, migration, persistent DB, role, grant or operational timetable read path changed.
