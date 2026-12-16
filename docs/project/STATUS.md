@@ -10212,3 +10212,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **CONFIRMED:** current API opens only the runtime pool and closes it after the server exits. Publisher connection helper returns a separate pool whose caller must own cleanup; repository constructors do not own or close supplied pools.
 - **BLOCKED / NOT APPROVED:** do not wire or activate a publisher pool until deployment identity/effective ACL, DB-side assertion verifier, key custody/rotation, and crypto implementation approvals are supplied. Current API continues to construct NewAcademicRepository(db), keeping publication unavailable with no runtime-pool fallback.
 - No source lifecycle defect was found in the current single-pool topology; no speculative pool abstraction was added. No database, role, grant, migration, extension, secret, or deployment setting changed. No duplicate CI workflow was dispatched.
+
+
+## 2026-12-16 — HMAC assertion integration audit
+
+- **DONE:** traced Go assertion canonicalization/signing/nonce primitives through the production publication writer to V129; detailed evidence is in timetable concurrency audit §172.
+- **CONFIRMED GAP:** the writer does not sign or transport assertion metadata; V129 has no database verifier, key lookup, freshness check or replay ledger. V129 still grants EXECUTE to school_runtime when present. Existing HMAC tests are primitive-only, not database-boundary proof.
+- **BLOCKED:** no V130 or writer activation until deployment owner approves database crypto primitive/install authority, trusted schema, key custody/rotation, clock/freshness policy, effective publisher identity/ACL and dedicated pool lifecycle.
+- No source, database, role, grant, migration, extension, secret or deployment setting changed. No persistent database was accessed and no duplicate CI workflow was dispatched.
