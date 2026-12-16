@@ -1,3 +1,15 @@
+## CURRENT STATUS — Structured publication blockers added (2026-12-16)
+
+- **DONE:** Preview blockers now include stable code/kind, date, timetable entry ID, section ID where applicable, related entry ID for conflicts, operational record type/ID and concise message.
+- **DONE:** Preview exposes candidate version, effective interval, affected dates/sections/teachers/rooms, blockers, warnings and `can_publish`.
+- **DONE (tests):** Detached legacy uncovered and active substitution blockers assert exact operational record identities; handler test asserts affected sections and `can_publish`.
+- **DONE (tests added):** Both real transaction orders are covered: writer-first with competing publishers; publisher-first with a real schedule writer queued behind the publisher.
+- **RUNNING:** Backend CI `49722800842` for code/test head `34941e6aed7367afa65fa0fd7f213eb38dde2f4f`.
+- **PENDING:** Exact-head CI/race stabilization; then frontend preview/confirm. Operational timetable consumers remain unchanged.
+- No persistent `school_management`, production DB, role/grant setup or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication race suite and input validation queued (2026-12-16)
 
 - **DONE (tests added):** Writer-first race uses real period writer held on its period row; competing publishers wait on timezone row, then exactly one publishes and one conflicts.
