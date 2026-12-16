@@ -10385,3 +10385,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NEXT PENDING:** Resolve publication key custody/rotation and the exact publisher identity/effective ACL trust boundary before implementation. After those owner decisions, design a narrowly scoped verifier/replay migration and writer handoff; do not invent secret material or activate the publisher.
 - **CI:** Backend CI run `49812572166` and Frontend CI run `49812572226` were still in progress at last observation. No full pass is claimed.
 - **SAFETY:** No DB access, migrations, role/ACL changes, key/config additions, publisher activation, credentials or deployment settings changed.
+
+
+## 2026-12-16 — Publisher identity and key custody gate
+
+- **DONE:** Reconciled the existing dedicated-publisher config with V129 and API startup. Config requires `school_timetable_publisher` and has no runtime credential fallback, but V129 still grants EXECUTE to `school_runtime`; the intended publisher role is not granted in the migration.
+- **STARTUP:** API currently validates publisher credentials only; it does not open a publisher pool or inject it into the academic repository. Publication remains unavailable and there is no runtime fallback.
+- **KEY CUSTODY:** Existing security docs require secret-manager custody and coordinated rotation generally, but do not define publication key IDs, overlap, revocation or recovery. TOTP and Parent OTP keys remain separate-purpose.
+- **DOCS:** Audit §194 records the concrete identity mismatch and owner decisions required. No code-only default can safely resolve production identity/key custody.
+- **NEXT PENDING:** Obtain explicit deployment-owner decisions for publisher login/ACL/RLS, key source and lifecycle, CI provisioning, rollback and recovery. After approval, align V129 grants and audit assertions with the dedicated identity, then implement verifier/replay migration and writer signing/pool lifecycle in one reviewed sequence.
+- **CI:** Backend run `49812940381` and Frontend run `49812940437` remain in progress at last observation; frontend production build passed, but Playwright shards and backend job have not completed. No full CI pass is claimed.
+- **SAFETY:** No DB access, migration, role/grant/ACL change, secret, config, publisher pool or deployment setting changed.
