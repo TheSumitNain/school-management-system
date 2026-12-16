@@ -23,6 +23,8 @@ var (
 	ErrTimetableTeacherConflict = errors.New("teacher is already scheduled in this period")
 	ErrTimetableSectionConflict = errors.New("section already has a class in this period")
 	ErrInvalidTimetableInput = errors.New("invalid timetable input")
+	ErrTimetablePublicationBlocked = errors.New("timetable publication is blocked by conflicts or unresolved dependencies")
+	ErrTimetablePublicationConflict = errors.New("timetable publication chain changed; reload the impact preview")
 )
 
 type TimetablePeriod struct {
