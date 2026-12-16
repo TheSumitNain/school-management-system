@@ -49,6 +49,7 @@ func TestFindTimetablePublicationScheduleConflictsRejectsInvalidDatesAndWeekdays
 	}{
 		{name: "invalid date", dates: []string{"2026-02-30"}},
 		{name: "non canonical date", dates: []string{"2026-2-3"}},
+		{name: "year-zero date", dates: []string{"0000-12-31"}},
 		{name: "duplicate date", dates: []string{"2026-12-14", "2026-12-14"}},
 		{name: "invalid weekday", entries: []TimetableEntry{{ID: 3, DayOfWeek: 0}}, dates: []string{"2026-12-14"}},
 	}
