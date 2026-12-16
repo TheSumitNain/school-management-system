@@ -10323,3 +10323,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE:** Added audit §187 describing separate exact-credential captures for `school_runtime` and `school_timetable_publisher`, how to distinguish effective-role catalog inspection from proof of actual API session identity, and safe handling of evidence.
 - **NOT RUN:** No database connection or SQL audit was executed. Commands are documented for a deployment-owner-approved evidence window only.
 - **NEXT PENDING:** Continue source-only review while CI completes; obtain explicit approval before collecting deployment role/ACL evidence.
+
+
+## 2026-12-16 — Publication caller inventory completed
+
+- **DONE:** Traced the only reviewed application publication path end-to-end: authenticated `POST /school/timetable/versions/:versionID/publish` with `timetable.manage` → handler → service → repository writer. The writer performs live RBAC, timezone row lock, schedule mutex and complete impact reload before V129.
+- **CONFIRMED:** V129 is independently callable as a SECURITY DEFINER routine, and V129 migration grants direct EXECUTE to `school_runtime`. Therefore HTTP middleware does not close the SQL trust boundary. The API composition still has no active publisher pool; absent publication DB fails closed with 503 and no runtime fallback.
+- **DOCS:** Audit §188 records the caller inventory, exact distinction between the protected HTTP path and direct SQL path, and release implication.
+- **NEXT PENDING:** Continue source-only review of V129's database-side authorization and transaction-state assumptions; identify which checks can be verified from PostgreSQL transaction/catalog state versus those requiring a signed assertion. Do not implement verifier/keyring/migrations or change ACLs before deployment-owner approval.
+- **CI:** Current branch head `69268923390bbf0736468be945abda4e4a9e77fe` has no completed commit status recorded yet; do not claim CI green.
+- **SAFETY:** No DB access, migration, role/grant change, publisher activation, credential, secret or deployment setting changed. PR #8 remains OPEN + DRAFT; `main` untouched.
