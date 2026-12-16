@@ -2946,7 +2946,7 @@ For each of the six public functions, the approved direct ACL intent is:
 - Function owner: `school_owner` with owner privileges.
 - `school_runtime`: EXECUTE only, as already provisioned by the existing migrations.
 - PUBLIC: no EXECUTE.
-- `school_timetable_publisher`: no direct EXECUTE grant unless a separately reviewed deployment contract explicitly requires it; the Go publisher login's present call route must be checked against the actual configured identity and effective privilege model before deciding.
+- `school_timetable_publisher`: the dedicated Go publisher pool directly invokes V129, so this login (or a specifically approved role it can SET/INHERIT) must have effective EXECUTE on V129. The current V129 migration grants only `school_runtime`; therefore publisher EXECUTE is an explicit deployment-provisioning gap until a reviewed grant/membership is evidenced. Do not silently assume the publisher inherits runtime privileges.
 - Every other role: no direct EXECUTE grant unless individually enumerated and approved.
 
 Do not infer that direct ACL intent equals effective privileges. Before migration, inspect PUBLIC, direct ACL entries, inherited role memberships and `has_function_privilege` for every login role. A role may receive EXECUTE through a group membership even when its name is absent from `proacl`.
@@ -2968,3 +2968,18 @@ For a migration that changes only the six functions' search paths (no verifier, 
 Changing only a function-local path is reversible at the catalog configuration level, but rollback still needs a release decision: reverting to `pg_catalog, public` restores the broader namespace exposure. Down migration availability is not a recommendation to downgrade production automatically. If the path change is found to break an application dependency, stop publication writes through the affected release, diagnose on the disposable clone, and choose a coordinated forward fix or explicitly approved rollback.
 
 **Decision:** this creates a separable, reviewable path-hardening candidate that does not depend on the HMAC verifier. It is still a proposed migration, not an executable migration file, and must not be applied to `school_management` without the deployment-owner preflight and explicit approval.
+
+
+## 127. Dedicated publisher function EXECUTE prerequisite (2026-12-16)
+
+A focused call-site review exposed a privilege requirement that must be explicit in the publisher provisioning contract:
+
+- `database.ConnectTimetablePublisher` opens a separate PostgreSQL pool using the configured dedicated publisher identity. Its source comment names the intended role `school_timetable_publisher`; the helper is opt-in and is not wired into API startup.
+- `AcademicRepository.PublishTimetableVersion` executes `SELECT ... FROM public.publish_timetable_version(...)` through that publisher transaction. PostgreSQL checks EXECUTE privilege for the connected publisher identity (or an effective inherited/assumed role) before entering the SECURITY DEFINER function.
+- V129 currently revokes PUBLIC EXECUTE and conditionally grants EXECUTE only to `school_runtime`. The V129 function body then invokes V124 readiness under its `school_owner` SECURITY DEFINER context; the publisher does not need a direct V124 grant for that nested call.
+- Consequently, a separately provisioned publisher login with no approved runtime-role membership cannot call V129 under the current migration ACL. The current source tree does not prove that the dedicated publisher login has any membership or inherited EXECUTE path. Do not infer that it does.
+- The correct eventual deployment contract must explicitly choose and document one narrow path: direct EXECUTE on V129 for `school_timetable_publisher`, or membership in a dedicated NOLOGIN capability role holding only the required V129 EXECUTE (and other separately inventoried publication-query privileges). Do not grant the publisher broad runtime membership merely to make the call work.
+- The six-function ACL matrix therefore has distinct expectations: `school_runtime` retains its existing EXECUTE entry points; the dedicated publisher needs only the specifically approved V129 call capability; it does not automatically need direct V122/V124 EXECUTE. Effective privilege checks must include inherited paths and reject unexpected access to V122 mutation entry points.
+- This is a deployment provisioning prerequisite, not a reason to modify V129 now. The publisher pool is currently opt-in/offline, no role/grant change was made, and API startup remains runtime-only.
+
+**Required next check:** inspect the complete publisher query footprint (`timetableAuthorize`, timezone lock, schedule mutex, publication-impact loader and V129 call) and derive the minimum table/function ACL set for the dedicated publisher identity. Then add a deployment-owner-approved provisioning artifact and restricted-role integration test before enabling the pool. Until then, publisher-backed publication remains unavailable by design; do not fall back to runtime credentials.
