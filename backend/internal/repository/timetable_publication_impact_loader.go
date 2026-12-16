@@ -268,17 +268,26 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			if resolveErr != nil {
 				return nil, fmt.Errorf("resolve candidate timetable for section %d on %s: %w", sectionID, date, resolveErr)
 			}
-			if selected == nil {
-				return nil, fmt.Errorf("no effective timetable publication for section %d on %s after candidate append", sectionID, date)
-			}
-			bySection[sectionID] = selected.TimetableVersionID
-			selectedVersionIDs[selected.TimetableVersionID] = struct{}{}
 			previous, previousErr := ResolveTimetablePublicationForDate(
 				existingPublications, schoolID, academicYearID, sectionID, date, yearStart, yearEnd,
 			)
 			if previousErr != nil {
 				return nil, fmt.Errorf("resolve existing timetable for section %d on %s: %w", sectionID, date, previousErr)
 			}
+			if selected == nil {
+				// No publication in either state means this section continues
+				// using its legacy timetable. This is expected when a section
+				// override is published before the school-default baseline.
+				bySection[sectionID] = 0
+				previousBySection[sectionID] = 0
+				changedSections[sectionID] = previous != nil
+				snapshot.Selections = append(snapshot.Selections, TimetablePublicationImpactSelection{
+					Date: date, SectionID: sectionID, ScopeType: "legacy",
+				})
+				continue
+			}
+			bySection[sectionID] = selected.TimetableVersionID
+			selectedVersionIDs[selected.TimetableVersionID] = struct{}{}
 			if previous != nil {
 				previousBySection[sectionID] = previous.TimetableVersionID
 				selectedVersionIDs[previous.TimetableVersionID] = struct{}{}
