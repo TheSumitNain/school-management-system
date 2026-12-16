@@ -26,6 +26,11 @@ type Config struct {
 	DBPassword string
 	DBSSLMode  string
 
+	// Dedicated identity reserved for timetable publication. Optional until
+	// deployment provisions the restricted publisher role.
+	TimetablePublisherDBUser     string
+	TimetablePublisherDBPassword string
+
 	JWTSecret              string
 	JWTIssuer              string
 	JWTAccessExpiryMinutes int
@@ -113,6 +118,8 @@ func Load() Config {
 		DBName:                 os.Getenv("DB_NAME"),
 		DBPassword:             os.Getenv("DB_PASSWORD"),
 		DBSSLMode:              dbSSLMode,
+		TimetablePublisherDBUser:     strings.TrimSpace(os.Getenv("TIMETABLE_PUBLISHER_DB_USER")),
+		TimetablePublisherDBPassword: os.Getenv("TIMETABLE_PUBLISHER_DB_PASSWORD"),
 		JWTSecret:              os.Getenv("JWT_SECRET"),
 		JWTIssuer:              jwtIssuer,
 		JWTAccessExpiryMinutes: jwtAccessExpiry,
@@ -153,6 +160,27 @@ func (cfg Config) ValidateDatabase() error {
 		)
 	}
 
+	return nil
+}
+
+// ValidateTimetablePublisherDatabase validates the optional dedicated publisher
+// credentials. It never defaults to the runtime DB identity. The credentials
+// must be configured together and use the one approved login role name.
+func (cfg Config) ValidateTimetablePublisherDatabase() error {
+	userConfigured := strings.TrimSpace(cfg.TimetablePublisherDBUser) != ""
+	passwordConfigured := cfg.TimetablePublisherDBPassword != ""
+	if !userConfigured && !passwordConfigured {
+		return nil
+	}
+	if !userConfigured || !passwordConfigured {
+		return fmt.Errorf("TIMETABLE_PUBLISHER_DB_USER and TIMETABLE_PUBLISHER_DB_PASSWORD must be configured together")
+	}
+	if strings.TrimSpace(cfg.TimetablePublisherDBUser) != "school_timetable_publisher" {
+		return fmt.Errorf("TIMETABLE_PUBLISHER_DB_USER must be school_timetable_publisher")
+	}
+	if strings.TrimSpace(cfg.TimetablePublisherDBPassword) == "" {
+		return fmt.Errorf("TIMETABLE_PUBLISHER_DB_PASSWORD must not be blank")
+	}
 	return nil
 }
 
