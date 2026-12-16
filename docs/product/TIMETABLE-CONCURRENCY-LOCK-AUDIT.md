@@ -3437,3 +3437,15 @@ The test-only timezone barrier now has a captured backend PID, and the competing
 - The helper retains a bounded 15-second deadline and emits the blocker PID and observed query text on timeout. It does not change production lock behavior.
 
 Code commits: `3663238010ebe1216985f93393a0356bcd4c32da` and `15a8a3f7af696566f97d6827eb5ca13ad605c3f4`. Exact-head PostgreSQL integration acceptance remains pending.
+
+
+## 143. Publisher draft-row barrier also bound to its exact blocker PID (2026-12-16)
+
+The publisher's initial wait assertion now uses the same blocker-identity method as the competing writer assertion:
+
+- The test captures `pg_backend_pid()` from the transaction holding the second draft's `timetable_versions` row.
+- The publisher must be in a `transactionid` lock wait whose `pg_blocking_pids(pid)` contains that exact version-barrier PID, with query text matching `%timetable_versions%`.
+- This prevents an unrelated lock waiter from satisfying the publisher-first precondition. The later timezone barrier similarly identifies its exact PID and requires the writer to be blocked by that PID while executing the school-row lock query.
+- The generic result-aware observer remains for the uniquely marked timezone-barrier request, where its SQL comment identifies the operation directly.
+
+Code commit: `b69580dc6ff45961007744ca8fd737f1042193b4`. The exact-head Backend CI is queued; no acceptance is claimed yet.
