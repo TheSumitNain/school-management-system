@@ -20,8 +20,10 @@ type TimetablePublication struct {
 	WeekdayMask             int    `json:"weekday_mask"`
 	Priority                int    `json:"priority"`
 	TimetableVersionID      int64  `json:"timetable_version_id"`
-	EffectiveFrom           string `json:"effective_from"`
-	SupersedesPublicationID *int64 `json:"supersedes_publication_id,omitempty"`
+	EffectiveFrom           string    `json:"effective_from"`
+	EffectiveUntilExclusive string    `json:"effective_until_exclusive,omitempty"`
+	SupersedesPublicationID *int64   `json:"supersedes_publication_id,omitempty"`
+	PublishedAt              time.Time `json:"published_at,omitempty"`
 }
 
 type timetablePublicationChainKey struct {
