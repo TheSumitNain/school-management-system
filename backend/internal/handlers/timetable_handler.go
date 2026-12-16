@@ -79,6 +79,8 @@ func timetableQueryID(c *gin.Context,key string)(int64,bool){raw:=strings.TrimSp
 func timetableError(c *gin.Context,err error,resource string){
 	switch{
 	case errors.Is(err,repository.ErrTimetableAccessDenied):c.JSON(http.StatusForbidden,gin.H{"status":"error","message":"You are not authorized to manage this timetable"})
+	case errors.Is(err, repository.ErrTimetablePublicationAuthorization):
+		c.JSON(http.StatusForbidden, gin.H{"status": "error", "code": "timetable_publication_authorization_failed", "message": "You are not authorized to publish this timetable. Reload and try again."})
 	case errors.Is(err,repository.ErrTimetableNotFound):c.JSON(http.StatusNotFound,gin.H{"status":"error","message":resource+" not found"})
 	case errors.Is(err,repository.ErrTimetableTeacherConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_teacher_conflict","message":"This teacher is already scheduled in another class during the selected period. Choose another teacher or period."})
 	case errors.Is(err,repository.ErrTimetableSectionConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_section_conflict","message":"This section already has a class during the selected period. Choose another period."})
