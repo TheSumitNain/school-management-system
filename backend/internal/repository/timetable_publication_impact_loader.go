@@ -206,6 +206,8 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		return nil, fmt.Errorf("candidate publication has no affected school-local dates in the academic year")
 	}
 
+	existingPublications := append([]TimetablePublication(nil), publications...)
+
 	// Use a non-persisted sentinel identity only for hypothetical resolution.
 	// It cannot collide with a real identity sequence value.
 	hypothetical := plan.Publication
@@ -248,26 +250,43 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 	selectedVersionIDs := map[int64]struct{}{candidate.VersionID: {}}
 	selectedByDate := make(map[string]map[int64]int64, len(affectedDates))
+	previousByDate := make(map[string]map[int64]int64, len(affectedDates))
+	changedByDate := make(map[string]map[int64]bool, len(affectedDates))
 	for _, date := range affectedDates {
 		bySection := make(map[int64]int64, len(sectionIDs))
+		previousBySection := make(map[int64]int64, len(sectionIDs))
+		changedSections := make(map[int64]bool, len(sectionIDs))
 		for _, sectionID := range sectionIDs {
 			selected, resolveErr := ResolveTimetablePublicationForDate(
 				publications, schoolID, academicYearID, sectionID, date, yearStart, yearEnd,
 			)
 			if resolveErr != nil {
-				return nil, fmt.Errorf("resolve effective timetable for section %d on %s: %w", sectionID, date, resolveErr)
+				return nil, fmt.Errorf("resolve candidate timetable for section %d on %s: %w", sectionID, date, resolveErr)
 			}
 			if selected == nil {
-				return nil, fmt.Errorf("no effective timetable publication for section %d on %s", sectionID, date)
+				return nil, fmt.Errorf("no effective timetable publication for section %d on %s after candidate append", sectionID, date)
 			}
 			bySection[sectionID] = selected.TimetableVersionID
 			selectedVersionIDs[selected.TimetableVersionID] = struct{}{}
+			previous, previousErr := ResolveTimetablePublicationForDate(
+				existingPublications, schoolID, academicYearID, sectionID, date, yearStart, yearEnd,
+			)
+			if previousErr != nil {
+				return nil, fmt.Errorf("resolve existing timetable for section %d on %s: %w", sectionID, date, previousErr)
+			}
+			if previous != nil {
+				previousBySection[sectionID] = previous.TimetableVersionID
+				selectedVersionIDs[previous.TimetableVersionID] = struct{}{}
+			}
+			changedSections[sectionID] = previous == nil || previous.TimetableVersionID != selected.TimetableVersionID
 			snapshot.Selections = append(snapshot.Selections, TimetablePublicationImpactSelection{
 				Date: date, SectionID: sectionID, PublicationID: selected.ID,
 				VersionID: selected.TimetableVersionID, ScopeType: selected.ScopeType, Priority: selected.Priority,
 			})
 		}
 		selectedByDate[date] = bySection
+		previousByDate[date] = previousBySection
+		changedByDate[date] = changedSections
 	}
 
 	versionIDs := make([]int64, 0, len(selectedVersionIDs))
@@ -313,28 +332,31 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 	entryRows.Close()
 
-	// Build date/entry pairs from the resolved effective schedule only.
+	// Validate assignments for new candidate allocations and identify old
+	// effective entries that would be detached by the hypothetical append.
 	impactDates := make([]string, 0)
 	impactEntryIDs := make([]int64, 0)
 	futureImpactDates := make([]string, 0)
 	futureImpactEntryIDs := make([]int64, 0)
 	for _, date := range affectedDates {
 		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationDate(snapshot.Entries, selectedByDate[date], date)
-		if filterErr != nil {
-			return nil, filterErr
-		}
+		if filterErr != nil { return nil, filterErr }
+		afterIDsBySection := make(map[int64]map[int64]struct{})
 		for _, entry := range effectiveEntries {
-			// Assignment eligibility is a publication gate only for entries
-			// introduced by this candidate. Unchanged override scopes are
-			// evaluated for schedule collisions, not revalidated as a side effect.
-			if entry.TimetableVersionID == nil || *entry.TimetableVersionID != candidate.VersionID {
-				continue
-			}
+			if afterIDsBySection[entry.SectionID] == nil { afterIDsBySection[entry.SectionID] = make(map[int64]struct{}) }
+			afterIDsBySection[entry.SectionID][entry.ID] = struct{}{}
+			if entry.TimetableVersionID == nil || *entry.TimetableVersionID != candidate.VersionID { continue }
 			impactDates = append(impactDates, date)
 			impactEntryIDs = append(impactEntryIDs, entry.ID)
+		}
+		previousEntries, previousErr := effectiveTimetableEntriesForPublicationDate(snapshot.Entries, previousByDate[date], date)
+		if previousErr != nil { return nil, previousErr }
+		for _, oldEntry := range previousEntries {
+			if !changedByDate[date][oldEntry.SectionID] { continue }
+			if _, stillPresent := afterIDsBySection[oldEntry.SectionID][oldEntry.ID]; stillPresent { continue }
 			if date >= schoolToday {
 				futureImpactDates = append(futureImpactDates, date)
-				futureImpactEntryIDs = append(futureImpactEntryIDs, entry.ID)
+				futureImpactEntryIDs = append(futureImpactEntryIDs, oldEntry.ID)
 			}
 		}
 	}
