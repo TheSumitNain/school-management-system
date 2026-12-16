@@ -3,8 +3,8 @@ package repository
 import (
 	"context"
 	"fmt"
-	"time"
 	"sort"
+	"time"
 )
 
 type TimetablePublicationImpactInput struct {
@@ -134,7 +134,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 	publicationRows.Close()
 
-	plan, err = PrepareTimetablePublicationAppend(publications, candidate, yearStart, yearEnd)
+	plan, err := PrepareTimetablePublicationAppend(publications, candidate, yearStart, yearEnd)
 	if err != nil {
 		return nil, err
 	}
@@ -255,10 +255,12 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 
 	for _, date := range affectedDates {
 		parsed, parseErr := time.Parse("2006-01-02", date)
-		parsedWeekday := int(parsed.Weekday())
-		if parsedWeekday == 0 { parsedWeekday = 7 }
 		if parseErr != nil {
 			return nil, parseErr
+		}
+		parsedWeekday := int(parsed.Weekday())
+		if parsedWeekday == 0 {
+			parsedWeekday = 7
 		}
 		effectiveEntries := make([]TimetableEntry, 0)
 		for _, entry := range snapshot.Entries {
