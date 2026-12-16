@@ -2305,3 +2305,13 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Reviewed `waitForSchoolScheduleMutexWaiters`: it matches the exact two-key advisory-lock identity derived from `school-schedule-write:<school_id>` and counts only ungranted advisory locks. No helper change was indicated.
 - **NOT EXECUTED:** this is source/fixture review, not runtime validation. Exact-head PostgreSQL integration and `go vet` remain pending.
 - No runtime code, migration, persistent DB, role/grant, or operational timetable read-path change.
+
+
+## 133. Publication versus linked assignment replacement resolution (2026-12-16)
+
+- Extended `TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolScheduleMutexPostgresIntegration` to exercise the replacement branch of `EndTeacherSubjectAssignmentWithResolutions`, not only removal. The fixture creates a second active teaching principal with the system Teacher role and a matching active subject assignment.
+- The linked legacy weekly entry is reassigned to that exact replacement teacher/assignment while the original assignment is ended. Publication of the empty school-default Monday candidate races on the same school-schedule mutex.
+- The test requires both operations to queue before barrier release, then verifies the entry remains present and points to the replacement principal/assignment, the original assignment's inclusive end date is school-local today, and the candidate version is published.
+- Existing assignment/substitution concurrency coverage separately exercises replacement-row locking and substitution creation ordering. This added scenario ties replacement resolution directly to publication's impact reload.
+- Source commits `bab93f44` and `9a768da9`. **NOT EXECUTED:** PostgreSQL integration and `go vet` remain pending; no pass is claimed.
+- No runtime product code, migration, persistent DB, role/grant, or operational timetable read-path change.
