@@ -1455,6 +1455,8 @@ func TestStaffTimetableAndWorkloadRoutesEnforceLivePermissions(t *testing.T) {
 		{"period create", http.MethodPost, "/school/timetable/periods", `{"academic_year_id":1,"period_number":1,"name":"Period 1","starts_at":"09:00","ends_at":"09:40"}`, "timetable.manage"},
 		{"period update", http.MethodPatch, "/school/timetable/periods/1", `{"academic_year_id":1,"period_number":1,"name":"Period 1","starts_at":"09:00","ends_at":"09:40"}`, "timetable.manage"},
 		{"entries read", http.MethodGet, "/school/timetable/entries?academic_year_id=1", "", "timetable.read"},
+		{"publication preview", http.MethodPost, "/school/timetable/versions/502/publication-preview", `{"effective_from":"2026-12-21"}`, "timetable.manage"},
+		{"publish version", http.MethodPost, "/school/timetable/versions/502/publish", `{"effective_from":"2026-12-21","reason":"Approved timetable"}`, "timetable.manage"},
 		{"entry create", http.MethodPost, "/school/timetable/entries", `{"academic_year_id":1,"section_id":1,"subject_id":1,"teacher_principal_id":41,"period_id":1,"weekday":1}`, "timetable.manage"},
 		{"entry delete", http.MethodDelete, "/school/timetable/entries/1", "", "timetable.manage"},
 	}
