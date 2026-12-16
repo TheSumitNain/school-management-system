@@ -39,12 +39,15 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	suffix := fmt.Sprint(time.Now().UnixNano())
-	var classID, sectionID, subjectID, teacherID, assignmentID, teacherRoleID int64
+	var classID, sectionID, overrideSectionID, subjectID, teacherID, assignmentID, overrideAssignmentID, teacherRoleID int64
 	if err := tx.QueryRow(ctx, "INSERT INTO public.classes(school_id,name) VALUES($1,$2) RETURNING id", fixture.schoolID, "Impact Class "+suffix).Scan(&classID); err != nil {
 		t.Fatalf("create impact class: %v", err)
 	}
 	if err := tx.QueryRow(ctx, "INSERT INTO public.sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'A') RETURNING id", fixture.schoolID, academicYearID, classID).Scan(&sectionID); err != nil {
 		t.Fatalf("create impact section: %v", err)
+	}
+	if err := tx.QueryRow(ctx, "INSERT INTO public.sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'B') RETURNING id", fixture.schoolID, academicYearID, classID).Scan(&overrideSectionID); err != nil {
+		t.Fatalf("create override impact section: %v", err)
 	}
 	if err := tx.QueryRow(ctx, "INSERT INTO public.subjects(school_id,name) VALUES($1,$2) RETURNING id", fixture.schoolID, "Impact Subject "+suffix).Scan(&subjectID); err != nil {
 		t.Fatalf("create impact subject: %v", err)
@@ -71,6 +74,12 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		VALUES($1,$2,$3,$4,$5,$6,$7::date) RETURNING id`,
 		fixture.schoolID, academicYearID, sectionID, subjectID, teacherID, fixture.adminPrincipalID, schoolToday).Scan(&assignmentID); err != nil {
 		t.Fatalf("create impact teacher assignment: %v", err)
+	}
+	if err := tx.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
+		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
+		VALUES($1,$2,$3,$4,$5,$6,$7::date) RETURNING id`,
+		fixture.schoolID, academicYearID, overrideSectionID, subjectID, teacherID, fixture.adminPrincipalID, schoolToday).Scan(&overrideAssignmentID); err != nil {
+		t.Fatalf("create override impact teacher assignment: %v", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatalf("commit publication impact fixture: %v", err)
@@ -99,17 +108,49 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("create impact timetable entry: %v", err)
 	}
 
+	// Seed a separately published section override for section B. The
+	// school-default candidate must affect section A without replacing B's
+	// independently selected override timetable.
+	overrideVersion, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: academicYearID, ScopeType: "section_override", SectionID: &overrideSectionID,
+		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 10, Name: "Impact Monday Override",
+	})
+	if err != nil { t.Fatalf("create section override timetable version: %v", err) }
+	overrideSet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, overrideVersion.ID, "Override clock", 1)
+	if err != nil { t.Fatalf("create override timing set: %v", err) }
+	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, overrideVersion.ID, 1, "working", &overrideSet.ID); err != nil {
+		t.Fatalf("set override Monday working: %v", err)
+	}
+	overridePeriod, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, overrideVersion.ID, overrideSet.ID, 1, "Override Period", "10:00", "10:40", false)
+	if err != nil { t.Fatalf("create override period: %v", err) }
+	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, overrideVersion.ID, overrideSectionID, overrideAssignmentID, overridePeriod.ID, 1, nil); err != nil {
+		t.Fatalf("create override timetable entry: %v", err)
+	}
+	if _, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, overrideVersion.ID, PublishTimetableVersionInput{
+		EffectiveFrom: effectiveFrom, Reason: "Existing section override",
+	}); err != nil {
+		t.Fatalf("publish existing section override: %v", err)
+	}
+
 	snapshot, err := repo.LoadTimetablePublicationImpact(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, TimetablePublicationImpactInput{
 		EffectiveFrom: effectiveFrom, Reason: "Initial timetable publication impact integration",
 	})
 	if err != nil {
 		t.Fatalf("load timetable publication impact: %v", err)
 	}
-	if len(snapshot.AffectedDates) == 0 || len(snapshot.Selections) != len(snapshot.AffectedDates) {
+	if len(snapshot.AffectedDates) == 0 || len(snapshot.Selections) != len(snapshot.AffectedDates)*2 {
 		t.Fatalf("unexpected affected dates/selections: dates=%d selections=%d", len(snapshot.AffectedDates), len(snapshot.Selections))
 	}
-	if len(snapshot.Entries) != 1 || len(snapshot.Conflicts) != 0 || len(snapshot.Blockers) != 0 {
+	if len(snapshot.Entries) != 2 || len(snapshot.Conflicts) != 0 || len(snapshot.Blockers) != 0 {
 		t.Fatalf("unexpected impact snapshot: entries=%d conflicts=%+v blockers=%+v", len(snapshot.Entries), snapshot.Conflicts, snapshot.Blockers)
+	}
+	for _, selection := range snapshot.Selections {
+		if selection.SectionID == sectionID && selection.VersionID != version.ID {
+			t.Fatalf("default candidate not selected for section A: %+v", selection)
+		}
+		if selection.SectionID == overrideSectionID && (selection.VersionID != overrideVersion.ID || selection.ScopeType != "section_override") {
+			t.Fatalf("section override was not preserved for section B: %+v", selection)
+		}
 	}
 	if snapshot.Plan.Publication.TimetableVersionID != version.ID || snapshot.Plan.Publication.EffectiveFrom != effectiveFrom {
 		t.Fatalf("unexpected hypothetical publication plan: %+v", snapshot.Plan.Publication)
@@ -118,8 +159,8 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if err := fixture.pool.QueryRow(ctx, "SELECT count(*) FROM public.timetable_publications WHERE school_id=$1 AND academic_year_id=$2", fixture.schoolID, academicYearID).Scan(&publicationCount); err != nil {
 		t.Fatalf("verify read-only impact left publication ledger unchanged: %v", err)
 	}
-	if publicationCount != 0 {
-		t.Fatalf("impact loader wrote %d publication ledger rows; want read-only behavior", publicationCount)
+	if publicationCount != 1 {
+		t.Fatalf("impact loader changed publication ledger count to %d; want existing override row only", publicationCount)
 	}
 
 	// An assignment that expires before the candidate's effective Monday
@@ -189,8 +230,8 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if err := fixture.pool.QueryRow(ctx, "SELECT count(*) FROM public.timetable_publications WHERE school_id=$1 AND academic_year_id=$2", fixture.schoolID, academicYearID).Scan(&rollbackLedgerCount); err != nil {
 		t.Fatalf("verify publication rollback ledger: %v", err)
 	}
-	if rollbackLedgerCount != 0 {
-		t.Fatalf("failed publication left %d ledger rows; want rollback", rollbackLedgerCount)
+	if rollbackLedgerCount != 1 {
+		t.Fatalf("failed publication changed ledger count to %d; want only the pre-existing override row", rollbackLedgerCount)
 	}
 	var rollbackStatus string
 	if err := fixture.pool.QueryRow(ctx, "SELECT status FROM public.timetable_versions WHERE id=$1 AND school_id=$2", version.ID, fixture.schoolID).Scan(&rollbackStatus); err != nil {
