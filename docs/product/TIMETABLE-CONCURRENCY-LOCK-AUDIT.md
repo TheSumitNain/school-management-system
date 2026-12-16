@@ -2478,3 +2478,23 @@ A focused source pass enumerated the publication transaction and every publicati
 - The shared fixture is `newStaffLeaveIntegrationFixture` in `staff_leave_workflow_v59_integration_test.go`; it currently exposes one `*pgxpool.Pool` and creates it through the isolated `newPostgresIntegrationRepository` guard. A publisher-capable extension must provision/connect the second login only in the disposable integration database and must not reuse the user's `school_management` database.
 
 **Implementation remains gated.** No config, pool, constructor, test fixture, role, ACL, migration or production code was changed. Publisher credentials and runtime V129 EXECUTE revocation remain an explicit deployment/security approval prerequisite. The next safe step is to specify the disposable PostgreSQL role fixture and the exact transaction-identity/ACL assertions before any implementation or execution.
+
+
+### Disposable publisher-role integration fixture — safety refinement (2026-12-16)
+
+PostgreSQL roles are cluster-wide objects, not database-scoped objects. A test that connects to school_management_test can still create or drop login roles that affect every database in the same PostgreSQL cluster. Therefore the integration suite must not automatically CREATE ROLE, ALTER ROLE, GRANT membership, or DROP ROLE merely because its target database name is school_management_test. This would not be safely isolated from school_management when both databases share a cluster.
+
+Use a dedicated disposable PostgreSQL instance/cluster for role-provisioning and ACL integration. Provision the two login identities before test execution using an explicit operator-controlled setup step; the tests themselves only connect and assert. Do not have test cleanup drop cluster-wide roles. The privileged fixture/setup login must be distinct from both application logins.
+
+Suggested opt-in environment contract, following the existing restricted-runtime test pattern:
+- RUN_POSTGRES_INTEGRATION_TESTS=1 and DB_NAME=school_management_test remain mandatory.
+- STAFF_SUBSTITUTION_RUNTIME_DB_USER / STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD identify the runtime login.
+- TIMETABLE_PUBLISHER_DB_USER / TIMETABLE_PUBLISHER_DB_PASSWORD identify the publisher login.
+- Require both usernames to be exactly the intended role identities (school_runtime and school_timetable_publisher) and reject empty/whitespace credentials. Do not print passwords or connection URLs.
+- The runtime and publisher connections must use the same host, port, database and SSL mode as the privileged setup pool, but distinct login credentials. Verify session_user and current_user on both connections before assertions.
+
+Role/ACL assertions should be read-only: runtime has no EXECUTE on the exact V129 function signature; publisher has EXECUTE; publisher is a member of school_runtime with INHERIT=true and SET=false; publisher is not a member of school_owner; runtime cannot SET ROLE school_timetable_publisher; publisher cannot SET ROLE school_runtime; neither application login owns application objects or has elevated cluster attributes. Also verify publisher inherits the ordinary table/schema privileges needed by the V129 transaction. Use pg_has_role membership options / pg_auth_members inspection on the PostgreSQL 18 target rather than assuming defaults.
+
+Behavioral proofs: (1) as runtime, attempt the direct V129 call with a valid active fixture actor and expect SQLSTATE 42501; (2) as publisher, run the repository publication path with a valid fixture and prove it commits; (3) on the publication transaction, record session_user/current_user and backend PID at authorization/lock/impact/function stages through a test seam or transaction-local instrumentation, proving all stages share the publisher connection and no nested pool checkout occurred. All fixture row writes remain on the privileged setup connection; test-created rows use the existing disposable test database and cleanup/retention rules.
+
+This is a test-environment safety refinement only. No role provisioning, ACL mutation, migration, application code, or production database operation was performed. A disposable database name alone is insufficient isolation for cluster-wide role DDL.
