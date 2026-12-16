@@ -1963,3 +1963,9 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Added unit coverage for selected Monday/Wednesday dates, all-week expansion, half-open end exclusion, empty/reversed intervals and invalid day-scope masks.
 
 **Boundary:** this supplies the date list primitive for preview/impact analysis only. It does not load section schedules, resolve all sections for each date, validate conflicts/eligibility or inspect operational cover records. Exact-head backend CI is pending.
+
+
+### Section 107 follow-up — singleton interval validation
+
+- Review found the date evaluator skipped the interval parser when a weekday contained exactly one allocation. Changed it to validate every non-empty day's allocations, not only days with a pair to compare, and added a regression proving a malformed singleton interval fails closed.
+- Follow-up code/test commits: `87e356f53885922ad16ffcb3de70ea9e9c0bfe05` and `76e42da22100adec0a2eb9cab8f71d579f491c3d`. The earlier run `49716389468` was cancelled after this correction; exact-head Backend CI `49716509619` is running migrations, PostgreSQL integration tests and vet. Do not count the cancelled run as validation.
