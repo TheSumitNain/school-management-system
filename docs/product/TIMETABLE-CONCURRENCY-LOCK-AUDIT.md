@@ -3267,3 +3267,32 @@ The `lockAcademicScheduleWrite` wrapper in `academic_repository.go` has six prod
 - No source SQL, Go code, role, grant, schema, migration, or database state was changed. No tests were run.
 
 **Decision:** keep the Section 131 security hold. Do not alter helper ACLs or introduce a publisher-only capability until the full direct/wrapper/raw-SQL inventory and disposable-cluster catalog/adversarial evidence are complete.
+
+
+## 136. Handler/service boundary scan and staff-profile wrapper fan-out (2026-12-16)
+
+This pass inspected all 15 production Go handler files, all 31 production Go service files, and the remaining 18 production Go files outside the repository/handler/service directories (command entrypoints, config, database, middleware, models, and schooltime). The recursive backend tree contains 115 production Go files and 294 Go files including tests at the inspected head; the tree response was not truncated.
+
+### Handler and service findings
+
+- No handler or service file in the inspected 46-file set directly calls `lockAndVerifySchoolTimezone`, either attendance wrapper, `lockAcademicScheduleWrite`, or `lockSchoolScheduleWrite`.
+- Handlers do contain the expected mapping of timezone-unavailable/changed errors to HTTP 409 and expose the Platform Admin timezone-update endpoint. This is error/HTTP boundary handling, not another database lock caller.
+- Services validate/delegate school timezone changes through `SchoolOnboardingService`; no direct lock helper call was found in the 31 production service files.
+- Middleware attaches the school timezone/configured flag to authenticated request context. The school-calendar middleware explicitly avoids accepting a client/JWT timezone override. The `schooltime` package builds calendar objects from validated IANA identifiers and does not infer a timezone.
+- The command/config/database/model files outside those domains contained no direct lock helper call. The API route registers the Platform Admin timezone metadata endpoint.
+
+### Additional repository wrapper discovered
+
+The additional repository pass found another transitive path in `internal/repository/user_repository.go`:
+
+- `lockStaffProfileSchoolTimezone(ctx, tx, schoolID)` reads the validated calendar from context, obtains its timezone, and delegates to `lockAndVerifySchoolTimezone`.
+- Four production callers use this wrapper: staff account/profile onboarding, staff profile update, staff account disable, and staff account re-enable. Each inspected lifecycle path takes the timezone row lock before `lockSchoolScheduleWrite`, then before principal advisory/profile/account row locks.
+- This is a staff eligibility/lifecycle dependency: adding, updating, disabling, or re-enabling a staff account can affect timetable assignment and substitution eligibility. The wrapper is therefore part of the security and lock-order call graph.
+
+The earlier academic wrapper fan-out also extends into `timetable_version_repository.go`: four callers use `lockAcademicScheduleWrite` for timetable version creation, timing-set creation/update, and weekday-state updates. Together with the seven calls in `academic_repository.go`, the currently confirmed academic wrapper call sites are eleven across the two files (wrapper definition excluded).
+
+### Coverage boundary
+
+The non-repository production Go files are now covered for these symbols. The repository directory still needs a final exact file-by-file reconciliation against its 51 production Go files, and all test Go files still need targeted inspection for helper mocks/lock-order assumptions. This is not yet a repository-wide source-complete or database-effective-privilege audit. Raw SQL in migrations and other non-Go deployment artifacts also remain a separate inventory.
+
+**Decision:** no ACL or capability changes. Preserve the shared timezone-row lock before schedule/principal advisory locks. No Go/SQL/migration/role/grant/database changes were made and no tests were run.
