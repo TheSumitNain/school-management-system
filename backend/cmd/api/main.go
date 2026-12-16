@@ -58,16 +58,25 @@ func serveHTTPUntilShutdown(server *http.Server, listener net.Listener, stop <-c
 	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		if closeErr := server.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
-			return fmt.Errorf("HTTP shutdown failed: %w (force close failed: %v)", err, closeErr)
-		}
+	shutdownErr := server.Shutdown(shutdownCtx)
+	cancel()
+
+	var closeErr error
+	if shutdownErr != nil {
+		closeErr = server.Close()
 	}
 
-	err := <-serverErr
-	if err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("HTTP server stopped unexpectedly: %w", err)
+	// Always drain Serve before returning so run can safely close its database
+	// pools without leaving the HTTP goroutine alive.
+	serveErr := <-serverErr
+	if errors.Is(serveErr, http.ErrServerClosed) {
+		serveErr = nil
+	}
+	if errors.Is(closeErr, net.ErrClosed) {
+		closeErr = nil
+	}
+	if shutdownErr != nil || closeErr != nil || (serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed)) {
+		return fmt.Errorf("HTTP shutdown failed (shutdown: %v, force close: %v, serve: %v)", shutdownErr, closeErr, serveErr)
 	}
 	return nil
 }
