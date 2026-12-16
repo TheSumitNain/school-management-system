@@ -26,7 +26,7 @@ CREATE TABLE public.timetable_publication_signing_keys (
   signing_enabled BOOLEAN NOT NULL DEFAULT FALSE,
   verify_until TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT statement_timestamp(),
-  CHECK (signing_enabled OR verify_until IS NOT NULL)
+  CHECK ((signing_enabled AND verify_until IS NULL) OR (NOT signing_enabled AND verify_until IS NOT NULL))
 );
 
 CREATE UNIQUE INDEX ux_timetable_publication_one_signing_key
