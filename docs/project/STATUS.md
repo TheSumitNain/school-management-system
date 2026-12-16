@@ -1,3 +1,15 @@
+## CURRENT STATUS — Publication API aligned to approved contract (2026-12-16)
+
+- **DONE:** Preview route corrected to `POST /school/timetable/versions/:versionID/publication-preview`; request contains only `effective_from`; response envelope is `preview`.
+- **DONE:** Publish request contains only `effective_from` and `reason`. Neither endpoint accepts client `academic_year_id`; repository derives it from the target version, and publish re-reads it inside the timezone-lock → schedule-mutex transaction.
+- **DONE:** Service/handler interfaces and repository integration call sites updated to use version-derived year. School ID and immutable scope remain server-derived.
+- **DONE (coverage already added):** Handler request/response tests; mixed default/section-override impact integration; expired teacher assignment blocker; audit-failure rollback; same-version concurrent publisher winner/conflict; shared schedule-mutex prefix.
+- **RUNNING:** Backend CI push `49720804888`, PR Backend CI `49720811966`, PR Frontend CI `49720812002` for code/test head `ddd729b4b0f11d3b73beb0c834b88b119d7d1875`.
+- **PENDING:** Accept exact-head CI; detached old-entry active-substitution/open-uncovered checks per section 81/85; dedicated publisher-vs-real-schedule-writer races in both orders; preview response enrichment (affected sections/teachers/rooms, blockers/warnings/can_publish); frontend preview/confirm flow. Operational timetable reads remain unchanged.
+- No persistent `school_management`, production DB, role/grant setup or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Mixed default/override impact coverage added (2026-12-16)
 
 - **DONE:** Publication impact and atomic publish API/service/routes; handler success, scope-forwarding and invalid-payload tests.
