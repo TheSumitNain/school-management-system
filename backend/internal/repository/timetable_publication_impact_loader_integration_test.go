@@ -135,6 +135,16 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("publish existing section override: %v", err)
 	}
 
+	// An actor without timetable.manage must not learn whether a version ID
+	// exists by comparing the preview endpoint's resource lookup errors.
+	for _, requestedVersionID := range []int64{version.ID, version.ID + 1_000_000_000} {
+		if _, err := repo.LoadTimetablePublicationImpactForVersion(ctx, teacherID, fixture.schoolID, requestedVersionID, TimetablePublicationImpactInput{
+			EffectiveFrom: effectiveFrom, Reason: "Unauthorized preview probe",
+		}); !errors.Is(err, ErrTimetableAccessDenied) {
+			t.Fatalf("unauthorized publication preview for version %d error=%v; want ErrTimetableAccessDenied", requestedVersionID, err)
+		}
+	}
+
 	if _, err := repo.LoadTimetablePublicationImpactForVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, TimetablePublicationImpactInput{
 		EffectiveFrom: "not-a-date", Reason: "Invalid preview input",
 	}); !errors.Is(err, ErrInvalidTimetableInput) {
