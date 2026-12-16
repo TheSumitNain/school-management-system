@@ -3097,3 +3097,49 @@ The exact V103 migration and Go call site were inspected. This helper is a separ
 The V103 owner, actual runtime/publisher memberships, and effective ACLs require read-only verification on the disposable deployment-equivalent PostgreSQL cluster. Do not infer live ownership from migration runner configuration. Do not change helper, grants, roles or production database until all trigger callers and API callers are inventoried and the replacement contract is approved.
 
 **Decision:** V103 is a material cross-tenant availability capability and a missing publisher dependency. It is not safe to grant it to the publisher as-is. This finding supersedes any earlier suggestion that publisher EXECUTE on V129 alone was the only function ACL concern. No SQL, role, grant, migration, or database was changed.
+
+
+## 131. Timezone row-lock caller inventory and safe split boundary (2026-12-16)
+
+This section follows the V103 finding with the concrete SQL-trigger dependency set. It prevents an unsafe blanket revoke of school_runtime EXECUTE or a publisher-only grant that accidentally preserves the cross-school lock capability.
+
+### Confirmed SQL trigger-function callers
+
+The following migration definitions contain direct calls to public.lock_school_timezone_row and then resolve the tenant-local date through public.school_local_date:
+
+| Migration | Trigger function definitions | Confirmed lock call sites |
+|---|---|---:|
+| V103 | validate_staff_attendance_date; validate_v20_attendance_record; validate_student_birth_date_school_timezone; validate_student_physical_date_school_timezone; guard_v88_timetable_assignment_effective_range; guard_v93_teacher_assignment_future_substitutions; validate_v87_teacher_subject_assignment_dates; validate_v89_class_incharge_effective_dates | 8+ |
+| V111 | guard_v60_substitution_principal_lifecycle; guard_v60_substitution_staff_lifecycle; guard_v71_leave_approval_against_substitution | 3 |
+| V112 | guard_v60_substitution_login_lifecycle | 1 |
+| V113 | guard_v60_timetable_substitution_history | 1 |
+
+V103 contains additional call sites within the same function definitions (for example, a date-sensitive guard may lock once before evaluating a set of rows); the count above is the function-level inventory, not a claim that there are exactly eight SQL statements. V111–V113 are direct evidence that the dependency continues well after V103. These functions cover attendance, student profile dates, teacher assignment effective ranges/revocation, class in-charge dates, substitution principal/staff lifecycle, leave approval, login disablement and timetable substitution history.
+
+### Confirmed Go caller and lock-order behavior
+
+- backend/internal/repository/school_timezone_lock.go defines lockAndVerifySchoolTimezone. It selects public.schools.timezone and CROSS JOIN LATERAL invokes public.lock_school_timezone_row(school.id), then rejects a missing school, NULL/invalid timezone, or a stale authenticated timezone snapshot.
+- The helper comment requires the school-row lock to be the first row lock in a date-sensitive tenant write, before staff-profile, attendance, leave or advisory locks. Trigger functions acquire the same school row lock, preserving serialization with Platform Admin timezone updates.
+- Timetable write paths call the helper before the school schedule advisory lock; the publication writer does the same before publication impact reads. The current publisher path therefore depends on the existing helper's EXECUTE capability as well as V129.
+- The integration test explicitly proves that a concurrent Platform Admin FOR UPDATE cannot pass an in-flight date-sensitive operation holding the shared lock, and that stale/unconfigured/invalid timezone snapshots fail.
+
+### Design consequence: do not split by simply revoking runtime EXECUTE
+
+The existing function is shared by two distinct trust domains: application transactions with an authenticated actor and SQL triggers that derive the tenant from NEW/OLD rows. A replacement API function can validate actor membership/assertion, but trigger invocations do not carry an authenticated HTTP actor. Conversely, a trigger-only function must not become a public arbitrary-school lock primitive.
+
+The safe migration sequence must therefore be staged:
+
+1. Inventory every trigger attachment (table, event, timing, trigger function), all direct Go call sites, all other roles that write affected tables, and all callers of school_local_date. The function-name list above is a source-definition inventory; it is not yet a complete pg_trigger catalog inventory.
+2. Specify a distinct authenticated-transaction lock capability and a trigger capability. The authenticated capability must bind actor + school + permission/assertion. The trigger capability must be callable only through trusted trigger execution; do not rely solely on a caller-set GUC, a guessed school ID, or pg_trigger_depth as proof of authorization.
+3. Keep the row-lock operation semantically identical: SELECT ... FOR SHARE on the same public.schools row, before any later row/advisory locks, held until the caller's transaction ends. Preserve timezone snapshot comparison in the Go path and database-local date resolution in trigger paths.
+4. Prove the trigger capability cannot be invoked by an ordinary runtime SQL session with an arbitrary school ID. This likely requires carefully owned SECURITY DEFINER trigger wrappers (or an equally strong database-enforced boundary), fixed search_path, schema-qualified objects, no PUBLIC execute, and explicit owner/ACL assertions. The wrapper inventory and impact must be reviewed before changing trigger security modes.
+5. Only after all callers have moved and adversarial tests pass may the broad runtime EXECUTE grant be removed and a dedicated publisher capability introduced. Do not add the publisher to school_runtime or grant it the existing unrestricted helper.
+
+### Required catalog and integration evidence still pending
+
+- pg_trigger attachment inventory and pg_get_triggerdef output for all 13 named functions.
+- pg_proc owner, prosecdef, proconfig and full ACL for lock_school_timezone_row, each trigger function, and school_local_date; effective has_function_privilege checks for runtime, publisher and relevant migration/owner roles.
+- Role membership/inheritance and schema CREATE/USAGE checks; RLS is not assumed to protect a SECURITY DEFINER owner.
+- Multi-school tests: ordinary runtime cannot lock another tenant; authenticated publisher cannot cross its assertion's school; each trigger still locks its own school; timezone updates serialize; rollback releases locks; no unrelated trigger regression.
+
+**Decision:** retain the current helper/grant until a fully tested replacement is ready; do not grant it to the dedicated publisher and do not revoke runtime EXECUTE prematurely. This is a security hold, not a request to apply a partial ACL migration. No source SQL, trigger, function, role, grant, migration or database was changed.
