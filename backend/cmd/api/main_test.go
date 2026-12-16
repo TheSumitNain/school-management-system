@@ -1594,10 +1594,16 @@ func TestValidateTimetablePublisherStartupConfig(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "publisher disabled", cfg: config.Config{}},
-		{name: "dedicated publisher identity", cfg: config.Config{
+		{name: "dedicated publisher identity and signing key", cfg: config.Config{
 			TimetablePublisherDBUser: "school_timetable_publisher",
 			TimetablePublisherDBPassword: "publisher-test-secret",
+			TimetablePublicationSigningKeyID: "test-publisher-2026",
+			TimetablePublicationSigningKey: []byte("0123456789abcdef0123456789abcdef"),
 		}},
+		{name: "publisher identity without signing key fails closed", cfg: config.Config{
+			TimetablePublisherDBUser: "school_timetable_publisher",
+			TimetablePublisherDBPassword: "publisher-test-secret",
+		}, wantErr: true},
 		{name: "partial credentials fail closed", cfg: config.Config{
 			TimetablePublisherDBUser: "school_timetable_publisher",
 		}, wantErr: true},
