@@ -2644,3 +2644,11 @@ Implemented limited, inactive groundwork:
 - Config tests cover unset pre-rollout state, valid pair, missing partner, wrong identity, blank password and environment loading.
 
 **Important rollout boundary:** `ConnectAs` is not wired into API startup; `ValidateTimetablePublisherDatabase` is not yet called by `run()`. No second pool is opened, no production behavior or credentials are changed, and no role/ACL/migration/DB operation occurs. This is intentionally groundwork only until deployment provisioning and V129 ACL review are approved. Tests have been authored but NOT EXECUTED in this environment.
+
+## 115. Canonical assertion delimiter and predecessor distinction regression coverage (2026-12-16)
+
+- Added focused Go test source proving the length-prefixed UTF-8 reason field preserves embedded colon, newline and non-ASCII text without changing field boundaries.
+- The same regression asserts that a NULL expected predecessor and a positive predecessor produce different canonical payload bytes.
+- This is contract-level source coverage only. It does not establish Go/PostgreSQL byte parity until an independent SQL reconstruction test exists, and it does not enable the assertion in the publication writer.
+- Tests NOT EXECUTED; no formatting, compiler or PostgreSQL result is claimed. No SQL, migration, extension, role, grant, secret, API startup or production database changed.
+- Source commit: `bb455adbc034b741b0f7aab4f8510ff40a99a11f`.
