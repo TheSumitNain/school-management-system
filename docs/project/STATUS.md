@@ -1,3 +1,15 @@
+## CURRENT STATUS — Publisher-first race asserts the exact timezone-barrier blocker PID (2026-12-16)
+
+- **FAILED / DIAGNOSED:** Backend CI [49780563227](https://github.com/TheSumitNain/school-management-system/actions/runs/49780563227) for the intermediate lock-queue test failed because the school-row query filter observed no matching waiter. That run did not validate the final barrier design.
+- **DONE (test hardening):** The publisher-first race now captures `pg_backend_pid()` from its test-only exclusive timezone-row barrier. The competing writer must show a transactionid wait whose `pg_blocking_pids(pid)` includes that exact barrier PID, and its query must match the school-row lock SQL. This avoids counting unrelated RBAC/transactionid waiters. The barrier's own unique SQL comment is separately observed before starting the writer.
+- **DONE (source commits):** `3663238010ebe1216985f93393a0356bcd4c32da` adds the blocker-aware observer; `15a8a3f7af696566f97d6827eb5ca13ad605c3f4` wires the writer assertion. Section 142 records the blocker-chain contract.
+- **RUNNING / PENDING:** Exact source commit Backend CI [49780821259](https://github.com/TheSumitNain/school-management-system/actions/runs/49780821259) is queued. Accept this exact-head run before changing the observer again. No duplicate workflow dispatch.
+- **DONE (audit batch):** Sections 139–140 cover all 127 migration up-files and the targeted timezone/publication rollback paths. Rollback across V102–V104 or V111–V113 restores legacy fixed-zone behavior; V115/V117/V129 rollback removes schedule/publication protections.
+- **PENDING:** Accept PostgreSQL integration and `go vet`; then continue publisher least-privilege architecture and legacy consumer release gates. HMAC verifier/publisher activation remains blocked on deployment crypto support, extension authority/schema, effective ACL proof, tenant isolation and coordinated key custody.
+- No production lock semantics, persistent `school_management`, production DB, roles/grants, secrets, deployment settings, extensions, or migrations changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publisher-first race now models PostgreSQL SHARE/UPDATE queue semantics (2026-12-16)
 
 - **FAILED / ROOT CAUSE CORRECTED:** Backend CI [49779802390](https://github.com/TheSumitNain/school-management-system/actions/runs/49779802390) failed the same PostgreSQL integration test at the timezone-row query filter. The deeper issue was lock compatibility: V103's timezone helper takes `FOR SHARE`; publisher and timetable writer SHARE locks are compatible, so the writer should not wait directly on the publisher's SHARE lock. The earlier expectation was invalid.
