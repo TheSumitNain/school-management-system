@@ -579,6 +579,19 @@ func run() error {
 	}
 	defer db.Close()
 
+	// The dedicated publisher pool is opt-in and never falls back to runtime
+	// credentials. It is opened only when its complete identity and keyring
+	// have been explicitly provisioned by deployment.
+	publisherCtx, publisherCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	publisherDB, publisherErr := database.ConnectTimetablePublisher(publisherCtx, cfg)
+	publisherCancel()
+	if publisherErr != nil {
+		return fmt.Errorf("timetable publisher database connection failed: %w", publisherErr)
+	}
+	if publisherDB != nil {
+		defer publisherDB.Close()
+	}
+
 	log.Println("PostgreSQL connected successfully")
 
 	userRepo := repository.NewUserRepository(db)
@@ -659,7 +672,7 @@ func run() error {
 	roleRepo := repository.NewRoleRepository(db)
 	roleService := services.NewRoleService(roleRepo)
 	roleHandler := handlers.NewRoleHandler(roleService)
-	academicRepo := repository.NewAcademicRepository(db)
+	academicRepo := repository.NewAcademicRepositoryWithPublicationSecurity(\n\t\tdb, publisherDB, cfg.TimetablePublicationSigningKeyID, cfg.TimetablePublicationSigningKey,\n\t)
 	academicService := services.NewAcademicService(academicRepo)
 	academicHandler := handlers.NewAcademicHandler(academicService)
 	guardianService := services.NewGuardianService(academicRepo)
