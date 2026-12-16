@@ -51,7 +51,7 @@ func FindTimetablePublicationScheduleConflicts(
 			weekday = 7
 		}
 		allocations := byWeekday[weekday]
-		if len(allocations) < 2 {
+		if len(allocations) == 0 {
 			continue
 		}
 		dayConflicts, err := findTimetableAllocationConflicts(allocations)
