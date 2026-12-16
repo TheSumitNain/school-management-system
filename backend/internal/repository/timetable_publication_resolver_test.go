@@ -183,6 +183,7 @@ func TestPrepareTimetablePublicationAppendRejectsInvalidCandidateAndChain(t *tes
 		{name: "version already published", candidate: func() TimetablePublicationCandidate { v:=base; v.VersionID=10; return v }(), ledger: []TimetablePublication{existing}},
 		{name: "broken chain", candidate: base, ledger: []TimetablePublication{existing,next}},
 		{name: "outside academic year", candidate: func() TimetablePublicationCandidate { v:=base; v.EffectiveFrom="2027-04-01"; return v }()},
+		{name: "year-zero effective date", candidate: func() TimetablePublicationCandidate { v:=base; v.EffectiveFrom="0000-12-31"; return v }()},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name,func(t *testing.T){
@@ -309,5 +310,26 @@ func TestResolveTimetablePublicationForDateUsesDateThenPublicationIDTieBreakers(
 	}
 	if got == nil || got.ID != higherID.ID {
 		t.Fatalf("publication-ID tie-break selected %+v, want publication %d", got, higherID.ID)
+	}
+}
+
+func TestPrepareTimetablePublicationAppendRejectsYearZeroAcademicBoundaries(t *testing.T) {
+	candidate := TimetablePublicationCandidate{
+		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "0001-01-01", Reason: "Valid reason",
+	}
+	tests := []struct {
+		name, start, end string
+	}{
+		{name: "year-zero start", start: "0000-01-01", end: "0001-01-02"},
+		{name: "year-zero end", start: "0001-01-01", end: "0000-12-31"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := PrepareTimetablePublicationAppend(nil, candidate, tt.start, tt.end); err == nil {
+				t.Fatal("expected year-zero academic boundary to be rejected")
+			}
+		})
 	}
 }
