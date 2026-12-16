@@ -1,10 +1,10 @@
-## CURRENT STATUS — V129 migration-owner audit coverage extended (2026-12-16)
+## CURRENT STATUS — V129 SECURITY DEFINER audit tightened (2026-12-16)
 
-- **DONE (code):** Added `publish_timetable_version` to `backend/scripts/assert_migration_object_ownership.sql` protected SECURITY DEFINER function inventory. Existing CI's post-migration, read-only ownership assertion now checks that V129 remains owned by the NOLOGIN migration owner.
-- **DONE (docs):** Audit §164 records the precise change and its limited scope.
-- **STILL BLOCKED:** This does not close V129 direct invocation, runtime EXECUTE, missing DB HMAC verifier/replay ledger, absent publisher-role CI provisioning or API startup pool wiring. Do not activate publisher or add V130 until deployment crypto/key/ACL decisions are approved.
-- **NEXT PENDING:** Review remaining protected function ownership and SECURITY DEFINER audit coverage for timetable publication helpers, then coordinate CI/publisher role contract with V130 only after owner decisions.
-- **VALIDATION:** This is a test-intent change; the normal PR backend workflow may run automatically. Do not manually dispatch a duplicate. Exact-head PostgreSQL integration and `go vet` remain required before acceptance.
+- **DONE (code):** The migration-owner CI audit checks exact V129 function ownership and SECURITY DEFINER state, exact signature, pinned `search_path=pg_catalog, public`, and absence of PUBLIC EXECUTE.
+- **DONE (docs):** Audit §165 records the added assertions and explicitly preserves the unresolved runtime direct-call grant as a separate blocker.
+- **STILL BLOCKED:** V129 still grants EXECUTE to `school_runtime`; there is no DB HMAC verifier/replay ledger or confirmed publisher-role trust boundary. Do not revoke/grant roles or activate V130 without deployment-owner ACL, crypto and key-custody decisions.
+- **NEXT PENDING:** Inspect CI's actual execution order and ensure the migration-owner audit runs after V129 and against the intended migration-owner connection; then extend restricted-role negative tests only within the approved disposable CI setup.
+- **VALIDATION:** Test-intent code change committed; rely on the normal PR workflow, do not manually dispatch a duplicate. No local DB test is claimed.
 - **SAFETY:** No database, role, grant, secret, extension, migration or deployment setting changed. PR #8 remains OPEN + DRAFT; `main` untouched.
 
 
