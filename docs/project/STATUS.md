@@ -1,3 +1,14 @@
+## CURRENT STATUS — Timezone queue observer no longer assumes transactionid subtype (2026-12-16)
+
+- **FAILED / DIAGNOSED:** Backend CI [49806801747](https://github.com/TheSumitNain/school-management-system/actions/runs/49806801747) failed only in `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration` at the second-writer wait assertion. The observer required `wait_event='transactionid'` in addition to the exact timezone-barrier blocker PID; no waiter matched that combined condition.
+- **DONE (test-only correction):** The assertion now requires a PostgreSQL Lock wait and the exact timezone-barrier PID in `pg_blocking_pids`, but leaves the wait subtype unconstrained. This preserves the intended queue-order proof while avoiding an assumption about PostgreSQL's wait-event subtype.
+- **VALIDATION:** Frontend CI passed on this head. The source correction is not yet validated; accept the next exact-head Backend CI result. No duplicate workflow dispatch.
+- **NEXT PENDING:** After the concurrency test is accepted, review repository construction and HTTP server shutdown lifecycle for a safe, testable resource-ownership seam for a future dedicated publisher pool.
+- **BLOCKED:** Dedicated publisher pool activation remains blocked on deployment-owner approval of publisher identity/ACL, crypto verifier, key custody, clock and trusted-schema boundary. V129 direct SQL trust issue remains.
+- No database was connected; no role, grant, migration, extension, secret, deployment setting, or persistent data changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publisher startup validation regression test (2026-12-16)
 
 - **DONE (code):** Extracted optional publisher startup validation into a testable API helper; API startup calls it before opening the ordinary runtime DB connection.
