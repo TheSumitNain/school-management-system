@@ -10502,3 +10502,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **FIXED IN SOURCE:** Replaced shell-escaped inline DO-block SQL in the provisioning/revocation smoke test with a single-quoted heredoc. This prevents shell expansion and fragile closing-dollar-quote escaping while preserving the revocation assertions.
 - **VALIDATION PENDING:** The fix is committed as 6b43b94bd31b43760b3f64b568d2f43e40de801a. Wait for CI on this exact head; do not count earlier in-progress runs as validation of the fix.
 - **SAFETY / UX:** The smoke test uses only disposable CI PostgreSQL and a synthetic fingerprint. No local/production DB, secret manager, role, credential, or deployment was changed. School-admin timetable publication remains one simple action.
+
+
+## CURRENT STATUS — Publisher lifecycle smoke test and backend CI green (2026-12-16)
+
+- **BACKEND CI PASS:** Run 49833081377 on head 969a2c91 completed successfully. Disposable migration-owner setup, migration login/owner separation, all migrations, dedicated publisher effective column-read allowlist, restricted runtime privilege audit, protected-object ownership, Go/PostgreSQL integration tests, publication fingerprint provisioning + emergency revocation smoke test, and go vet all passed.
+- **FRONTEND CI:** Production build passed. Playwright shards 2/4 and 3/4 passed; shards 1/4 and 4/4 were still running at last inspection. No full Frontend CI pass claimed.
+- **DONE:** The quoted-heredoc SQL assertion fix is validated by the successful lifecycle smoke test; no shell-quoting failure remains in this run.
+- **PENDING:** Wait for the two existing Playwright shards and record the final Frontend CI conclusion. Do not dispatch duplicate runs.
+- **SAFETY:** All database lifecycle checks used disposable CI PostgreSQL and synthetic test fingerprints. No local or production database, production role/password, secret manager, extension, migration, ACL, pool setting, or deployment was changed.
+- **USER FLOW:** Security remains backend-only; timetable publication stays a single simple school-admin action.
