@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+var ErrTimetablePublisherUnavailable = errors.New("timetable publisher database connection is not configured")
+
 type PublishTimetableVersionInput struct {
 	EffectiveFrom string
 	Reason        string
@@ -43,8 +45,11 @@ func (r *AcademicRepository) PublishTimetableVersion(
 	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
 		return nil, ErrInvalidTimetableInput
 	}
+	if r.publicationDB == nil {
+		return nil, ErrTimetablePublisherUnavailable
+	}
 
-	tx, err := r.db.Begin(ctx)
+	tx, err := r.publicationDB.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("begin timetable publication: %w", err)
 	}
