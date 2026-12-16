@@ -377,6 +377,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (!selectedVersionID || !publicationPreview?.can_publish || !publicationEffectiveFrom ||
         !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving) return;
     setPublicationSaving(true);
+    setConfigurationSaving(true);
     setPublicationError("");
     setPublicationSuccess("");
     try {
@@ -400,6 +401,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       setPublicationPreview(null);
     } finally {
       setPublicationSaving(false);
+      setConfigurationSaving(false);
     }
   }
 
