@@ -1,3 +1,13 @@
+## 114. PostgreSQL HMAC verifier dependency and text parity review (2026-12-16)
+
+- Reviewed V129 SQL: it accepts a reason as PostgreSQL `TEXT`, stores `btrim(p_reason)`, and currently checks `length(btrim(p_reason)) BETWEEN 1 AND 500` (character count). The Go canonical contract counts UTF-8 octets for length-prefixes and caps normalized reason at 500 bytes. The DB verifier must enforce `octet_length(convert_to(btrim(reason),'UTF8')) <= 500` (and reject NUL at the Go boundary) so the accepted signed domain is byte-identical; do not rely on PostgreSQL `length(text)` for this bound.
+- Added Go rejection of embedded NUL in normalized reason because PostgreSQL text and transaction-local text settings cannot represent a zero byte. Added test source proving `é` is encoded as `2:é` (UTF-8 byte length) and NUL is rejected. Tests NOT EXECUTED.
+- Searched repository SQL/migration source for `CREATE EXTENSION`, `pgcrypto`, `digest(` and `hmac(`; no migration evidence provisions pgcrypto or another PostgreSQL HMAC primitive was found. V129 itself has no HMAC dependency. This does not prove the live server lacks an out-of-band extension, but there is no reproducible repository/deployment prerequisite yet.
+- **Implementation gate:** do not write/activate the DB verifier migration until deployment confirms the supported PostgreSQL version, OpenSSL/pgcrypto availability, extension installation authority, trusted extension schema and owner/runtime ACL model. A migration must fail closed with a clear preflight if the required HMAC primitive is absent; do not silently fall back to plain SHA-256 or an application-supplied verification result. No extension, migration, role, grant, secret or database object was changed.
+- Source commits: `d4863e8affc02a42cf1afef299498b5ec1ceeb88`, `66f75a739d89a1f3d5ec2d43e1fb904a920c420b`.
+
+---
+
 ## 113. Go canonical assertion contract (2026-12-16)
 
 - Added `TimetablePublicationAssertion`, deterministic `CanonicalBytes`, HMAC-SHA-256 signing and constant-time verification helpers, and a cryptographically random 256-bit nonce generator. These are currently standalone primitives: no API configuration, request path, repository writer or V129 SQL function invokes them yet.
