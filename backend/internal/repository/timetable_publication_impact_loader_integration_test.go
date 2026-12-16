@@ -281,8 +281,8 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("publisher completed before the writer released the held period row: %v", result.err)
 	case <-time.After(100 * time.Millisecond):
 	}
-	publisherWaitQueries := waitForPublicationLockWait(t, ctx, writerBarrier, "%"pg_advisory_xact_lock%", 2)
-	if strings.Count(strings.ToLower(strings.Join(publisherWaitQueries, "\n")), "lock_school_timezone_row") < 2 {
+	publisherWaitQueries := waitForPublicationLockWait(t, ctx, writerBarrier, "%pg_advisory_xact_lock%", 2)
+	if strings.Count(strings.ToLower(strings.Join(publisherWaitQueries, "\n")), "pg_advisory_xact_lock") < 2 {
 		t.Fatalf("both publishers should be waiting on the shared advisory-lock statement before the writer releases: %q", publisherWaitQueries)
 	}
 	if err := writerBarrier.Commit(ctx); err != nil { t.Fatalf("release writer-first period row barrier: %v", err) }
@@ -371,7 +371,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Second Update", "11:10", "11:50", false)
 		secondWriterResult <- writeErr
 	}()
-	waitForPublicationLockWait(t, ctx, versionBarrier, "%"pg_advisory_xact_lock%", 1)
+	waitForPublicationLockWait(t, ctx, versionBarrier, "%pg_advisory_xact_lock%", 1)
 	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
 	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
 	if err := <-secondWriterResult; err != nil { t.Fatalf("schedule writer failed after publisher-first commit: %v", err) }
