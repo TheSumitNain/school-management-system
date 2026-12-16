@@ -10243,3 +10243,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **CONFIRMED:** no timetable assertion keyring, trusted key lookup, DB verifier, freshness enforcement, or replay guard exists. Existing TOTP and Parent OTP keys are separate-purpose secrets and must not be reused.
 - **BLOCKED:** publication key custody, rotation/revocation authority, trusted secret source, DB crypto primitive and freshness window require deployment-owner approval. No speculative key env/config or migration was introduced.
 - **SAFETY:** no source, database, role, grant, migration, extension, secret or deployment setting changed; no persistent database accessed.
+
+
+## 2026-12-16 — Publication privilege drift audit
+
+- DONE: expanded the read-only V129 privilege audit to verify exact function installation, SECURITY DEFINER, school_owner ownership, pinned search path, PUBLIC EXECUTE ACL, and effective EXECUTE for the audited role.
+- EXPECTED FINDING: school_runtime remains REVIEW_REQUIRED while it can execute V129; this is visibility, not a permission change.
+- SAFETY: no database connection, ACL mutation, role/grant/migration/extension/secret/deployment change, or direct-SQL rejection test.
+- PENDING: deployment-owner approval for assertion verification/key custody and the final publisher/runtime identity boundary.
