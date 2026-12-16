@@ -3793,3 +3793,16 @@ Reviewed the API startup and shutdown path, the database connection helpers, and
 - No lifecycle defect requiring a source change was found in the currently active single-pool startup/shutdown path. A premature generic pool-manager abstraction or a test-only factory seam would add complexity without exercising a live second-pool lifecycle, so neither was introduced.
 
 No database, role, grant, migration, extension, secret, or deployment setting changed. No persistent database was accessed and no duplicate CI workflow was dispatched.
+
+
+## 172. HMAC assertion writer-to-database integration gap (2026-12-16)
+
+Re-read the current assertion implementation, publication writer, writer tests, and V129 migration as one end-to-end trust-boundary path.
+
+- Go provides canonical field encoding, a 256-bit random nonce generator, HMAC-SHA-256 signing, and constant-time MAC comparison. Unit tests cover canonicalization, variable-field binding, key/signature length rejection, nonce generation, and tamper detection.
+- These primitives are not integrated into the production writer. PublishTimetableVersion currently performs live authorization and lock/impact checks, then calls V129 with only actor, school, academic year, version, effective date, reason, and expected predecessor. It does not create an assertion, select a key ID/key, sign the attempt, or transport payload/signature metadata.
+- V129 currently accepts those seven ordinary arguments and has no independent HMAC verifier, trusted key lookup, issuance-time freshness check, or nonce replay ledger. Its active-school actor check is not equivalent to effective timetable.manage authorization. The migration still grants EXECUTE to school_runtime when that role exists.
+- Consequently, the Go signing tests prove only the standalone cryptographic primitive. They do not prove that a publication attempt is authenticated at the database boundary, nor prevent a caller with function EXECUTE from bypassing the Go writer's RBAC and impact revalidation.
+- The existing PZ001 error mapping is preparatory only: V129 does not currently emit PZ001 for assertion rejection. Do not add a test asserting database-side rejection until the verifier exists; do not treat a mock verifier as end-to-end evidence.
+- Safe next implementation remains gated on deployment-owner decisions: approved database-side cryptographic primitive and installation authority; trusted schema/owner boundary; key custody, key IDs, rotation and revocation; clock synchronization and freshness window; actual publisher login identity and effective ACL; and the dedicated API pool lifecycle. Once supplied, implement a coordinated guarded-function migration, explicit assertion transport, owner-only key/replay storage, lock-order enforcement, and direct SQL negative/replay/tenant-isolation tests before enabling publication.
+- No source, database, role, grant, migration, extension, secret, or deployment setting changed in this audit. No persistent database was accessed and no duplicate CI workflow was dispatched.
