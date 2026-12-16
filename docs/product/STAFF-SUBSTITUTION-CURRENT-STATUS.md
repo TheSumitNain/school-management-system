@@ -1198,3 +1198,12 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Updated the aggregation to use `array_agg(COALESCE(query, '<unknown>'))`. This is diagnostic-only test harness hardening; lock predicates, waiter counts and production behavior are unchanged.
 - Code/test commit: `eff4df197ef6876449779bd84ca92f232aa6b48e`. Exact-head CI remains pending; no test pass is claimed here.
 - No database, schema, role, grant or deployment setting was changed.
+
+
+## 2026-12-16 — Publication preview authorization before version lookup
+
+- Review found `LoadTimetablePublicationImpactForVersion` resolved a school-scoped version's academic-year ID before checking `timetable.manage`. Although the lookup was tenant-scoped, its not-found versus authorization errors could let an unauthorized school actor probe version IDs.
+- The repository now authorizes `timetable.manage` before resolving the requested version. The existing downstream impact loader retains its own authorization guard for direct callers.
+- Added PostgreSQL integration assertions using a teacher without timetable-management permission: both an existing version ID and a deliberately absent version ID must return `ErrTimetableAccessDenied`.
+- Code/test commits: `d30d983d75df005b0f5787a4917fa6e4e3d0af53` and `75d0e06fc98068b76c7372a872c74b78214d78f2`. Exact-head Backend PostgreSQL integration + `go vet`, and Frontend production build + Playwright validation remain pending; no pass is claimed.
+- No migration, database, role, grant, or operational timetable read path changed.
