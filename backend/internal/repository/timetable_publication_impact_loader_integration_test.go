@@ -124,9 +124,21 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 
 	// An assignment that expires before the candidate's effective Monday
 	// must become a hard blocker, and the publish workflow must refuse it.
-	if _, err := fixture.pool.Exec(ctx, "UPDATE public.teacher_subject_assignments SET effective_to=$1::date WHERE id=$2 AND school_id=$3", schoolToday, assignmentID, fixture.schoolID); err != nil {
-		t.Fatalf("expire impact teacher assignment for blocker test: %v", err)
+	setAssignmentEnd := func(endDate any) {
+		t.Helper()
+		tx, err := fixture.pool.Begin(ctx)
+		if err != nil { t.Fatalf("begin assignment blocker fixture update: %v", err) }
+		defer func() { _ = tx.Rollback(ctx) }()
+		timezone, _, err := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+		if err != nil { t.Fatalf("resolve school timezone for assignment fixture update: %v", err) }
+		if err := lockAndVerifySchoolTimezone(ctx, tx, fixture.schoolID, timezone); err != nil { t.Fatalf("lock school timezone for assignment fixture update: %v", err) }
+		if err := lockSchoolScheduleWrite(ctx, tx, fixture.schoolID); err != nil { t.Fatalf("lock schedule mutex for assignment fixture update: %v", err) }
+		if _, err := tx.Exec(ctx, "UPDATE public.teacher_subject_assignments SET effective_to=$1::date WHERE id=$2 AND school_id=$3", endDate, assignmentID, fixture.schoolID); err != nil {
+			t.Fatalf("update assignment effective end for blocker test: %v", err)
+		}
+		if err := tx.Commit(ctx); err != nil { t.Fatalf("commit assignment blocker fixture update: %v", err) }
 	}
+	setAssignmentEnd(schoolToday)
 	blockedImpact, err := repo.LoadTimetablePublicationImpact(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, TimetablePublicationImpactInput{
 		EffectiveFrom: effectiveFrom, Reason: "Verify assignment blocker",
 	})
@@ -141,9 +153,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	}); !errors.Is(err, ErrTimetablePublicationBlocked) {
 		t.Fatalf("publish with expired teacher assignment error=%v; want ErrTimetablePublicationBlocked", err)
 	}
-	if _, err := fixture.pool.Exec(ctx, "UPDATE public.teacher_subject_assignments SET effective_to=NULL WHERE id=$1 AND school_id=$2", assignmentID, fixture.schoolID); err != nil {
-		t.Fatalf("restore impact teacher assignment after blocker test: %v", err)
-	}
+	setAssignmentEnd(nil)
 
 	// Force an error after the immutable publication INSERT and version
 	// transition have run. The audit failure must roll the entire transaction
