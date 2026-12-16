@@ -188,7 +188,7 @@ func TestTimetablePublicationAndTeacherAssignmentRevocationShareSchoolScheduleMu
 		VALUES($1,$2) RETURNING id`, fixture.schoolID, "Publication Assignment Race "+suffix).Scan(&subjectID); err != nil {
 		t.Fatalf("create assignment race subject: %v", err)
 	}
-	assignment, err := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool).CreateTeacherSubjectAssignmentWithDates(
+	assignment, err := NewAcademicRepository(fixture.pool).CreateTeacherSubjectAssignmentWithDates(
 		ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID,
 		sectionID, subjectID, fixture.staffPrincipalID, effectiveDate, nil,
 	)
@@ -325,7 +325,7 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 		VALUES($1,$2) RETURNING id`, fixture.schoolID, "Publication Assignment Race "+suffix).Scan(&subjectID); err != nil {
 		t.Fatalf("create assignment race subject: %v", err)
 	}
-	assignment, err := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool).CreateTeacherSubjectAssignmentWithDates(
+	assignment, err := NewAcademicRepository(fixture.pool).CreateTeacherSubjectAssignmentWithDates(
 		ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID,
 		sectionID, subjectID, fixture.staffPrincipalID, effectiveDate, nil,
 	)
@@ -520,7 +520,7 @@ func runTimetablePublicationAssignmentResolutionRace(t *testing.T, publisherFirs
 		RETURNING id`, fixture.schoolID, academicYearID).Scan(&periodID); err != nil {
 		t.Fatalf("create operational timetable period: %v", err)
 	}
-	assignment, err := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool).CreateTeacherSubjectAssignmentWithDates(
+	assignment, err := NewAcademicRepository(fixture.pool).CreateTeacherSubjectAssignmentWithDates(
 		ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID,
 		sectionID, subjectID, fixture.staffPrincipalID, today, nil,
 	)
@@ -528,7 +528,7 @@ func runTimetablePublicationAssignmentResolutionRace(t *testing.T, publisherFirs
 		t.Fatalf("create teacher-subject assignment: %v", err)
 	}
 
-	replacementAssignment, err := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool).CreateTeacherSubjectAssignmentWithDates(
+	replacementAssignment, err := NewAcademicRepository(fixture.pool).CreateTeacherSubjectAssignmentWithDates(
 		ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID,
 		sectionID, subjectID, replacementTeacherID, today, nil,
 	)
