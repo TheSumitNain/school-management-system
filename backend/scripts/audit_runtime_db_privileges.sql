@@ -392,3 +392,106 @@ SELECT r.rolname AS audited_role,
 FROM pg_catalog.pg_roles r
 WHERE r.rolname IN (:'runtime_role','school_timetable_publisher')
 ORDER BY r.rolname;
+
+
+\echo '=== Dedicated publisher role attributes (read-only) ==='
+SELECT rolname, rolsuper, rolinherit, rolcreaterole, rolcreatedb,
+       rolcanlogin, rolreplication, rolbypassrls
+FROM pg_catalog.pg_roles
+WHERE rolname='school_timetable_publisher';
+
+\echo '=== Dedicated publisher direct role memberships (read-only) ==='
+SELECT member.rolname AS member_role, granted.rolname AS granted_role,
+       am.admin_option, am.inherit_option, am.set_option
+FROM pg_catalog.pg_auth_members am
+JOIN pg_catalog.pg_roles member ON member.oid=am.member
+JOIN pg_catalog.pg_roles granted ON granted.oid=am.roleid
+WHERE member.rolname='school_timetable_publisher'
+ORDER BY granted.rolname;
+
+\echo '=== Dedicated publisher transitive membership and SET ROLE reachability (read-only) ==='
+WITH RECURSIVE publisher AS (
+  SELECT oid FROM pg_catalog.pg_roles WHERE rolname='school_timetable_publisher'
+), paths AS (
+  SELECT am.member AS origin_oid, am.roleid AS reached_oid,
+         ARRAY[am.member,am.roleid]::oid[] AS oid_path,
+         ARRAY[member.rolname,granted.rolname]::text[] AS role_path,
+         am.inherit_option AS inherits_privileges,
+         am.set_option AS can_set_role, 1 AS depth
+  FROM publisher p
+  JOIN pg_catalog.pg_auth_members am ON am.member=p.oid
+  JOIN pg_catalog.pg_roles member ON member.oid=am.member
+  JOIN pg_catalog.pg_roles granted ON granted.oid=am.roleid
+  UNION ALL
+  SELECT paths.origin_oid,am.roleid,paths.oid_path||am.roleid,
+         paths.role_path||granted.rolname,
+         paths.inherits_privileges AND am.inherit_option,
+         paths.can_set_role AND am.set_option,paths.depth+1
+  FROM paths
+  JOIN pg_catalog.pg_auth_members am ON am.member=paths.reached_oid
+  JOIN pg_catalog.pg_roles granted ON granted.oid=am.roleid
+  WHERE NOT am.roleid=ANY(paths.oid_path) AND paths.depth<32
+)
+SELECT role_path,depth,inherits_privileges AS inherited_privilege_path,
+       can_set_role AS set_role_path_reachable
+FROM paths
+ORDER BY depth,role_path;
+
+\echo '=== Dedicated publisher schema create boundary (read-only) ==='
+SELECT n.nspname AS schema_name,
+       pg_catalog.has_schema_privilege('school_timetable_publisher',n.oid,'USAGE') AS can_usage,
+       pg_catalog.has_schema_privilege('school_timetable_publisher',n.oid,'CREATE') AS can_create
+FROM pg_catalog.pg_namespace n
+WHERE n.nspname='public';
+
+\echo '=== Dedicated publisher effective table DML boundary (read-only) ==='
+SELECT c.relname AS table_name,
+       pg_catalog.has_table_privilege('school_timetable_publisher',c.oid,'SELECT') AS table_select,
+       pg_catalog.has_table_privilege('school_timetable_publisher',c.oid,'INSERT') AS can_insert,
+       pg_catalog.has_table_privilege('school_timetable_publisher',c.oid,'UPDATE') AS can_update,
+       pg_catalog.has_table_privilege('school_timetable_publisher',c.oid,'DELETE') AS can_delete,
+       pg_catalog.has_table_privilege('school_timetable_publisher',c.oid,'TRUNCATE') AS can_truncate,
+       pg_catalog.has_table_privilege('school_timetable_publisher',c.oid,'REFERENCES') AS can_references,
+       pg_catalog.has_table_privilege('school_timetable_publisher',c.oid,'TRIGGER') AS can_trigger
+FROM pg_catalog.pg_class c
+JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f')
+ORDER BY c.relname;
+
+\echo '=== Dedicated publisher column-level SELECT grants (read-only) ==='
+SELECT table_name,column_name,privilege_type,grantor,grantee
+FROM information_schema.column_privileges
+WHERE table_schema='public' AND grantee='school_timetable_publisher'
+ORDER BY table_name,column_name,privilege_type;
+
+\echo '=== Dedicated publisher effective sequence privileges (read-only) ==='
+SELECT c.relname AS sequence_name,
+       pg_catalog.has_sequence_privilege('school_timetable_publisher',c.oid,'USAGE') AS can_usage,
+       pg_catalog.has_sequence_privilege('school_timetable_publisher',c.oid,'SELECT') AS can_select,
+       pg_catalog.has_sequence_privilege('school_timetable_publisher',c.oid,'UPDATE') AS can_update
+FROM pg_catalog.pg_class c
+JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname='public' AND c.relkind='S'
+ORDER BY c.relname;
+
+\echo '=== Dedicated publisher function execution boundary (read-only) ==='
+SELECT p.oid::regprocedure AS function_signature,
+       pg_catalog.pg_get_userbyid(p.proowner) AS function_owner,
+       p.prosecdef AS security_definer,
+       pg_catalog.has_function_privilege('school_timetable_publisher',p.oid,'EXECUTE') AS publisher_can_execute,
+       pg_catalog.has_function_privilege('school_runtime',p.oid,'EXECUTE') AS runtime_can_execute,
+       EXISTS (
+         SELECT 1 FROM pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+         WHERE acl.grantee=0 AND acl.privilege_type='EXECUTE'
+       ) AS public_can_execute
+FROM pg_catalog.pg_proc p
+JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public'
+  AND p.proname IN (
+    'publish_timetable_version',
+    'publish_timetable_version_unverified',
+    'consume_timetable_publication_assertion',
+    'lock_school_timezone_row',
+    'get_timetable_version_readiness'
+  )
+ORDER BY p.proname,p.oid::regprocedure::text;
