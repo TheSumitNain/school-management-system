@@ -43,10 +43,10 @@ BEGIN
   IF EXISTS (
     SELECT 1
       FROM pg_catalog.pg_auth_members m
-      JOIN pg_catalog.pg_roles granted_role ON granted_role.oid=m.roleid
      WHERE m.member=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='school_timetable_publisher')
+        OR m.roleid=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='school_timetable_publisher')
   ) THEN
-    RAISE EXCEPTION 'school_timetable_publisher must not inherit or SET ROLE into another role';
+    RAISE EXCEPTION 'school_timetable_publisher must have no role memberships in either direction';
   END IF;
 END;
 $role$;
