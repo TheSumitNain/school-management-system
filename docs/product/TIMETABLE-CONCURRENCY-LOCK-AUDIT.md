@@ -2066,3 +2066,11 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 
 - Extended the existing PostgreSQL schedule-mutex writer matrix with the real `PublishTimetableVersion` repository operation. While the test holds the school schedule mutex, the publisher must wait on that same advisory key; after release it resumes and returns the expected missing-version result. This confirms publication uses the shared lock prefix used by timetable, assignment, leave and substitution writers.
 - Exact code/test head `a6c02df8dee7944753f4d429a7adef305b9613ff` Backend CI `49720193813` is pending. This proves the publisher's mutex prefix, but the dedicated two-order end-to-end publisher-versus-real-schedule-write races remain pending.
+
+
+### Section 111 mixed default/override impact integration
+
+- Expanded the PostgreSQL impact fixture to include two sections. It first publishes an independent section-override version for section B, then previews the school-default candidate for section A.
+- Assertions require the candidate default version to be selected for section A while section B continues resolving to its higher-precedence section override for every affected date; both selected versions' entries are loaded and no false conflict is introduced.
+- Read-only preview now asserts the ledger remains at exactly the one pre-existing override row. Forced audit failure asserts rollback leaves that same baseline row and the candidate version remains draft.
+- Exact code/test head `bc8d87b53c0f0a2615feb6d1e3dc689acb250798` Backend CI `49720326256`, PR Backend CI `49720331893`, and PR Frontend CI `49720331808` pending.
