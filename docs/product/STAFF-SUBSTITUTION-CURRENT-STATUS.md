@@ -1451,3 +1451,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - **2026-12-16 affected-date PostgreSQL DATE parity:** `TimetablePublicationAffectedDates` now rejects year-zero and non-canonical interval endpoints, matching PostgreSQL DATE and the append-plan/assertion date domain. Audit Section 156; commits `08db3b62` and `9e647612`. Tests, gofmt, PostgreSQL integration and `go vet` **NOT EXECUTED**. No database, migration, role, grant, key or API-startup changes.
+
+
+- **2026-12-16 canonical date parser consolidation:** resolver, append planner, selected/successor interval and ledger-row date paths now share PostgreSQL DATE year-domain and canonical `YYYY-MM-DD` validation. Regression tests added for year-zero/non-canonical resolver and interval inputs and invalid ledger rows. Audit Section 157; commits `483f914e` and `98cfca02`. Tests, gofmt, PostgreSQL integration and `go vet` **NOT EXECUTED**. No DB/migration/role/grant/key/API-startup changes.
