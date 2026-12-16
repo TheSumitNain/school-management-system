@@ -1,3 +1,26 @@
+## 113. Go canonical assertion contract (2026-12-16)
+
+- Added `TimetablePublicationAssertion`, deterministic `CanonicalBytes`, HMAC-SHA-256 signing and constant-time verification helpers, and a cryptographically random 256-bit nonce generator. These are currently standalone primitives: no API configuration, request path, repository writer or V129 SQL function invokes them yet.
+- Canonical bytes are concatenated UTF-8 fields, each encoded as `decimal_octet_length + ":" + field_bytes`. The exact order is:
+  1. `SMS-TIMETABLE-PUBLISH-AUTH-V1`
+  2. key ID (1–64 ASCII alphanumeric, dot, underscore or hyphen)
+  3. `publish_timetable_version`
+  4. `timetable.manage`
+  5. actor principal ID (canonical base-10)
+  6. school ID (canonical base-10)
+  7. academic-year ID (canonical base-10)
+  8. timetable-version ID (canonical base-10)
+  9. effective date (`YYYY-MM-DD`)
+  10. reason after trimming ASCII spaces only, UTF-8 and at most 500 bytes
+  11. expected predecessor ID as a normal length-prefixed positive base-10 value, or the exact `-1:` marker for SQL NULL
+  12. issued-at Unix seconds in UTC (canonical base-10)
+  13. nonce as 64 lowercase hexadecimal characters (32 random bytes)
+- HMAC key minimum is 32 bytes; signature is 32 bytes. The verifier helper uses `hmac.Equal`. The DB verifier must independently rebuild these bytes from actual V129 arguments and transaction-local assertion fields, use the protected key ID lookup, enforce age/skew, and consume the nonce atomically. Go helper verification is not a substitute for PostgreSQL verification.
+- Added unit-test source for exact canonical bytes, nullable/non-null predecessor, reason/date/key-ID validation, valid/altered payload signatures, wrong key, short key and nonce generation. **Tests NOT EXECUTED**; no gofmt/compiler result is claimed.
+- Source commits: `c62c6a92fee3f01baecea696306129c2a6b6a066`, `4a4a61c444eb04b4a1b0b8df92399915eb36f7fe`, `fc3a901772a645abdffd915891b85e938f381a1e`, `4bcc88ce6091c2a21f586906d16ba8fa584a2b82`, `0caa346673c68e7d0e54e4f97eea06bcf7bab789`, `d2d35d0611038f592c0ac0c49c8b3f520bfa5840`, `185486084a87e8fe97727ac4d45fd74647b1ef25`.
+
+---
+
 ## 112. Publication call-chain review against the provenance proposal (2026-12-16)
 
 - HTTP entry: `TimetableHandler.PublishVersion` obtains actor/school from `h.ready(c)`, validates the positive path version ID and request date/reason, then passes those values to the service. It does not accept an actor ID from the request body.
