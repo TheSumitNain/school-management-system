@@ -2429,3 +2429,39 @@ This design narrows the database credential that can cross the V129 boundary wit
 - **DESIGN ONLY — NOT IMPLEMENTED.** Adding a login role, changing role membership/ACLs, adding a new secret, and changing pool routing are persistent security/operational changes. They require the database-role safety preflight and explicit approval before any migration, role/grant change, or deployment configuration change.
 - Before approval, the next safe work is to prepare code/test changes behind an explicit publisher-pool dependency with fail-closed behavior and isolated test-role fixtures, without altering live role state. Do not grant V129 back to `school_runtime` as a compatibility fallback.
 - No migration, role, grant, secret, runtime pool, or production database changed during this review.
+
+
+## 2026-12-16 — V129 publisher-pool implementation seams
+
+A second source pass identified the narrowest application wiring boundary; this remains planning only.
+
+### Exact code seams
+
+- `backend/internal/database/connection.go`: `database.Connect(ctx, cfg)` validates the ordinary DB config, creates a pgx pool, and pings it. A future publisher connector should reuse this connection construction while accepting a distinct, fully validated credential set; avoid duplicating divergent SSL/host/database handling.
+- `backend/internal/config/config.go`: `Config` currently exposes only `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and `DB_SSLMODE`. Publisher login settings must be a complete separate set or a clearly defined inheritance model. For a security boundary, explicit publisher username/password should be mandatory; host/port/database/SSL may inherit the already validated common endpoint. Partial credential configuration must be rejected.
+- `backend/cmd/api/main.go`: the ordinary pool is opened once and closed with `defer db.Close()`; `NewAcademicRepository(db)` is constructed at line 645 and shared by academic, guardian, attendance, timetable, and staff-substitution services. The future publisher pool should be opened once, closed on every startup/error/shutdown path, and injected only into the publication writer dependency. Do not move all academic reads/writes to the elevated publisher identity.
+- `backend/internal/repository/timetable_publication_writer.go`: `PublishTimetableVersion` currently begins its transaction from `r.db`; the same transaction then performs live authorization, timezone lock, schedule mutex, version lookup, impact reload, V129 call and commit. This is the single transaction boundary that must begin on the dedicated publisher pool. The nested `NewAcademicRepository(tx)` used for impact loading must continue to use that exact transaction, not open a second pool/connection.
+
+### Constructor and fail-closed requirements
+
+- Preserve the ordinary repository DB for all non-publication methods.
+- Add an explicit publication DB dependency; do not default it to the ordinary DB in production or tests. A nil publication dependency must make publication fail closed before beginning a transaction.
+- Avoid a variadic constructor or a silent fallback, because either makes it too easy for an old call site to keep publication running through the runtime credential after the ACL is tightened.
+- Update publication integration fixtures to pass their explicitly provisioned test publisher connection. Unit tests that do not exercise publication should not need publisher credentials.
+- API startup should fail clearly if the dedicated publisher credentials are missing/partial or the publisher connection cannot be established. This is intentionally a deployment prerequisite once V129 EXECUTE is revoked from runtime; no compatibility fallback is safe.
+
+### Additional acceptance tests
+
+1. Config tests: missing both publisher credentials, username-only, password-only, whitespace-only, valid explicit pair; common endpoint inheritance and SSL validation.
+2. Connector tests: publisher pool receives the publisher login and same endpoint/SSL settings; connection ping failure closes the pool.
+3. Main wiring tests/review: both pools close on shutdown; all existing repositories remain on runtime pool; only publication repository dependency receives publisher pool.
+4. Repository test: publication dependency absent returns a stable configuration error and does not call Begin on the runtime DB.
+5. Transaction identity test: authorization, timezone row lock, school mutex, impact reload and V129 execute all run through one publisher transaction/connection.
+6. Database ACL integration: assert `has_function_privilege('school_runtime', ...)` is false and the dedicated publisher login is true; assert publisher cannot `SET ROLE school_runtime` if membership is deliberately configured NOSET; assert publisher inherits only the runtime object privileges required for publication.
+7. Runtime direct-call regression: connect as runtime, acquire the documented schedule lock and attempt V129; expect permission denied regardless of caller-supplied active principal ID.
+
+### Important role-membership detail
+
+The proposed publisher login must inherit the runtime object's ordinary table/schema privileges without being able to `SET ROLE school_runtime`. Use explicit PostgreSQL role-membership options and verify them on the project's PostgreSQL 18 target; do not assume defaults. Confirm the role's inherited privilege behavior and `SET ROLE` denial in an integration test before any production grant change.
+
+**No code/config/migration/role changes made in this pass.** The next implementation batch is blocked on the explicit database-role/credential change approval already recorded above; safe source work can continue by designing isolated role fixtures and reviewing every publication test constructor.
