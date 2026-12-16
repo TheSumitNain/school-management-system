@@ -40,6 +40,17 @@ type TimetablePublicationAssertion struct {
 	Nonce                   [32]byte
 }
 
+// normalizeTimetablePublicationReason matches PostgreSQL btrim(text)'s
+// default ASCII-space trimming and V129's 1–500 UTF-8-byte text contract.
+func normalizeTimetablePublicationReason(reason string) (string, error) {
+	normalized := strings.Trim(reason, " ")
+	if normalized == "" || len([]byte(normalized)) > 500 ||
+		!utf8.ValidString(normalized) || strings.ContainsRune(normalized, '\x00') {
+		return "", ErrInvalidTimetablePublicationAssertion
+	}
+	return normalized, nil
+}
+
 // CanonicalBytes returns the byte-exact payload contract shared with the
 // PostgreSQL verifier: each field is encoded as decimal UTF-8 byte length,
 // colon, then field bytes. A nullable predecessor uses the unique -1: marker.
@@ -56,10 +67,9 @@ func (a TimetablePublicationAssertion) CanonicalBytes() ([]byte, error) {
 	if err != nil || effectiveDate.Year() < 1 || effectiveDate.Format("2006-01-02") != a.EffectiveFrom {
 		return nil, ErrInvalidTimetablePublicationAssertion
 	}
-	// Match PostgreSQL btrim(text)'s default behavior: trim ASCII spaces only.
-	reason := strings.Trim(a.Reason, " ")
-	if reason == "" || len(reason) > 500 || !utf8.ValidString(reason) || strings.ContainsRune(reason, '\x00') {
-		return nil, ErrInvalidTimetablePublicationAssertion
+	reason, err := normalizeTimetablePublicationReason(a.Reason)
+	if err != nil {
+		return nil, err
 	}
 
 	predecessor := "-1:"
