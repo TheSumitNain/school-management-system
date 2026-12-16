@@ -63,3 +63,32 @@ func TestNewAcademicRepositoryDoesNotConfigurePublisherDatabase(t *testing.T) {
 		t.Fatal("runtime database must not implicitly become the timetable publisher")
 	}
 }
+
+func TestTimetablePublicationAuthorizationSQLStateHasDedicatedMapping(t *testing.T) {
+	err := timetablePublicationWriteError(&pgconn.PgError{Code: "PZ001", Message: "sensitive verifier detail"})
+	if !errors.Is(err, ErrTimetablePublicationAuthorization) {
+		t.Fatalf("PZ001 mapped to %v, want ErrTimetablePublicationAuthorization", err)
+	}
+	if errors.Is(err, ErrTimetablePublicationConflict) || errors.Is(err, ErrInvalidTimetableInput) {
+		t.Fatalf("PZ001 must not be mapped as conflict or invalid input: %v", err)
+	}
+}
+
+func TestTimetablePublicationUnrelatedSQLStatesKeepExistingMappings(t *testing.T) {
+	tests := []struct {
+		name string
+		err error
+		want error
+	}{
+		{name: "serialization", err: &pgconn.PgError{Code: "40001"}, want: ErrTimetablePublicationConflict},
+		{name: "known chain unique", err: &pgconn.PgError{Code: "23505", ConstraintName: "ux_timetable_publications_successor"}, want: ErrTimetablePublicationConflict},
+		{name: "ordinary validation", err: &pgconn.PgError{Code: "23514"}, want: ErrInvalidTimetableInput},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := timetablePublicationWriteError(tt.err); !errors.Is(got, tt.want) {
+				t.Fatalf("mapping = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
