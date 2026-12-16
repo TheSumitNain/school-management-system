@@ -2108,3 +2108,11 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
   2. The legacy detachment fixture's assignment began after the current school date, so the existing legacy-entry writer correctly rejected it. The fixture now spans 2026–2027 and makes the assignment effective before the current school date.
   3. Publishing a section override before any school-default publication left other sections on the legacy timetable; the resolver incorrectly treated those sections as an error. It now models a section with no publication in both states as legacy (version sentinel 0), while still resolving candidate/override publications where present.
 - Exact latest code/test head `2f6b15ad54c3c8361c95e4859f3a32c1e66929b1` Backend CI `49721996603` pending; do not accept `49721464898` (failed) or its predecessors.
+
+
+### Section 114 both transaction-order race tests added
+
+- Extended the publication PostgreSQL integration to cover writer-first order with a real `SaveTimetablePeriod` repository transaction: the writer owns the timezone row + school mutex and waits on a held period row; two publishers are observed waiting on the timezone lock. After releasing the row barrier, the writer commits, then exactly one publisher wins and the second returns a stable conflict.
+- Added publisher-first order: a publisher owns timezone row + mutex and is held at the draft version row; a real period writer is observed waiting on the timezone lock. After releasing the version-row barrier, publication commits and the schedule writer resumes.
+- Both tests use independent pool transactions and inspect `pg_stat_activity` lock-wait edges for the actual blocked SQL; they verify both operations complete in the required serial order.
+- Exact code/test head `c741bb07b4453290195e885f348d4cca26347fe7` Backend CI status is pending; previous code-head run `49721996603` does not validate these race tests.
