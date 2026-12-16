@@ -2090,3 +2090,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Candidate assignment eligibility is now limited to entries introduced by the candidate; unchanged override scopes are still included in combined schedule conflict evaluation but are not revalidated as a side effect.
 - Extended the mixed-scope PostgreSQL integration assertion: the candidate default affects section A only, preserves section B's override, reports the expected teacher, and returns `can_publish=true` with the effective interval.
 - Exact code/test head `18d840d113ad07d94a7339a2d4c609bd845ccb3e` Backend CI `49721009474` is in progress. Do not accept previous runs for this enriched preview shape.
+
+
+### Section 113 legacy detachment blockers
+
+- Impact resolution now computes both the existing ledger schedule and the hypothetical post-append schedule for every affected date/section. Where no prior publication exists, the legacy timetable is treated as the before-state.
+- Legacy entries are loaded read-only and compared with the post-publication effective entry IDs. Active substitutions and open uncovered decisions on removed future legacy lesson/date pairs are hard blockers; unchanged section overrides are not treated as detached.
+- Candidate assignment checks remain limited to candidate-introduced entries, while the combined post-publication schedule is still checked for cross-section teacher/section/room conflicts.
+- Added PostgreSQL integration `TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegration`: creates an operational legacy Monday lesson and an open uncovered decision, previews a first school-default publication, asserts the exact old entry/date is blocked, and verifies publish writes no ledger row.
+- Exact code/test head `dc7af3c0eafc2238787c6e2d5a0942bb7764cdf5` Backend CI `49721464898` is pending. Do not count earlier runs as validation of legacy detachment behavior.
