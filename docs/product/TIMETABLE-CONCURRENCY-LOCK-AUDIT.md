@@ -2116,3 +2116,10 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Added publisher-first order: a publisher owns timezone row + mutex and is held at the draft version row; a real period writer is observed waiting on the timezone lock. After releasing the version-row barrier, publication commits and the schedule writer resumes.
 - Both tests use independent pool transactions and inspect `pg_stat_activity` lock-wait edges for the actual blocked SQL; they verify both operations complete in the required serial order.
 - Exact code/test head `c741bb07b4453290195e885f348d4cca26347fe7` Backend CI status is pending; previous code-head run `49721996603` does not validate these race tests.
+
+
+### Section 114 validation and race follow-up
+
+- Added server-side preview input validation for canonical ISO date, academic-year bounds and 1–500 Unicode-character reason; invalid preview input now maps to the established HTTP 400 domain error. Added PostgreSQL integration assertion for invalid preview date.
+- Both transaction-order race tests are in the publication integration suite. They use separate pool transactions and explicit PostgreSQL activity lock-wait observations; exact test behavior remains unverified until CI completes.
+- Exact latest code/test head `fad6d4ec664963a325bf9b07ef3d26dfa2faeb2f` Backend CI `49722553370` pending. Earlier runs were superseded/cancelled before full validation.
