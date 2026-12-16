@@ -3061,3 +3061,39 @@ Do not combine these options casually. In particular, do not retain the full dir
 - Keep `ConnectTimetablePublisher` opt-in and API startup runtime-only until these gates pass.
 
 **Decision:** the publisher's current direct-read footprint is too broad to provision safely by simply granting base-table SELECT. The next task is architecture selection and helper-function/column manifest completion, not a GRANT migration. No runtime code, migration, role, ACL, RLS policy, secret or database was changed.
+
+
+## 130. V103 timezone-lock helper owner, tenant scope and publisher privilege (2026-12-16)
+
+The exact V103 migration and Go call site were inspected. This helper is a separate SECURITY DEFINER boundary and must not be treated as an ordinary lock utility.
+
+### Source facts
+
+- V103 creates public.lock_school_timezone_row(bigint), returns the matching school row ID after SELECT ... FOR SHARE, and declares SECURITY DEFINER SET search_path = pg_catalog, public.
+- It revokes PUBLIC privileges and grants EXECUTE to school_runtime when that role exists.
+- Unlike V122/V124/V129, V103 does not issue ALTER FUNCTION ... OWNER TO school_owner, nor does it assert the resulting owner, SECURITY DEFINER flag, or exact path. The migration runner can start with DB_MIGRATION_ROLE (the documented deployment configuration uses school_owner), but the migration itself does not fail closed if the startup role is omitted or differs. The owner is therefore deployment-dependent, not guaranteed by V103 SQL.
+- The function body schema-qualifies public.schools; it does not call school_local_date.
+- lockAndVerifySchoolTimezone invokes this function with the authenticated schoolID and separately validates the returned timezone. The function itself only checks that the ID exists; it does not bind the caller to active membership in that school.
+- V103 grants EXECUTE to the general school_runtime login. The dedicated publisher login currently has no evidenced direct EXECUTE or approved inherited path, so its current transaction would fail at the timezone lock unless a narrow grant is provisioned.
+
+### Security implications
+
+1. Owner drift: a SECURITY DEFINER helper created under an unexpected migration role runs with that role's privileges. Deployment startup convention is not a substitute for an in-migration owner assertion and explicit owner assignment.
+2. Cross-tenant lock denial of service: any principal with EXECUTE can request a lock on any known school ID, even if it is not a member. The helper reveals only the matching ID, but a caller can hold the transaction open and block Platform Admin timezone updates or other operations needing a conflicting school-row lock. This is a cross-tenant availability boundary, not direct row disclosure.
+3. Publisher ACL gap: the dedicated publisher needs this helper to preserve the current same-transaction timezone-lock ordering. Adding it to publisher ACL without narrowing or independently justifying tenant scope would also grant cross-school lock capability.
+4. Search-path exposure: public is in the SECURITY DEFINER path. The body currently schema-qualifies its only application relation, so pg_catalog-only is plausible, but the change must be tested against actual trigger/function invocation paths.
+
+### Required remediation design (not applied)
+
+- Prefer a narrowly scoped helper accepting expected school and authenticated actor principal, validating active same-school membership before taking the row lock, or a publisher-only capability with a non-forgeable tenant assertion. Do not trust a caller-supplied school ID alone.
+- Preserve trigger use cases separately: triggers do not have an authenticated API actor parameter. They should use a distinct trigger-only helper or a carefully designed database-owned tenant boundary, not a weakened shared helper.
+- If retaining the existing helper for triggers, remove general-purpose runtime EXECUTE only after every runtime caller/trigger dependency has a replacement and compatibility test; do not revoke prematurely.
+- The dedicated publisher must not receive the broad current helper merely to make its transaction pass. Its eventual helper call must be bound to the assertion's school and checked in the same transaction.
+- A future migration must assert current owner/path/ACL before changing them, explicitly set owner to school_owner, use a fixed path, revoke PUBLIC, and compare the complete effective EXECUTE grant set. It must not silently repair role membership or schema grants.
+- Adversarial tests must prove: school A runtime cannot lock school B; a publisher assertion for school A cannot lock school B; unknown actor fails; trigger invocation remains functional; locks are released on rollback; and no secret or tenant detail is exposed in error text.
+
+### Deployment gate
+
+The V103 owner, actual runtime/publisher memberships, and effective ACLs require read-only verification on the disposable deployment-equivalent PostgreSQL cluster. Do not infer live ownership from migration runner configuration. Do not change helper, grants, roles or production database until all trigger callers and API callers are inventoried and the replacement contract is approved.
+
+**Decision:** V103 is a material cross-tenant availability capability and a missing publisher dependency. It is not safe to grant it to the publisher as-is. This finding supersedes any earlier suggestion that publisher EXECUTE on V129 alone was the only function ACL concern. No SQL, role, grant, migration, or database was changed.
