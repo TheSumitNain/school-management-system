@@ -145,7 +145,7 @@ jobs:
           fi
           if ! printf '%s' "$audit_output" | grep -q "publisher role has direct table mutation, trigger, or reference privileges"; then
             PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "REVOKE TRIGGER, REFERENCES ON TABLE public.timetable_entries FROM school_timetable_publisher"
-            printf '%s\\n' "$audit_output"
+            printf '%s\n' "$audit_output"
             echo "publisher audit failed for an unexpected reason during TRIGGER/REFERENCES negative test"
             exit 1
           fi
@@ -159,7 +159,7 @@ jobs:
           fi
           if ! printf '%s' "$audit_output" | grep -q "publisher role has direct sequence privileges"; then
             PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "DO \$sequence_revoke\$ DECLARE v_sequence regclass; BEGIN SELECT c.oid::regclass INTO v_sequence FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='S' ORDER BY c.relname LIMIT 1; IF v_sequence IS NOT NULL THEN EXECUTE format('REVOKE USAGE, SELECT, UPDATE ON SEQUENCE %s FROM school_timetable_publisher', v_sequence); END IF; END \$sequence_revoke\$"
-            printf '%s\\n' "$audit_output"
+            printf '%s\n' "$audit_output"
             echo "publisher audit failed for an unexpected reason during sequence negative test"
             exit 1
           fi
