@@ -37,10 +37,10 @@ func timetablePublicationWriteError(err error) error {
 // status, and writes the audit event. The preview is never used as a token.
 func (r *AcademicRepository) PublishTimetableVersion(
 	ctx context.Context,
-	actorID, schoolID, academicYearID, versionID int64,
+	actorID, schoolID, versionID int64,
 	input PublishTimetableVersionInput,
 ) (*TimetablePublication, error) {
-	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || academicYearID <= 0 || versionID <= 0 {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
 		return nil, ErrInvalidTimetableInput
 	}
 
@@ -64,6 +64,13 @@ func (r *AcademicRepository) PublishTimetableVersion(
 		return nil, err
 	}
 
+	var academicYearID int64
+	if err := tx.QueryRow(ctx, `
+		SELECT academic_year_id FROM public.timetable_versions
+		WHERE id=$1 AND school_id=$2
+	`, versionID, schoolID).Scan(&academicYearID); err != nil {
+		return nil, timetableWriteError(err)
+	}
 	txRepository := NewAcademicRepository(tx)
 	impact, err := txRepository.LoadTimetablePublicationImpact(
 		ctx, actorID, schoolID, academicYearID, versionID,
