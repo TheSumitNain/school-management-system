@@ -2,8 +2,9 @@
 
 - **DONE (CI diagnosis):** Exact-head Backend CI for `eb3392c9e9d97dadeb05295726101c7b176dc1c4` failed only in `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration` at the writer-first publisher wait assertion; Frontend CI passed.
 - **ROOT CAUSE:** The test filtered `pg_stat_activity.query` for the literal `school-schedule-write:`, but `lockSchoolScheduleWrite` sends the lock key as a bound parameter to the generic SQL statement `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`. PostgreSQL's query text therefore cannot contain the parameter value. The observer was filtering for data that is not present in the SQL text; this does not establish a runtime lock failure.
-- **DONE (test correction, not yet validated):** Writer-first publisher observation now matches the actual parameterized `pg_advisory_xact_lock` statement and asserts both waiters. Code/test commit: `622e5691a79f7f2fca8e31212345992153dbbb88`.
-- **PENDING:** Verify the writer-first and publisher-first forced interleavings and full exact-head Backend CI on the corrected test. Do not weaken the concurrency invariant. If the assertion still fails, inspect actual `pg_locks` / `pg_stat_activity` rows and distinguish advisory lock waiters by the held test barrier.
+- **DONE (test correction, validation running):** Writer-first publisher observation now matches the actual parameterized `pg_advisory_xact_lock` statement and asserts both waiters. Code/test commit: `622e5691a79f7f2fca8e31212345992153dbbb88`.
+- **RUNNING:** Backend CI run [49732661620](https://github.com/TheSumitNain/school-management-system/actions/runs/49732661620) for the corrected code/test commit. Do not launch a duplicate workflow or count it as passed until its result is available.
+- **PENDING:** Accept both writer-first and publisher-first forced interleavings and the exact-head Backend CI. Do not weaken the concurrency invariant. If the assertion still fails, inspect actual `pg_locks` / `pg_stat_activity` rows and distinguish advisory lock waiters by the held test barrier.
 - Keep operational timetable consumers on legacy reads until publication race proof passes. Frontend Preview/Confirm remains DONE.
 - No persistent `school_management`, production DB, roles/grants, secrets or deployment settings changed. PR #8 remains OPEN + DRAFT; `main` untouched.
 
