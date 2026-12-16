@@ -3536,3 +3536,10 @@ A source-level trace found that the publication HTTP handler used Go's Unicode-a
 Changed the handler's empty-reason check to trim ASCII spaces only, leaving the effective-date validation unchanged. Added a handler regression test proving a JSON non-breaking-space reason reaches the publication service unchanged. This keeps request validation aligned with the established UTF-8 byte-level assertion/V129 contract; it does not alter authorization, signing, V129, DB verification or replay protection.
 
 **Code commits:** `71aa0c5b3fbaf788ea6cad8839b53ddaa5a66877` and `5ec13256f5e407612436c5511844b491fa1843ab`; the JSON Unicode-escape fixture correction is `0ef7c66301f8baea8720d35d55f3868af356da92`. Tests and `go vet` were **NOT EXECUTED**. No database, migration, extension, key, role, grant, secret or startup wiring changed.
+
+
+## 153. Publication reason normalization consistency in the impact plan (2026-12-16)
+
+- Follow-up review found that the impact loader called `normalizeTimetablePublicationReason` only as a validation check, then stored the original untrimmed request value in `candidate.Reason`. The publication writer later passes `impact.Plan.Reason` to V129, whose `btrim(text)` stores the ASCII-space-trimmed value. This left the read-only preview plan carrying a different reason representation from the eventual persisted publication and from the canonical HMAC payload.
+- The loader now retains the normalized value returned by the shared helper and assigns it to `candidate.Reason`. This makes preview plan, writer argument, V129 persistence and future assertion serialization converge on the same normalized reason bytes. Non-ASCII whitespace remains untouched, matching PostgreSQL `btrim`.
+- Source change: `ed9d23ccc7f39c26e09b0d8e528528b9ab64aa3a`. Existing helper tests cover ASCII trimming, non-ASCII whitespace, UTF-8 byte limits, invalid UTF-8 and NUL. **NOT EXECUTED:** Go tests, PostgreSQL integration and `go vet` remain pending; no DB, migration, extension, role, grant, key or API-startup change was made.
