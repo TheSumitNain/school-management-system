@@ -10396,3 +10396,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NEXT PENDING:** Obtain explicit deployment-owner decisions for publisher login/ACL/RLS, key source and lifecycle, CI provisioning, rollback and recovery. After approval, align V129 grants and audit assertions with the dedicated identity, then implement verifier/replay migration and writer signing/pool lifecycle in one reviewed sequence.
 - **CI:** Backend run `49812940381` and Frontend run `49812940437` remain in progress at last observation; frontend production build passed, but Playwright shards and backend job have not completed. No full CI pass is claimed.
 - **SAFETY:** No DB access, migration, role/grant/ACL change, secret, config, publisher pool or deployment setting changed.
+
+
+## CURRENT STATUS — Publication security implementation authorized (2026-12-16)
+
+- **APPROVED:** Signing key, key rotation, replay protection, database access boundary, implementation, and dedicated publisher role.
+- **DONE:** Source now parses an active 32-byte HMAC key and distinct verify-only previous keys by key ID; API startup validates the keyring and dedicated publisher credentials. Added unit tests and environment-example guidance. No key material or credentials were created.
+- **PENDING:** Connect keyring to publication writer; implement PostgreSQL HMAC verification using trusted key fingerprints (not stored plaintext keys), 2-minute assertion freshness / 30-second future skew, atomic unique nonce consumption, and 7-day verify-only key retirement; align V129 privileges with the dedicated publisher role in a forward migration; wire a separately authenticated publisher pool and close it during shutdown.
+- **VALIDATION:** New tests have not yet run; no CI result is claimed for the implementation commits.
+- **SAFETY:** Production DB access, migration execution, role/password provisioning, secret-manager writes and deployment changes remain blocked pending separate explicit approval. No production or local DB was accessed.
+- **NEXT:** Complete verifier/replay migration and Go writer integration in source; run targeted tests only after those changes.
