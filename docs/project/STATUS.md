@@ -10435,3 +10435,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **CI:** Backend CI for the latest source head is pending. No pass claimed.
 - **PENDING:** Review CI output, then finish effective publisher privilege/inheritance audit and deployment-side key fingerprint activation/retirement runbook. Production DB/deployment remains separately gated.
 - **UX RULE:** Security stays invisible to school users; timetable publishing remains one clear action without extra manual key, confirmation, or setup steps.
+
+
+## CURRENT STATUS — Publication security operational artifacts (2026-12-16)
+
+- **DONE (source):** Dedicated publisher login role provisioning artifact, interactive password handoff guidance, seven-day key rotation procedure, and immediate key revocation procedure are present. Role provisioning rejects elevated attributes and role memberships in either direction.
+- **DONE (source):** V130 migration SQL corrected after the first disposable CI run exposed a malformed key-ID predicate and a duplicated tail. The corrected migration is now awaiting a fresh Backend CI run.
+- **PENDING:** Confirm corrected V130/V131 migrations and PostgreSQL assertion integration tests pass in disposable CI. Address only concrete failures.
+- **BLOCKED (production only):** No production role creation, password setting, secret-manager entry, pgcrypto installation, migration, ACL change, or deployment has been performed. Each remains subject to separate explicit production approval.
+- **USER EXPERIENCE:** No new screens, confirmation dialogs, or manual end-user steps. Signing, rotation, expiry, and replay protection are backend-only.
