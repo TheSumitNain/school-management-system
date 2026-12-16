@@ -132,10 +132,9 @@ func ResolveTimetablePublicationForDate(
 	candidates := make([]TimetablePublication, 0, len(chains))
 	for _, chain := range chains {
 		sort.Slice(chain, func(i, j int) bool {
-			left, _ := time.Parse("2006-01-02", chain[i].EffectiveFrom)
-			right, _ := time.Parse("2006-01-02", chain[j].EffectiveFrom)
-			if !left.Equal(right) {
-				return left.Before(right)
+			// Canonical YYYY-MM-DD strings sort in chronological order.
+			if chain[i].EffectiveFrom != chain[j].EffectiveFrom {
+				return chain[i].EffectiveFrom < chain[j].EffectiveFrom
 			}
 			return chain[i].ID < chain[j].ID
 		})
@@ -416,13 +415,9 @@ func PrepareTimetablePublicationAppend(
 	}
 
 	sort.Slice(chain, func(i, j int) bool {
-		left, parseLeft := time.Parse("2006-01-02", chain[i].EffectiveFrom)
-		right, parseRight := time.Parse("2006-01-02", chain[j].EffectiveFrom)
-		if parseLeft != nil || parseRight != nil {
-			return chain[i].ID < chain[j].ID
-		}
-		if !left.Equal(right) {
-			return left.Before(right)
+		// Canonical YYYY-MM-DD strings sort in chronological order.
+		if chain[i].EffectiveFrom != chain[j].EffectiveFrom {
+			return chain[i].EffectiveFrom < chain[j].EffectiveFrom
 		}
 		return chain[i].ID < chain[j].ID
 	})
@@ -484,13 +479,13 @@ func TimetablePublicationAffectedDates(
 	effectiveFrom, effectiveUntilExclusive, dayScopeType string,
 	weekdayMask int,
 ) ([]string, error) {
-	start, err := time.Parse("2006-01-02", effectiveFrom)
-	if err != nil || start.Year() < 1 || start.Format("2006-01-02") != effectiveFrom {
-		return nil, fmt.Errorf("invalid publication effective start")
+	start, err := parseTimetablePublicationDate(effectiveFrom)
+	if err != nil {
+		return nil, fmt.Errorf("invalid publication effective start: %w", err)
 	}
-	end, err := time.Parse("2006-01-02", effectiveUntilExclusive)
-	if err != nil || end.Year() < 1 || end.Format("2006-01-02") != effectiveUntilExclusive {
-		return nil, fmt.Errorf("invalid publication effective end")
+	end, err := parseTimetablePublicationDate(effectiveUntilExclusive)
+	if err != nil {
+		return nil, fmt.Errorf("invalid publication effective end: %w", err)
 	}
 	if !start.Before(end) {
 		return nil, fmt.Errorf("publication effective interval must be non-empty")
