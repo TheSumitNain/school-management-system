@@ -42,18 +42,21 @@ func TestTimetablePublicationAssertionCanonicalBytes(t *testing.T) {
 		"41",
 		"2027-04-01",
 		"approved timetable",
-		"1798761600",
-		"0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
 	}
 	var expected strings.Builder
 	for _, field := range expectedFields {
 		expected.WriteString(assertionField(field))
 	}
 	expected.WriteString("-1:")
+	expected.WriteString(assertionField("1798761600"))
+	expected.WriteString(assertionField("0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20"))
+	var expected strings.Builder
+	for _, field := range expectedFields {
+		expected.WriteString(assertionField(field))
+	}
+	expected.WriteString("-1:")
 	if !bytes.Equal(payload, []byte(expected.String())) {
-		t.Fatalf("canonical payload mismatch
- got: %q
-want: %q", payload, expected.String())
+		t.Fatalf("canonical payload mismatch\n got: %q\nwant: %q", payload, expected.String())
 	}
 }
 
