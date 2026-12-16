@@ -2166,3 +2166,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Changed the observer to query `pg_stat_activity` through the already-held barrier transaction connection. It excludes its own backend PID and can observe the writer/publisher sessions without consuming another pool connection.
 - The long publication integration now derives a cancellable two-minute context without inheriting the fixture's 60-second deadline; it cancels blocked operations on failure and defers rollback of both row-barrier transactions using a background cleanup context.
 - Exact corrective code/test head `aa580989651d2f6e4af021643918a09594408e3d`; Backend CI `49729305109` pending. Do not accept the earlier cancelled run `49728865959`.
+
+
+### Section 120 schedule-mutex wait observation correction (2026-12-16)
+
+- Backend CI [49729964106](https://github.com/TheSumitNain/school-management-system/actions/runs/49729964106) validated migration/owner/runtime setup and the detached legacy blocker fixture after the fixture correction, but the race test still did not observe publishers waiting on `public.schools`.
+- Backend CI [49730453800](https://github.com/TheSumitNain/school-management-system/actions/runs/49730453800) confirmed the writer-first period-row wait was observed, while publisher wait observation returned no `public.schools` query. This is consistent with the secured timezone-row lock being compatible among tenant writers; actual write serialization occurs at the exclusive `school-schedule-write:` advisory mutex.
+- Corrected both transaction-order observers to watch `school-schedule-write:` (two publishers waiting behind the writer; schedule writer waiting behind publisher). The first writer wait now captures the actual blocked SQL and asserts the held `timetable_periods` row is the wait target. The test reports the observed SQL if the expected wait edge is absent.
+- Exact corrective code/test head `eb3392c9e9d97dadeb05295726101c7b176dc1c4`; Backend CI `49731105314` is running. Do not count runs `49729964106` or `49730453800` as race-proof acceptance.
+- The earlier pool-observer correction remains: `pg_stat_activity` is queried through the held barrier transaction, not an additional pool connection; test context and rollback cleanup are bounded.
