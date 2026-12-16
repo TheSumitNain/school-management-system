@@ -1,3 +1,16 @@
+## CURRENT STATUS — Mixed default/override impact coverage added (2026-12-16)
+
+- **DONE:** Publication impact and atomic publish API/service/routes; handler success, scope-forwarding and invalid-payload tests.
+- **DONE (PostgreSQL integration expanded):** Fixture now has sections A and B. An existing section-override publication for B is seeded before previewing a school-default candidate for A. Assertions verify default candidate selection for A, override precedence for B across affected dates, both selected entries loaded, and no false conflicts.
+- **DONE (negative blocker):** Ending A's teacher assignment before candidate effective date produces one `teacher_assignment_ineligible` blocker and publish is refused.
+- **DONE (rollback):** Forced audit failure leaves baseline override ledger row unchanged and candidate status draft.
+- **DONE (mutex prefix):** Shared schedule-mutex matrix exercises `PublishTimetableVersion`.
+- **RUNNING:** Backend CI `49720326256`, PR Backend CI `49720331893`, PR Frontend CI `49720331808` for code/test head `bc8d87b53c0f0a2615feb6d1e3dc689acb250798`.
+- **PENDING:** Exact-head CI; dedicated two-order publisher-vs-real-schedule-writer race tests; active substitution and uncovered blocker negatives; frontend preview/confirm flow. Operational timetable reads remain unchanged.
+- No persistent `school_management`, production DB, role/grant setup or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publisher shared-mutex prefix test added (2026-12-16)
 
 - **DONE:** Timetable publication impact and publish API/service routes plus handler tests.
