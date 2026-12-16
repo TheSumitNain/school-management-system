@@ -1324,3 +1324,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Added a second deterministic PostgreSQL integration case for publisher-first ordering. The existing assignment-first case remains separate; both share one setup helper and assert the same replacement/end/publication outcome.
 - Code/test commit: 5b43b8ca73907eb1591337c5cb59ad0816dfa0d6.
 - **NOT EXECUTED:** PostgreSQL integration tests and go vet remain pending. No production code, migration, persistent DB, role/grant, or operational timetable read path changed.
+
+
+- 2026-12-16 follow-up: reviewed the linked assignment-resolution/publication race helper, both queue-order wrappers, waiter observer and PostgreSQL fixture lifecycle. The first-writer barrier is sequential, the session advisory lock has explicit normal/failure cleanup, and the integration fixture rejects any database other than `school_management_test`. Race-specific records are isolated test data; minimal school/principal fixtures are intentionally retained by the shared integration harness. No source defect found; PostgreSQL tests and `go vet` remain **NOT EXECUTED**.
