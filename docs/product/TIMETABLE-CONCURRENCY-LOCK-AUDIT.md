@@ -2741,3 +2741,10 @@ Implemented limited, inactive groundwork:
 - Test that unrelated SQLSTATE 42501 permission errors, known publication unique constraints, serialization failures and ordinary validation errors retain their existing mappings. The verifier-specific code must not broaden existing error handling.
 
 This is a design contract only. No SQLSTATE, sentinel, verifier, logging, metrics, migration or database object was added or changed.
+
+## 121. Dedicated verifier SQLSTATE and application boundary (2026-12-16)
+
+- Reserved PostgreSQL user-defined SQLSTATE `PZ001` exclusively for a rejected timetable-publication authorization assertion. Keep it distinct from serialization (`40001`), uniqueness (`23505`), permission (`42501`) and validation errors. The eventual verifier must use this code only for invalid/missing/replayed assertions; unexpected HMAC/key-registry/replay-storage infrastructure failures must remain fail-closed and operationally diagnosable without exposing secret data.
+- Added repository sentinel `ErrTimetablePublicationAuthorization` and a narrow `PZ001` mapping in `timetablePublicationWriteError`. Existing serialization and known publication-chain unique-constraint mappings remain unchanged; generic `23514` still follows the existing invalid-input mapping.
+- Added handler mapping to HTTP 403 with a fixed generic code/message. The handler does not accept or render the underlying database error. Added repository test source for dedicated SQLSTATE mapping and preservation of existing conflict/validation mappings, plus handler test source asserting the generic response contains no verifier detail.
+- These are source changes only; tests NOT EXECUTED and gofmt/compiler not run. No verifier emits `PZ001` yet, no SQL/migration/key/ledger change was made, and publication remains on the existing path. Do not interpret the reserved code as evidence that assertion verification is active.
