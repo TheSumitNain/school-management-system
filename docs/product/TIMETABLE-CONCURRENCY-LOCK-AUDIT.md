@@ -3333,3 +3333,27 @@ These are source-level test expectations only; none of the tests were executed i
 The filename-targeted source review covered the historical IST-based functions in V049, V058, V060 and V067, then the tenant-timezone replacements in V096–V103 and V111–V113, plus V129 publication security. The old hard-coded calendar expressions are historical definitions subsequently replaced by later migrations; they are not evidence of the final installed function body. V103 and V111–V113 provide the later timezone-row lock calls for the date-sensitive trigger functions already inventoried in Section 132. This was a targeted migration review, not a scan of all 127 up-migrations and their down counterparts.
 
 **Decision / remaining hold:** no code, SQL, migration, role, grant, or database changes. Preserve the migration owner invariant and continue with the raw SQL/migration artifact inventory and disposable-database catalog verification. No tests were run.
+
+
+## 138. Targeted migration SQL lock-order and timezone lineage scan (2026-12-16)
+
+A targeted source pass inspected 43 `.up.sql` migration files: the historical attendance/substitution/leave lock migrations (V049, V058, V060–V061, V067–V069, V072, V092, V094), V095–V114, and V115–V124 plus V127–V129. This is a targeted lineage scan, not a complete review of all 127 up-migrations or any down-migration set.
+
+### Confirmed SQL-side lock and guard contracts
+
+- V103 defines `lock_school_timezone_row(bigint)` as SECURITY DEFINER with a fixed `pg_catalog, public` search path, revokes PUBLIC EXECUTE, and installs calls in the attendance, student-date, and assignment effective-date guards. Its intended owner remains dependent on the migration runner's effective `school_owner` role as recorded in Section 137.
+- V104 adds the school-timezone row lock and school-local date check to the substitution assignment lifecycle guard. V111–V113 replace the legacy substitution principal/staff/leave/login/timetable-history guards with tenant-local date evaluation and timezone-row locking; V111's migration assertions explicitly reject lingering `Asia/Kolkata` in the replaced function set.
+- V115 requires the school schedule advisory mutex for runtime substitution and uncovered-period writes. V117 applies the same mutex guard to timetable versions, timing sets, weekday states, publications, periods, and entries, and separately enforces published-content immutability.
+- V119, V121, V122, and V123 expose timetable metadata/configuration write functions that acquire or require the school schedule mutex. V129 checks that the caller already holds that mutex before appending a publication, changing version state, and recording the audit event.
+
+### Historical timezone expressions
+
+The scan found hard-coded `Asia/Kolkata` expressions in older V049, V058, V060, V067, V072, and V094 definitions. These are historical migration bodies subsequently replaced by school-local-date functions in V097–V102 and V111–V113 for the inspected guard paths; their presence in old migration history is not evidence that those expressions remain in the final installed function bodies. The later migration assertions and live-catalog integration tests remain the evidence needed for installed definitions.
+
+### Remaining coverage boundary
+
+- 43 of 127 migration up-files were inspected in this pass; 84 up-files and the down-migration set were not reviewed here.
+- Deployment scripts, migration runner invocations outside the already-reviewed CI workflow, effective catalog ACLs, and the live trigger/function definitions still require their own evidence. Source inspection cannot establish installed ownership or grants.
+- No migration, Go source, role, grant, schema, secret, deployment setting, or database was changed in this scan. No tests were run as part of the scan.
+
+**Decision:** retain the Section 131 security hold and the Section 137 migration-owner invariant. Do not alter timezone-helper ACLs, schedule-lock privileges, or publisher execution capability on the basis of this partial migration inventory.
