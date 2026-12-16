@@ -43,7 +43,7 @@ func waitForSchoolScheduleMutexWaiters(t *testing.T, ctx context.Context, observ
 		var waiting int
 		var queries []string
 		err := observer.QueryRow(ctx, `
-			SELECT count(*), COALESCE(array_agg(a.query), ARRAY[]::text[])
+			SELECT count(*), COALESCE(array_agg(COALESCE(a.query, '<unknown>')), ARRAY[]::text[])
 			FROM pg_catalog.pg_locks l
 			LEFT JOIN pg_catalog.pg_stat_activity a ON a.pid=l.pid
 			WHERE l.locktype='advisory' AND NOT l.granted AND l.objsubid=1
