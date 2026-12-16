@@ -10477,3 +10477,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** Validate V132 and the publisher audit in the next existing CI runs. Do not weaken the audit. Expand the audit to verify the complete publisher column-read allowlist after this CI correction is green.
 - **SAFETY:** Source-only changes. No local/production DB, role, secret, or deployment was accessed or changed. Production remains separately gated.
 - **USER FLOW:** No admin-facing signing/key/replay steps; publishing remains a single clear action.
+
+
+## CURRENT STATUS — Exact publisher column privilege audit (2026-12-16)
+
+- **CI DIAGNOSIS:** V132's removal of inherited schema CREATE passed in Backend CI. The publisher audit then failed at its representative column check because the expected `timetable_entries.teacher_principal_id` SELECT grant was mistakenly treated as forbidden.
+- **FIXED IN SOURCE:** Corrected that inverted predicate and expanded the audit to enforce the full V130 column-read allowlist over every public-schema relation column. Any missing expected grant or unexpected effective SELECT exposure fails closed; direct UPDATE remains denied.
+- **PENDING:** Validate the corrected audit in the existing Backend CI run for the latest head. Do not dispatch duplicate runs or weaken the privilege boundary.
+- **SAFETY / UX:** No local or production DB/role/secret/deployment changes. Publisher security remains invisible to school admins; no extra publishing steps.
