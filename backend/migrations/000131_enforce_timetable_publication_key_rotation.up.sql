@@ -17,11 +17,9 @@ UPDATE public.timetable_publication_signing_keys
 ALTER TABLE public.timetable_publication_signing_keys
   ADD CONSTRAINT ck_timetable_publication_key_rotation_window
   CHECK (
-    (signing_enabled AND verify_started_at IS NULL AND verify_until IS NULL)
+    (signing_enabled AND verify_started_at IS NULL)
     OR
-    (NOT signing_enabled AND verify_started_at IS NOT NULL
-      AND verify_until IS NOT NULL
-      AND verify_until <= verify_started_at + INTERVAL '7 days')
+    (NOT signing_enabled AND verify_started_at IS NOT NULL)
   );
 
 CREATE OR REPLACE FUNCTION public.enforce_timetable_publication_key_rotation()
