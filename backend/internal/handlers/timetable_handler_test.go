@@ -466,3 +466,52 @@ func TestTimetablePublicationAssertionFailureReturnsGenericForbidden(t *testing.
 		}
 	}
 }
+
+
+// Embedding the management interface keeps the handler's base dependency
+// satisfied while deliberately omitting the optional publication capability.
+type timetablePublicationUnavailableService struct {
+	TimetableManagementService
+}
+
+func TestTimetablePublicationEndpointsFailClosedWhenCapabilityIsUnavailable(t *testing.T) {
+	tests := []struct {
+		name   string
+		method func(*TimetableHandler, *gin.Context)
+		path   string
+		body   string
+	}{
+		{
+			name: "publication preview",
+			method: (*TimetableHandler).PublicationImpact,
+			path: "/school/timetable/versions/502/publication-preview",
+			body: `{"effective_from":"2026-12-21"}`,
+		},
+		{
+			name: "publish",
+			method: (*TimetableHandler).PublishVersion,
+			path: "/school/timetable/versions/502/publish",
+			body: `{"effective_from":"2026-12-21","reason":"Approved timetable"}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler := NewTimetableHandler(timetablePublicationUnavailableService{})
+			ctx, recorder := newTimetableListEntriesTestContext("")
+			ctx.Request = httptest.NewRequest(http.MethodPost, tt.path, strings.NewReader(tt.body))
+			ctx.Request.Header.Set("Content-Type", "application/json")
+			ctx.Params = gin.Params{{Key: "versionID", Value: "502"}}
+
+			tt.method(handler, ctx)
+
+			if recorder.Code != http.StatusServiceUnavailable {
+				t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusServiceUnavailable, recorder.Body.String())
+			}
+			if !strings.Contains(recorder.Body.String(), "Timetable publication") &&
+				!strings.Contains(recorder.Body.String(), "publication") {
+				t.Fatalf("response does not identify the unavailable capability: %s", recorder.Body.String())
+			}
+		})
+	}
+}
