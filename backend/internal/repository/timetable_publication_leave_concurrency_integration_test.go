@@ -373,7 +373,7 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 	}
 
 	var effectiveTo *time.Time
-	if err := fixture.pool.QueryRow(ctx, "SELECT effective_to FROM public.teacher_subject_assignments WHERE id=$1 AND school_id=$2", assignment.ID, fixture.schoolID).Scan(&revokedAt); err != nil {
+	if err := fixture.pool.QueryRow(ctx, "SELECT effective_to FROM public.teacher_subject_assignments WHERE id=$1 AND school_id=$2", assignment.ID, fixture.schoolID).Scan(&effectiveTo); err != nil {
 		t.Fatalf("verify assignment end: %v", err)
 	}
 	if effectiveTo == nil || effectiveTo.Format("2006-01-02") != effectiveFrom {
