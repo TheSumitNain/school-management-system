@@ -440,6 +440,25 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 	}
 
 	suffix := fmt.Sprint(time.Now().UnixNano())
+	var replacementTeacherID int64
+	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.users(school_id,username,password_hash,status)
+		VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id`,
+		fixture.schoolID, "publication-resolution-replacement-"+suffix,
+	).Scan(&replacementTeacherID); err != nil {
+		t.Fatalf("create replacement teacher account: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, `INSERT INTO public.staff_profiles
+		(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type)
+		VALUES($1,$2,$3,$4,'Teacher','9876543210','teaching')`,
+		replacementTeacherID, fixture.schoolID, "PRR-"+suffix, "Publication Resolution Replacement "+suffix,
+	); err != nil {
+		t.Fatalf("create replacement teacher profile: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, `INSERT INTO public.principal_roles(principal_id,role_id,assigned_by)
+		VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, replacementTeacherID, teacherRoleID, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("assign Teacher role to replacement: %v", err)
+	}
+
 	var classID, sectionID, subjectID, periodID int64
 	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.classes(school_id,name)
 		VALUES($1,$2) RETURNING id`, fixture.schoolID, "Publication Resolution Race "+suffix).Scan(&classID); err != nil {
@@ -465,6 +484,14 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 	)
 	if err != nil {
 		t.Fatalf("create teacher-subject assignment: %v", err)
+	}
+
+	replacementAssignment, err := NewAcademicRepository(fixture.pool).CreateTeacherSubjectAssignmentWithDates(
+		ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID,
+		sectionID, subjectID, replacementTeacherID, today, nil,
+	)
+	if err != nil {
+		t.Fatalf("create replacement teacher-subject assignment: %v", err)
 	}
 	var entryID int64
 	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.timetable_entries
@@ -527,7 +554,7 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 	go func() {
 		_, endErr := repo.EndTeacherSubjectAssignmentWithResolutions(
 			ctx, fixture.adminPrincipalID, fixture.schoolID, assignment.ID, today,
-			[]TeacherAssignmentTimetableResolution{{TimetableEntryID: entryID, Remove: true}},
+			[]TeacherAssignmentTimetableResolution{{TimetableEntryID: entryID, ReplacementAssignmentID: &replacementAssignment.ID}},
 		)
 		results <- outcome{name: "assignment end with entry removal", err: endErr}
 	}()
@@ -556,9 +583,11 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 	}
 
 	var remainingEntries int
-	if err := fixture.pool.QueryRow(ctx, `SELECT count(*) FROM public.timetable_entries
-		WHERE id=$1 AND school_id=$2`, entryID, fixture.schoolID).Scan(&remainingEntries); err != nil {
-		t.Fatalf("verify resolved timetable entry: %v", err)
+	var resolvedTeacherID, resolvedAssignmentID int64
+	if err := fixture.pool.QueryRow(ctx, `SELECT count(*),COALESCE(max(teacher_principal_id),0),COALESCE(max(teacher_subject_assignment_id),0)
+		FROM public.timetable_entries WHERE id=$1 AND school_id=$2`, entryID, fixture.schoolID).
+		Scan(&remainingEntries, &resolvedTeacherID, &resolvedAssignmentID); err != nil {
+		t.Fatalf("verify replacement timetable entry: %v", err)
 	}
 	var effectiveTo *time.Time
 	if err := fixture.pool.QueryRow(ctx, `SELECT effective_to FROM public.teacher_subject_assignments
@@ -570,8 +599,11 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 		WHERE id=$1 AND school_id=$2`, version.ID, fixture.schoolID).Scan(&versionStatus); err != nil {
 		t.Fatalf("verify published version: %v", err)
 	}
-	if remainingEntries != 0 || effectiveTo == nil || effectiveTo.Format("2006-01-02") != schoolToday || versionStatus != "published" {
-		t.Fatalf("final state entries=%d effective_to=%v version_status=%q; want 0, %s, published",
-			remainingEntries, effectiveTo, versionStatus, schoolToday)
+	if remainingEntries != 1 || resolvedTeacherID != replacementTeacherID ||
+		resolvedAssignmentID != replacementAssignment.ID || effectiveTo == nil ||
+		effectiveTo.Format("2006-01-02") != schoolToday || versionStatus != "published" {
+		t.Fatalf("final state entries=%d teacher=%d assignment=%d effective_to=%v version_status=%q; want 1, %d, %d, %s, published",
+			remainingEntries, resolvedTeacherID, resolvedAssignmentID, effectiveTo, versionStatus,
+			replacementTeacherID, replacementAssignment.ID, schoolToday)
 	}
 }
