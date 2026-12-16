@@ -352,7 +352,7 @@ func TestTimetablePublishVersionAcceptsNonASCIISpaceReasonPerDatabaseContract(t 
 	service := &timetableListEntriesTestService{}
 	handler := NewTimetableHandler(service)
 	ctx, recorder := newTimetableListEntriesTestContext("")
-	ctx.Request = httptest.NewRequest("POST", "/school/timetable/versions/502/publish", strings.NewReader(`{"effective_from":"2026-12-21","reason":"\\u00a0"}`))
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/versions/502/publish", strings.NewReader(`{"effective_from":"2026-12-21","reason":"\u00a0"}`))
 	ctx.Params = gin.Params{{Key:"versionID", Value:"502"}}
 	handler.PublishVersion(ctx)
 	if recorder.Code != 201 {
