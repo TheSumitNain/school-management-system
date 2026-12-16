@@ -1,7 +1,9 @@
 package repository
 
 import (
+	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 )
@@ -120,11 +122,43 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("impact loader wrote %d publication ledger rows; want read-only behavior", publicationCount)
 	}
 
-	published, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, PublishTimetableVersionInput{
-		EffectiveFrom: effectiveFrom, Reason: "Initial timetable publication atomic integration",
-	})
-	if err != nil {
-		t.Fatalf("atomically publish timetable version: %v", err)
+	type publishResult struct {
+		publication *TimetablePublication
+		err         error
+	}
+	start := make(chan struct{})
+	results := make(chan publishResult, 2)
+	var publishers sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		publishers.Add(1)
+		go func() {
+			defer publishers.Done()
+			<-start
+			publication, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, PublishTimetableVersionInput{
+				EffectiveFrom: effectiveFrom, Reason: "Initial timetable publication atomic integration",
+			})
+			results <- publishResult{publication: publication, err: publishErr}
+		}()
+	}
+	close(start)
+	publishers.Wait()
+	close(results)
+	var published *TimetablePublication
+	successes, conflicts := 0, 0
+	for result := range results {
+		if result.err == nil {
+			successes++
+			published = result.publication
+			continue
+		}
+		if errors.Is(result.err, ErrTimetablePublicationConflict) {
+			conflicts++
+			continue
+		}
+		t.Fatalf("concurrent timetable publication returned unexpected error: %v", result.err)
+	}
+	if successes != 1 || conflicts != 1 || published == nil {
+		t.Fatalf("concurrent publication outcomes: successes=%d conflicts=%d publication=%+v; want one success and one stable conflict", successes, conflicts, published)
 	}
 	if published.TimetableVersionID != version.ID || published.EffectiveFrom != effectiveFrom {
 		t.Fatalf("unexpected published ledger row: %+v", published)
