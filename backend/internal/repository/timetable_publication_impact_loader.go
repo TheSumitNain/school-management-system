@@ -127,7 +127,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	if dateErr != nil || effectiveDate.Format("2006-01-02") != input.EffectiveFrom {
 		return nil, ErrInvalidTimetableInput
 	}
-	trimmedReason, reasonErr := normalizeTimetablePublicationReason(input.Reason)
+	_, reasonErr := normalizeTimetablePublicationReason(input.Reason)
 	if reasonErr != nil {
 		return nil, ErrInvalidTimetableInput
 	}
