@@ -282,6 +282,9 @@ export function TimetableManagementPage({ permissions }: Props) {
 
   async function loadVersionConfiguration(version: TimetableVersion) {
     setSelectedVersionID(version.id);
+    setPublicationPreview(null);
+    setPublicationReason("");
+    setPublicationError("");
     setConfigurationLoading(true);
     setConfigurationError("");
     try {
