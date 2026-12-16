@@ -474,12 +474,12 @@ func TimetablePublicationAffectedDates(
 	weekdayMask int,
 ) ([]string, error) {
 	start, err := time.Parse("2006-01-02", effectiveFrom)
-	if err != nil {
-		return nil, fmt.Errorf("invalid publication effective start: %w", err)
+	if err != nil || start.Year() < 1 || start.Format("2006-01-02") != effectiveFrom {
+		return nil, fmt.Errorf("invalid publication effective start")
 	}
 	end, err := time.Parse("2006-01-02", effectiveUntilExclusive)
-	if err != nil {
-		return nil, fmt.Errorf("invalid publication effective end: %w", err)
+	if err != nil || end.Year() < 1 || end.Format("2006-01-02") != effectiveUntilExclusive {
+		return nil, fmt.Errorf("invalid publication effective end")
 	}
 	if !start.Before(end) {
 		return nil, fmt.Errorf("publication effective interval must be non-empty")
