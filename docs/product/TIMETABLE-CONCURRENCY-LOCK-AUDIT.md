@@ -3751,3 +3751,12 @@ No database, role, grant, migration, extension, secret, or deployment setting ch
 Added a handler-level regression test for both timetable publication preview and publish endpoints when the configured timetable management service does not implement the optional publication capability. The handler must return HTTP 503 and must not attempt a preview or publish operation. The test keeps the base management interface satisfied while intentionally omitting the publication interface, so it exercises the actual runtime type-assertion boundary rather than a nil-handler shortcut.
 
 This is an API availability boundary only; it does not establish database authorization or make V129 direct invocation safe. The existing authenticated actor/school context and service-level checks remain separate controls. No database, role, grant, migration, extension, secret or deployment setting changed. The new test has not yet been executed in CI.
+
+
+## 168. Publisher-unavailable API response and route boundary (2026-12-16)
+
+Reviewed the production route registration in `backend/cmd/api/main.go`: both publication preview and publish are behind `AuthMiddleware` and `RequirePermission("timetable.manage")`. The API startup still constructs the ordinary academic repository without a dedicated publication DB, so the writer's existing `ErrTimetablePublisherUnavailable` can reach the HTTP error mapper.
+
+Added an explicit mapping of that sentinel to HTTP 503 with stable code `timetable_publisher_unavailable` and a generic operator-facing message. Added a handler test asserting the status/code and ensuring internal database/connection details are not exposed. The separate handler capability-absent regression from §167 also covers HTTP 503 when the optional publication service interface is not implemented.
+
+This makes the existing fail-closed configuration state observable as service unavailable rather than an internal-server error; it does not wire or enable a publisher connection. Route registration already applies authentication and `timetable.manage`; no route permission changes were needed. No database, role, grant, migration, extension, secret or deployment setting changed. CI execution remains pending.
