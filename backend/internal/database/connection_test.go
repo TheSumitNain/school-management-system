@@ -50,3 +50,27 @@ func TestConnectTimetablePublisherRejectsRuntimeIdentity(t *testing.T) {
 		t.Fatal("ConnectTimetablePublisher returned a pool for an unapproved identity")
 	}
 }
+
+func TestValidateDatabaseIdentityPreservesWhitespacePassword(t *testing.T) {
+	if err := validateDatabaseIdentity("school_runtime", "   "); err != nil {
+		t.Fatalf("rejected a non-empty whitespace password: %v", err)
+	}
+}
+
+func TestValidateDatabaseIdentityRejectsMissingCredentials(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		username string
+		password string
+	}{
+		{name: "empty username", username: "", password: "secret"},
+		{name: "whitespace username", username: "   ", password: "secret"},
+		{name: "empty password", username: "school_runtime", password: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := validateDatabaseIdentity(tc.username, tc.password); err == nil {
+				t.Fatal("accepted incomplete database credentials")
+			}
+		})
+	}
+}
