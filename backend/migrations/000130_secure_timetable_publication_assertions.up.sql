@@ -14,6 +14,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='school_timetable_publisher') THEN
     RAISE EXCEPTION 'V130 requires the separately provisioned school_timetable_publisher role';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='school_runtime') THEN
+    RAISE EXCEPTION 'V130 requires the existing school_runtime role';
+  END IF;
 END;
 $v130_preflight$;
 
@@ -202,7 +205,6 @@ ALTER FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE
 ALTER FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA) SET search_path=pg_catalog,public;
 REVOKE ALL ON FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA) TO school_timetable_publisher;
-GRANT EXECUTE ON FUNCTION public.consume_timetable_publication_assertion(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) TO school_timetable_publisher;
 
 REVOKE ALL ON TABLE public.timetable_publication_signing_keys FROM PUBLIC,school_runtime,school_timetable_publisher;
 REVOKE ALL ON TABLE public.timetable_publication_assertion_nonces FROM PUBLIC,school_runtime,school_timetable_publisher;
