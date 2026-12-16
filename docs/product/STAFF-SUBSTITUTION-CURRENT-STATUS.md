@@ -1337,3 +1337,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 follow-up: publication-vs-leave/assignment race tests now derive their next future Monday from the leave fixture's academic-year bounds and school-local calendar instead of hard-coding 2027-01-04. Assignment start/end and publication/leave dates share that derived date. The broader leave fixture and holiday workflow still use a fixed 2027 dataset; suite-wide fixture expiry is a separate pending maintenance item. Source commits: `f7439852`, `5cd0d9b2`, `c3f7ce49`, `dc41f7af`. **NOT EXECUTED:** PostgreSQL tests and `go vet` remain pending.
+
+
+- 2026-12-16 follow-up: removed fixed 2027/2028/2029 dates from the shared staff-leave workflow/holiday integration fixture. The fixture now creates the next school-local calendar year's academic year; leave/report/holiday dates and relative request offsets derive from that year, including the separate cross-year Academic Year scenario. Publication race dates remain derived from the same fixture bounds. Source commits: `510edca8`, `0cee73a0`, `f6a69373`, `93c62936`, `dd7d64ab`. **NOT EXECUTED:** Go/PostgreSQL integration and `go vet` remain pending.
