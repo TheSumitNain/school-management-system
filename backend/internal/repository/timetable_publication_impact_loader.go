@@ -57,9 +57,9 @@ func effectiveTimetableEntriesForPublicationDate(
 	selectedVersionBySection map[int64]int64,
 	date string,
 ) ([]TimetableEntry, error) {
-	parsed, err := time.Parse("2006-01-02", date)
-	if err != nil || parsed.Format("2006-01-02") != date {
-		return nil, fmt.Errorf("invalid publication impact date %q", date)
+	parsed, err := parseTimetablePublicationDate(date)
+	if err != nil {
+		return nil, fmt.Errorf("invalid publication impact date %q: %w", date, err)
 	}
 	weekday := int(parsed.Weekday())
 	if weekday == 0 {
@@ -123,8 +123,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	if err != nil {
 		return nil, err
 	}
-	effectiveDate, dateErr := time.Parse("2006-01-02", input.EffectiveFrom)
-	if dateErr != nil || effectiveDate.Format("2006-01-02") != input.EffectiveFrom {
+	if _, dateErr := parseTimetablePublicationDate(input.EffectiveFrom); dateErr != nil {
 		return nil, ErrInvalidTimetableInput
 	}
 	reason, reasonErr := normalizeTimetablePublicationReason(input.Reason)
