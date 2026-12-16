@@ -10258,3 +10258,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE:** corrected the publication race integration test's activity-query matcher to observe the actual `publish_timetable_version` statement while it waits behind the draft-row barrier; commit `0277b333`.
 - **CI evidence:** previous backend run failed only at this lock-wait observation assertion; its read-only privilege-audit SQL validation step passed. Previous frontend run passed. Backend CI for `0277b333` remains in progress; do not mark green until completion.
 - **SAFETY:** no publication behavior, database state, roles, grants, migrations, extensions, secrets or deployment settings changed.
+
+
+## 2026-12-16 — Lock waiter observation refinement
+
+- **DONE:** refined the publication race test to identify the waiter by exact blocker backend PID and transactionid lock wait, without depending on `pg_stat_activity.query` text for a nested PL/pgSQL function.
+- **CI finding:** the previous query-text matcher still timed out; this new constrained observation is awaiting CI verification.
+- **SAFETY:** test-only change; no application locking, database, role, grant, migration, extension, secret or deployment setting changed.
