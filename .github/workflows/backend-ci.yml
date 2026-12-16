@@ -89,6 +89,13 @@ jobs:
           DB_MIGRATION_ROLE: school_owner
         run: go run ./cmd/migrate
 
+      - name: Validate read-only timetable publisher privilege boundary as dedicated login
+        working-directory: backend
+        env:
+          DB_USER: school_timetable_publisher
+          DB_PASSWORD: ci-publisher-only
+        run: PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v publisher_role="$DB_USER" -v runtime_role=school_runtime -f scripts/audit_timetable_publisher_db_privileges.sql
+
       - name: Validate read-only runtime privilege audit SQL as restricted runtime login
         working-directory: backend
         env:
