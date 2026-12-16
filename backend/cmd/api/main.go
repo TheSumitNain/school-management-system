@@ -379,7 +379,7 @@ func setupRouterWithHandlers(
 		router.GET("/school/timetable/current-year", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.CurrentYear)
 		router.GET("/school/timetable/versions", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListVersions)
 		router.POST("/school/timetable/versions", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.CreateVersion)
-		router.POST("/school/timetable/versions/:versionID/publication-impact", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.PublicationImpact)
+		router.POST("/school/timetable/versions/:versionID/publication-preview", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.PublicationImpact)
 		router.POST("/school/timetable/versions/:versionID/publish", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.PublishVersion)
 		router.GET("/school/timetable/timing-sets", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListTimingSets)
 		router.POST("/school/timetable/versions/:versionID/timing-sets", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.CreateTimingSet)
