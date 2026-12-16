@@ -389,10 +389,9 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 }
 
 
-// Publication and linked-assignment end-with-resolution share the school
-// schedule mutex. The resolution removes the live recurring entry; publication
-// must serialize with that complete transaction rather than observe a partial
-// assignment/entry state.
+// Publication and linked-assignment end-with-replacement share the school
+// schedule mutex. The resolution reassigns the live recurring entry to another
+// eligible teacher; publication must serialize with that complete transaction.
 func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolScheduleMutexPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
@@ -556,7 +555,7 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 			ctx, fixture.adminPrincipalID, fixture.schoolID, assignment.ID, today,
 			[]TeacherAssignmentTimetableResolution{{TimetableEntryID: entryID, ReplacementAssignmentID: &replacementAssignment.ID}},
 		)
-		results <- outcome{name: "assignment end with entry removal", err: endErr}
+		results <- outcome{name: "assignment end with replacement", err: endErr}
 	}()
 	go func() {
 		_, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
