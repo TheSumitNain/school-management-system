@@ -3,7 +3,7 @@
 - **Verified branch:** `feature/academic-assignment-lifecycle`
 - **Verified branch / PR #8 head:** `d9db5eb33d8e93594c4b12f646c88e2fffcca404`; PR #8 is **OPEN + DRAFT**, base `work`.
 - Staff Substitution UI/business flow remains closed for redesign; current engineering focus is timetable publication correctness, authorization boundaries and shared schedule-writer concurrency.
-- **DONE / source coverage added:** publication impact preview authorization-before-version-lookup, malformed/nonpositive publication path IDs and missing authenticated middleware scope; detached-cover blocking for empty replacement drafts; same-scope competing draft publication successor race; and publication interleavings against leave approval, assignment revocation/end, and linked assignment-end replacement resolution in both lock-queue orders.
+- **DONE / source coverage added:** publication impact preview authorization-before-version-lookup, malformed/nonpositive publication path IDs and missing authenticated middleware scope; detached-cover blocking for empty replacement drafts; same-scope competing draft publication successor race; and publication interleavings against leave approval and approved-leave cancellation, assignment revocation/end, and linked assignment-end replacement resolution in both lock-queue orders.
 - **RUNNING / NOT ACCEPTED:** the publication/assignment/leave PostgreSQL concurrency test matrix is committed but has not been executed on this head. No test pass is inferred from source inspection or documentation.
 - **PENDING:** exact-head Backend PostgreSQL integration tests and `go vet`; focused publication handler tests; then authenticated School Admin live acceptance and desktop/mobile Light/Dark visual acceptance with recorded evidence. Do not repeat CI for unchanged older heads or use CI polling instead of code review.
 - **OPEN / SECURITY DESIGN:** V129 direct SQL-call provenance is not independently bound to the authenticated HTTP actor; a safe trusted-provenance or narrower execution-API design is required before changing function grants or migrations.
@@ -11,6 +11,9 @@
 - No persistent `school_management` database, migration, role, grant, secret, deployment setting or operational timetable read path was changed in the current publication review. Integration tests are guarded to require `school_management_test`.
 - **Next task:** complete focused source/test review, then arrange exact-head validation only when the approved disposable `school_management_test` environment is available. Keep operational timetable reads on the legacy path until publication race validation and release gates are accepted.
 
+
+
+- 2026-12-16 follow-up: added a separate PostgreSQL barrier scenario for approved future leave cancellation racing publication. It verifies both writers wait on the shared school mutex, then both commit; the leave becomes cancelled, its attendance projections are removed, and the timetable candidate is published. Source commit `831fbbc9c0a0a23d244836b5d43af78529a862e4`; **NOT EXECUTED**. Exact-head PostgreSQL integration and `go vet` remain pending.
 
 ---
 
