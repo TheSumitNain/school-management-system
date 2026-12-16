@@ -229,7 +229,10 @@ func TestTimetablePublicationAssertionIssuedAtUsesUTCUnixSecondPrecision(t *test
 	}
 
 	sameSecond := assertion
-	sameSecond.IssuedAt = assertion.IssuedAt.Add(100 * time.Millisecond)
+	sameSecond.IssuedAt = assertion.IssuedAt.Add(-100 * time.Millisecond)
+	if sameSecond.IssuedAt.Unix() != assertion.IssuedAt.Unix() {
+		t.Fatal("same-second test fixture crossed a Unix-second boundary")
+	}
 	sameSecondPayload, err := sameSecond.CanonicalBytes()
 	if err != nil {
 		t.Fatalf("CanonicalBytes for same Unix second returned error: %v", err)
