@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -10,7 +11,8 @@ import (
 
 func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
-	ctx := fixture.ctx
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 2*time.Minute)
+	defer cancel()
 	_, schoolToday, err := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if err != nil {
 		t.Fatalf("resolve school-local today: %v", err)
@@ -37,7 +39,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if err != nil {
 		t.Fatalf("begin publication impact fixture: %v", err)
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer func() { _ = tx.Rollback(context.Background()) }()
 	suffix := fmt.Sprint(time.Now().UnixNano())
 	var classID, sectionID, overrideSectionID, subjectID, teacherID, assignmentID, overrideAssignmentID, teacherRoleID int64
 	if err := tx.QueryRow(ctx, "INSERT INTO public.classes(school_id,name) VALUES($1,$2) RETURNING id", fixture.schoolID, "Impact Class "+suffix).Scan(&classID); err != nil {
@@ -235,6 +237,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if err != nil { t.Fatalf("create legacy period for writer/publisher race: %v", err) }
 	writerBarrier, err := fixture.pool.Begin(ctx)
 	if err != nil { t.Fatalf("begin writer-first period row barrier: %v", err) }
+	defer func() { _ = writerBarrier.Rollback(context.Background()) }()
 	if err := writerBarrier.QueryRow(ctx, "SELECT id FROM public.timetable_periods WHERE id=$1 FOR UPDATE", legacyPeriod.ID).Scan(new(int64)); err != nil {
 		t.Fatalf("hold legacy period row for writer-first race: %v", err)
 	}
@@ -243,7 +246,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Updated", "11:05", "11:45", false)
 		writerResult <- writeErr
 	}()
-	waitForPublicationLockWait(t, ctx, fixture.pool, "%FROM timetable_periods%", 1)
+	waitForPublicationLockWait(t, ctx, writerBarrier, "%FROM timetable_periods%", 1)
 
 	type publishResult struct {
 		publication *TimetablePublication
@@ -264,7 +267,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		}()
 	}
 	close(startPublishers)
-	waitForPublicationLockWait(t, ctx, fixture.pool, "%public.schools%", 2)
+	waitForPublicationLockWait(t, ctx, writerBarrier, "%public.schools%", 2)
 	if err := writerBarrier.Commit(ctx); err != nil { t.Fatalf("release writer-first period row barrier: %v", err) }
 	if err := <-writerResult; err != nil { t.Fatalf("schedule writer failed in writer-first race: %v", err) }
 	publishers.Wait()
@@ -333,6 +336,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 
 	versionBarrier, err := fixture.pool.Begin(ctx)
 	if err != nil { t.Fatalf("begin publisher-first version row barrier: %v", err) }
+	defer func() { _ = versionBarrier.Rollback(context.Background()) }()
 	if err := versionBarrier.QueryRow(ctx, "SELECT id FROM public.timetable_versions WHERE id=$1 FOR UPDATE", secondVersion.ID).Scan(new(int64)); err != nil {
 		t.Fatalf("hold second draft row for publisher-first race: %v", err)
 	}
@@ -343,14 +347,14 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		})
 		publisherResult <- publishErr
 	}()
-	waitForPublicationLockWait(t, ctx, fixture.pool, "%publish_timetable_version%", 1)
+	waitForPublicationLockWait(t, ctx, versionBarrier, "%publish_timetable_version%", 1)
 
 	secondWriterResult := make(chan error, 1)
 	go func() {
 		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Second Update", "11:10", "11:50", false)
 		secondWriterResult <- writeErr
 	}()
-	waitForPublicationLockWait(t, ctx, fixture.pool, "%public.schools%", 1)
+	waitForPublicationLockWait(t, ctx, versionBarrier, "%public.schools%", 1)
 	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
 	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
 	if err := <-secondWriterResult; err != nil { t.Fatalf("schedule writer failed after publisher-first commit: %v", err) }
