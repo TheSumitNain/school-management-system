@@ -589,6 +589,33 @@ export type TimetableVersion = {
   priority: number; name: string; revision_number: number; status: "draft" | "published";
   legacy_compatibility: boolean; source_version_id?: number | null; created_at: string; updated_at: string;
 };
+export type TimetablePublicationBlocker = {
+  code: string; kind: string; date: string; timetable_entry_id: number; related_timetable_entry_id?: number;
+  section_id?: number; operational_record_type?: string; operational_record_id?: number; message: string;
+};
+export type TimetablePublicationPreview = {
+  version: TimetableVersion; effective_from: string; effective_until_exclusive: string;
+  affected_dates: string[]; affected_sections: number[]; affected_teachers: number[]; affected_rooms: string[];
+  conflicts: Array<{ date: string; conflict: Record<string, unknown> }>;
+  blockers: TimetablePublicationBlocker[]; warnings: string[]; can_publish: boolean;
+};
+export type TimetablePublication = {
+  id: number; school_id: number; academic_year_id: number; scope_type: "school_default" | "section_override";
+  section_id?: number | null; day_scope_type: "all_week" | "selected_weekdays"; weekday_mask: number; priority: number;
+  timetable_version_id: number; effective_from: string; effective_until_exclusive: string;
+  supersedes_publication_id?: number | null; published_at: string;
+};
+export function previewTimetableVersionPublication(versionID: number, effectiveFrom: string) {
+  return api<{ preview: TimetablePublicationPreview }>(`/school/timetable/versions/${versionID}/publication-preview`, {
+    method: "POST", body: JSON.stringify({ effective_from: effectiveFrom }),
+  });
+}
+export function publishTimetableVersion(versionID: number, input: { effective_from: string; reason: string }) {
+  return api<{ publication: TimetablePublication; message: string }>(`/school/timetable/versions/${versionID}/publish`, {
+    method: "POST", body: JSON.stringify(input),
+  });
+}
+
 export type CreateTimetableVersionInput = {
   academic_year_id: number; scope_type: "school_default" | "section_override"; section_id?: number | null;
   day_scope_type: "all_week" | "selected_weekdays"; weekday_mask: number; priority: number; name: string;
