@@ -10265,3 +10265,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE:** refined the publication race test to identify the waiter by exact blocker backend PID and transactionid lock wait, without depending on `pg_stat_activity.query` text for a nested PL/pgSQL function.
 - **CI finding:** the previous query-text matcher still timed out; this new constrained observation is awaiting CI verification.
 - **SAFETY:** test-only change; no application locking, database, role, grant, migration, extension, secret or deployment setting changed.
+
+
+## CURRENT STATUS — Publisher-first timezone wait uses exact backend blocker chain (2026-12-16)
+
+- **FAILED / ROOT CAUSE:** Backend CI [49805533137](https://github.com/TheSumitNain/school-management-system/actions/runs/49805533137) confirmed the version-row blocker assertion passes, then the timezone barrier assertion timed out because it relied on matching a SQL comment in `pg_stat_activity.query` plus an assumed `transactionid` wait subtype.
+- **DONE (test-only correction):** The timezone barrier assertion now targets its captured backend PID and requires a lock-wait blocker that is itself blocked by the exact version-barrier PID. This proves the intended two-hop queue chain without SQL-text matching.
+- **VALIDATION:** Not yet run on the updated source. No claim of passing tests. No production DB, migrations, roles/grants, secrets, extensions or deployment configuration touched.
+- **NEXT PENDING:** Review the exact-head Backend CI result once; if this race test passes, continue the existing publisher lifecycle and least-privilege release gates without repeating completed audits.
