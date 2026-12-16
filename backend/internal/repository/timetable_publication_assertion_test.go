@@ -74,6 +74,28 @@ func TestTimetablePublicationAssertionUsesUTF8ByteLengthsAndRejectsNUL(t *testin
 	}
 }
 
+func TestTimetablePublicationReasonMatchesV129UTF8ByteBoundary(t *testing.T) {
+	accepted, err := normalizeTimetablePublicationReason(strings.Repeat("é", 250))
+	if err != nil || len([]byte(accepted)) != 500 {
+		t.Fatalf("accepted 500-byte UTF-8 reason incorrectly: bytes=%d err=%v", len([]byte(accepted)), err)
+	}
+	if _, err := normalizeTimetablePublicationReason(strings.Repeat("é", 251)); err == nil {
+		t.Fatal("accepted 502-byte UTF-8 reason")
+	}
+	if got, err := normalizeTimetablePublicationReason("  approved  "); err != nil || got != "approved" {
+		t.Fatalf("ASCII-space normalization mismatch: got=%q err=%v", got, err)
+	}
+	if got, err := normalizeTimetablePublicationReason("\u00a0"); err != nil || got != "\u00a0" {
+		t.Fatalf("normalization diverged from PostgreSQL btrim for non-ASCII whitespace: got=%q err=%v", got, err)
+	}
+	if _, err := normalizeTimetablePublicationReason("   "); err == nil {
+		t.Fatal("accepted an empty reason after PostgreSQL-compatible trimming")
+	}
+	if _, err := normalizeTimetablePublicationReason("bad\x00reason"); err == nil {
+		t.Fatal("accepted NUL in PostgreSQL text reason")
+	}
+}
+
 func TestTimetablePublicationAssertionSignsAndVerifies(t *testing.T) {
 	assertion := validTimetablePublicationAssertion()
 	key := bytes.Repeat([]byte{0x5a}, timetablePublicationAssertionKeyMinBytes)
