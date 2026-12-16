@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"testing"
 
+	"school-management-system/internal/config"
 	"school-management-system/internal/handlers"
 	"school-management-system/internal/models"
 	"school-management-system/internal/middleware"
@@ -1580,6 +1581,37 @@ func TestDashboardAcademicReadRoutesEnforceTheirLivePermissions(t *testing.T) {
 			router.ServeHTTP(recorder, request)
 			if recorder.Code != http.StatusServiceUnavailable {
 				t.Fatalf("with %s request should pass route authorization and reach unavailable handler, status=%d body=%s want=503", tc.permission, recorder.Code, recorder.Body.String())
+			}
+		})
+	}
+}
+
+
+func TestValidateTimetablePublisherStartupConfig(t *testing.T) {
+	tests := []struct {
+		name string
+		cfg  config.Config
+		wantErr bool
+	}{
+		{name: "publisher disabled", cfg: config.Config{}},
+		{name: "dedicated publisher identity", cfg: config.Config{
+			TimetablePublisherDBUser: "school_timetable_publisher",
+			TimetablePublisherDBPassword: "publisher-test-secret",
+		}},
+		{name: "partial credentials fail closed", cfg: config.Config{
+			TimetablePublisherDBUser: "school_timetable_publisher",
+		}, wantErr: true},
+		{name: "runtime identity rejected", cfg: config.Config{
+			TimetablePublisherDBUser: "school_runtime",
+			TimetablePublisherDBPassword: "runtime-test-secret",
+		}, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateTimetablePublisherStartupConfig(tt.cfg)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("validateTimetablePublisherStartupConfig() error = %v, wantErr %v", err, tt.wantErr)
 			}
 		})
 	}
