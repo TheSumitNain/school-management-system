@@ -1249,3 +1249,10 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - The SECURITY DEFINER function accepts actor principal ID as a caller-supplied argument and is executable by `school_runtime`. A SQL-side permission join alone would not bind that argument to the authenticated HTTP actor, and it must preserve exact delegation revocation, ALLOW/DENY override and School Admin allow-list semantics.
 - The advisory mutex can be inspected by the function; the preceding timezone row lock has no equivalent simple lock-token check. The database boundary therefore needs a trusted provenance mechanism or a narrower execution API before changing V129/grants.
 - **Status:** design/security review OPEN; no migration or runtime code changed. No persistent DB, role, grant or operational timetable read path changed. Exact-head PostgreSQL publication/concurrency validation remains pending; no test pass is claimed.
+
+
+## 2026-12-16 — Publication resolver source review
+
+- Reviewed date-based publication selection, append-plan validation, effective interval derivation, and the repository ledger loader. Section override precedence/fallback, priority/date/ID tie-breaks, chain lineage validation, academic-year bounds, and unpublished-version ledger guard are present in source and covered by existing unit/PostgreSQL integration tests.
+- No reproducible resolver defect was identified, so no speculative runtime change or duplicate test was added.
+- **PENDING:** exact-head PostgreSQL integration and `go vet` acceptance for the publication writer/race matrix; authenticated School Admin live acceptance and desktop/mobile Light/Dark visual acceptance remain outstanding. Operational timetable reads remain on legacy resolution.
