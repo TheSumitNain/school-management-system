@@ -1431,3 +1431,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 assertion timestamp lower-bound regression: source review found that non-zero pre-Unix-epoch timestamps were accepted by Go canonicalization. CanonicalBytes now rejects UTC Unix-second values <= 0, with a focused pre-epoch regression case. Audit section 148; commits `83d123dd` and `5f24fad1`. Tests and go vet NOT EXECUTED; DB verifier/freshness policy remains blocked on deployment-owner confirmation.
+
+
+- 2026-12-16 connection identity validation correction: generic `ConnectAs` now treats PostgreSQL passwords as opaque and rejects only an exactly empty password; blank usernames remain rejected. Publisher-specific config still rejects blank publisher passwords. Added focused source tests. Audit section 149; commits `a072f079` and `992e835f`. Tests and go vet NOT EXECUTED; no DB connection or persistent DB/security change performed.
