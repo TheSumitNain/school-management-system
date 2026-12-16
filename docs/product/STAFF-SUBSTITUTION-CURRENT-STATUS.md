@@ -1190,3 +1190,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Code/test commit: `f039b35855dfbb7566ff5d20d37cddd85fe4d1a8`. This is a test-harness correction, not a runtime/schema/permission change.
 - **PENDING:** exact-head Backend CI must complete PostgreSQL integration and `go vet`; Frontend CI must complete its production build and Playwright shards. Do not treat the observer fix or publication race matrix as validated until those workflows finish on the exact head.
 - No persistent/local database, role, grant or production setting was changed. Operational timetable reads remain on the legacy path; do not migrate consumers before publication race proof is accepted.
+
+
+## 2026-12-16 — Publication lock observer NULL-query hardening
+
+- Follow-up review found the companion `waitForPublicationLockWait` observer also aggregated `pg_stat_activity.query` without normalizing nullable values. Although its current lock-wait filter usually selects client sessions, PostgreSQL activity rows can expose a NULL query (for example, worker/session edge cases), which would recreate the same pgx array-scan failure.
+- Updated the aggregation to use `array_agg(COALESCE(query, '<unknown>'))`. This is diagnostic-only test harness hardening; lock predicates, waiter counts and production behavior are unchanged.
+- Code/test commit: `eff4df197ef6876449779bd84ca92f232aa6b48e`. Exact-head CI remains pending; no test pass is claimed here.
+- No database, schema, role, grant or deployment setting was changed.
