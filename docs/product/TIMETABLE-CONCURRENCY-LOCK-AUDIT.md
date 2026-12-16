@@ -3185,3 +3185,34 @@ V103/V111/V112/V113 replace the bodies of these already-attached trigger functio
 5. Obtain actual `pg_get_triggerdef` and ACL evidence before treating this source map as the deployed state.
 
 **Decision:** source-level attachment inventory is now mapped for all 13 functions. The database catalog, effective ACL, owner and role evidence remain pending; no trigger, function, migration, role, grant or database change is authorized by this audit. Keep the Section 131 security hold in force.
+
+
+## 133. Go-side timezone-lock caller map — verified subset (2026-12-16)
+
+The following production repository files were fetched from the current feature branch and inspected for direct `lockAndVerifySchoolTimezone` calls. Counts below exclude the helper definition itself. This is a confirmed subset, not yet a repository-wide exhaustive result.
+
+| Production Go file | Direct calls | Additional wrapper / use |
+|---|---:|---|
+| `internal/repository/timetable_publication_writer.go` | 1 | Publication transaction; after live `timetable.manage` authorization and timezone snapshot, before schedule-write lock and publication work. |
+| `internal/repository/academic_assignment_repository.go` | 9 | Teacher-subject create/revoke/end/resolve, class-in-charge create/revoke/replace/end, plus dependency preview. |
+| `internal/repository/staff_substitution_repository.go` | 3 | Create/cancel/replace substitution; after operation authorization and calendar snapshot, before school schedule lock. |
+| `internal/repository/staff_leave_repository.go` | 3 | Leave create/decide/cancel; after operation authorization and calendar snapshot, before school schedule lock. |
+| `internal/repository/staff_attendance_repository.go` | 1 | Staff-attendance timezone-lock wrapper delegates to the shared helper. |
+| `internal/repository/attendance_repository.go` | 1 | Attendance timezone-lock wrapper delegates to the shared helper; that wrapper has two additional references in this file. |
+| `internal/repository/school_timezone_lock.go` | 0 | Defines the shared helper and executes `SELECT ... FROM public.schools ... CROSS JOIN LATERAL public.lock_school_timezone_row(school.id)`; not itself a caller. |
+
+The seven inspected files therefore contain 19 direct call/delegation sites outside the helper definition, across six repository domains. The attendance wrapper has two in-file references in addition to its definition. The source establishes that this capability is shared infrastructure, not timetable-only: any privilege redesign must account for attendance, staff attendance, leave, substitutions, academic assignments and publication.
+
+### Lock-order consequence
+
+The inspected write paths generally acquire the timezone row lock before the school schedule advisory lock and before domain row work. The shared helper also verifies the authenticated timezone snapshot against the locked school row. Do not move this lock later in a transaction, replace it with a caller-supplied school ID-only SQL shortcut, or grant a publisher identity broad runtime access as a workaround.
+
+### Explicit completeness boundary
+
+This pass did not fetch and inspect all 294 Go files in the backend tree. The GitHub code-search endpoint did not return indexed matches for the symbol, so absence of other callers cannot be inferred. Before any ACL change, finish an exhaustive source scan for:
+- direct `lockAndVerifySchoolTimezone(` references in every non-test Go file;
+- wrapper functions that delegate indirectly and every use of those wrappers;
+- raw SQL references to `lock_school_timezone_row` and `school_local_date`;
+- migration-defined triggers and any non-repository writers.
+
+**Decision:** confirmed callers now span six domain repositories and 19 direct call/delegation sites in the inspected subset. The inventory is not yet exhaustive. No Go code, SQL, migration, role, grant or database was changed; no tests were run.
