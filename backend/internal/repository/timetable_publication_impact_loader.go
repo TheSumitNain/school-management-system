@@ -315,6 +315,12 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			return nil, filterErr
 		}
 		for _, entry := range effectiveEntries {
+			// Assignment eligibility is a publication gate only for entries
+			// introduced by this candidate. Unchanged override scopes are
+			// evaluated for schedule collisions, not revalidated as a side effect.
+			if entry.TimetableVersionID == nil || *entry.TimetableVersionID != candidate.VersionID {
+				continue
+			}
 			impactDates = append(impactDates, date)
 			impactEntryIDs = append(impactEntryIDs, entry.ID)
 			if date >= schoolToday {
