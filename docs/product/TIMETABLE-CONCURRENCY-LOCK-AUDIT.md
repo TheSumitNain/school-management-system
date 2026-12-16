@@ -2513,3 +2513,15 @@ A further focused read of `TimetableService`, `AcademicRepository` and `run()` r
 7. Lifecycle test seam: factor a small constructor/wiring function that accepts already-connected runtime and publisher pools and returns the service repositories. Unit tests can prove identity assignment without opening sockets. Add startup tests with injectable connector to assert validation occurs before connection, runtime is closed when publisher connect fails, both pools close on later startup failure, and the ordinary repositories never receive publisher DB.
 
 **Implementation boundary remains unchanged:** this is a source-level design only. No publisher config, connector, repository field/constructor, API wiring, role, ACL, migration, secret or DB change has been made. Do not enable this wiring until deployment has provisioned the dedicated login and the runtime V129 EXECUTE revocation / publisher EXECUTE ACL are reviewed and approved; otherwise production startup would intentionally fail closed.
+
+
+### 2026-12-16 — Publisher credential validation and explicit-identity connector groundwork
+
+Implemented limited, inactive groundwork:
+
+- `Config` now loads `TIMETABLE_PUBLISHER_DB_USER` and `TIMETABLE_PUBLISHER_DB_PASSWORD` without defaults.
+- `ValidateTimetablePublisherDatabase` accepts both unset (pre-rollout), rejects partial pairs and blank passwords, and accepts only the exact login name `school_timetable_publisher` when configured.
+- `database.Connect` now delegates to `ConnectAs`; `ConnectAs` validates the common database endpoint and requires explicit nonblank credentials. It never substitutes runtime credentials when the supplied identity is empty. Both paths preserve the existing SSL and endpoint construction and pool ping/cleanup behavior.
+- Config tests cover unset pre-rollout state, valid pair, missing partner, wrong identity, blank password and environment loading.
+
+**Important rollout boundary:** `ConnectAs` is not wired into API startup; `ValidateTimetablePublisherDatabase` is not yet called by `run()`. No second pool is opened, no production behavior or credentials are changed, and no role/ACL/migration/DB operation occurs. This is intentionally groundwork only until deployment provisioning and V129 ACL review are approved. Tests have been authored but NOT EXECUTED in this environment.
