@@ -55,6 +55,45 @@ func TestTimetablePublicationAssertionCanonicalBytes(t *testing.T) {
 	}
 }
 
+func TestTimetablePublicationAssertionBindsEveryVariableField(t *testing.T) {
+	base := validTimetablePublicationAssertion()
+	basePayload, err := base.CanonicalBytes()
+	if err != nil {
+		t.Fatalf("CanonicalBytes returned error: %v", err)
+	}
+
+	predecessor := int64(88)
+	cases := []struct {
+		name   string
+		mutate func(*TimetablePublicationAssertion)
+	}{
+		{"key ID", func(a *TimetablePublicationAssertion) { a.KeyID = "key-2026-02" }},
+		{"actor principal", func(a *TimetablePublicationAssertion) { a.ActorPrincipalID++ }},
+		{"school", func(a *TimetablePublicationAssertion) { a.SchoolID++ }},
+		{"academic year", func(a *TimetablePublicationAssertion) { a.AcademicYearID++ }},
+		{"timetable version", func(a *TimetablePublicationAssertion) { a.TimetableVersionID++ }},
+		{"effective date", func(a *TimetablePublicationAssertion) { a.EffectiveFrom = "2027-04-02" }},
+		{"reason", func(a *TimetablePublicationAssertion) { a.Reason = "  different reason  " }},
+		{"predecessor", func(a *TimetablePublicationAssertion) { a.ExpectedPredecessorID = &predecessor }},
+		{"issued-at second", func(a *TimetablePublicationAssertion) { a.IssuedAt = a.IssuedAt.Add(time.Second) }},
+		{"nonce", func(a *TimetablePublicationAssertion) { a.Nonce[0] ^= 0xff }},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			changed := base
+			tc.mutate(&changed)
+			changedPayload, err := changed.CanonicalBytes()
+			if err != nil {
+				t.Fatalf("CanonicalBytes returned error: %v", err)
+			}
+			if bytes.Equal(basePayload, changedPayload) {
+				t.Fatalf("changing %s did not change the canonical payload", tc.name)
+			}
+		})
+	}
+}
+
 func TestTimetablePublicationAssertionUsesUTF8ByteLengthsAndRejectsNUL(t *testing.T) {
 	assertion := validTimetablePublicationAssertion()
 	assertion.Reason = "é"
