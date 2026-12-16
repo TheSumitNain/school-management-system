@@ -68,6 +68,42 @@ jobs:
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT CONNECT ON DATABASE school_management_test TO school_runtime"
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO school_runtime"
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v database_name="$DB_NAME" -f backend/scripts/provision_timetable_publisher_role.sql
+
+      - name: Verify publisher role provisioning is idempotent and fail-closed
+        run: |
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v database_name="$DB_NAME" -f backend/scripts/provision_timetable_publisher_role.sql
+          connection_limit="$(PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -Atc "SELECT rolconnlimit FROM pg_catalog.pg_roles WHERE rolname='school_timetable_publisher'")"
+          test "$connection_limit" = "8"
+
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "ALTER ROLE school_timetable_publisher CONNECTION LIMIT 9"
+          if PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v database_name="$DB_NAME" -f backend/scripts/provision_timetable_publisher_role.sql; then
+            echo "publisher provisioning accepted an unexpected connection limit"
+            exit 1
+          fi
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "ALTER ROLE school_timetable_publisher CONNECTION LIMIT 8"
+
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "ALTER ROLE school_timetable_publisher CREATEDB"
+          if PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v database_name="$DB_NAME" -f backend/scripts/provision_timetable_publisher_role.sql; then
+            echo "publisher provisioning accepted an elevated CREATEDB attribute"
+            exit 1
+          fi
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "ALTER ROLE school_timetable_publisher NOCREATEDB"
+
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT school_runtime TO school_timetable_publisher"
+          if PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v database_name="$DB_NAME" -f backend/scripts/provision_timetable_publisher_role.sql; then
+            echo "publisher provisioning accepted an inbound role membership"
+            exit 1
+          fi
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "REVOKE school_runtime FROM school_timetable_publisher"
+
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT school_timetable_publisher TO school_runtime"
+          if PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v database_name="$DB_NAME" -f backend/scripts/provision_timetable_publisher_role.sql; then
+            echo "publisher provisioning accepted an outbound role membership"
+            exit 1
+          fi
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "REVOKE school_timetable_publisher FROM school_runtime"
+
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v database_name="$DB_NAME" -f backend/scripts/provision_timetable_publisher_role.sql
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "ALTER ROLE school_timetable_publisher PASSWORD 'ci-publisher-only'"
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO school_timetable_publisher"
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION pgcrypto WITH SCHEMA public"
