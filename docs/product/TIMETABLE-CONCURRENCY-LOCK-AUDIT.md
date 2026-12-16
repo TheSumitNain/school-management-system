@@ -1,3 +1,13 @@
+## 2026-12-16 — Dedicated publisher least-privilege audit
+
+- **DONE:** Added `backend/scripts/audit_timetable_publisher_db_privileges.sql`, a read-only, fail-closed deployment/CI audit that must run as the actual dedicated publisher login. It checks standalone LOGIN attributes, no role memberships or schema/database creation rights, no direct table-level DML, no access to signing-key/nonce ledger tables, no direct assertion-consumption or unverified-publication execution, and runtime denial of the signed publication wrapper. It also checks the intended narrow column-read boundary and excludes the password hash.
+- **DONE:** Added a Backend CI step to execute that audit against the disposable PostgreSQL publisher role created by the existing CI provisioning step. This makes the publisher privilege contract executable on every backend workflow rather than relying only on migration-time assertions.
+- **VALIDATION PENDING:** Source head `27b8c436498713e320b47c6f5d8b953702f90aac`. The latest backend workflow was queued behind earlier runs at the time of this update; no pass is claimed. Older runs were cancelled by newer commits and are not evidence.
+- **SAFETY:** Audit is SELECT/catalog-only and does not grant/revoke privileges or alter data. Production role provisioning, pgcrypto installation, key fingerprint registration, and deployment remain separately approval-gated.
+- **NEXT:** Let the exact-head Backend CI exercise this audit. If it fails, fix the least-privilege contract or audit assumptions before adding any more publisher capability. Then review whether the read-only audit should also verify publisher column privileges are limited to the explicit allowlist rather than only checking sensitive columns.
+
+---
+
 ## 2026-12-16 — Publisher startup contract consistency
 
 - **DONE:** Corrected the `ConnectTimetablePublisher` source comment to match actual API startup behavior: startup validates the complete dedicated publisher credential/key configuration and then opens the separate pool when provisioned; absent credentials keep it disabled and invalid/partial configuration fails closed.
