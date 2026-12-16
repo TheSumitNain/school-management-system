@@ -44,6 +44,11 @@ type timetableVersionConfigurationService interface {
 	UpdateTimingSet(context.Context,int64,int64,int64,int64,int64,string,int)(*repository.TimetableTimingSet,error)
 }
 
+type timetablePublicationManagementService interface {
+	PublicationImpact(context.Context, int64, int64, int64, int64, repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error)
+	PublishVersion(context.Context, int64, int64, int64, int64, repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error)
+}
+
 type timetableSubstitutionLessonOptionsService interface { SubstitutionLessonOptions(context.Context,int64,int64,int64,string,int,int,int64)(repository.TimetableEntryOptionsPage,error) }
 
 type timetableMySubstitutionCoverService interface {
@@ -81,6 +86,10 @@ func timetableError(c *gin.Context,err error,resource string){
 	case errors.Is(err,repository.ErrTimetableSubstitutionConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_substitution_conflict","message":"A current or future substitute assignment uses this timetable slot. Cancel it before changing the recurring class or period timing."})
 	case errors.Is(err,repository.ErrTimetableHistoryProtected):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_history_protected","message":"This class has substitution history and cannot be removed. Keep the historical record and edit only if no current or future substitution is active."})
 	case errors.Is(err,repository.ErrTimetablePeriodBoundary):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_period_boundary","message":"This period is already at the edge of the period order."})
+	case errors.Is(err, repository.ErrTimetablePublicationBlocked):
+		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_blocked","message":"Resolve the timetable conflicts and operational blockers before publishing"})
+	case errors.Is(err, repository.ErrTimetablePublicationConflict):
+		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_conflict","message":"The publication chain changed or this version was already published. Reload the impact preview."})
 		case errors.Is(err,repository.ErrTimetablePeriodInUse):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_period_in_use","message":"Move the scheduled classes to another teaching period before converting this period into a break."})
 	case errors.Is(err,repository.ErrSchoolTimezoneNotConfigured), errors.Is(err,repository.ErrSchoolTimezoneChanged), errors.Is(err,repository.ErrSchoolTimezoneInvalid), errors.Is(err,schooltime.ErrTimezoneNotConfigured), errors.Is(err,schooltime.ErrInvalidTimeZone):c.JSON(http.StatusConflict,gin.H{"status":"error","message":"School timezone is not configured or has changed. Resolve the school's timezone before retrying"})
 	case errors.Is(err,repository.ErrInvalidTimetableInput):c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable data; check the academic year, active assignment, period and time values"})
@@ -333,4 +342,49 @@ func (h *TimetableHandler) SetVersionWeekday(c *gin.Context) {
 	item,err:=service.SetVersionWeekday(timetableOperationContext(c),actor,schoolID,req.AcademicYearID,versionID,weekday,req.DayState,req.TimingSetID)
 	if err!=nil{timetableError(c,err,"Timetable weekday");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","weekday":item})
+}
+
+
+func (h *TimetableHandler) PublicationImpact(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	versionID, valid := timetablePathID(c, "versionID")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"}); return }
+	var req struct {
+		AcademicYearID int64  `json:"academic_year_id"`
+		EffectiveFrom  string `json:"effective_from"`
+		Reason         string `json:"reason"`
+	}
+	if c.ShouldBindJSON(&req) != nil || req.AcademicYearID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A valid academic year, effective date and reason are required"})
+		return
+	}
+	service, supported := h.service.(timetablePublicationManagementService)
+	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable publication impact is unavailable"}); return }
+	snapshot, err := service.PublicationImpact(timetableOperationContext(c), actor, schoolID, req.AcademicYearID, versionID,
+		repository.TimetablePublicationImpactInput{EffectiveFrom:req.EffectiveFrom, Reason:req.Reason})
+	if err != nil { timetableError(c, err, "Timetable publication impact"); return }
+	c.JSON(http.StatusOK, gin.H{"status":"success","impact":snapshot})
+}
+
+func (h *TimetableHandler) PublishVersion(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	versionID, valid := timetablePathID(c, "versionID")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"}); return }
+	var req struct {
+		AcademicYearID int64  `json:"academic_year_id"`
+		EffectiveFrom  string `json:"effective_from"`
+		Reason         string `json:"reason"`
+	}
+	if c.ShouldBindJSON(&req) != nil || req.AcademicYearID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A valid academic year, effective date and reason are required"})
+		return
+	}
+	service, supported := h.service.(timetablePublicationManagementService)
+	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable publication is unavailable"}); return }
+	publication, err := service.PublishVersion(timetableOperationContext(c), actor, schoolID, req.AcademicYearID, versionID,
+		repository.PublishTimetableVersionInput{EffectiveFrom:req.EffectiveFrom, Reason:req.Reason})
+	if err != nil { timetableError(c, err, "Timetable publication"); return }
+	c.JSON(http.StatusCreated, gin.H{"status":"success","publication":publication})
 }
