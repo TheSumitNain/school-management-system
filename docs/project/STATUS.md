@@ -10485,3 +10485,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **FIXED IN SOURCE:** Corrected that inverted predicate and expanded the audit to enforce the full V130 column-read allowlist over every public-schema relation column. Any missing expected grant or unexpected effective SELECT exposure fails closed; direct UPDATE remains denied.
 - **PENDING:** Validate the corrected audit in the existing Backend CI run for the latest head. Do not dispatch duplicate runs or weaken the privilege boundary.
 - **SAFETY / UX:** No local or production DB/role/secret/deployment changes. Publisher security remains invisible to school admins; no extra publishing steps.
+
+
+## CURRENT STATUS — Publisher privilege audit CI green and activation runbook documented (2026-12-16)
+
+- **CI PASS:** Backend run 49831455388 passed on source head 040e746d: Go tests, PostgreSQL integration (including V130/V131/V132 migrations and publisher/runtime privilege audits), and go vet all succeeded.
+- **CI PASS:** Frontend run 49831455380 passed on the same source head: TypeScript/Vite production build and all four Playwright acceptance shards succeeded.
+- **DONE (docs):** Added the deployment-owner activation, initial key registration, canary enablement, routine seven-day rotation, emergency revocation, evidence and hard-stop sequence to the existing timetable concurrency/security audit document.
+- **PENDING:** Review whether CI coverage needs explicit provisioning-script safety tests; finalize production connection-pool sizing only after deployment replica count and PostgreSQL connection budget are known.
+- **SAFETY:** CI used disposable PostgreSQL only. No local or production database, production role/password, secret manager, extension, migration, ACL, or deployment was changed. Production activation still requires separate explicit approval.
+- **USER FLOW:** Security remains backend-only; school admins retain one clear timetable publish action without signing/key setup or extra confirmation steps.
