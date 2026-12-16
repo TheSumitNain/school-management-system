@@ -29,14 +29,14 @@ BEGIN
   END IF;
 
   SELECT rolsuper,rolinherit,rolcreaterole,rolcreatedb,rolreplication,
-         rolbypassrls,rolcanlogin
+         rolbypassrls,rolcanlogin,rolconnlimit
     INTO v_role
     FROM pg_catalog.pg_roles
    WHERE rolname='school_timetable_publisher';
 
   IF v_role.rolsuper OR v_role.rolinherit OR v_role.rolcreaterole
      OR v_role.rolcreatedb OR v_role.rolreplication OR v_role.rolbypassrls
-     OR NOT v_role.rolcanlogin THEN
+     OR NOT v_role.rolcanlogin OR v_role.rolconnlimit <> 8 THEN
     RAISE EXCEPTION 'existing school_timetable_publisher role does not match the approved least-privilege contract';
   END IF;
 
