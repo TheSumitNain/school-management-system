@@ -485,7 +485,7 @@ func runTimetablePublicationAssignmentResolutionRace(t *testing.T, publisherFirs
 	var replacementTeacherID int64
 	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.users(school_id,username,password_hash,status)
 		VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id`,
-		fixture.schoolID, "publication-resolution-replacement-"+suffix,
+		fixture.schoolID, "prr-"+suffix,
 	).Scan(&replacementTeacherID); err != nil {
 		t.Fatalf("create replacement teacher account: %v", err)
 	}
