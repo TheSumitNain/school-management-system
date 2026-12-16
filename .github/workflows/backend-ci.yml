@@ -132,6 +132,27 @@ jobs:
           DB_PASSWORD: ci-publisher-only
         run: PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v publisher_role="$DB_USER" -v runtime_role=school_runtime -f scripts/audit_timetable_publisher_db_privileges.sql
 
+      - name: Prove publisher privilege audit rejects trigger, reference, and sequence grants
+        env:
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+        run: |
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT TRIGGER, REFERENCES ON TABLE public.timetable_entries TO school_timetable_publisher"
+          if PGPASSWORD=ci-publisher-only psql -h "$DB_HOST" -p "$DB_PORT" -U school_timetable_publisher -d "$DB_NAME" -v ON_ERROR_STOP=1 -v publisher_role=school_timetable_publisher -v runtime_role=school_runtime -f backend/scripts/audit_timetable_publisher_db_privileges.sql; then
+            PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "REVOKE TRIGGER, REFERENCES ON TABLE public.timetable_entries FROM school_timetable_publisher"
+            echo "publisher audit accepted direct TRIGGER/REFERENCES grants"
+            exit 1
+          fi
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "REVOKE TRIGGER, REFERENCES ON TABLE public.timetable_entries FROM school_timetable_publisher"
+
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "DO \$sequence_grant\$ DECLARE v_sequence regclass; BEGIN SELECT c.oid::regclass INTO v_sequence FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='S' ORDER BY c.relname LIMIT 1; IF v_sequence IS NULL THEN RAISE EXCEPTION 'CI schema has no sequence for publisher negative privilege test'; END IF; EXECUTE format('GRANT USAGE, SELECT, UPDATE ON SEQUENCE %s TO school_timetable_publisher', v_sequence); END \$sequence_grant\$"
+          if PGPASSWORD=ci-publisher-only psql -h "$DB_HOST" -p "$DB_PORT" -U school_timetable_publisher -d "$DB_NAME" -v ON_ERROR_STOP=1 -v publisher_role=school_timetable_publisher -v runtime_role=school_runtime -f backend/scripts/audit_timetable_publisher_db_privileges.sql; then
+            PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "DO \$sequence_revoke\$ DECLARE v_sequence regclass; BEGIN SELECT c.oid::regclass INTO v_sequence FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='S' ORDER BY c.relname LIMIT 1; IF v_sequence IS NOT NULL THEN EXECUTE format('REVOKE USAGE, SELECT, UPDATE ON SEQUENCE %s FROM school_timetable_publisher', v_sequence); END IF; END \$sequence_revoke\$"
+            echo "publisher audit accepted direct sequence privileges"
+            exit 1
+          fi
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "DO \$sequence_revoke\$ DECLARE v_sequence regclass; BEGIN SELECT c.oid::regclass INTO v_sequence FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='S' ORDER BY c.relname LIMIT 1; IF v_sequence IS NOT NULL THEN EXECUTE format('REVOKE USAGE, SELECT, UPDATE ON SEQUENCE %s FROM school_timetable_publisher', v_sequence); END IF; END \$sequence_revoke\$"
+
       - name: Validate read-only runtime privilege audit SQL as restricted runtime login
         working-directory: backend
         env:
