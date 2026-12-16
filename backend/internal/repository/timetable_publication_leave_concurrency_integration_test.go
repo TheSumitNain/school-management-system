@@ -7,6 +7,42 @@ import (
 	"time"
 )
 
+func staffLeaveRaceEffectiveDate(t *testing.T, fixture *staffLeaveIntegrationFixture) (time.Time, string) {
+	t.Helper()
+	var yearStart, yearEnd time.Time
+	if err := fixture.pool.QueryRow(fixture.ctx,
+		"SELECT starts_on, ends_on FROM public.academic_years WHERE id=$1 AND school_id=$2",
+		fixture.academicYearID, fixture.schoolID,
+	).Scan(&yearStart, &yearEnd); err != nil {
+		t.Fatalf("load leave fixture academic-year bounds: %v", err)
+	}
+	location, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		t.Fatalf("load school fixture timezone: %v", err)
+	}
+	today := time.Now().In(location)
+	yearStartLocal := time.Date(yearStart.Year(), yearStart.Month(), yearStart.Day(), 0, 0, 0, 0, location)
+	yearEndLocal := time.Date(yearEnd.Year(), yearEnd.Month(), yearEnd.Day(), 0, 0, 0, 0, location)
+	if today.Before(yearStartLocal) {
+		today = yearStartLocal
+	}
+	if today.After(yearEndLocal) {
+		t.Fatalf("leave fixture academic year %s..%s has expired for school-local today %s",
+			yearStartLocal.Format("2006-01-02"), yearEndLocal.Format("2006-01-02"), today.Format("2006-01-02"))
+	}
+	daysUntilMonday := (8 - int(today.Weekday())) % 7
+	if daysUntilMonday == 0 {
+		daysUntilMonday = 7
+	}
+	nextMonday := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, location).
+		AddDate(0, 0, daysUntilMonday)
+	if nextMonday.After(yearEndLocal) {
+		t.Fatalf("no future Monday remains inside leave fixture academic year ending %s", yearEndLocal.Format("2006-01-02"))
+	}
+	return time.Date(nextMonday.Year(), nextMonday.Month(), nextMonday.Day(), 0, 0, 0, 0, time.UTC),
+		nextMonday.Format("2006-01-02")
+}
+
 // Publication and leave approval must serialize on the same school schedule
 // mutex. Both operations are allowed to commit: leave is a dated staff
 // attendance decision, not a timetable-assignment revocation or a detached
@@ -16,7 +52,7 @@ func TestTimetablePublicationAndStaffLeaveApprovalShareSchoolScheduleMutexPostgr
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
 	defer cancel()
 
-	const effectiveFrom = "2027-01-04" // Monday, inside the fixture Academic Year.
+	effectiveDate, _, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture) // Monday, inside the fixture Academic Year.
 	leave := fixture.request(t, fixture.staffPrincipalID, effectiveFrom, effectiveFrom)
 
 	repo := NewAcademicRepository(fixture.pool)
@@ -122,8 +158,7 @@ func TestTimetablePublicationAndTeacherAssignmentRevocationShareSchoolScheduleMu
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
 	defer cancel()
 
-	const effectiveFrom = "2027-01-04"
-	var teacherRoleID int64
+	effectiveDate, effectiveDate, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture)
 	if err := fixture.pool.QueryRow(ctx, `SELECT id FROM public.roles
 		WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
 		  AND role_key='teacher' AND is_system=TRUE`, fixture.schoolID).Scan(&teacherRoleID); err != nil {
@@ -154,7 +189,7 @@ func TestTimetablePublicationAndTeacherAssignmentRevocationShareSchoolScheduleMu
 	}
 	assignment, err := NewAcademicRepository(fixture.pool).CreateTeacherSubjectAssignmentWithDates(
 		ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID,
-		sectionID, subjectID, fixture.staffPrincipalID, time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC), nil,
+		sectionID, subjectID, fixture.staffPrincipalID, effectiveDate, nil,
 	)
 	if err != nil {
 		t.Fatalf("create teacher-subject assignment: %v", err)
@@ -259,7 +294,7 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
 	defer cancel()
 
-	const effectiveFrom = "2027-01-04"
+	effectiveDate, _, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture)
 	var teacherRoleID int64
 	if err := fixture.pool.QueryRow(ctx, `SELECT id FROM public.roles
 		WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
@@ -291,7 +326,7 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 	}
 	assignment, err := NewAcademicRepository(fixture.pool).CreateTeacherSubjectAssignmentWithDates(
 		ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID,
-		sectionID, subjectID, fixture.staffPrincipalID, time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC), nil,
+		sectionID, subjectID, fixture.staffPrincipalID, effectiveDate, nil,
 	)
 	if err != nil {
 		t.Fatalf("create teacher-subject assignment: %v", err)
@@ -345,7 +380,7 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 	}
 	results := make(chan outcome, 2)
 	go func() {
-		results <- outcome{name: "teacher assignment end", err: repo.EndTeacherSubjectAssignment(ctx, fixture.adminPrincipalID, fixture.schoolID, assignment.ID, time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC))}
+		results <- outcome{name: "teacher assignment end", err: repo.EndTeacherSubjectAssignment(ctx, fixture.adminPrincipalID, fixture.schoolID, assignment.ID, effectiveDate)}
 	}()
 	go func() {
 		_, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
@@ -644,7 +679,7 @@ func runTimetablePublicationLeaveCancellationRace(t *testing.T, publisherFirst b
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
 	defer cancel()
 
-	const effectiveFrom = "2027-01-04" // Monday, inside the fixture Academic Year.
+	effectiveDate, _, effectiveFrom := staffLeaveRaceEffectiveDate(t, fixture) // Monday, inside the fixture Academic Year.
 	leave := fixture.request(t, fixture.staffPrincipalID, effectiveFrom, effectiveFrom)
 	if err := fixture.repo.Decide(ctx, fixture.adminPrincipalID, fixture.schoolID, leave.ID, true, nil); err != nil {
 		t.Fatalf("approve leave before cancellation race: %v", err)
