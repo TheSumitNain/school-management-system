@@ -3449,3 +3449,15 @@ The publisher's initial wait assertion now uses the same blocker-identity method
 - The generic result-aware observer remains for the uniquely marked timezone-barrier request, where its SQL comment identifies the operation directly.
 
 Code commit: `b69580dc6ff45961007744ca8fd737f1042193b4`. The exact-head Backend CI is queued; no acceptance is claimed yet.
+
+## 144. Publication assertion timestamp canonicalization regression (2026-12-16)
+
+Added focused Go test-source coverage for the timestamp portion of the V129 authorization assertion payload:
+
+- Equivalent time.Time values represented in a non-UTC fixed-offset location and UTC produce identical canonical bytes.
+- Sub-second clock differences within the same Unix second do not alter the payload, matching the documented Unix-second precision.
+- Advancing the issuance instant by one full Unix second changes the payload.
+
+This pins the existing IssuedAt.UTC().Unix() behavior without changing the canonical format, key handling, signing, database verifier, or publication call chain.
+
+**Validation:** test source committed; Go tests and go vet were not run in this batch. This is source-level regression coverage only and does not establish PostgreSQL verifier parity or authorize any database/ACL change.
