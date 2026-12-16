@@ -1448,3 +1448,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 publication append-plan date-domain parity: source review found Go accepts year-zero dates although PostgreSQL DATE cannot represent them; the append planner now rejects year-zero academic-year boundaries/effective dates and enforces canonical `YYYY-MM-DD` round-trip. Regression coverage added for all three boundaries. Source commits `ba8aaf1f`, `493751f2`; audit section 155, documentation commit `247f04aa`. Tests, gofmt, PostgreSQL integration and `go vet` **NOT EXECUTED**. No DB/security/deployment wiring changed.
+
+
+- **2026-12-16 affected-date PostgreSQL DATE parity:** `TimetablePublicationAffectedDates` now rejects year-zero and non-canonical interval endpoints, matching PostgreSQL DATE and the append-plan/assertion date domain. Audit Section 156; commits `08db3b62` and `9e647612`. Tests, gofmt, PostgreSQL integration and `go vet` **NOT EXECUTED**. No database, migration, role, grant, key or API-startup changes.
