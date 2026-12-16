@@ -319,7 +319,7 @@ func TestTimetablePublicationImpactPassesAuthenticatedScopeAndPreviewInput(t *te
 	service := &timetableListEntriesTestService{}
 	handler := NewTimetableHandler(service)
 	ctx, recorder := newTimetableListEntriesTestContext("")
-	ctx.Request = httptest.NewRequest("POST", "/school/timetable/versions/502/publication-impact", strings.NewReader(`{"academic_year_id":12,"effective_from":"2026-12-21","reason":"Review timetable change"}`))
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/versions/502/publication-preview", strings.NewReader(`{"effective_from":"2026-12-21"}`))
 	ctx.Params = gin.Params{{Key:"versionID", Value:"502"}}
 	handler.PublicationImpact(ctx)
 	if recorder.Code != 200 { t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String()) }
@@ -334,7 +334,7 @@ func TestTimetablePublishVersionPassesAuthenticatedScopeAndReason(t *testing.T) 
 	service := &timetableListEntriesTestService{}
 	handler := NewTimetableHandler(service)
 	ctx, recorder := newTimetableListEntriesTestContext("")
-	ctx.Request = httptest.NewRequest("POST", "/school/timetable/versions/502/publish", strings.NewReader(`{"academic_year_id":12,"effective_from":"2026-12-21","reason":"Approved timetable"}`))
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/versions/502/publish", strings.NewReader(`{"effective_from":"2026-12-21","reason":"Approved timetable"}`))
 	ctx.Params = gin.Params{{Key:"versionID", Value:"502"}}
 	handler.PublishVersion(ctx)
 	if recorder.Code != 201 { t.Fatalf("expected status 201, got %d: %s", recorder.Code, recorder.Body.String()) }
@@ -347,7 +347,7 @@ func TestTimetablePublishVersionPassesAuthenticatedScopeAndReason(t *testing.T) 
 
 func TestTimetablePublicationEndpointsRejectInvalidPayloadBeforeService(t *testing.T) {
 	for _, tc := range []struct{name, path, body string; impact bool}{
-		{name:"preview missing academic year", path:"/school/timetable/versions/502/publication-preview", body:`{}`, impact:true},
+		{name:"preview missing effective date", path:"/school/timetable/versions/502/publication-preview", body:`{}`, impact:true},
 		{name:"publish malformed payload", path:"/school/timetable/versions/502/publish", body:`{"effective_from":"2026-12-21"}`},
 	} {
 		service := &timetableListEntriesTestService{}
