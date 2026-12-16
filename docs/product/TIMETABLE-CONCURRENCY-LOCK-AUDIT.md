@@ -3744,3 +3744,10 @@ The CI migration-owner audit runs after migrations and now checks the exact V129
 No SQL direct-call negative test was added: V129 has no database-side assertion verifier/replay ledger, and its current runtime EXECUTE grant remains an acknowledged trust-boundary defect. Adding a test that treats the current behavior as an acceptable contract would institutionalize the bypass; adding a rejection test would fail until the separately approved verifier and publisher ACL contract exist. Keep this test gap explicit and blocked rather than masking it with a mock or a test-only grant change.
 
 No database, role, grant, migration, extension, secret, or deployment setting changed. No duplicate CI workflow was dispatched.
+
+
+## 167. Publication API capability fails closed when unavailable (2026-12-16)
+
+Added a handler-level regression test for both timetable publication preview and publish endpoints when the configured timetable management service does not implement the optional publication capability. The handler must return HTTP 503 and must not attempt a preview or publish operation. The test keeps the base management interface satisfied while intentionally omitting the publication interface, so it exercises the actual runtime type-assertion boundary rather than a nil-handler shortcut.
+
+This is an API availability boundary only; it does not establish database authorization or make V129 direct invocation safe. The existing authenticated actor/school context and service-level checks remain separate controls. No database, role, grant, migration, extension, secret or deployment setting changed. The new test has not yet been executed in CI.
