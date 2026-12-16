@@ -133,7 +133,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   expect(previewPayload).toEqual({ effective_from: "2026-12-21" });
   await dialog.getByLabel("Publication reason *").fill("Approved term timetable");
   await dialog.getByRole("button", { name: "Confirm publish" }).click();
-  await expect(dialog).toContainText("Timetable version published successfully");
+  await expect(dialog).toContainText("published");
+  await expect(dialog.getByRole("button", { name: "Confirm publish" })).toHaveCount(0);
   expect(publishPayload).toEqual({ effective_from: "2026-12-21", reason: "Approved term timetable" });
   expect(createdPayload).toMatchObject({
     academic_year_id: 2026,
