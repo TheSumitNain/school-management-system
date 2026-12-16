@@ -110,6 +110,23 @@ func TestTimetablePublicationAssertionEncodesPredecessorAndRejectsInvalidInput(t
 	}
 }
 
+func TestNewTimetablePublicationAssertionNonce(t *testing.T) {
+	first, err := NewTimetablePublicationAssertionNonce()
+	if err != nil {
+		t.Fatalf("NewTimetablePublicationAssertionNonce returned error: %v", err)
+	}
+	second, err := NewTimetablePublicationAssertionNonce()
+	if err != nil {
+		t.Fatalf("NewTimetablePublicationAssertionNonce returned error: %v", err)
+	}
+	if first == ([32]byte{}) || second == ([32]byte{}) {
+		t.Fatal("nonce generator returned an all-zero nonce")
+	}
+	if first == second {
+		t.Fatal("nonce generator reused a nonce")
+	}
+}
+
 func TestSignTimetablePublicationAssertionRejectsShortKey(t *testing.T) {
 	_, _, err := SignTimetablePublicationAssertion(validTimetablePublicationAssertion(), []byte("short"))
 	if err == nil {
