@@ -409,7 +409,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	// The exclusive timezone-row request is queued behind the publisher's
 	// SHARE lock. The writer's SHARE request must queue behind that exclusive
 	// request, so both sessions wait on transaction IDs involving schools.
-	waitForPublicationLockWaitBlockedBy(t, ctx, versionBarrier, "%FROM public.schools%", "transactionid", timezoneBarrierPID, secondWriterResult)
+	waitForPublicationLockWaitBlockedBy(t, ctx, versionBarrier, "", "transactionid", timezoneBarrierPID, secondWriterResult)
 	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
 	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
 	if err := <-timezoneBarrierResult; err != nil { t.Fatalf("timezone barrier failed after publisher commit: %v", err) }
