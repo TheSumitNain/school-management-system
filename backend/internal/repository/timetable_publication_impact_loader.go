@@ -127,7 +127,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	if dateErr != nil || effectiveDate.Format("2006-01-02") != input.EffectiveFrom {
 		return nil, ErrInvalidTimetableInput
 	}
-	_, reasonErr := normalizeTimetablePublicationReason(input.Reason)
+	reason, reasonErr := normalizeTimetablePublicationReason(input.Reason)
 	if reasonErr != nil {
 		return nil, ErrInvalidTimetableInput
 	}
@@ -163,7 +163,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 	candidate.IsReady = readiness.IsReady
 	candidate.EffectiveFrom = input.EffectiveFrom
-	candidate.Reason = input.Reason
+	candidate.Reason = reason
 
 
 	var unpublishedLedgerEntry bool
