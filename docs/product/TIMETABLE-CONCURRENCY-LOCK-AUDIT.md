@@ -2245,3 +2245,5 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Reviewed the HTTP preview/publish handlers: actor and school are taken from authenticated middleware context; version IDs are parsed as positive path IDs; effective date/reason payloads are validated before the service is invoked; the repository remains responsible for live RBAC and tenant-scoped version lookup.
 - Added focused handler regression cases for nonnumeric, zero and negative publication version path IDs across preview and publish endpoints. Each case asserts HTTP 400 and verifies the publication service is not called.
 - Test commit: `4ba7daccda7964aefb8e92802865b8d5db9b215e`. Tests have not been run in this checkpoint; exact-head PostgreSQL integration + `go vet` remain pending. No migration, persistent database, role/grant, or operational timetable read path changed.
+
+- Follow-up compile-readiness review added the standard `net/http` import required by the new HTTP status assertions; correction commit `9d3e64462c757e5ae408dc72a7988e98a6e7bcfe`. Still not executed.
