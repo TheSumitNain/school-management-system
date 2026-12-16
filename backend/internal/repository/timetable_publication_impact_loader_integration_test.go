@@ -264,7 +264,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		}()
 	}
 	close(startPublishers)
-	waitForPublicationLockWait(t, ctx, fixture.pool, "%lock_school_timezone_row%", 2)
+	waitForPublicationLockWait(t, ctx, fixture.pool, "%public.schools%", 2)
 	if err := writerBarrier.Commit(ctx); err != nil { t.Fatalf("release writer-first period row barrier: %v", err) }
 	if err := <-writerResult; err != nil { t.Fatalf("schedule writer failed in writer-first race: %v", err) }
 	publishers.Wait()
@@ -350,7 +350,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Second Update", "11:10", "11:50", false)
 		secondWriterResult <- writeErr
 	}()
-	waitForPublicationLockWait(t, ctx, fixture.pool, "%lock_school_timezone_row%", 1)
+	waitForPublicationLockWait(t, ctx, fixture.pool, "%public.schools%", 1)
 	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
 	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
 	if err := <-secondWriterResult; err != nil { t.Fatalf("schedule writer failed after publisher-first commit: %v", err) }
