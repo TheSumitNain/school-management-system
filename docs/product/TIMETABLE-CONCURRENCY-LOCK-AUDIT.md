@@ -2375,3 +2375,13 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - The shared leave integration fixture and its broader workflow/holiday tests still intentionally use the 2027 academic-year/date dataset. That separate fixture-wide expiry remains a known future maintenance item; this change does not claim to make the entire leave integration suite year-agnostic.
 - Source commits: `f7439852`, `5cd0d9b2`, `c3f7ce49`, `dc41f7af`. **NOT EXECUTED:** PostgreSQL integration, focused Go tests and `go vet` remain pending; no runtime pass is claimed.
 - No production code, migration, persistent database, role, grant or operational timetable read path changed.
+
+
+## 2026-12-16 — Shared staff-leave integration fixture is year-independent
+
+- Changed `newStaffLeaveIntegrationFixture` to create its academic year from January 1 through December 31 of the next school-local calendar year (`Asia/Kolkata`), rather than the fixed 2027 dates.
+- Converted workflow validation, reporting, holiday CRUD/range, and audit-rollback test dates to shared fixture-year helpers. Relative leave-request dates are now anchored inside that fixture academic year instead of using the wall-clock year. Invalid-date cases remain deliberately invalid; the separate academic-year identity/range test creates its second year relative to the fixture year.
+- The publication/leave/assignment race tests already derive the next future Monday from the fixture academic-year bounds, so their effective dates now remain aligned with this dynamic fixture.
+- Source commits: `510edca8`, `0cee73a0`, `f6a69373`, `93c62936`, `dd7d64ab`. Source inspection confirms no hard-coded ISO calendar year or wall-clock-relative request offset remains in this workflow test file.
+- **NOT EXECUTED:** focused Go tests, PostgreSQL integration, and `go vet` remain pending. This is source-level maintenance only; no runtime test pass is claimed.
+- No production code, migration, persistent database, role, grant, or operational timetable read path changed.
