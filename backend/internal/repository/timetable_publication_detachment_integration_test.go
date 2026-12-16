@@ -10,13 +10,28 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	fixture := newStaffLeaveIntegrationFixture(t)
 	ctx := fixture.ctx
 	suffix := fmt.Sprintf("%09d", time.Now().UnixNano()%1_000_000_000)
-	const effectiveFrom = "2027-01-04" // Monday, inside the isolated 2027 academic year.
+	_, schoolToday, err := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if err != nil {
+		t.Fatalf("resolve school-local today for detachment fixture: %v", err)
+	}
+	today, err := time.Parse("2006-01-02", schoolToday)
+	if err != nil {
+		t.Fatalf("parse school-local today %q: %v", schoolToday, err)
+	}
+	daysUntilMonday := (8 - int(today.Weekday())) % 7
+	if daysUntilMonday == 0 {
+		daysUntilMonday = 7
+	}
+	effectiveDate := today.AddDate(0, 0, daysUntilMonday)
+	effectiveFrom := effectiveDate.Format("2006-01-02")
+	academicYearStart := today.AddDate(0, 0, -30).Format("2006-01-02")
+	academicYearEnd := today.AddDate(0, 0, 335).Format("2006-01-02")
 
 	var yearID, classID, sectionID, subjectID, teacherID, substituteID, roleID, assignmentID, substituteAssignmentID int64
 	if err := fixture.pool.QueryRow(ctx, `
 		INSERT INTO public.academic_years(school_id,name,starts_on,ends_on,status)
-		VALUES($1,$2,DATE '2026-01-01',DATE '2027-12-31','active') RETURNING id
-	`, fixture.schoolID, "Detached uncovered publication "+suffix).Scan(&yearID); err != nil {
+		VALUES($1,$2,$3::date,$4::date,'active') RETURNING id
+	`, fixture.schoolID, "Detached uncovered publication "+suffix, academicYearStart, academicYearEnd).Scan(&yearID); err != nil {
 		t.Fatalf("create active academic year: %v", err)
 	}
 	if err := fixture.pool.QueryRow(ctx, "INSERT INTO public.classes(school_id,name) VALUES($1,$2) RETURNING id", fixture.schoolID, "Detached Class "+suffix).Scan(&classID); err != nil {
@@ -59,14 +74,14 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	}
 	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
-		VALUES($1,$2,$3,$4,$5,$6,DATE '2026-01-01') RETURNING id`,
-		fixture.schoolID, yearID, sectionID, subjectID, teacherID, fixture.adminPrincipalID).Scan(&assignmentID); err != nil {
+		VALUES($1,$2,$3,$4,$5,$6,$7::date) RETURNING id`,
+		fixture.schoolID, yearID, sectionID, subjectID, teacherID, fixture.adminPrincipalID, schoolToday).Scan(&assignmentID); err != nil {
 		t.Fatalf("create teacher assignment: %v", err)
 	}
 	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
-		VALUES($1,$2,$3,$4,$5,$6,DATE '2027-01-01') RETURNING id`,
-		fixture.schoolID, yearID, sectionID, subjectID, substituteID, fixture.adminPrincipalID).Scan(&substituteAssignmentID); err != nil {
+		VALUES($1,$2,$3,$4,$5,$6,$7::date) RETURNING id`,
+		fixture.schoolID, yearID, sectionID, subjectID, substituteID, fixture.adminPrincipalID, effectiveFrom).Scan(&substituteAssignmentID); err != nil {
 		t.Fatalf("create substitute teacher assignment: %v", err)
 	}
 
