@@ -1994,3 +1994,7 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Extended the read-only loader to validate every effective entry/date pair against its exact teacher-subject assignment (school/year/section/subject/teacher identity, non-revoked state, effective-from/effective-to coverage), active staff employment including employment end date, and active user login.
 - The loader now also reports hard blockers for active dated substitutions and open uncovered-period decisions on the exact effective lesson/date pairs. Blockers are deterministic and include date, timetable entry ID and blocker kind.
 - The previous CI run `49717267240` was cancelled during backend tests after these changes. Exact latest code head `8879959277d34939591dba9c537fb26c74d269b2` has Backend CI `49717548691` queued; do not count the cancelled run as validation.
+
+
+- Follow-up boundary correction: active substitution and open-uncovered blockers are limited to affected lesson/date pairs on or after the school's current local date, obtained from the school calendar context. Historical dates are not incorrectly treated as future coverage blockers. Teacher-assignment eligibility remains checked against each affected date.
+- Exact code head `4b4baec4afbe0e7ca4243361cff0a09ad4824bdb` has Backend CI `49717702141` queued; the preceding run was superseded by this correction.
