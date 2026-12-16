@@ -1360,3 +1360,10 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Enumerated direct publication integration callers: detachment (2), impact-loader (6), and publication/leave concurrency (5). These are the fixtures that will require an explicit isolated publisher connection. Resolver and uniqueness integration tests do not invoke the writer; the race file contains lock-wait helpers only.
 - Production wiring currently shares one runtime-backed AcademicRepository across academic, guardian, attendance, timetable and substitution services. The publisher connection must be injected only for publication while every other method remains on runtime.
 - **NOT IMPLEMENTED / NOT EXECUTED:** no code, config, fixture, role, ACL, migration or database change. Do not infer tests passed. Publisher role/credential and ACL changes remain behind the explicit approval gate.
+
+
+## 2026-12-16 — Publisher role fixture isolation refinement
+
+- PostgreSQL login roles are cluster-wide, not scoped to school_management_test. Automatically creating, altering, or dropping school_runtime / school_timetable_publisher from an integration test could affect other databases on the same PostgreSQL cluster, including school_management.
+- The concurrency audit now specifies a safer role-boundary test contract: use a dedicated disposable PostgreSQL instance/cluster, pre-provision runtime and publisher logins outside the test, and make integration tests connect read-only with explicit credentials and assert identity, membership options, V129 EXECUTE ACLs, runtime direct-call denial, and successful publisher-path execution.
+- No role DDL, grants, credentials, migrations, application code, or database changes were made. Tests remain NOT EXECUTED. Do not treat a database-name guard by itself as sufficient isolation for cluster-wide role changes.
