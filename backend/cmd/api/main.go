@@ -542,6 +542,13 @@ func run() error {
 		return fmt.Errorf("invalid database configuration: %w", err)
 	}
 
+	// Validate the optional publisher credential pair even while publisher
+	// connectivity remains disabled. Misconfigured partial credentials must
+	// not be silently ignored by API startup.
+	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
+		return fmt.Errorf("invalid timetable publisher database configuration: %w", err)
+	}
+
 	if err := cfg.ValidateJWT(); err != nil {
 		return fmt.Errorf("invalid JWT configuration: %w", err)
 	}
