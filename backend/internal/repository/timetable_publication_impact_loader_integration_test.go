@@ -122,6 +122,49 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("impact loader wrote %d publication ledger rows; want read-only behavior", publicationCount)
 	}
 
+	// Force an error after the immutable publication INSERT and version
+	// transition have run. The audit failure must roll the entire transaction
+	// back, leaving both the ledger and draft state untouched.
+	auditTrigger := "reject_timetable_publication_audit_" + suffix
+	auditFunction := auditTrigger + "_fn"
+	if _, err := fixture.pool.Exec(ctx, fmt.Sprintf(`
+		CREATE FUNCTION public.%s() RETURNS trigger LANGUAGE plpgsql AS $
+		BEGIN
+			IF NEW.action='school.timetable.version.published'
+			   AND NEW.resource_type='timetable_publication' THEN
+				RAISE EXCEPTION 'forced publication audit failure' USING ERRCODE='P0001';
+			END IF;
+			RETURN NEW;
+		END $;
+		CREATE TRIGGER %s BEFORE INSERT ON public.audit_events
+		FOR EACH ROW EXECUTE FUNCTION public.%s()
+	`, auditFunction, auditTrigger, auditFunction)); err != nil {
+		t.Fatalf("install forced publication audit failure trigger: %v", err)
+	}
+	_, rollbackErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, PublishTimetableVersionInput{
+		EffectiveFrom: effectiveFrom, Reason: "Verify atomic publication rollback",
+	})
+	if rollbackErr == nil {
+		t.Fatal("publication unexpectedly succeeded while audit insertion was forced to fail")
+	}
+	var rollbackLedgerCount int
+	if err := fixture.pool.QueryRow(ctx, "SELECT count(*) FROM public.timetable_publications WHERE school_id=$1 AND academic_year_id=$2", fixture.schoolID, academicYearID).Scan(&rollbackLedgerCount); err != nil {
+		t.Fatalf("verify publication rollback ledger: %v", err)
+	}
+	if rollbackLedgerCount != 0 {
+		t.Fatalf("failed publication left %d ledger rows; want rollback", rollbackLedgerCount)
+	}
+	var rollbackStatus string
+	if err := fixture.pool.QueryRow(ctx, "SELECT status FROM public.timetable_versions WHERE id=$1 AND school_id=$2", version.ID, fixture.schoolID).Scan(&rollbackStatus); err != nil {
+		t.Fatalf("verify publication rollback version status: %v", err)
+	}
+	if rollbackStatus != "draft" {
+		t.Fatalf("failed publication left version status %q; want draft", rollbackStatus)
+	}
+	if _, err := fixture.pool.Exec(ctx, fmt.Sprintf("DROP TRIGGER %s ON public.audit_events; DROP FUNCTION public.%s()", auditTrigger, auditFunction)); err != nil {
+		t.Fatalf("remove forced publication audit failure trigger: %v", err)
+	}
+
 	type publishResult struct {
 		publication *TimetablePublication
 		err         error
