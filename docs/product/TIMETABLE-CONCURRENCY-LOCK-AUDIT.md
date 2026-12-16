@@ -1,3 +1,13 @@
+## 2026-12-16 — Publisher startup contract consistency
+
+- **DONE:** Corrected the `ConnectTimetablePublisher` source comment to match actual API startup behavior: startup validates the complete dedicated publisher credential/key configuration and then opens the separate pool when provisioned; absent credentials keep it disabled and invalid/partial configuration fails closed.
+- **SAFETY:** The code does not synthesize publisher credentials or fall back to runtime credentials. Provisioning and supplying the dedicated login remain deployment-controlled and separately approval-gated.
+- **VALIDATION:** Source head `de7737dcda1beffb1d689672848232cdad28ea42`; Backend CI [49829745882](https://github.com/TheSumitNain/school-management-system/actions/runs/49829745882) is pending. Earlier Backend/Frontend runs on `3419115b` remain in progress; no exact-head pass is claimed.
+- **POOL SIZING:** Still intentionally unresolved until the deployment replica count, PostgreSQL max_connections budget, and operational reserve are documented. Do not insert guessed per-process limits.
+- **NEXT:** Review the dedicated publisher database privilege audit and ensure the publisher identity can perform only assertion consumption/publication writes while runtime remains unable to consume assertions or mutate key fingerprints. Extend PostgreSQL integration coverage only for any gap found.
+
+---
+
 ## 2026-12-16 — API shutdown/resource ownership review
 
 - **DONE:** Extracted HTTP listener/server lifecycle into `serveHTTPUntilShutdown`. The API now waits for the Serve goroutine on normal shutdown and also drains it after a shutdown timeout/forced close, so `run()` does not return to deferred database-pool cleanup while the HTTP serving goroutine is still outstanding.
