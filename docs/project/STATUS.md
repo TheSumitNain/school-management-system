@@ -10316,3 +10316,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE:** Confirmed optional credentials are pair-validated, restricted to `school_timetable_publisher`, preserved byte-for-byte, and connected without runtime fallback. API startup validates but does not activate the pool; repository remains runtime-only and publication fails closed when publisher DB is absent. Existing tests cover the credential validation boundary.
 - **LIMITATION:** Role attributes, membership/SET ROLE reachability, effective database ACL and credential provenance cannot be established from source. They require read-only evidence on the approved deployment connection.
 - **NEXT PENDING:** Await deployment-owner approval and then gather exact publisher/runtime role and ACL evidence using an approved read-only connection. Until then, no DB access, publisher pool activation, role/grant, migration, key or secret changes.
+
+
+## 2026-12-16 — Exact-session ACL evidence protocol documented
+
+- **DONE:** Added audit §187 describing separate exact-credential captures for `school_runtime` and `school_timetable_publisher`, how to distinguish effective-role catalog inspection from proof of actual API session identity, and safe handling of evidence.
+- **NOT RUN:** No database connection or SQL audit was executed. Commands are documented for a deployment-owner-approved evidence window only.
+- **NEXT PENDING:** Continue source-only review while CI completes; obtain explicit approval before collecting deployment role/ACL evidence.
