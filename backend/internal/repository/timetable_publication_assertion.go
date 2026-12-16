@@ -2,6 +2,7 @@ package repository
 
 import (
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -42,7 +44,7 @@ type TimetablePublicationAssertion struct {
 // PostgreSQL verifier: each field is encoded as decimal UTF-8 byte length,
 // colon, then field bytes. A nullable predecessor uses the unique -1: marker.
 func (a TimetablePublicationAssertion) CanonicalBytes() ([]byte, error) {
-	if strings.TrimSpace(a.KeyID) == "" || strings.TrimSpace(a.KeyID) != a.KeyID ||
+	if !validTimetablePublicationAssertionKeyID(a.KeyID) ||
 		a.ActorPrincipalID <= 0 || a.SchoolID <= 0 ||
 		a.AcademicYearID <= 0 || a.TimetableVersionID <= 0 ||
 		a.IssuedAt.IsZero() || a.Nonce == ([32]byte{}) {
@@ -54,7 +56,7 @@ func (a TimetablePublicationAssertion) CanonicalBytes() ([]byte, error) {
 	}
 	// Match PostgreSQL btrim(text)'s default behavior: trim ASCII spaces only.
 	reason := strings.Trim(a.Reason, " ")
-	if reason == "" || len(reason) > 500 {
+	if reason == "" || len(reason) > 500 || !utf8.ValidString(reason) {
 		return nil, ErrInvalidTimetablePublicationAssertion
 	}
 
@@ -86,6 +88,29 @@ func (a TimetablePublicationAssertion) CanonicalBytes() ([]byte, error) {
 	payload = append(payload, assertionField(strconv.FormatInt(a.IssuedAt.UTC().Unix(), 10))...)
 	payload = append(payload, assertionField(hex.EncodeToString(a.Nonce[:]))...)
 	return payload, nil
+}
+
+// NewTimetablePublicationAssertionNonce returns a cryptographically random
+// 256-bit nonce. Call it once per publication attempt; never reuse a nonce.
+func NewTimetablePublicationAssertionNonce() ([32]byte, error) {
+	var nonce [32]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return [32]byte{}, fmt.Errorf("generate timetable publication assertion nonce: %w", err)
+	}
+	return nonce, nil
+}
+
+func validTimetablePublicationAssertionKeyID(keyID string) bool {
+	if keyID == "" || len(keyID) > 64 || strings.TrimSpace(keyID) != keyID {
+		return false
+	}
+	for _, char := range keyID {
+		if !((char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') ||
+			(char >= '0' && char <= '9') || char == '-' || char == '_' || char == '.') {
+			return false
+		}
+	}
+	return true
 }
 
 func assertionField(value string) string {
