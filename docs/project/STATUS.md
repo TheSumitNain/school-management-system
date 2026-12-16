@@ -10354,3 +10354,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NEXT PENDING:** Improve the read-only privilege audit SQL to report definer-owner role attributes/memberships and RLS flags/policies for publication tables; keep it non-mutating and validate SQL statically/CI. Do not run against any database without explicit approval. No role/ACL remediation or publisher activation.
 - **CI:** Latest docs head still requires fresh CI confirmation; no green result is claimed.
 - **SAFETY:** No database access, migration execution, role/grant change, publisher activation, credentials, secrets, or deployment settings changed.
+
+
+## 2026-12-16 — Read-only publication definer audit expanded
+
+- **DONE:** Updated `backend/scripts/audit_runtime_db_privileges.sql` to inspect V129's actual definer role flags, transitive role membership/SET ROLE paths, publication table RLS flags/policies, and definer effective table DML privileges. No database mutation or connection was made.
+- **LIMIT:** The audit is catalog evidence only. It cannot prove that the API acquired locks through the approved path or that a particular transaction holds the timezone row lock.
+- **NEXT PENDING:** Review the expanded SQL statically and rely on the targeted Backend CI SQL validation; if CI exposes syntax/compatibility issues, correct only that failure. Then continue with V129 dependency and actor-permission proof design. Do not execute against any DB without explicit approval.
+- **CI:** New code head requires fresh Backend and Frontend CI; no pass is claimed yet.
+- **SAFETY:** No DB access, migration, role/grant change, publisher activation, credentials, secrets, or deployment settings changed.
