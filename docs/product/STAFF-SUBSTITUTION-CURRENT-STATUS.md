@@ -1297,3 +1297,5 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - 2026-12-16 follow-up: added PostgreSQL publication-vs-`EndTeacherSubjectAssignment` mutex barrier coverage (no linked timetable entries). It asserts both writers queue on the shared school mutex and then independently commit, preserving the inclusive assignment end date and published candidate. Source is committed but **not executed**; exact-head PostgreSQL integration and vet remain pending.
 
 - 2026-12-16 follow-up: added an unexecuted PostgreSQL integration scenario for publication racing linked teacher-assignment end-with-resolution. It checks shared-mutex serialization and the final removed-entry, assignment-end, and publication states. Exact-head integration and vet remain pending.
+
+- Fixture correction: linked assignment-end resolution race now creates a dedicated active academic year spanning school-local today and the next Monday, rather than reusing the leave fixture's future-only year. Test remains unexecuted.
