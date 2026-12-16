@@ -2236,3 +2236,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Confirmed effective intervals are half-open and terminate at the immediate successor in the same scope/day chain, otherwise at academic-year end. The DB loader rejects a ledger row whose referenced version is not published before resolving; it loads the complete school/year ledger, while the pure resolver filters section overrides to the requested section.
 - Existing unit tests already cover override precedence, weekday fallback, priority/date/ID tie-breaks, invalid lineage, duplicate dates, interval successor/fork validation, and half-open weekday expansion. Existing PostgreSQL resolver integration covers a valid default publication, out-of-scope section, and unpublished-ledger rejection.
 - No reproducible resolver defect was found in this pass; no duplicate tests or speculative code changes added. Exact-head PostgreSQL integration + `go vet` remain pending and no pass is claimed. This source review does not authorize switching operational timetable reads from legacy resolution.
+
+
+
+## 128. Publication impact/API boundary follow-up (2026-12-16)
+
+- Reviewed impact-loader date-wise candidate/previous schedule selection, legacy fallback, assignment eligibility checks, and future active-substitution/open-uncovered detachment checks. No additional reproducible loader defect was identified after the empty-candidate regression fix.
+- Reviewed the HTTP preview/publish handlers: actor and school are taken from authenticated middleware context; version IDs are parsed as positive path IDs; effective date/reason payloads are validated before the service is invoked; the repository remains responsible for live RBAC and tenant-scoped version lookup.
+- Added focused handler regression cases for nonnumeric, zero and negative publication version path IDs across preview and publish endpoints. Each case asserts HTTP 400 and verifies the publication service is not called.
+- Test commit: `4ba7daccda7964aefb8e92802865b8d5db9b215e`. Tests have not been run in this checkpoint; exact-head PostgreSQL integration + `go vet` remain pending. No migration, persistent database, role/grant, or operational timetable read path changed.
