@@ -3015,3 +3015,49 @@ This is a source-derived inventory of the inspected functions, not yet a complet
 5. Exercise a restricted publisher identity against a second school's rows and direct SQL probes. If the intended design is tenant isolation, those probes must fail at the database layer, not merely return no rows because application code added a school predicate.
 
 **Decision:** publisher provisioning remains blocked. The current implementation needs a much larger read footprint than V129 EXECUTE alone, and broad table grants may expose cross-school data. Do not enable `TIMETABLE_PUBLISHER_DB_USER` / password until this read boundary is designed and verified. No runtime code, SQL grants, role, RLS policy or database was changed.
+
+
+## 129. Publisher SQL relation footprint and least-privilege alternatives (2026-12-16)
+
+This section narrows the publisher's database read footprint from the actual source call chain. It is a source-derived relation inventory; it is not yet a column-level grant manifest or proof of database tenant isolation.
+
+### Query-by-query relation inventory
+
+| Call-chain stage | Relations / functions read | Purpose |
+|---|---|---|
+| Actor and tenant validation (`authorizeAcademic`) | `auth_principals`, `users`, `schools` | Active staff principal, user and school status; school binding |
+| Effective system/custom roles | `principal_roles`, `roles`, `role_permissions`, `permissions`, `role_permission_delegations`, `staff_profiles` | Role grants, exact active delegation, teaching staff eligibility |
+| Per-user overrides | `user_permission_overrides`, `permissions`, `role_permission_delegations` | Active ALLOW tied to exact delegation and explicit DENY |
+| School timezone lock | `schools`, `public.lock_school_timezone_row(bigint)`, `pg_catalog.pg_timezone_names` | Lock and verify the authenticated timezone snapshot |
+| Publication target and readiness | `academic_years`, `timetable_versions`, `get_timetable_version_readiness` | Academic-year bounds, draft identity, readiness |
+| Publication ledger and scope resolution | `timetable_publications`, `sections` | Existing chain, scope/date impact, affected sections |
+| Candidate and legacy allocations | `timetable_entries`, `sections`, `classes`, `subjects`, `users`, `timetable_periods` | Load candidate/current effective entries and allocation metadata |
+| Assignment eligibility | `teacher_subject_assignments`, `staff_profiles`, `users` | Effective assignment, employment and user status on impacted dates |
+| Future operational detachment | `staff_substitutions` and `staff_substitution_uncovered_periods` (dynamic table identifier from a two-entry source whitelist) | Block publication when future cover records would be detached |
+| Publication append | `publish_timetable_version` | SECURITY DEFINER publication, version status and audit writes |
+
+The loader uses `unnest` over bound arrays for impact date/entry pairs. It dynamically interpolates only the internal fixed table names `staff_substitutions` and `staff_substitution_uncovered_periods`; no user-supplied identifier is interpolated. The publisher writer calls V129 after this complete impact reload. The timezone helper is a separate function dependency and must be included in the function ACL inventory even though it is not one of the six V122/V124/V129 functions.
+
+### Minimum privilege conclusion
+
+The inventory proves that a direct publisher pool cannot be provisioned with only V129 EXECUTE under the current Go call path: it also performs direct SELECTs across the relations above and EXECUTE on the timezone/readiness helper functions. Granting broad table SELECT to make those statements work is not an acceptable default because these are shared multi-tenant base tables.
+
+Column-level grants alone do not provide row-level tenant isolation. A publisher credential with SELECT on a base table can generally issue its own cross-school SELECT unless RLS or a different database boundary prevents it. Application WHERE clauses are not a protection against a compromised database credential.
+
+### Architecture options requiring a decision
+
+1. **Signed API authorization assertion plus narrow DB publication surface.** Move the read-only impact snapshot and live RBAC check to the trusted API/runtime connection; sign a short-lived assertion binding actor, school, permission, version, academic year, effective date, reason and predecessor. The publisher transaction then verifies the assertion and independently rechecks only the publication invariants it must trust. This sharply reduces publisher reads but changes the current same-transaction live-RBAC model: permission revocation between API authorization and commit must be addressed by assertion age, lock/version checks and an explicit accepted race policy.
+2. **Owner-controlled database query boundary.** Keep authorization/impact reads in PostgreSQL but expose a small set of owner-controlled functions or security-barrier views that enforce tenant scope and return only the exact required columns. This requires careful SECURITY DEFINER review, strict fixed search paths, immutable owner-only helper schemas, no caller-controlled object names, and tests proving cross-school probes are denied.
+3. **RLS-backed publisher access.** Only consider if the deployment can set a non-forgeable tenant identity for the transaction and policies cannot be bypassed by the publisher role. A plain custom GUC set by the publisher itself is forgeable and is not sufficient. Validate FORCE ROW LEVEL SECURITY, table ownership, BYPASSRLS, SECURITY DEFINER interactions and connection-pool reset semantics.
+
+Do not combine these options casually. In particular, do not retain the full direct-read call chain and then add broad table SELECT grants while claiming the publisher is tenant-isolated.
+
+### Next implementation gate
+
+- Decide which architecture preserves the required live authorization semantics and tenant boundary.
+- Produce a column-level SQL manifest from each exact query, including all branches and helper functions, then compare it with `has_column_privilege`, `has_table_privilege`, `has_function_privilege`, RLS and membership results on a disposable database.
+- Inventory `public.lock_school_timezone_row(bigint)` and every function called by V129/V124, including effective owner, SECURITY DEFINER flag, path and ACL.
+- Add a second-school adversarial test using the actual restricted publisher login. Direct SQL probes must fail at the database boundary where tenant isolation is claimed.
+- Keep `ConnectTimetablePublisher` opt-in and API startup runtime-only until these gates pass.
+
+**Decision:** the publisher's current direct-read footprint is too broad to provision safely by simply granting base-table SELECT. The next task is architecture selection and helper-function/column manifest completion, not a GRANT migration. No runtime code, migration, role, ACL, RLS policy, secret or database was changed.
