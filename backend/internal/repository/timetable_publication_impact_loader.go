@@ -21,12 +21,19 @@ type TimetablePublicationImpactSelection struct {
 	Priority        int    `json:"priority"`
 }
 
+type TimetablePublicationOperationalBlocker struct {
+	Date      string `json:"date"`
+	EntryID   int64  `json:"entry_id"`
+	Kind      string `json:"kind"`
+}
+
 type TimetablePublicationImpactSnapshot struct {
 	Plan          TimetablePublicationAppendPlan       `json:"plan"`
 	AffectedDates []string                              `json:"affected_dates"`
 	Selections    []TimetablePublicationImpactSelection `json:"selections"`
 	Entries       []TimetableEntry                      `json:"-"`
 	Conflicts     []TimetablePublicationDateConflict    `json:"conflicts"`
+	Blockers      []TimetablePublicationOperationalBlocker `json:"blockers"`
 	Readiness     TimetableVersionReadiness             `json:"readiness"`
 }
 
@@ -212,7 +219,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		Plan: *plan, AffectedDates: affectedDates,
 		Selections: make([]TimetablePublicationImpactSelection, 0),
 		Entries: make([]TimetableEntry, 0), Conflicts: make([]TimetablePublicationDateConflict, 0),
-		Readiness: readiness,
+		Blockers: make([]TimetablePublicationOperationalBlocker, 0), Readiness: readiness,
 	}
 	selectedVersionIDs := map[int64]struct{}{candidate.VersionID: {}}
 	selectedByDate := make(map[string]map[int64]int64, len(affectedDates))
@@ -280,6 +287,108 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		return nil, fmt.Errorf("iterate effective timetable entries: %w", err)
 	}
 	entryRows.Close()
+
+	// Build date/entry pairs from the resolved effective schedule only.
+	impactDates := make([]string, 0)
+	impactEntryIDs := make([]int64, 0)
+	for _, date := range affectedDates {
+		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationDate(snapshot.Entries, selectedByDate[date], date)
+		if filterErr != nil {
+			return nil, filterErr
+		}
+		for _, entry := range effectiveEntries {
+			impactDates = append(impactDates, date)
+			impactEntryIDs = append(impactEntryIDs, entry.ID)
+		}
+	}
+	if len(impactEntryIDs) > 0 {
+		assignmentRows, queryErr := r.db.Query(ctx, `
+			SELECT impact.cover_date::text,impact.timetable_entry_id
+			FROM unnest($2::date[],$3::bigint[]) AS impact(cover_date,timetable_entry_id)
+			JOIN public.timetable_entries te
+			  ON te.id=impact.timetable_entry_id AND te.school_id=$1
+			LEFT JOIN public.teacher_subject_assignments a
+			  ON a.id=te.teacher_subject_assignment_id AND a.school_id=te.school_id
+			 AND a.academic_year_id=te.academic_year_id AND a.section_id=te.section_id
+			 AND a.subject_id=te.subject_id AND a.teacher_principal_id=te.teacher_principal_id
+			 AND a.revoked_at IS NULL AND a.effective_from<=impact.cover_date
+			 AND (a.effective_to IS NULL OR a.effective_to>=impact.cover_date)
+			LEFT JOIN public.staff_profiles sp
+			  ON sp.principal_id=te.teacher_principal_id AND sp.school_id=te.school_id
+			LEFT JOIN public.users u
+			  ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
+			WHERE a.id IS NULL OR sp.principal_id IS NULL
+			   OR sp.employment_status<>'active'
+			   OR (sp.employment_end_date IS NOT NULL AND sp.employment_end_date<impact.cover_date)
+			   OR u.status IS DISTINCT FROM 'active'
+			ORDER BY impact.cover_date,impact.timetable_entry_id`,
+			schoolID, impactDates, impactEntryIDs)
+		if queryErr != nil {
+			return nil, fmt.Errorf("validate effective teacher assignments for publication impact: %w", queryErr)
+		}
+		for assignmentRows.Next() {
+			var date string
+			var entryID int64
+			if scanErr := assignmentRows.Scan(&date, &entryID); scanErr != nil {
+				assignmentRows.Close()
+				return nil, fmt.Errorf("scan publication assignment blocker: %w", scanErr)
+			}
+			snapshot.Blockers = append(snapshot.Blockers, TimetablePublicationOperationalBlocker{Date: date, EntryID: entryID, Kind: "teacher_assignment_ineligible"})
+		}
+		if queryErr = assignmentRows.Err(); queryErr != nil {
+			assignmentRows.Close()
+			return nil, fmt.Errorf("iterate publication assignment blockers: %w", queryErr)
+		}
+		assignmentRows.Close()
+
+		for _, kind := range []struct {
+			name string
+			table string
+			status string
+		}{
+			{name: "active_substitution", table: "staff_substitutions", status: "active"},
+			{name: "open_uncovered_period", table: "staff_substitution_uncovered_periods", status: "open"},
+		} {
+			query := fmt.Sprintf(`
+				SELECT impact.cover_date::text,impact.timetable_entry_id
+				FROM unnest($2::date[],$3::bigint[]) AS impact(cover_date,timetable_entry_id)
+				WHERE EXISTS (
+					SELECT 1 FROM public.%s record
+					WHERE record.school_id=$1
+					  AND record.timetable_entry_id=impact.timetable_entry_id
+					  AND record.cover_date=impact.cover_date
+					  AND record.status=$4
+				)
+				ORDER BY impact.cover_date,impact.timetable_entry_id`, kind.table)
+			rows, blockerErr := r.db.Query(ctx, query, schoolID, impactDates, impactEntryIDs, kind.status)
+			if blockerErr != nil {
+				return nil, fmt.Errorf("load %s publication blockers: %w", kind.name, blockerErr)
+			}
+			for rows.Next() {
+				var date string
+				var entryID int64
+				if scanErr := rows.Scan(&date, &entryID); scanErr != nil {
+					rows.Close()
+					return nil, fmt.Errorf("scan %s publication blocker: %w", kind.name, scanErr)
+				}
+				snapshot.Blockers = append(snapshot.Blockers, TimetablePublicationOperationalBlocker{Date: date, EntryID: entryID, Kind: kind.name})
+			}
+			if blockerErr = rows.Err(); blockerErr != nil {
+				rows.Close()
+				return nil, fmt.Errorf("iterate %s publication blockers: %w", kind.name, blockerErr)
+			}
+			rows.Close()
+		}
+	}
+	sort.Slice(snapshot.Blockers, func(i, j int) bool {
+		if snapshot.Blockers[i].Date != snapshot.Blockers[j].Date {
+			return snapshot.Blockers[i].Date < snapshot.Blockers[j].Date
+		}
+		if snapshot.Blockers[i].EntryID != snapshot.Blockers[j].EntryID {
+			return snapshot.Blockers[i].EntryID < snapshot.Blockers[j].EntryID
+		}
+		return snapshot.Blockers[i].Kind < snapshot.Blockers[j].Kind
+	})
 
 	for _, date := range affectedDates {
 		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationDate(
