@@ -1,3 +1,13 @@
+## CURRENT STATUS — Publication rollback test added (2026-12-16)
+
+- **PASS (previous exact code head):** Concurrent same-version publisher test passed Backend CI `49718913766`: one committed publisher and one stable conflict.
+- **DONE (test added, CI pending):** New PostgreSQL rollback test forces the publication audit insert to fail after the publication function has appended the ledger row and transitioned the version; it asserts transaction rollback leaves no ledger row and version remains `draft`, then removes the trigger and proceeds with concurrent publisher test.
+- **RUNNING:** Backend CI `49719403371` for exact code/test head `20391a57f8f697508f0c75a35f75b6f4cff3f084`.
+- **PENDING:** Schedule-writer-first and publisher-first shared-mutex race tests; mixed default/override and negative blocker integration; then backend preview/publish API wiring.
+- No persistent `school_management`, production database, roles/grants or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Atomic publication concurrent-writer proof added (2026-12-16)
 
 - **DONE:** V129 owner-controlled publication function and repository transaction: authorization, timezone-row-lock → shared schedule mutex, same-transaction impact revalidation, append-only ledger + version status + audit.
