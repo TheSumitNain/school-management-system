@@ -208,3 +208,43 @@ func TestTimetablePublicationAssertionRejectsPostgreSQLYearZeroDate(t *testing.T
 		t.Fatal("accepted year zero, which PostgreSQL DATE cannot represent")
 	}
 }
+
+func TestTimetablePublicationAssertionIssuedAtUsesUTCUnixSecondPrecision(t *testing.T) {
+	assertion := validTimetablePublicationAssertion()
+	payload, err := assertion.CanonicalBytes()
+	if err != nil {
+		t.Fatalf("CanonicalBytes returned error: %v", err)
+	}
+
+	// The assertion contract binds an instant at Unix-second precision, not
+	// the caller's local timezone representation or sub-second clock jitter.
+	sameInstant := assertion
+	sameInstant.IssuedAt = assertion.IssuedAt.UTC()
+	sameInstantPayload, err := sameInstant.CanonicalBytes()
+	if err != nil {
+		t.Fatalf("CanonicalBytes for UTC instant returned error: %v", err)
+	}
+	if !bytes.Equal(payload, sameInstantPayload) {
+		t.Fatalf("timezone representation changed canonical payload: got %q want %q", sameInstantPayload, payload)
+	}
+
+	sameSecond := assertion
+	sameSecond.IssuedAt = assertion.IssuedAt.Add(100 * time.Millisecond)
+	sameSecondPayload, err := sameSecond.CanonicalBytes()
+	if err != nil {
+		t.Fatalf("CanonicalBytes for same Unix second returned error: %v", err)
+	}
+	if !bytes.Equal(payload, sameSecondPayload) {
+		t.Fatalf("sub-second precision changed canonical payload: got %q want %q", sameSecondPayload, payload)
+	}
+
+	nextSecond := assertion
+	nextSecond.IssuedAt = assertion.IssuedAt.Add(time.Second)
+	nextSecondPayload, err := nextSecond.CanonicalBytes()
+	if err != nil {
+		t.Fatalf("CanonicalBytes for next Unix second returned error: %v", err)
+	}
+	if bytes.Equal(payload, nextSecondPayload) {
+		t.Fatal("different Unix seconds produced the same canonical payload")
+	}
+}
