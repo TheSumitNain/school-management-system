@@ -123,7 +123,27 @@ jobs:
         run: |
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v publication_key_id=ci-provisioning-smoke -v publication_key_fingerprint_hex=0000000000000000000000000000000000000000000000000000000000000000 -f scripts/provision_timetable_publication_key_fingerprint.sql
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v publication_key_id=ci-provisioning-smoke -f scripts/revoke_timetable_publication_signing_key.sql
-          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "DO \$verify\$ BEGIN IF EXISTS (SELECT 1 FROM public.timetable_publication_signing_keys WHERE key_id = 'ci-provisioning-smoke' AND (signing_enabled OR verify_until > statement_timestamp())) THEN RAISE EXCEPTION 'emergency revocation script did not disable the smoke-test key'; END IF; IF NOT EXISTS (SELECT 1 FROM public.timetable_publication_signing_keys WHERE key_id = 'ci-provisioning-smoke' AND NOT signing_enabled AND verify_until <= statement_timestamp()) THEN RAISE EXCEPTION 'smoke-test key was not revoked'; END IF; END \\$verify\\$"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $verify$
+          BEGIN
+            IF EXISTS (
+              SELECT 1 FROM public.timetable_publication_signing_keys
+              WHERE key_id = 'ci-provisioning-smoke'
+                AND (signing_enabled OR verify_until > statement_timestamp())
+            ) THEN
+              RAISE EXCEPTION 'emergency revocation script did not disable the smoke-test key';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM public.timetable_publication_signing_keys
+              WHERE key_id = 'ci-provisioning-smoke'
+                AND NOT signing_enabled
+                AND verify_until <= statement_timestamp()
+            ) THEN
+              RAISE EXCEPTION 'smoke-test key was not revoked';
+            END IF;
+          END
+          $verify$;
+          SQL
 
       - name: Run go vet
         working-directory: backend
