@@ -1,3 +1,15 @@
+## CURRENT STATUS — Publisher shared-mutex prefix test added (2026-12-16)
+
+- **DONE:** Timetable publication impact and publish API/service routes plus handler tests.
+- **DONE (negative integration):** Expired teacher-subject assignment blocks preview/publish; test updates assignment under timezone lock → shared schedule mutex and restores it afterward.
+- **DONE (rollback integration):** Forced audit failure must roll back ledger insert and version transition.
+- **DONE (lock-prefix integration):** Existing PostgreSQL schedule-mutex writer matrix now includes the real `PublishTimetableVersion` call; while mutex is held it must wait on the same advisory key and resume after release.
+- **RUNNING:** Backend CI `49720193813` for code/test head `a6c02df8dee7944753f4d429a7adef305b9613ff`. Earlier run `49720048641` is superseded by this latest test change.
+- **PENDING:** Exact-head CI; dedicated publisher-vs-real-schedule-writer races in both orders; mixed default/override and substitution/uncovered blocker tests; frontend preview/confirm UI. Operational timetable reads remain unchanged.
+- No persistent `school_management`, production DB, role/grant setup or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication assignment blocker negative test (2026-12-16)
 
 - **DONE:** Publication impact preview + atomic publish service/handler/routes and handler validation/scope tests.
