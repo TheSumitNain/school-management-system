@@ -124,6 +124,43 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	if impact.CanPublish {
 		t.Fatal("preview says can_publish despite an open uncovered decision on the detached legacy lesson")
 	}
+	// A valid but intentionally empty candidate still detaches every old
+	// lesson in its scope. The operational-cover scan must not be skipped just
+	// because there are no candidate entry IDs to validate for teacher eligibility.
+	emptyCandidate, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: yearID, ScopeType: "school_default", DayScopeType: "selected_weekdays",
+		WeekdayMask: 1, Priority: 0, Name: "Empty replacement Monday",
+	})
+	if err != nil { t.Fatalf("create empty replacement candidate: %v", err) }
+	emptySet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, yearID, emptyCandidate.ID, "Empty replacement clock", 1)
+	if err != nil { t.Fatalf("create empty replacement timing set: %v", err) }
+	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, yearID, emptyCandidate.ID, 1, "working", &emptySet.ID); err != nil {
+		t.Fatalf("set empty replacement Monday working: %v", err)
+	}
+	if _, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID,
+		emptyCandidate.ID, emptySet.ID, 1, "Empty replacement P1", "10:00", "10:40", false); err != nil {
+		t.Fatalf("create empty replacement period: %v", err)
+	}
+	emptyImpact, err := repo.LoadTimetablePublicationImpactForVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, emptyCandidate.ID, TimetablePublicationImpactInput{
+		EffectiveFrom: effectiveFrom, Reason: "Empty replacement must retain operational covers",
+	})
+	if err != nil { t.Fatalf("load impact for empty replacement candidate: %v", err) }
+	emptyBlockersByKind := map[string]TimetablePublicationOperationalBlocker{}
+	for _, blocker := range emptyImpact.Blockers { emptyBlockersByKind[blocker.Kind] = blocker }
+	emptyUncoveredBlocker := emptyBlockersByKind["open_uncovered_period"]
+	emptySubstitutionBlocker := emptyBlockersByKind["active_substitution"]
+	if emptyUncoveredBlocker.OperationalRecordID != uncovered.ID ||
+		emptyUncoveredBlocker.EntryID != legacyEntry.ID ||
+		emptySubstitutionBlocker.OperationalRecordID != substitution.ID ||
+		emptySubstitutionBlocker.EntryID != secondLegacyEntry.ID {
+		t.Fatalf("empty candidate failed to report detached future operational records: %+v", emptyImpact.Blockers)
+	}
+	if _, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, emptyCandidate.ID, PublishTimetableVersionInput{
+		EffectiveFrom: effectiveFrom, Reason: "Empty candidate must not detach future covers",
+	}); err != ErrTimetablePublicationBlocked {
+		t.Fatalf("publish empty candidate with detached future covers error=%v; want ErrTimetablePublicationBlocked", err)
+	}
+
 	if _, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, candidate.ID, PublishTimetableVersionInput{
 		EffectiveFrom: effectiveFrom, Reason: "Must not detach uncovered lesson",
 	}); err != ErrTimetablePublicationBlocked {
