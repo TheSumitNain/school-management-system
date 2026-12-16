@@ -10309,3 +10309,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NOT APPROVED / NOT IMPLEMENTED:** This is a decision contract only. No key, secret, credential, migration, verifier, extension, publisher connection, role, grant, or deployment setting was created or changed.
 - **CI:** On current docs head `36180f88bfc1b334ff67039c45c9dc93257adc6b`, frontend TypeScript/Vite build passed; four Playwright shards and Backend CI were still in progress at last observation. No final CI conclusion is claimed.
 - **NEXT PENDING:** Continue non-invasive review of publisher configuration and identity reachability; prepare the exact effective-role/ACL evidence needed from the approved deployment connection. Do not connect to a database or change ACLs before explicit approval.
+
+
+## 2026-12-16 — Publisher configuration and identity reachability reviewed
+
+- **DONE:** Confirmed optional credentials are pair-validated, restricted to `school_timetable_publisher`, preserved byte-for-byte, and connected without runtime fallback. API startup validates but does not activate the pool; repository remains runtime-only and publication fails closed when publisher DB is absent. Existing tests cover the credential validation boundary.
+- **LIMITATION:** Role attributes, membership/SET ROLE reachability, effective database ACL and credential provenance cannot be established from source. They require read-only evidence on the approved deployment connection.
+- **NEXT PENDING:** Await deployment-owner approval and then gather exact publisher/runtime role and ACL evidence using an approved read-only connection. Until then, no DB access, publisher pool activation, role/grant, migration, key or secret changes.
