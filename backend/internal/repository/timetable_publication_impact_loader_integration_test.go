@@ -246,7 +246,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Updated", "11:05", "11:45", false)
 		writerResult <- writeErr
 	}()
-	waitForPublicationLockWait(t, ctx, writerBarrier, "%FROM timetable_periods%", 1)
+	waitForPublicationLockWait(t, ctx, writerBarrier, "%period_number%", 1)
 
 	type publishResult struct {
 		publication *TimetablePublication
