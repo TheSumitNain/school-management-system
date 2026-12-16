@@ -42,7 +42,9 @@ func newStaffLeaveIntegrationFixture(t *testing.T) *staffLeaveIntegrationFixture
 	if err != nil { t.Fatalf("attach staff leave fixture calendar: %v", err) }
 	var academicYearID int64
 	suffix:=fmt.Sprint(time.Now().UnixNano())
-	fixtureYear := time.Now().In(calendar.Location()).Year() + 1
+	fixtureLocation, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil { t.Fatalf("load staff leave fixture timezone: %v", err) }
+	fixtureYear := time.Now().In(fixtureLocation).Year() + 1
 	fixtureYearStart := fmt.Sprintf("%04d-01-01", fixtureYear)
 	fixtureYearEnd := fmt.Sprintf("%04d-12-31", fixtureYear)
 	if err := pool.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status,is_current)
