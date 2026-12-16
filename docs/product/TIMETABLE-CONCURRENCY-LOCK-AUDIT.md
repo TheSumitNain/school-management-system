@@ -3357,3 +3357,26 @@ The scan found hard-coded `Asia/Kolkata` expressions in older V049, V058, V060, 
 - No migration, Go source, role, grant, schema, secret, deployment setting, or database was changed in this scan. No tests were run as part of the scan.
 
 **Decision:** retain the Section 131 security hold and the Section 137 migration-owner invariant. Do not alter timezone-helper ACLs, schedule-lock privileges, or publisher execution capability on the basis of this partial migration inventory.
+
+
+## 139. Complete migration up-file lock/timezone lineage pass (2026-12-16)
+
+The migration inventory pass is now complete for all **127 existing `.up.sql` files** in `backend/migrations`. Section 138's 43-file targeted subset was extended by inspecting the remaining 84 files. This is a source-lineage review of migration up-files only; it is not a review of down-migrations or proof of the installed database catalog.
+
+### Additional historical findings
+
+- V026 introduced the original timetable period-overlap advisory lock and the original timetable entry uniqueness constraints. It predates the later school-wide schedule mutex and should be read as historical foundation, not as proof of the current lock boundary.
+- V063 introduced a hard-coded `Asia/Kolkata` date in the timetable/substitution-history guard and an advisory lock for slot reuse. V070 and V071 added principal lifecycle and leave/substitution serialization, also with historical fixed-zone date expressions.
+- V080 and V086 used `Asia/Kolkata` for staff-attendance date validation; V082 did so for student attendance. V087 and V089 used fixed-zone dates for teacher/class-incharge effective-date validation and used assignment-scoped advisory locks. V088 and V093 used fixed-zone dates in timetable/substitution assignment guards.
+- V103 replaces the inspected attendance, student-date, assignment-effective-date, and future-substitution guard bodies with school-local date resolution and the narrowly scoped `lock_school_timezone_row(bigint)` helper. It revokes PUBLIC execution and conditionally grants execution to `school_runtime` when that role exists at migration time. The migration pipeline's role provisioning order and resulting effective ACL remain separately verified release requirements; source text alone is not installed-state proof.
+- V111 and V112 replace the legacy substitution principal/staff/leave/login lifecycle guards with school timezone row locking and assert absence of the old `Asia/Kolkata` expressions in the inspected function definitions. V113 replaces the timetable/substitution-history guard with timezone-row locking. The historical expressions remain in immutable migration history and must not be mistaken for current function definitions.
+- V026/V063/V070/V071/V087/V089 contain older advisory-lock schemes for narrower invariants. V115 and V117 later introduce the shared school schedule mutex for runtime substitution and timetable write paths; V119/V121/V122/V123 extend the guarded metadata/configuration functions, and V129 requires the schedule mutex before publication.
+- V004 contains many identity, role, delegation, and audit triggers, but the keyword pass found no timezone or timetable schedule-lock behavior in those definitions. V014/V024 use separate platform-admin lifecycle advisory locks; those are not substitutes for the school schedule mutex.
+
+### Scope and release decision
+
+- **DONE:** all 127 migration up-files inventoried and searched for timezone expressions, school-local date helpers, advisory/schedule locks, and trigger/function definitions relevant to attendance, timetable, substitution, leave, and assignment lifecycle.
+- **NOT REVIEWED:** migration down-files, deployment-specific migration invocations outside the audited CI workflow, and live installed function/trigger definitions and effective grants. These need independent catalog/deployment evidence.
+- **NO MUTATIONS:** no source SQL, Go code, roles, grants, secrets, deployment settings, extensions, or database was changed as part of this lineage pass. No tests were run for this documentation-only audit.
+
+**Decision:** the historical fixed-zone expressions found in V063/V070/V071/V080/V082/V086/V087/V088/V089/V093 are superseded for the inspected guard paths by V103/V111–V113. Preserve the V103 migration-owner/ACL verification and the V115/V117/V129 schedule-mutex gates. Do not infer that installed catalog definitions or ACLs are correct from migration source alone.
