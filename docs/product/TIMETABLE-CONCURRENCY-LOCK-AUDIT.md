@@ -3566,3 +3566,12 @@ A follow-up date-domain trace found that `TimetablePublicationAffectedDates` sti
 The helper now rejects year-zero start/end values and non-canonical date strings before expanding the half-open interval. Added regression cases for year-zero start/end and non-canonical start/end. This is Go source/test hardening only; it does not change SQL, V129, signing, database verification, key custody, replay protection, migration, grants or API startup wiring.
 
 **Code commits:** `08db3b62e582c21d576d3cd5aa598952372615b2` and `9e647612fd970308e2acfad5358c89fbea5b7d21`. Go tests, gofmt, PostgreSQL integration and `go vet` were **NOT EXECUTED**.
+
+
+## 157. Canonical PostgreSQL DATE parser across publication helpers (2026-12-16)
+
+The Section 156 finding was narrower than the remaining date surface. Resolver inputs, ledger-row effective dates, the selected-publication interval helper, and append-planner ledger rows still had independent `time.Parse` calls. Those paths could accept year-zero or non-canonical date strings even though affected-date expansion and append candidates now reject them.
+
+Added one shared `parseTimetablePublicationDate` guard (PostgreSQL DATE year >= 1 plus exact `YYYY-MM-DD` round-trip) and routed resolver scope/date inputs, publication ledger dates, selected/successor interval dates, and append-planner boundaries/ledger rows through it. Added focused regression coverage for resolver dates, academic-year end values, and invalid existing ledger rows. This remains standalone Go source hardening; no DB or migration behavior was changed.
+
+**Code commits:** `483f914e7ca86c3e232ee5617905979736edd32a` and `98cfca02fd81d5950400e86eb458db59ddc2e023`. Go tests, gofmt, PostgreSQL integration and `go vet` were **NOT EXECUTED**.
