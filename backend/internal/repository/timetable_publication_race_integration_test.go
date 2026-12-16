@@ -5,15 +5,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5"
 )
 
-func waitForPublicationLockWait(t *testing.T, ctx context.Context, pool *pgxpool.Pool, queryPattern string, minimum int) {
+func waitForPublicationLockWait(t *testing.T, ctx context.Context, observer interface { QueryRow(context.Context, string, ...any) pgx.Row }, queryPattern string, minimum int) {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
 	for {
 		var waiting int
-		if err := pool.QueryRow(ctx, `
+		if err := observer.QueryRow(ctx, `
 			SELECT count(*)
 			FROM pg_catalog.pg_stat_activity
 			WHERE datname=current_database()
