@@ -99,13 +99,14 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	var candidate TimetablePublicationCandidate
 	if err := r.db.QueryRow(ctx, `
 		SELECT id,school_id,academic_year_id,scope_type,section_id,
-		       day_scope_type,weekday_mask,priority,status
+		       day_scope_type,weekday_mask,priority,status,legacy_compatibility
 		FROM public.timetable_versions
 		WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`,
 		versionID, schoolID, academicYearID).Scan(
 		&candidate.VersionID, &candidate.SchoolID, &candidate.AcademicYearID,
 		&candidate.ScopeType, &candidate.SectionID, &candidate.DayScopeType,
 		&candidate.WeekdayMask, &candidate.Priority, &candidate.VersionStatus,
+		&candidate.LegacyCompatibility,
 	); err != nil {
 		return nil, timetableWriteError(err)
 	}
