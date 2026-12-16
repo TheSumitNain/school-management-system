@@ -1,3 +1,14 @@
+## CURRENT STATUS — Publication impact loader CI accepted (2026-12-16)
+
+- **DONE:** Read-only loader resolves hypothetical candidate publication across affected sections/dates and default/override chains, selects each section's effective version, loads entries, and detects teacher/section/room overlaps.
+- **DONE:** Validates exact teacher-subject assignment scope/date range, active staff employment/end date and active login; reports active substitutions/open uncovered decisions for effective lesson/date pairs on or after school-local today.
+- **PASS:** Backend CI [49717911811](https://github.com/TheSumitNain/school-management-system/actions/runs/49717911811) on exact code/test head `8f775e2633e5fa9d6cf0af0801a83af15f37d3f1`: disposable migration-owner/runtime-role separation, full migration chain, runtime privilege audit, protected-object ownership, Go tests including publication-impact PostgreSQL integration, and `go vet`.
+- **LIMIT OF TEST:** Integration proof currently covers one school-default, one-section Monday schedule with eligible assignment and no blockers; mixed default/override and negative operational/assignment cases remain pending.
+- **PENDING — NEXT:** Add mixed-scope and negative blocker integration tests, then implement owner-controlled atomic publication: timezone-row-lock → shared school-schedule mutex → revalidate authorization/version/readiness/chain/impact in the same transaction → append ledger + transition version status + audit atomically. Add rollback and both transaction-order PostgreSQL races before any API/UI wiring.
+- No migration, route, persistent database, role, grant, production setting or operational consumer changed. `school_management` untouched. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication impact loader PostgreSQL integration added (2026-12-16)
 
 - **DONE (implementation):** Read-only loader resolves hypothetical candidate publication across all affected sections/dates and default/override chains, filters each section to its selected version, loads effective entries, and detects cross-section teacher/section/room overlaps.
