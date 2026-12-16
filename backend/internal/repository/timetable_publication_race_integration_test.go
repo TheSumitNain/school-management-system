@@ -144,6 +144,7 @@ func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observe
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
 	for {
+		var waitingCount int
 		var waitingQueries []string
 		err := observer.QueryRow(ctx, `
 			WITH RECURSIVE lock_chain(waiter_pid, blocker_pid, depth, path) AS (
@@ -160,7 +161,7 @@ func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observe
 				WHERE chain.depth < 8
 				  AND NOT next_blocker.pid = ANY(chain.path)
 			)
-			SELECT COALESCE(array_agg(DISTINCT a.query), ARRAY[]::text[])
+			SELECT count(DISTINCT a.pid), COALESCE(array_agg(DISTINCT a.query), ARRAY[]::text[])
 			FROM pg_catalog.pg_stat_activity a
 			WHERE a.datname=current_database()
 			  AND a.pid<>pg_backend_pid()
@@ -169,11 +170,11 @@ func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observe
 				SELECT 1 FROM lock_chain chain
 				WHERE chain.waiter_pid=a.pid AND chain.blocker_pid=$1
 			  )
-		`, upstreamBlockerPID).Scan(&waitingQueries)
+		`, upstreamBlockerPID).Scan(&waitingCount, &waitingQueries)
 		if err != nil {
 			t.Fatalf("inspect PostgreSQL lock-wait chains reaching blocker pid %d: %v", upstreamBlockerPID, err)
 		}
-		if len(waitingQueries) >= minimum {
+		if waitingCount >= minimum {
 			return waitingQueries
 		}
 		select {
@@ -183,7 +184,7 @@ func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observe
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %d PostgreSQL lock-wait chains reaching blocker pid %d; observed %d queries=%q",
-				minimum, upstreamBlockerPID, len(waitingQueries), waitingQueries)
+				minimum, upstreamBlockerPID, waitingCount, waitingQueries)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
