@@ -1998,3 +1998,9 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 
 - Follow-up boundary correction: active substitution and open-uncovered blockers are limited to affected lesson/date pairs on or after the school's current local date, obtained from the school calendar context. Historical dates are not incorrectly treated as future coverage blockers. Teacher-assignment eligibility remains checked against each affected date.
 - Exact code head `4b4baec4afbe0e7ca4243361cff0a09ad4824bdb` has Backend CI `49717702141` queued; the preceding run was superseded by this correction.
+
+
+### Section 108 integration coverage follow-up
+
+- Added `TestLoadTimetablePublicationImpactPostgresIntegration`: provisions an isolated active academic year, class/section, active teacher profile/login/role, dated subject assignment, ready Monday-only draft version, timing set, period and versioned entry. It calls the real loader against disposable PostgreSQL and asserts affected-date/section resolution, zero conflicts/blockers, correct hypothetical append, and that the publication ledger remains unchanged (read-only).
+- Exact code/test head `8f775e2633e5fa9d6cf0af0801a83af15f37d3f1` has Backend CI `49717911811` queued and PR Backend CI `49717918656` pending. Prior exact-head runs were cancelled/superseded; do not count them as validation.
