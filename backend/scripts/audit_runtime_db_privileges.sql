@@ -233,7 +233,7 @@ ORDER BY depth, role_path;
 \echo '=== Timetable publication SECURITY DEFINER boundary (read-only drift checks) ==='
 WITH target AS (
     SELECT pg_catalog.to_regprocedure(
-        'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'
+        'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'
     ) AS function_oid
 ),
 publication_function AS (
@@ -276,7 +276,7 @@ WITH publication_owner AS (
     SELECT pg_catalog.pg_get_userbyid(p.proowner) AS role_name
     FROM pg_catalog.pg_proc p
     WHERE p.oid = pg_catalog.to_regprocedure(
-        'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'
+        'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'
     )
 )
 SELECT po.role_name AS definer_role,
@@ -296,7 +296,7 @@ WITH RECURSIVE publication_owner AS (
            pg_catalog.pg_get_userbyid(p.proowner) AS role_name
     FROM pg_catalog.pg_proc p
     WHERE p.oid = pg_catalog.to_regprocedure(
-        'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'
+        'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'
     )
 ), membership_paths AS (
     SELECT am.member AS origin_oid,
@@ -354,10 +354,10 @@ SELECT n.nspname AS schema_name,
 FROM pg_catalog.pg_class c
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(
-    'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'
+    'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'
 )
 WHERE n.nspname = 'public'
-  AND c.relname IN ('timetable_versions', 'timetable_publications')
+  AND c.relname IN ('timetable_versions', 'timetable_publications', 'timetable_publication_signing_keys', 'timetable_publication_assertion_nonces')
 ORDER BY c.relname;
 
 \echo '=== Timetable publication table RLS policies ==='
@@ -365,5 +365,30 @@ SELECT schemaname, tablename, policyname, permissive, roles,
        cmd, qual, with_check
 FROM pg_catalog.pg_policies
 WHERE schemaname = 'public'
-  AND tablename IN ('timetable_versions', 'timetable_publications')
+  AND tablename IN ('timetable_versions', 'timetable_publications', 'timetable_publication_signing_keys', 'timetable_publication_assertion_nonces')
 ORDER BY tablename, policyname;
+
+
+\echo '=== Dedicated timetable publisher execution boundary ==='
+SELECT r.rolname AS audited_role,
+       pg_catalog.has_function_privilege(
+         r.rolname,
+         'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)',
+         'EXECUTE'
+       ) AS can_execute_signed_publication,
+       pg_catalog.has_function_privilege(
+         r.rolname,
+         'public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)',
+         'EXECUTE'
+       ) AS can_execute_unverified_writer,
+       pg_catalog.has_function_privilege(
+         r.rolname,
+         'public.consume_timetable_publication_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)',
+         'EXECUTE'
+       ) AS can_execute_assertion_verifier,
+       pg_catalog.has_table_privilege(r.rolname,'public.timetable_publication_signing_keys','SELECT') AS can_read_key_registry,
+       pg_catalog.has_table_privilege(r.rolname,'public.timetable_publication_assertion_nonces','SELECT') AS can_read_nonce_ledger,
+       pg_catalog.has_table_privilege(r.rolname,'public.timetable_publication_assertion_nonces','INSERT') AS can_insert_nonce_ledger
+FROM pg_catalog.pg_roles r
+WHERE r.rolname IN (:'runtime_role','school_timetable_publisher')
+ORDER BY r.rolname;
