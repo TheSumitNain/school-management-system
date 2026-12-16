@@ -12,7 +12,7 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	suffix := fmt.Sprint(time.Now().UnixNano())
 	const effectiveFrom = "2027-01-04" // Monday, inside the isolated 2027 academic year.
 
-	var yearID, classID, sectionID, subjectID, teacherID, roleID, assignmentID int64
+	var yearID, classID, sectionID, subjectID, teacherID, substituteID, roleID, assignmentID, substituteAssignmentID int64
 	if err := fixture.pool.QueryRow(ctx, `
 		INSERT INTO public.academic_years(school_id,name,starts_on,ends_on,status)
 		VALUES($1,$2,DATE '2027-01-01',DATE '2027-12-31','active') RETURNING id
@@ -45,11 +45,29 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	if _, err := fixture.pool.Exec(ctx, "INSERT INTO public.principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)", teacherID, roleID, fixture.adminPrincipalID); err != nil {
 		t.Fatalf("assign Teacher role: %v", err)
 	}
+	if err := fixture.pool.QueryRow(ctx, "INSERT INTO public.users(school_id,username,password_hash,status) VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id", fixture.schoolID, "detached-sub-"+suffix).Scan(&substituteID); err != nil {
+		t.Fatalf("create substitute account: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, `INSERT INTO public.staff_profiles
+		(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type,employment_status)
+		VALUES($1,$2,$3,'Detached Substitute','Teacher','9876543213','teaching','active')`,
+		substituteID, fixture.schoolID, "DETSUB-"+suffix); err != nil {
+		t.Fatalf("create substitute profile: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, "INSERT INTO public.principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)", substituteID, roleID, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("assign substitute Teacher role: %v", err)
+	}
 	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
 		VALUES($1,$2,$3,$4,$5,$6,DATE '2027-01-01') RETURNING id`,
 		fixture.schoolID, yearID, sectionID, subjectID, teacherID, fixture.adminPrincipalID).Scan(&assignmentID); err != nil {
 		t.Fatalf("create teacher assignment: %v", err)
+	}
+	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
+		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
+		VALUES($1,$2,$3,$4,$5,$6,DATE '2027-01-01') RETURNING id`,
+		fixture.schoolID, yearID, sectionID, subjectID, substituteID, fixture.adminPrincipalID).Scan(&substituteAssignmentID); err != nil {
+		t.Fatalf("create substitute teacher assignment: %v", err)
 	}
 
 	repo := NewAcademicRepository(fixture.pool)
@@ -59,6 +77,13 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	if err != nil { t.Fatalf("create legacy Monday timetable entry: %v", err) }
 	if _, err := repo.MarkStaffSubstitutionUncovered(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyEntry.ID, effectiveFrom, "Existing future lesson will be detached by first publication"); err != nil {
 		t.Fatalf("record open uncovered decision for legacy lesson: %v", err)
+	}
+	secondLegacyPeriod, err := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, 2, "Legacy Monday P2", "09:45", "10:25", false)
+	if err != nil { t.Fatalf("create second legacy period: %v", err) }
+	secondLegacyEntry, err := repo.SaveTimetableEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, sectionID, subjectID, teacherID, assignmentID, secondLegacyPeriod.ID, 1, nil)
+	if err != nil { t.Fatalf("create second legacy timetable entry: %v", err) }
+	if _, err := repo.CreateStaffSubstitution(ctx, fixture.adminPrincipalID, fixture.schoolID, secondLegacyEntry.ID, teacherID, substituteID, effectiveFrom, nil, "Existing future substitute will be detached by first publication"); err != nil {
+		t.Fatalf("create active substitution on second legacy lesson: %v", err)
 	}
 
 	candidate, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
@@ -81,8 +106,16 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 		EffectiveFrom: effectiveFrom, Reason: "First publication preview",
 	})
 	if err != nil { t.Fatalf("load publication impact with detached legacy uncovered decision: %v", err) }
-	if len(impact.Blockers) != 1 || impact.Blockers[0].EntryID != legacyEntry.ID || impact.Blockers[0].Date != effectiveFrom || impact.Blockers[0].Kind != "open_uncovered_period" {
-		t.Fatalf("detached legacy uncovered blocker=%+v; want exact old lesson/date blocker", impact.Blockers)
+	if len(impact.Blockers) != 2 {
+		t.Fatalf("detached legacy blockers=%+v; want uncovered and active substitution blockers", impact.Blockers)
+	}
+	blockerKinds := map[string]int64{}
+	for _, blocker := range impact.Blockers {
+		if blocker.Date != effectiveFrom { t.Fatalf("detached blocker date=%s; want %s", blocker.Date, effectiveFrom) }
+		blockerKinds[blocker.Kind] = blocker.EntryID
+	}
+	if blockerKinds["open_uncovered_period"] != legacyEntry.ID || blockerKinds["active_substitution"] != secondLegacyEntry.ID {
+		t.Fatalf("detached legacy blocker identities mismatch: %+v", blockerKinds)
 	}
 	if impact.CanPublish {
 		t.Fatal("preview says can_publish despite an open uncovered decision on the detached legacy lesson")
