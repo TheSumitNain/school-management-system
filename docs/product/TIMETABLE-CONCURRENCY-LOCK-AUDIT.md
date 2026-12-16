@@ -3635,3 +3635,61 @@ A caller holding V129 EXECUTE can supply the ID of any active user in the target
 - No other production Go invocation of `publish_timetable_version` was found in the reviewed backend source tree.
 
 No code, SQL migration, role, grant, extension, key, deployment setting, or database was changed in this audit. Exact-head PostgreSQL integration and `go vet` remain pending.
+
+
+## 162. HMAC assertion verifier and transaction-local transport design (2026-12-16)
+
+This section converts the V129 gap in §161 into an implementable protocol. It is a source/design decision only; it does not select or install a PostgreSQL crypto extension and does not activate publication.
+
+### A. Trust boundaries and responsibilities
+
+1. The authenticated Go publication writer is the only assertion signer. It must perform the live `timetable.manage` RBAC check and full publication-impact reload in the same publisher transaction that will call V129. The preview endpoint is never an authorization token.
+2. The signing key is a dedicated timetable-publication HMAC key, distinct from JWT, TOTP, Parent OTP and database passwords. The key must be supplied through the deployment secret manager, never SQL, migration source, logs, audit metadata, API input or repository files. Key ID is public metadata; key material is not.
+3. The database verifier reads the corresponding key from an owner-controlled key store that neither `school_runtime` nor `school_timetable_publisher` can SELECT/INSERT/UPDATE. Only the verifier owner context may read it. The publisher role receives EXECUTE on the guarded publication entry point, not key-store access.
+4. V129 must reject a missing, malformed, stale, future-dated, wrong-key, wrong-operation, wrong-permission, wrong-actor, wrong-tenant, wrong-version, wrong-date, wrong-reason, wrong-predecessor or replayed assertion before any publication/audit/version write.
+5. HMAC proves that the trusted signer approved the exact publication arguments after its checks; it does not make a compromised signer trustworthy. The runtime DB identity must not be able to access the signing key or the publisher credential.
+
+### B. Wire contract — keep the existing canonical bytes
+
+Use `TimetablePublicationAssertion.CanonicalBytes` unchanged as the byte-level contract: format/version, key ID, fixed operation, fixed `timetable.manage` permission, actor principal, school, academic year, timetable version, canonical effective date, PostgreSQL-`btrim` normalized reason, nullable predecessor marker, UTC Unix issue second, and 32-byte nonce hex. Length prefixes are UTF-8 byte lengths, not character counts. HMAC is SHA-256 and signatures are exactly 32 bytes.
+
+The database must independently reconstruct the canonical bytes from the actual V129 arguments plus the assertion metadata. It must not trust a caller-supplied payload string as the source of truth. The Go canonicalization test vectors become cross-language SQL verifier fixtures, including non-ASCII reason bytes, embedded delimiters/newlines, NULL/non-NULL predecessor and the exact 500-byte boundary.
+
+### C. Transaction-local transport
+
+Preferred transport is explicit assertion metadata on the guarded SQL call (key ID, issue timestamp, nonce, signature), with V130 replacing the V129 signature atomically. Do not rely on session-level custom GUCs: pooled connections can leak session state. If implementation uses transaction-local `set_config(..., true)`, it must set all values after `BEGIN`, verify the exact same backend/transaction at the function boundary, clear/overwrite on every path, and still reconstruct the signed bytes from function arguments. Explicit function parameters are simpler to audit and avoid ambient mutable state.
+
+The writer sequence is fixed:
+1. Begin on the dedicated publisher connection.
+2. Perform live RBAC authorization for the actor/school/`timetable.manage`.
+3. Acquire the school timezone row lock, then the school schedule advisory transaction lock, in that order.
+4. Load version/academic-year scope and full publication impact under those same locks; reject any blocker/conflict.
+5. Derive the exact predecessor and normalized publication reason from the final impact plan.
+6. Generate a fresh 256-bit nonce and issue time immediately before signing. Sign the exact final arguments; never reuse the assertion for a changed plan or retry.
+7. Call the guarded database publication entry point with the assertion metadata; commit only after it returns the immutable publication row.
+
+The SQL entry point must also enforce the lock order itself for direct callers: lock/verify the school's timezone row first, then acquire the schedule advisory transaction lock. This removes reliance on a caller comment and makes lock ownership a property of the function's own transaction. The existing Go pre-locks are re-entrant within the same transaction. Keep one documented lock-order contract across publisher, legacy timetable writers and substitution writers.
+
+### D. Database verification and replay rules
+
+- Use an approved cryptographic HMAC-SHA-256 implementation installed in an owner-controlled schema and schema-qualify the verifier call under a fixed safe `search_path`. Preferred candidate is `pgcrypto.hmac` (or the deployment-approved extension schema); this is only a candidate, not an assumption that the extension exists or may be installed.
+- Key table records are versioned by key ID and contain key bytes plus validity state. No key bytes are returned to the application by SQL. Rotation permits a short overlap of current/retiring keys; retired keys are rejected after their explicit cutoff.
+- Enforce a narrow freshness window (initial proposal: issue time no more than 30 seconds old and no more than 5 seconds in the future, evaluated against database time). Deployment owners must approve clock synchronization and window before implementation.
+- Persist `(key_id, nonce)` under a unique constraint in an owner-only replay ledger in the same transaction, after signature/freshness verification and before the publication insert. A committed assertion can never be consumed twice. A rolled-back attempt leaves no publication and no committed nonce; a retry must create a new nonce and signature.
+- Return one stable generic SQLSTATE (reserved `PZ001`) for all assertion failures. Do not leak whether actor, key, signature, nonce or freshness failed. Preserve existing business SQLSTATEs for ordinary publication conflicts/readiness failures.
+- The verifier must bind all actual function arguments and fixed operation/permission constants. It must not accept caller-selected operation or permission values.
+
+### E. Direct-call and regression matrix
+
+Required PostgreSQL integration tests, using the actual restricted publisher login and a separate runtime login:
+- Valid assertion succeeds once; same assertion replay fails; a new nonce for an otherwise identical authorized publication is evaluated against normal version/chain rules.
+- No assertion, truncated/oversized signature, altered signature, wrong key ID, unknown/retired key, stale issue time and future issue time all fail with `PZ001` and leave publication count, version status and audit rows unchanged.
+- Tampering each signed field (actor, school, academic year, version, effective date, reason, predecessor) fails before writes.
+- Runtime role cannot execute the guarded function, cannot read keys/replay rows, and cannot mutate the key store. Publisher role cannot read keys/replay rows or directly insert publications/update versions.
+- Cross-school actor/version combinations fail. A caller cannot skip timezone locking or schedule serialization; the function acquires locks in the canonical order itself.
+- Impact blocker fixtures (future uncovered decision and active substitution detached by replacement) remain unpublishable. The assertion signer must not be called if the impact plan contains any blocker/conflict.
+- Assert all failed cases are atomic: no publication ledger row, no published version transition and no success audit event.
+
+### F. Decisions intentionally not made
+
+Do not implement V130 or change V129 grants until deployment owner confirms: (a) approved HMAC primitive and exact installed schema/function signature, (b) authority and rollback plan for extension installation, (c) key provisioning/rotation/custody and clock synchronization, (d) the exact publisher/runtime login and effective membership/ACL, and (e) whether the publisher is a separate service boundary or merely a separate DB pool in the same process. No extension, role, key, grant, migration or database was changed in this design batch.
