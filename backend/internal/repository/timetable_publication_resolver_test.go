@@ -236,19 +236,32 @@ func TestTimetablePublicationAffectedDatesRejectsInvalidIntervalsAndMasks(t *tes
 	}
 }
 
-func TestPrepareTimetablePublicationAppendBoundsReasonByUnicodeCharacters(t *testing.T) {
+func TestPrepareTimetablePublicationAppendUsesCanonicalReasonByteContract(t *testing.T) {
 	candidate := TimetablePublicationCandidate{
 		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
 		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
 		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01",
-		Reason: strings.Repeat("श", 500),
+		Reason: strings.Repeat("é", 250),
 	}
-	if _, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01"); err != nil {
-		t.Fatalf("500 Unicode characters should be accepted: %v", err)
+	plan, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatalf("500 UTF-8 bytes should be accepted: %v", err)
 	}
-	candidate.Reason = strings.Repeat("श", 501)
+	if plan.Reason != candidate.Reason {
+		t.Fatalf("plan reason changed unexpectedly: got %q want %q", plan.Reason, candidate.Reason)
+	}
+	candidate.Reason = strings.Repeat("é", 251)
 	if _, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01"); err == nil {
-		t.Fatal("501 Unicode characters should be rejected")
+		t.Fatal("502 UTF-8 bytes should be rejected")
+	}
+
+	candidate.Reason = "  \u00a0  "
+	plan, err = PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatalf("non-ASCII whitespace must be preserved under PostgreSQL btrim parity: %v", err)
+	}
+	if plan.Reason != "\u00a0" {
+		t.Fatalf("plan reason = %q, want preserved non-ASCII whitespace", plan.Reason)
 	}
 }
 
