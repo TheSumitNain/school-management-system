@@ -412,6 +412,18 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 	}
 	effectiveFromText := effectiveFrom.Format("2006-01-02")
 
+	// The shared staff-leave fixture's academic year starts in 2027, while
+	// linked-entry assignment resolution requires an end date of school-local
+	// today. Use a dedicated year spanning today so both constraints are valid.
+	var academicYearID int64
+	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.academic_years
+		(school_id,name,starts_on,ends_on,status,is_current)
+		VALUES($1,$2,$3::date-30,$3::date+365,'active',FALSE) RETURNING id`,
+		fixture.schoolID, "Publication Resolution Current AY "+fmt.Sprint(time.Now().UnixNano()), schoolToday,
+	).Scan(&academicYearID); err != nil {
+		t.Fatalf("create current academic-year fixture: %v", err)
+	}
+
 	var teacherRoleID int64
 	if err := fixture.pool.QueryRow(ctx, `SELECT id FROM public.roles
 		WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
@@ -434,7 +446,7 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 		t.Fatalf("create race class: %v", err)
 	}
 	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.sections(school_id,academic_year_id,class_id,name)
-		VALUES($1,$2,$3,'A') RETURNING id`, fixture.schoolID, fixture.academicYearID, classID).Scan(&sectionID); err != nil {
+		VALUES($1,$2,$3,'A') RETURNING id`, fixture.schoolID, academicYearID, classID).Scan(&sectionID); err != nil {
 		t.Fatalf("create race section: %v", err)
 	}
 	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.subjects(school_id,name)
@@ -444,11 +456,11 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.timetable_periods
 		(school_id,academic_year_id,period_number,name,starts_at,ends_at)
 		VALUES($1,$2,1,'Publication Resolution Race Period',TIME '09:00',TIME '09:40')
-		RETURNING id`, fixture.schoolID, fixture.academicYearID).Scan(&periodID); err != nil {
+		RETURNING id`, fixture.schoolID, academicYearID).Scan(&periodID); err != nil {
 		t.Fatalf("create operational timetable period: %v", err)
 	}
 	assignment, err := NewAcademicRepository(fixture.pool).CreateTeacherSubjectAssignmentWithDates(
-		ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID,
+		ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID,
 		sectionID, subjectID, fixture.staffPrincipalID, today, nil,
 	)
 	if err != nil {
@@ -459,7 +471,7 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,
 		 teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,updated_by_principal_id)
 		VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$8) RETURNING id`,
-		fixture.schoolID, fixture.academicYearID, sectionID, subjectID,
+		fixture.schoolID, academicYearID, sectionID, subjectID,
 		fixture.staffPrincipalID, assignment.ID, periodID, fixture.adminPrincipalID,
 	).Scan(&entryID); err != nil {
 		t.Fatalf("create linked operational timetable entry: %v", err)
@@ -467,21 +479,21 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 
 	repo := NewAcademicRepository(fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
-		AcademicYearID: fixture.academicYearID, ScopeType: "school_default",
+		AcademicYearID: academicYearID, ScopeType: "school_default",
 		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0,
 		Name: "Publication concurrent with assignment resolution " + suffix,
 	})
 	if err != nil {
 		t.Fatalf("create empty publication candidate: %v", err)
 	}
-	set, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, "Resolution race clock", 1)
+	set, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, "Resolution race clock", 1)
 	if err != nil {
 		t.Fatalf("create publication timing set: %v", err)
 	}
-	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, 1, "working", &set.ID); err != nil {
+	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, 1, "working", &set.ID); err != nil {
 		t.Fatalf("set publication Monday as working: %v", err)
 	}
-	if _, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, fixture.academicYearID, version.ID, set.ID, 1, "Resolution race period", "09:00", "09:40", false); err != nil {
+	if _, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, version.ID, set.ID, 1, "Resolution race period", "09:00", "09:40", false); err != nil {
 		t.Fatalf("create publication period: %v", err)
 	}
 
