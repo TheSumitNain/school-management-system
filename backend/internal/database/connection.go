@@ -17,6 +17,22 @@ func Connect(ctx context.Context, cfg config.Config) (*pgxpool.Pool, error) {
 	return ConnectAs(ctx, cfg, cfg.DBUser, cfg.DBPassword)
 }
 
+// ConnectTimetablePublisher opens the optional, separately authenticated
+// timetable publication pool. An entirely absent credential pair leaves the
+// publisher disabled; partial or invalid credentials fail closed. This helper
+// is intentionally opt-in and is not called by API startup until deployment
+// has provisioned and approved the dedicated role.
+func ConnectTimetablePublisher(ctx context.Context, cfg config.Config) (*pgxpool.Pool, error) {
+	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(cfg.TimetablePublisherDBUser) == "" &&
+		cfg.TimetablePublisherDBPassword == "" {
+		return nil, nil
+	}
+	return ConnectAs(ctx, cfg, cfg.TimetablePublisherDBUser, cfg.TimetablePublisherDBPassword)
+}
+
 // ConnectAs opens a pool against the validated common database endpoint using
 // an explicitly supplied identity. It deliberately has no credential fallback.
 func ConnectAs(ctx context.Context, cfg config.Config, username, password string) (*pgxpool.Pool, error) {
