@@ -293,7 +293,7 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 			name: "end date before start date",
 			item: StaffLeaveRequest{
 				StaffPrincipalID: f.staffPrincipalID, LeaveTypeID: f.leaveTypeID,
-				StartDate: "2028-03-12", EndDate: "2028-03-11",
+				StartDate: staffLeaveFixtureDate(3,12), EndDate: staffLeaveFixtureDate(3,11),
 				DurationType: "full_day", Reason: "Invalid date range",
 			},
 		},
@@ -301,7 +301,7 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 			name: "invalid calendar date",
 			item: StaffLeaveRequest{
 				StaffPrincipalID: f.staffPrincipalID, LeaveTypeID: f.leaveTypeID,
-				StartDate: "2028-02-30", EndDate: "2028-03-01",
+				StartDate: fmt.Sprintf("%04d-02-30", staffLeaveFixtureYear()), EndDate: staffLeaveFixtureDate(3,1),
 				DurationType: "full_day", Reason: "Invalid calendar date",
 			},
 		},
@@ -309,7 +309,7 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 			name: "blank reason",
 			item: StaffLeaveRequest{
 				StaffPrincipalID: f.staffPrincipalID, LeaveTypeID: f.leaveTypeID,
-				StartDate: "2028-03-13", EndDate: "2028-03-13",
+				StartDate: staffLeaveFixtureDate(3,13), EndDate: staffLeaveFixtureDate(3,13),
 				DurationType: "full_day", Reason: "   ",
 			},
 		},
@@ -317,7 +317,7 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 			name: "unsupported duration",
 			item: StaffLeaveRequest{
 				StaffPrincipalID: f.staffPrincipalID, LeaveTypeID: f.leaveTypeID,
-				StartDate: "2028-03-14", EndDate: "2028-03-14",
+				StartDate: staffLeaveFixtureDate(3,14), EndDate: staffLeaveFixtureDate(3,14),
 				DurationType: "three_quarters", Reason: "Unsupported duration",
 			},
 		},
@@ -325,7 +325,7 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 			name: "half day without session",
 			item: StaffLeaveRequest{
 				StaffPrincipalID: f.staffPrincipalID, LeaveTypeID: f.leaveTypeID,
-				StartDate: "2028-03-15", EndDate: "2028-03-15",
+				StartDate: staffLeaveFixtureDate(3,15), EndDate: staffLeaveFixtureDate(3,15),
 				DurationType: "half_day", Reason: "Missing session",
 			},
 		},
@@ -333,7 +333,7 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 			name: "half day with invalid session",
 			item: StaffLeaveRequest{
 				StaffPrincipalID: f.staffPrincipalID, LeaveTypeID: f.leaveTypeID,
-				StartDate: "2028-03-16", EndDate: "2028-03-16",
+				StartDate: staffLeaveFixtureDate(3,16), EndDate: staffLeaveFixtureDate(3,16),
 				DurationType: "half_day", HalfDaySession: &invalidSession,
 				Reason: "Invalid session",
 			},
@@ -342,7 +342,7 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 			name: "half day spanning multiple dates",
 			item: StaffLeaveRequest{
 				StaffPrincipalID: f.staffPrincipalID, LeaveTypeID: f.leaveTypeID,
-				StartDate: "2028-03-17", EndDate: "2028-03-18",
+				StartDate: staffLeaveFixtureDate(3,17), EndDate: staffLeaveFixtureDate(3,18),
 				DurationType: "half_day", HalfDaySession: &firstHalf,
 				Reason: "Invalid half-day span",
 			},
@@ -357,25 +357,25 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 		})
 	}
 
-	approved := f.request(t, f.staffPrincipalID, "2028-04-10", "2028-04-10")
+	approved := f.request(t, f.staffPrincipalID, staffLeaveFixtureDate(4,10), staffLeaveFixtureDate(4,10))
 	if err := f.repo.Decide(f.ctx, f.adminPrincipalID, f.schoolID, approved.ID, true, nil); err != nil {
 		t.Fatalf("approve leave request for overlap check: %v", err)
 	}
 	if _, err := f.repo.CreateRequest(f.ctx, f.adminPrincipalID, f.schoolID, StaffLeaveRequest{
 		StaffPrincipalID: f.staffPrincipalID, LeaveTypeID: f.leaveTypeID,
-		StartDate: "2028-04-10", EndDate: "2028-04-11",
+		StartDate: staffLeaveFixtureDate(4,10), EndDate: staffLeaveFixtureDate(4,11),
 		DurationType: "full_day", Reason: "Overlaps approved leave",
 	}); !errors.Is(err, ErrStaffLeaveConflict) {
 		t.Fatalf("overlap with approved leave error = %v, want ErrStaffLeaveConflict", err)
 	}
 
-	cancelled := f.request(t, f.staffPrincipalID, "2028-04-20", "2028-04-20")
+	cancelled := f.request(t, f.staffPrincipalID, staffLeaveFixtureDate(4,20), staffLeaveFixtureDate(4,20))
 	if err := f.repo.Cancel(f.ctx, f.adminPrincipalID, f.schoolID, cancelled.ID); err != nil {
 		t.Fatalf("cancel pending leave before reapplication: %v", err)
 	}
 	if _, err := f.repo.CreateRequest(f.ctx, f.adminPrincipalID, f.schoolID, StaffLeaveRequest{
 		StaffPrincipalID: f.staffPrincipalID, LeaveTypeID: f.leaveTypeID,
-		StartDate: "2028-04-20", EndDate: "2028-04-20",
+		StartDate: staffLeaveFixtureDate(4,20), EndDate: staffLeaveFixtureDate(4,20),
 		DurationType: "full_day", Reason: "Reapply after cancellation",
 	}); err != nil {
 		t.Fatalf("cancelled request should not block a new application: %v", err)
@@ -388,7 +388,7 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 	}
 	if _, err := f.repo.CreateRequest(f.ctx, f.adminPrincipalID, f.schoolID, StaffLeaveRequest{
 		StaffPrincipalID: f.staffPrincipalID, LeaveTypeID: f.leaveTypeID,
-		StartDate: "2028-05-01", EndDate: "2028-05-01",
+		StartDate: staffLeaveFixtureDate(5,1), EndDate: staffLeaveFixtureDate(5,1),
 		DurationType: "full_day", Reason: "Canonical CL remains active",
 	}); err != nil {
 		t.Fatalf("active canonical leave type should remain available: %v", err)
@@ -398,7 +398,7 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 	}
 	if _, err := f.repo.CreateRequest(f.ctx, f.adminPrincipalID, f.schoolID, StaffLeaveRequest{
 		StaffPrincipalID: f.staffPrincipalID, LeaveTypeID: f.leaveTypeID,
-		StartDate: "2028-05-02", EndDate: "2028-05-02",
+		StartDate: staffLeaveFixtureDate(5,2), EndDate: staffLeaveFixtureDate(5,2),
 		DurationType: "full_day", Reason: "Inactive staff member",
 	}); !errors.Is(err, ErrStaffLeaveNotFound) {
 		t.Fatalf("inactive staff request error = %v, want ErrStaffLeaveNotFound", err)
@@ -417,7 +417,7 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 	}
 	if _, err := f.repo.CreateRequest(f.ctx, f.adminPrincipalID, f.schoolID, StaffLeaveRequest{
 		StaffPrincipalID: foreignStaffID, LeaveTypeID: f.leaveTypeID,
-		StartDate: "2028-05-03", EndDate: "2028-05-03",
+		StartDate: staffLeaveFixtureDate(5,3), EndDate: staffLeaveFixtureDate(5,3),
 		DurationType: "full_day", Reason: "Foreign school target",
 	}); !errors.Is(err, ErrStaffLeaveNotFound) {
 		t.Fatalf("foreign-school staff request error = %v, want ErrStaffLeaveNotFound", err)
@@ -559,7 +559,7 @@ func TestSchoolHolidayDuplicateAndConflictingUpdatePostgresIntegration(t *testin
 	f := newStaffLeaveIntegrationFixture(t)
 
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
-		AcademicYearID: f.academicYearID, HolidayDate: "2028-01-01", Name: "Outside Academic Year", IsActive: true,
+		AcademicYearID: f.academicYearID, HolidayDate: fmt.Sprintf("%04d-01-01", staffLeaveFixtureYear()-1), Name: "Outside Academic Year", IsActive: true,
 	}); !errors.Is(err, ErrInvalidStaffLeave) {
 		t.Fatalf("holiday outside selected Academic Year error=%v; want ErrInvalidStaffLeave", err)
 	}
@@ -688,10 +688,13 @@ func TestSchoolHolidaySupportsInclusiveMultiDayRangesPostgresIntegration(t *test
 	if err != nil { t.Fatalf("list dates after holiday range: %v", err) }
 	if len(after) != 0 { t.Fatalf("dates after holiday end returned holidays: %+v", after) }
 	var otherAcademicYearID int64
+	otherYear := staffLeaveFixtureYear() + 1
+	otherYearStart := fmt.Sprintf("%04d-11-01", otherYear)
+	otherYearEnd := fmt.Sprintf("%04d-10-31", otherYear+1)
 	if err := f.pool.QueryRow(f.ctx, `
 		INSERT INTO academic_years(school_id,name,starts_on,ends_on,status,is_current)
-		VALUES($1,$2,'2028-11-01','2029-10-31','planned',FALSE) RETURNING id
-	`, f.schoolID, fmt.Sprintf("Other holiday AY %d", time.Now().UnixNano())).Scan(&otherAcademicYearID); err != nil {
+		VALUES($1,$2,$3::date,$4::date,'planned',FALSE) RETURNING id
+	`, f.schoolID, fmt.Sprintf("Other holiday AY %d", time.Now().UnixNano()), otherYearStart, otherYearEnd).Scan(&otherAcademicYearID); err != nil {
 		t.Fatalf("create second Academic Year for identity-scope check: %v", err)
 	}
 	wrongYear, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, otherAcademicYearID, staffLeaveFixtureDate(6,10), staffLeaveFixtureDate(6,12), false)
@@ -699,18 +702,18 @@ func TestSchoolHolidaySupportsInclusiveMultiDayRangesPostgresIntegration(t *test
 	if len(wrongYear) != 0 { t.Fatalf("holiday leaked into another Academic Year: %+v", wrongYear) }
 	winter, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
 		AcademicYearID: otherAcademicYearID,
-		HolidayDate: "2028-12-20", StartDate: "2028-12-20", EndDate: "2029-01-05",
+		HolidayDate: fmt.Sprintf("%04d-12-20", otherYear), StartDate: fmt.Sprintf("%04d-12-20", otherYear), EndDate: fmt.Sprintf("%04d-01-05", otherYear+1),
 		Name: "Winter Vacation", IsActive: true,
 	})
 	if err != nil { t.Fatalf("create winter vacation across December/January: %v", err) }
-	winterWindow, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, otherAcademicYearID, "2028-12-31", "2029-01-02", false)
+	winterWindow, err := f.repo.ListHolidays(f.ctx, f.adminPrincipalID, f.schoolID, otherAcademicYearID, fmt.Sprintf("%04d-12-31", otherYear), fmt.Sprintf("%04d-01-02", otherYear+1), false)
 	if err != nil { t.Fatalf("list date window inside winter vacation: %v", err) }
 	if len(winterWindow) != 1 || winterWindow[0].ID != winter.ID {
 		t.Fatalf("cross-year winter vacation was not returned for its AY: %+v", winterWindow)
 	}
 	if _, err := f.repo.SaveHoliday(f.ctx, f.adminPrincipalID, f.schoolID, 0, SchoolHoliday{
 		AcademicYearID: f.academicYearID, HolidayDate: staffLeaveFixtureDate(12,20), StartDate: staffLeaveFixtureDate(12,20),
-		EndDate: "2028-01-05", Name: "Outside Academic Year Range", IsActive: true,
+		EndDate: fmt.Sprintf("%04d-01-05", staffLeaveFixtureYear()+1), Name: "Outside Academic Year Range", IsActive: true,
 	}); !errors.Is(err, ErrInvalidStaffLeave) {
 		t.Fatalf("range extending beyond selected Academic Year error=%v; want ErrInvalidStaffLeave", err)
 	}
