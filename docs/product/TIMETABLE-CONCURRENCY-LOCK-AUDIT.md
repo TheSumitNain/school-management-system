@@ -3237,3 +3237,33 @@ The transitive graph therefore adds 8 confirmed wrapper invocations to the 19 di
 - The exact call counts are revision-specific and should be regenerated from a full checkout/tree before any ACL or capability migration.
 
 **Decision:** retain the Section 131 security hold. Do not change helper EXECUTE ACLs, trigger security modes, roles, schemas, migrations, or database state on the strength of this partial call graph. No application code or SQL changed; no tests were run.
+
+
+## 135. Expanded repository caller scan — additional domains found (2026-12-16)
+
+A recursive Git tree was successfully retrieved for the exact feature-branch head, and it contains 294 backend Go files (tree response not truncated). This pass then fetched and inspected additional production repository files by blob SHA. It is a real expansion beyond the seven-file subset in Section 133, but is not yet a completed scan of all 294 files.
+
+### Additional direct helper sites confirmed
+
+| File | Direct helper site(s) | Operation / consequence |
+|---|---:|---|
+| `internal/repository/academic_enrollment_repository.go` | 1 | `ListStudentEnrollments` takes the school-row timezone lock because current-day class-in-charge visibility is evaluated inside the read transaction. This is a read-path caller, not only a write-path capability. |
+| `internal/repository/academic_repository.go` | 1 helper delegation | Defines `lockAcademicScheduleWrite`, which obtains the validated calendar snapshot, calls the shared timezone lock, then acquires the schedule advisory lock. |
+| `internal/repository/student_basic_details_repository.go` | 1 | Student date-of-birth update locks the timezone before date validation and the student row lock. |
+| `internal/repository/staff_substitution_uncovered_repository.go` | 1 | Records an uncovered timetable period; timezone row lock precedes the schedule advisory lock and domain reads/writes. |
+| `internal/repository/student_health_repository.go` | 1 | Student physical-measurement save locks timezone before date validation and student row lock. |
+| `internal/repository/student_profile_repository.go` | 1 | Student archive path locks timezone before the student update. |
+| `internal/repository/timetable_repository.go` | 7 | Period create/edit/reorder, timing-set period edit, operational timetable entry create/edit/delete, and version-entry create/delete paths. All inspected paths acquire timezone before the schedule advisory lock. |
+
+### Academic schedule wrapper fan-out
+
+The `lockAcademicScheduleWrite` wrapper in `academic_repository.go` has six production call sites (source lines 350, 462, 487, 611, 642, 760 and 786 include seven matches total: one definition and six calls). Its six callers therefore inherit the same timezone-row lock before the schedule advisory lock. This wrapper must be included in any future call-graph and privilege review, even though its callers do not spell the helper name.
+
+### Scope and security implications
+
+- The caller set is broader than timetable publication and substitution. It includes student enrollment history reads, student sensitive-date/profile operations, academic structure writes, timetable version/period/entry operations, and uncovered-period recording.
+- In particular, `ListStudentEnrollments` shows the helper is not exclusively a mutation guard. A replacement design that assumes only authenticated writes use the helper would be incomplete.
+- The recursive tree provides a reliable 294-file inventory at this exact head. Only the additional repository files listed in this pass (plus the prior confirmed subset) were inspected for the relevant symbols; the remaining Go files and raw SQL/migration references still need systematic coverage.
+- No source SQL, Go code, role, grant, schema, migration, or database state was changed. No tests were run.
+
+**Decision:** keep the Section 131 security hold. Do not alter helper ACLs or introduce a publisher-only capability until the full direct/wrapper/raw-SQL inventory and disposable-cluster catalog/adversarial evidence are complete.
