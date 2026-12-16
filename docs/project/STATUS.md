@@ -10333,3 +10333,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NEXT PENDING:** Continue source-only review of V129's database-side authorization and transaction-state assumptions; identify which checks can be verified from PostgreSQL transaction/catalog state versus those requiring a signed assertion. Do not implement verifier/keyring/migrations or change ACLs before deployment-owner approval.
 - **CI:** Current branch head `69268923390bbf0736468be945abda4e4a9e77fe` has no completed commit status recorded yet; do not claim CI green.
 - **SAFETY:** No DB access, migration, role/grant change, publisher activation, credential, secret or deployment setting changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+
+## 2026-12-16 — V129 readiness dependency and historical grant intent reviewed
+
+- **DONE:** Confirmed V129 calls the V124 `STABLE SECURITY DEFINER` readiness function, which is owner-controlled, PUBLIC-revoked and runtime-executable, but is only a readiness dependency—not a proof of live RBAC, timezone locking or full impact validation.
+- **CONFIRMED:** V129's historical migration explicitly grants and asserts `school_runtime` EXECUTE while preventing direct table DML. The direct function invocation capability is therefore encoded by migration intent, not merely an accidental grant drift.
+- **DOCS:** Audit §189 records the dependency and explains why a safe remediation requires an approved forward migration and coordinated grant/assertion design; do not edit historical migration files or apply manual revokes.
+- **NEXT PENDING:** Continue source-only review of SECURITY DEFINER owner privileges, RLS behavior and function dependencies. Determine what the database owner can actually bypass before proposing a narrowly scoped forward migration.
+- **CI:** The current docs-only branch head's Backend and Frontend CI were pending at last check; no pass is claimed.
+- **SAFETY:** No DB connection, migration execution, ACL/role mutation, publisher activation, credential, secret or deployment setting changed.
