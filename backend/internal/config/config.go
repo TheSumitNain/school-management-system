@@ -30,6 +30,10 @@ type Config struct {
 	// deployment provisions the restricted publisher role.
 	TimetablePublisherDBUser     string
 	TimetablePublisherDBPassword string
+	TimetablePublicationSigningKeyID string
+	TimetablePublicationSigningKey []byte
+	TimetablePublicationVerifyKeys map[string][]byte
+	TimetablePublicationKeysError string
 
 	JWTSecret              string
 	JWTIssuer              string
@@ -101,6 +105,12 @@ func Load() Config {
 
 	previousKeys, previousKeysErr := parseTOTPEncryptionPreviousKeys(os.Getenv("TOTP_ENCRYPTION_PREVIOUS_KEYS"))
 
+	publicationKeys, publicationKeysErr := parseTimetablePublicationKeyring(
+		os.Getenv("TIMETABLE_PUBLICATION_SIGNING_KEY_ID"),
+		os.Getenv("TIMETABLE_PUBLICATION_SIGNING_KEY"),
+		os.Getenv("TIMETABLE_PUBLICATION_VERIFY_KEYS"),
+	)
+
 	parentOTPHMACKey := []byte(nil)
 	if encoded := strings.TrimSpace(os.Getenv("PARENT_OTP_HMAC_KEY")); encoded != "" {
 		decoded, err := base64.StdEncoding.DecodeString(encoded)
@@ -120,6 +130,10 @@ func Load() Config {
 		DBSSLMode:              dbSSLMode,
 		TimetablePublisherDBUser:     strings.TrimSpace(os.Getenv("TIMETABLE_PUBLISHER_DB_USER")),
 		TimetablePublisherDBPassword: os.Getenv("TIMETABLE_PUBLISHER_DB_PASSWORD"),
+		TimetablePublicationSigningKeyID: publicationKeys.ActiveKeyID,
+		TimetablePublicationSigningKey: publicationKeys.ActiveKey,
+		TimetablePublicationVerifyKeys: publicationKeys.VerifyKeys,
+		TimetablePublicationKeysError: publicationKeysErr,
 		JWTSecret:              os.Getenv("JWT_SECRET"),
 		JWTIssuer:              jwtIssuer,
 		JWTAccessExpiryMinutes: jwtAccessExpiry,
