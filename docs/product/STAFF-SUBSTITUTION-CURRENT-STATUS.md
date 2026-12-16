@@ -1415,3 +1415,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 timezone-lock caller follow-up: traced the attendance wrappers to their transitive production uses. Student-attendance wrapper: 2 invocations; staff-attendance wrapper: 6 invocations. The wrappers preserve the shared helper delegation and validated calendar snapshot; these are transitive uses, not extra direct helper calls. Audit section 134 records the exact scope and keeps the repository-wide scan explicitly incomplete. No code/SQL/ACL/role/DB changes; tests NOT EXECUTED.
+
+
+- 2026-12-16 expanded timezone-lock scan: retrieved the exact feature-branch recursive Git tree (294 backend Go files; not truncated) and inspected additional repository files. Found additional direct helper use in student enrollment history, student basic details, student physical details, student archive, uncovered-period recording, and seven timetable period/entry operations. Also traced six callers of the academic schedule wrapper, which itself delegates to the shared timezone helper. Audit section 135 records exact scope. This is still not a completed 294-file scan; no code/SQL/ACL/role/DB changes; tests NOT EXECUTED.
