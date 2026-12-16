@@ -3296,3 +3296,40 @@ The earlier academic wrapper fan-out also extends into `timetable_version_reposi
 The non-repository production Go files are now covered for these symbols. The repository directory still needs a final exact file-by-file reconciliation against its 51 production Go files, and all test Go files still need targeted inspection for helper mocks/lock-order assumptions. This is not yet a repository-wide source-complete or database-effective-privilege audit. Raw SQL in migrations and other non-Go deployment artifacts also remain a separate inventory.
 
 **Decision:** no ACL or capability changes. Preserve the shared timezone-row lock before schedule/principal advisory locks. No Go/SQL/migration/role/grant/database changes were made and no tests were run.
+
+
+## 137. Production Go reconciliation, targeted test review, and migration ownership dependency (2026-12-16)
+
+### Production Go source reconciliation
+
+The recursive backend tree at this audit head contains 115 production Go files (294 Go files total, including tests), with no tree truncation. All 115 production files were reviewed for the timezone helper/wrapper/schedule-lock symbols across the repository (51 files), handlers (15), services (31), and remaining command/config/database/middleware/model/schooltime files (18).
+
+- The final two previously uninspected repository files, `academic_assignment_pagination_repository.go` and `timetable_publication_assertion.go`, contain no direct timezone helper, schedule-lock, or school-local-date references.
+- The repository-wide inventory therefore has no remaining uninspected production repository file. The known direct/helper call graph remains the callers documented in Sections 131–136, including the four `lockStaffProfileSchoolTimezone` lifecycle callers and four `lockAcademicScheduleWrite` callers in `timetable_version_repository.go`.
+- No new direct DB lock caller was found in handlers, services, or other production Go packages. Handler timezone error mapping and the Platform Admin timezone endpoint are HTTP boundary behavior, not additional lock acquisitions.
+
+### Targeted test-source review
+
+The backend tree contains 179 Go test files, of which 119 are in the repository package. A targeted filename-based set of 55 timezone/lock/timetable/substitution/staff-lifecycle tests was selected and 52 unique files inspected for lock-helper references and relevant assertions (this is not a complete read of all 119 repository tests).
+
+Relevant source assertions include:
+
+- `assignment_timezone_v101_integration_test.go` checks the live catalog contract for `lock_school_timezone_row(bigint)`: SECURITY DEFINER, fixed `pg_catalog, public` search_path, FOR SHARE, no PUBLIC EXECUTE, runtime EXECUTE, no runtime UPDATE on schools, and owner `school_owner`.
+- `school_timezone_lock_integration_test.go` exercises matching/stale/unconfigured/invalid/missing-school cases and verifies that a concurrent Platform Admin timezone update is blocked by the shared row lock.
+- `staff_attendance_timezone_migration_integration_test.go`, `staff_substitution_v113_calendar_integration_test.go`, and `staff_substitution_v67_calendar_integration_test.go` inspect trigger definitions and cross-timezone date behavior.
+- Schedule-writer, timetable-publication, staff-account lifecycle, and substitution concurrency tests inspect actual PostgreSQL advisory wait states and/or lock-order behavior.
+
+These are source-level test expectations only; none of the tests were executed in this pass and no live catalog result is asserted.
+
+### Migration ownership dependency found
+
+- V103 creates `public.lock_school_timezone_row(bigint)` as SECURITY DEFINER with a fixed search_path and revokes PUBLIC, then conditionally grants EXECUTE to `school_runtime`. It does **not** explicitly `ALTER FUNCTION ... OWNER TO school_owner`.
+- The catalog integration test expects the helper owner to be `school_owner`. The migration runner in `backend/cmd/migrate/main.go` supports optional `DB_MIGRATION_ROLE` by sending PostgreSQL startup option `-c role=...`; without that variable, the function owner is the migration session's effective role. The checked-in backend CI explicitly sets `DB_MIGRATION_ROLE=school_owner` and runs the ownership assertion script. Thus the intended owner is established by deployment/migration invocation, not by V103 itself.
+- The existing production migration instructions must preserve this invariant: run migrations with the dedicated NOLOGIN owner role through the restricted migration login. Do not run V103 with an arbitrary login/effective role. The CI configuration is consistent with the intended path; no claim is made about a live database in this audit.
+- V096 creates `school_local_date(bigint,timestamptz)` as an ordinary invoker PL/pgSQL function and does not declare a function-level search_path or explicit ACL/owner in that migration. Effective ownership/privileges therefore still require catalog verification; do not infer live PUBLIC EXECUTE or a particular owner from source alone.
+
+### Historical migration lineage
+
+The filename-targeted source review covered the historical IST-based functions in V049, V058, V060 and V067, then the tenant-timezone replacements in V096–V103 and V111–V113, plus V129 publication security. The old hard-coded calendar expressions are historical definitions subsequently replaced by later migrations; they are not evidence of the final installed function body. V103 and V111–V113 provide the later timezone-row lock calls for the date-sensitive trigger functions already inventoried in Section 132. This was a targeted migration review, not a scan of all 127 up-migrations and their down counterparts.
+
+**Decision / remaining hold:** no code, SQL, migration, role, grant, or database changes. Preserve the migration owner invariant and continue with the raw SQL/migration artifact inventory and disposable-database catalog verification. No tests were run.
