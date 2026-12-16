@@ -649,6 +649,15 @@ func runTimetablePublicationLeaveCancellationRace(t *testing.T, publisherFirst b
 	if err := fixture.repo.Decide(ctx, fixture.adminPrincipalID, fixture.schoolID, leave.ID, true, nil); err != nil {
 		t.Fatalf("approve leave before cancellation race: %v", err)
 	}
+	// Prove approval created the projection that cancellation is expected to remove;
+	// otherwise the post-cancellation zero-row assertion could pass vacuously.
+	var initialLeaveProjections int
+	if err := fixture.pool.QueryRow(ctx, "SELECT count(*) FROM public.staff_attendance_records WHERE school_id=$1 AND leave_request_id=$2", fixture.schoolID, leave.ID).Scan(&initialLeaveProjections); err != nil {
+		t.Fatalf("count approved leave attendance projections before cancellation: %v", err)
+	}
+	if initialLeaveProjections != 1 {
+		t.Fatalf("approved future one-day leave has %d attendance projection(s), want exactly 1 before cancellation", initialLeaveProjections)
+	}
 
 	repo := NewAcademicRepository(fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
@@ -755,6 +764,24 @@ func runTimetablePublicationLeaveCancellationRace(t *testing.T, publisherFirst b
 	}
 	if remainingLeaveProjections != 0 {
 		t.Fatalf("cancelled leave retains %d attendance projection(s); want none", remainingLeaveProjections)
+	}
+	var cancellationAuditCount, projectionAuditCount int
+	if err := fixture.pool.QueryRow(ctx, `SELECT count(*) FROM public.audit_events
+		WHERE school_id=$1 AND actor_principal_id=$2 AND action='staff.leave.cancelled' AND resource_id=$3`,
+		fixture.schoolID, fixture.adminPrincipalID, fmt.Sprint(leave.ID)).Scan(&cancellationAuditCount); err != nil {
+		t.Fatalf("verify leave cancellation audit: %v", err)
+	}
+	if cancellationAuditCount != 1 {
+		t.Fatalf("leave cancellation audit count=%d, want exactly 1", cancellationAuditCount)
+	}
+	if err := fixture.pool.QueryRow(ctx, `SELECT count(*) FROM public.audit_events
+		WHERE school_id=$1 AND actor_principal_id=$2
+		  AND action='school.staff_attendance.leave_projection_cancelled'`,
+		fixture.schoolID, fixture.adminPrincipalID).Scan(&projectionAuditCount); err != nil {
+		t.Fatalf("verify leave projection cancellation audit: %v", err)
+	}
+	if projectionAuditCount != 1 {
+		t.Fatalf("leave projection cancellation audit count=%d, want exactly 1", projectionAuditCount)
 	}
 	var versionStatus string
 	if err := fixture.pool.QueryRow(ctx, "SELECT status FROM public.timetable_versions WHERE id=$1 AND school_id=$2", version.ID, fixture.schoolID).Scan(&versionStatus); err != nil {
