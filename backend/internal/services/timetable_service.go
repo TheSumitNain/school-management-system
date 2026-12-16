@@ -170,20 +170,20 @@ func (s *TimetableService) SetVersionWeekday(ctx context.Context,actorID,schoolI
 }
 
 type timetablePublicationRepository interface {
-	LoadTimetablePublicationImpact(context.Context, int64, int64, int64, int64, repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error)
-	PublishTimetableVersion(context.Context, int64, int64, int64, int64, repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error)
+	LoadTimetablePublicationImpactForVersion(context.Context, int64, int64, int64, repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error)
+	PublishTimetableVersion(context.Context, int64, int64, int64, repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error)
 }
 
-func (s *TimetableService) PublicationImpact(ctx context.Context, actorID, schoolID, yearID, versionID int64, input repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error) {
+func (s *TimetableService) PublicationImpact(ctx context.Context, actorID, schoolID, versionID int64, input repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error) {
 	if s == nil || s.repository == nil { return nil, repository.ErrTimetableAccessDenied }
 	repo, ok := s.repository.(timetablePublicationRepository)
 	if !ok { return nil, repository.ErrTimetableAccessDenied }
-	return repo.LoadTimetablePublicationImpact(ctx, actorID, schoolID, yearID, versionID, input)
+	return repo.LoadTimetablePublicationImpactForVersion(ctx, actorID, schoolID, versionID, input)
 }
 
-func (s *TimetableService) PublishVersion(ctx context.Context, actorID, schoolID, yearID, versionID int64, input repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error) {
+func (s *TimetableService) PublishVersion(ctx context.Context, actorID, schoolID, versionID int64, input repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error) {
 	if s == nil || s.repository == nil { return nil, repository.ErrTimetableAccessDenied }
 	repo, ok := s.repository.(timetablePublicationRepository)
 	if !ok { return nil, repository.ErrTimetableAccessDenied }
-	return repo.PublishTimetableVersion(ctx, actorID, schoolID, yearID, versionID, input)
+	return repo.PublishTimetableVersion(ctx, actorID, schoolID, versionID, input)
 }
