@@ -3596,3 +3596,12 @@ After Section 158, a targeted inspection of the append planner and resolver foun
 The resolver and append planner now sort canonical `YYYY-MM-DD` strings lexicographically (which is chronological for fixed-width ISO dates), with publication ID as the stable tie-breaker. `TimetablePublicationAffectedDates` now validates both half-open interval endpoints through `parseTimetablePublicationDate`. The shared parser is therefore used at the impact loader, conflict evaluator, resolver, append planner, selected/successor interval and affected-date boundaries; date ordering no longer reparses strings.
 
 **Code commit:** `e79e857b65061e84a64c36cc7381d5484eaac930`. Go tests, gofmt, PostgreSQL integration and `go vet` were **NOT EXECUTED**. No SQL, V129, migration, database, extension, key, role, grant or API startup wiring changed.
+
+
+## 160. Resolver lineage and precedence ordering without date reparsing (2026-12-16)
+
+A final scan of `timetable_publication_resolver.go` found three remaining `time.Parse` calls in chain lineage validation and scope-candidate ordering. Every ledger effective date is already validated by `parseTimetablePublicationDate` before it enters these sort/selection paths. The repeated parses were therefore redundant and left avoidable fallback behavior in the ordering logic.
+
+Replaced those conversions with direct comparisons of canonical fixed-width `YYYY-MM-DD` strings. Lexicographic order is chronological for this representation; publication ID remains the deterministic tie-breaker, and the existing date-domain validation remains the single parser boundary. No resolution precedence or chain semantics were intentionally changed.
+
+**Code commit:** `7ec543d0db9e562e6528e351ad5e59dd522bb7f7`. Exact-head Backend/Frontend CI is pending. No SQL, V129, migration, database, extension, key, role, grant or API startup wiring changed.
