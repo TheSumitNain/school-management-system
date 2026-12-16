@@ -2028,3 +2028,10 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Backend CI run [49718512176](https://github.com/TheSumitNain/school-management-system/actions/runs/49718512176) **SUCCESS** on exact code/test head `c672ab601446b1b20d3307141d57b41026237db7`: disposable migration-owner/runtime-role setup, V129 migration application, restricted-runtime privilege audit, protected-object ownership checks, Go tests including the read-only impact + atomic publication PostgreSQL integration, and `go vet` all passed.
 - This proves the first atomic happy path and its ledger/version/audit commit. It does not yet prove failure rollback, same-chain concurrent publishers, both writer/publisher transaction orders, mixed default/override scope, or negative operational blockers.
 - Documentation-only commits after this tested head do not require a CI rerun.
+
+
+### Section 109 concurrency follow-up
+
+- Publication planner now returns the stable `ErrTimetablePublicationConflict` for already-published versions and stale/non-increasing chain dates; V129 classifies a changed chain tip as serialization conflict.
+- Extended the PostgreSQL publication integration test to start two concurrent publish calls for the same draft/version/date. Required outcome is exactly one committed publication and one stable conflict, followed by one published status and one audit row.
+- Exact code/test head `d910242d3ea2cbf1b10abae3d08b673a345c440e` has Backend CI `49718913766` in progress and PR Backend CI `49718918575` in progress. Do not count the prior happy-path-only run as validation of this concurrency follow-up.
