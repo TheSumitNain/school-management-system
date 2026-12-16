@@ -23,7 +23,7 @@ type TimetablePublication struct {
 	EffectiveFrom           string    `json:"effective_from"`
 	EffectiveUntilExclusive string    `json:"effective_until_exclusive,omitempty"`
 	SupersedesPublicationID *int64   `json:"supersedes_publication_id,omitempty"`
-	PublishedAt              time.Time `json:"published_at,omitempty"`
+	PublishedAt              *time.Time `json:"published_at,omitempty"`
 }
 
 type timetablePublicationChainKey struct {
