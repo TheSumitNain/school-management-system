@@ -1,11 +1,11 @@
-## CURRENT STATUS — HMAC verifier and transaction assertion protocol designed (2026-12-16)
+## CURRENT STATUS — Publisher startup and CI prerequisites audited (2026-12-16)
 
-- **DONE (design §162):** Defined signer/verifier trust boundaries, retained the existing Go canonical byte contract, specified explicit assertion metadata transport, fixed transaction order (live RBAC → timezone row lock → schedule mutex → full impact reload → fresh nonce/signature → guarded SQL call → commit), and defined database key custody, freshness, replay, generic PZ001 failure and key rotation requirements.
-- **DONE (test plan):** Specified positive, tamper, stale/future, replay, cross-tenant, missing-lock, least-privilege and atomic-no-side-effect PostgreSQL integration cases. Existing canonical Go test vectors are the cross-language verifier fixtures.
-- **BLOCKED (implementation prerequisite):** V130 must not assume pgcrypto or any extension. Deployment owner must confirm approved HMAC primitive/schema and install authority, key custody/rotation, clock synchronization, exact publisher/runtime login+ACL, and whether the publisher is a separate service boundary. No crypto extension, role, grant, key, migration or database was changed.
-- **NEXT PENDING:** Once those decisions are confirmed, implement the database verifier/replay ledger and guarded V130 entry point, then wire the Go signer and assertion transport in the same transaction. Until then keep publication activation blocked; do not add a fake GUC-only or Go-only security boundary.
-- **NOT VALIDATED:** Existing canonicalization/date/reason and publisher-first race changes still require successful exact-head PostgreSQL integration and `go vet`; no repeated or duplicate CI run was started for this documentation-only batch.
-- **SAFETY:** No persistent `school_management`, production DB, roles/grants, secrets, extensions, migrations or deployment settings changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+- **DONE (source audit §163):** Confirmed the optional publisher connection helper/config exists but API startup never calls it; API constructs `NewAcademicRepository(db)`, so publication writer has no publisher pool. The sample env omits publisher credentials. CI provisions no dedicated publisher login/ACL and does not provision/assert an HMAC primitive.
+- **DONE (security boundary):** V129 currently grants publication-function EXECUTE to `school_runtime`, not the configured dedicated publisher identity; it checks schedule mutex but not timezone row lock; no DB assertion verifier/replay ledger is present. Go HMAC signing primitives remain unused by the writer.
+- **BLOCKED:** Do not wire the pool, alter grants, or add V130 independently. Coordinated implementation requires approved DB HMAC primitive and install authority, key custody/rotation, clock policy, publisher/runtime login+ACL inventory, and CI role/crypto provisioning. Keep activation fail-closed.
+- **NEXT PENDING:** Once owner decisions are available, implement V130 + CI disposable DB provisioning/ACL tests + API publisher-pool wiring + repository injection + signer/transport as one coordinated change. Until then continue source-only contract review; no DB/migration/security activation changes.
+- **NOT VALIDATED:** Exact-head PostgreSQL integration and `go vet` remain pending; no CI was started for this docs-only audit.
+- **SAFETY:** No `school_management`, production DB, roles/grants, secrets, extensions, migrations or deployment settings changed. PR #8 remains OPEN + DRAFT; `main` untouched.
 
 
 ---
