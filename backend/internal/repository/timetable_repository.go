@@ -25,6 +25,7 @@ var (
 	ErrInvalidTimetableInput = errors.New("invalid timetable input")
 	ErrTimetablePublicationBlocked = errors.New("timetable publication is blocked by conflicts or unresolved dependencies")
 	ErrTimetablePublicationConflict = errors.New("timetable publication chain changed; reload the impact preview")
+	ErrTimetablePublicationAuthorization = errors.New("timetable publication authorization assertion was rejected")
 )
 
 type TimetablePeriod struct {
