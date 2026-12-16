@@ -2804,3 +2804,46 @@ Review of the publication call graph found that hardening V129 alone would be in
 - These tests are source-only and have not been executed. No V122/V124/V129 SQL, grants, role membership, schema ACL or production database was changed.
 
 **Decision:** any future search-path hardening migration must cover the full six-function SECURITY DEFINER set, preserve intended runtime entry points, and fail closed on unexpected ACL/owner state. HMAC availability and deployment-owner approval remain separate prerequisites for assertion-verifier implementation.
+
+## 124. Migration preflight and rollback contract for namespace hardening (2026-12-16)
+
+### Repository/migration facts
+
+- The migration directory currently contains V122, V124, V127, V128 and V129 timetable-related migrations; V125/V126 are not present in the returned directory listing. Do not infer the next migration number from the largest file name alone: before authoring an executable migration, inspect the migration runner's applied-version rules and the complete sorted directory.
+- V122 down requires `current_user='school_owner'` and drops its four functions. V124 down requires the same owner and drops the readiness function. V129 down currently drops the publication function but has no explicit owner preflight. These existing downs are destructive rollback operations, not templates for a safe in-place function-definition replacement.
+- No current down migration preserves a previous function definition/search_path. A new hardening migration must not use `CREATE OR REPLACE` without a deliberate rollback definition for each of the six exact function signatures.
+- V129 publication calls V124 readiness. V122 functions are separate runtime configuration entry points. Their namespace hardening can share one reviewed migration, but the V129 assertion verifier/key/replay implementation remains gated separately on the approved HMAC primitive and secret provisioning.
+
+### Read-only deployment preflight (run by deployment owner on disposable PostgreSQL first)
+
+The following checks are a specification, not an instruction to mutate the live database. Run with a sufficiently privileged inspection identity and preserve the output as deployment evidence.
+
+1. Confirm PostgreSQL major version and role attributes. Require `school_owner` to exist with `rolcanlogin=false`, `rolsuper=false`, `rolcreatedb=false`, `rolcreaterole=false`, and `rolreplication=false`. Record the exact publisher login name from approved deployment configuration; do not guess it from the repository.
+2. Check direct and transitive membership/role assumption. On supported PostgreSQL versions use `pg_catalog.pg_has_role(member, 'school_owner', 'MEMBER')` and `pg_catalog.pg_has_role(member, 'school_owner', 'SET')` for PUBLIC-equivalent and every runtime/publisher/login role. Require both false for every application login. Inspect `pg_auth_members` including `inherit_option` and `set_option`; checking only direct membership is insufficient.
+3. Inspect schema `public` owner and ACL. Require no PUBLIC or application login effective CREATE privilege. Check `has_schema_privilege(role, 'public', 'CREATE')` for each runtime/publisher/other application login and `has_schema_privilege('public','public','CREATE')`; require false. Do not revoke or repair privileges from this migration—stop and request an owner-controlled remediation.
+4. Inspect `sms_security`. If absent, the migration may create it only after the preflight gates and deployment approval. If present, require exact owner, namespace ACL and absence of unexpected objects/grants. Never adopt, change owner of, or clean up an existing schema automatically.
+5. Inspect all six function identities by exact `regprocedure` signatures, owner, `prosecdef`, `proconfig`, function ACL and effective EXECUTE grants. Require owner `school_owner`, SECURITY DEFINER, current expected runtime entry-point grants for V122/V124/V129, no PUBLIC EXECUTE and no unexpected grantee. The assertion verifier is not an application entry point and must not be executable by runtime/publisher logins.
+6. Inspect the full dependency set, including referenced relations, types, functions, operators, collations, casts and extension objects. Prove that each non-catalog dependency is explicitly schema-qualified and resolves when the function path is `pg_catalog` only. A textual search for unqualified table names is not sufficient.
+7. Inspect HMAC extension availability separately: exact extension version, namespace, owner, function signatures, volatility/strictness where relevant, and effective EXECUTE privilege for the owner-context verifier. A package being installed is not proof that its schema or function is trusted. If no approved constant-time verification primitive is available, stop.
+8. Record current function definitions using `pg_get_functiondef(oid)`, owners, ACLs and configuration before any change. This is rollback evidence, not a secret; never export key material.
+
+### Required fail-closed migration assertions
+
+- Migration must abort unless it runs as `school_owner`, the role attributes and role-assumption preconditions are satisfied, and the approved namespace/extension prerequisites match exactly.
+- Migration must not create or alter login roles, role memberships, database/schema grants, extension installation, key material or production credentials. It must not issue broad `GRANT`/`REVOKE` repairs as a convenience.
+- For each of the six exact signatures, assert owner = `school_owner`, `prosecdef=true`, and exact fixed `proconfig` equivalent to `search_path=pg_catalog`. Compare normalized config entries, not a loose substring match.
+- Assert PUBLIC has no EXECUTE, expected runtime EXECUTE is preserved for the six existing public API entry points, no unexpected function grantees exist, and application logins have no direct DML on protected verifier/key/replay objects.
+- Assert `sms_security` is owned by `school_owner`, with no PUBLIC/runtime/publisher CREATE or USAGE; private objects are owner-controlled. V129 calls the verifier by fully qualified name and does not add `sms_security` to its search path.
+- Assert HMAC function schema and signature are explicitly qualified and immutable to application roles. Missing or changed extension objects must fail the migration rather than trigger fallback behavior.
+- Avoid a brittle blanket `pg_depend` assumption: PostgreSQL dependency catalogs do not represent every PL/pgSQL body reference. Combine catalog inspection, source-level dependency review, function-definition inspection and adversarial execution tests.
+
+### Rollback design
+
+- Before changing a function's fixed path, capture its exact prior `pg_get_functiondef` and security configuration in reviewed migration source or provide an explicit inverse `ALTER FUNCTION ... SET search_path=pg_catalog, public` for each of the six signatures. Do not depend on an ephemeral operator backup as the only rollback artifact.
+- If the same migration creates private verifier/key/replay objects, its down migration must first prove no publication transaction can still be using the new verifier and must remove only objects created by that migration in dependency order. It must never drop a pre-existing `sms_security` schema or unrelated objects.
+- Do not delete committed replay records or signing keys as a side effect of rollback. If verifier enforcement has been activated, rollback must be a coordinated application/database release decision with key rotation and publication-ledger reconciliation; a blind migration down is unsafe.
+- If preflight fails after partial transactional DDL, the migration transaction must roll back as a unit. No non-transactional extension install or role/ACL repair is permitted in this migration.
+
+### Current decision
+
+This batch adds no executable migration. The exact next version remains unassigned until the full migration directory and runner are inspected. The deployment owner must confirm PostgreSQL version, publisher login identity, effective role/schema ACLs, and approved HMAC implementation before any verifier migration is authored or activated. No database, role, grant, schema, extension, key, or migration state was changed.
