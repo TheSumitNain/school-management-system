@@ -1,3 +1,16 @@
+## CURRENT STATUS — Publication CI corrections applied (2026-12-16)
+
+- **DONE:** Publication JSON response now uses documented snake_case fields.
+- **DONE:** Resolver supports legacy timetable sections when no publication exists before or after a section-override append; it no longer rejects an override simply because unrelated sections still use legacy schedules.
+- **DONE:** Legacy detachment integration fixture assignment now starts before school-local today while the cover date remains a future Monday inside the 2026–2027 year.
+- **DONE (coverage):** New integration creates two old legacy lessons, one with an open uncovered decision and one with an active substitute; first school-default publication must report both detached future records and refuse without ledger write.
+- **FAILED / SUPERSEDED:** Backend CI `49721464898` found the JSON tag, fixture assignment date and legacy-no-publication resolver issues. Migration and runtime privilege audits passed; failures are corrected above.
+- **RUNNING:** Backend CI `49721996603` for exact code/test head `2f6b15ad54c3c8361c95e4859f3a32c1e66929b1`.
+- **PENDING:** Exact-head CI; publisher-vs-real-schedule-writer races in both orders; frontend preview/confirm; do not switch operational timetable reads.
+- No persistent `school_management`, production DB, role/grant setup or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Legacy detachment blocker implemented (2026-12-16)
 
 - **DONE:** Impact loader now resolves both before and after schedules per affected date/section. When no prior ledger publication exists, legacy timetable entries are treated as the before-state.
