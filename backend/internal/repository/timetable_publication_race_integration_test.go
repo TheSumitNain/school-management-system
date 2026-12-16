@@ -22,7 +22,8 @@ func waitForPublicationLockWait(t *testing.T, ctx context.Context, observer inte
 			  AND pid<>pg_backend_pid()
 			  AND wait_event_type='Lock'
 			  AND ($1 = '' OR query ILIKE $1)
-		`, queryPattern).Scan(&waitingQueries); err != nil {
+			  AND ($2 = '' OR wait_event = $2)
+		`, queryPattern, waitEvent).Scan(&waitingQueries); err != nil {
 			t.Fatalf("inspect PostgreSQL lock wait for %q: %v", queryPattern, err)
 		}
 		if len(waitingQueries) >= minimum {
@@ -36,7 +37,7 @@ func waitForPublicationLockWait(t *testing.T, ctx context.Context, observer inte
 }
 func waitForPublicationLockWaitOrResult(t *testing.T, ctx context.Context, observer interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
-}, queryPattern string, minimum int, result <-chan error) []string {
+}, queryPattern, waitEvent string, minimum int, result <-chan error) []string {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
 	for {
