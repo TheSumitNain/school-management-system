@@ -2158,3 +2158,11 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
   2. Writer-first race waited for a SQL substring that did not match the actual timezone-row lock query. Both race-order observers now match the concrete `public.schools` query issued by `lockAndVerifySchoolTimezone`.
 - Corrective code/test head: `b526611b8156675bef2244ce0418c1644766271e`. Backend CI `49728865959` is running. Do not count the previous backend run as a pass.
 - No production/persistent DB changes; no operational timetable consumer is switched.
+
+
+### Section 119 PostgreSQL lock observer deadlock correction (2026-12-16)
+
+- The next backend attempt was superseded/cancelled while the race integration remained in progress. Review found the lock-wait observer itself borrowed a fifth connection from the fixture pool while the writer, held-row barrier, and two publishers could already occupy the pool's default four connections. This made the observer wait for a pool connection rather than observe PostgreSQL and could leave held row barriers open during test cleanup.
+- Changed the observer to query `pg_stat_activity` through the already-held barrier transaction connection. It excludes its own backend PID and can observe the writer/publisher sessions without consuming another pool connection.
+- The long publication integration now derives a cancellable two-minute context without inheriting the fixture's 60-second deadline; it cancels blocked operations on failure and defers rollback of both row-barrier transactions using a background cleanup context.
+- Exact corrective code/test head `aa580989651d2f6e4af021643918a09594408e3d`; Backend CI `49729305109` pending. Do not accept the earlier cancelled run `49728865959`.
