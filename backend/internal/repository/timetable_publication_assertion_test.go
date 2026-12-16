@@ -50,11 +50,6 @@ func TestTimetablePublicationAssertionCanonicalBytes(t *testing.T) {
 	expected.WriteString("-1:")
 	expected.WriteString(assertionField("1798761600"))
 	expected.WriteString(assertionField("0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20"))
-	var expected strings.Builder
-	for _, field := range expectedFields {
-		expected.WriteString(assertionField(field))
-	}
-	expected.WriteString("-1:")
 	if !bytes.Equal(payload, []byte(expected.String())) {
 		t.Fatalf("canonical payload mismatch\n got: %q\nwant: %q", payload, expected.String())
 	}
@@ -88,8 +83,8 @@ func TestTimetablePublicationAssertionEncodesPredecessorAndRejectsInvalidInput(t
 	if err != nil {
 		t.Fatalf("CanonicalBytes returned error: %v", err)
 	}
-	if !bytes.HasSuffix(payload, []byte(assertionField("88"))) {
-		t.Fatalf("expected predecessor field at end of canonical payload: %q", payload)
+	if !bytes.Contains(payload, []byte(assertionField("88"))) || bytes.Contains(payload, []byte("-1:")) {
+		t.Fatalf("expected explicit non-null predecessor encoding: %q", payload)
 	}
 
 	assertion.ExpectedPredecessorID = nil
@@ -98,7 +93,8 @@ func TestTimetablePublicationAssertionEncodesPredecessorAndRejectsInvalidInput(t
 		t.Fatal("accepted non-canonical effective date")
 	}
 	assertion = validTimetablePublicationAssertion()
-	assertion.ExpectedPredecessorID = &[]int64{0}[0]
+	zero := int64(0)
+	assertion.ExpectedPredecessorID = &zero
 	if _, err := assertion.CanonicalBytes(); err == nil {
 		t.Fatal("accepted non-positive predecessor")
 	}
@@ -106,6 +102,11 @@ func TestTimetablePublicationAssertionEncodesPredecessorAndRejectsInvalidInput(t
 	assertion.Reason = strings.Repeat("r", 501)
 	if _, err := assertion.CanonicalBytes(); err == nil {
 		t.Fatal("accepted reason longer than V129 limit")
+	}
+	assertion = validTimetablePublicationAssertion()
+	assertion.KeyID = " key-2026-01 "
+	if _, err := assertion.CanonicalBytes(); err == nil {
+		t.Fatal("accepted a key ID with non-canonical surrounding whitespace")
 	}
 }
 
