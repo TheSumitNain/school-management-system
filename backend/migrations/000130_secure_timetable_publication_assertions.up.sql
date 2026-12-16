@@ -81,8 +81,10 @@ BEGIN
      OR p_signature IS NULL OR octet_length(p_signature)<>32
      OR p_issued_at IS NULL OR p_nonce IS NULL OR octet_length(p_nonce)<>32
      OR p_nonce=decode(repeat('00',32),'hex')
-     OR p_actor_principal_id<=0 OR p_school_id<=0 OR p_academic_year_id<=0
-     OR p_timetable_version_id<=0 OR p_effective_from IS NULL
+     OR p_actor_principal_id IS NULL OR p_actor_principal_id<=0
+     OR p_school_id IS NULL OR p_school_id<=0
+     OR p_academic_year_id IS NULL OR p_academic_year_id<=0
+     OR p_timetable_version_id IS NULL OR p_timetable_version_id<=0 OR p_effective_from IS NULL
      OR (p_expected_predecessor_publication_id IS NOT NULL AND p_expected_predecessor_publication_id<=0)
      OR p_reason IS NULL
      OR octet_length(convert_to(btrim(p_reason),'UTF8')) NOT BETWEEN 1 AND 500 THEN
