@@ -178,3 +178,11 @@ func TestTimetablePublicationAssertionLengthPrefixPreservesDelimiterAndMultiline
 		t.Fatal("NULL predecessor and positive predecessor produced identical canonical payloads")
 	}
 }
+
+func TestTimetablePublicationAssertionRejectsPostgreSQLYearZeroDate(t *testing.T) {
+	assertion := validTimetablePublicationAssertion()
+	assertion.EffectiveFrom = "0000-01-01"
+	if _, err := assertion.CanonicalBytes(); err == nil {
+		t.Fatal("accepted year zero, which PostgreSQL DATE cannot represent")
+	}
+}
