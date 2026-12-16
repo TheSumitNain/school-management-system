@@ -10416,3 +10416,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** Backend CI review; migration/integration tests for invalid HMAC, freshness boundaries, key expiry, duplicate nonce, and rollback atomicity.
 - **BLOCKED (deployment only):** pgcrypto preinstallation, publisher role provisioning, key fingerprint registration, secret-manager configuration, V130 execution, and deployment remain pending separate explicit production approval. No DB or production state changed.
 - **USER FLOW:** No new UI or admin setup steps. Signing, rotation verification, freshness and replay checks remain server-side.
+
+
+## CURRENT STATUS — Signed publication and replay-protection integration (2026-12-16)
+
+- **DONE:** V130 DB verifier/replay flow reviewed; key-ID SQL regex independently anchored; publication integration tests now use a disposable fingerprint-backed publisher key; added PostgreSQL tests for HMAC acceptance, replay, freshness, future skew, wrong-key rejection, verify-only overlap and expired key rejection.
+- **DONE:** API source already opens the separately authenticated publisher pool only when configured, injects it with the active signing key into the academic repository, and closes it on shutdown. No runtime credential fallback.
+- **CI:** Backend and Frontend CI are running for current source changes; no final result yet.
+- **PENDING:** Verify CI, inspect publisher role's complete effective privilege boundary (including inherited memberships and default privileges), and document the exact deployment-side fingerprint activation/retirement sequence. No production DB or deployment action is authorized by this implementation approval.
+- **USER EXPERIENCE RULE:** Timetable publication must remain a single clear school-admin action; signing, key rotation and replay defense are backend-only and must not add manual user steps or extra confirmations.
+- **SAFETY:** No local or production DB was accessed; no production migration, role/grant, secret-manager or deployment changes were performed.
