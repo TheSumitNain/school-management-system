@@ -10292,3 +10292,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (test-only correction):** Removed the SQL-text matcher for the competing writer. The assertion retains the exact timezone-barrier blocker PID and `transactionid` lock-wait requirement.
 - **VALIDATION:** Updated source is not yet validated by CI. Frontend TypeScript/Vite build passed on the previous head; browser acceptance shards are still running. Backend `go vet` was skipped because integration tests failed first.
 - **NEXT PENDING:** Inspect one exact-head Backend CI result and the existing frontend browser acceptance run. No further CI dispatch, DB access, migrations, role/grant changes, secrets or deployment configuration changes.
+
+
+## CURRENT STATUS — Second-writer observer follows transitive PostgreSQL blocker chain (2026-12-16)
+
+- **FAILED / EVIDENCE:** Exact-head Backend CI run [49808414588](https://github.com/TheSumitNain/school-management-system/actions/runs/49808414588) passed the publisher-to-timezone-barrier chain, then timed out at the second-writer assertion because the competing writer was not directly blocked by the timezone-barrier PID.
+- **DONE (test-only correction):** Replaced the single-direct-blocker assumption with a bounded recursive pg_blocking_pids chain check. It requires at least three distinct lock-waiting backends to reach the exact version-row barrier (publisher, timezone barrier, competing writer). Commits: daee9780, a9544725, e67c12a9.
+- **VALIDATION:** This correction is pending exact-head Backend CI. Frontend TypeScript/Vite build passed on the previous head; browser acceptance shards remain in progress. Do not claim green.
+- **NEXT PENDING:** Inspect the exact-head workflow once; if the race test passes, continue the existing publisher lifecycle resource-ownership seam. No duplicate workflow dispatch, production DB access, migrations, role/grant changes, secrets, or deployment configuration changes.
