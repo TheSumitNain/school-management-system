@@ -208,6 +208,34 @@ ALTER FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE
 REVOKE ALL ON FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA) TO school_timetable_publisher;
 
+-- Publisher reads only the columns needed for live RBAC and impact revalidation.
+-- Sensitive user credentials, unrelated profile fields, and all direct DML stay denied.
+GRANT USAGE ON SCHEMA public TO school_timetable_publisher;
+GRANT EXECUTE ON FUNCTION public.lock_school_timezone_row(BIGINT) TO school_timetable_publisher;
+GRANT EXECUTE ON FUNCTION public.get_timetable_version_readiness(BIGINT,BIGINT,BIGINT) TO school_timetable_publisher;
+
+GRANT SELECT (id,principal_type,status) ON public.auth_principals TO school_timetable_publisher;
+GRANT SELECT (principal_id,school_id,username,status) ON public.users TO school_timetable_publisher;
+GRANT SELECT (id,timezone,status) ON public.schools TO school_timetable_publisher;
+GRANT SELECT (principal_id,role_id,revoked_at) ON public.principal_roles TO school_timetable_publisher;
+GRANT SELECT (id,school_id,scope_type,principal_type,role_key,is_system) ON public.roles TO school_timetable_publisher;
+GRANT SELECT (role_id,permission_id,delegation_id) ON public.role_permissions TO school_timetable_publisher;
+GRANT SELECT (id,permission_key,is_active) ON public.permissions TO school_timetable_publisher;
+GRANT SELECT (id,school_id,permission_id,can_assign_to_roles,can_override_users,revoked_at) ON public.role_permission_delegations TO school_timetable_publisher;
+GRANT SELECT (principal_id,school_id,staff_type,employment_status,employment_end_date) ON public.staff_profiles TO school_timetable_publisher;
+GRANT SELECT (principal_id,school_id,permission_id,effect,delegation_id) ON public.user_permission_overrides TO school_timetable_publisher;
+GRANT SELECT (id,school_id,starts_on,ends_on,status) ON public.academic_years TO school_timetable_publisher;
+GRANT SELECT (id,school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,priority,name,revision_number,status,legacy_compatibility,source_version_id,created_by_principal_id,updated_by_principal_id,created_at,updated_at) ON public.timetable_versions TO school_timetable_publisher;
+GRANT SELECT (id,school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,priority,timetable_version_id,effective_from,supersedes_publication_id) ON public.timetable_publications TO school_timetable_publisher;
+GRANT SELECT (id,school_id,academic_year_id,display_order,name,class_id) ON public.sections TO school_timetable_publisher;
+GRANT SELECT (id,school_id,name) ON public.classes TO school_timetable_publisher;
+GRANT SELECT (id,school_id,name) ON public.subjects TO school_timetable_publisher;
+GRANT SELECT (id,school_id,academic_year_id,period_number,name,starts_at,ends_at) ON public.timetable_periods TO school_timetable_publisher;
+GRANT SELECT (id,school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,room,created_by_principal_id,updated_by_principal_id,created_at,updated_at,timetable_version_id) ON public.timetable_entries TO school_timetable_publisher;
+GRANT SELECT (id,school_id,academic_year_id,section_id,subject_id,teacher_principal_id,revoked_at,effective_from,effective_to) ON public.teacher_subject_assignments TO school_timetable_publisher;
+GRANT SELECT (school_id,timetable_entry_id,cover_date,status) ON public.staff_substitutions TO school_timetable_publisher;
+GRANT SELECT (school_id,timetable_entry_id,cover_date,status) ON public.staff_substitution_uncovered_periods TO school_timetable_publisher;
+
 REVOKE ALL ON TABLE public.timetable_publication_signing_keys FROM PUBLIC,school_runtime,school_timetable_publisher;
 REVOKE ALL ON TABLE public.timetable_publication_assertion_nonces FROM PUBLIC,school_runtime,school_timetable_publisher;
 
