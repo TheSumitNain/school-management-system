@@ -30,6 +30,34 @@ type TimetablePublicationImpactSnapshot struct {
 	Readiness     TimetableVersionReadiness             `json:"readiness"`
 }
 
+
+func effectiveTimetableEntriesForPublicationDate(
+	entries []TimetableEntry,
+	selectedVersionBySection map[int64]int64,
+	date string,
+) ([]TimetableEntry, error) {
+	parsed, err := time.Parse("2006-01-02", date)
+	if err != nil || parsed.Format("2006-01-02") != date {
+		return nil, fmt.Errorf("invalid publication impact date %q", date)
+	}
+	weekday := int(parsed.Weekday())
+	if weekday == 0 {
+		weekday = 7
+	}
+	effective := make([]TimetableEntry, 0)
+	for _, entry := range entries {
+		if entry.DayOfWeek != weekday {
+			continue
+		}
+		selectedVersionID, ok := selectedVersionBySection[entry.SectionID]
+		if !ok || entry.TimetableVersionID == nil || *entry.TimetableVersionID != selectedVersionID {
+			continue
+		}
+		effective = append(effective, entry)
+	}
+	return effective, nil
+}
+
 // LoadTimetablePublicationImpact builds a read-only, hypothetical publication
 // view. It resolves the candidate together with every existing publication for
 // every school section/date affected by its weekday scope, then checks the
@@ -254,24 +282,11 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	entryRows.Close()
 
 	for _, date := range affectedDates {
-		parsed, parseErr := time.Parse("2006-01-02", date)
-		if parseErr != nil {
-			return nil, parseErr
-		}
-		parsedWeekday := int(parsed.Weekday())
-		if parsedWeekday == 0 {
-			parsedWeekday = 7
-		}
-		effectiveEntries := make([]TimetableEntry, 0)
-		for _, entry := range snapshot.Entries {
-			if entry.DayOfWeek != parsedWeekday {
-				continue
-			}
-			versionID := selectedByDate[date][entry.SectionID]
-			if entry.TimetableVersionID == nil || *entry.TimetableVersionID != versionID {
-				continue
-			}
-			effectiveEntries = append(effectiveEntries, entry)
+		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationDate(
+			snapshot.Entries, selectedByDate[date], date,
+		)
+		if filterErr != nil {
+			return nil, filterErr
 		}
 		if len(effectiveEntries) == 0 {
 			continue
