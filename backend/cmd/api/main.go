@@ -672,7 +672,9 @@ func run() error {
 	roleRepo := repository.NewRoleRepository(db)
 	roleService := services.NewRoleService(roleRepo)
 	roleHandler := handlers.NewRoleHandler(roleService)
-	academicRepo := repository.NewAcademicRepositoryWithPublicationSecurity(\n\t\tdb, publisherDB, cfg.TimetablePublicationSigningKeyID, cfg.TimetablePublicationSigningKey,\n\t)
+	academicRepo := repository.NewAcademicRepositoryWithPublicationSecurity(
+		db, publisherDB, cfg.TimetablePublicationSigningKeyID, cfg.TimetablePublicationSigningKey,
+	)
 	academicService := services.NewAcademicService(academicRepo)
 	academicHandler := handlers.NewAcademicHandler(academicService)
 	guardianService := services.NewGuardianService(academicRepo)
