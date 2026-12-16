@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"sort"
 	"time"
-	"strings"
-	"unicode/utf8"
 )
 
 // TimetablePublication is the immutable scope snapshot needed by the
