@@ -67,8 +67,8 @@ jobs:
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE ROLE school_runtime LOGIN PASSWORD 'ci-runtime-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION"
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT CONNECT ON DATABASE school_management_test TO school_runtime"
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO school_runtime"
-          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE ROLE school_timetable_publisher LOGIN PASSWORD 'ci-publisher-only' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION"
-          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT CONNECT ON DATABASE school_management_test TO school_timetable_publisher"
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v database_name="$DB_NAME" -f backend/scripts/provision_timetable_publisher_role.sql
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "ALTER ROLE school_timetable_publisher PASSWORD 'ci-publisher-only'"
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT USAGE ON SCHEMA public TO school_timetable_publisher"
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION pgcrypto WITH SCHEMA public"
 
@@ -113,6 +113,17 @@ jobs:
           STAFF_SUBSTITUTION_RUNTIME_DB_USER: school_runtime
           STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD: ci-runtime-only
         run: go test -count=1 -p 1 ./...
+
+      - name: Exercise publication fingerprint provisioning and emergency revocation scripts
+        working-directory: backend
+        env:
+          DB_USER: school_migrator
+          DB_PASSWORD: ci-migration-only
+          PGOPTIONS: "-c role=school_owner"
+        run: |
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v publication_key_id=ci-provisioning-smoke -v publication_key_fingerprint_hex=0000000000000000000000000000000000000000000000000000000000000000 -f scripts/provision_timetable_publication_key_fingerprint.sql
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v publication_key_id=ci-provisioning-smoke -f scripts/revoke_timetable_publication_signing_key.sql
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "DO \\$verify\\$ BEGIN IF EXISTS (SELECT 1 FROM public.timetable_publication_signing_keys WHERE key_id = 'ci-provisioning-smoke' AND (signing_enabled OR verify_until > statement_timestamp())) THEN RAISE EXCEPTION 'emergency revocation script did not disable the smoke-test key'; END IF; IF NOT EXISTS (SELECT 1 FROM public.timetable_publication_signing_keys WHERE key_id = 'ci-provisioning-smoke' AND NOT signing_enabled AND verify_until <= statement_timestamp()) THEN RAISE EXCEPTION 'smoke-test key was not revoked'; END IF; END \\$verify\\$"
 
       - name: Run go vet
         working-directory: backend
