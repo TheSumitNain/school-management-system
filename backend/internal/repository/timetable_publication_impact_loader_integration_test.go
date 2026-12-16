@@ -374,7 +374,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		})
 		publisherResult <- publishErr
 	}()
-	waitForPublicationLockWait(t, ctx, versionBarrier, "%publish_timetable_version%", 1)
+	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "%publish_timetable_version%", 1, publisherResult)
 
 	secondWriterResult := make(chan error, 1)
 	go func() {
