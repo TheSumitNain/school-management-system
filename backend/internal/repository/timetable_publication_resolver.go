@@ -11,17 +11,17 @@ import (
 // TimetablePublication is the immutable scope snapshot needed by the
 // date resolver. It intentionally excludes mutable timetable-entry data.
 type TimetablePublication struct {
-	ID                      int64
-	SchoolID                int64
-	AcademicYearID          int64
-	ScopeType               string
-	SectionID               *int64
-	DayScopeType            string
-	WeekdayMask             int
-	Priority                int
-	TimetableVersionID      int64
-	EffectiveFrom           string
-	SupersedesPublicationID *int64
+	ID                      int64  `json:"id"`
+	SchoolID                int64  `json:"school_id"`
+	AcademicYearID          int64  `json:"academic_year_id"`
+	ScopeType               string `json:"scope_type"`
+	SectionID               *int64 `json:"section_id,omitempty"`
+	DayScopeType            string `json:"day_scope_type"`
+	WeekdayMask             int    `json:"weekday_mask"`
+	Priority                int    `json:"priority"`
+	TimetableVersionID      int64  `json:"timetable_version_id"`
+	EffectiveFrom           string `json:"effective_from"`
+	SupersedesPublicationID *int64 `json:"supersedes_publication_id,omitempty"`
 }
 
 type timetablePublicationChainKey struct {
