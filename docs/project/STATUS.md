@@ -1,3 +1,15 @@
+## CURRENT STATUS — Legacy detachment blocker implemented (2026-12-16)
+
+- **DONE:** Impact loader now resolves both before and after schedules per affected date/section. When no prior ledger publication exists, legacy timetable entries are treated as the before-state.
+- **DONE:** Compares old effective entry IDs against the candidate result. Active dated substitutions and open uncovered decisions on detached future lesson/date pairs are hard blockers; unchanged override schedules remain unaffected.
+- **DONE (integration added):** New PostgreSQL test creates a legacy Monday lesson plus open uncovered decision, previews first school-default publication, asserts exact detached old entry/date blocker, and confirms publish refuses without ledger write.
+- **DONE:** Preview contract and response include server-resolved version, effective date interval, affected dates/sections/teachers/rooms, conflicts, blockers, warnings and `can_publish`.
+- **RUNNING:** Backend CI `49721464898` for code/test head `dc7af3c0eafc2238787c6e2d5a0942bb7764cdf5`.
+- **PENDING:** Exact-head CI; publisher-vs-real-schedule-writer race in both transaction orders; active substitution detachment negative case; frontend preview/confirm. Operational timetable reads remain unchanged.
+- No persistent `school_management`, production DB, role/grant setup or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication preview response enriched (2026-12-16)
 
 - **DONE:** Approved API contract aligned: preview `POST /school/timetable/versions/:versionID/publication-preview` accepts only `effective_from`; publish accepts `effective_from` + `reason`. Academic year and scope are server-derived from target version/school.
