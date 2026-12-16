@@ -230,18 +230,42 @@ ORDER BY depth, role_path;
 
 
 
-\echo '=== Timetable publication direct-execution boundary (explicit review signal) ==='
-SELECT :'runtime_role' AS audited_role,
-       COALESCE(pg_catalog.pg_get_userbyid(p.proowner), '<function not installed>') AS function_owner,
-       COALESCE(p.prosecdef, FALSE) AS security_definer,
-       CASE
-         WHEN p.oid IS NULL THEN 'NOT_INSTALLED'
-         WHEN pg_catalog.has_function_privilege(:'runtime_role', p.oid, 'EXECUTE')
-           THEN 'REVIEW_REQUIRED: role can directly invoke publication SECURITY DEFINER function'
-         ELSE 'RESTRICTED: role cannot directly invoke publication function'
-       END AS publication_execution_boundary
-FROM (SELECT pg_catalog.to_regprocedure(
+\echo '=== Timetable publication SECURITY DEFINER boundary (read-only drift checks) ==='
+WITH target AS (
+    SELECT pg_catalog.to_regprocedure(
         'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'
-      ) AS function_oid) target
-LEFT JOIN pg_catalog.pg_proc p ON p.oid = target.function_oid;
+    ) AS function_oid
+),
+publication_function AS (
+    SELECT p.*,
+           EXISTS (
+               SELECT 1
+               FROM pg_catalog.aclexplode(
+                   COALESCE(p.proacl, pg_catalog.acldefault('f', p.proowner))
+               ) acl
+               WHERE acl.grantee = 0
+                 AND acl.privilege_type = 'EXECUTE'
+           ) AS public_can_execute
+    FROM target t
+    LEFT JOIN pg_catalog.pg_proc p ON p.oid = t.function_oid
+)
+SELECT :'runtime_role' AS audited_role,
+       COALESCE(pg_catalog.pg_get_userbyid(proowner), '<function not installed>') AS function_owner,
+       COALESCE(prosecdef, FALSE) AS security_definer,
+       COALESCE(proconfig @> ARRAY['search_path=pg_catalog, public']::text[], FALSE) AS pinned_search_path,
+       COALESCE(public_can_execute, FALSE) AS public_can_execute,
+       COALESCE(pg_catalog.has_function_privilege(:'runtime_role', oid, 'EXECUTE'), FALSE) AS runtime_can_execute,
+       CASE
+         WHEN oid IS NULL THEN 'NOT_INSTALLED'
+         WHEN NOT prosecdef THEN 'REVIEW_REQUIRED: publication function is not SECURITY DEFINER'
+         WHEN pg_catalog.pg_get_userbyid(proowner) <> 'school_owner'
+           THEN 'REVIEW_REQUIRED: publication function owner is not school_owner'
+         WHEN NOT (proconfig @> ARRAY['search_path=pg_catalog, public']::text[])
+           THEN 'REVIEW_REQUIRED: publication function search_path is not pinned'
+         WHEN public_can_execute THEN 'REVIEW_REQUIRED: PUBLIC can execute publication function'
+         WHEN pg_catalog.has_function_privilege(:'runtime_role', oid, 'EXECUTE')
+           THEN 'REVIEW_REQUIRED: audited role can directly invoke publication SECURITY DEFINER function'
+         ELSE 'RESTRICTED: owner, SECURITY DEFINER, search_path, PUBLIC ACL and audited-role boundary verified'
+       END AS publication_security_boundary
+FROM publication_function;
 
