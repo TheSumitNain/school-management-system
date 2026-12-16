@@ -3821,3 +3821,12 @@ Reviewed the existing PostgreSQL integration-test conventions, V117 runtime-role
 - Current blocker remains unchanged: no verifier/key store/replay ledger exists, and V129 intentionally still grants EXECUTE to school_runtime. Therefore no direct-call rejection test can truthfully pass today. Adding a test that codifies the current bypass, or adding a negative assertion that fails on the current migration, would either institutionalize the defect or leave CI knowingly red. Defer those tests until the coordinated verifier/ACL migration is approved.
 - No source/test/SQL changes were made. No database was connected, no roles/grants/migrations/extensions/secrets/deployment settings changed, and no CI workflow was dispatched.
 
+
+
+## 174. Explicit runtime EXECUTE warning in privilege audit (2026-12-16)
+
+Updated backend/scripts/audit_runtime_db_privileges.sql with a focused, read-only publication-boundary result for the exact V129 function signature. The report now distinguishes a missing function, a restricted runtime role, and the known review-required state where the audited role can directly execute the SECURITY DEFINER publication function. It includes the audited role, function owner, and SECURITY DEFINER flag.
+
+This is intentionally a visibility/control-evidence improvement, not a remediation: V129 still grants EXECUTE to school_runtime, so the expected current result for that role is REVIEW_REQUIRED. The audit does not change ACLs, fail CI on the known pre-existing state, or imply that publication is safe. It also does not prove which identity a running API process uses; the script must be run through the exact connection being audited.
+
+The script remains read-only. No database was connected, no role/grant/migration/extension/secret/deployment setting changed, and no direct publication security test was added before the verifier exists.
