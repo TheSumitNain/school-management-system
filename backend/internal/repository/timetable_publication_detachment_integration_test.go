@@ -1,0 +1,102 @@
+package repository
+
+import (
+	"fmt"
+	"testing"
+	"time"
+)
+
+func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	ctx := fixture.ctx
+	suffix := fmt.Sprint(time.Now().UnixNano())
+	const effectiveFrom = "2027-01-04" // Monday, inside the isolated 2027 academic year.
+
+	var yearID, classID, sectionID, subjectID, teacherID, roleID, assignmentID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		INSERT INTO public.academic_years(school_id,name,starts_on,ends_on,status)
+		VALUES($1,$2,DATE '2027-01-01',DATE '2027-12-31','active') RETURNING id
+	`, fixture.schoolID, "Detached uncovered publication "+suffix).Scan(&yearID); err != nil {
+		t.Fatalf("create active academic year: %v", err)
+	}
+	if err := fixture.pool.QueryRow(ctx, "INSERT INTO public.classes(school_id,name) VALUES($1,$2) RETURNING id", fixture.schoolID, "Detached Class "+suffix).Scan(&classID); err != nil {
+		t.Fatalf("create class: %v", err)
+	}
+	if err := fixture.pool.QueryRow(ctx, "INSERT INTO public.sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'A') RETURNING id", fixture.schoolID, yearID, classID).Scan(&sectionID); err != nil {
+		t.Fatalf("create section: %v", err)
+	}
+	if err := fixture.pool.QueryRow(ctx, "INSERT INTO public.subjects(school_id,name) VALUES($1,$2) RETURNING id", fixture.schoolID, "Detached Subject "+suffix).Scan(&subjectID); err != nil {
+		t.Fatalf("create subject: %v", err)
+	}
+	if err := fixture.pool.QueryRow(ctx, "INSERT INTO public.users(school_id,username,password_hash,status) VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id", fixture.schoolID, "detached-"+suffix).Scan(&teacherID); err != nil {
+		t.Fatalf("create teacher account: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, `INSERT INTO public.staff_profiles
+		(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type,employment_status)
+		VALUES($1,$2,$3,'Detached Teacher','Teacher','9876543212','teaching','active')`,
+		teacherID, fixture.schoolID, "DET-"+suffix); err != nil {
+		t.Fatalf("create teacher profile: %v", err)
+	}
+	if err := fixture.pool.QueryRow(ctx, `SELECT id FROM public.roles
+		WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
+		  AND role_key='teacher' AND is_system=TRUE`, fixture.schoolID).Scan(&roleID); err != nil {
+		t.Fatalf("load Teacher role: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, "INSERT INTO public.principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)", teacherID, roleID, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("assign Teacher role: %v", err)
+	}
+	if err := fixture.pool.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
+		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
+		VALUES($1,$2,$3,$4,$5,$6,DATE '2027-01-01') RETURNING id`,
+		fixture.schoolID, yearID, sectionID, subjectID, teacherID, fixture.adminPrincipalID).Scan(&assignmentID); err != nil {
+		t.Fatalf("create teacher assignment: %v", err)
+	}
+
+	repo := NewAcademicRepository(fixture.pool)
+	legacyPeriod, err := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, 1, "Legacy Monday", "09:00", "09:40", false)
+	if err != nil { t.Fatalf("create legacy period: %v", err) }
+	legacyEntry, err := repo.SaveTimetableEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, sectionID, subjectID, teacherID, assignmentID, legacyPeriod.ID, 1, nil)
+	if err != nil { t.Fatalf("create legacy Monday timetable entry: %v", err) }
+	if _, err := repo.MarkStaffSubstitutionUncovered(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyEntry.ID, effectiveFrom, "Existing future lesson will be detached by first publication"); err != nil {
+		t.Fatalf("record open uncovered decision for legacy lesson: %v", err)
+	}
+
+	candidate, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: yearID, ScopeType: "school_default", DayScopeType: "selected_weekdays",
+		WeekdayMask: 1, Priority: 0, Name: "Replacement Monday",
+	})
+	if err != nil { t.Fatalf("create candidate version: %v", err) }
+	set, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, yearID, candidate.ID, "Replacement clock", 1)
+	if err != nil { t.Fatalf("create candidate timing set: %v", err) }
+	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, yearID, candidate.ID, 1, "working", &set.ID); err != nil {
+		t.Fatalf("set candidate Monday working: %v", err)
+	}
+	period, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, candidate.ID, set.ID, 1, "Replacement P1", "10:00", "10:40", false)
+	if err != nil { t.Fatalf("create candidate period: %v", err) }
+	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, candidate.ID, sectionID, assignmentID, period.ID, 1, nil); err != nil {
+		t.Fatalf("create candidate timetable entry: %v", err)
+	}
+
+	impact, err := repo.LoadTimetablePublicationImpactForVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, candidate.ID, TimetablePublicationImpactInput{
+		EffectiveFrom: effectiveFrom, Reason: "First publication preview",
+	})
+	if err != nil { t.Fatalf("load publication impact with detached legacy uncovered decision: %v", err) }
+	if len(impact.Blockers) != 1 || impact.Blockers[0].EntryID != legacyEntry.ID || impact.Blockers[0].Date != effectiveFrom || impact.Blockers[0].Kind != "open_uncovered_period" {
+		t.Fatalf("detached legacy uncovered blocker=%+v; want exact old lesson/date blocker", impact.Blockers)
+	}
+	if impact.CanPublish {
+		t.Fatal("preview says can_publish despite an open uncovered decision on the detached legacy lesson")
+	}
+	if _, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, candidate.ID, PublishTimetableVersionInput{
+		EffectiveFrom: effectiveFrom, Reason: "Must not detach uncovered lesson",
+	}); err != ErrTimetablePublicationBlocked {
+		t.Fatalf("publish with detached uncovered decision error=%v; want ErrTimetablePublicationBlocked", err)
+	}
+	var publicationCount int
+	if err := fixture.pool.QueryRow(ctx, "SELECT count(*) FROM public.timetable_publications WHERE school_id=$1 AND academic_year_id=$2", fixture.schoolID, yearID).Scan(&publicationCount); err != nil {
+		t.Fatalf("verify blocked publication ledger: %v", err)
+	}
+	if publicationCount != 0 {
+		t.Fatalf("blocked publication wrote %d ledger rows; want none", publicationCount)
+	}
+}
