@@ -25,7 +25,11 @@ func TestEffectiveTimetableEntriesForPublicationDateUsesResolvedVersionPerSectio
 }
 
 func TestEffectiveTimetableEntriesForPublicationDateRejectsInvalidDate(t *testing.T) {
-	if _, err := effectiveTimetableEntriesForPublicationDate(nil, map[int64]int64{}, "2026-02-30"); err == nil {
-		t.Fatal("expected invalid date to be rejected")
+	for _, date := range []string{"2026-02-30", "0000-12-31", "2026-2-03"} {
+		t.Run(date, func(t *testing.T) {
+			if _, err := effectiveTimetableEntriesForPublicationDate(nil, map[int64]int64{}, date); err == nil {
+				t.Fatal("expected invalid PostgreSQL DATE representation to be rejected")
+			}
+		})
 	}
 }
