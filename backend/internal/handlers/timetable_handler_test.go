@@ -45,7 +45,7 @@ func (s *timetableListEntriesTestService) PublicationImpact(_ context.Context, a
 }
 func (s *timetableListEntriesTestService) PublishVersion(_ context.Context, actor, school, version int64, input repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error) {
 	s.gotActor, s.gotSchool, s.gotPublicationYearID, s.gotPublicationVersionID, s.gotPublishInput = actor, school, 0, version, input
-	return &repository.TimetablePublication{ID: 77, SchoolID: school, AcademicYearID: year, TimetableVersionID: version, EffectiveFrom: input.EffectiveFrom}, nil
+	return &repository.TimetablePublication{ID: 77, SchoolID: school, AcademicYearID: 12, TimetableVersionID: version, EffectiveFrom: input.EffectiveFrom}, nil
 }
 
 func (s *timetableListEntriesTestService) CurrentYear(context.Context, int64, int64) (*repository.AcademicYear, error) {
