@@ -1,9 +1,12 @@
-## CURRENT STATUS — Backend race observer failure isolated (2026-12-16)
+## CURRENT STATUS — Advisory-lock observer query corrected (2026-12-16)
 
-- **DONE (CI diagnosis):** Exact-head Backend CI for `eb3392c9e9d97dadeb05295726101c7b176dc1c4` completed with failure (run [49731112977](https://github.com/TheSumitNain/school-management-system/actions/runs/49731112977)); migration-owner/runtime separation, migrations, restricted-runtime privilege audit and protected-object ownership all passed. Frontend CI [49731112994](https://github.com/TheSumitNain/school-management-system/actions/runs/49731112994) passed.
-- **FAILURE:** Only Go/PostgreSQL integration failure: `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration`, at `timetable_publication_impact_loader_integration_test.go:284`; observer timed out after 15.53s waiting for two queries matching `%school-schedule-write:%`, observed zero. The test had already observed the real writer waiting on the held `timetable_periods` row. This is a test-observation/query-filter issue to diagnose; do not weaken the concurrency invariant or infer a product-code failure without evidence.
-- **PENDING (next):** Inspect `waitForPublicationLockWait` query/observer semantics and the actual PostgreSQL `pg_stat_activity` rows during the two publisher waits; correct the observer so it reliably detects both waiters, then run exact-head Backend CI. Keep operational timetable consumers on legacy reads until race proof passes.
-- Frontend Preview/Confirm remains DONE. No persistent `school_management`, production DB, roles/grants, secrets or deployment settings changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+- **DONE (CI diagnosis):** Exact-head Backend CI for `eb3392c9e9d97dadeb05295726101c7b176dc1c4` failed only in `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration` at the writer-first publisher wait assertion; Frontend CI passed.
+- **ROOT CAUSE:** The test filtered `pg_stat_activity.query` for the literal `school-schedule-write:`, but `lockSchoolScheduleWrite` sends the lock key as a bound parameter to the generic SQL statement `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`. PostgreSQL's query text therefore cannot contain the parameter value. The observer was filtering for data that is not present in the SQL text; this does not establish a runtime lock failure.
+- **DONE (test correction, not yet validated):** Writer-first publisher observation now matches the actual parameterized `pg_advisory_xact_lock` statement and asserts both waiters. Code/test commit: `622e5691a79f7f2fca8e31212345992153dbbb88`.
+- **PENDING:** Verify the writer-first and publisher-first forced interleavings and full exact-head Backend CI on the corrected test. Do not weaken the concurrency invariant. If the assertion still fails, inspect actual `pg_locks` / `pg_stat_activity` rows and distinguish advisory lock waiters by the held test barrier.
+- Keep operational timetable consumers on legacy reads until publication race proof passes. Frontend Preview/Confirm remains DONE.
+- No persistent `school_management`, production DB, roles/grants, secrets or deployment settings changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
 
 ---
 
