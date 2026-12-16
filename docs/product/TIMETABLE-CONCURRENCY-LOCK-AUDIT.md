@@ -2099,3 +2099,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Candidate assignment checks remain limited to candidate-introduced entries, while the combined post-publication schedule is still checked for cross-section teacher/section/room conflicts.
 - Added PostgreSQL integration `TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegration`: creates an operational legacy Monday lesson and an open uncovered decision, previews a first school-default publication, asserts the exact old entry/date is blocked, and verifies publish writes no ledger row.
 - Exact code/test head `dc7af3c0eafc2238787c6e2d5a0942bb7764cdf5` Backend CI `49721464898` is pending. Do not count earlier runs as validation of legacy detachment behavior.
+
+
+### Section 113 integration corrections after CI feedback
+
+- Backend CI `49721464898` exposed three test/contract issues; migration application and restricted-runtime privilege audit passed:
+  1. Publication response struct lacked JSON tags, so API returned Go field names. Added the documented snake_case JSON tags.
+  2. The legacy detachment fixture's assignment began after the current school date, so the existing legacy-entry writer correctly rejected it. The fixture now spans 2026–2027 and makes the assignment effective before the current school date.
+  3. Publishing a section override before any school-default publication left other sections on the legacy timetable; the resolver incorrectly treated those sections as an error. It now models a section with no publication in both states as legacy (version sentinel 0), while still resolving candidate/override publications where present.
+- Exact latest code/test head `2f6b15ad54c3c8361c95e4859f3a32c1e66929b1` Backend CI `49721996603` pending; do not accept `49721464898` (failed) or its predecessors.
