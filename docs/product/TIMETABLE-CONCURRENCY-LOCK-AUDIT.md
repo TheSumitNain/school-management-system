@@ -3425,3 +3425,15 @@ This test uses PostgreSQL's row-lock queue to prove that the writer requests the
 **Code commits:** `f4fd242d3331c5999d065d9f0dd6da27e81b393d`, `6a6d0c510fe820852f3b3f79a1f8114563a6aa5f`, and `acf60772e329feaf1ec192916bfe90ef858050dc`. Exact-head PostgreSQL integration acceptance is still required; this design is not marked validated until CI passes.
 
 **Decision:** no production lock order, SQL migration, ACL, role, or database behavior was changed. Only the integration test and its diagnostic helper changed. No persistent database was touched.
+
+
+## 142. Publisher-first barrier identity and blocker-chain assertion (2026-12-16)
+
+The test-only timezone barrier now has a captured backend PID, and the competing writer assertion follows the PostgreSQL blocker graph rather than relying on a count of unrelated lock waiters.
+
+- The test captures `pg_backend_pid()` from the exclusive timezone-barrier transaction before it starts waiting behind the publisher's existing SHARE lock.
+- After the competing writer starts, `waitForPublicationLockWaitBlockedBy` requires a school-row SQL wait with `wait_event='transactionid'` whose `pg_blocking_pids(pid)` explicitly contains the captured timezone-barrier PID.
+- This distinguishes the competing writer queued behind the test's exclusive school-row request from an unrelated permission-query wait or another transactionid waiter. The barrier itself is separately identified by its unique SQL comment and fail-fast result channel.
+- The helper retains a bounded 15-second deadline and emits the blocker PID and observed query text on timeout. It does not change production lock behavior.
+
+Code commits: `3663238010ebe1216985f93393a0356bcd4c32da` and `15a8a3f7af696566f97d6827eb5ca13ad605c3f4`. Exact-head PostgreSQL integration acceptance remains pending.
