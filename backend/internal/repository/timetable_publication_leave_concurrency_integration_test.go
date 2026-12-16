@@ -557,6 +557,10 @@ func TestTimetablePublicationAndTeacherAssignmentEndResolutionShareSchoolSchedul
 		)
 		results <- outcome{name: "assignment end with replacement", err: endErr}
 	}()
+	// Establish the first transaction's queue position before starting the
+	// publisher. Counting two waiters only after launching both goroutines does
+	// not prove which writer reaches the advisory-lock queue first.
+	waitForSchoolScheduleMutexWaiters(t, ctx, fixture.pool, fixture.schoolID, 1)
 	go func() {
 		_, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
 			EffectiveFrom: effectiveFromText,
