@@ -225,6 +225,12 @@ func TestTimetablePublicationAssertionRejectsInvalidUTF8AndMissingEntropy(t *tes
 	if _, err := assertion.CanonicalBytes(); err == nil {
 		t.Fatal("accepted an all-zero nonce")
 	}
+
+	assertion = validTimetablePublicationAssertion()
+	assertion.IssuedAt = time.Unix(-1, 0).UTC()
+	if _, err := assertion.CanonicalBytes(); err == nil {
+		t.Fatal("accepted a pre-epoch issuance timestamp")
+	}
 }
 
 func TestVerifyTimetablePublicationAssertionRejectsInvalidKeyAndSignatureLengths(t *testing.T) {
