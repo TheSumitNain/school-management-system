@@ -424,3 +424,22 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 	return snapshot, nil
 }
+
+
+// LoadTimetablePublicationImpactForVersion resolves the academic year from
+// the school-scoped version row; clients never choose the publication year.
+func (r *AcademicRepository) LoadTimetablePublicationImpactForVersion(
+	ctx context.Context, actorID, schoolID, versionID int64, input TimetablePublicationImpactInput,
+) (*TimetablePublicationImpactSnapshot, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	var academicYearID int64
+	if err := r.db.QueryRow(ctx, `
+		SELECT academic_year_id FROM public.timetable_versions
+		WHERE id=$1 AND school_id=$2
+	`, versionID, schoolID).Scan(&academicYearID); err != nil {
+		return nil, timetableWriteError(err)
+	}
+	return r.LoadTimetablePublicationImpact(ctx, actorID, schoolID, academicYearID, versionID, input)
+}
