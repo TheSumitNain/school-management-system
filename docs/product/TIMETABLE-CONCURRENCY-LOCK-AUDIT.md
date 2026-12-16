@@ -1,3 +1,13 @@
+## 110. Opt-in publisher pool connector (2026-12-16)
+
+- Added `database.ConnectTimetablePublisher(ctx, cfg)`. With both dedicated credentials absent it returns `(nil, nil)` and opens no pool. Partial or invalid credentials fail before connection. A configured pair connects through `ConnectAs` using only the dedicated publisher username/password and the shared validated endpoint/SSL policy; there is no runtime identity fallback.
+- Added database unit tests for disabled, partial-credential and runtime-identity rejection paths. These tests are authored but **NOT EXECUTED**.
+- The helper is deliberately not called from `cmd/api.run`; API startup and all services remain on the existing runtime pool until deployment provisions and approves the dedicated role. No role, grant, secret, migration, database or deployment configuration changed.
+- V129 source review reconfirms that the SECURITY DEFINER function validates actor existence/status and requires the school schedule advisory mutex, but accepts `p_actor_principal_id` as caller-supplied data and does not independently prove live `timetable.manage` authorization. Go performs live authorization in the same transaction before calling it. A dedicated DB login alone does not cryptographically bind the SQL argument to the authenticated HTTP principal; do not broaden or revoke grants until a trusted provenance mechanism and its threat model are reviewed.
+- Code commits: `4e70ff52c90fb759ef480472937911f402f1e20c` (connector), `b7bb0877f54387d2c3a7bccae633e810acab65d2` (tests).
+
+---
+
 ## 109. Missing-publisher fail-closed regression coverage (2026-12-16)
 
 - Added repository-level tests proving `NewAcademicRepository(runtimeDB)` does not implicitly configure a publisher and `PublishTimetableVersion` returns `ErrTimetablePublisherUnavailable` when the publisher dependency is absent.
