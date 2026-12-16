@@ -1375,3 +1375,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - `main.go` must keep Academic, Guardian, Attendance and Staff Substitution repositories on runtime. Only the repository supplied to TimetableService receives both DB dependencies. Missing publisher dependency must fail closed with no runtime fallback.
 - Publisher user/password are an all-or-nothing pair; no default to runtime credentials. Common host/port/database/SSL settings are reused. Validate the expected publisher login name before connecting. Register each pool's close immediately after successful connection so every subsequent startup error closes both.
 - **NOT IMPLEMENTED / NOT EXECUTED:** this is design documentation only. No application/config code, tests, role, ACL, migration, secret or database change. Do not activate the publisher connector until dedicated role provisioning and the V129 ACL boundary have been approved.
+
+
+## 2026-12-16 — Publisher connection groundwork implemented (inactive)
+
+- Added optional environment loading and strict validation for the dedicated `school_timetable_publisher` credential pair. Both unset remains valid before rollout; partial credentials, blank password and any other login name are rejected.
+- Refactored `database.Connect` through explicit-identity `database.ConnectAs`, preserving shared endpoint/SSL validation and forbidding implicit credential fallback.
+- Added config unit tests for the validation matrix and environment loading. **NOT EXECUTED.**
+- The new connector and validator are not wired into `run()`; API still opens only the existing runtime pool. No publisher role, secret, ACL, migration or DB setting was changed. Do not activate until deployment provisioning and V129 privilege boundary are approved.
