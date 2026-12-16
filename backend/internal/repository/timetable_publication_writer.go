@@ -50,7 +50,7 @@ func (r *AcademicRepository) PublishTimetableVersion(
 	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
 		return nil, ErrInvalidTimetableInput
 	}
-	if r.publicationDB == nil {
+	if r.publicationDB == nil || r.publicationKeyID == "" || len(r.publicationSigningKey) != timetablePublicationAssertionKeyMinBytes {
 		return nil, ErrTimetablePublisherUnavailable
 	}
 
@@ -98,13 +98,36 @@ func (r *AcademicRepository) PublishTimetableVersion(
 		predecessor = *impact.Plan.Publication.SupersedesPublicationID
 	}
 	var publication TimetablePublication
+	nonce, err := NewTimetablePublicationAssertionNonce()
+	if err != nil {
+		return nil, err
+	}
+	issuedAt := time.Now().UTC().Truncate(time.Second)
+	assertion := TimetablePublicationAssertion{
+		KeyID: r.publicationKeyID,
+		ActorPrincipalID: actorID,
+		SchoolID: schoolID,
+		AcademicYearID: academicYearID,
+		TimetableVersionID: versionID,
+		EffectiveFrom: impact.Plan.Publication.EffectiveFrom,
+		Reason: impact.Plan.Reason,
+		ExpectedPredecessorID: impact.Plan.Publication.SupersedesPublicationID,
+		IssuedAt: issuedAt,
+		Nonce: nonce,
+	}
+	_, signature, err := SignTimetablePublicationAssertion(assertion, r.publicationSigningKey)
+	if err != nil {
+		return nil, err
+	}
+
 	err = tx.QueryRow(ctx, `
 		SELECT id,school_id,academic_year_id,scope_type,section_id,
 		       day_scope_type,weekday_mask,priority,timetable_version_id,
 		       to_char(effective_from,'YYYY-MM-DD'),supersedes_publication_id,published_at
-		FROM public.publish_timetable_version($1,$2,$3,$4,$5::date,$6,$7)`,
+		FROM public.publish_timetable_version($1,$2,$3,$4,$5::date,$6,$7,$8,$9,$10,$11,$12)`,
 		actorID, schoolID, academicYearID, versionID,
 		impact.Plan.Publication.EffectiveFrom, impact.Plan.Reason, predecessor,
+		r.publicationKeyID, r.publicationSigningKey, signature, issuedAt, nonce[:],
 	).Scan(
 		&publication.ID, &publication.SchoolID, &publication.AcademicYearID,
 		&publication.ScopeType, &publication.SectionID, &publication.DayScopeType,
