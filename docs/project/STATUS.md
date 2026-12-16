@@ -10343,3 +10343,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NEXT PENDING:** Continue source-only review of SECURITY DEFINER owner privileges, RLS behavior and function dependencies. Determine what the database owner can actually bypass before proposing a narrowly scoped forward migration.
 - **CI:** The current docs-only branch head's Backend and Frontend CI were pending at last check; no pass is claimed.
 - **SAFETY:** No DB connection, migration execution, ACL/role mutation, publisher activation, credential, secret or deployment setting changed.
+
+
+## 2026-12-16 — SECURITY DEFINER owner and database proof review
+
+- **DONE:** Confirmed V129 only checks active same-school actor, expected schedule advisory lock presence, draft/readiness and publication-chain invariants. It does not validate `timetable.manage`, prove the timezone row lock, or prove the advisory lock was acquired through the approved application path.
+- **RLS:** V116 does not enable/force RLS for timetable version/publication tables; repository search found no matching explicit enable statement. Do not count on RLS as tenant isolation for these SECURITY DEFINER paths. Deployed catalog state still requires approved read-only audit.
+- **BLOCKED:** Source does not establish `school_owner` role attributes or membership/SET reachability. Current audit checks only the selected runtime role's attributes/memberships; definer-owner capability and table RLS state need explicit catalog evidence.
+- **DOCS:** Audit §190 records the findings and the missing evidence.
+- **NEXT PENDING:** Improve the read-only privilege audit SQL to report definer-owner role attributes/memberships and RLS flags/policies for publication tables; keep it non-mutating and validate SQL statically/CI. Do not run against any database without explicit approval. No role/ACL remediation or publisher activation.
+- **CI:** Latest docs head still requires fresh CI confirmation; no green result is claimed.
+- **SAFETY:** No database access, migration execution, role/grant change, publisher activation, credentials, secrets, or deployment settings changed.
