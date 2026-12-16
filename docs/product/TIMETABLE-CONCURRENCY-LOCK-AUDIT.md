@@ -3484,3 +3484,18 @@ Completed a source-level review of the 13-field canonical payload against the do
 **Code commit:** `0f8e5dedf2d7995cbbbe03fed4ccf471a4992ccb`.
 
 **Remaining gate:** obtain deployment-owner confirmation of the supported PostgreSQL HMAC primitive, extension installation authority, trusted schema and ACL model before designing/implementing the independent DB verifier and replay ledger. Keep V129 grants and API startup unchanged until that gate is approved.
+
+
+## 147. Publication assertion cryptographic input-boundary regressions (2026-12-16)
+
+Extended Go test-source coverage for fail-closed handling at the assertion's cryptographic boundary:
+
+- Invalid UTF-8 reason bytes, a zero issuance timestamp and an all-zero nonce must be rejected before canonical payload signing.
+- The HMAC-SHA-256 output is asserted to be exactly 32 bytes.
+- The helper verifier must reject a key shorter than 256 bits and signatures of 0, 31 or 33 bytes.
+
+This is unit-test source hardening only. It does not change the assertion wire format, signing implementation, authorization call chain, V129, database verification, key custody, replay protection, migrations, grants or startup wiring.
+
+**Code commit:** `30546049b6701ed93134bc82529fb9203561e70a`. Go tests and `go vet` were **NOT EXECUTED**.
+
+The independent PostgreSQL verifier remains blocked on deployment-owner confirmation of the supported HMAC primitive, extension installation authority, trusted schema and ACL model.
