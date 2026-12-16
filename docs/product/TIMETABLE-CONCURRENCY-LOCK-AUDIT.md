@@ -2315,3 +2315,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Existing assignment/substitution concurrency coverage separately exercises replacement-row locking and substitution creation ordering. This added scenario ties replacement resolution directly to publication's impact reload.
 - Source commits `bab93f44` and `9a768da9`. **NOT EXECUTED:** PostgreSQL integration and `go vet` remain pending; no pass is claimed.
 - No runtime product code, migration, persistent DB, role/grant, or operational timetable read-path change.
+
+
+## 133. Linked assignment replacement resolution vs publication queue ordering (2026-12-16)
+
+- The linked-entry assignment-end resolution race now waits until the assignment-resolution transaction is observably queued on the exact school schedule mutex before starting the publisher. The test then waits for both transactions before releasing the barrier.
+- This establishes the intended assignment-resolution-first queue order. Previously, starting both goroutines and observing two waiters proved mutual exclusion but did not establish which writer was first in the lock queue.
+- The assertions still require the linked legacy entry to be replaced, the ending assignment to retain its inclusive school-local end date, and the empty candidate publication to commit.
+- **Validation pending:** source change only; PostgreSQL integration execution and go vet have not been run. The opposite publisher-first order remains a separate test gap; do not describe this single ordered interleaving as proof of both orders.
+- No runtime code, migration, persistent DB, role/grant, or operational timetable read path changed.
