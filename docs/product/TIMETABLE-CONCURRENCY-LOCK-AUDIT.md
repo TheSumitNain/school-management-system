@@ -2260,3 +2260,13 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - The publication impact loader currently validates candidate teacher assignment/employment eligibility and checks active substitutions/open uncovered records only when future old entries would be detached. It does not query leave attendance rows; this review does not classify approved leave as a publication blocker because leave is date-specific operational absence, not an assignment revocation, and no current product invariant was found requiring publication to reject it.
 - **PENDING coverage:** add deterministic PostgreSQL interleaving tests for publication against leave approval/cancellation and assignment lifecycle writes, asserting one side waits on the school mutex and the post-commit impact is re-read. Existing assignment/substitution concurrency tests do not substitute for publication-writer interleaving proof.
 - No runtime code defect was established in this pass. No test was run. Exact-head PostgreSQL integration + `go vet` remain pending; no DB, migration, role/grant, or operational read-path change.
+
+
+## 130. Publication versus leave approval mutex interleaving (2026-12-16)
+
+- Added `backend/internal/repository/timetable_publication_leave_concurrency_integration_test.go`.
+- The PostgreSQL integration test creates a future full-day leave request and an empty Monday school-default timetable candidate in the fixture's 2027 Academic Year.
+- A separate barrier connection holds the exact `school-schedule-write:<school_id>` advisory mutex. Publication and leave approval are started independently; the test waits until both transactions are observed waiting on that same mutex before releasing it.
+- Both operations must then commit, with the leave request `approved` and timetable version `published`. This proves deterministic mutual exclusion without inventing a conflict rule between dated staff absence and timetable publication.
+- The test has been added but **not run** in this environment. Exact-head PostgreSQL integration and `go vet` remain pending.
+- No runtime code, migrations, persistent DB, role/grant, or operational timetable read path changed.
