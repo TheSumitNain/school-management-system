@@ -4091,3 +4091,13 @@ Capture outputs as restricted operational evidence. Redact connection strings an
 - **IMPLEMENTATION DETAIL:** The seven-day upper bound is enforced by a trigger using statement timestamps, not by a timezone-sensitive CHECK expression. A separate CHECK constraint validates the active/verify-only timestamp shape.
 - **CI:** Backend CI for current migration/test changes is pending. No test pass is claimed.
 - **SAFETY:** V131 is source-only. It has not been executed against any database. Production role/key provisioning and deployment remain separately gated.
+
+
+### 2026-12-16 follow-up — operational artifacts and migration correction
+
+- Added an owner-only publisher-role provisioning artifact. It enforces LOGIN + NOINHERIT, no elevated role attributes, a bounded connection limit, and no role memberships in either direction; password entry is deliberately left to the masked interactive \\password command and secret-manager storage.
+- Added a key-revocation artifact that immediately disables the selected active or verify-only key by expiring its verification window. It accepts only a key ID and never handles plaintext key material.
+- Key rotation remains a single operator-side procedure: previous active key becomes verify-only for seven days, new key ID is unique and cannot be reused, and V131 enforces the seven-day maximum in the database.
+- The signing key is sent to PostgreSQL only over the dedicated publisher connection. Production must use verified TLS and ensure database statement/parameter logging does not record bind parameter values; never enable verbose parameter logging for this call path.
+- Corrected the V130 key-ID predicate and removed a duplicated migration tail discovered by the first disposable CI migration attempt. The failed CI run was caused by that SQL syntax defect; a fresh Backend CI run is queued for the corrected head.
+- No operational script has been executed. No production role, key, extension, database, or deployment has been changed.
