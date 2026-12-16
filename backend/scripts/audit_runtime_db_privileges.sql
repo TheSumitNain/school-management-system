@@ -269,3 +269,101 @@ SELECT :'runtime_role' AS audited_role,
        END AS publication_security_boundary
 FROM publication_function;
 
+
+
+\echo '=== Timetable publication SECURITY DEFINER owner attributes ==='
+WITH publication_owner AS (
+    SELECT pg_catalog.pg_get_userbyid(p.proowner) AS role_name
+    FROM pg_catalog.pg_proc p
+    WHERE p.oid = pg_catalog.to_regprocedure(
+        'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'
+    )
+)
+SELECT po.role_name AS definer_role,
+       r.rolsuper,
+       r.rolinherit,
+       r.rolcreaterole,
+       r.rolcreatedb,
+       r.rolcanlogin,
+       r.rolreplication,
+       r.rolbypassrls
+FROM publication_owner po
+JOIN pg_catalog.pg_roles r ON r.rolname = po.role_name;
+
+\echo '=== Publication definer role membership and SET ROLE reachability ==='
+WITH RECURSIVE publication_owner AS (
+    SELECT p.proowner AS owner_oid,
+           pg_catalog.pg_get_userbyid(p.proowner) AS role_name
+    FROM pg_catalog.pg_proc p
+    WHERE p.oid = pg_catalog.to_regprocedure(
+        'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'
+    )
+), membership_paths AS (
+    SELECT am.member AS origin_oid,
+           am.roleid AS reached_oid,
+           ARRAY[am.member, am.roleid]::oid[] AS oid_path,
+           ARRAY[member.rolname, granted.rolname]::text[] AS role_path,
+           am.inherit_option AS inherits_privileges,
+           am.set_option AS can_set_role,
+           1 AS depth
+    FROM publication_owner po
+    JOIN pg_catalog.pg_auth_members am ON am.member = po.owner_oid
+    JOIN pg_catalog.pg_roles member ON member.oid = am.member
+    JOIN pg_catalog.pg_roles granted ON granted.oid = am.roleid
+  UNION ALL
+    SELECT mp.origin_oid,
+           am.roleid,
+           mp.oid_path || am.roleid,
+           mp.role_path || granted.rolname,
+           mp.inherits_privileges AND am.inherit_option,
+           mp.can_set_role AND am.set_option,
+           mp.depth + 1
+    FROM membership_paths mp
+    JOIN pg_catalog.pg_auth_members am ON am.member = mp.reached_oid
+    JOIN pg_catalog.pg_roles granted ON granted.oid = am.roleid
+    WHERE NOT am.roleid = ANY(mp.oid_path)
+      AND mp.depth < 32
+)
+SELECT po.role_name AS definer_role,
+       mp.role_path,
+       mp.depth,
+       mp.inherits_privileges AS inherited_privilege_path,
+       mp.can_set_role AS set_role_path_reachable
+FROM publication_owner po
+LEFT JOIN membership_paths mp ON TRUE
+ORDER BY mp.depth NULLS FIRST, mp.role_path;
+
+\echo '=== Timetable publication table RLS catalog state ==='
+SELECT n.nspname AS schema_name,
+       c.relname AS table_name,
+       pg_catalog.pg_get_userbyid(c.relowner) AS table_owner,
+       c.relrowsecurity AS row_security_enabled,
+       c.relforcerowsecurity AS row_security_forced,
+       pg_catalog.has_table_privilege(
+           pg_catalog.pg_get_userbyid(p.proowner), c.oid, 'SELECT'
+       ) AS definer_can_select,
+       pg_catalog.has_table_privilege(
+           pg_catalog.pg_get_userbyid(p.proowner), c.oid, 'INSERT'
+       ) AS definer_can_insert,
+       pg_catalog.has_table_privilege(
+           pg_catalog.pg_get_userbyid(p.proowner), c.oid, 'UPDATE'
+       ) AS definer_can_update,
+       pg_catalog.has_table_privilege(
+           pg_catalog.pg_get_userbyid(p.proowner), c.oid, 'DELETE'
+       ) AS definer_can_delete
+FROM pg_catalog.pg_class c
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(
+    'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'
+)
+WHERE n.nspname = 'public'
+  AND c.relname IN ('timetable_versions', 'timetable_publications')
+ORDER BY c.relname;
+
+\echo '=== Timetable publication table RLS policies ==='
+SELECT schemaname, tablename, policyname, permissive, roles,
+       cmd, qual, with_check
+FROM pg_catalog.pg_policies
+WHERE schemaname = 'public'
+  AND tablename IN ('timetable_versions', 'timetable_publications')
+ORDER BY tablename, policyname;
