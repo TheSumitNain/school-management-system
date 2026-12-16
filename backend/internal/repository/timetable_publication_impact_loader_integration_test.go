@@ -88,7 +88,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("commit publication impact fixture: %v", err)
 	}
 
-	repo := NewAcademicRepository(fixture.pool)
+	repo := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: academicYearID, ScopeType: "school_default",
 		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0, Name: "Impact Monday",
