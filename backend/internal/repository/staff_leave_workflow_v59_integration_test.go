@@ -88,6 +88,13 @@ func staffLeaveFixtureDate(month, day int) string {
 	return fmt.Sprintf("%04d-%02d-%02d", staffLeaveFixtureYear(), month, day)
 }
 
+
+func staffLeaveFixtureOffsetDate(days int) time.Time {
+	location, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil { panic(err) }
+	return time.Date(staffLeaveFixtureYear(), time.January, 1, 0, 0, 0, 0, location).AddDate(0, 0, days)
+}
+
 func (f *staffLeaveIntegrationFixture) request(t *testing.T,staffID int64,start,end string) *StaffLeaveRequest {
 	t.Helper()
 	item,err:=f.repo.CreateRequest(f.ctx,f.adminPrincipalID,f.schoolID,StaffLeaveRequest{StaffPrincipalID:staffID,LeaveTypeID:f.leaveTypeID,StartDate:start,EndDate:end,DurationType:"full_day",Reason:"Integration test leave"})
@@ -99,8 +106,8 @@ func TestStaffLeaveWorkflowPostgresIntegration(t *testing.T) {
 	f:=newStaffLeaveIntegrationFixture(t)
 
 	t.Run("concurrent overlapping requests serialize and only one succeeds",func(t *testing.T){
-		start:=time.Now().AddDate(0,0,30).Format("2006-01-02")
-		end:=time.Now().AddDate(0,0,31).Format("2006-01-02")
+		start:=staffLeaveFixtureOffsetDate(30).Format("2006-01-02")
+		end:=staffLeaveFixtureOffsetDate(31).Format("2006-01-02")
 		type result struct{err error}
 		results:=make(chan result,2)
 		startGate:=make(chan struct{})
@@ -139,7 +146,7 @@ func TestStaffLeaveWorkflowPostgresIntegration(t *testing.T) {
 	})
 
 	t.Run("decision permission self approval and audit",func(t *testing.T){
-		request:=f.request(t,f.staffPrincipalID,time.Now().AddDate(0,0,40).Format("2006-01-02"),time.Now().AddDate(0,0,40).Format("2006-01-02"))
+		request:=f.request(t,f.staffPrincipalID,staffLeaveFixtureOffsetDate(40).Format("2006-01-02"),staffLeaveFixtureOffsetDate(40).Format("2006-01-02"))
 		if err:=f.repo.Decide(f.ctx,f.staffPrincipalID,f.schoolID,request.ID,true,nil);!errors.Is(err,ErrStaffLeaveAccessDenied){
 			t.Fatalf("unauthorized staff decision error=%v, want access denied",err)
 		}
@@ -153,7 +160,7 @@ func TestStaffLeaveWorkflowPostgresIntegration(t *testing.T) {
 	})
 
 	t.Run("self approval is denied",func(t *testing.T){
-		request:=f.request(t,f.adminPrincipalID,time.Now().AddDate(0,0,45).Format("2006-01-02"),time.Now().AddDate(0,0,45).Format("2006-01-02"))
+		request:=f.request(t,f.adminPrincipalID,staffLeaveFixtureOffsetDate(45).Format("2006-01-02"),staffLeaveFixtureOffsetDate(45).Format("2006-01-02"))
 		if err:=f.repo.Decide(f.ctx,f.adminPrincipalID,f.schoolID,request.ID,true,nil);!errors.Is(err,ErrStaffLeaveAccessDenied){
 			t.Fatalf("self-approval error=%v, want access denied",err)
 		}
@@ -162,7 +169,7 @@ func TestStaffLeaveWorkflowPostgresIntegration(t *testing.T) {
 		if status!="pending"{t.Fatalf("self-approved request status=%q want pending",status)}
 	})
 	t.Run("concurrent approval and rejection permit exactly one terminal decision",func(t *testing.T){
-		day:=time.Now().AddDate(0,0,47).Format("2006-01-02")
+		day:=staffLeaveFixtureOffsetDate(47).Format("2006-01-02")
 		request:=f.request(t,f.staffPrincipalID,day,day)
 		type decisionResult struct { approve bool; err error }
 		start:=make(chan struct{})
@@ -225,7 +232,7 @@ func TestStaffLeaveWorkflowPostgresIntegration(t *testing.T) {
 	})
 
 	t.Run("request creation audit failure rolls back the request",func(t *testing.T){
-		start:=time.Now().AddDate(0,0,49).Format("2006-01-02")
+		start:=staffLeaveFixtureOffsetDate(49).Format("2006-01-02")
 		if _,err:=f.pool.Exec(f.ctx,`CREATE OR REPLACE FUNCTION public.test_staff_leave_request_audit_failure() RETURNS trigger LANGUAGE plpgsql AS $body$ BEGIN IF NEW.action='staff.leave.requested' THEN RAISE EXCEPTION 'forced request audit failure'; END IF; RETURN NEW; END; $body$`);err!=nil{t.Fatalf("create request audit failure function: %v",err)}
 		if _,err:=f.pool.Exec(f.ctx,`CREATE TRIGGER trg_test_staff_leave_request_audit_failure BEFORE INSERT ON public.audit_events FOR EACH ROW EXECUTE FUNCTION public.test_staff_leave_request_audit_failure()`);err!=nil{t.Fatalf("create request audit failure trigger: %v",err)}
 		t.Cleanup(func(){_,_=f.pool.Exec(context.Background(),`DROP TRIGGER IF EXISTS trg_test_staff_leave_request_audit_failure ON public.audit_events`);_,_=f.pool.Exec(context.Background(),`DROP FUNCTION IF EXISTS public.test_staff_leave_request_audit_failure()`)})
@@ -237,7 +244,7 @@ func TestStaffLeaveWorkflowPostgresIntegration(t *testing.T) {
 		if requestCount!=0||auditCount!=0{t.Fatalf("request audit failure left partial state: request rows=%d audit rows=%d; want both zero",requestCount,auditCount)}
 	})
 	t.Run("audit failure rolls back leave decision",func(t *testing.T){
-		request:=f.request(t,f.staffPrincipalID,time.Now().AddDate(0,0,50).Format("2006-01-02"),time.Now().AddDate(0,0,50).Format("2006-01-02"))
+		request:=f.request(t,f.staffPrincipalID,staffLeaveFixtureOffsetDate(50).Format("2006-01-02"),staffLeaveFixtureOffsetDate(50).Format("2006-01-02"))
 		const triggerName="trg_test_staff_leave_reject_audit_failure"
 		const functionName="test_staff_leave_reject_audit_failure"
 		if _,err:=f.pool.Exec(f.ctx,`CREATE OR REPLACE FUNCTION public.test_staff_leave_reject_audit_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='staff.leave.rejected' THEN RAISE EXCEPTION 'forced audit failure'; END IF; RETURN NEW; END $$`);err!=nil{t.Fatalf("create audit failure function: %v",err)}
@@ -253,7 +260,7 @@ func TestStaffLeaveWorkflowPostgresIntegration(t *testing.T) {
 	})
 
 	t.Run("school scope blocks cross-school cancellation",func(t *testing.T){
-		request:=f.request(t,f.staffPrincipalID,time.Now().AddDate(0,0,55).Format("2006-01-02"),time.Now().AddDate(0,0,55).Format("2006-01-02"))
+		request:=f.request(t,f.staffPrincipalID,staffLeaveFixtureOffsetDate(55).Format("2006-01-02"),staffLeaveFixtureOffsetDate(55).Format("2006-01-02"))
 		if err:=f.repo.Cancel(f.ctx,f.adminPrincipalID,f.schoolID+999999,request.ID);!errors.Is(err,ErrStaffLeaveAccessDenied){
 			t.Fatalf("cross-school cancel error=%v, want access denied",err)
 		}
@@ -262,7 +269,7 @@ func TestStaffLeaveWorkflowPostgresIntegration(t *testing.T) {
 		if status!="pending"{t.Fatalf("cross-school operation changed request status to %q",status)}
 	})
 	t.Run("cancellation audit failure rolls back and successful cancellation is audited once",func(t *testing.T){
-		request:=f.request(t,f.staffPrincipalID,time.Now().AddDate(0,0,56).Format("2006-01-02"),time.Now().AddDate(0,0,56).Format("2006-01-02"))
+		request:=f.request(t,f.staffPrincipalID,staffLeaveFixtureOffsetDate(56).Format("2006-01-02"),staffLeaveFixtureOffsetDate(56).Format("2006-01-02"))
 		if _,err:=f.pool.Exec(f.ctx,`CREATE OR REPLACE FUNCTION public.test_staff_leave_cancel_audit_failure() RETURNS trigger LANGUAGE plpgsql AS $body$ BEGIN IF NEW.action='staff.leave.cancelled' THEN RAISE EXCEPTION 'forced cancellation audit failure'; END IF; RETURN NEW; END; $body$;`);err!=nil{t.Fatalf("create cancellation audit failure function: %v",err)}
 		if _,err:=f.pool.Exec(f.ctx,`CREATE TRIGGER trg_test_staff_leave_cancel_audit_failure BEFORE INSERT ON public.audit_events FOR EACH ROW EXECUTE FUNCTION public.test_staff_leave_cancel_audit_failure()`);err!=nil{t.Fatalf("create cancellation audit failure trigger: %v",err)}
 		t.Cleanup(func(){_,_=f.pool.Exec(context.Background(),`DROP TRIGGER IF EXISTS trg_test_staff_leave_cancel_audit_failure ON public.audit_events`);_,_=f.pool.Exec(context.Background(),`DROP FUNCTION IF EXISTS public.test_staff_leave_cancel_audit_failure()`)})
@@ -428,7 +435,7 @@ func TestStaffLeaveRequestValidationAndTargetEligibilityPostgresIntegration(t *t
 
 func TestStaffLeaveDecisionRejectRequiresReasonAndPersistsAuditPostgresIntegration(t *testing.T) {
 	f:=newStaffLeaveIntegrationFixture(t)
-	request:=f.request(t,f.staffPrincipalID,time.Now().AddDate(0,0,60).Format("2006-01-02"),time.Now().AddDate(0,0,60).Format("2006-01-02"))
+	request:=f.request(t,f.staffPrincipalID,staffLeaveFixtureOffsetDate(60).Format("2006-01-02"),staffLeaveFixtureOffsetDate(60).Format("2006-01-02"))
 	if err:=f.repo.Decide(f.ctx,f.adminPrincipalID,f.schoolID,request.ID,false,nil);!errors.Is(err,ErrInvalidStaffLeave){
 		t.Fatalf("rejection without comment error=%v, want invalid leave",err)
 	}
@@ -723,7 +730,7 @@ func TestSchoolHolidaySupportsInclusiveMultiDayRangesPostgresIntegration(t *test
 
 func TestStaffLeaveDecisionAndCancellationRaceHasOneAuditedWinnerPostgresIntegration(t *testing.T) {
 	f := newStaffLeaveIntegrationFixture(t)
-	day := time.Now().AddDate(0, 0, 70).Format("2006-01-02")
+	day := staffLeaveFixtureOffsetDate(70).Format("2006-01-02")
 	request := f.request(t, f.staffPrincipalID, day, day)
 
 	start := make(chan struct{})
@@ -784,7 +791,7 @@ func TestStaffLeaveDecisionAndCancellationRaceHasOneAuditedWinnerPostgresIntegra
 
 func TestStaffLeaveRequestPaginationPostgresIntegration(t *testing.T) {
 	f := newStaffLeaveIntegrationFixture(t)
-	base := time.Now().AddDate(0, 0, 90)
+	base := staffLeaveFixtureOffsetDate(90)
 	for i := 0; i < 5; i++ {
 		start := base.AddDate(0, 0, i*2).Format("2006-01-02")
 		f.request(t, f.staffPrincipalID, start, start)
@@ -865,7 +872,7 @@ func TestStaffLeaveRequestPaginationPostgresIntegration(t *testing.T) {
 
 func TestStaffLeaveRequestSerializesWithEmploymentInactivationPostgresIntegration(t *testing.T) {
     f := newStaffLeaveIntegrationFixture(t)
-    day := time.Now().AddDate(0, 0, 120).Format("2006-01-02")
+    day := staffLeaveFixtureOffsetDate(120).Format("2006-01-02")
     inactivationTx, err := f.pool.Begin(f.ctx)
     if err != nil { t.Fatalf("begin employment inactivation: %v", err) }
     defer func() { _ = inactivationTx.Rollback(context.Background()) }()
