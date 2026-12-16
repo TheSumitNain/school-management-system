@@ -1442,3 +1442,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 publication reason consistency fix: the impact loader previously validated the normalized reason but kept the raw request string in the candidate plan. It now stores the normalized ASCII-space-trimmed reason, aligning preview plan, publication writer/V129 input and the future canonical assertion payload. Source commit `ed9d23cc`; audit section 153, documentation commit `65423a28`. Existing normalization unit coverage applies; tests and `go vet` **NOT EXECUTED**. No DB, migration, extension, role, grant, key or API startup wiring changed.
+
+
+- 2026-12-16 publication append-plan contract fix: traced the reason through `PrepareTimetablePublicationAppend` and found a second legacy `strings.TrimSpace`/500-rune check that overrode the shared UTF-8 byte contract. The planner now uses `normalizeTimetablePublicationReason`; regression coverage checks 500-byte acceptance, 502-byte rejection and non-ASCII whitespace preservation. Source commits `8b60f9dc`, `447da90b`, `29cf647a`; audit section 154, documentation commit `a36fc0ac`. Tests, gofmt and `go vet` **NOT EXECUTED**. No DB, migration, extension, role, grant, key or API-startup wiring changed.
