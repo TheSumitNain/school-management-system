@@ -10363,3 +10363,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NEXT PENDING:** Review the expanded SQL statically and rely on the targeted Backend CI SQL validation; if CI exposes syntax/compatibility issues, correct only that failure. Then continue with V129 dependency and actor-permission proof design. Do not execute against any DB without explicit approval.
 - **CI:** New code head requires fresh Backend and Frontend CI; no pass is claimed yet.
 - **SAFETY:** No DB access, migration, role/grant change, publisher activation, credentials, secrets, or deployment settings changed.
+
+
+## 2026-12-16 — V129 actor and transaction-proof review
+
+- **DONE:** Confirmed V129's `current_user = school_owner` guard is only a SECURITY DEFINER execution-context check, not invoker authentication. Its actor parameter is caller-supplied and only checked for active same-school membership; no `timetable.manage` authorization is checked in SQL.
+- **LOCKS:** V129 checks current-session advisory lock presence but cannot prove acquisition through the approved Go path and does not prove the school timezone row lock. V124 readiness covers structural timetable readiness only, not impact-loader blockers.
+- **ATOMICITY:** V129 locks the draft version and publication-chain tip and appends atomically; these locks protect chain consistency, not omitted authorization and impact checks.
+- **DOCS:** Audit §192 records exact proof boundaries and assertion fields that must be bound and verified in-transaction.
+- **NEXT PENDING:** Review existing permission schema and HMAC assertion primitives together; define a minimal signed-assertion contract without wiring keys, changing migrations, or activating publisher infrastructure. Verify CI for the audit SQL change before calling it validated.
+- **CI:** Backend CI run `49812293152` remains in progress; Frontend CI `49812293093` build passed and Playwright shards were queued at last observation. No full CI pass is claimed.
+- **SAFETY:** No DB access, migration execution, ACL/role change, publisher activation, credentials, secrets, or deployment settings changed.
