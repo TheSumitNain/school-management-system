@@ -37,7 +37,7 @@ func TestLoadTimetablePublicationImpactPostgresIntegration(t *testing.T) {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	suffix := fmt.Sprint(time.Now().UnixNano())
-	var classID, sectionID, subjectID, teacherID, assignmentID int64
+	var classID, sectionID, subjectID, teacherID, assignmentID, teacherRoleID int64
 	if err := tx.QueryRow(ctx, "INSERT INTO public.classes(school_id,name) VALUES($1,$2) RETURNING id", fixture.schoolID, "Impact Class "+suffix).Scan(&classID); err != nil {
 		t.Fatalf("create impact class: %v", err)
 	}
@@ -55,6 +55,14 @@ func TestLoadTimetablePublicationImpactPostgresIntegration(t *testing.T) {
 		VALUES($1,$2,$3,'Impact Teacher','Teacher','9876543291','teaching','active')`,
 		teacherID, fixture.schoolID, "IM-"+suffix); err != nil {
 		t.Fatalf("create impact teacher profile: %v", err)
+	}
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.roles
+		WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
+		  AND role_key='teacher' AND is_system=TRUE`, fixture.schoolID).Scan(&teacherRoleID); err != nil {
+		t.Fatalf("load impact teacher role: %v", err)
+	}
+	if _, err := tx.Exec(ctx, "INSERT INTO public.principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)", teacherID, teacherRoleID, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("assign impact teacher role: %v", err)
 	}
 	if err := tx.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
