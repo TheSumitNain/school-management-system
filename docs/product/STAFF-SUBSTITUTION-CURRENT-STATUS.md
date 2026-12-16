@@ -1331,3 +1331,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 follow-up: completed the invalid publication version-ID test matrix for both preview and publish handlers (nonnumeric, zero and negative IDs; HTTP 400 and no service call). Source commit `82bb0626ee6b37e2d5c924e7bbe23e84c3cf8fe6`. Focused handler tests and exact-head PostgreSQL/vet validation remain **NOT EXECUTED / PENDING**.
+
+
+- 2026-12-16 follow-up: made the approved-leave-cancellation/publication race assertions non-vacuous by requiring exactly one pre-existing future attendance projection, then verifying it is removed and both cancellation audit events are written. Source commit `c6171df974b9e7f726b68ae9ee111414173d960d`; PostgreSQL tests remain **NOT EXECUTED**.
