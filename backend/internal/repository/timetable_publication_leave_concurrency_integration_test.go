@@ -74,7 +74,7 @@ func TestTimetablePublicationAndStaffLeaveApprovalShareSchoolScheduleMutexPostgr
 	leave := fixture.request(t, fixture.staffPrincipalID, effectiveFrom, effectiveFrom)
 	createPublicationScopeSection(t, ctx, fixture, "Leave approval publication race")
 
-	repo := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool)
+	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID,
 		ScopeType:      "school_default",
@@ -215,7 +215,7 @@ func TestTimetablePublicationAndTeacherAssignmentRevocationShareSchoolScheduleMu
 		t.Fatalf("create teacher-subject assignment: %v", err)
 	}
 
-	repo := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool)
+	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default",
 		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0,
@@ -352,7 +352,7 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 		t.Fatalf("create teacher-subject assignment: %v", err)
 	}
 
-	repo := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool)
+	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default",
 		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0,
@@ -565,7 +565,7 @@ func runTimetablePublicationAssignmentResolutionRace(t *testing.T, publisherFirs
 		t.Fatalf("create linked operational timetable entry: %v", err)
 	}
 
-	repo := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool)
+	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: academicYearID, ScopeType: "school_default",
 		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0,
@@ -715,7 +715,7 @@ func runTimetablePublicationLeaveCancellationRace(t *testing.T, publisherFirst b
 		t.Fatalf("approved future one-day leave has %d attendance projection(s), want exactly 1 before cancellation", initialLeaveProjections)
 	}
 
-	repo := NewAcademicRepositoryWithPublicationDB(fixture.pool, fixture.pool)
+	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID,
 		ScopeType:      "school_default",
