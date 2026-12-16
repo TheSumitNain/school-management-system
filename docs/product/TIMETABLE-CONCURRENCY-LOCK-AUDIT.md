@@ -2393,3 +2393,11 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - The test now resolves school-local today through the attendance calendar snapshot, chooses the next Monday as the effective date, and creates an active academic year spanning 30 days before today through 335 days after today. The original teacher assignment starts today; the substitute assignment starts on the selected Monday.
 - Source commit: `63a87172a2b7e6e81b5edb739d81354eaa7a2e05`. Source inspection confirms no hard-coded ISO calendar dates remain in this test.
 - **NOT EXECUTED:** the detachment PostgreSQL integration test, broader publication integration suite and `go vet` remain pending. No runtime code, migration, persistent database, role/grant or operational timetable read path changed.
+
+
+## 2026-12-16 — Staff-leave fixture year is pinned per fixture instance
+
+- Stored the computed school-local fixture year and its timezone location on `staffLeaveIntegrationFixture`; all workflow/holiday date helpers now derive from that immutable fixture instance rather than recalculating `time.Now()` on each call.
+- This removes a New-Year-midnight race where a long-running test could create its academic year in one calendar year and later generate request/holiday dates in the next. Relative offsets and deliberately invalid date cases retain their prior semantics.
+- Source commit: `9d2c6ae7a8b5b0564e6725fcec083bcd7ddadce1`. Source scan shows no old global date helper references, hard-coded ISO calendar dates, or wall-clock-relative request offsets in the workflow test file.
+- **NOT EXECUTED:** focused Go/PostgreSQL integration and `go vet` remain pending; no test pass is claimed.
