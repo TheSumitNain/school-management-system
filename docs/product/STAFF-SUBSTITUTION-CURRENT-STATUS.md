@@ -1268,3 +1268,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Compile-readiness follow-up added the missing `net/http` test import in commit `9d3e64462c757e5ae408dc72a7988e98a6e7bcfe`; focused tests remain pending.
 
 - Publication handler boundary coverage now also includes missing authenticated middleware scope for preview and publish (HTTP 401; no service call), commit `f4c4d768940c52e80c790e7f36e24460cb791ee4`. Focused handler tests and exact-head integration validation remain pending.
+
+
+## 2026-12-16 — Publication/write-lock cross-domain review
+
+- Compared publication's timezone-row-lock → school-schedule-mutex prefix with assignment create/revoke/end/resolve, substitution create/cancel/replace, and leave create/decide/cancel. All inspected supported mutators acquire the same outer serialization boundary before their domain-specific locks.
+- Leave approval then acquires the per-staff timeline lock and V72 substitution-slot locks; assignment end takes assignment/entry row locks after the school mutex. No source-level lock-order inversion was demonstrated.
+- Publication impact checks assignment/employment eligibility and detached future substitution/uncovered records. Approved leave remains date-specific operational absence, not an assignment revocation; no product invariant currently justifies treating every approved leave as a publication blocker.
+- **PENDING:** deterministic PostgreSQL publication-vs-leave and publication-vs-assignment lifecycle interleavings, followed by exact-head PostgreSQL integration and `go vet`. No tests run or pass claimed; no persistent DB, migration, roles/grants, or operational timetable reads changed.
