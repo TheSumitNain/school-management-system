@@ -3,7 +3,6 @@ package repository
 import (
 	"fmt"
 	"sort"
-	"time"
 )
 
 // TimetablePublicationDateConflict associates an allocation conflict with the
