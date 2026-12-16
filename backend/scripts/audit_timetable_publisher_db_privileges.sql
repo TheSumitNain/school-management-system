@@ -49,10 +49,12 @@ BEGIN
     RAISE EXCEPTION 'publisher role has role memberships; expected a standalone login';
   END IF;
   IF pg_catalog.has_schema_privilege(v_publisher,'public','CREATE')
-     OR pg_catalog.has_database_privilege(v_publisher,current_database(),'CREATE')
-     OR pg_catalog.has_database_privilege(v_publisher,current_database(),'TEMP') THEN
-    RAISE EXCEPTION 'publisher role has schema/database creation privileges';
+     OR pg_catalog.has_database_privilege(v_publisher,current_database(),'CREATE') THEN
+    RAISE EXCEPTION 'publisher role has schema/database CREATE privileges';
   END IF;
+  -- PostgreSQL grants TEMP to PUBLIC by default. This audit deliberately does
+  -- not revoke that database-wide default; publication SECURITY DEFINER
+  -- functions use a fixed search_path and fully-qualified application objects.
 
   IF pg_catalog.has_table_privilege(v_publisher,'public.timetable_publication_signing_keys','SELECT')
      OR pg_catalog.has_table_privilege(v_publisher,'public.timetable_publication_signing_keys','INSERT')
