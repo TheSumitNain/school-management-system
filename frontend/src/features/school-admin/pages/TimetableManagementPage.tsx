@@ -351,6 +351,54 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
   }
 
+  async function loadPublicationPreview() {
+    if (!selectedVersionID || !publicationEffectiveFrom || publicationPreviewLoading || publicationSaving) return;
+    setPublicationPreviewLoading(true);
+    setPublicationError("");
+    setPublicationSuccess("");
+    try {
+      const result = await previewTimetableVersionPublication(selectedVersionID, publicationEffectiveFrom);
+      setPublicationPreview(result.preview);
+    } catch (reason) {
+      setPublicationPreview(null);
+      const message = errorText(reason);
+      setPublicationError(message);
+      notifyToast("error", message);
+    } finally {
+      setPublicationPreviewLoading(false);
+    }
+  }
+
+  async function confirmPublication() {
+    if (!selectedVersionID || !publicationPreview?.can_publish || !publicationEffectiveFrom ||
+        !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving) return;
+    setPublicationSaving(true);
+    setPublicationError("");
+    setPublicationSuccess("");
+    try {
+      const result = await publishTimetableVersion(selectedVersionID, {
+        effective_from: publicationEffectiveFrom,
+        reason: publicationReason.trim(),
+      });
+      setPublicationSuccess(result.message || "Timetable version published successfully.");
+      notifyToast("success", result.message || "Timetable version published successfully.");
+      setPublicationPreview(null);
+      setPublicationReason("");
+      const versionsResult = await getTimetableVersions(yearID);
+      setVersions(versionsResult.versions ?? []);
+      const publishedVersion = (versionsResult.versions ?? []).find(item => item.id === selectedVersionID);
+      if (publishedVersion) await loadVersionConfiguration(publishedVersion);
+    } catch (reason) {
+      const message = errorText(reason);
+      setPublicationError(message);
+      notifyToast("error", message);
+      // A preview is advisory only. Force a fresh preview after any publish failure.
+      setPublicationPreview(null);
+    } finally {
+      setPublicationSaving(false);
+    }
+  }
+
   function getVersionPeriodDraft(timingSetID: number) {
     return versionPeriodDrafts[timingSetID] ?? {
       period_number: String(Math.max(0, ...versionPeriods.filter(period => period.timing_set_id === timingSetID).map(period => period.period_number)) + 1),
