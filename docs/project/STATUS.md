@@ -10512,3 +10512,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PENDING:** Wait for the two existing Playwright shards and record the final Frontend CI conclusion. Do not dispatch duplicate runs.
 - **SAFETY:** All database lifecycle checks used disposable CI PostgreSQL and synthetic test fingerprints. No local or production database, production role/password, secret manager, extension, migration, ACL, pool setting, or deployment was changed.
 - **USER FLOW:** Security remains backend-only; timetable publication stays a single simple school-admin action.
+
+
+## CURRENT STATUS — Publisher provisioning safety tests validated on exact head (2026-12-16)
+
+- **BACKEND CI PASS:** PR run 49835378232 and push run 49835361174 both completed successfully on exact head e12b4719f4643fcda669e80d7e6229a982c3f2bb. Go tests, PostgreSQL integration and vet passed.
+- **FRONTEND CI PASS:** PR run 49835378442 completed successfully on the same head. TypeScript/Vite production build and Playwright browser acceptance shards 1/4, 2/4, 3/4 and 4/4 all passed.
+- **NEW COVERAGE:** CI now verifies publisher-role provisioning idempotency and fail-closed rejection of an unexpected connection limit, CREATEDB attribute, and inbound/outbound role memberships. These mutations are confined to disposable CI PostgreSQL and are restored before subsequent checks.
+- **SAFETY / UX:** No local or production DB, role, secret, migration, ACL, deployment or pool setting was changed. Production activation still requires separate explicit approval. School-admin publishing remains one simple action with signing/key/replay controls hidden in the backend.
