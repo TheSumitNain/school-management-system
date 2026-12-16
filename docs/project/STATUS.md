@@ -1,3 +1,15 @@
+## CURRENT STATUS — Publication impact loader PostgreSQL integration added (2026-12-16)
+
+- **DONE (implementation):** Read-only loader resolves hypothetical candidate publication across all affected sections/dates and default/override chains, filters each section to its selected version, loads effective entries, and detects cross-section teacher/section/room overlaps.
+- **DONE (hard-blocker collection):** Checks each affected date against exact non-revoked teacher-subject assignment scope/date range, active staff employment/end date and active login. Reports active substitutions and open uncovered decisions only for effective lesson/date pairs on or after school-local today.
+- **DONE (test added, CI pending):** Added PostgreSQL integration coverage that builds a ready Monday-only draft schedule with an active teacher/assignment, runs the real loader, asserts no conflict/blocker, validates the hypothetical plan and verifies the publication ledger remains unchanged.
+- **RUNNING:** Backend CI `49717911811` for code/test head `8f775e2633e5fa9d6cf0af0801a83af15f37d3f1`; PR Backend CI `49717918656` pending. Earlier runs cancelled after subsequent code changes; do not count them as validation.
+- **PENDING:** Integration coverage for mixed default/override resolution, assignment expiry/revocation and operational blockers; then atomic owner-controlled publication transaction with timezone lock → schedule mutex, full in-transaction revalidation, append-only ledger + version status + audit in one transaction, rollback and both transaction-order PostgreSQL races.
+- **LIMIT:** Loader is read-only and does not publish. It is not a publish token; atomic revalidation is mandatory.
+- No migration, route, persistent database, role, grant, production setting or operational consumer changed. `school_management` untouched. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Read-only publication impact loader (2026-12-16)
 
 - **DONE (implementation):** Loader resolves hypothetical candidate publication across all affected sections/dates and default/override chains, filters each section to its selected version, loads effective entries, and detects cross-section teacher/section/room overlaps.
