@@ -42,7 +42,7 @@ type TimetablePublicationAssertion struct {
 // PostgreSQL verifier: each field is encoded as decimal UTF-8 byte length,
 // colon, then field bytes. A nullable predecessor uses the unique -1: marker.
 func (a TimetablePublicationAssertion) CanonicalBytes() ([]byte, error) {
-	if strings.TrimSpace(a.KeyID) == "" ||
+	if strings.TrimSpace(a.KeyID) == "" || strings.TrimSpace(a.KeyID) != a.KeyID ||
 		a.ActorPrincipalID <= 0 || a.SchoolID <= 0 ||
 		a.AcademicYearID <= 0 || a.TimetableVersionID <= 0 ||
 		a.IssuedAt.IsZero() || a.Nonce == ([32]byte{}) {
@@ -77,14 +77,14 @@ func (a TimetablePublicationAssertion) CanonicalBytes() ([]byte, error) {
 		strconv.FormatInt(a.TimetableVersionID, 10),
 		a.EffectiveFrom,
 		reason,
-		strconv.FormatInt(a.IssuedAt.UTC().Unix(), 10),
-		hex.EncodeToString(a.Nonce[:]),
 	}
 	payload := make([]byte, 0, 256+len(reason))
 	for _, field := range fields {
 		payload = append(payload, assertionField(field)...)
 	}
 	payload = append(payload, []byte(predecessor)...)
+	payload = append(payload, assertionField(strconv.FormatInt(a.IssuedAt.UTC().Unix(), 10))...)
+	payload = append(payload, assertionField(hex.EncodeToString(a.Nonce[:]))...)
 	return payload, nil
 }
 
