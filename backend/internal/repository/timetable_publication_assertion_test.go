@@ -248,3 +248,24 @@ func TestTimetablePublicationAssertionIssuedAtUsesUTCUnixSecondPrecision(t *test
 		t.Fatal("different Unix seconds produced the same canonical payload")
 	}
 }
+
+func TestTimetablePublicationAssertionKeyIDUsesCanonicalASCIIAllowlist(t *testing.T) {
+	assertion := validTimetablePublicationAssertion()
+	assertion.KeyID = strings.Repeat("K", 64)
+	if _, err := assertion.CanonicalBytes(); err != nil {
+		t.Fatalf("accepted maximum-length canonical key ID: %v", err)
+	}
+
+	for _, invalid := range []string{
+		strings.Repeat("K", 65),
+		"key/2026",
+		"key id",
+		"clé-2026",
+	} {
+		assertion := validTimetablePublicationAssertion()
+		assertion.KeyID = invalid
+		if _, err := assertion.CanonicalBytes(); err == nil {
+			t.Errorf("accepted invalid key ID %q", invalid)
+		}
+	}
+}
