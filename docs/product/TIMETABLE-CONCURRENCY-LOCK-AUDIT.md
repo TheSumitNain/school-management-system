@@ -3733,3 +3733,14 @@ Extended the existing read-only `assert_migration_object_ownership.sql` CI check
 The check resolves the exact seven-argument function through `regprocedure`, avoiding an ambiguous name-only match. This complements the V129 migration's own security assertions and makes the migration-owner audit explicitly cover the two critical SECURITY DEFINER hardening properties. It does not alter grants or remove the existing `school_runtime` EXECUTE grant; direct-call authorization remains a separate blocked trust-boundary issue.
 
 This is a CI test-intent change only. No database, role, grant, migration, extension, secret or deployment setting changed. No manual workflow dispatch was made.
+
+
+## 166. Publication direct-call test boundary review (2026-12-16)
+
+Reviewed the current publication writer unit tests and V129 migration/CI path. The Go tests cover the fail-closed publisher connection boundary (no fallback to the runtime pool), dedicated PZ001 error mapping, and HMAC canonicalization/signature primitives. They do not execute the V129 SQL function as `school_runtime`, nor do they prove that a direct caller is rejected for missing or invalid authorization evidence.
+
+The CI migration-owner audit runs after migrations and now checks the exact V129 function owner, SECURITY DEFINER flag, pinned search path and PUBLIC EXECUTE absence. The runtime privilege audit inventories effective function EXECUTE ACLs, but it is observational and intentionally does not assert that the current V129 runtime grant is safe.
+
+No SQL direct-call negative test was added: V129 has no database-side assertion verifier/replay ledger, and its current runtime EXECUTE grant remains an acknowledged trust-boundary defect. Adding a test that treats the current behavior as an acceptable contract would institutionalize the bypass; adding a rejection test would fail until the separately approved verifier and publisher ACL contract exist. Keep this test gap explicit and blocked rather than masking it with a mock or a test-only grant change.
+
+No database, role, grant, migration, extension, secret, or deployment setting changed. No duplicate CI workflow was dispatched.
