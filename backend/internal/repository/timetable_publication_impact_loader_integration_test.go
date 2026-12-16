@@ -276,7 +276,15 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		}()
 	}
 	close(startPublishers)
-	waitForPublicationLockWait(t, ctx, writerBarrier, "%public.schools%", 2)
+	select {
+	case result := <-results:
+		t.Fatalf("publisher completed before the writer released the held period row: %v", result.err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	publisherWaitQueries := waitForPublicationLockWait(t, ctx, writerBarrier, "", 2)
+	if strings.Count(strings.ToLower(strings.Join(publisherWaitQueries, "\n")), "schools") < 2 {
+		t.Fatalf("both publishers should be waiting on the school timezone row before the writer releases: %q", publisherWaitQueries)
+	}
 	if err := writerBarrier.Commit(ctx); err != nil { t.Fatalf("release writer-first period row barrier: %v", err) }
 	if err := <-writerResult; err != nil { t.Fatalf("schedule writer failed in writer-first race: %v", err) }
 	publishers.Wait()
