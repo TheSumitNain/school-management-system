@@ -1293,3 +1293,5 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - Expected final state: assignment revoked and independent empty timetable candidate published.
 - **RUNNING / NOT YET ACCEPTED:** both leave-approval and assignment-revocation interleaving test cases are committed but have not been executed.
 - **PENDING:** exact-head PostgreSQL integration and `go vet`; inspect any fixture/test failure before expanding to replacement/end-assignment variants. No persistent DB, migration, roles/grants, or operational timetable reads changed.
+
+- 2026-12-16 follow-up: added PostgreSQL publication-vs-`EndTeacherSubjectAssignment` mutex barrier coverage (no linked timetable entries). It asserts both writers queue on the shared school mutex and then independently commit, preserving the inclusive assignment end date and published candidate. Source is committed but **not executed**; exact-head PostgreSQL integration and vet remain pending.
