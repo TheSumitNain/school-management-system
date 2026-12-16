@@ -42,9 +42,6 @@ INSERT INTO public.timetable_publication_signing_keys(
   TRUE,
   NULL
 )
-ON CONFLICT (key_id) DO UPDATE
-  SET key_fingerprint=EXCLUDED.key_fingerprint,
-      signing_enabled=TRUE,
-      verify_until=NULL;
+;
 
 COMMIT;
