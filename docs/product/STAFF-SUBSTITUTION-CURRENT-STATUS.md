@@ -1299,3 +1299,11 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - 2026-12-16 follow-up: added an unexecuted PostgreSQL integration scenario for publication racing linked teacher-assignment end-with-resolution. It checks shared-mutex serialization and the final removed-entry, assignment-end, and publication states. Exact-head integration and vet remain pending.
 
 - Fixture correction: linked assignment-end resolution race now creates a dedicated active academic year spanning school-local today and the next Monday, rather than reusing the leave fixture's future-only year. Test remains unexecuted.
+
+
+## 2026-12-16 — Publication/assignment resolution fixture follow-up
+
+- Reviewed the linked-entry impact path: when no prior publication exists, the existing-state resolver selects legacy entries as the before-state; an empty school-default candidate detaches that future legacy entry. If publication wins the mutex, it sees the eligible assignment and no active cover blocker; if assignment resolution wins, publication reloads after the entry is removed. Both serial orders are expected to commit.
+- Corrected the test's academic-year fixture to span school-local today and the next Monday. This resolves the mismatch between the leave fixture's 2027-only year and the linked assignment end-date rule.
+- The lock-wait helper filters on the exact school-schedule advisory lock key and only ungranted advisory locks; it waits for both operations before releasing the barrier.
+- **NOT EXECUTED:** source review only. Exact-head PostgreSQL integration and `go vet` remain pending.
