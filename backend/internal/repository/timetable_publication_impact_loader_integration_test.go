@@ -255,25 +255,44 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("remove forced publication audit failure function: %v", err)
 	}
 
+	// Writer-first order: a real period edit owns timezone + schedule mutex,
+	// then waits on the period row. Both publishers must queue behind it.
+	legacyPeriod, err := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, 1, "Publication Race Period", "11:00", "11:40", false)
+	if err != nil { t.Fatalf("create legacy period for writer/publisher race: %v", err) }
+	writerBarrier, err := fixture.pool.Begin(ctx)
+	if err != nil { t.Fatalf("begin writer-first period row barrier: %v", err) }
+	if err := writerBarrier.QueryRow(ctx, "SELECT id FROM public.timetable_periods WHERE id=$1 FOR UPDATE", legacyPeriod.ID).Scan(new(int64)); err != nil {
+		t.Fatalf("hold legacy period row for writer-first race: %v", err)
+	}
+	writerResult := make(chan error, 1)
+	go func() {
+		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Updated", "11:05", "11:45", false)
+		writerResult <- writeErr
+	}()
+	waitForPublicationLockWait(t, ctx, fixture.pool, "%FROM timetable_periods%", 1)
+
 	type publishResult struct {
 		publication *TimetablePublication
 		err         error
 	}
-	start := make(chan struct{})
+	startPublishers := make(chan struct{})
 	results := make(chan publishResult, 2)
 	var publishers sync.WaitGroup
 	for i := 0; i < 2; i++ {
 		publishers.Add(1)
 		go func() {
 			defer publishers.Done()
-			<-start
+			<-startPublishers
 			publication, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
 				EffectiveFrom: effectiveFrom, Reason: "Initial timetable publication atomic integration",
 			})
 			results <- publishResult{publication: publication, err: publishErr}
 		}()
 	}
-	close(start)
+	close(startPublishers)
+	waitForPublicationLockWait(t, ctx, fixture.pool, "%lock_school_timezone_row%", 2)
+	if err := writerBarrier.Commit(ctx); err != nil { t.Fatalf("release writer-first period row barrier: %v", err) }
+	if err := <-writerResult; err != nil { t.Fatalf("schedule writer failed in writer-first race: %v", err) }
 	publishers.Wait()
 	close(results)
 	var published *TimetablePublication
@@ -291,8 +310,9 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("concurrent timetable publication returned unexpected error: %v", result.err)
 	}
 	if successes != 1 || conflicts != 1 || published == nil {
-		t.Fatalf("concurrent publication outcomes: successes=%d conflicts=%d publication=%+v; want one success and one stable conflict", successes, conflicts, published)
+		t.Fatalf("writer-first publication outcomes: successes=%d conflicts=%d publication=%+v; want one winner and one stable conflict", successes, conflicts, published)
 	}
+
 	if published.TimetableVersionID != version.ID || published.EffectiveFrom != effectiveFrom {
 		t.Fatalf("unexpected published ledger row: %+v", published)
 	}
