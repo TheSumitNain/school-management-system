@@ -367,6 +367,10 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	versionBarrier, err := fixture.pool.Begin(ctx)
 	if err != nil { t.Fatalf("begin publisher-first version row barrier: %v", err) }
 	defer func() { _ = versionBarrier.Rollback(context.Background()) }()
+	var versionBarrierPID int32
+	if err := versionBarrier.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&versionBarrierPID); err != nil {
+		t.Fatalf("read version barrier backend pid: %v", err)
+	}
 	if err := versionBarrier.QueryRow(ctx, "SELECT id FROM public.timetable_versions WHERE id=$1 FOR UPDATE", secondVersion.ID).Scan(new(int64)); err != nil {
 		t.Fatalf("hold second draft row for publisher-first race: %v", err)
 	}
@@ -379,7 +383,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	}()
 	// The publisher is blocked by the draft-row barrier only after it has
 	// acquired the school timezone SHARE lock and schedule mutex.
-	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "", "transactionid", 1, publisherResult)
+	waitForPublicationLockWaitBlockedBy(t, ctx, versionBarrier, "%timetable_versions%", "transactionid", versionBarrierPID, publisherResult)
 
 	timezoneBarrier, err := fixture.pool.Begin(ctx)
 	if err != nil { t.Fatalf("begin publisher-first timezone row barrier: %v", err) }
