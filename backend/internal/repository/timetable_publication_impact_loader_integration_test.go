@@ -126,7 +126,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, overrideVersion.ID, overrideSectionID, overrideAssignmentID, overridePeriod.ID, 1, nil); err != nil {
 		t.Fatalf("create override timetable entry: %v", err)
 	}
-	if _, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, overrideVersion.ID, PublishTimetableVersionInput{
+	if _, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, overrideVersion.ID, PublishTimetableVersionInput{
 		EffectiveFrom: effectiveFrom, Reason: "Existing section override",
 	}); err != nil {
 		t.Fatalf("publish existing section override: %v", err)
@@ -220,7 +220,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	`, auditTrigger, auditFunction)); err != nil {
 		t.Fatalf("install forced publication audit failure trigger: %v", err)
 	}
-	_, rollbackErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, PublishTimetableVersionInput{
+	_, rollbackErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
 		EffectiveFrom: effectiveFrom, Reason: "Verify atomic publication rollback",
 	})
 	if rollbackErr == nil {
@@ -259,7 +259,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		go func() {
 			defer publishers.Done()
 			<-start
-			publication, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, PublishTimetableVersionInput{
+			publication, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
 				EffectiveFrom: effectiveFrom, Reason: "Initial timetable publication atomic integration",
 			})
 			results <- publishResult{publication: publication, err: publishErr}
