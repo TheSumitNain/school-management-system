@@ -38,6 +38,7 @@
 
 ---
 - **2026-12-16 publisher credential boundary follow-up:** extended the environment-loading regression so a nonblank publisher password containing leading spaces and a trailing tab is preserved byte-for-byte through `config.Load` and remains valid under the explicit nonblank publisher policy. This confirms no secret normalization at the environment boundary; no production code change or DB connection. Audit section 150. Tests and go vet **NOT EXECUTED**.
+- **2026-12-16 publisher boundary re-review:** rechecked the opt-in connector, explicit repository publisher dependency, live authorization, timezone/advisory-lock order, impact reload, V129 transaction scope, URL credential escaping and fail-closed/error-mapping tests. No additional source defect established; source inspection only, not runtime/restricted-role proof. Audit section 151. Tests and go vet **NOT EXECUTED**.
 
 ---
 
