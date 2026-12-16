@@ -28,13 +28,20 @@ type TimetablePublicationOperationalBlocker struct {
 }
 
 type TimetablePublicationImpactSnapshot struct {
-	Plan          TimetablePublicationAppendPlan       `json:"plan"`
-	AffectedDates []string                              `json:"affected_dates"`
-	Selections    []TimetablePublicationImpactSelection `json:"selections"`
-	Entries       []TimetableEntry                      `json:"-"`
-	Conflicts     []TimetablePublicationDateConflict    `json:"conflicts"`
-	Blockers      []TimetablePublicationOperationalBlocker `json:"blockers"`
-	Readiness     TimetableVersionReadiness             `json:"readiness"`
+	Plan                   TimetablePublicationAppendPlan           `json:"plan"`
+	EffectiveFrom          string                                    `json:"effective_from"`
+	EffectiveUntilExclusive string                                   `json:"effective_until_exclusive"`
+	AffectedDates          []string                                  `json:"affected_dates"`
+	AffectedSections       []int64                                   `json:"affected_sections"`
+	AffectedTeachers       []int64                                   `json:"affected_teachers"`
+	AffectedRooms          []string                                  `json:"affected_rooms"`
+	Selections             []TimetablePublicationImpactSelection    `json:"selections"`
+	Entries                []TimetableEntry                         `json:"-"`
+	Conflicts              []TimetablePublicationDateConflict        `json:"conflicts"`
+	Blockers               []TimetablePublicationOperationalBlocker `json:"blockers"`
+	Warnings               []string                                  `json:"warnings"`
+	CanPublish             bool                                      `json:"can_publish"`
+	Readiness              TimetableVersionReadiness                `json:"readiness"`
 }
 
 
@@ -222,10 +229,13 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 
 	snapshot := &TimetablePublicationImpactSnapshot{
-		Plan: *plan, AffectedDates: affectedDates,
+		Plan: *plan, EffectiveFrom: plan.Publication.EffectiveFrom,
+		EffectiveUntilExclusive: plan.EffectiveUntilExclusive,
+		AffectedDates: affectedDates, AffectedSections: make([]int64, 0),
+		AffectedTeachers: make([]int64, 0), AffectedRooms: make([]string, 0),
 		Selections: make([]TimetablePublicationImpactSelection, 0),
 		Entries: make([]TimetableEntry, 0), Conflicts: make([]TimetablePublicationDateConflict, 0),
-		Blockers: make([]TimetablePublicationOperationalBlocker, 0), Readiness: readiness,
+		Blockers: make([]TimetablePublicationOperationalBlocker, 0), Warnings: []string{}, Readiness: readiness,
 	}
 	selectedVersionIDs := map[int64]struct{}{candidate.VersionID: {}}
 	selectedByDate := make(map[string]map[int64]int64, len(affectedDates))
@@ -404,7 +414,15 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		return snapshot.Blockers[i].Kind < snapshot.Blockers[j].Kind
 	})
 
+	affectedSectionSet := make(map[int64]struct{})
+	affectedTeacherSet := make(map[int64]struct{})
+	affectedRoomSet := make(map[string]struct{})
 	for _, date := range affectedDates {
+		for sectionID, selectedVersionID := range selectedByDate[date] {
+			if selectedVersionID == candidate.VersionID {
+				affectedSectionSet[sectionID] = struct{}{}
+			}
+		}
 		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationDate(
 			snapshot.Entries, selectedByDate[date], date,
 		)
@@ -421,7 +439,23 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		for _, conflict := range dayConflicts {
 			snapshot.Conflicts = append(snapshot.Conflicts, TimetablePublicationDateConflict{Date: date, Conflict: conflict})
 		}
+		for _, entry := range effectiveEntries {
+			if entry.TimetableVersionID == nil || *entry.TimetableVersionID != candidate.VersionID {
+				continue
+			}
+			affectedTeacherSet[entry.TeacherPrincipalID] = struct{}{}
+			if entry.Room != nil && *entry.Room != "" {
+				affectedRoomSet[*entry.Room] = struct{}{}
+			}
+		}
 	}
+	for id := range affectedSectionSet { snapshot.AffectedSections = append(snapshot.AffectedSections, id) }
+	for id := range affectedTeacherSet { snapshot.AffectedTeachers = append(snapshot.AffectedTeachers, id) }
+	for room := range affectedRoomSet { snapshot.AffectedRooms = append(snapshot.AffectedRooms, room) }
+	sort.Slice(snapshot.AffectedSections, func(i,j int) bool { return snapshot.AffectedSections[i] < snapshot.AffectedSections[j] })
+	sort.Slice(snapshot.AffectedTeachers, func(i,j int) bool { return snapshot.AffectedTeachers[i] < snapshot.AffectedTeachers[j] })
+	sort.Strings(snapshot.AffectedRooms)
+	snapshot.CanPublish = len(snapshot.Conflicts) == 0 && len(snapshot.Blockers) == 0
 	return snapshot, nil
 }
 
