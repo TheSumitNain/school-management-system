@@ -1,3 +1,15 @@
+## CURRENT STATUS — Timetable publication preview/confirm UI added (2026-12-16)
+
+- **DONE:** Typed frontend API clients for publication preview and publish match approved routes; no client academic year/scope/predecessor fields.
+- **DONE:** Version manager supports effective-date preview, displays affected dates/sections/teachers/rooms, conflicts, structured blockers, warnings and `can_publish`; requires reason and explicit Confirm publish.
+- **DONE:** Configuration controls disabled while publishing; failed publish clears stale preview so the user must re-preview; backend still revalidates atomically.
+- **DONE (E2E added):** Tests preview request shape, impact display, reason-gated confirmation, publish request shape and published version state.
+- **RUNNING:** Frontend CI `49724447969` build in progress. Backend CI `49724441534` queued; PR Backend CI `49724447925` pending for code head `0bb488aff41bf6f954c0c7b58b675d5a72f14c22`.
+- **PENDING:** Exact-head backend concurrency/integration CI and frontend E2E CI. Operational timetable reads remain unchanged; no publication-ledger activation.
+- No persistent `school_management`, production DB, role/grant setup or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publish response completed; assignment blocker fixture corrected (2026-12-16)
 
 - **DONE:** Publish response includes `published_at`, derived `effective_until_exclusive`, snake_case ledger fields and success message.
