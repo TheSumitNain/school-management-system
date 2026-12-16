@@ -1,0 +1,103 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+type PublishTimetableVersionInput struct {
+	EffectiveFrom string
+	Reason        string
+}
+
+func timetablePublicationWriteError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "40001":
+			return ErrTimetablePublicationConflict
+		case "23505":
+			if pgErr.ConstraintName == "ux_timetable_publications_version_once" ||
+				pgErr.ConstraintName == "ux_timetable_publications_successor" ||
+				pgErr.ConstraintName == "ux_timetable_publications_default_effective_from" ||
+				pgErr.ConstraintName == "ux_timetable_publications_section_effective_from" {
+				return ErrTimetablePublicationConflict
+			}
+		}
+	}
+	return timetableWriteError(err)
+}
+
+// PublishTimetableVersion revalidates the complete read-only impact inside the
+// same transaction that appends the immutable publication, changes version
+// status, and writes the audit event. The preview is never used as a token.
+func (r *AcademicRepository) PublishTimetableVersion(
+	ctx context.Context,
+	actorID, schoolID, academicYearID, versionID int64,
+	input PublishTimetableVersionInput,
+) (*TimetablePublication, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || academicYearID <= 0 || versionID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin timetable publication: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, err
+	}
+	timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil {
+		return nil, calendarErr
+	}
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil {
+		return nil, err
+	}
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+		return nil, err
+	}
+
+	txRepository := NewAcademicRepository(tx)
+	impact, err := txRepository.LoadTimetablePublicationImpact(
+		ctx, actorID, schoolID, academicYearID, versionID,
+		TimetablePublicationImpactInput{EffectiveFrom: input.EffectiveFrom, Reason: input.Reason},
+	)
+	if err != nil {
+		return nil, err
+	}
+	if len(impact.Conflicts) > 0 || len(impact.Blockers) > 0 {
+		return nil, ErrTimetablePublicationBlocked
+	}
+
+	var predecessor any
+	if impact.Plan.Publication.SupersedesPublicationID != nil {
+		predecessor = *impact.Plan.Publication.SupersedesPublicationID
+	}
+	var publication TimetablePublication
+	err = tx.QueryRow(ctx, `
+		SELECT id,school_id,academic_year_id,scope_type,section_id,
+		       day_scope_type,weekday_mask,priority,timetable_version_id,
+		       to_char(effective_from,'YYYY-MM-DD'),supersedes_publication_id
+		FROM public.publish_timetable_version($1,$2,$3,$4,$5::date,$6,$7)`,
+		actorID, schoolID, academicYearID, versionID,
+		impact.Plan.Publication.EffectiveFrom, impact.Plan.Reason, predecessor,
+	).Scan(
+		&publication.ID, &publication.SchoolID, &publication.AcademicYearID,
+		&publication.ScopeType, &publication.SectionID, &publication.DayScopeType,
+		&publication.WeekdayMask, &publication.Priority, &publication.TimetableVersionID,
+		&publication.EffectiveFrom, &publication.SupersedesPublicationID,
+	)
+	if err != nil {
+		return nil, timetablePublicationWriteError(fmt.Errorf("append timetable publication: %w", err))
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit timetable publication: %w", err)
+	}
+	return &publication, nil
+}
