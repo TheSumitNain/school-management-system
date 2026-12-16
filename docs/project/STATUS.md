@@ -1,3 +1,16 @@
+## CURRENT STATUS — Schedule-mutex race observer corrected (2026-12-16)
+
+- **DONE:** Publication preview/confirm frontend flow; Frontend CI [49724576551](https://github.com/TheSumitNain/school-management-system/actions/runs/49724576551) passed build and all four Playwright shards.
+- **DONE:** Detached legacy blocker fixture now uses a valid active teacher assignment and asserts the two intended detached-record blockers; prior CI failure from expired candidate assignment has been removed.
+- **DIAGNOSED:** Writer-first period-row wait is observable; timezone-row lock is compatible across tenant writers, so publishers and schedule writers contend on the exclusive `school-schedule-write:` advisory mutex rather than waiting on `public.schools`.
+- **DONE (test correction):** Both transaction-order race observers now watch the shared schedule mutex. Writer-first captures the actual blocked SQL and asserts the period row lock target. Observer uses the held barrier connection; no extra pool connection is consumed.
+- **FAILED / SUPERSEDED:** Backend CI `49729964106` and `49730453800` did not validate the mutex race; the latter confirmed the incorrect timezone-row observation assumption.
+- **RUNNING:** Backend CI `49731105314` for code/test head `eb3392c9e9d97dadeb05295726101c7b176dc1c4`.
+- **PENDING:** Accept both transaction-order races and the exact-head PostgreSQL suite. Then proceed with coordinated operational consumer migration; do not switch only the timetable grid.
+- No persistent `school_management`, production DB, role/grant setup or production setting changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — PostgreSQL publication race observer corrected (2026-12-16)
 
 - **DONE:** Frontend Preview/Confirm flow is implemented; exact-head Frontend CI [49724576551](https://github.com/TheSumitNain/school-management-system/actions/runs/49724576551) passed build and all four Playwright shards.
