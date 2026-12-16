@@ -2847,3 +2847,56 @@ The following checks are a specification, not an instruction to mutate the live 
 ### Current decision
 
 This batch adds no executable migration. The exact next version remains unassigned until the full migration directory and runner are inspected. The deployment owner must confirm PostgreSQL version, publisher login identity, effective role/schema ACLs, and approved HMAC implementation before any verifier migration is authored or activated. No database, role, grant, schema, extension, key, or migration state was changed.
+
+### Migration runner and executable preflight query details
+
+- Inspected `backend/cmd/migrate/main.go`: the project uses `golang-migrate/migrate/v4` with the file source pointed at `backend/migrations`; `-steps` applies a bounded number of pending migrations and default `Up()` applies all pending migrations. Startup role is passed separately as PostgreSQL `options=-c role=...`; the authenticated login remains the configured migrator. The migration files therefore must be correctly numbered and paired `.up.sql`/`.down.sql`; do not assume a custom contiguous-version scanner.
+- The complete directory listing contains 127 `.up.sql` files: versions 000001–000124 and 000127–000129. V125 and V126 are absent. The next unused numeric version is 000130, subject to rechecking the live branch and database migration version immediately before authoring. The exact files at 127–129 are present in both up/down pairs.
+- The runner integration test creates temporary probe migrations and verifies that the startup role becomes `current_user`, while `session_user` remains the configured migrator. This is useful evidence for the migration execution model; it is not proof of production role ACLs.
+
+Use this read-only query pattern on a disposable clone, substituting the actual publisher login name from deployment configuration. It does not change roles or ACLs:
+
+```sql
+WITH application_roles(role_name) AS (
+  VALUES ('school_runtime'::name), ('school_timetable_publisher'::name)
+)
+SELECT r.rolname,
+       r.rolcanlogin,
+       r.rolsuper,
+       r.rolcreatedb,
+       r.rolcreaterole,
+       r.rolreplication,
+       pg_catalog.pg_has_role(r.oid, owner_role.oid, 'MEMBER') AS owner_member,
+       pg_catalog.pg_has_role(r.oid, owner_role.oid, 'SET') AS can_set_owner,
+       pg_catalog.has_schema_privilege(r.oid, 'public', 'CREATE') AS can_create_public
+FROM pg_catalog.pg_roles r
+CROSS JOIN pg_catalog.pg_roles owner_role
+WHERE owner_role.rolname = 'school_owner'
+  AND (r.rolname = 'school_owner'
+       OR r.rolname IN (SELECT role_name FROM application_roles));
+```
+
+Require the owner row to have all login/superuser/create-db/create-role/replication flags false. Require both owner membership columns and public CREATE to be false for each application login. Also inspect all other login roles and every membership edge; this small query is a focused first-pass, not a replacement for a complete role graph review. PostgreSQL role membership options are version-dependent, so confirm the target server exposes the expected catalog columns before using them.
+
+Exact function identity inventory for the six-function check:
+
+```sql
+SELECT p.oid::regprocedure AS function_identity,
+       pg_catalog.pg_get_userbyid(p.proowner) AS function_owner,
+       p.prosecdef,
+       p.proconfig,
+       p.proacl
+FROM pg_catalog.pg_proc p
+WHERE p.oid IN (
+  'public.list_timetable_timing_sets(bigint,bigint,bigint)'::regprocedure,
+  'public.list_timetable_version_weekdays(bigint,bigint,bigint)'::regprocedure,
+  'public.create_timetable_timing_set(bigint,bigint,bigint,bigint,text,integer)'::regprocedure,
+  'public.set_timetable_version_weekday(bigint,bigint,bigint,bigint,smallint,text,bigint)'::regprocedure,
+  'public.get_timetable_version_readiness(bigint,bigint,bigint)'::regprocedure,
+  'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
+)
+ORDER BY function_identity::text;
+```
+
+This query inventories definitions only. Effective EXECUTE must additionally be checked for PUBLIC, runtime, publisher and unexpected grantees using ACL expansion plus `has_function_privilege`; compare the exact expected grantee set. Do not copy the sample publisher role name into production if deployment uses a different login.
+
