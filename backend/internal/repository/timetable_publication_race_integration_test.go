@@ -137,6 +137,58 @@ func waitForBackendLockWaitChainedThrough(t *testing.T, ctx context.Context, obs
 	}
 }
 
+
+func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observer interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}, upstreamBlockerPID int32, minimum int, result <-chan error) []string {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		var waitingQueries []string
+		err := observer.QueryRow(ctx, `
+			WITH RECURSIVE lock_chain(waiter_pid, blocker_pid, depth, path) AS (
+				SELECT a.pid, blocker.pid, 1, ARRAY[a.pid, blocker.pid]
+				FROM pg_catalog.pg_stat_activity a
+				CROSS JOIN LATERAL unnest(pg_catalog.pg_blocking_pids(a.pid)) AS blocker(pid)
+				WHERE a.datname=current_database()
+				  AND a.pid<>pg_backend_pid()
+				  AND a.wait_event_type='Lock'
+				UNION ALL
+				SELECT chain.waiter_pid, next_blocker.pid, chain.depth+1, chain.path || next_blocker.pid
+				FROM lock_chain chain
+				CROSS JOIN LATERAL unnest(pg_catalog.pg_blocking_pids(chain.blocker_pid)) AS next_blocker(pid)
+				WHERE chain.depth < 8
+				  AND NOT next_blocker.pid = ANY(chain.path)
+			)
+			SELECT COALESCE(array_agg(DISTINCT a.query), ARRAY[]::text[])
+			FROM pg_catalog.pg_stat_activity a
+			WHERE a.datname=current_database()
+			  AND a.pid<>pg_backend_pid()
+			  AND a.wait_event_type='Lock'
+			  AND EXISTS (
+				SELECT 1 FROM lock_chain chain
+				WHERE chain.waiter_pid=a.pid AND chain.blocker_pid=$1
+			  )
+		`, upstreamBlockerPID).Scan(&waitingQueries)
+		if err != nil {
+			t.Fatalf("inspect PostgreSQL lock-wait chains reaching blocker pid %d: %v", upstreamBlockerPID, err)
+		}
+		if len(waitingQueries) >= minimum {
+			return waitingQueries
+		}
+		select {
+		case operationErr := <-result:
+			t.Fatalf("schedule writer exited before joining the PostgreSQL lock-wait chain: %v", operationErr)
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %d PostgreSQL lock-wait chains reaching blocker pid %d; observed %d queries=%q",
+				minimum, upstreamBlockerPID, len(waitingQueries), waitingQueries)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func waitForSchoolScheduleMutexWaiters(t *testing.T, ctx context.Context, observer interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, schoolID int64, minimum int) []string {
