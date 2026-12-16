@@ -23,9 +23,15 @@ type TimetablePublicationImpactSelection struct {
 }
 
 type TimetablePublicationOperationalBlocker struct {
-	Date      string `json:"date"`
-	EntryID   int64  `json:"entry_id"`
-	Kind      string `json:"kind"`
+	Date                  string `json:"date"`
+	EntryID               int64  `json:"timetable_entry_id"`
+	RelatedEntryID        int64  `json:"related_timetable_entry_id,omitempty"`
+	SectionID             int64  `json:"section_id,omitempty"`
+	Kind                  string `json:"kind"`
+	Code                  string `json:"code"`
+	OperationalRecordType string `json:"operational_record_type,omitempty"`
+	OperationalRecordID   int64  `json:"operational_record_id,omitempty"`
+	Message               string `json:"message"`
 }
 
 type TimetablePublicationImpactSnapshot struct {
@@ -435,7 +441,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 	if len(impactEntryIDs) > 0 {
 		assignmentRows, queryErr := r.db.Query(ctx, `
-			SELECT impact.cover_date::text,impact.timetable_entry_id
+			SELECT impact.cover_date::text,impact.timetable_entry_id,te.section_id
 			FROM unnest($2::text[],$3::bigint[]) AS impact(cover_date,timetable_entry_id)
 			JOIN public.timetable_entries te
 			  ON te.id=impact.timetable_entry_id AND te.school_id=$1
@@ -460,12 +466,12 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		}
 		for assignmentRows.Next() {
 			var date string
-			var entryID int64
-			if scanErr := assignmentRows.Scan(&date, &entryID); scanErr != nil {
+			var entryID, sectionID int64
+			if scanErr := assignmentRows.Scan(&date, &entryID, &sectionID); scanErr != nil {
 				assignmentRows.Close()
 				return nil, fmt.Errorf("scan publication assignment blocker: %w", scanErr)
 			}
-			snapshot.Blockers = append(snapshot.Blockers, TimetablePublicationOperationalBlocker{Date: date, EntryID: entryID, Kind: "teacher_assignment_ineligible"})
+			snapshot.Blockers = append(snapshot.Blockers, TimetablePublicationOperationalBlocker{Date: date, EntryID: entryID, SectionID: sectionID, Kind: "teacher_assignment_ineligible", Code: "teacher_assignment_ineligible", Message: "The selected teacher is not eligible for this lesson on the effective date"})
 		}
 		if queryErr = assignmentRows.Err(); queryErr != nil {
 			assignmentRows.Close()
@@ -483,28 +489,32 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			{name: "open_uncovered_period", table: "staff_substitution_uncovered_periods", status: "open"},
 		} {
 			query := fmt.Sprintf(`
-				SELECT impact.cover_date::text,impact.timetable_entry_id
+				SELECT impact.cover_date::text,impact.timetable_entry_id,te.section_id,record.id
 				FROM unnest($2::date[],$3::bigint[]) AS impact(cover_date,timetable_entry_id)
-				WHERE EXISTS (
-					SELECT 1 FROM public.%s record
-					WHERE record.school_id=$1
-					  AND record.timetable_entry_id=impact.timetable_entry_id
-					  AND record.cover_date=impact.cover_date::date
-					  AND record.status=$4
-				)
-				ORDER BY impact.cover_date,impact.timetable_entry_id`, kind.table)
+				JOIN public.timetable_entries te
+				  ON te.id=impact.timetable_entry_id AND te.school_id=$1
+				JOIN public.%s record
+				  ON record.school_id=$1
+				 AND record.timetable_entry_id=impact.timetable_entry_id
+				 AND record.cover_date=impact.cover_date::date
+				 AND record.status=$4
+				ORDER BY impact.cover_date,impact.timetable_entry_id,record.id`, kind.table)
 			rows, blockerErr := r.db.Query(ctx, query, schoolID, futureImpactDates, futureImpactEntryIDs, kind.status)
 			if blockerErr != nil {
 				return nil, fmt.Errorf("load %s publication blockers: %w", kind.name, blockerErr)
 			}
 			for rows.Next() {
 				var date string
-				var entryID int64
-				if scanErr := rows.Scan(&date, &entryID); scanErr != nil {
+				var entryID, sectionID, recordID int64
+				if scanErr := rows.Scan(&date, &entryID, &sectionID, &recordID); scanErr != nil {
 					rows.Close()
 					return nil, fmt.Errorf("scan %s publication blocker: %w", kind.name, scanErr)
 				}
-				snapshot.Blockers = append(snapshot.Blockers, TimetablePublicationOperationalBlocker{Date: date, EntryID: entryID, Kind: kind.name})
+				snapshot.Blockers = append(snapshot.Blockers, TimetablePublicationOperationalBlocker{
+					Date: date, EntryID: entryID, SectionID: sectionID, Kind: kind.name, Code: kind.name,
+					OperationalRecordType: kind.table, OperationalRecordID: recordID,
+					Message: "An existing future operational cover record would be detached by this publication",
+				})
 			}
 			if blockerErr = rows.Err(); blockerErr != nil {
 				rows.Close()
@@ -513,6 +523,14 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			rows.Close()
 		}
 		}
+	}
+	for _, conflict := range snapshot.Conflicts {
+		snapshot.Blockers = append(snapshot.Blockers, TimetablePublicationOperationalBlocker{
+			Date: conflict.Date, EntryID: conflict.Conflict.FirstEntryID,
+			RelatedEntryID: conflict.Conflict.SecondEntryID,
+			Kind: "timetable_allocation_conflict", Code: "timetable_allocation_conflict",
+			Message: "The effective timetable contains overlapping teacher, section or room allocations",
+		})
 	}
 	sort.Slice(snapshot.Blockers, func(i, j int) bool {
 		if snapshot.Blockers[i].Date != snapshot.Blockers[j].Date {
