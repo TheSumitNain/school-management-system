@@ -399,7 +399,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 			WHERE id=$1 FOR UPDATE
 		`, fixture.schoolID).Scan(new(int64))
 	}()
-	waitForPublicationLockWaitOrResult(t, ctx, versionBarrier, "%timetable-publication-timezone-row-barrier%", "transactionid", 1, timezoneBarrierResult)
+	waitForBackendLockWaitChainedThrough(t, ctx, versionBarrier, timezoneBarrierPID, versionBarrierPID, timezoneBarrierResult)
 
 	secondWriterResult := make(chan error, 1)
 	go func() {
