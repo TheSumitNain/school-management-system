@@ -11,6 +11,7 @@ DECLARE
     function_name TEXT;
     expected_security_definer BOOLEAN;
     actual_security_definer BOOLEAN;
+    actual_function_config TEXT[];
     role_is_superuser BOOLEAN;
     role_can_login BOOLEAN;
     login_is_superuser BOOLEAN;
@@ -120,5 +121,30 @@ BEGIN
                 function_name, actual_security_definer, expected_security_definer;
         END IF;
     END LOOP;
+
+    SELECT p.proconfig
+      INTO actual_function_config
+      FROM pg_catalog.pg_proc p
+     WHERE p.oid = 'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'::pg_catalog.regprocedure;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'expected exact V129 publication function signature does not exist';
+    END IF;
+    IF NOT ('search_path=pg_catalog, public' = ANY(COALESCE(actual_function_config, ARRAY[]::TEXT[]))) THEN
+        RAISE EXCEPTION 'V129 publication function must pin search_path to pg_catalog, public';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM pg_catalog.pg_proc p,
+               LATERAL pg_catalog.aclexplode(
+                   COALESCE(p.proacl, pg_catalog.acldefault('f', p.proowner))
+               ) acl
+         WHERE p.oid = 'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'::pg_catalog.regprocedure
+           AND acl.grantee = 0
+           AND acl.privilege_type = 'EXECUTE'
+    ) THEN
+        RAISE EXCEPTION 'V129 publication function must not grant PUBLIC EXECUTE';
+    END IF;
 END;
 $ownership_check$;
