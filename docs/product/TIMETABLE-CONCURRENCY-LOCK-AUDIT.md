@@ -2123,3 +2123,11 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Added server-side preview input validation for canonical ISO date, academic-year bounds and 1–500 Unicode-character reason; invalid preview input now maps to the established HTTP 400 domain error. Added PostgreSQL integration assertion for invalid preview date.
 - Both transaction-order race tests are in the publication integration suite. They use separate pool transactions and explicit PostgreSQL activity lock-wait observations; exact test behavior remains unverified until CI completes.
 - Exact latest code/test head `fad6d4ec664963a325bf9b07ef3d26dfa2faeb2f` Backend CI `49722553370` pending. Earlier runs were superseded/cancelled before full validation.
+
+
+### Section 115 structured blocker response
+
+- Publication preview blockers now expose stable `code`, date, timetable entry ID, section ID where applicable, operational record type/ID, related entry ID for allocation conflicts, and a concise message. The original `kind` is retained for compatibility.
+- Teacher-assignment ineligibility, detached active substitution, detached open uncovered decision and schedule-allocation conflict are represented in the structured blocker array; `can_publish` is false whenever any blocker/conflict exists.
+- Extended the detached-record integration to assert exact operational record IDs/types and the handler preview test to assert affected sections and `can_publish`.
+- Exact code/test head `34941e6aed7367afa65fa0fd7f213eb38dde2f4f` Backend CI `49722800842` is in progress.
