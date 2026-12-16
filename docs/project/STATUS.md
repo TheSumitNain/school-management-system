@@ -1,3 +1,14 @@
+## CURRENT STATUS — Publication integration regression batch (2026-12-16)
+
+- **FAILED / DIAGNOSED:** Backend CI [49772693885](https://github.com/TheSumitNain/school-management-system/actions/runs/49772693885) passed migration-owner provisioning, complete migration application, runtime privilege audit, and protected-object ownership, but repository PostgreSQL integration tests failed. Distinct findings: publication writer mutex-matrix fixture used a runtime-only repository (publisher DB nil); publisher-first observer waited 15s without surfacing an early publisher result; leave approval/cancellation fixtures had no section in their academic year (impact loader correctly returns not-found when there are no sections); assignment-resolution fixture generated a username over the 32-character DB limit.
+- **DONE (test fixture corrections):** Publication writer matrix now uses `NewAcademicRepositoryWithPublicationDB(pool,pool)`; replacement username shortened to `prr-<timestamp>`; leave approval and cancellation races seed an in-scope class/section so publication impact has a real affected section.
+- **DONE (diagnostic correction):** Publisher-first lock observer now fails immediately with the actual publisher result if publication exits before entering the expected row-lock wait, instead of obscuring the cause behind a 15-second timeout.
+- **RUNNING / QUEUED:** Exact branch-head CI for `69b9e2f10b9c619b66779925b04c9dc4bb22de64`: Backend CI [49773662727](https://github.com/TheSumitNain/school-management-system/actions/runs/49773662727) queued; Frontend CI [49773662712](https://github.com/TheSumitNain/school-management-system/actions/runs/49773662712) pending. Do not treat earlier cancelled run [49773534038](https://github.com/TheSumitNain/school-management-system/actions/runs/49773534038) as validation.
+- **PENDING:** Accept the corrected PostgreSQL run. If publisher-first still exits early, use the new fail-fast error to repair the actual invariant/fixture; do not weaken lock assertions. Then continue the DB-side signed-assertion trust bridge only after deployment crypto/key-custody prerequisites are evidenced.
+- No persistent `school_management`, production database, roles/grants, secrets, deployment settings or extension changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — V129 UTF-8 publication reason boundary corrected (2026-12-16)
 
 - **DONE (SQL correction):** V129 now enforces the canonical 1–500 UTF-8-byte reason bound with `octet_length(convert_to(btrim(p_reason),'UTF8'))`, matching Go's signed canonical payload contract. Character-count validation was insufficient for multibyte text.
