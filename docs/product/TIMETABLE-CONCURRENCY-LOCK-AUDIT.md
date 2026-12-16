@@ -3844,3 +3844,18 @@ Compared the Go assertion encoder, signing primitives, publication writer callsi
 - Required key lifecycle contract before implementation: owner-controlled key records identified by immutable key_id; one active signing key at a time; explicitly bounded verify-only overlap for in-flight assertions; immediate revocation state; no key material readable by runtime/publisher SQL roles; signing key supplied only to the trusted API publisher boundary; verifier obtains keys through a narrowly privileged owner-controlled function; rotation and revocation audited without logging key bytes; replay nonce uniqueness enforced transactionally.
 - Key lifecycle details requiring deployment-owner confirmation: who provisions and rotates keys, secret manager/HSM source, backup/recovery responsibility, rotation overlap duration, emergency revocation process, clock synchronization/freshness window, and whether DB-side verification uses an approved built-in/installed cryptographic primitive. Until confirmed, no key table, environment contract, DB verifier, or migration should be added.
 - No source/test/SQL changes were made. No database was connected; no role/grant/migration/extension/secret/deployment setting changed; no CI workflow was dispatched.
+
+
+## 176. Publication SECURITY DEFINER drift audit expansion (2026-12-16)
+
+Expanded the existing read-only runtime privilege audit's exact V129 signature check. It now reports and evaluates:
+- function installation and exact signature resolution;
+- SECURITY DEFINER status;
+- expected owner school_owner;
+- pinned search_path=pg_catalog, public;
+- explicit PUBLIC EXECUTE ACL (including PostgreSQL's default function ACL when proacl is NULL);
+- effective EXECUTE privilege for the exact role passed as runtime_role.
+
+The result distinguishes NOT_INSTALLED, individual REVIEW_REQUIRED drift conditions, and RESTRICTED only when all checked conditions hold. This remains an audit signal, not remediation: the current school_runtime EXECUTE grant is expected to produce REVIEW_REQUIRED until the deployment owner approves and provisions the final publisher/runtime boundary. It does not prove the API process's actual login; run the script through the exact connection being assessed and supply that connection's role.
+
+The query is read-only and does not alter ACLs or function definitions. No database was connected and no role, grant, migration, extension, secret, deployment setting, or persistent data changed. No direct SQL rejection test was added because V129 still has no independent assertion verifier/replay guard.
