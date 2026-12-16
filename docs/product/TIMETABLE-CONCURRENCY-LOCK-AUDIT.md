@@ -3883,3 +3883,10 @@ The first §177 correction exposed a second test assumption: even while V129 is 
 - **FAILED / ROOT CAUSE:** Backend CI [49806209094](https://github.com/TheSumitNain/school-management-system/actions/runs/49806209094) passed the publisher-to-timezone-barrier two-hop chain, then timed out waiting for the competing schedule writer. The assertion still filtered `pg_stat_activity.query` for `%FROM public.schools%`, although the writer may be waiting in a nested helper and PostgreSQL does not guarantee that inner statement text is exposed.
 - **DONE (test-only correction):** Removed only that SQL-text filter. The assertion still requires a `transactionid` lock wait and the exact timezone-barrier backend PID in `pg_blocking_pids`, so it continues to identify the intended blocker rather than any arbitrary waiter.
 - **SCOPE:** Test observation only; production locking, migrations, database state, roles/grants, secrets and deployment configuration unchanged. The correction is pending exact-head CI validation.
+
+
+## 181. Second-writer timezone queue assertion avoids wait-subtype assumptions (2026-12-16)
+
+- **FAILED / EVIDENCE:** Backend CI run [49806801747](https://github.com/TheSumitNain/school-management-system/actions/runs/49806801747) passed the earlier publisher-to-timezone-barrier chain, then timed out at the second-writer assertion while requiring `wait_event='transactionid'`. The observer found no session satisfying that subtype plus the exact timezone-barrier blocker PID.
+- **DONE (test-only correction):** The competing writer assertion now requires PostgreSQL's `wait_event_type='Lock'` and the exact timezone-barrier backend PID in `pg_blocking_pids`, without constraining `wait_event` to `transactionid`. The exact blocker remains the proof of queue ordering; the lock subtype is not part of the contract.
+- **SCOPE:** No production lock order, SQL, migration, database, role, grant, secret, extension, or deployment setting changed. The source correction requires fresh exact-head Backend CI validation; no pass is claimed.
