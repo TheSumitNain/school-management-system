@@ -76,3 +76,21 @@ func TestValidateTimetablePublicationKeysRequiresDedicatedPublisherAndActiveKey(
 		t.Fatalf("fully disabled publication configuration should remain valid: %v", err)
 	}
 }
+
+func TestLoadTimetablePublicationKeyringFromEnvironment(t *testing.T) {
+	active := make([]byte, 32)
+	previous := make([]byte, 32)
+	previous[0] = 1
+	t.Setenv("TIMETABLE_PUBLICATION_SIGNING_KEY_ID", "pub-2026-02")
+	t.Setenv("TIMETABLE_PUBLICATION_SIGNING_KEY", base64.StdEncoding.EncodeToString(active))
+	t.Setenv("TIMETABLE_PUBLICATION_VERIFY_KEYS", "pub-2026-01:"+base64.StdEncoding.EncodeToString(previous))
+	cfg := Load()
+	if err := cfg.ValidateTimetablePublicationKeys(); err == nil {
+		t.Fatal("publisher identity is required when publication keys are configured")
+	}
+	if cfg.TimetablePublicationSigningKeyID != "pub-2026-02" ||
+		len(cfg.TimetablePublicationSigningKey) != 32 ||
+		len(cfg.TimetablePublicationVerifyKeys["pub-2026-01"]) != 32 {
+		t.Fatalf("publication keyring not loaded from environment: %#v", cfg.TimetablePublicationSigningKeyID)
+	}
+}
