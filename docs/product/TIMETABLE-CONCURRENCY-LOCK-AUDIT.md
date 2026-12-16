@@ -4081,3 +4081,13 @@ Capture outputs as restricted operational evidence. Redact connection strings an
 - **VALIDATION:** Backend CI and Frontend CI have been triggered by source commits and are in progress. No pass is claimed yet.
 - **SAFETY:** All PostgreSQL writes above are test code intended for the disposable CI integration database only. No local or production database was accessed; no production role, key, secret, migration or deployment was changed.
 - **NEXT:** Inspect CI results and resolve only any newly demonstrated failure. Then complete remaining migration/role audit and verify key-registry provisioning/retirement procedure without production access.
+
+
+## 2026-12-16 — Database-enforced seven-day signing-key rotation
+
+- **DONE:** Added forward migration V131 to make the approved verify-only overlap a database invariant. When an active key is retired, the database records the transition instant and rejects any verification expiry later than seven days after that instant.
+- **DONE:** Verify-only keys cannot be reactivated; key IDs, fingerprints and creation timestamps are immutable; active keys cannot carry a verification expiry. Emergency early retirement remains allowed.
+- **TEST ADDED:** PostgreSQL integration coverage checks rejection of an eight-day initial overlap, acceptance of exactly seven days, rejection of later extension, rejection of reactivation, and acceptance of emergency early retirement.
+- **IMPLEMENTATION DETAIL:** The seven-day upper bound is enforced by a trigger using statement timestamps, not by a timezone-sensitive CHECK expression. A separate CHECK constraint validates the active/verify-only timestamp shape.
+- **CI:** Backend CI for current migration/test changes is pending. No test pass is claimed.
+- **SAFETY:** V131 is source-only. It has not been executed against any database. Production role/key provisioning and deployment remain separately gated.
