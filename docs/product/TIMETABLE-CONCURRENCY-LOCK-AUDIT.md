@@ -2900,3 +2900,71 @@ ORDER BY function_identity::text;
 
 This query inventories definitions only. Effective EXECUTE must additionally be checked for PUBLIC, runtime, publisher and unexpected grantees using ACL expansion plus `has_function_privilege`; compare the exact expected grantee set. Do not copy the sample publisher role name into production if deployment uses a different login.
 
+
+
+## 125. Exact six-function dependency closure for pg_catalog-only execution (2026-12-16)
+
+This section records a source-level dependency review of the exact V122, V124 and V129 function bodies. It is not a substitute for execution on the supported PostgreSQL major version.
+
+### Function inventory and body dependencies
+
+| Function | Language / behavior | Application objects | Non-catalog built-ins and operators |
+|---|---|---|---|
+| `public.list_timetable_timing_sets(bigint,bigint,bigint)` | SQL, read-only | `public.timetable_timing_sets` | Comparison, ordering and parameter operators resolve in `pg_catalog` |
+| `public.list_timetable_version_weekdays(bigint,bigint,bigint)` | SQL, read-only | `public.timetable_version_weekdays` | Comparison and ordering operators resolve in `pg_catalog` |
+| `public.create_timetable_timing_set(bigint,bigint,bigint,bigint,text,integer)` | PL/pgSQL, insert + audit | `public.timetable_versions`, `public.timetable_timing_sets`, `public.audit_events`, `pg_catalog.pg_database`, `pg_catalog.pg_locks` | `length`, `btrim`, `hashtextextended`, `current_database`, `pg_backend_pid`, `statement_timestamp`, `jsonb_build_object`, `format` only in migration DO block; arithmetic, bitwise and comparison operators |
+| `public.set_timetable_version_weekday(bigint,bigint,bigint,bigint,smallint,text,bigint)` | PL/pgSQL, update + audit | `public.timetable_versions`, `public.timetable_timing_sets`, `public.timetable_version_weekdays`, `public.audit_events`, `pg_catalog.pg_database`, `pg_catalog.pg_locks` | `hashtextextended`, `current_database`, `pg_backend_pid`, `statement_timestamp`, `jsonb_build_object`, arithmetic, bitwise, comparison and boolean operators |
+| `public.get_timetable_version_readiness(bigint,bigint,bigint)` | SQL STABLE, read-only | `public.timetable_versions`, `public.timetable_version_weekdays`, `public.timetable_timing_sets`, `public.timetable_periods` | `count`, aggregate FILTER, `array_remove`, array construction, casts, CASE and comparison operators |
+| `public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)` | PL/pgSQL, publish + audit | `public.users`, `public.academic_years`, `public.timetable_versions`, V124 readiness function, `public.timetable_publications`, `public.audit_events`, `pg_catalog.pg_database`, `pg_catalog.pg_locks` | `length`, `btrim`, `hashtextextended`, `current_database`, `pg_backend_pid`, `statement_timestamp`, `jsonb_build_object`, arithmetic, casts, comparisons and boolean operators |
+
+### Findings
+
+1. All application relations and the V124 helper call in the reviewed bodies are explicitly schema-qualified. The V122 migration's dynamic `format` is in its migration-time DO block, not inside a SECURITY DEFINER function body.
+2. Unqualified built-in names in function bodies—such as `length`, `btrim`, `count`, `array_remove`, `statement_timestamp`, `current_database` and `pg_backend_pid`—are expected to resolve from implicit `pg_catalog`. The target path must retain `pg_catalog`.
+3. Operators and casts need runtime confirmation on the supported PostgreSQL major version. A textual scan cannot prove operator-family resolution, implicit cast selection, SQL-function parse behavior or PL/pgSQL statement preparation under the altered function configuration.
+4. The six functions' return row types are explicitly schema-qualified where applicable. This source review found no explicit reference to an application object that requires `public` in the function search path.
+5. This review does not establish effective schema ACLs, trusted ownership, role assumption, temporary-object behavior, extension availability, or actual runtime resolution on the deployment server.
+
+### Required proof before path change
+
+- Execute all six functions on a disposable database cloned from the target migration state after applying the proposed fixed path, using the actual supported PostgreSQL major version.
+- Include representative successful and expected-failure paths for all six functions; the two write functions must run with the required schedule mutex and inside rollback-only test transactions.
+- Create hostile same-named objects in `public` and temporary schemas for every relevant built-in/helper name that a non-owner can create; verify that function behavior remains unchanged and no shadow object is invoked.
+- Execute with caller-controlled `search_path` variations and with restricted runtime/publisher identities. Confirm SECURITY DEFINER execution sees only `pg_catalog` as its explicit path and all public objects remain schema-qualified.
+- Capture `pg_get_functiondef`, `proconfig`, owner and ACL before/after. Compare function semantics and row shapes, not merely that the call returned without an error.
+
+**Decision:** source inspection supports `pg_catalog` as the candidate sole path for these six bodies, but does not yet authorize a migration. The migration remains blocked on deployment-owner evidence, effective ACL preflight and disposable PostgreSQL execution. No SQL, migration, grant, role, schema or database was changed.
+
+## 126. Exact ACL-set assertions and safe path-only rollback (2026-12-16)
+
+### ACL assertions must compare the complete effective grant set
+
+The existing V122/V124/V129 migrations revoke PUBLIC EXECUTE and grant `school_runtime` EXECUTE, but their assertions do not consistently reject every unexpected named grantee. A path-hardening migration must preserve the existing API surface while detecting unexpected grants.
+
+For each of the six public functions, the approved direct ACL intent is:
+
+- Function owner: `school_owner` with owner privileges.
+- `school_runtime`: EXECUTE only, as already provisioned by the existing migrations.
+- PUBLIC: no EXECUTE.
+- `school_timetable_publisher`: no direct EXECUTE grant unless a separately reviewed deployment contract explicitly requires it; the Go publisher login's present call route must be checked against the actual configured identity and effective privilege model before deciding.
+- Every other role: no direct EXECUTE grant unless individually enumerated and approved.
+
+Do not infer that direct ACL intent equals effective privileges. Before migration, inspect PUBLIC, direct ACL entries, inherited role memberships and `has_function_privilege` for every login role. A role may receive EXECUTE through a group membership even when its name is absent from `proacl`.
+
+The assertion implementation should resolve exact function OIDs by the six `regprocedure` signatures and fail if any function is missing, duplicated by an overload ambiguity, has a changed owner/language/security flag, or has a non-exact `proconfig`. Normalize ACL entries by grantee OID and privilege type; do not compare formatted ACL strings because grantor names and ordering can vary. Preserve owner privileges while rejecting unexpected non-owner EXECUTE grantees.
+
+### Path-only migration rollback contract
+
+For a migration that changes only the six functions' search paths (no verifier, key, replay table, role, schema, extension or grant changes):
+
+- Up migration: after all read-only preflight assertions, issue only six exact `ALTER FUNCTION ... SET search_path = pg_catalog` statements, then assert exact owner, `prosecdef`, exact path and unchanged ACL intent.
+- Down migration: issue the inverse six exact `ALTER FUNCTION ... SET search_path = pg_catalog, public` statements, then assert the old path and unchanged owner/security/ACL state.
+- Both directions must run as `school_owner`, resolve signatures explicitly, and fail closed if the current state is not exactly the expected source state. Never use `CREATE OR REPLACE FUNCTION` for a path-only change.
+- Do not silently create `sms_security`, install pgcrypto, modify `public` ACLs, grant/revoke runtime or publisher access, change role memberships, or create secrets/replay data in this path-only migration.
+- Keep verifier activation in a later separately approved migration after HMAC implementation, deployment key custody and replay/rollback behavior are independently proven.
+
+### Rollback safety boundary
+
+Changing only a function-local path is reversible at the catalog configuration level, but rollback still needs a release decision: reverting to `pg_catalog, public` restores the broader namespace exposure. Down migration availability is not a recommendation to downgrade production automatically. If the path change is found to break an application dependency, stop publication writes through the affected release, diagnose on the disposable clone, and choose a coordinated forward fix or explicitly approved rollback.
+
+**Decision:** this creates a separable, reviewable path-hardening candidate that does not depend on the HMAC verifier. It is still a proposed migration, not an executable migration file, and must not be applied to `school_management` without the deployment-owner preflight and explicit approval.
