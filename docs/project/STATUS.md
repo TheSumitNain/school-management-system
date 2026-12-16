@@ -1,3 +1,14 @@
+## CURRENT STATUS — Publication race test harness corrections (2026-12-16)
+
+- **DONE:** Timetable publication Preview/Confirm frontend is wired and its exact-head Frontend CI [49724576551](https://github.com/TheSumitNain/school-management-system/actions/runs/49724576551) passed TypeScript/Vite build and all four Playwright shards on application head `468ce306a05905153a16349ffab14405285dde2f`.
+- **FAILED / DIAGNOSED:** Backend CI [49724576578](https://github.com/TheSumitNain/school-management-system/actions/runs/49724576578) passed migrations, owner/runtime separation, restricted-runtime privilege audit and protected-object ownership; Go integration failed due to (1) a test-only generated username exceeding 32 chars and (2) writer-first lock observer matching the wrong SQL substring.
+- **DONE (correction):** Detached blocker test suffix bounded to nine digits; timezone lock wait observers now match the actual `public.schools` query in `lockAndVerifySchoolTimezone`.
+- **RUNNING:** Backend CI `49728865959` for corrective code/test head `b526611b8156675bef2244ce0418c1644766271e`.
+- **PENDING:** Accept exact-head backend race suite; if it passes, finish any remaining publication resolver/consumer parity checks. Operational timetable reads remain unchanged and must not be switched before all concurrency and release gates are cleared.
+- No persistent `school_management`, production DB, role/grant setup or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Timetable publication preview/confirm UI added (2026-12-16)
 
 - **DONE:** Typed frontend API clients for publication preview and publish match approved routes; no client academic year/scope/predecessor fields.
