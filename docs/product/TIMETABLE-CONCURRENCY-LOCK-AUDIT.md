@@ -2671,3 +2671,35 @@ Implemented limited, inactive groundwork:
 - Key rotation does not reset replay state. Old key IDs may remain verify-only during a bounded overlap, but nonce uniqueness remains global. Revoked key IDs are rejected before nonce insertion.
 - Required PostgreSQL tests: same nonce/same payload concurrent race (one succeeds); same nonce/different payload (both cannot authorize; at most one consumes); committed assertion replay rejected; publication failure/rollback leaves no committed nonce; retry with fresh nonce succeeds; expired assertion rejected even after ledger cleanup; key rotation does not permit reuse; application roles cannot inspect or mutate ledger.
 - This is a design contract only. No replay table, verifier, key store, SQL, migration, grants or deployment secret has been created or changed. It remains blocked on deployment confirmation of a supported DB-side HMAC primitive and trusted extension schema/ACL model.
+
+## 118. Assertion key lifecycle, rotation and verifier policy (2026-12-16)
+
+### Key registry contract
+
+- Treat key ID as an immutable identifier for one 256-bit-or-stronger random HMAC secret. Never reuse an ID for different key bytes, even after revocation; never update secret bytes in place under an existing ID.
+- The protected database key registry should contain only the minimum verifier metadata: key ID, secret bytes, lifecycle state, activation timestamp and optional verification-expiry timestamp. Secret bytes must be readable only by the owner-controlled verifier; ordinary application roles receive no table privileges. No key bytes in migration literals, source, logs, error text, telemetry or audit payloads.
+- Lifecycle states are exactly: `staged` (not accepted), `active` (the only state the API may use to sign and the verifier may accept), `verify_only` (API must not sign; verifier may accept until its explicit expiry), and `revoked` (never accepted). Enforce at most one active key in the registry. Unknown states and duplicate IDs fail closed.
+- The API secret store must expose the active key ID and bytes as one atomic versioned secret. API startup/readiness must fail closed if the configured key ID is absent, malformed, revoked, mismatched with the DB registry, or key bytes are shorter than 32 bytes. Do not silently fall back to an older key.
+
+### Planned rotation sequence
+
+1. Generate a new independent 256-bit-or-stronger random secret and a never-before-used key ID in the approved secret-management system.
+2. Provision the matching DB registry entry as `staged` through an owner-controlled deployment operation. Verify exact ID and secret fingerprint out of band without displaying or logging the secret.
+3. Atomically activate the new DB key and move the former active key to `verify_only`; then publish the matching API secret version and reload/restart API instances. This order ensures the verifier knows the new key before any API signs with it. The deployment controller must prevent a mixed API fleet from signing with a key not yet active in DB.
+4. Confirm all API instances report the new key ID (never the secret), then retain the former key as verify-only for the approved in-flight request and rollback window. Proposed initial verifier policy for review: maximum assertion age 60 seconds, future clock skew 5 seconds, and a 10-minute verify-only overlap. These are policy proposals, not current enforced settings; deployment must validate clock synchronization, transaction duration, rollout and rollback bounds before approval.
+5. After the overlap and maximum in-flight transaction duration have elapsed, mark the former key `revoked`, then remove its secret bytes only under the approved retention/incident policy. Keep the immutable key ID and non-secret lifecycle audit record so it cannot be accidentally reused.
+6. If compromise is suspected, revoke the affected key in the DB verifier registry immediately, stop API signing with it, deploy a fresh key using the staged/active sequence, and investigate. Emergency revocation intentionally invalidates in-flight assertions under that key; do not preserve a compromised key merely to avoid transient publication failures.
+
+### Verifier time and failure policy
+
+- Evaluate assertion age using database time, not an API-provided comparison result. Reject issue times more than the configured future-skew allowance ahead of DB time, and reject assertions older than the configured maximum age. Use UTC Unix seconds as already specified in the canonical payload.
+- Require database and API hosts to have monitored clock synchronization. The API timestamp is signed, but a signature does not make a bad clock trustworthy. Alert on clock drift and fail closed when the deployment cannot meet the approved skew budget.
+- The verifier accepts only `active` or unexpired `verify_only` keys; `staged`, `revoked`, expired verify-only and unknown IDs fail closed before nonce insertion.
+- Key registry changes, activation, rotation, revocation and verifier failures need owner-controlled audit records containing key ID and outcome only—never key bytes, MAC, or complete assertion payload.
+- Rotation must not truncate or partition away replay protection. Nonce uniqueness remains global across all key IDs and lifecycle states.
+
+### Rollback and acceptance gates
+
+- A normal rollout rollback may restore the previous API version only while its signing key remains verify-only and the DB verifier still accepts it. Never reactivate an old key ID with changed bytes. If a key was revoked for compromise, rollback must use a newly provisioned key, not the compromised one.
+- Acceptance tests must cover staged-key rejection, active-key acceptance, verify-only acceptance before expiry, verify-only rejection after expiry, revoked/unknown-key rejection, single-active-key enforcement, key-ID immutability, mismatched API/DB secret detection, clock-boundary cases, rolling-deployment overlap, emergency revocation, and retry after a fresh-key re-sign.
+- Proposed 60-second age / 5-second skew / 10-minute overlap values require deployment-owner approval. No key registry, secret, verifier, rotation automation, SQL, migration, grant or database object was created or changed in this design review.
