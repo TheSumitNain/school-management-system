@@ -2175,3 +2175,12 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Corrected both transaction-order observers to watch `school-schedule-write:` (two publishers waiting behind the writer; schedule writer waiting behind publisher). The first writer wait now captures the actual blocked SQL and asserts the held `timetable_periods` row is the wait target. The test reports the observed SQL if the expected wait edge is absent.
 - Exact corrective code/test head `eb3392c9e9d97dadeb05295726101c7b176dc1c4`; Backend CI `49731105314` is running. Do not count runs `49729964106` or `49730453800` as race-proof acceptance.
 - The earlier pool-observer correction remains: `pg_stat_activity` is queried through the held barrier transaction, not an additional pool connection; test context and rollback cleanup are bounded.
+
+
+### Section 121 parameterized advisory-lock observer correction (2026-12-16)
+
+- Review of `lockSchoolScheduleWrite` confirmed it executes `SELECT pg_advisory_xact_lock(hashtextextended($1,0))` with the schedule mutex key supplied as a bind parameter. PostgreSQL's `pg_stat_activity.query` therefore reports the generic statement, not the bound `school-schedule-write:<school-id>` value.
+- The writer-first test observer was corrected to match `%pg_advisory_xact_lock%` and require two publisher waiters. A follow-up inspection found the publisher-first observer still filtered for the bound key literal; it is now corrected to the same generic statement and requires the schedule writer waiter.
+- Code/test commits: `622e5691a79f7f2fca8e31212345992153dbbb88` and `d8e030f212ca0d52ad511816b4328d60264c3cf7`. The first CI run was on an intermediate test state and cannot validate the final publisher-first correction.
+- **Validation pending:** exact-head Backend CI must pass both writer-first and publisher-first interleavings before any operational timetable consumer is migrated. This is a test-observer correction only; no runtime SQL, schema, migration or production behavior was changed.
+
