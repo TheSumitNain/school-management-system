@@ -82,6 +82,11 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		return nil, err
 	}
 
+	_, schoolToday, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil {
+		return nil, calendarErr
+	}
+
 	var yearStart, yearEnd string
 	if err := r.db.QueryRow(ctx, `
 		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on + 1,'YYYY-MM-DD')
@@ -291,6 +296,8 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	// Build date/entry pairs from the resolved effective schedule only.
 	impactDates := make([]string, 0)
 	impactEntryIDs := make([]int64, 0)
+	futureImpactDates := make([]string, 0)
+	futureImpactEntryIDs := make([]int64, 0)
 	for _, date := range affectedDates {
 		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationDate(snapshot.Entries, selectedByDate[date], date)
 		if filterErr != nil {
@@ -299,6 +306,10 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		for _, entry := range effectiveEntries {
 			impactDates = append(impactDates, date)
 			impactEntryIDs = append(impactEntryIDs, entry.ID)
+			if date >= schoolToday {
+				futureImpactDates = append(futureImpactDates, date)
+				futureImpactEntryIDs = append(futureImpactEntryIDs, entry.ID)
+			}
 		}
 	}
 	if len(impactEntryIDs) > 0 {
@@ -341,6 +352,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		}
 		assignmentRows.Close()
 
+		if len(futureImpactEntryIDs) > 0 {
 		for _, kind := range []struct {
 			name string
 			table string
@@ -360,7 +372,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 					  AND record.status=$4
 				)
 				ORDER BY impact.cover_date,impact.timetable_entry_id`, kind.table)
-			rows, blockerErr := r.db.Query(ctx, query, schoolID, impactDates, impactEntryIDs, kind.status)
+			rows, blockerErr := r.db.Query(ctx, query, schoolID, futureImpactDates, futureImpactEntryIDs, kind.status)
 			if blockerErr != nil {
 				return nil, fmt.Errorf("load %s publication blockers: %w", kind.name, blockerErr)
 			}
@@ -378,6 +390,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 				return nil, fmt.Errorf("iterate %s publication blockers: %w", kind.name, blockerErr)
 			}
 			rows.Close()
+		}
 		}
 	}
 	sort.Slice(snapshot.Blockers, func(i, j int) bool {
