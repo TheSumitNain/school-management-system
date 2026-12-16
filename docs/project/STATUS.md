@@ -1,3 +1,15 @@
+## CURRENT STATUS — Both publication transaction-order races added (2026-12-16)
+
+- **DONE (test added):** Writer-first PostgreSQL race: real `SaveTimetablePeriod` owns timezone row + schedule mutex and blocks on a held period row; two publishers are observed waiting on timezone lock. After release, writer commits, then one publisher succeeds and one gets stable conflict.
+- **DONE (test added):** Publisher-first PostgreSQL race: publisher owns timezone row + schedule mutex and blocks on the draft version row; real period writer is observed waiting on timezone lock. After release, publication commits and writer resumes.
+- **DONE (test helper):** Added lock-wait observer using independent `pg_stat_activity` queries and lock wait edges.
+- **DONE:** JSON response tags, legacy schedule before-state and detached active substitution/open uncovered blockers included.
+- **RUNNING / PENDING CI:** Latest code/test head `c741bb07b4453290195e885f348d4cca26347fe7`; exact-head Backend CI status pending. Prior runs found and corrected contract/fixture/resolver issues; do not count them as current validation.
+- **PENDING:** Exact-head CI; if race tests pass, frontend preview/confirm flow and integration planning. Operational timetable reads remain unchanged until deployment and migration gates are separately cleared.
+- No persistent `school_management`, production DB, role/grant setup or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication CI corrections applied (2026-12-16)
 
 - **DONE:** Publication JSON response now uses documented snake_case fields.
