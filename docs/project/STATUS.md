@@ -1,3 +1,15 @@
+## CURRENT STATUS — Publication race suite and input validation queued (2026-12-16)
+
+- **DONE (tests added):** Writer-first race uses real period writer held on its period row; competing publishers wait on timezone row, then exactly one publishes and one conflicts.
+- **DONE (tests added):** Publisher-first race holds draft version row after publisher takes timezone + mutex; real period writer waits on timezone row and resumes only after publish commits.
+- **DONE:** Preview validates canonical ISO date, academic-year bounds and reason length; invalid date maps to HTTP 400. PostgreSQL integration checks this.
+- **DONE:** Detached legacy active substitution and open uncovered decision are both covered by a negative integration test; publication must not append a ledger row.
+- **RUNNING:** Backend CI `49722553370` for code/test head `fad6d4ec664963a325bf9b07ef3d26dfa2faeb2f`.
+- **PENDING:** Exact-head CI and race stabilization; frontend preview/confirm. No operational timetable read switch before these gates.
+- No persistent `school_management`, production DB, role/grant setup or production settings changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Both publication transaction-order races added (2026-12-16)
 
 - **DONE (test added):** Writer-first PostgreSQL race: real `SaveTimetablePeriod` owns timezone row + schedule mutex and blocks on a held period row; two publishers are observed waiting on timezone lock. After release, writer commits, then one publisher succeeds and one gets stable conflict.
