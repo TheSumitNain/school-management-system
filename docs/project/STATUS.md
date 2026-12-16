@@ -1,3 +1,14 @@
+## CURRENT STATUS — Exact timezone-row wait observer committed; rollback semantics audited (2026-12-16)
+
+- **DONE (test correction):** CI [49778698840](https://github.com/TheSumitNain/school-management-system/actions/runs/49778698840) showed the broad second waiter count was satisfied by an RBAC permission SELECT, not the timezone helper. The competing writer now must be waiting on `wait_event='transactionid'` with inner SQL matching `%FROM public.schools%`, which is the `SECURITY DEFINER` helper's actual `SELECT ... FROM public.schools ... FOR SHARE`. This excludes unrelated permission-query waits while preserving the timezone-row lock assertion. Code commit: `17ba509a461562b891e249dac5bfdbbac0b08a49`.
+- **RUNNING:** Exact source commit Backend CI [49779802390](https://github.com/TheSumitNain/school-management-system/actions/runs/49779802390) is executing PostgreSQL integration tests; the disposable owner/migration/runtime-ACL stages are in the same workflow. Do not launch another run.
+- **DONE (migration lineage):** Section 139 completes the scan of all 127 migration up-files. Section 140 records the targeted rollback review of V102–V104, V111–V113, V115, V117, V119–V124, and V129.
+- **NEW RELEASE GATE:** Down-migrations V102–V104 and V111–V113 restore legacy `Asia/Kolkata` guards and remove the school-timezone helper path; V115/V117/V129 rollback removes schedule mutex guards, published-content immutability, and the publication function. Any deployment rollback crossing these migrations must explicitly assess timezone compatibility and active publication/consumer state. No rollback was run.
+- **PENDING:** Accept the exact-head PostgreSQL race test and `go vet`; then continue legacy consumer/release-gate inventory. DB-side HMAC verifier remains blocked on deployment crypto support, extension authority/schema, effective ACL proof, and coordinated key custody.
+- No persistent `school_management`, production DB, roles/grants, secrets, deployment settings, extensions, or migrations changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Observer now targets SECURITY DEFINER inner timezone-row SQL (2026-12-16)
 
 - **FAILED / DIAGNOSED:** Backend CI [49778698840](https://github.com/TheSumitNain/school-management-system/actions/runs/49778698840) passed disposable migration-owner provisioning, migration-role separation, all migrations, restricted-runtime privilege audit, and protected-object ownership. The PostgreSQL repository suite failed only in `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration`, at the second publisher-first observer assertion. The observed waiter query was the effective-role permission SELECT, not the timezone-row helper's inner SQL. Therefore counting all transactionid waiters was too broad and did not prove the writer had reached the timezone-row lock.
