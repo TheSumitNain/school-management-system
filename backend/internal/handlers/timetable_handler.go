@@ -45,8 +45,8 @@ type timetableVersionConfigurationService interface {
 }
 
 type timetablePublicationManagementService interface {
-	PublicationImpact(context.Context, int64, int64, int64, int64, repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error)
-	PublishVersion(context.Context, int64, int64, int64, int64, repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error)
+	PublicationImpact(context.Context, int64, int64, int64, repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error)
+	PublishVersion(context.Context, int64, int64, int64, repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error)
 }
 
 type timetableSubstitutionLessonOptionsService interface { SubstitutionLessonOptions(context.Context,int64,int64,int64,string,int,int,int64)(repository.TimetableEntryOptionsPage,error) }
@@ -350,21 +350,17 @@ func (h *TimetableHandler) PublicationImpact(c *gin.Context) {
 	if !ok { return }
 	versionID, valid := timetablePathID(c, "versionID")
 	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"}); return }
-	var req struct {
-		AcademicYearID int64  `json:"academic_year_id"`
-		EffectiveFrom  string `json:"effective_from"`
-		Reason         string `json:"reason"`
-	}
-	if c.ShouldBindJSON(&req) != nil || req.AcademicYearID <= 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A valid academic year, effective date and reason are required"})
+	var req struct { EffectiveFrom string `json:"effective_from"` }
+	if c.ShouldBindJSON(&req) != nil || strings.TrimSpace(req.EffectiveFrom) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A valid effective_from date is required"})
 		return
 	}
 	service, supported := h.service.(timetablePublicationManagementService)
-	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable publication impact is unavailable"}); return }
-	snapshot, err := service.PublicationImpact(timetableOperationContext(c), actor, schoolID, req.AcademicYearID, versionID,
-		repository.TimetablePublicationImpactInput{EffectiveFrom:req.EffectiveFrom, Reason:req.Reason})
-	if err != nil { timetableError(c, err, "Timetable publication impact"); return }
-	c.JSON(http.StatusOK, gin.H{"status":"success","impact":snapshot})
+	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable publication preview is unavailable"}); return }
+	snapshot, err := service.PublicationImpact(timetableOperationContext(c), actor, schoolID, versionID,
+		repository.TimetablePublicationImpactInput{EffectiveFrom:req.EffectiveFrom, Reason:"Publication impact preview"})
+	if err != nil { timetableError(c, err, "Timetable publication preview"); return }
+	c.JSON(http.StatusOK, gin.H{"status":"success","preview":snapshot})
 }
 
 func (h *TimetableHandler) PublishVersion(c *gin.Context) {
@@ -373,17 +369,16 @@ func (h *TimetableHandler) PublishVersion(c *gin.Context) {
 	versionID, valid := timetablePathID(c, "versionID")
 	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"}); return }
 	var req struct {
-		AcademicYearID int64  `json:"academic_year_id"`
-		EffectiveFrom  string `json:"effective_from"`
-		Reason         string `json:"reason"`
+		EffectiveFrom string `json:"effective_from"`
+		Reason string `json:"reason"`
 	}
-	if c.ShouldBindJSON(&req) != nil || req.AcademicYearID <= 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A valid academic year, effective date and reason are required"})
+	if c.ShouldBindJSON(&req) != nil || strings.TrimSpace(req.EffectiveFrom) == "" || strings.TrimSpace(req.Reason) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A valid effective_from date and reason are required"})
 		return
 	}
 	service, supported := h.service.(timetablePublicationManagementService)
 	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable publication is unavailable"}); return }
-	publication, err := service.PublishVersion(timetableOperationContext(c), actor, schoolID, req.AcademicYearID, versionID,
+	publication, err := service.PublishVersion(timetableOperationContext(c), actor, schoolID, versionID,
 		repository.PublishTimetableVersionInput{EffectiveFrom:req.EffectiveFrom, Reason:req.Reason})
 	if err != nil { timetableError(c, err, "Timetable publication"); return }
 	c.JSON(http.StatusCreated, gin.H{"status":"success","publication":publication})
