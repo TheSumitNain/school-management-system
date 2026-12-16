@@ -1,3 +1,14 @@
+## CURRENT STATUS — Publisher-first row-lock observer made query-text independent (2026-12-16)
+
+- **FAILED / DIAGNOSED:** Backend CI [49777022914](https://github.com/TheSumitNain/school-management-system/actions/runs/49777022914) passed disposable migration-owner provisioning, migration login/owner separation, full migrations, restricted-runtime privilege audit, and protected-object ownership. PostgreSQL integration failed in `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration`: the publisher-first observer timed out waiting for a waiter whose `pg_stat_activity.query` matched `%publish_timetable_version%`; zero matching queries were observed. The exact failure was at the publisher-first version-row barrier; no other failing Go test was reported.
+- **DONE (frontend validation):** Frontend CI [49777022848](https://github.com/TheSumitNain/school-management-system/actions/runs/49777022848) passed TypeScript/Vite production build and all four Playwright shards.
+- **DONE (test correction):** The publisher-first barrier holds the exact draft `timetable_versions` row. The observer now follows the lock edge from that barrier without filtering on outer function-call SQL text, because PostgreSQL may expose inner SQL while a SECURITY DEFINER function is executing. It still fails fast if the publisher exits before becoming blocked. The writer observer continues to match the actual timezone-row lock.
+- **RUNNING:** Backend CI will be triggered by source commit `a02ad46f3c1b3d43356b333cba18770eb174c2b3`; accept this exact-head PostgreSQL race suite before proceeding. No duplicate/manual workflow dispatch.
+- **PENDING:** If the publisher-first race passes, inspect the remaining publication concurrency and legacy-consumer release gates. DB-side HMAC verifier remains gated on deployment crypto support, extension authority/schema, and coordinated key custody.
+- No persistent `school_management`, production DB, roles/grants, secrets, deployment settings or extensions changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication lock observer and canonical reason parity (2026-12-16)
 
 - **FAILED / ROOT-CAUSE ANALYSIS:** Backend CI [49773652468](https://github.com/TheSumitNain/school-management-system/actions/runs/49773652468) failed in the PostgreSQL integration step; all disposable migration-owner, migration, restricted-runtime privilege, and protected-object ownership checks passed. The run's log blob was no longer retrievable, so no unobserved test output is claimed.
