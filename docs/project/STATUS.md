@@ -1,3 +1,15 @@
+## CURRENT STATUS — HTTP shutdown ownership seam and CI pending (2026-12-16)
+
+- **DONE (code):** Added a testable HTTP server lifecycle helper. It surfaces unexpected Serve failures, gracefully drains active requests, force-closes on shutdown timeout, and always waits for the Serve goroutine before returning to `run()` and its deferred pool cleanup.
+- **DONE (tests added):** Added active-request graceful-drain and unexpected-Serve-error tests; formatted the new test block/imports.
+- **DONE (resource audit):** Confirmed publisher pool is closed before runtime pool by LIFO defer order, and both remain owned by `run()`. Recorded that pgxpool currently uses implicit defaults; production limits require a documented deployment-wide connection budget rather than guessed constants.
+- **PENDING VALIDATION:** Current source head `6b18f9ab907823997dfb778bbe9c281811f89b6d`. Backend CI [49829185924](https://github.com/TheSumitNain/school-management-system/actions/runs/49829185924) is in progress; Backend CI [49829206042](https://github.com/TheSumitNain/school-management-system/actions/runs/49829206042) and Frontend CI [49829205936](https://github.com/TheSumitNain/school-management-system/actions/runs/49829205936) are pending. No pass is claimed and no duplicate run is being dispatched.
+- **NEXT PENDING:** Correct the publisher credential comments in `backend/.env.example` to accurately state that a complete approved credential/key configuration causes API startup to connect the dedicated publisher pool. Then specify bounded publisher/runtime pool sizing from an explicit deployment connection budget; do not invent production limits.
+- **BLOCKED / NOT APPROVED:** Production publisher-role provisioning, secrets, extension/ACL setup, and deployment activation still require separate explicit approval. No database or deployment action was taken.
+- PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Timezone queue observer no longer assumes transactionid subtype (2026-12-16)
 
 - **FAILED / DIAGNOSED:** Backend CI [49806801747](https://github.com/TheSumitNain/school-management-system/actions/runs/49806801747) failed only in `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration` at the second-writer wait assertion. The observer required `wait_event='transactionid'` in addition to the exact timezone-barrier blocker PID; no waiter matched that combined condition.
