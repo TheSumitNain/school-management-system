@@ -1,3 +1,14 @@
+## CURRENT STATUS — Atomic publication happy path CI accepted (2026-12-16)
+
+- **DONE:** V129 owner-controlled SECURITY DEFINER publication function and Go `PublishTimetableVersion` transaction workflow. The workflow authorizes, acquires timezone row lock → shared schedule mutex, reloads impact in the same transaction, blocks conflicts/dependencies, appends ledger, transitions version to published and writes audit atomically.
+- **PASS:** Backend CI [49718512176](https://github.com/TheSumitNain/school-management-system/actions/runs/49718512176) on exact code/test head `c672ab601446b1b20d3307141d57b41026237db7`: migration-owner/runtime-role separation, complete V129 migration, runtime privilege audit, protected-object ownership, Go tests including PostgreSQL impact+publish integration, and `go vet`.
+- **PROVEN SO FAR:** one valid school-default publication commits its ledger row, published version status and exactly one audit row; preceding impact preview leaves ledger unchanged.
+- **PENDING — NEXT:** atomic failure/rollback proof; concurrent same-chain publisher race; schedule-writer-first and publisher-first transaction-order tests; mixed default/override and negative assignment/substitution/uncovered blockers integration; then backend API preview/publish wiring.
+- **NOT DONE:** No frontend Publish UI or operational timetable consumer has been switched to publication resolution. Do not activate until the remaining concurrency and impact proofs pass.
+- No persistent `school_management`, production database, roles/grants or production settings changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Atomic timetable publication writer implemented (2026-12-16)
 
 - **DONE (implementation):** Added V129 owner-controlled `publish_timetable_version` SECURITY DEFINER function. It verifies shared schedule mutex, active actor/school, academic-year bounds, draft/non-legacy status, readiness and exact current predecessor; then appends ledger, marks version published and writes audit in one transaction. Runtime receives EXECUTE only, no direct publication/version DML.
