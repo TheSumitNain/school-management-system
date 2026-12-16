@@ -10251,3 +10251,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - EXPECTED FINDING: school_runtime remains REVIEW_REQUIRED while it can execute V129; this is visibility, not a permission change.
 - SAFETY: no database connection, ACL mutation, role/grant/migration/extension/secret/deployment change, or direct-SQL rejection test.
 - PENDING: deployment-owner approval for assertion verification/key custody and the final publisher/runtime identity boundary.
+
+
+## 2026-12-16 — PostgreSQL lock-wait CI correction
+
+- **DONE:** corrected the publication race integration test's activity-query matcher to observe the actual `publish_timetable_version` statement while it waits behind the draft-row barrier; commit `0277b333`.
+- **CI evidence:** previous backend run failed only at this lock-wait observation assertion; its read-only privilege-audit SQL validation step passed. Previous frontend run passed. Backend CI for `0277b333` remains in progress; do not mark green until completion.
+- **SAFETY:** no publication behavior, database state, roles, grants, migrations, extensions, secrets or deployment settings changed.
