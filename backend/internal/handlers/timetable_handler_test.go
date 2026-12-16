@@ -362,3 +362,38 @@ func TestTimetablePublicationEndpointsRejectInvalidPayloadBeforeService(t *testi
 		if service.gotPublicationVersionID != 0 { t.Fatalf("%s: service ran for invalid payload", tc.name) }
 	}
 }
+
+
+func TestTimetablePublicationEndpointsRejectInvalidVersionPathBeforeService(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		path string
+		body string
+		impact bool
+		versionID string
+	}{
+		{name: "preview nonnumeric version", path: "/school/timetable/versions/not-a-number/publication-preview", body: `{"effective_from":"2026-12-21"}`, impact: true, versionID: "not-a-number"},
+		{name: "preview nonpositive version", path: "/school/timetable/versions/0/publication-preview", body: `{"effective_from":"2026-12-21"}`, impact: true, versionID: "0"},
+		{name: "publish nonnumeric version", path: "/school/timetable/versions/not-a-number/publish", body: `{"effective_from":"2026-12-21","reason":"Approved timetable"}`, versionID: "not-a-number"},
+		{name: "publish negative version", path: "/school/timetable/versions/-1/publish", body: `{"effective_from":"2026-12-21","reason":"Approved timetable"}`, versionID: "-1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &timetableListEntriesTestService{}
+			handler := NewTimetableHandler(service)
+			ctx, recorder := newTimetableListEntriesTestContext("")
+			ctx.Request = httptest.NewRequest("POST", tc.path, strings.NewReader(tc.body))
+			ctx.Params = gin.Params{{Key: "versionID", Value: tc.versionID}}
+			if tc.impact {
+				handler.PublicationImpact(ctx)
+			} else {
+				handler.PublishVersion(ctx)
+			}
+			if recorder.Code != http.StatusBadRequest {
+				t.Fatalf("expected status %d, got %d: %s", http.StatusBadRequest, recorder.Code, recorder.Body.String())
+			}
+			if service.gotPublicationVersionID != 0 {
+				t.Fatalf("publication service must not run for invalid version path %q", tc.versionID)
+			}
+		})
+	}
+}
