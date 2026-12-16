@@ -9,10 +9,13 @@
 
 BEGIN;
 
+SELECT set_config('app.publication_key_id', :'publication_key_id', TRUE);
+SELECT set_config('app.publication_key_fingerprint_hex', :'publication_key_fingerprint_hex', TRUE);
+
 DO $validate$
 DECLARE
-  v_key_id TEXT := :'publication_key_id';
-  v_fingerprint TEXT := :'publication_key_fingerprint_hex';
+  v_key_id TEXT := current_setting('app.publication_key_id', TRUE);
+  v_fingerprint TEXT := current_setting('app.publication_key_fingerprint_hex', TRUE);
 BEGIN
   IF current_user <> 'school_owner' THEN
     RAISE EXCEPTION 'publication key fingerprint provisioning must run as school_owner';
@@ -34,8 +37,8 @@ UPDATE public.timetable_publication_signing_keys
 INSERT INTO public.timetable_publication_signing_keys(
   key_id,key_fingerprint,signing_enabled,verify_until
 ) VALUES (
-  :'publication_key_id',
-  decode(:'publication_key_fingerprint_hex','hex'),
+  current_setting('app.publication_key_id', TRUE),
+  decode(current_setting('app.publication_key_fingerprint_hex', TRUE),'hex'),
   TRUE,
   NULL
 )
