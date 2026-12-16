@@ -433,3 +433,21 @@ func TestTimetablePublicationEndpointsRequireAuthenticatedMiddlewareScope(t *tes
 		})
 	}
 }
+
+func TestTimetablePublicationAssertionFailureReturnsGenericForbidden(t *testing.T) {
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	timetableError(ctx, repository.ErrTimetablePublicationAuthorization, "Timetable")
+	if recorder.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusForbidden, recorder.Body.String())
+	}
+	body := recorder.Body.String()
+	if !strings.Contains(body, "timetable_publication_authorization_failed") ||
+		!strings.Contains(body, "not authorized to publish") {
+		t.Fatalf("generic publication authorization response missing: %s", body)
+	}
+	for _, secret := range []string{"sensitive verifier detail", "MAC", "nonce", "key bytes"} {
+		if strings.Contains(body, secret) {
+			t.Fatalf("response leaked verifier detail %q: %s", secret, body)
+		}
+	}
+}
