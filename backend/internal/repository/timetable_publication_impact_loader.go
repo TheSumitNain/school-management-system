@@ -1,0 +1,272 @@
+package repository
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"sort"
+)
+
+type TimetablePublicationImpactInput struct {
+	EffectiveFrom string
+	Reason        string
+}
+
+type TimetablePublicationImpactSelection struct {
+	Date            string `json:"date"`
+	SectionID       int64  `json:"section_id"`
+	PublicationID   int64  `json:"publication_id"`
+	VersionID       int64  `json:"version_id"`
+	ScopeType       string `json:"scope_type"`
+	Priority        int    `json:"priority"`
+}
+
+type TimetablePublicationImpactSnapshot struct {
+	Plan          TimetablePublicationAppendPlan       `json:"plan"`
+	AffectedDates []string                              `json:"affected_dates"`
+	Selections    []TimetablePublicationImpactSelection `json:"selections"`
+	Entries       []TimetableEntry                      `json:"-"`
+	Conflicts     []TimetablePublicationDateConflict    `json:"conflicts"`
+	Readiness     TimetableVersionReadiness             `json:"readiness"`
+}
+
+// LoadTimetablePublicationImpact builds a read-only, hypothetical publication
+// view. It resolves the candidate together with every existing publication for
+// every school section/date affected by its weekday scope, then checks the
+// resulting effective entries (including competing scopes) for allocation
+// conflicts. It does not write a ledger row or change version status.
+func (r *AcademicRepository) LoadTimetablePublicationImpact(
+	ctx context.Context,
+	actorID, schoolID, academicYearID, versionID int64,
+	input TimetablePublicationImpactInput,
+) (*TimetablePublicationImpactSnapshot, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || academicYearID <= 0 || versionID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, err
+	}
+
+	var yearStart, yearEnd string
+	if err := r.db.QueryRow(ctx, `
+		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on + 1,'YYYY-MM-DD')
+		FROM public.academic_years
+		WHERE id=$1 AND school_id=$2 AND status <> 'closed'`,
+		academicYearID, schoolID).Scan(&yearStart, &yearEnd); err != nil {
+		return nil, timetableWriteError(err)
+	}
+
+	var candidate TimetablePublicationCandidate
+	if err := r.db.QueryRow(ctx, `
+		SELECT id,school_id,academic_year_id,scope_type,section_id,
+		       day_scope_type,weekday_mask,priority,status
+		FROM public.timetable_versions
+		WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`,
+		versionID, schoolID, academicYearID).Scan(
+		&candidate.VersionID, &candidate.SchoolID, &candidate.AcademicYearID,
+		&candidate.ScopeType, &candidate.SectionID, &candidate.DayScopeType,
+		&candidate.WeekdayMask, &candidate.Priority, &candidate.VersionStatus,
+	); err != nil {
+		return nil, timetableWriteError(err)
+	}
+	readiness := TimetableVersionReadiness{Blockers: []string{}}
+	if err := r.db.QueryRow(ctx, `
+		SELECT is_ready,weekday_count,unresolved_weekday_count,scope_mismatch_count,
+		       working_weekday_count,invalid_timing_set_count,missing_period_count,blockers
+		FROM public.get_timetable_version_readiness($1,$2,$3)`,
+		schoolID, academicYearID, versionID).Scan(
+		&readiness.IsReady, &readiness.WeekdayCount, &readiness.UnresolvedWeekdayCount,
+		&readiness.ScopeMismatchCount, &readiness.WorkingWeekdayCount,
+		&readiness.InvalidTimingSetCount, &readiness.MissingPeriodCount, &readiness.Blockers,
+	); err != nil {
+		return nil, fmt.Errorf("load candidate timetable readiness: %w", err)
+	}
+	candidate.IsReady = readiness.IsReady
+
+	plan, err := PrepareTimetablePublicationAppend(nil, candidate, yearStart, yearEnd)
+	if err != nil {
+		// The append planner needs the existing lineage. Load it below and run
+		// the planner again; only basic candidate/readiness checks are repeated.
+		if candidate.VersionStatus != "draft" || !candidate.IsReady {
+			return nil, err
+		}
+	}
+
+	publicationRows, err := r.db.Query(ctx, `
+		SELECT id,school_id,academic_year_id,scope_type,section_id,
+		       day_scope_type,weekday_mask,priority,timetable_version_id,
+		       to_char(effective_from,'YYYY-MM-DD'),supersedes_publication_id
+		FROM public.timetable_publications
+		WHERE school_id=$1 AND academic_year_id=$2
+		ORDER BY scope_type,COALESCE(section_id,0),day_scope_type,weekday_mask,effective_from,id`,
+		schoolID, academicYearID)
+	if err != nil {
+		return nil, fmt.Errorf("load timetable publication impact ledger: %w", err)
+	}
+	publications := make([]TimetablePublication, 0)
+	for publicationRows.Next() {
+		var item TimetablePublication
+		if err := publicationRows.Scan(
+			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.ScopeType,
+			&item.SectionID, &item.DayScopeType, &item.WeekdayMask, &item.Priority,
+			&item.TimetableVersionID, &item.EffectiveFrom, &item.SupersedesPublicationID,
+		); err != nil {
+			publicationRows.Close()
+			return nil, fmt.Errorf("scan timetable publication impact ledger: %w", err)
+		}
+		publications = append(publications, item)
+	}
+	if err := publicationRows.Err(); err != nil {
+		publicationRows.Close()
+		return nil, fmt.Errorf("iterate timetable publication impact ledger: %w", err)
+	}
+	publicationRows.Close()
+
+	plan, err = PrepareTimetablePublicationAppend(publications, candidate, yearStart, yearEnd)
+	if err != nil {
+		return nil, err
+	}
+	affectedDates, err := TimetablePublicationAffectedDates(
+		plan.Publication.EffectiveFrom, plan.EffectiveUntilExclusive,
+		plan.Publication.DayScopeType, plan.Publication.WeekdayMask,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if len(affectedDates) == 0 {
+		return nil, fmt.Errorf("candidate publication has no affected school-local dates in the academic year")
+	}
+
+	// Use a non-persisted sentinel identity only for hypothetical resolution.
+	// It cannot collide with a real identity sequence value.
+	hypothetical := plan.Publication
+	hypothetical.ID = math.MaxInt64
+	publications = append(publications, hypothetical)
+
+	sectionRows, err := r.db.Query(ctx, `
+		SELECT id FROM public.sections
+		WHERE school_id=$1 AND academic_year_id=$2
+		ORDER BY display_order,name,id`, schoolID, academicYearID)
+	if err != nil {
+		return nil, fmt.Errorf("list sections for timetable publication impact: %w", err)
+	}
+	sectionIDs := make([]int64, 0)
+	for sectionRows.Next() {
+		var id int64
+		if err := sectionRows.Scan(&id); err != nil {
+			sectionRows.Close()
+			return nil, fmt.Errorf("scan publication impact section: %w", err)
+		}
+		sectionIDs = append(sectionIDs, id)
+	}
+	if err := sectionRows.Err(); err != nil {
+		sectionRows.Close()
+		return nil, fmt.Errorf("iterate publication impact sections: %w", err)
+	}
+	sectionRows.Close()
+	if len(sectionIDs) == 0 {
+		return nil, ErrTimetableNotFound
+	}
+
+	snapshot := &TimetablePublicationImpactSnapshot{
+		Plan: *plan, AffectedDates: affectedDates,
+		Selections: make([]TimetablePublicationImpactSelection, 0),
+		Entries: make([]TimetableEntry, 0), Conflicts: make([]TimetablePublicationDateConflict, 0),
+		Readiness: readiness,
+	}
+	selectedVersionIDs := make(map[int64]struct{})
+	selectedByDate := make(map[string]map[int64]int64, len(affectedDates))
+	for _, date := range affectedDates {
+		bySection := make(map[int64]int64, len(sectionIDs))
+		for _, sectionID := range sectionIDs {
+			selected, resolveErr := ResolveTimetablePublicationForDate(
+				publications, schoolID, academicYearID, sectionID, date, yearStart, yearEnd,
+			)
+			if resolveErr != nil {
+				return nil, fmt.Errorf("resolve effective timetable for section %d on %s: %w", sectionID, date, resolveErr)
+			}
+			if selected == nil {
+				return nil, fmt.Errorf("no effective timetable publication for section %d on %s", sectionID, date)
+			}
+			bySection[sectionID] = selected.TimetableVersionID
+			selectedVersionIDs[selected.TimetableVersionID] = struct{}{}
+			snapshot.Selections = append(snapshot.Selections, TimetablePublicationImpactSelection{
+				Date: date, SectionID: sectionID, PublicationID: selected.ID,
+				VersionID: selected.TimetableVersionID, ScopeType: selected.ScopeType, Priority: selected.Priority,
+			})
+		}
+		selectedByDate[date] = bySection
+	}
+
+	versionIDs := make([]int64, 0, len(selectedVersionIDs))
+	for id := range selectedVersionIDs {
+		versionIDs = append(versionIDs, id)
+	}
+	sort.Slice(versionIDs, func(i, j int) bool { return versionIDs[i] < versionIDs[j] })
+	entryRows, err := r.db.Query(ctx, `
+		SELECT `+timetableEntryColumns+`,te.timetable_version_id
+		FROM public.timetable_entries te
+		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
+		JOIN public.classes c ON c.id=s.class_id AND c.school_id=s.school_id
+		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
+		JOIN public.users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
+		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
+		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.timetable_version_id=ANY($3::bigint[])
+		ORDER BY te.day_of_week,p.period_number,s.display_order,s.name,te.id`,
+		schoolID, academicYearID, versionIDs)
+	if err != nil {
+		return nil, fmt.Errorf("load effective timetable entries for publication impact: %w", err)
+	}
+	for entryRows.Next() {
+		var item TimetableEntry
+		var entryVersionID int64
+		if err := entryRows.Scan(
+			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.SectionID, &item.SectionName,
+			&item.ClassName, &item.SubjectID, &item.SubjectName, &item.TeacherPrincipalID,
+			&item.TeacherUsername, &item.TeacherSubjectAssignmentID, &item.PeriodID,
+			&item.PeriodNumber, &item.PeriodName, &item.StartsAt, &item.EndsAt,
+			&item.DayOfWeek, &item.Room, &item.HasSubstitutionHistory,
+			&item.CreatedByPrincipalID, &item.UpdatedByPrincipalID, &item.CreatedAt,
+			&item.UpdatedAt, &entryVersionID,
+		); err != nil {
+			entryRows.Close()
+			return nil, fmt.Errorf("scan effective timetable entry: %w", err)
+		}
+		item.TimetableVersionID = &entryVersionID
+		snapshot.Entries = append(snapshot.Entries, item)
+	}
+	if err := entryRows.Err(); err != nil {
+		entryRows.Close()
+		return nil, fmt.Errorf("iterate effective timetable entries: %w", err)
+	}
+	entryRows.Close()
+
+	for _, date := range affectedDates {
+		parsedWeekday, parseErr := parseISOWeekday(date)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		effectiveEntries := make([]TimetableEntry, 0)
+		for _, entry := range snapshot.Entries {
+			if entry.DayOfWeek != parsedWeekday {
+				continue
+			}
+			versionID := selectedByDate[date][entry.SectionID]
+			if entry.TimetableVersionID == nil || *entry.TimetableVersionID != versionID {
+				continue
+			}
+			effectiveEntries = append(effectiveEntries, entry)
+		}
+		if len(effectiveEntries) == 0 {
+			continue
+		}
+		dayConflicts, conflictErr := findTimetableAllocationConflicts(effectiveEntries)
+		if conflictErr != nil {
+			return nil, fmt.Errorf("evaluate effective timetable allocations on %s: %w", date, conflictErr)
+		}
+		for _, conflict := range dayConflicts {
+			snapshot.Conflicts = append(snapshot.Conflicts, TimetablePublicationDateConflict{Date: date, Conflict: conflict})
+		}
+	}
+	return snapshot, nil
+}
