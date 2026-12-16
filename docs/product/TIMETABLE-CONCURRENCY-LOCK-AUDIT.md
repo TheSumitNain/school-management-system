@@ -3587,3 +3587,12 @@ A follow-up call-chain scan after Section 157 found two remaining publication-sp
 Both paths now call the shared `parseTimetablePublicationDate` helper. The impact evaluator uses the validated parsed date for weekday selection. Added focused test-source cases for year-zero and non-canonical impact dates and year-zero conflict-evaluator dates. This closes the remaining independently identified date-parser paths in the publication impact pipeline; it is source/test review, not runtime validation.
 
 **Code commits:** `719a770dcbbf2be584e5ecd51827b959b385741a`, `4ee160d48e65f75c9aa547163101e0575f8b3d08`, `e329086402a5edb4c718f25756db4de56e448df2`, `7db41e0072b4286ef6f171a9e212082968de9b49`, `6c561bbd1d766f326b3818156f6b4cefb82eab05`. Go tests, gofmt, PostgreSQL integration and `go vet` were **NOT EXECUTED**. No SQL, V129, migration, database, extension, key, role, grant or API startup wiring changed.
+
+
+## 159. Final publication date-parser consolidation (2026-12-16)
+
+After Section 158, a targeted inspection of the append planner and resolver found remaining direct date parsing used only for sorting validated ledger rows, plus a separate direct parser in the affected-interval helper. Although malformed rows were rejected later, the sorting comparators silently fell back to publication IDs when parsing failed, leaving unnecessary independent parser behavior in the canonical path.
+
+The resolver and append planner now sort canonical `YYYY-MM-DD` strings lexicographically (which is chronological for fixed-width ISO dates), with publication ID as the stable tie-breaker. `TimetablePublicationAffectedDates` now validates both half-open interval endpoints through `parseTimetablePublicationDate`. The shared parser is therefore used at the impact loader, conflict evaluator, resolver, append planner, selected/successor interval and affected-date boundaries; date ordering no longer reparses strings.
+
+**Code commit:** `e79e857b65061e84a64c36cc7381d5484eaac930`. Go tests, gofmt, PostgreSQL integration and `go vet` were **NOT EXECUTED**. No SQL, V129, migration, database, extension, key, role, grant or API startup wiring changed.
