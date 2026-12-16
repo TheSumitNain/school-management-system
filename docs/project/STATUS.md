@@ -1,3 +1,15 @@
+## CURRENT STATUS — PostgreSQL publication race observer corrected (2026-12-16)
+
+- **DONE:** Frontend Preview/Confirm flow is implemented; exact-head Frontend CI [49724576551](https://github.com/TheSumitNain/school-management-system/actions/runs/49724576551) passed build and all four Playwright shards.
+- **DONE (test harness):** Corrected detached fixture username length and actual timezone-lock query matching.
+- **DIAGNOSED / CORRECTED:** Race observer was requesting an extra connection from the same default-four-connection pool while the barrier, writer and two publishers could occupy all four. It now queries `pg_stat_activity` on the already-held barrier transaction, without consuming a pool connection. Long integration uses a cancellable two-minute context and background rollback defers for held barriers.
+- **CANCELLED / SUPERSEDED:** Backend CI `49728865959` was superseded while the race test remained running; do not count it as validation.
+- **RUNNING:** Backend CI `49729305109` for code/test head `aa580989651d2f6e4af021643918a09594408e3d`.
+- **PENDING:** Exact-head backend PostgreSQL/race suite acceptance. Operational timetable consumers remain legacy-only and must be migrated together after concurrency proof; do not switch only the visible timetable grid.
+- No persistent `school_management`, production DB, role/grant setup or production setting changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication race test harness corrections (2026-12-16)
 
 - **DONE:** Timetable publication Preview/Confirm frontend is wired and its exact-head Frontend CI [49724576551](https://github.com/TheSumitNain/school-management-system/actions/runs/49724576551) passed TypeScript/Vite build and all four Playwright shards on application head `468ce306a05905153a16349ffab14405285dde2f`.
