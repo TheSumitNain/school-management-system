@@ -10468,3 +10468,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 - **CI result (head `d677f43`):** V130/V131 migrations, disposable owner-role setup, restricted runtime privilege audit SQL, and protected-object ownership checks passed. Frontend production build and Playwright shards 1–3 passed; shard 4 was still running when the backend failure was diagnosed. Backend tests found two test-fixture regressions from the newly fail-closed publisher setup: startup fixture omitted the mandatory 32-byte signing key, and schedule-mutex publication probe constructed a publisher without a signing key. No production-code failure was identified by these two test failures.
 - **FIXED in source:** Startup test now supplies a valid test-only key and explicitly expects publisher identity without a key to fail closed. Schedule-mutex integration probe now uses the shared disposable signing-key fixture so it reaches the actual mutex boundary. Latest backend CI run `49827628957` is in progress; wait for its result before marking tests done.
+
+
+## CURRENT STATUS — Publisher schema privilege CI correction (2026-12-16)
+
+- **CI FAILURE IDENTIFIED:** Backend run `49830041629` reached the new publisher audit and failed because the publisher login effectively inherited `CREATE` on schema `public`; the migration steps before the audit succeeded. The audit was correctly rejecting an unsafe effective privilege, not producing a false positive.
+- **FIXED IN SOURCE:** Added forward migration V132 to revoke `CREATE ON SCHEMA public` from `PUBLIC`, runtime and publisher, with migration-owner preflight and post-revocation assertions. V131 remains reserved for the existing key-rotation enforcement migration; the schema ACL correction is V132.
+- **PENDING:** Validate V132 and the publisher audit in the next existing CI runs. Do not weaken the audit. Expand the audit to verify the complete publisher column-read allowlist after this CI correction is green.
+- **SAFETY:** Source-only changes. No local/production DB, role, secret, or deployment was accessed or changed. Production remains separately gated.
+- **USER FLOW:** No admin-facing signing/key/replay steps; publishing remains a single clear action.
