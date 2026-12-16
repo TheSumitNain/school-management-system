@@ -3780,3 +3780,16 @@ Extracted the optional publisher credential check into `validateTimetablePublish
 Added a table-driven API-package test for four states: publisher disabled (accepted), approved dedicated publisher identity (accepted), partial credentials (rejected), and runtime identity (rejected). This specifically protects the startup call-site contract, complementing the lower-level config parser/validator tests. It does not test or enable network connectivity, role provisioning, or SQL authorization.
 
 No database, role, grant, migration, extension, secret or deployment setting changed. The change is source/test-only; CI execution is pending.
+
+
+## 171. API database-pool ownership and shutdown lifecycle review (2026-12-16)
+
+Reviewed the API startup and shutdown path, the database connection helpers, and the academic repository constructors.
+
+- The API currently opens exactly one database pool through database.Connect(ctx, cfg), which uses the ordinary runtime identity. The pool is closed by defer db.Close() in run(); this covers router-construction/listen failures, unexpected server termination, and the normal signal-driven shutdown return path.
+- The HTTP server uses a bounded graceful-shutdown context. If graceful shutdown fails, the code force-closes the server and still waits for the Serve goroutine before run() returns and the runtime pool defer executes. No additional pool lifecycle hook is required for the currently wired single-pool topology.
+- ConnectTimetablePublisher returns a separately authenticated pool but does not transfer cleanup ownership to a repository. NewAcademicRepositoryWithPublicationDB stores the supplied connection and does not close it; this is appropriate for a non-owning repository, but any future API composition that opens the publisher pool must retain the pool handle and close it explicitly on every exit path.
+- Current API composition uses NewAcademicRepository(db), not NewAcademicRepositoryWithPublicationDB; the publication writer therefore remains unavailable and cannot silently use the runtime pool. Do not wire the optional pool until deployment identity, effective ACL, database-side assertion verification, key custody/rotation, and cryptographic implementation approvals are complete.
+- No lifecycle defect requiring a source change was found in the currently active single-pool startup/shutdown path. A premature generic pool-manager abstraction or a test-only factory seam would add complexity without exercising a live second-pool lifecycle, so neither was introduced.
+
+No database, role, grant, migration, extension, secret, or deployment setting changed. No persistent database was accessed and no duplicate CI workflow was dispatched.
