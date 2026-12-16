@@ -1266,3 +1266,5 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 - **PENDING:** run focused handler tests, then exact-head PostgreSQL integration + `go vet`; no test pass is claimed. Persistent DB, migrations, roles, grants and operational timetable reads remain unchanged.
 
 - Compile-readiness follow-up added the missing `net/http` test import in commit `9d3e64462c757e5ae408dc72a7988e98a6e7bcfe`; focused tests remain pending.
+
+- Publication handler boundary coverage now also includes missing authenticated middleware scope for preview and publish (HTTP 401; no service call), commit `f4c4d768940c52e80c790e7f36e24460cb791ee4`. Focused handler tests and exact-head integration validation remain pending.
