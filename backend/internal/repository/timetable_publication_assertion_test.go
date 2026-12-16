@@ -55,6 +55,25 @@ func TestTimetablePublicationAssertionCanonicalBytes(t *testing.T) {
 	}
 }
 
+func TestTimetablePublicationAssertionUsesUTF8ByteLengthsAndRejectsNUL(t *testing.T) {
+	assertion := validTimetablePublicationAssertion()
+	assertion.Reason = "é"
+	payload, err := assertion.CanonicalBytes()
+	if err != nil {
+		t.Fatalf("CanonicalBytes returned error: %v", err)
+	}
+	if !bytes.Contains(payload, []byte("2:é")) {
+		t.Fatalf("expected UTF-8 octet length 2 for é: %q", payload)
+	}
+	if bytes.Contains(payload, []byte("1:é")) {
+		t.Fatalf("encoded UTF-8 character count instead of byte count: %q", payload)
+	}
+	assertion.Reason = "bad\x00reason"
+	if _, err := assertion.CanonicalBytes(); err == nil {
+		t.Fatal("accepted a NUL byte that PostgreSQL text cannot represent")
+	}
+}
+
 func TestTimetablePublicationAssertionSignsAndVerifies(t *testing.T) {
 	assertion := validTimetablePublicationAssertion()
 	key := bytes.Repeat([]byte{0x5a}, timetablePublicationAssertionKeyMinBytes)
