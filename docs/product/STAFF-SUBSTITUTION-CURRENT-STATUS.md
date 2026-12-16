@@ -1418,3 +1418,6 @@ This section supersedes older statements in historical checkpoint/gate-matrix te
 
 
 - 2026-12-16 expanded timezone-lock scan: retrieved the exact feature-branch recursive Git tree (294 backend Go files; not truncated) and inspected additional repository files. Found additional direct helper use in student enrollment history, student basic details, student physical details, student archive, uncovered-period recording, and seven timetable period/entry operations. Also traced six callers of the academic schedule wrapper, which itself delegates to the shared timezone helper. Audit section 135 records exact scope. This is still not a completed 294-file scan; no code/SQL/ACL/role/DB changes; tests NOT EXECUTED.
+
+
+- 2026-12-16 caller scan extension: all 15 production handler files, 31 production service files, and 18 other production Go files outside repository/handler/service directories were inspected for shared timezone-lock symbols; no additional direct DB lock callers were found there. Found the staff-profile timezone wrapper in user_repository.go with four lifecycle callers, plus four additional academic schedule wrapper callers in timetable_version_repository.go. The audit records the remaining repository-file/test-file reconciliation and raw SQL inventory as pending. No code/SQL/ACL/role/DB changes; tests NOT EXECUTED.
