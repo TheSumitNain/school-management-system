@@ -1,3 +1,14 @@
+## CURRENT STATUS — Publication assignment blocker negative test (2026-12-16)
+
+- **DONE:** Publication impact preview + atomic publish service/handler/routes and handler validation/scope tests.
+- **DONE (test added):** PostgreSQL integration temporarily ends the selected teacher-subject assignment under timezone-row-lock → schedule-mutex, asserts preview reports exactly one `teacher_assignment_ineligible` blocker and publish refuses with `ErrTimetablePublicationBlocked`, then restores the assignment under the same locks.
+- **DONE (test added):** Audit-trigger failure rollback test verifies no publication ledger row and draft version status remains unchanged; then successful same-version concurrent publisher race requires one winner/one conflict.
+- **RUNNING:** Backend CI push `49720048641` and PR Backend CI `49720054847`, plus PR Frontend CI `49720054875`, for code/test head `1b287ea4d344f6ef8a54a71b84b6101fec0bdea1`.
+- **PENDING:** Accept exact-head CI; schedule-writer-first/publisher-first lock order races; mixed default/override and substitution/uncovered negative integration; frontend preview/confirm. Operational timetable reads remain unchanged until proofs complete.
+- No persistent `school_management`, production database, role/grant setup or production setting changed. PR #8 OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication API wired; corrected rollback test (2026-12-16)
 
 - **DONE:** Added service and authenticated handler routes for read-only impact preview and atomic publish:
