@@ -85,7 +85,17 @@ func (s *timetableListEntriesTestService) OperationalWorkloadReport(_ context.Co
 }
 func (s *timetableListEntriesTestService) OperationalWeek(_ context.Context, actor, school, year, section int64, weekOf string) (*repository.OperationalTimetableWeek, error) {
 	s.gotActor, s.gotSchool, s.gotOperationalYearID, s.gotOperationalSectionID, s.gotOperationalWeekOf = actor, school, year, section, weekOf
-	return &repository.OperationalTimetableWeek{WeekStart: "2026-12-21", Periods: []repository.OperationalTimetablePeriod{}, Entries: []repository.OperationalTimetableEntry{}}, nil
+	return &repository.OperationalTimetableWeek{
+		WeekStart: "2026-12-21",
+		Periods: []repository.OperationalTimetablePeriod{
+			{TimetablePeriod: repository.TimetablePeriod{ID: 77, PeriodNumber: 1}, DayOfWeek: 1},
+			{TimetablePeriod: repository.TimetablePeriod{ID: 78, PeriodNumber: 2}, DayOfWeek: 2},
+		},
+		Entries: []repository.OperationalTimetableEntry{
+			{TimetableEntry: repository.TimetableEntry{ID: 201, TeacherPrincipalID: 41, PeriodID: 77, DayOfWeek: 1}},
+			{TimetableEntry: repository.TimetableEntry{ID: 202, TeacherPrincipalID: 42, PeriodID: 78, DayOfWeek: 2}},
+		},
+	}, nil
 }
 func (s *timetableListEntriesTestService) ResolvedEntriesForDate(_ context.Context, actor, school, year, section int64, date string) ([]repository.TimetableEntry, error) {
 	s.gotActor, s.gotSchool, s.gotResolvedYearID, s.gotResolvedSectionID, s.gotResolvedDate = actor, school, year, section, date
@@ -597,6 +607,35 @@ func TestTimetableOperationalWeekPassesOptionalSectionAndWeekAnchor(t *testing.T
 	if service.gotActor != 41 || service.gotSchool != 7 || service.gotOperationalYearID != 12 ||
 		service.gotOperationalSectionID != 8 || service.gotOperationalWeekOf != "2026-12-23" {
 		t.Fatalf("unexpected operational week scope: %+v", service)
+	}
+}
+
+func TestTimetableOperationalWeekFiltersTeacherEntriesAndPeriods(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&teacher_principal_id=42")
+	handler.OperationalWeek(ctx)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	body := recorder.Body.String()
+	if !strings.Contains(body, `"id":202`) || strings.Contains(body, `"id":201`) ||
+		!strings.Contains(body, `"teacher_principal_id":42`) || strings.Contains(body, `"teacher_principal_id":41`) ||
+		!strings.Contains(body, `"id":78`) || strings.Contains(body, `"id":77`) {
+		t.Fatalf("operational week was not filtered to the requested teacher and their periods: %s", body)
+	}
+}
+
+func TestTimetableOperationalWeekRejectsInvalidTeacher(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&teacher_principal_id=0")
+	handler.OperationalWeek(ctx)
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusBadRequest, recorder.Body.String())
+	}
+	if service.gotOperationalYearID != 0 {
+		t.Fatal("operational week service must not run with an invalid teacher filter")
 	}
 }
 
