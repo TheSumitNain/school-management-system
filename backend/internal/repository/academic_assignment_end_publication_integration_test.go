@@ -99,6 +99,30 @@ func newV134AssignmentEndFixture(t *testing.T) *v134AssignmentEndFixture {
 		VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, teacherID, teacherRoleID, actorID); err != nil {
 		t.Fatalf("grant Teacher role to V134 teacher: %v", err)
 	}
+	// Integration databases may reuse soft-revoked role rows. Ensure the fixture
+	// principal is actively eligible exactly as the V17 assignment trigger checks.
+	if _, err := tx.Exec(ctx, `UPDATE public.principal_roles
+		SET revoked_at=NULL
+		WHERE principal_id=$1 AND role_id=$2`, teacherID, teacherRoleID); err != nil {
+		t.Fatalf("activate Teacher role for V134 teacher: %v", err)
+	}
+	var eligible bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM public.auth_principals ap
+		JOIN public.users u ON u.principal_id=ap.id
+		WHERE ap.id=$1 AND ap.principal_type='staff' AND ap.status='active'
+		  AND u.status='active' AND u.school_id=$2
+		  AND EXISTS (SELECT 1 FROM public.principal_roles pr
+			JOIN public.roles ro ON ro.id=pr.role_id
+			WHERE pr.principal_id=ap.id AND pr.revoked_at IS NULL
+			  AND ro.school_id=$2 AND ro.principal_type='staff'
+			  AND ro.scope_type='school' AND ro.role_key='teacher' AND ro.is_system=TRUE)
+	)`, teacherID, schoolID).Scan(&eligible); err != nil {
+		t.Fatalf("verify V134 teacher eligibility: %v", err)
+	}
+	if !eligible {
+		t.Fatalf("V134 fixture teacher %d is not an active same-school staff principal with the Teacher role", teacherID)
+	}
 	if err := tx.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
 		VALUES($1,$2,$3,$4,$5,$6,$7::date) RETURNING id`,
