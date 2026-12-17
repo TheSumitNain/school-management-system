@@ -712,10 +712,11 @@ export type OperationalTimetableWeek = {
   entries: Array<TimetableEntry & { effective_date: string }>;
   has_published_timetable: boolean;
 };
-export function getOperationalTimetableWeek(academicYearID: number, sectionID = 0, weekOf?: string, signal?: AbortSignal) {
+export function getOperationalTimetableWeek(academicYearID: number, sectionID = 0, weekOf?: string, signal?: AbortSignal, teacherPrincipalID?: number) {
   const params = new URLSearchParams({ academic_year_id: String(academicYearID) });
   if (sectionID > 0) params.set("section_id", String(sectionID));
   if (weekOf) params.set("week_of", weekOf);
+  if (teacherPrincipalID && teacherPrincipalID > 0) params.set("teacher_principal_id", String(teacherPrincipalID));
   return api<{ timetable: OperationalTimetableWeek }>(`/school/timetable/operational-week?${params.toString()}`, { signal });
 }
 export function getTimetableEntries(academicYearID: number, sectionID = 0, signal?: AbortSignal, teacherPrincipalID?: number) {
