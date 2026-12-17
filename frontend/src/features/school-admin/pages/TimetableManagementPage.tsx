@@ -112,6 +112,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const activeYears = useMemo(() => years.filter(year => year.status !== "closed"), [years]);
   const selectedYear = activeYears.find(year => year.id === yearID);
   const selectedSection = sections.find(section => section.id === sectionID);
+  const publishedOperationalView = Boolean(operationalWeek?.has_published_timetable);
   const visibleEntries = useMemo(
     () => sectionID ? entries.filter(entry => entry.section_id === sectionID) : entries,
     [entries, sectionID],
@@ -821,14 +822,14 @@ export function TimetableManagementPage({ permissions }: Props) {
     <section className="content timetable-page">
       <div className="heading">
         <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Plan the weekly teaching schedule and keep class and teacher periods conflict-free.</p></div>
-        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => void openVersionManager()} disabled={!yearID}>Versions</button><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()}><Plus size={15}/> Add period</button><button type="button" className="timetable-primary" onClick={() => openEntryDialog()} disabled={!periods.some(period => !period.is_break) || !sections.length || !assignments.length}><Plus size={15}/> Add class</button></div>}
+        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => void openVersionManager()} disabled={!yearID}>Versions</button>{!publishedOperationalView && <><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()}><Plus size={15}/> Add period</button><button type="button" className="timetable-primary" onClick={() => openEntryDialog()} disabled={!periods.some(period => !period.is_break) || !sections.length || !assignments.length}><Plus size={15}/> Add class</button></>}</div>}
       </div>
 
       {!canManage && <div className="timetable-note" role="status">Read-only view: you can review the timetable, but you do not have permission to change periods or class assignments.</div>}
 
       <div className="timetable-filters">
         <label>Academic year
-          <Select ariaLabel="Academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => { const nextYearID = Number(value); if (nextYearID === yearID) return; referenceRequestRef.current?.abort(); setLoading(true); setError(""); setPeriods([]); setEntries([]); setSections([]); setAssignments([]); setYearID(nextYearID); setSectionID(0); setMyCoversPage(1); }} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
+          <Select ariaLabel="Academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => { const nextYearID = Number(value); if (nextYearID === yearID) return; referenceRequestRef.current?.abort(); setLoading(true); setError(""); setPeriods([]); setEntries([]); setOperationalWeek(null); setSections([]); setAssignments([]); setYearID(nextYearID); setSectionID(0); setMyCoversPage(1); }} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
         </label>
         <label>Show days
           <Select ariaLabel="Show days" value={dayFilter} onChange={setDayFilter} options={[{ value: "all", label: "All days" }, ...weekdays.map((day, index) => ({ value: String(index + 1), label: day }))]} />
@@ -848,7 +849,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         })}
       </nav>
 
-      {canManage && selectedSection && periods.length > 0 && visibleEntries.length === 0 && !loading && !error && <div className="timetable-section-empty" role="status">
+      {canManage && !publishedOperationalView && selectedSection && periods.length > 0 && visibleEntries.length === 0 && !loading && !error && <div className="timetable-section-empty" role="status">
         <div><b>No classes scheduled for {selectedSection.class_name} · Section {selectedSection.name}</b><span>Choose an empty period below or add the first class to start this section's weekly timetable.</span></div>
         <button type="button" className="timetable-secondary" onClick={() => openEntryDialog()}><Plus size={14}/> Add first class</button>
       </div>}
