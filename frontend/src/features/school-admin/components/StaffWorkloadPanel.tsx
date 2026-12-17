@@ -68,7 +68,7 @@ export function StaffWorkloadPanel({ staff }: Props) {
   return (
     <section className="staff-workload-panel">
       <div className="staff-records-heading staff-workload-heading">
-        <div><h3>Teaching workload</h3><p>{yearName ? `Published timetable · ${yearName}` : "Published timetable for the current academic year."}</p></div>
+        <div><h3>Teaching workload</h3><p>{yearName ? `Operational timetable · ${yearName}` : "Operational timetable for the current academic year."}</p></div>
         <StaffRefreshButton className="staff-secondary-button" onClick={() => void load()} loading={loading}/>
       </div>
       {loading ? <p className="staff-record-empty" role="status">Loading teacher-scoped timetable…</p>
@@ -89,7 +89,7 @@ export function StaffWorkloadPanel({ staff }: Props) {
               <tfoot><tr><th scope="row">Weekly total</th><td>{entries.length}</td><td>{sections}</td><td>{subjects}</td><td colSpan={2}>Current week</td></tr></tfoot>
             </table></div>
           </div>
-          {periods.length === 0 ? <p className="staff-record-empty">No published teaching periods are scheduled for this staff member this week.</p>
+          {periods.length === 0 ? <p className="staff-record-empty">No teaching periods are scheduled for this staff member this week.</p>
             : <div className="staff-workload-grid-wrap"><table className="staff-workload-grid">
               <thead><tr><th>Period</th>{weekdays.map(day => <th key={day}>{day}</th>)}</tr></thead>
               <tbody>{uniquePeriods.map(period => <tr key={period.id}>
@@ -103,7 +103,7 @@ export function StaffWorkloadPanel({ staff }: Props) {
                 })}
               </tr>)}</tbody>
             </table></div>}
-          {entries.length === 0 && <div className="staff-workload-empty-state" role="status"><CalendarDays size={19} aria-hidden="true"/><div><strong>No timetable scheduled</strong><span>No published teaching periods are assigned to this staff member for {yearName || "the current academic year"}.</span></div></div>}
+          {entries.length === 0 && <div className="staff-workload-empty-state" role="status"><CalendarDays size={19} aria-hidden="true"/><div><strong>No timetable scheduled</strong><span>No teaching periods are assigned to this staff member for {yearName || "the current academic year"}.</span></div></div>}
           <p className="staff-workload-note">The report describes scheduled teaching load only. Unscheduled timetable slots are planning context; they do not confirm teacher availability, working days, or permission to assign another class. Approved leave and substitute coverage are not included in this timetable-only report.</p>
         </>}
     </section>
