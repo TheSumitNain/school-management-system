@@ -11,15 +11,15 @@ $v133_owner_check$;
 
 DO $v133_preflight$
 BEGIN
-  IF to_regprocedure('public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)') IS NULL
+  IF to_regprocedure('public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)') IS NULL
      OR to_regprocedure('public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)') IS NULL
      OR to_regprocedure('public.consume_timetable_publication_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)') IS NULL THEN
-    RAISE EXCEPTION 'V133 requires the V129/V130 publication function set';
+    RAISE EXCEPTION 'V133 requires the V129/V130 publication function set (including the V130-renamed internal function)';
   END IF;
 END;
 $v133_preflight$;
 
-ALTER FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT)
+ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT)
   SET search_path=pg_catalog,public,pg_temp;
 ALTER FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA)
   SET search_path=pg_catalog,public,pg_temp;
@@ -33,7 +33,7 @@ BEGIN
   SELECT count(*) INTO v_count
     FROM pg_catalog.pg_proc p
    WHERE p.oid IN (
-     'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure,
+     'public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure,
      'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'::regprocedure,
      'public.consume_timetable_publication_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
    )
