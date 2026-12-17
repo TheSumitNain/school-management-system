@@ -1,0 +1,1 @@
+Project progress is maintained in [docs/project/STATUS.md](docs/project/STATUS.md). This file is retained as a compatibility pointer only. Do not add historical checkpoints here; keep one current status source.

@@ -1,0 +1,332 @@
+package repository
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+
+	first, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "all_week",
+		WeekdayMask: 127,
+		Priority: 0,
+		Name: "Regular",
+	})
+	if err != nil { t.Fatalf("create first school-default version: %v", err) }
+	if first.RevisionNumber != 1 || first.Status != "draft" || first.ScopeType != "school_default" || first.WeekdayMask != 127 {
+		t.Fatalf("unexpected first version metadata: %+v", first)
+	}
+
+	second, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "all_week",
+		WeekdayMask: 127,
+		Priority: 5,
+		Name: "Regular revised",
+	})
+	if err != nil { t.Fatalf("create second school-default version: %v", err) }
+	if second.RevisionNumber != 2 {
+		t.Fatalf("second revision=%d, want 2", second.RevisionNumber)
+	}
+
+	selected, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "selected_weekdays",
+		WeekdayMask: 32,
+		Priority: 10,
+		Name: "Saturday",
+	})
+	if err != nil { t.Fatalf("create selected-weekday version: %v", err) }
+	if selected.RevisionNumber != 1 || selected.WeekdayMask != 32 || selected.DayScopeType != "selected_weekdays" {
+		t.Fatalf("unexpected selected-weekday version: %+v", selected)
+	}
+
+	items, err := repo.ListTimetableVersions(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID)
+	if err != nil { t.Fatalf("list timetable versions: %v", err) }
+	if len(items) != 3 { t.Fatalf("version list returned %d rows, want 3", len(items)) }
+	seen := map[int64]bool{}
+	for _, item := range items { seen[item.ID] = true }
+	if !seen[first.ID] || !seen[second.ID] || !seen[selected.ID] {
+		t.Fatalf("version list omitted created versions: %+v", items)
+	}
+
+	var auditCount int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT count(*) FROM public.audit_events
+		WHERE school_id=$1 AND actor_principal_id=$2
+		  AND action='school.timetable.version.created'
+		  AND resource_type='timetable_version'`,
+		fixture.schoolID, fixture.adminPrincipalID).Scan(&auditCount); err != nil {
+		t.Fatalf("count timetable version creation audits: %v", err)
+	}
+	if auditCount != 3 { t.Fatalf("version creation audit count=%d, want 3", auditCount) }
+}
+
+func TestTimetableVersionCreateRejectsInvalidScopeAndWeekdayMask(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+	sectionID := int64(10)
+	cases := []CreateTimetableVersionInput{
+		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", SectionID:&sectionID, DayScopeType:"all_week", WeekdayMask:127, Name:"Invalid default"},
+		{AcademicYearID: fixture.academicYearID, ScopeType:"section_override", DayScopeType:"all_week", WeekdayMask:127, Name:"Missing section"},
+		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"selected_weekdays", WeekdayMask:127, Name:"Invalid all-days mask"},
+		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"selected_weekdays", WeekdayMask:0, Name:"Empty weekday mask"},
+	}
+	for i, input := range cases {
+		if _, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, input); err != ErrInvalidTimetableInput {
+			t.Fatalf("invalid input case %d error=%v, want ErrInvalidTimetableInput", i+1, err)
+		}
+	}
+}
+
+
+func TestTimetableVersionCreateInitializesSevenDayReviewCalendarPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+
+	selected, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "selected_weekdays",
+		WeekdayMask: 32, // ISO Saturday: bit 5.
+		Priority: 10,
+		Name: "Saturday review",
+	})
+	if err != nil {
+		t.Fatalf("create selected-weekday version: %v", err)
+	}
+
+	type weekday struct {
+		day int
+		state string
+	}
+	rows, err := fixture.pool.Query(fixture.ctx, `
+		SELECT iso_weekday,day_state
+		  FROM public.timetable_version_weekdays
+		 WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3
+		 ORDER BY iso_weekday`, fixture.schoolID, fixture.academicYearID, selected.ID)
+	if err != nil {
+		t.Fatalf("list initialized weekday calendar: %v", err)
+	}
+	got := make([]weekday, 0, 7)
+	for rows.Next() {
+		var item weekday
+		if err := rows.Scan(&item.day, &item.state); err != nil {
+			rows.Close()
+			t.Fatalf("scan initialized weekday: %v", err)
+		}
+		got = append(got, item)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		t.Fatalf("iterate initialized weekday calendar: %v", err)
+	}
+	if len(got) != 7 {
+		t.Fatalf("weekday row count=%d, want exactly 7", len(got))
+	}
+	for i, item := range got {
+		if item.day != i+1 {
+			t.Fatalf("weekday at position %d has ISO day %d", i, item.day)
+		}
+		want := "out_of_scope"
+		if item.day == 6 {
+			want = "needs_review"
+		}
+		if item.state != want {
+			t.Fatalf("ISO weekday %d state=%q, want %q", item.day, item.state, want)
+		}
+	}
+
+	allWeek, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "all_week",
+		WeekdayMask: 127,
+		Priority: 0,
+		Name: "All week review",
+	})
+	if err != nil {
+		t.Fatalf("create all-week version: %v", err)
+	}
+	var needsReview, outsideScope int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT count(*) FILTER (WHERE day_state='needs_review'),
+		       count(*) FILTER (WHERE day_state='out_of_scope')
+		  FROM public.timetable_version_weekdays
+		 WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3`,
+		fixture.schoolID, fixture.academicYearID, allWeek.ID).Scan(&needsReview, &outsideScope); err != nil {
+		t.Fatalf("count all-week initial weekday states: %v", err)
+	}
+	if needsReview != 7 || outsideScope != 0 {
+		t.Fatalf("all-week initial calendar needs_review=%d out_of_scope=%d, want 7 and 0", needsReview, outsideScope)
+	}
+}
+
+
+func TestTimetableVersionConfigurationFunctionsPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "selected_weekdays", WeekdayMask: 32, Priority: 0, Name: "Saturday configuration"})
+	if err != nil { t.Fatalf("create timetable version: %v", err) }
+	tx, err := fixture.pool.Begin(fixture.ctx); if err != nil { t.Fatalf("begin configuration transaction: %v", err) }; defer func(){ _ = tx.Rollback(fixture.ctx) }()
+	if err := lockAcademicScheduleWrite(fixture.ctx, tx, fixture.schoolID); err != nil { t.Fatalf("lock schedule before configuration functions: %v", err) }
+	var timingSetID int64
+	if err := tx.QueryRow(fixture.ctx, "SELECT id FROM public.create_timetable_timing_set($1,$2,$3,$4,$5,$6)", fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, "Saturday clock", 1).Scan(&timingSetID); err != nil { t.Fatalf("create timing set through restricted function: %v", err) }
+	var updatedName string
+	var updatedOrder int
+	if err := tx.QueryRow(fixture.ctx, `SELECT name,sort_order FROM public.update_timetable_timing_set($1,$2,$3,$4,$5,$6,$7)`,
+		fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,timingSetID,"Saturday bell schedule",2).Scan(&updatedName,&updatedOrder); err != nil {
+		t.Fatalf("rename and reorder draft timing set: %v",err)
+	}
+	if updatedName != "Saturday bell schedule" || updatedOrder != 2 {
+		t.Fatalf("updated timing set name=%q order=%d, want renamed value and order 2",updatedName,updatedOrder)
+	}
+	if _,err := tx.Exec(fixture.ctx,"SAVEPOINT invalid_timing_set_update"); err != nil { t.Fatalf("savepoint invalid timing set update: %v",err) }
+	if _,err := tx.Exec(fixture.ctx,`SELECT * FROM public.update_timetable_timing_set($1,$2,$3,$4,$5,$6,$7)`,
+		fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,timingSetID,"   ",0); err == nil {
+		t.Fatal("expected invalid timing-set name/order to be rejected")
+	}
+	if _,err := tx.Exec(fixture.ctx,"ROLLBACK TO SAVEPOINT invalid_timing_set_update"); err != nil { t.Fatalf("rollback invalid timing set update: %v",err) }
+
+	var initialReady bool
+	var initialUnresolved, initialMissingPeriods int
+	var initialBlockers []string
+	if err := tx.QueryRow(fixture.ctx, "SELECT is_ready,unresolved_weekday_count,missing_period_count,blockers FROM public.get_timetable_version_readiness($1,$2,$3)", fixture.schoolID,fixture.academicYearID,version.ID).Scan(&initialReady,&initialUnresolved,&initialMissingPeriods,&initialBlockers); err != nil {
+		t.Fatalf("evaluate initial needs-review readiness: %v",err)
+	}
+	if initialReady || initialUnresolved!=1 || initialMissingPeriods!=0 || len(initialBlockers)!=1 {
+		t.Fatalf("initial readiness ready=%v unresolved=%d missing_periods=%d blockers=%v; want unresolved weekday blocker",initialReady,initialUnresolved,initialMissingPeriods,initialBlockers)
+	}
+	var weekdayState string; var linkedTimingSetID *int64
+	if err := tx.QueryRow(fixture.ctx, "SELECT day_state,timing_set_id FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)", fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, 6, "working", timingSetID).Scan(&weekdayState,&linkedTimingSetID); err != nil { t.Fatalf("set selected Saturday as working: %v", err) }
+	if weekdayState != "working" || linkedTimingSetID == nil || *linkedTimingSetID != timingSetID { t.Fatalf("working weekday state=%q timing_set_id=%v, want working and %d", weekdayState,linkedTimingSetID,timingSetID) }
+	var ready bool
+	var weekdayCount,unresolvedCount,scopeMismatchCount,workingCount,invalidTimingSetCount,missingPeriodCount int
+	var blockers []string
+	readinessSQL:="SELECT is_ready,weekday_count,unresolved_weekday_count,scope_mismatch_count,working_weekday_count,invalid_timing_set_count,missing_period_count,blockers FROM public.get_timetable_version_readiness($1,$2,$3)"
+	if err:=tx.QueryRow(fixture.ctx,readinessSQL,fixture.schoolID,fixture.academicYearID,version.ID).Scan(&ready,&weekdayCount,&unresolvedCount,&scopeMismatchCount,&workingCount,&invalidTimingSetCount,&missingPeriodCount,&blockers);err!=nil{t.Fatalf("evaluate readiness before period exists: %v",err)}
+	if ready||weekdayCount!=7||unresolvedCount!=0||scopeMismatchCount!=0||workingCount!=1||invalidTimingSetCount!=0||missingPeriodCount!=1||len(blockers)!=1{t.Fatalf("readiness before period: ready=%v weekdays=%d unresolved=%d scope_mismatch=%d working=%d invalid_sets=%d missing_periods=%d blockers=%v",ready,weekdayCount,unresolvedCount,scopeMismatchCount,workingCount,invalidTimingSetCount,missingPeriodCount,blockers)}
+	if _,err:=tx.Exec(fixture.ctx,"INSERT INTO public.timetable_periods (school_id,academic_year_id,period_number,name,starts_at,ends_at,is_break,timing_set_id) VALUES($1,$2,1,'Saturday Period 1','08:00','08:45',FALSE,$3)",fixture.schoolID,fixture.academicYearID,timingSetID);err!=nil{t.Fatalf("insert version-owned non-break period for readiness: %v",err)}
+	if err:=tx.QueryRow(fixture.ctx,readinessSQL,fixture.schoolID,fixture.academicYearID,version.ID).Scan(&ready,&weekdayCount,&unresolvedCount,&scopeMismatchCount,&workingCount,&invalidTimingSetCount,&missingPeriodCount,&blockers);err!=nil{t.Fatalf("evaluate complete calendar and period readiness: %v",err)}
+	if !ready||weekdayCount!=7||unresolvedCount!=0||scopeMismatchCount!=0||workingCount!=1||invalidTimingSetCount!=0||missingPeriodCount!=0||len(blockers)!=0{t.Fatalf("readiness after period: ready=%v weekdays=%d unresolved=%d scope_mismatch=%d working=%d invalid_sets=%d missing_periods=%d blockers=%v",ready,weekdayCount,unresolvedCount,scopeMismatchCount,workingCount,invalidTimingSetCount,missingPeriodCount,blockers)}
+	var listedSets,listedDays int
+	if err := tx.QueryRow(fixture.ctx,"SELECT count(*) FROM public.list_timetable_timing_sets($1,$2,$3)",fixture.schoolID,fixture.academicYearID,version.ID).Scan(&listedSets); err != nil { t.Fatalf("list timing sets: %v",err) }
+	if err := tx.QueryRow(fixture.ctx,"SELECT count(*) FROM public.list_timetable_version_weekdays($1,$2,$3)",fixture.schoolID,fixture.academicYearID,version.ID).Scan(&listedDays); err != nil { t.Fatalf("list weekdays: %v",err) }
+	if listedSets != 1 || listedDays != 7 { t.Fatalf("listed timing sets=%d weekdays=%d, want 1 and 7",listedSets,listedDays) }
+	if _,err := tx.Exec(fixture.ctx,"SAVEPOINT invalid_weekday_scope"); err != nil { t.Fatalf("savepoint invalid weekday scope: %v",err) }
+	if _,err := tx.Exec(fixture.ctx,"SELECT * FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)",fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,1,"working",timingSetID); err == nil { t.Fatal("expected weekday-scope mismatch to be rejected") }
+	if _,err := tx.Exec(fixture.ctx,"ROLLBACK TO SAVEPOINT invalid_weekday_scope"); err != nil { t.Fatalf("rollback invalid weekday scope: %v",err) }
+	if _,err := tx.Exec(fixture.ctx,"SAVEPOINT invalid_non_working_timing_set"); err != nil { t.Fatalf("savepoint invalid non-working timing set: %v",err) }
+	if _,err := tx.Exec(fixture.ctx,"SELECT * FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)",fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,6,"non_working",timingSetID); err == nil { t.Fatal("expected non-working weekday with a timing set to be rejected") }
+	if _,err := tx.Exec(fixture.ctx,"ROLLBACK TO SAVEPOINT invalid_non_working_timing_set"); err != nil { t.Fatalf("rollback invalid non-working timing set: %v",err) }
+	if _,err := tx.Exec(fixture.ctx,"SELECT * FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)",fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,1,"out_of_scope",nil); err != nil { t.Fatalf("retain out-of-scope weekday: %v",err) }
+	if err := tx.Commit(fixture.ctx); err != nil { t.Fatalf("commit timetable configuration transaction: %v",err) }
+}
+
+ 
+func TestTimetableVersionTimingSetPeriodCataloguePostgresIntegration(t *testing.T) {
+ fixture:=newStaffLeaveIntegrationFixture(t)
+ repo:=NewAcademicRepository(fixture.pool)
+ version,err:=repo.CreateTimetableVersion(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+  AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"selected_weekdays",WeekdayMask:32,Priority:0,Name:"Summer period catalogue",
+ })
+ if err!=nil{t.Fatalf("create timetable version: %v",err)}
+ firstSet,err:=repo.CreateTimetableTimingSet(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,"Summer",1)
+ if err!=nil{t.Fatalf("create first timing set: %v",err)}
+ secondSet,err:=repo.CreateTimetableTimingSet(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,"Winter",2)
+ if err!=nil{t.Fatalf("create second timing set: %v",err)}
+ first,err:=repo.SaveTimetableTimingSetPeriod(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,0,fixture.academicYearID,version.ID,firstSet.ID,1,"Period 1","08:00","08:45",false)
+ if err!=nil{t.Fatalf("create first version-owned period: %v",err)}
+ if first.TimingSetID==nil||*first.TimingSetID!=firstSet.ID{t.Fatalf("created period timing_set_id=%v, want %d",first.TimingSetID,firstSet.ID)}
+ adjacent,err:=repo.SaveTimetableTimingSetPeriod(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,0,fixture.academicYearID,version.ID,firstSet.ID,2,"Period 2","08:45","09:30",false)
+ if err!=nil{t.Fatalf("adjacent half-open period should be accepted: %v",err)}
+ if _,err:=repo.SaveTimetableTimingSetPeriod(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,0,fixture.academicYearID,version.ID,firstSet.ID,3,"Overlap","09:00","09:45",false);err!=ErrInvalidTimetableInput{
+  t.Fatalf("overlapping period error=%v, want ErrInvalidTimetableInput",err)
+ }
+ if _,err:=repo.SaveTimetableTimingSetPeriod(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,0,fixture.academicYearID,version.ID,secondSet.ID,1,"Winter Period 1","08:00","08:45",false);err!=nil{
+  t.Fatalf("same clock time in a separate timing set should be accepted: %v",err)
+ }
+ updated,err:=repo.SaveTimetableTimingSetPeriod(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,first.ID,fixture.academicYearID,version.ID,firstSet.ID,1,"Morning Period","08:00","08:45",false)
+ if err!=nil{t.Fatalf("update version-owned period: %v",err)}
+ if updated.Name!="Morning Period"||updated.TimingSetID==nil||*updated.TimingSetID!=firstSet.ID{t.Fatalf("updated period=%+v",updated)}
+ if _,err:=repo.SaveTimetableTimingSetPeriod(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,adjacent.ID,fixture.academicYearID,version.ID,secondSet.ID,2,"Cross-set edit","09:30","10:15",false);err!=ErrTimetableNotFound{
+  t.Fatalf("cross-timing-set period edit error=%v, want ErrTimetableNotFound",err)
+ }
+ listed,err:=repo.ListTimetableVersionPeriods(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID)
+ if err!=nil{t.Fatalf("list version periods: %v",err)}
+ if len(listed)!=3{t.Fatalf("version period catalogue returned %d rows, want 3",len(listed))}
+}
+
+ 
+func TestTimetableVersionEntryRepositoryLifecyclePostgresIntegration(t *testing.T) {
+ fixture:=newStaffLeaveIntegrationFixture(t)
+ ctx:=fixture.ctx
+ // The shared leave fixture intentionally uses a future planned AY. This
+ // timetable-entry lifecycle probe exercises the real current-assignment
+ // guard, so give it an isolated active AY spanning the school-local date.
+ var academicYearID int64
+ if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.academic_years(school_id,name,starts_on,ends_on,status)
+  VALUES($1,'Version entry active test year',CURRENT_DATE - 30,CURRENT_DATE + 335,'active') RETURNING id`,fixture.schoolID).Scan(&academicYearID);err!=nil{
+  t.Fatalf("create active timetable test Academic Year: %v",err)
+ }
+ tx,err:=fixture.pool.Begin(ctx);if err!=nil{t.Fatalf("begin version entry fixture: %v",err)}
+ defer func(){ _ = tx.Rollback(ctx) }()
+ suffix:=fmt.Sprint(time.Now().UnixNano())
+ var classID,sectionID,subjectID,teacherID,assignmentID,teacherRoleID int64
+ if err=tx.QueryRow(ctx,"INSERT INTO public.classes(school_id,name) VALUES($1,$2) RETURNING id",fixture.schoolID,"Version Entry Class "+suffix).Scan(&classID);err!=nil{t.Fatalf("create class: %v",err)}
+ if err=tx.QueryRow(ctx,"INSERT INTO public.sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'A') RETURNING id",fixture.schoolID,academicYearID,classID).Scan(&sectionID);err!=nil{t.Fatalf("create section: %v",err)}
+ if err=tx.QueryRow(ctx,"INSERT INTO public.subjects(school_id,name) VALUES($1,$2) RETURNING id",fixture.schoolID,"Version Entry Subject "+suffix).Scan(&subjectID);err!=nil{t.Fatalf("create subject: %v",err)}
+ if err=tx.QueryRow(ctx,"INSERT INTO public.users(school_id,username,password_hash,status) VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id",fixture.schoolID,"vet-"+suffix).Scan(&teacherID);err!=nil{t.Fatalf("create teacher user: %v",err)}
+ if _,err=tx.Exec(ctx,"INSERT INTO public.staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type,employment_status) VALUES($1,$2,$3,'Version Entry Teacher','Teacher','9876543290','teaching','active')",teacherID,fixture.schoolID,"VE-"+suffix);err!=nil{t.Fatalf("create teacher profile: %v",err)}
+ if err=tx.QueryRow(ctx,"SELECT id FROM public.roles WHERE school_id=$1 AND principal_type='staff' AND scope_type='school' AND role_key='teacher' AND is_system=TRUE",fixture.schoolID).Scan(&teacherRoleID);err!=nil{t.Fatalf("load teacher role: %v",err)}
+ if _,err=tx.Exec(ctx,"INSERT INTO public.principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)",teacherID,teacherRoleID,fixture.adminPrincipalID);err!=nil{t.Fatalf("assign teacher role: %v",err)}
+ if err=tx.QueryRow(ctx,"INSERT INTO public.teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from,effective_to) VALUES($1,$2,$3,$4,$5,$6,(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date,NULL) RETURNING id",fixture.schoolID,academicYearID,sectionID,subjectID,teacherID,fixture.adminPrincipalID).Scan(&assignmentID);err!=nil{t.Fatalf("create teacher subject assignment: %v",err)}
+ if err=tx.Commit(ctx);err!=nil{t.Fatalf("commit entry fixture: %v",err)}
+ repo:=NewAcademicRepository(fixture.pool)
+ version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{AcademicYearID:academicYearID,ScopeType:"school_default",DayScopeType:"all_week",WeekdayMask:127,Priority:0,Name:"Version entry lifecycle"})
+ if err!=nil{t.Fatalf("create version: %v",err)}
+ set,err:=repo.CreateTimetableTimingSet(ctx,fixture.adminPrincipalID,fixture.schoolID,academicYearID,version.ID,"Regular",1)
+ if err!=nil{t.Fatalf("create timing set: %v",err)}
+ if _,err=repo.SetTimetableVersionWeekday(ctx,fixture.adminPrincipalID,fixture.schoolID,academicYearID,version.ID,1,"working",&set.ID);err!=nil{t.Fatalf("set Monday working: %v",err)}
+ period,err:=repo.SaveTimetableTimingSetPeriod(ctx,fixture.adminPrincipalID,fixture.schoolID,0,academicYearID,version.ID,set.ID,1,"Period 1","08:00","08:45",false)
+ if err!=nil{t.Fatalf("create version period: %v",err)}
+ entry,err:=repo.SaveTimetableVersionEntry(ctx,fixture.adminPrincipalID,fixture.schoolID,0,academicYearID,version.ID,sectionID,assignmentID,period.ID,1,nil)
+ if err!=nil{t.Fatalf("create version timetable entry: %v",err)}
+ if entry.TimetableVersionID==nil||*entry.TimetableVersionID!=version.ID{t.Fatalf("created entry version id=%v, want %d",entry.TimetableVersionID,version.ID)}
+ subTx,txErr:=fixture.pool.Begin(ctx);if txErr!=nil{t.Fatalf("begin direct substitution guard probe: %v",txErr)}
+ if txErr=lockSchoolScheduleWrite(ctx,subTx,fixture.schoolID);txErr!=nil{_ = subTx.Rollback(ctx);t.Fatalf("hold school mutex for direct substitution guard probe: %v",txErr)}
+ if _,txErr=subTx.Exec(ctx,`INSERT INTO public.staff_substitutions
+  (school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
+  VALUES($1,$2,$3,'2027-01-04',$4,$5,'Draft version substitution must be blocked',$6)`,
+  fixture.schoolID,entry.ID,period.ID,teacherID,fixture.staffPrincipalID,fixture.adminPrincipalID);txErr==nil||!strings.Contains(txErr.Error(),"versioned timetable entries cannot receive substitutions before publication is effective"){
+  _ = subTx.Rollback(ctx);t.Fatalf("V127 direct substitution guard error=%v",txErr)
+ }
+ _ = subTx.Rollback(ctx)
+ uncoveredTx,txErr:=fixture.pool.Begin(ctx);if txErr!=nil{t.Fatalf("begin direct uncovered guard probe: %v",txErr)}
+ if txErr=lockSchoolScheduleWrite(ctx,uncoveredTx,fixture.schoolID);txErr!=nil{_ = uncoveredTx.Rollback(ctx);t.Fatalf("hold school mutex for direct uncovered guard probe: %v",txErr)}
+ if _,txErr=uncoveredTx.Exec(ctx,`INSERT INTO public.staff_substitution_uncovered_periods
+  (school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
+  VALUES($1,$2,'2027-01-04','Draft version uncovered decision must be blocked',$3)`,
+  fixture.schoolID,entry.ID,fixture.adminPrincipalID);txErr==nil||!strings.Contains(txErr.Error(),"versioned timetable entries cannot receive substitutions before publication is effective"){
+  _ = uncoveredTx.Rollback(ctx);t.Fatalf("V127 direct uncovered guard error=%v",txErr)
+ }
+ _ = uncoveredTx.Rollback(ctx)
+ listed,err:=repo.ListTimetableVersionEntries(ctx,fixture.adminPrincipalID,fixture.schoolID,academicYearID,version.ID)
+ if err!=nil||len(listed)!=1||listed[0].ID!=entry.ID{t.Fatalf("list version entries=%+v err=%v",listed,err)}
+ room:="Room 12"
+ updated,err:=repo.SaveTimetableVersionEntry(ctx,fixture.adminPrincipalID,fixture.schoolID,entry.ID,academicYearID,version.ID,sectionID,assignmentID,period.ID,1,&room)
+ if err!=nil{t.Fatalf("update version timetable entry: %v",err)}
+ if updated.Room==nil||*updated.Room!=room{t.Fatalf("updated room=%v want %q",updated.Room,room)}
+ if err=repo.DeleteTimetableVersionEntry(ctx,fixture.adminPrincipalID,fixture.schoolID,academicYearID,version.ID,entry.ID);err!=nil{t.Fatalf("delete version timetable entry: %v",err)}
+ listed,err=repo.ListTimetableVersionEntries(ctx,fixture.adminPrincipalID,fixture.schoolID,academicYearID,version.ID)
+ if err!=nil||len(listed)!=0{t.Fatalf("version entries after delete=%+v err=%v",listed,err)}
+}

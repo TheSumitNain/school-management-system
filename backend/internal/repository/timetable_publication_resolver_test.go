@@ -1,0 +1,380 @@
+package repository
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func publication(id, versionID int64, scope string, sectionID *int64, dayScope string, mask, priority int, effective string) TimetablePublication {
+	return TimetablePublication{
+		ID: id, SchoolID: 1, AcademicYearID: 7, ScopeType: scope,
+		SectionID: sectionID, DayScopeType: dayScope, WeekdayMask: mask,
+		Priority: priority, TimetableVersionID: versionID, EffectiveFrom: effective,
+	}
+}
+
+func supersede(current *TimetablePublication, predecessorID int64) {
+	current.SupersedesPublicationID = &predecessorID
+}
+
+func TestResolveTimetablePublicationForDateUsesLatestWithinEachChain(t *testing.T) {
+	old := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	next := publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-08-01")
+	supersede(&next, old.ID)
+	got, err := ResolveTimetablePublicationForDate([]TimetablePublication{old, next}, 1, 7, 22, "2026-08-03", "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.ID != 2 {
+		t.Fatalf("selected publication = %+v, want id 2", got)
+	}
+}
+
+func TestResolveTimetablePublicationForDatePrefersOverrideRegardlessOfDefaultPriority(t *testing.T) {
+	section := int64(22)
+	defaultPub := publication(1, 11, "school_default", nil, "all_week", 127, 1000, "2026-04-01")
+	override := publication(2, 12, "section_override", &section, "selected_weekdays", 1<<0, -1000, "2026-04-01")
+	got, err := ResolveTimetablePublicationForDate([]TimetablePublication{defaultPub, override}, 1, 7, section, "2026-04-06", "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.ID != 2 {
+		t.Fatalf("selected publication = %+v, want section override id 2", got)
+	}
+}
+
+func TestResolveTimetablePublicationForDateFallsBackToDefaultOutsideOverrideWeekday(t *testing.T) {
+	section := int64(22)
+	defaultPub := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	override := publication(2, 12, "section_override", &section, "selected_weekdays", 1<<0, 100, "2026-04-01")
+	got, err := ResolveTimetablePublicationForDate([]TimetablePublication{defaultPub, override}, 1, 7, section, "2026-04-07", "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.ID != 1 {
+		t.Fatalf("selected publication = %+v, want default id 1", got)
+	}
+}
+
+func TestResolveTimetablePublicationForDateUsesPriorityThenEffectiveDate(t *testing.T) {
+	monday := publication(1, 11, "school_default", nil, "selected_weekdays", 1<<0, 5, "2026-04-01")
+	higherPriority := publication(2, 12, "school_default", nil, "all_week", 127, 10, "2026-04-01")
+	got, err := ResolveTimetablePublicationForDate([]TimetablePublication{monday, higherPriority}, 1, 7, 22, "2026-04-06", "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.ID != 2 {
+		t.Fatalf("selected publication = %+v, want priority winner id 2", got)
+	}
+}
+
+func TestResolveTimetablePublicationForDateRejectsOutsideYearAndInvalidLineage(t *testing.T) {
+	base := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	next := publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-08-01")
+	supersede(&next, 99)
+	tests := []struct {
+		name string
+		date string
+		pubs []TimetablePublication
+	}{
+		{name: "before year", date: "2026-03-31", pubs: []TimetablePublication{base}},
+		{name: "exclusive year end", date: "2027-04-01", pubs: []TimetablePublication{base}},
+		{name: "broken predecessor", date: "2026-08-03", pubs: []TimetablePublication{base, next}},
+		{name: "duplicate chain date", date: "2026-04-06", pubs: []TimetablePublication{base, publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-04-01")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := ResolveTimetablePublicationForDate(tt.pubs, 1, 7, 22, tt.date, "2026-04-01", "2027-04-01"); err == nil {
+				t.Fatal("expected resolver error")
+			}
+		})
+	}
+}
+
+func TestTimetablePublicationEffectiveUntilExclusiveUsesSuccessorOrYearEnd(t *testing.T) {
+	current := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	next := publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-09-01")
+	supersede(&next, current.ID)
+
+	until, err := TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{current, next}, current, "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if until != "2026-09-01" {
+		t.Fatalf("effective_until_exclusive=%s, want 2026-09-01", until)
+	}
+
+	until, err = TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{current}, current, "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if until != "2027-04-01" {
+		t.Fatalf("effective_until_exclusive=%s, want academic-year end", until)
+	}
+}
+
+func TestTimetablePublicationEffectiveUntilExclusiveRejectsForksAndWrongScope(t *testing.T) {
+	current := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	first := publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-08-01")
+	second := publication(3, 13, "school_default", nil, "all_week", 127, 0, "2026-09-01")
+	supersede(&first, current.ID)
+	supersede(&second, current.ID)
+	if _, err := TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{current, first, second}, current, "2027-04-01"); err == nil {
+		t.Fatal("expected multiple-successor error")
+	}
+
+	section := int64(22)
+	wrongScope := publication(4, 14, "section_override", &section, "all_week", 127, 0, "2026-10-01")
+	supersede(&wrongScope, current.ID)
+	if _, err := TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{current, wrongScope}, current, "2027-04-01"); err == nil {
+		t.Fatal("expected wrong-scope successor error")
+	}
+}
+
+func TestPrepareTimetablePublicationAppendCreatesRootAndSuccessorPlans(t *testing.T) {
+	candidate := TimetablePublicationCandidate{
+		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		Priority: 0, VersionStatus: "draft", IsReady: true,
+		EffectiveFrom: "2026-04-01", Reason: "  Initial schedule  ",
+	}
+	root, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root.Publication.SupersedesPublicationID != nil || root.Publication.TimetableVersionID != 11 {
+		t.Fatalf("root append plan = %+v", root)
+	}
+	if root.EffectiveUntilExclusive != "2027-04-01" || root.Reason != "Initial schedule" {
+		t.Fatalf("root interval/reason = %+v", root)
+	}
+
+	previous := publication(4, 10, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	candidate.VersionID = 11
+	candidate.EffectiveFrom = "2026-09-01"
+	next, err := PrepareTimetablePublicationAppend([]TimetablePublication{previous}, candidate, "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.Publication.SupersedesPublicationID == nil || *next.Publication.SupersedesPublicationID != previous.ID {
+		t.Fatalf("successor append predecessor = %+v, want %d", next.Publication.SupersedesPublicationID, previous.ID)
+	}
+}
+
+func TestPrepareTimetablePublicationAppendRejectsInvalidCandidateAndChain(t *testing.T) {
+	base := TimetablePublicationCandidate{
+		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-08-01", Reason: "Valid reason",
+	}
+	existing := publication(4, 10, "school_default", nil, "all_week", 127, 0, "2026-08-01")
+	next := publication(5, 9, "school_default", nil, "all_week", 127, 0, "2026-09-01")
+	supersede(&next, 99)
+	tests := []struct {
+		name string
+		candidate TimetablePublicationCandidate
+		ledger []TimetablePublication
+	}{
+		{name: "published version", candidate: func() TimetablePublicationCandidate { v:=base; v.VersionStatus="published"; return v }()},
+		{name: "not ready", candidate: func() TimetablePublicationCandidate { v:=base; v.IsReady=false; return v }()},
+		{name: "blank reason", candidate: func() TimetablePublicationCandidate { v:=base; v.Reason="  "; return v }()},
+		{name: "date not after tip", candidate: base, ledger: []TimetablePublication{existing}},
+		{name: "version already published", candidate: func() TimetablePublicationCandidate { v:=base; v.VersionID=10; return v }(), ledger: []TimetablePublication{existing}},
+		{name: "broken chain", candidate: base, ledger: []TimetablePublication{existing,next}},
+		{name: "outside academic year", candidate: func() TimetablePublicationCandidate { v:=base; v.EffectiveFrom="2027-04-01"; return v }()},
+		{name: "year-zero effective date", candidate: func() TimetablePublicationCandidate { v:=base; v.EffectiveFrom="0000-12-31"; return v }()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name,func(t *testing.T){
+			if _,err:=PrepareTimetablePublicationAppend(tt.ledger,tt.candidate,"2026-04-01","2027-04-01");err==nil{
+				t.Fatal("expected append plan validation error")
+			}
+		})
+	}
+}
+
+func TestTimetablePublicationAffectedDatesUsesHalfOpenWeekdayScope(t *testing.T) {
+	dates, err := TimetablePublicationAffectedDates("2026-04-06", "2026-04-10", "selected_weekdays", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"2026-04-06", "2026-04-08"}
+	if !reflect.DeepEqual(dates, want) {
+		t.Fatalf("affected dates=%v, want %v", dates, want)
+	}
+
+	allDays, err := TimetablePublicationAffectedDates("2026-04-06", "2026-04-09", "all_week", 127)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantAll := []string{"2026-04-06", "2026-04-07", "2026-04-08"}
+	if !reflect.DeepEqual(allDays, wantAll) {
+		t.Fatalf("all-week dates=%v, want %v", allDays, wantAll)
+	}
+}
+
+func TestTimetablePublicationAffectedDatesRejectsInvalidIntervalsAndMasks(t *testing.T) {
+	tests := []struct {
+		name string
+		start string
+		end string
+		scope string
+		mask int
+	}{
+		{name: "empty interval", start: "2026-04-06", end: "2026-04-06", scope: "all_week", mask: 127},
+		{name: "reversed interval", start: "2026-04-07", end: "2026-04-06", scope: "all_week", mask: 127},
+		{name: "invalid all-week mask", start: "2026-04-06", end: "2026-04-07", scope: "all_week", mask: 1},
+		{name: "invalid selected mask", start: "2026-04-06", end: "2026-04-07", scope: "selected_weekdays", mask: 127},
+		{name: "unknown scope", start: "2026-04-06", end: "2026-04-07", scope: "weekday", mask: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := TimetablePublicationAffectedDates(tt.start, tt.end, tt.scope, tt.mask); err == nil {
+				t.Fatal("expected affected-date validation error")
+			}
+		})
+	}
+}
+
+func TestPrepareTimetablePublicationAppendUsesCanonicalReasonByteContract(t *testing.T) {
+	candidate := TimetablePublicationCandidate{
+		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01",
+		Reason: strings.Repeat("é", 250),
+	}
+	plan, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatalf("500 UTF-8 bytes should be accepted: %v", err)
+	}
+	if plan.Reason != candidate.Reason {
+		t.Fatalf("plan reason changed unexpectedly: got %q want %q", plan.Reason, candidate.Reason)
+	}
+	candidate.Reason = strings.Repeat("é", 251)
+	if _, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01"); err == nil {
+		t.Fatal("502 UTF-8 bytes should be rejected")
+	}
+
+	candidate.Reason = "  \u00a0  "
+	plan, err = PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatalf("non-ASCII whitespace must be preserved under PostgreSQL btrim parity: %v", err)
+	}
+	if plan.Reason != "\u00a0" {
+		t.Fatalf("plan reason = %q, want preserved non-ASCII whitespace", plan.Reason)
+	}
+}
+
+func TestPrepareTimetablePublicationAppendCopiesSectionSnapshot(t *testing.T) {
+	sectionID := int64(22)
+	candidate := TimetablePublicationCandidate{
+		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "section_override", SectionID: &sectionID,
+		DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01", Reason: "Override",
+	}
+	plan, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sectionID = 99
+	if plan.Publication.SectionID == nil || *plan.Publication.SectionID != 22 {
+		t.Fatalf("plan section snapshot changed with caller input: %+v", plan.Publication.SectionID)
+	}
+}
+
+func TestResolveTimetablePublicationForDateUsesDateThenPublicationIDTieBreakers(t *testing.T) {
+	mondayMask := 1
+	older := publication(10, 20, "school_default", nil, "all_week", 127, 5, "2026-04-01")
+	newer := publication(11, 21, "school_default", nil, "selected_weekdays", mondayMask, 5, "2026-04-02")
+	got, err := ResolveTimetablePublicationForDate(
+		[]TimetablePublication{older, newer}, 1, 7, 22,
+		"2026-04-06", "2026-04-01", "2027-04-01",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.ID != newer.ID {
+		t.Fatalf("date tie-break selected %+v, want publication %d", got, newer.ID)
+	}
+
+	lowerID := publication(30, 40, "school_default", nil, "all_week", 127, 5, "2026-04-01")
+	higherID := publication(31, 41, "school_default", nil, "selected_weekdays", mondayMask, 5, "2026-04-01")
+	got, err = ResolveTimetablePublicationForDate(
+		[]TimetablePublication{lowerID, higherID}, 1, 7, 22,
+		"2026-04-06", "2026-04-01", "2027-04-01",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.ID != higherID.ID {
+		t.Fatalf("publication-ID tie-break selected %+v, want publication %d", got, higherID.ID)
+	}
+}
+
+func TestTimetablePublicationAffectedDatesRejectsPostgreSQLYearZeroAndNonCanonicalDates(t *testing.T) {
+	tests := []struct {
+		name, start, end string
+	}{
+		{name: "year-zero start", start: "0000-12-31", end: "0001-01-02"},
+		{name: "year-zero end", start: "0001-01-01", end: "0000-12-31"},
+		{name: "non-canonical start", start: "0001-1-01", end: "0001-01-02"},
+		{name: "non-canonical end", start: "0001-01-01", end: "0001-1-02"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := TimetablePublicationAffectedDates(tt.start, tt.end, "all_week", 127); err == nil {
+				t.Fatal("expected PostgreSQL DATE domain validation error")
+			}
+		})
+	}
+}
+
+func TestPublicationDateHelpersRejectYearZeroAndNonCanonicalDates(t *testing.T) {
+	base := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	for _, date := range []string{"0000-12-31", "2026-4-01"} {
+		t.Run("resolver "+date, func(t *testing.T) {
+			if _, err := ResolveTimetablePublicationForDate([]TimetablePublication{base}, 1, 7, 22, date, "2026-04-01", "2027-04-01"); err == nil {
+				t.Fatal("expected invalid canonical date error")
+			}
+		})
+	}
+	for _, date := range []string{"0000-12-31", "2026-4-01"} {
+		t.Run("effective-until "+date, func(t *testing.T) {
+			if _, err := TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{base}, base, date); err == nil {
+				t.Fatal("expected invalid academic-year end")
+			}
+		})
+	}
+	invalidLedger := publication(2, 12, "school_default", nil, "all_week", 127, 0, "0000-12-31")
+	candidate := TimetablePublicationCandidate{
+		VersionID: 13, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-08-01", Reason: "Valid",
+	}
+	if _, err := PrepareTimetablePublicationAppend([]TimetablePublication{invalidLedger}, candidate, "2026-04-01", "2027-04-01"); err == nil {
+		t.Fatal("expected invalid existing ledger date to be rejected")
+	}
+}
+
+func TestPrepareTimetablePublicationAppendRejectsYearZeroAcademicBoundaries(t *testing.T) {
+	candidate := TimetablePublicationCandidate{
+		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "0001-01-01", Reason: "Valid reason",
+	}
+	tests := []struct {
+		name, start, end string
+	}{
+		{name: "year-zero start", start: "0000-01-01", end: "0001-01-02"},
+		{name: "year-zero end", start: "0001-01-01", end: "0000-12-31"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := PrepareTimetablePublicationAppend(nil, candidate, tt.start, tt.end); err == nil {
+				t.Fatal("expected year-zero academic boundary to be rejected")
+			}
+		})
+	}
+}

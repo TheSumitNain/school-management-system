@@ -1,0 +1,558 @@
+.staff-leave-workspace{display:grid;gap:16px;min-width:0}
+.staff-leave-holiday-panel{grid-column:1/-1;min-width:0}
+.staff-leave-heading h2{margin:0 0 5px;color:var(--color-text);font:700 16px var(--font-heading)}
+.staff-leave-heading p{margin:0;color:var(--color-text-muted);font-size:11px;line-height:1.5}
+.staff-leave-subtabs{display:flex;gap:7px;flex-wrap:wrap;border-bottom:1px solid var(--color-border);padding-bottom:9px}
+.staff-leave-subtabs button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:8px 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted);font-size:11px}
+.staff-leave-subtabs button.active{border-color:var(--color-focus);background:var(--color-accent);color:var(--color-text);font-weight:700}
+.staff-leave-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.staff-leave-panel{min-width:0;padding:17px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px}
+.staff-leave-panel h3{display:flex;align-items:center;gap:7px;margin:0 0 14px;color:var(--color-text);font:700 13px var(--font-heading)}
+.staff-leave-form{display:grid;gap:12px}
+.staff-leave-panel label{display:grid;gap:var(--form-label-control-gap);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.staff-leave-panel label small{color:var(--color-text-muted);font-size:10px;font-weight:400}
+.staff-leave-panel input:not([type=checkbox]),.staff-leave-panel textarea{box-sizing:border-box;width:100%;min-width:0;min-height:var(--control-height-md);padding:9px 11px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit}
+.staff-leave-panel textarea{resize:vertical}
+.staff-leave-panel input:focus-visible,.staff-leave-panel textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);border-color:var(--color-focus)}
+.staff-leave-panel .required{color:var(--color-danger)}
+.staff-leave-date-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.staff-leave-panel .primary{justify-self:start;min-height:36px;padding:8px 13px;border-radius:8px}
+.staff-leave-panel .primary:disabled{opacity:.55;cursor:not-allowed}
+.staff-leave-check{display:flex!important;align-items:center;gap:9px!important;font-weight:500!important}
+.staff-leave-check input{accent-color:var(--color-primary)}
+.staff-leave-note{margin:0;padding:10px;border:1px solid var(--color-border);border-radius:8px;color:var(--color-text-muted);font-size:10px;line-height:1.5}
+.staff-leave-error{margin:0;color:var(--color-danger);font-size:11px;line-height:1.5}
+.staff-leave-error button{border:0;background:transparent;color:var(--color-primary);text-decoration:underline}
+.staff-leave-empty{padding:14px 0;color:var(--color-text-muted);font-size:11px}
+.staff-leave-list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.staff-leave-list-heading h3{margin:0}
+.staff-leave-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:8px}.staff-leave-filter-actions{display:flex;justify-content:flex-end;margin-bottom:12px}
+.staff-leave-search{display:block!important;min-width:0;margin-bottom:10px}.staff-management-page .staff-leave-search .search{width:100%;min-width:0;min-height:38px;padding:7px 10px;border-radius:8px;box-shadow:none}.staff-management-page .staff-leave-search .search input{width:100%;min-width:0;padding:0;font-size:var(--form-control-font-size)}
+.staff-leave-filters label{gap:5px}
+.staff-leave-request{padding:13px 0;border-top:1px solid var(--color-border);font-size:11px;color:var(--color-text)}
+.staff-leave-request-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.staff-leave-request-top>div{display:grid;gap:4px;min-width:0}
+.staff-leave-request-top strong{display:flex;gap:7px;flex-wrap:wrap}
+.staff-leave-request-top strong small,.staff-leave-request-top span:not(.staff-leave-status){color:var(--color-text-muted);font-weight:400}
+.staff-leave-status{flex-shrink:0;padding:4px 8px;border:1px solid var(--color-border);border-radius:20px;color:var(--color-text-muted);font-size:9px;text-transform:capitalize}
+.staff-leave-status.approved{color:var(--color-success)}
+.staff-leave-status.rejected{color:var(--color-danger)}
+.staff-leave-status.pending{color:var(--color-warning)}
+.staff-leave-dates{margin:9px 0 4px;color:var(--color-text-muted);font-weight:600}
+.staff-leave-request p:not(.staff-leave-dates){margin:4px 0;line-height:1.5;overflow-wrap:anywhere}
+.staff-leave-request>small{color:var(--color-text-muted)}
+.staff-leave-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px}
+.staff-leave-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:6px 10px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-surface);color:var(--color-text);font-size:10px}
+.staff-leave-actions .staff-leave-approve{color:var(--color-success)}
+.staff-leave-actions .staff-leave-reject{color:var(--color-danger)}
+.staff-leave-type-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--color-border);font-size:11px}
+.staff-leave-type-row>div:first-child{display:grid;gap:4px;min-width:0}.staff-leave-type-row>div:last-child{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.staff-leave-type-row span,.staff-leave-type-row small,.staff-leave-holiday-row small{color:var(--color-text-muted)}
+.staff-leave-holiday-summary{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 8px}.staff-leave-holiday-summary span{padding:5px 9px;border:1px solid var(--color-border);border-radius:20px;color:var(--color-text-muted);font-size:10px;font-weight:600}.staff-leave-holiday-row{display:grid;grid-template-columns:minmax(145px,180px) minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--color-border);font-size:11px}.staff-leave-holiday-dates{display:flex;flex-wrap:wrap;align-items:center;gap:4px;color:var(--color-text-muted);font-variant-numeric:tabular-nums}.staff-leave-holiday-dates time{font-weight:600}.staff-leave-holiday-dates small{flex-basis:100%;color:var(--color-text-muted);font-size:10px}.staff-leave-holiday-details{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}.staff-leave-holiday-details>small{color:var(--color-text-muted);line-height:1.45}.staff-leave-category{justify-self:start;padding:3px 7px;border:1px solid var(--color-border);border-radius:20px;color:var(--color-text-muted);font-size:9px}.staff-leave-holiday-active,.staff-leave-holiday-inactive{white-space:nowrap;padding:4px 8px;border:1px solid var(--color-border);border-radius:20px;color:var(--color-text-muted);font-size:9px;font-weight:600}.staff-leave-holiday-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}.staff-leave-holiday-actions button{min-height:30px;padding:5px 8px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-surface);color:var(--color-text);font-size:10px}.staff-leave-holiday-actions .staff-leave-reject{color:var(--color-danger)}
+.staff-leave-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+@media(max-width:850px){.staff-leave-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.staff-leave-panel{padding:13px}.staff-leave-date-grid,.staff-leave-filters{grid-template-columns:minmax(0,1fr)}.staff-leave-subtabs button{flex:1 1 auto;justify-content:center}.staff-leave-type-row{align-items:flex-start;flex-direction:column;gap:4px}.staff-leave-actions button{flex:1 1 auto}.staff-leave-holiday-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.staff-leave-holiday-dates,.staff-leave-holiday-details,.staff-leave-holiday-actions{grid-column:1/-1}.staff-leave-holiday-actions{justify-content:flex-start}.staff-leave-holiday-actions button{flex:1 1 auto}}
+
+.staff-leave-inactive-label{color:var(--color-text-muted);font-size:10px;font-weight:600}
+
+.staff-leave-list-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.staff-leave-list-actions .primary{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:7px 11px;border-radius:8px;font-size:10px}.staff-leave-modal-form{display:grid;gap:var(--form-row-gap);min-width:0;max-height:none;overflow:visible;padding-right:0}.staff-leave-modal-form label{display:grid;gap:6px;color:var(--color-text);font-size:11px;font-weight:600}.staff-leave-modal-form label small{color:var(--color-text-muted);font-size:10px;font-weight:400}.staff-leave-modal-form input:not([type=checkbox]),.staff-leave-modal-form textarea{box-sizing:border-box;width:100%;min-width:0;min-height:var(--control-height-md);padding:9px 11px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit}.staff-leave-modal-form textarea{resize:vertical}.staff-leave-modal-form input:focus-visible,.staff-leave-modal-form textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);border-color:var(--color-focus)}.staff-leave-modal-form .required{color:var(--color-danger)}.staff-leave-modal-form .primary{justify-self:end;min-height:36px;padding:8px 13px;border-radius:8px}.staff-leave-modal-form .primary:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:520px){.staff-leave-list-actions{width:100%;justify-content:flex-start}.staff-leave-list-actions button{flex:1 1 auto}.staff-leave-modal-form .staff-leave-date-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Staff leave create/edit forms use the shared project form scale. */
+.staff-leave-panel form > label,.staff-leave-modal-form > label{gap:var(--form-label-control-gap);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.staff-leave-panel input:not([type="checkbox"]):not([type="radio"]),.staff-leave-panel select,.staff-leave-panel textarea,.staff-leave-modal-form input:not([type="checkbox"]):not([type="radio"]),.staff-leave-modal-form select,.staff-leave-modal-form textarea{box-sizing:border-box;min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
+.staff-leave-modal-form label small,.staff-leave-panel label small{font-size:var(--form-helper-font-size);line-height:1.5}
+
+
+/* Leave and holiday dialogs use the same action-row rhythm as every shared modal. */
+.app-modal-content .staff-leave-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 0;
+}
+@media (max-width: 600px) {
+  .app-modal-content .staff-leave-modal-actions > button { flex: 1 1 0; }
+}
+
+
+/* Semantic status badges: text, border and soft tint make row state scannable at a glance. */
+.staff-leave-status{font-weight:700}
+.staff-leave-status.approved{border-color:var(--color-success);background:color-mix(in srgb,var(--color-success) 11%,var(--color-surface));color:var(--color-success)}
+.staff-leave-status.rejected{border-color:var(--color-danger);background:color-mix(in srgb,var(--color-danger) 10%,var(--color-surface));color:var(--color-danger)}
+.staff-leave-status.pending{border-color:var(--color-warning);background:color-mix(in srgb,var(--color-warning) 12%,var(--color-surface));color:var(--color-warning)}
+.staff-leave-status.cancelled{border-color:var(--color-border);background:var(--color-surface-muted);color:var(--color-text-muted)}
+.staff-leave-semantic-status,.staff-leave-holiday-active,.staff-leave-holiday-inactive{display:inline-flex;align-items:center;justify-content:center;min-height:22px;padding:3px 8px;border:1px solid var(--color-border);border-radius:999px;font-size:10px;font-weight:700;line-height:1.2;white-space:nowrap}
+.staff-leave-semantic-status.is-active,.staff-leave-holiday-active.is-active,.staff-leave-holiday-summary .is-active{border-color:var(--color-success);background:color-mix(in srgb,var(--color-success) 11%,var(--color-surface));color:var(--color-success)}
+.staff-leave-semantic-status.is-inactive,.staff-leave-holiday-inactive.is-inactive,.staff-leave-holiday-summary .is-inactive{border-color:var(--color-border);background:var(--color-surface-muted);color:var(--color-text-muted)}
+.staff-leave-holiday-summary .is-info,.staff-leave-category.is-info{border-color:var(--color-info);background:color-mix(in srgb,var(--color-info) 10%,var(--color-surface));color:var(--color-info)}
+.staff-leave-category.is-info{font-weight:650}
+
+/* Leave decision actions retain the shared staff button geometry. */
+.staff-leave-request .staff-leave-actions button{min-height:var(--button-height-sm);padding:10px 13px;border-radius:8px;font-size:11px}
+
+/* The applications view contains one panel and should use the full workspace width. */
+.staff-leave-requests-grid{grid-template-columns:minmax(0,1fr)}
+/* Searchable employee picker for on-behalf leave requests. */
+.staff-member-combobox{position:relative;display:block;width:100%;min-width:0}
+.staff-member-combobox>input{box-sizing:border-box;width:100%;min-width:0;min-height:var(--control-height-md);padding:9px 11px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit}
+.staff-member-combobox>input:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);border-color:var(--color-focus)}
+.staff-member-combobox-options{position:absolute;z-index:20;top:calc(100% + 5px);left:0;right:0;max-height:240px;overflow:auto;padding:5px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface);box-shadow:var(--shadow-md)}
+.staff-member-combobox-options>button{display:flex;width:100%;min-height:36px;align-items:center;padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--color-text);font:inherit;text-align:left;cursor:pointer}
+.staff-member-combobox-options>button:hover,.staff-member-combobox-options>button:focus-visible,.staff-member-combobox-options>button[aria-selected=true]{outline:none;background:var(--color-surface-muted);color:var(--color-primary)}
+.staff-member-combobox-options>p{margin:0;padding:10px;color:var(--color-text-muted);font-size:var(--form-helper-font-size)}
+
+/* Requests is a single-panel view: span the entire available staff workspace. */
+.staff-leave-grid.staff-leave-requests-grid{grid-template-columns:minmax(0,1fr);width:100%;min-width:0}
+.staff-leave-grid.staff-leave-requests-grid>.staff-leave-panel{width:100%;min-width:0}
+/* Separate holiday totals from the Academic Year selector and the first list row. */
+.staff-leave-holiday-summary{margin:12px 0 16px;gap:9px}
+
+
+/* Keep the applications list prominent; secondary filters are opt-in. */
+.staff-leave-primary-filters{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.staff-leave-primary-filters>label{width:min(220px,100%);gap:5px}
+.staff-leave-advanced-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:7px 11px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted);font:600 11px var(--font-family);cursor:pointer}
+.staff-leave-advanced-toggle:hover{border-color:var(--color-focus);color:var(--color-text)}
+.staff-leave-advanced-toggle:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-leave-advanced-toggle span{display:inline-flex;min-width:18px;height:18px;align-items:center;justify-content:center;border-radius:10px;background:var(--color-accent);color:var(--color-text);font-size:10px}
+@media(max-width:520px){.staff-leave-primary-filters{align-items:stretch;flex-direction:column}.staff-leave-primary-filters>label{width:100%}.staff-leave-advanced-toggle{width:100%}}
+
+/* Compact filter toolbar: keep frequently used filters together without stretching them like form fields. */
+.staff-leave-filter-toolbar{
+ display:grid;
+ grid-template-columns:minmax(220px,280px) minmax(120px,140px) minmax(130px,150px) minmax(160px,190px) auto;
+ align-items:end;
+ justify-content:start;
+ gap:10px;
+ min-width:0;
+ margin:0 0 12px;
+}
+.staff-leave-filter-toolbar>.staff-leave-search,
+.staff-leave-filter-toolbar>.staff-leave-status-filter,
+.staff-leave-filter-toolbar>.staff-leave-type-filter,
+.staff-leave-filter-toolbar>.staff-leave-academic-year-filter{
+ display:grid!important;
+ width:100%;
+ min-width:0;
+ gap:5px;
+ margin:0;
+}
+.staff-leave-academic-year-error{grid-column:1/-1;margin:0}
+.staff-management-page .staff-leave-filter-toolbar .staff-leave-search .search{
+ display:flex;
+ box-sizing:border-box;
+ width:100%;
+ height:var(--control-height-md);
+ min-height:var(--control-height-md);
+ min-width:0;
+ padding:0 10px;
+ align-items:center;
+}
+.staff-management-page .staff-leave-filter-toolbar .staff-leave-search .search input{
+ box-sizing:border-box;
+ width:100%;
+ height:100%;
+ min-height:0;
+ min-width:0;
+ padding:0;
+ line-height:var(--form-control-line-height);
+}
+.staff-leave-filter-toolbar .staff-leave-advanced-toggle{
+ min-height:var(--control-height-md);
+ white-space:nowrap;
+}
+@media(max-width:900px){
+ .staff-leave-filter-toolbar{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  max-width:610px;
+ }
+ .staff-leave-filter-toolbar>.staff-leave-search{grid-column:1/-1}
+ .staff-leave-filter-toolbar>.staff-leave-type-filter{grid-column:2;grid-row:2}
+ .staff-leave-filter-toolbar>.staff-leave-academic-year-filter{grid-column:1;grid-row:3}
+ .staff-leave-filter-toolbar>.staff-leave-advanced-toggle{grid-column:2;grid-row:3}
+}
+@media(max-width:520px){
+ .staff-leave-filter-toolbar{grid-template-columns:minmax(0,1fr);max-width:none}
+ .staff-leave-filter-toolbar>.staff-leave-type-filter,
+ .staff-leave-filter-toolbar>.staff-leave-academic-year-filter,
+ .staff-leave-filter-toolbar>.staff-leave-advanced-toggle{grid-column:auto;grid-row:auto}
+ .staff-leave-filter-toolbar .staff-leave-advanced-toggle{width:100%}
+}
+
+/* Advanced filters stay on one compact desktop row instead of expanding like a form. */
+.staff-leave-filters{
+ display:grid;
+ grid-template-columns:minmax(170px,190px) minmax(135px,150px) minmax(135px,150px);
+ justify-content:start;
+ align-items:end;
+ gap:10px;
+ margin:0 0 12px;
+}
+.staff-leave-filters>label{
+ display:grid;
+ width:100%;
+ min-width:0;
+ gap:5px;
+}
+@media(max-width:760px){
+ .staff-leave-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff-leave-filters>label:first-child{grid-column:1/-1;max-width:240px}
+}
+@media(max-width:520px){
+ .staff-leave-filters{grid-template-columns:minmax(0,1fr)}
+ .staff-leave-filters>label:first-child{grid-column:auto;max-width:none}
+}
+
+
+/* Leave applications: compact ERP-style register with readable, complete rows. */
+.staff-leave-table-wrap{
+ width:100%;
+ min-width:0;
+ overflow:visible;
+ border:1px solid var(--color-border);
+ border-radius:10px;
+ background:var(--color-surface);
+}
+.staff-leave-requests-table{
+ width:100%;
+ min-width:0;
+ table-layout:fixed;
+ border-collapse:separate;
+ border-spacing:0;
+ color:var(--color-text);
+ font-family:var(--font-family);
+ font-size:var(--form-control-font-size);
+}
+.staff-leave-requests-table th:nth-child(1){width:20%}
+.staff-leave-requests-table th:nth-child(2){width:8%}
+.staff-leave-requests-table th:nth-child(3){width:20%}
+.staff-leave-requests-table th:nth-child(4){width:9%}
+.staff-leave-requests-table th:nth-child(5){width:11%}
+.staff-leave-requests-table th:nth-child(6){width:10%}
+.staff-leave-requests-table th:nth-child(7){width:22%}
+.staff-leave-requests-table th{
+ padding:11px 12px;
+ background:var(--color-surface-muted);
+ border-bottom:1px solid var(--color-border);
+ color:var(--color-text-muted);
+ font-size:10px;
+ font-weight:700;
+ letter-spacing:.025em;
+ text-align:left;
+ white-space:nowrap;
+}
+.staff-leave-requests-table th:first-child{border-top-left-radius:9px}
+.staff-leave-requests-table th:last-child{border-top-right-radius:9px}
+.staff-leave-requests-table td{
+ padding:12px;
+ border-bottom:1px solid var(--color-border);
+ vertical-align:middle;
+ line-height:1.45;
+}
+.staff-leave-requests-table tbody tr:last-child td{border-bottom:0}
+.staff-leave-requests-table tbody tr:hover{background:var(--color-surface-muted)}
+.staff-leave-table-staff,.staff-leave-table-type,.staff-leave-decision-details{
+ display:grid;
+ gap:3px;
+ min-width:0;
+}
+.staff-leave-table-staff strong,.staff-leave-table-type strong{
+ color:var(--color-text);
+ font-size:11px;
+ font-weight:700;
+}
+.staff-leave-table-staff small,.staff-leave-table-type small,.staff-leave-decision-details small{
+ color:var(--color-text-muted);
+ font-size:10px;
+ overflow-wrap:anywhere;
+}
+.staff-leave-table-dates{
+ display:grid;
+ gap:3px;
+ color:var(--color-text);
+ font-size:10px;
+ font-weight:600;
+ white-space:nowrap;
+ font-variant-numeric:tabular-nums;
+}
+.staff-leave-table-dates span{display:none}
+.staff-leave-duration{
+ display:inline-flex;
+ align-items:center;
+ min-height:24px;
+ padding:3px 8px;
+ border:1px solid var(--color-border);
+ border-radius:999px;
+ background:var(--color-surface-muted);
+ color:var(--color-text);
+ font-size:10px;
+ font-weight:650;
+ white-space:nowrap;
+}
+.staff-leave-table-reason{
+ display:-webkit-box;
+ max-width:210px;
+ margin:0;
+ overflow:hidden;
+ color:var(--color-text);
+ font-size:10px;
+ line-height:1.5;
+ overflow-wrap:anywhere;
+ -webkit-box-orient:vertical;
+ -webkit-line-clamp:3;
+}
+.staff-leave-decision-details{max-width:180px}
+.staff-leave-decision-details .muted{color:var(--color-text-muted)}
+.staff-leave-table-actions{
+ display:flex;
+ align-items:center;
+ gap:5px;
+ flex-wrap:wrap;
+ margin:0;
+}
+.staff-leave-table-actions button{
+ min-height:30px!important;
+ padding:5px 8px!important;
+ font-size:10px!important;
+ white-space:nowrap;
+}
+.staff-leave-no-action{color:var(--color-text-muted);font-size:11px}
+.staff-leave-type-code{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:26px;padding:3px 7px;border:1px solid var(--color-info);border-radius:7px;background:color-mix(in srgb,var(--color-info) 9%,var(--color-surface));color:var(--color-info);font-size:10px;font-weight:750;letter-spacing:.03em}
+.staff-leave-details-button{min-height:30px;padding:5px 8px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-surface);color:var(--color-text);font:inherit;font-size:10px;font-weight:650;cursor:pointer}
+.staff-leave-details-button:hover{border-color:var(--color-focus);color:var(--color-focus)}
+.staff-leave-detail-backdrop{position:fixed;z-index:1000;inset:0;display:flex;justify-content:flex-end;background:var(--color-overlay)}
+.staff-leave-detail-drawer{display:flex;flex-direction:column;width:min(520px,100%);height:100%;background:var(--color-surface);color:var(--color-text);box-shadow:var(--shadow-md)}
+.staff-leave-detail-drawer>header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 22px;border-bottom:1px solid var(--color-border)}
+.staff-leave-detail-drawer>header h3{margin:0;font-size:16px}
+.staff-leave-detail-drawer>header p{margin:5px 0 0;color:var(--color-text-muted);font-size:11px}
+.staff-leave-detail-content{flex:1;overflow-y:auto;padding:20px 22px}
+.staff-leave-detail-person{display:grid;gap:4px;margin-bottom:18px;padding:14px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-muted)}
+.staff-leave-detail-person strong{font-size:14px}
+.staff-leave-detail-person span{color:var(--color-text-muted);font-size:11px}
+.staff-leave-detail-content dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0}
+.staff-leave-detail-content dl>div{min-width:0}
+.staff-leave-detail-content dt{margin-bottom:4px;color:var(--color-text-muted);font-size:10px;font-weight:650}
+.staff-leave-detail-content dd{margin:0;color:var(--color-text);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.staff-leave-detail-content .staff-leave-detail-wide{grid-column:1/-1}
+.staff-leave-detail-reason{white-space:pre-wrap}
+.staff-leave-detail-drawer>footer{display:flex;flex-wrap:wrap;gap:8px;padding:14px 22px;border-top:1px solid var(--color-border)}
+@media(max-width:850px){
+ .staff-leave-table-wrap{border-radius:8px;overflow:visible;border:0;background:transparent}
+ .staff-leave-requests-table,.staff-leave-requests-table tbody{display:block;width:100%}
+ .staff-leave-requests-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+ .staff-leave-requests-table tbody{display:grid;gap:10px}
+ .staff-leave-requests-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:12px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface)}
+ .staff-leave-requests-table td{display:grid;align-content:start;gap:4px;min-width:0;padding:0;border:0;font-size:11px}
+ .staff-leave-requests-table td::before{content:attr(data-label);color:var(--color-text-muted);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.035em}
+ .staff-leave-requests-table td:first-child,.staff-leave-requests-table td:last-child{grid-column:1/-1}
+ .staff-leave-table-dates{white-space:normal;overflow-wrap:anywhere}
+ .staff-leave-table-actions{gap:6px}
+ .staff-leave-table-actions button{flex:1 1 auto}
+ .staff-leave-detail-drawer{width:100%;height:100dvh}
+ .staff-leave-detail-drawer>header,.staff-leave-detail-content{padding-left:16px;padding-right:16px}
+ .staff-leave-detail-drawer>footer{padding:12px 16px}
+ .staff-leave-detail-content dl{gap:12px}
+}
+
+
+/* Leave request row actions: one tidy overflow menu instead of a cluster of buttons. */
+.staff-leave-requests-table th:nth-child(1){width:19%}
+.staff-leave-requests-table th:nth-child(2){width:8%}
+.staff-leave-requests-table th:nth-child(3){width:17%}
+.staff-leave-requests-table th:nth-child(4){width:7%}
+.staff-leave-requests-table th:nth-child(5){width:25%}
+.staff-leave-requests-table th:nth-child(6){width:10%}
+.staff-leave-requests-table th:nth-child(7){width:14%}
+.staff-leave-row-menu{position:relative;display:flex;justify-content:center}
+.staff-leave-row-menu>summary{display:inline-flex;width:34px;height:32px;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted);cursor:pointer;list-style:none;transition:background .15s,border-color .15s,color .15s}
+.staff-leave-row-menu>summary::-webkit-details-marker{display:none}
+.staff-leave-row-menu>summary:hover,.staff-leave-row-menu[open]>summary{border-color:var(--color-primary);background:color-mix(in srgb,var(--color-primary) 9%,var(--color-surface));color:var(--color-primary)}
+.staff-leave-row-menu>summary:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-leave-row-menu-popover{position:absolute;z-index:40;top:calc(100% + 5px);right:0;display:grid;min-width:174px;gap:3px;padding:5px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);box-shadow:var(--shadow-md)}
+.staff-leave-row-menu-popover>button{display:flex;min-height:34px;align-items:center;gap:9px;padding:7px 9px;border:0;border-radius:7px;background:transparent;color:var(--color-text);font:600 11px var(--font-family);text-align:left;cursor:pointer}
+.staff-leave-row-menu-popover>button:hover,.staff-leave-row-menu-popover>button:focus-visible{outline:none;background:var(--color-surface-muted)}
+.staff-leave-row-menu-popover>button.is-approve{color:var(--color-success)}
+.staff-leave-row-menu-popover>button.is-reject,.staff-leave-row-menu-popover>button.is-cancel{color:var(--color-danger)}
+.staff-leave-row-menu-popover>button.is-approve:hover{background:color-mix(in srgb,var(--color-success) 10%,var(--color-surface))}
+.staff-leave-row-menu-popover>button.is-reject:hover,.staff-leave-row-menu-popover>button.is-cancel:hover{background:color-mix(in srgb,var(--color-danger) 9%,var(--color-surface))}
+
+/* A more visual, layered leave detail drawer with semantic accent surfaces. */
+.staff-leave-detail-drawer{border-left:1px solid var(--color-border);background:var(--color-background,var(--color-surface))}
+.staff-leave-detail-header{position:relative;overflow:hidden;align-items:center!important;padding:25px 24px 23px!important;border:0!important;background:linear-gradient(118deg,color-mix(in srgb,var(--color-primary) 15%,var(--color-surface)),color-mix(in srgb,var(--color-accent) 17%,var(--color-surface)))}
+.staff-leave-detail-header:after{position:absolute;right:-48px;top:-76px;width:190px;height:190px;border:1px solid color-mix(in srgb,var(--color-primary) 18%,transparent);border-radius:50%;content:"";pointer-events:none}
+.staff-leave-detail-header>div{position:relative;z-index:1}
+.staff-leave-detail-eyebrow{display:inline-flex;margin-bottom:7px;color:var(--color-primary);font-size:9px;font-weight:800;letter-spacing:.13em}
+.staff-leave-detail-header h3{font-size:19px!important;font-weight:750;letter-spacing:-.02em}
+.staff-leave-detail-header p{font-size:11px!important}
+.staff-leave-detail-close{position:relative;z-index:1;display:inline-flex;width:34px;height:34px;flex:0 0 auto;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--color-primary) 18%,var(--color-border));border-radius:9px;background:color-mix(in srgb,var(--color-surface) 82%,transparent);color:var(--color-text);cursor:pointer}
+.staff-leave-detail-close:hover{background:var(--color-surface);border-color:var(--color-primary);color:var(--color-primary)}
+.staff-leave-detail-content{display:grid;align-content:start;gap:14px;padding:18px 22px 24px!important}
+.staff-leave-detail-person{display:flex;align-items:center;gap:11px;margin:0!important;padding:13px!important;border:1px solid color-mix(in srgb,var(--color-primary) 18%,var(--color-border))!important;border-radius:12px!important;background:linear-gradient(105deg,color-mix(in srgb,var(--color-primary) 8%,var(--color-surface)),var(--color-surface))!important}
+.staff-leave-detail-person>div{display:grid;flex:1;gap:4px;min-width:0}
+.staff-leave-detail-person strong{font-size:13px!important}
+.staff-leave-detail-person span:not(.staff-leave-status){font-size:10px!important}
+.staff-leave-detail-avatar{display:inline-flex;width:38px;height:38px;flex:0 0 auto;align-items:center;justify-content:center;border-radius:11px;background:color-mix(in srgb,var(--color-primary) 14%,var(--color-surface));color:var(--color-primary)}
+.staff-leave-detail-person .staff-leave-status{margin-left:auto}
+.staff-leave-detail-section{padding:14px 15px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface);box-shadow:0 2px 8px color-mix(in srgb,var(--color-text) 4%,transparent)}
+.staff-leave-detail-section h4{display:flex;align-items:center;gap:8px;margin:0 0 13px;color:var(--color-primary);font-size:11px;font-weight:750}
+.staff-leave-detail-section h4 svg{color:var(--color-accent)}
+.staff-leave-detail-section dl{gap:13px 16px}
+.staff-leave-detail-section dt{margin-bottom:5px!important;font-size:9px!important;font-weight:700!important;letter-spacing:.035em;text-transform:uppercase}
+.staff-leave-detail-section dd{font-size:11px!important;font-weight:600;line-height:1.55!important}
+.staff-leave-detail-reason-section{border-left:3px solid var(--color-info);background:color-mix(in srgb,var(--color-info) 5%,var(--color-surface))}
+.staff-leave-detail-reason-section h4{color:var(--color-info)}
+.staff-leave-detail-reason{margin:0;color:var(--color-text);font-size:11px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.staff-leave-detail-drawer>footer{background:var(--color-surface);box-shadow:0 -4px 14px color-mix(in srgb,var(--color-text) 5%,transparent)}
+@media(max-width:850px){
+ .staff-leave-row-menu{justify-content:flex-end}
+ .staff-leave-row-menu-popover{right:0;min-width:185px}
+ .staff-leave-detail-header{padding:20px 16px!important}
+ .staff-leave-detail-content{gap:11px;padding:13px 14px 20px!important}
+ .staff-leave-detail-section{padding:12px}
+ .staff-leave-detail-person{flex-wrap:wrap}
+ .staff-leave-detail-person .staff-leave-status{margin-left:auto}
+}
+
+
+/* Final polish: clean drawer header and clear decision hierarchy. */
+.staff-leave-detail-header:after{display:none;content:none}
+.staff-leave-detail-close{outline:none;box-shadow:none}
+.staff-leave-detail-close:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-leave-detail-drawer>footer{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:9px;padding:15px 22px;border-top:1px solid var(--color-border);background:var(--color-surface);box-shadow:0 -5px 16px color-mix(in srgb,var(--color-text) 6%,transparent)}
+.staff-leave-detail-drawer>footer button{display:inline-flex;min-width:104px;min-height:38px;align-items:center;justify-content:center;padding:8px 15px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:650 11px var(--font-family);cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
+.staff-leave-detail-drawer>footer button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-leave-detail-drawer>footer .staff-leave-approve{border-color:var(--color-success);background:var(--color-success-soft);color:var(--color-success)}
+.staff-leave-detail-drawer>footer .staff-leave-approve:hover{filter:brightness(.94)}
+.staff-leave-detail-drawer>footer .staff-leave-reject{border-color:color-mix(in srgb,var(--color-danger) 55%,var(--color-border));background:color-mix(in srgb,var(--color-danger) 8%,var(--color-surface));color:var(--color-danger)}
+.staff-leave-detail-drawer>footer .staff-leave-reject:hover{background:color-mix(in srgb,var(--color-danger) 15%,var(--color-surface))}
+.staff-leave-detail-drawer>footer button:not(.staff-leave-approve):not(.staff-leave-reject):hover{border-color:var(--color-focus);background:var(--color-surface-muted)}
+@media(max-width:850px){.staff-leave-detail-drawer>footer{gap:7px;padding:12px 14px}.staff-leave-detail-drawer>footer button{flex:1 1 0;min-width:0;padding:8px 9px}}
+
+
+/* Keep the page behind the detail drawer stationary; only the drawer body may scroll. */
+.staff-leave-detail-backdrop{overflow:hidden;overscroll-behavior:contain}
+.staff-leave-detail-drawer{min-height:0;max-height:100dvh;overscroll-behavior:contain}
+.staff-leave-detail-content{min-height:0;overscroll-behavior:contain;touch-action:pan-y}
+
+/* Compact, balanced server-pagination controls. */
+.staff-leave-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 2px;padding:10px 12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface)}
+.staff-leave-pagination-summary{color:var(--color-text-muted);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}
+.staff-leave-pagination-summary strong{color:var(--color-text);font-weight:700}
+.staff-leave-pagination-controls{display:flex;align-items:center;justify-content:flex-end;gap:7px}
+.staff-leave-pagination-page{margin-right:3px;color:var(--color-text-muted);font-size:10px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.staff-leave-pagination-controls button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:76px;min-height:32px;padding:6px 10px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-surface);color:var(--color-text);font:600 10px var(--font-family);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.staff-leave-pagination-controls button:hover:not(:disabled){border-color:var(--color-focus);background:var(--color-surface-muted);color:var(--color-focus)}
+.staff-leave-pagination-controls button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-leave-pagination-controls button:disabled{opacity:.45;cursor:not-allowed}
+.staff-leave-pagination-next span{font-size:17px;line-height:10px}
+@media(max-width:520px){
+ .staff-leave-pagination{align-items:flex-start;flex-direction:column;gap:9px;padding:10px}
+ .staff-leave-pagination-controls{width:100%;justify-content:space-between}
+ .staff-leave-pagination-page{margin-right:auto}
+ .staff-leave-pagination-controls button{min-width:70px}
+}
+
+/* Explicitly illustrative Leave Balance placeholder — not a real employee balance. */
+.staff-leave-balance-demo-note{margin:0 0 9px;padding:8px 10px;border:1px dashed var(--color-border);border-radius:8px;background:var(--color-surface-muted);color:var(--color-text-muted);font-size:10px;line-height:1.45}
+.staff-leave-balance-sample{display:grid;gap:3px;min-width:0}
+.staff-leave-balance-sample strong{color:var(--color-text);font-size:11px;font-weight:750}
+.staff-leave-balance-sample small{color:var(--color-text-muted);font-size:9px;line-height:1.4;overflow-wrap:anywhere}
+.staff-leave-balance-sample span{justify-self:start;padding:2px 6px;border:1px solid var(--color-info);border-radius:999px;background:color-mix(in srgb,var(--color-info) 9%,var(--color-surface));color:var(--color-info);font-size:8px;font-weight:750;letter-spacing:.03em;text-transform:uppercase}
+@media(max-width:850px){.staff-leave-requests-table td:nth-child(5){grid-column:1/-1}.staff-leave-balance-sample{grid-template-columns:auto 1fr;align-items:center;column-gap:8px}.staff-leave-balance-sample span{grid-column:1/-1}}
+
+/* Date-range helper occupies its own row so it never shifts the aligned controls. */
+.staff-leave-filters{align-items:start}
+.staff-leave-filters>label{align-content:start;align-self:start}
+.staff-leave-date-range-hint{grid-column:1/-1;margin:0;padding:2px 0 0;color:var(--color-text-muted);font-size:var(--form-helper-font-size);line-height:1.45}
+@media(max-width:760px){.staff-leave-date-range-hint{grid-column:1/-1}}
+
+
+/* Confirmation dialogs call out changing record values without changing the shared dialog shell. */
+.staff-leave-confirm-value{display:inline;color:var(--color-text);font-weight:600;text-decoration:none}
+.staff-leave-pending-warning{display:grid;gap:4px;margin-top:10px;padding:9px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface-subtle);color:var(--color-text);font-size:11px;line-height:1.45}
+.staff-leave-pending-warning strong{font-weight:600}
+.staff-leave-pending-warning span{color:var(--color-text-muted);overflow-wrap:anywhere}
+.staff-leave-pending-warning small{color:var(--color-text-muted);font-size:10px}
+
+/* Keep request cards inside the available width on narrow and tablet layouts. */
+@media(max-width:850px){
+ .staff-leave-table-wrap,.staff-leave-requests-table,.staff-leave-requests-table tbody,.staff-leave-requests-table tbody tr,.staff-leave-requests-table td{box-sizing:border-box;max-width:100%;min-width:0}
+ .staff-leave-requests-table td,.staff-leave-requests-table td>*{overflow-wrap:anywhere;word-break:normal}
+ .staff-leave-table-staff strong{overflow-wrap:anywhere;white-space:normal}
+}
+
+/* Clear, consistent copy for the leave submission confirmation. */
+.staff-leave-submit-summary{display:grid;gap:7px}
+.staff-leave-submit-summary p{margin:0;color:var(--color-text);font-size:12px;line-height:1.55}
+.staff-leave-submit-summary .staff-leave-confirm-value{font-size:inherit;font-weight:600;text-decoration:none}
+.staff-leave-pending-warning{font-size:11px;line-height:1.5}
+.staff-leave-pending-warning strong,.staff-leave-pending-warning span,.staff-leave-pending-warning small{font-size:inherit;line-height:inherit}
+.staff-leave-pending-warning span{font-weight:500}
+.staff-leave-pending-warning small{font-weight:400}
+
+
+/* The staff page has a legacy table min-width rule; keep the responsive leave register exempt. */
+.staff-management-page .staff-leave-requests-table{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+
+/* Give the rejection comment a little more breathing room before its decision buttons. */
+.app-modal-content .staff-leave-modal-form:not(form) ~ .staff-leave-modal-actions{margin-top:18px}
+
+/* Partial cancellation retains the approved past portion and shows its audit reason. */
+.staff-leave-status.partially_cancelled{border-color:var(--color-info);background:color-mix(in srgb,var(--color-info) 10%,var(--color-surface));color:var(--color-info)}
+.staff-leave-cancellation-reason{display:grid;gap:6px;margin-top:12px;text-align:left}
+.staff-leave-cancellation-reason textarea{box-sizing:border-box;width:100%;min-height:84px;padding:9px 11px;border:1px solid var(--color-border);border-radius:var(--radius-md,9px);background:var(--color-surface);color:var(--color-text);font:inherit;font-size:var(--form-control-font-size);line-height:1.45;resize:vertical}
+.staff-leave-cancellation-reason textarea:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+
+
+/* Cancellation dialog: keep the reason, validation feedback and actions in a clear vertical rhythm. */
+.app-modal-content .staff-leave-cancel-content{
+ display:grid;
+ gap:16px;
+ min-width:0;
+}
+.app-modal-content .staff-leave-cancellation-reason{
+ display:grid;
+ gap:var(--form-label-control-gap);
+ min-width:0;
+ margin:0;
+ color:var(--color-text);
+ font-family:var(--font-family);
+ font-size:var(--form-label-font-size);
+ font-weight:var(--form-label-font-weight);
+ line-height:var(--form-label-line-height);
+}
+.app-modal-content .staff-leave-cancellation-reason textarea{
+ box-sizing:border-box;
+ width:100%;
+ min-width:0;
+ min-height:92px;
+ padding:9px 11px;
+ border:1px solid var(--color-border);
+ border-radius:8px;
+ background:var(--color-input-bg);
+ color:var(--color-text);
+ font-family:var(--font-family);
+ font-size:var(--form-control-font-size);
+ font-weight:var(--form-control-font-weight);
+ line-height:var(--form-control-line-height);
+ resize:vertical;
+}
+.app-modal-content .staff-leave-cancellation-reason textarea::placeholder{color:var(--color-text-muted);opacity:1}
+.app-modal-content .staff-leave-cancellation-reason textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);border-color:var(--color-focus)}
+.app-modal-content .staff-leave-cancel-content>.staff-leave-error{
+ margin:0;
+ padding:9px 11px;
+ border:1px solid color-mix(in srgb,var(--color-danger) 32%,var(--color-border));
+ border-radius:8px;
+ background:color-mix(in srgb,var(--color-danger) 7%,var(--color-surface));
+ line-height:1.5;
+}
+.app-modal-content .staff-leave-cancel-content>.staff-leave-modal-actions{margin:0;padding-top:0}
+@media(max-width:600px){
+ .app-modal-content .staff-leave-cancel-content{gap:14px}
+ .app-modal-content .staff-leave-cancel-content>.staff-leave-modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .app-modal-content .staff-leave-cancel-content>.staff-leave-modal-actions>button{width:100%;min-width:0}
+}

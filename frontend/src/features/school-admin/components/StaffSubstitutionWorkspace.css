@@ -1,0 +1,78 @@
+.staff-substitution-workspace{display:grid;gap:16px;min-width:0}
+.staff-substitution-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.staff-substitution-heading h2{margin:0 0 5px;color:var(--color-text);font:700 16px var(--font-heading)}
+.staff-substitution-heading p{margin:0;color:var(--color-text-muted);font-size:11px;line-height:1.5}
+.staff-substitution-panel{min-width:0;padding:17px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px}
+.staff-substitution-panel h3{display:flex;align-items:center;gap:7px;margin:0 0 14px;color:var(--color-text);font:700 13px var(--font-heading)}
+.staff-substitution-form{display:grid;gap:12px}
+.staff-substitution-panel label{display:grid;gap:6px;color:var(--color-text);font-size:11px;font-weight:600}
+.staff-substitution-panel label small{color:var(--color-text-muted);font-size:10px;font-weight:400;line-height:1.45}
+.staff-substitution-panel textarea,.staff-substitution-form textarea{width:100%;min-width:0;min-height:78px;padding:9px 11px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit;resize:vertical}
+.staff-substitution-panel textarea:focus-visible,.staff-substitution-form textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);border-color:var(--color-focus)}
+.staff-substitution-panel .required{color:var(--color-danger)}
+.staff-substitution-panel .primary{justify-self:start;min-height:36px;padding:8px 13px;border-radius:8px}
+.staff-substitution-panel .primary:disabled{opacity:.55;cursor:not-allowed}
+.staff-substitution-lesson-preview{display:grid;gap:5px;padding:11px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);font-size:11px}
+.staff-substitution-lesson-preview strong{color:var(--color-text)}
+.staff-substitution-lesson-preview span{color:var(--color-text-muted)}
+.staff-substitution-note{margin:0;padding:10px;border:1px solid var(--color-border);border-radius:8px;color:var(--color-text-muted);font-size:10px;line-height:1.5}
+.staff-substitution-error{margin:0;color:var(--color-danger);font-size:11px;line-height:1.5}
+.staff-substitution-error button{border:0;background:transparent;color:var(--color-primary);text-decoration:underline}
+.staff-substitution-muted,.staff-substitution-empty{padding:12px 0;color:var(--color-text-muted);font-size:11px}
+.staff-substitution-list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.staff-substitution-list-heading h3{margin:0}
+.staff-substitution-refresh{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:6px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-text-muted);font-size:10px}
+.staff-substitution-refresh:disabled{opacity:.55}
+.staff-substitution-filters{display:grid;grid-template-columns:minmax(320px,1.8fr) repeat(2,minmax(145px,.75fr));align-items:start;gap:12px;margin-bottom:14px}.staff-substitution-filters>label{display:grid;gap:var(--form-label-control-gap);min-width:0;font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}.staff-substitution-staff-filter{grid-column:auto}.staff-substitution-search{display:flex;align-items:center;gap:9px;width:100%;min-width:0;min-height:var(--control-height-md);margin:0;padding:0 12px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);color:var(--color-text-muted);box-sizing:border-box}.staff-substitution-search:focus-within{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);border-color:var(--color-focus)}.staff-substitution-search-input{display:block!important;width:100%;min-width:0;min-height:calc(var(--control-height-md) - 2px)!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;color:var(--color-text)!important;font:var(--form-control-font-weight) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family)!important;appearance:none}.staff-substitution-search-input:focus{outline:0!important;box-shadow:none!important}.staff-substitution-search-input::placeholder{color:var(--color-text-muted);opacity:1}
+.staff-substitution-filter-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:-4px 0 12px}.staff-substitution-record{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:13px 0;border-top:1px solid var(--color-border);color:var(--color-text);font-size:11px}
+.staff-substitution-record-main{display:grid;gap:6px;min-width:0}
+.staff-substitution-record-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.staff-substitution-record-title strong{font-size:11px}
+.staff-substitution-record p{display:flex;align-items:center;gap:6px;margin:0;color:var(--color-text-muted);font-size:10px}
+.staff-substitution-record small{color:var(--color-text-muted);font-size:10px;line-height:1.45}
+.staff-substitution-status{padding:4px 8px;border:1px solid var(--color-border);border-radius:20px;color:var(--color-text-muted);font-size:9px;text-transform:capitalize}
+.staff-substitution-status.scheduled{color:var(--color-primary)}
+.staff-substitution-status.completed{color:var(--color-success)}
+.staff-substitution-status.cancelled{color:var(--color-danger)}.staff-substitution-status.open{color:var(--color-warning)}.staff-substitution-status.resolved{color:var(--color-success)}.staff-substitution-uncovered-history{margin-top:16px}
+.staff-substitution-record-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex-shrink:0}.staff-substitution-record-actions .staff-substitution-refresh,.staff-substitution-record-actions .staff-substitution-cancel{justify-content:center;white-space:nowrap}
+.staff-substitution-cancel{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;min-height:30px;padding:6px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-danger);font-size:10px}
+.staff-substitution-footnote{display:flex;align-items:flex-start;gap:6px;margin:12px 0 0;color:var(--color-text-muted);font-size:10px;line-height:1.5}
+@media(max-width:760px){.staff-substitution-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.staff-substitution-staff-filter{grid-column:1/-1}}
+@media(max-width:520px){.staff-substitution-filters{grid-template-columns:minmax(0,1fr)}.staff-substitution-staff-filter{grid-column:auto}.staff-substitution-record{display:grid}.staff-substitution-cancel{justify-self:start}}
+
+/* Staff substitution forms share global label, control and helper typography. */
+.staff-substitution-panel form > label{gap:var(--form-label-control-gap);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.staff-substitution-panel input:not([type="checkbox"]):not([type="radio"]),.staff-substitution-panel select,.staff-substitution-panel textarea{box-sizing:border-box;min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
+.staff-substitution-panel label small{font-size:var(--form-helper-font-size);line-height:1.5}
+
+
+.staff-substitution-autocomplete{position:relative;min-width:0}
+.staff-substitution-autocomplete .staff-substitution-search{margin:0}
+.staff-substitution-autocomplete-options{position:absolute;z-index:30;top:calc(100% + 5px);left:0;right:0;max-height:260px;overflow-y:auto;padding:4px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);box-shadow:var(--shadow-md)}
+.staff-substitution-autocomplete-options button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--color-text);text-align:left;font:500 var(--form-control-font-size) var(--font-family);cursor:pointer}
+.staff-substitution-autocomplete-options button:hover,.staff-substitution-autocomplete-options button.is-active{background:var(--color-surface-muted)}
+.staff-substitution-autocomplete-options button small{flex-shrink:0;color:var(--color-text-muted);font-size:var(--form-helper-font-size)}
+.staff-substitution-autocomplete-options p{margin:0;padding:10px;color:var(--color-text-muted);font-size:var(--form-helper-font-size)}
+.staff-substitution-autocomplete-options button:focus-visible{outline:2px solid var(--color-focus);outline-offset:-2px}
+@media(max-width:520px){.staff-substitution-autocomplete-options{max-height:220px}}
+
+/* Search control is fully styled in the dated-history filter grid above. */
+
+.staff-substitution-lesson-help{display:block;margin-top:5px;color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.staff-substitution-lesson-pagination{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:7px;color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.staff-substitution-lesson-pagination button,.staff-substitution-inline-error button{min-height:30px;padding:0 9px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);font:600 var(--font-size-xs) var(--font-family);cursor:pointer}
+.staff-substitution-lesson-pagination button:disabled{opacity:.45;cursor:not-allowed}
+.staff-substitution-inline-error{margin-top:6px;color:var(--color-danger);font-size:var(--font-size-xs)}
+
+
+/* Assignment is a focused task flow: launch from the page, complete inside the shared modal. */
+.staff-substitution-open-form{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 13px;border-radius:8px;font:600 var(--form-control-font-size) var(--font-family)}
+.app-modal-content .staff-substitution-form{display:grid;gap:var(--form-row-gap);min-width:0}
+.app-modal-content .staff-substitution-form h3{margin:0;color:var(--color-text);font:700 13px var(--font-heading)}
+.app-modal-content .staff-substitution-form>label{display:grid;gap:var(--form-label-control-gap);min-width:0;color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.app-modal-content .staff-substitution-form input:not([type="checkbox"]):not([type="radio"]),.app-modal-content .staff-substitution-form select,.app-modal-content .staff-substitution-form textarea{box-sizing:border-box;background:var(--color-surface);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
+.app-modal-content .staff-substitution-form label small{font-size:var(--form-helper-font-size);line-height:1.5}
+.app-modal-content .staff-substitution-form .staff-substitution-note{background:var(--color-surface-muted);font-size:var(--form-helper-font-size)}
+.app-modal-content .staff-substitution-form .staff-substitution-lesson-preview{background:var(--color-surface-muted)}
+.app-modal-content .staff-substitution-form .app-modal-actions{margin-top:2px}
+@media(max-width:520px){.staff-substitution-heading{align-items:stretch}.staff-substitution-open-form{align-self:flex-start;white-space:nowrap}}

@@ -1,0 +1,613 @@
+package repository
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"time"
+)
+
+type TimetablePublicationImpactInput struct {
+	EffectiveFrom string
+	Reason        string
+}
+
+type TimetablePublicationImpactSelection struct {
+	Date            string `json:"date"`
+	SectionID       int64  `json:"section_id"`
+	PublicationID   int64  `json:"publication_id"`
+	VersionID       int64  `json:"version_id"`
+	ScopeType       string `json:"scope_type"`
+	Priority        int    `json:"priority"`
+}
+
+type TimetablePublicationOperationalBlocker struct {
+	Date                  string `json:"date"`
+	EntryID               int64  `json:"timetable_entry_id"`
+	RelatedEntryID        int64  `json:"related_timetable_entry_id,omitempty"`
+	SectionID             int64  `json:"section_id,omitempty"`
+	Kind                  string `json:"kind"`
+	Code                  string `json:"code"`
+	OperationalRecordType string `json:"operational_record_type,omitempty"`
+	OperationalRecordID   int64  `json:"operational_record_id,omitempty"`
+	Message               string `json:"message"`
+}
+
+type TimetablePublicationImpactSnapshot struct {
+	Version                  TimetableVersion                           `json:"version"`
+	Plan                   TimetablePublicationAppendPlan           `json:"plan"`
+	EffectiveFrom          string                                    `json:"effective_from"`
+	EffectiveUntilExclusive string                                   `json:"effective_until_exclusive"`
+	AffectedDates          []string                                  `json:"affected_dates"`
+	AffectedSections       []int64                                   `json:"affected_sections"`
+	AffectedTeachers       []int64                                   `json:"affected_teachers"`
+	AffectedRooms          []string                                  `json:"affected_rooms"`
+	Selections             []TimetablePublicationImpactSelection    `json:"selections"`
+	Entries                []TimetableEntry                         `json:"-"`
+	Conflicts              []TimetablePublicationDateConflict        `json:"conflicts"`
+	Blockers               []TimetablePublicationOperationalBlocker `json:"blockers"`
+	Warnings               []string                                  `json:"warnings"`
+	CanPublish             bool                                      `json:"can_publish"`
+	Readiness              TimetableVersionReadiness                `json:"readiness"`
+}
+
+
+func effectiveTimetableEntriesForPublicationDate(
+	entries []TimetableEntry,
+	selectedVersionBySection map[int64]int64,
+	date string,
+) ([]TimetableEntry, error) {
+	parsed, err := parseTimetablePublicationDate(date)
+	if err != nil {
+		return nil, fmt.Errorf("invalid publication impact date %q: %w", date, err)
+	}
+	weekday := int(parsed.Weekday())
+	if weekday == 0 {
+		weekday = 7
+	}
+	effective := make([]TimetableEntry, 0)
+	for _, entry := range entries {
+		if entry.DayOfWeek != weekday {
+			continue
+		}
+		selectedVersionID, ok := selectedVersionBySection[entry.SectionID]
+		if !ok {
+			continue
+		}
+		if selectedVersionID == 0 {
+			if entry.TimetableVersionID != nil { continue }
+		} else if entry.TimetableVersionID == nil || *entry.TimetableVersionID != selectedVersionID {
+			continue
+		}
+		effective = append(effective, entry)
+	}
+	return effective, nil
+}
+
+// LoadTimetablePublicationImpact builds a read-only, hypothetical publication
+// view. It resolves the candidate together with every existing publication for
+// every school section/date affected by its weekday scope, then checks the
+// resulting effective entries (including competing scopes) for allocation
+// conflicts. It does not write a ledger row or change version status.
+func (r *AcademicRepository) LoadTimetablePublicationImpact(
+	ctx context.Context,
+	actorID, schoolID, academicYearID, versionID int64,
+	input TimetablePublicationImpactInput,
+) (*TimetablePublicationImpactSnapshot, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || academicYearID <= 0 || versionID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, err
+	}
+
+	_, schoolToday, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil {
+		return nil, calendarErr
+	}
+
+	var yearStart, yearEnd string
+	if err := r.db.QueryRow(ctx, `
+		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on + 1,'YYYY-MM-DD')
+		FROM public.academic_years
+		WHERE id=$1 AND school_id=$2 AND status <> 'closed'`,
+		academicYearID, schoolID).Scan(&yearStart, &yearEnd); err != nil {
+		return nil, timetableWriteError(err)
+	}
+
+	version, err := scanTimetableVersion(r.db.QueryRow(ctx, `
+		SELECT `+timetableVersionColumns+`
+		FROM public.timetable_versions
+		WHERE id=$1 AND school_id=$2 AND academic_year_id=$3
+	`, versionID, schoolID, academicYearID))
+	if err != nil {
+		return nil, err
+	}
+	if _, dateErr := parseTimetablePublicationDate(input.EffectiveFrom); dateErr != nil {
+		return nil, ErrInvalidTimetableInput
+	}
+	reason, reasonErr := normalizeTimetablePublicationReason(input.Reason)
+	if reasonErr != nil {
+		return nil, ErrInvalidTimetableInput
+	}
+	if input.EffectiveFrom < yearStart || input.EffectiveFrom >= yearEnd {
+		return nil, ErrInvalidTimetableInput
+	}
+
+	var candidate TimetablePublicationCandidate
+	if err := r.db.QueryRow(ctx, `
+		SELECT id,school_id,academic_year_id,scope_type,section_id,
+		       day_scope_type,weekday_mask,priority,status,legacy_compatibility
+		FROM public.timetable_versions
+		WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`,
+		versionID, schoolID, academicYearID).Scan(
+		&candidate.VersionID, &candidate.SchoolID, &candidate.AcademicYearID,
+		&candidate.ScopeType, &candidate.SectionID, &candidate.DayScopeType,
+		&candidate.WeekdayMask, &candidate.Priority, &candidate.VersionStatus,
+		&candidate.LegacyCompatibility,
+	); err != nil {
+		return nil, timetableWriteError(err)
+	}
+	readiness := TimetableVersionReadiness{Blockers: []string{}}
+	if err := r.db.QueryRow(ctx, `
+		SELECT is_ready,weekday_count,unresolved_weekday_count,scope_mismatch_count,
+		       working_weekday_count,invalid_timing_set_count,missing_period_count,blockers
+		FROM public.get_timetable_version_readiness($1,$2,$3)`,
+		schoolID, academicYearID, versionID).Scan(
+		&readiness.IsReady, &readiness.WeekdayCount, &readiness.UnresolvedWeekdayCount,
+		&readiness.ScopeMismatchCount, &readiness.WorkingWeekdayCount,
+		&readiness.InvalidTimingSetCount, &readiness.MissingPeriodCount, &readiness.Blockers,
+	); err != nil {
+		return nil, fmt.Errorf("load candidate timetable readiness: %w", err)
+	}
+	candidate.IsReady = readiness.IsReady
+	candidate.EffectiveFrom = input.EffectiveFrom
+	candidate.Reason = reason
+
+
+	var unpublishedLedgerEntry bool
+	if err := r.db.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM public.timetable_publications publication
+			JOIN public.timetable_versions version
+			  ON version.id=publication.timetable_version_id
+			 AND version.school_id=publication.school_id
+			 AND version.academic_year_id=publication.academic_year_id
+			WHERE publication.school_id=$1 AND publication.academic_year_id=$2
+			  AND version.status <> 'published'
+		)`, schoolID, academicYearID).Scan(&unpublishedLedgerEntry); err != nil {
+		return nil, fmt.Errorf("verify publication ledger version states: %w", err)
+	}
+	if unpublishedLedgerEntry {
+		return nil, fmt.Errorf("publication ledger contains a version that is not published")
+	}
+
+	publicationRows, err := r.db.Query(ctx, `
+		SELECT id,school_id,academic_year_id,scope_type,section_id,
+		       day_scope_type,weekday_mask,priority,timetable_version_id,
+		       to_char(effective_from,'YYYY-MM-DD'),supersedes_publication_id
+		FROM public.timetable_publications
+		WHERE school_id=$1 AND academic_year_id=$2
+		ORDER BY scope_type,COALESCE(section_id,0),day_scope_type,weekday_mask,effective_from,id`,
+		schoolID, academicYearID)
+	if err != nil {
+		return nil, fmt.Errorf("load timetable publication impact ledger: %w", err)
+	}
+	publications := make([]TimetablePublication, 0)
+	for publicationRows.Next() {
+		var item TimetablePublication
+		if err := publicationRows.Scan(
+			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.ScopeType,
+			&item.SectionID, &item.DayScopeType, &item.WeekdayMask, &item.Priority,
+			&item.TimetableVersionID, &item.EffectiveFrom, &item.SupersedesPublicationID,
+		); err != nil {
+			publicationRows.Close()
+			return nil, fmt.Errorf("scan timetable publication impact ledger: %w", err)
+		}
+		publications = append(publications, item)
+	}
+	if err := publicationRows.Err(); err != nil {
+		publicationRows.Close()
+		return nil, fmt.Errorf("iterate timetable publication impact ledger: %w", err)
+	}
+	publicationRows.Close()
+
+	plan, err := PrepareTimetablePublicationAppend(publications, candidate, yearStart, yearEnd)
+	if err != nil {
+		return nil, err
+	}
+	affectedDates, err := TimetablePublicationAffectedDates(
+		plan.Publication.EffectiveFrom, plan.EffectiveUntilExclusive,
+		plan.Publication.DayScopeType, plan.Publication.WeekdayMask,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if len(affectedDates) == 0 {
+		return nil, fmt.Errorf("candidate publication has no affected school-local dates in the academic year")
+	}
+
+	existingPublications := append([]TimetablePublication(nil), publications...)
+
+	// Use a non-persisted sentinel identity only for hypothetical resolution.
+	// It cannot collide with a real identity sequence value.
+	hypothetical := plan.Publication
+	hypothetical.ID = int64(1<<63 - 1)
+	publications = append(publications, hypothetical)
+
+	sectionRows, err := r.db.Query(ctx, `
+		SELECT id FROM public.sections
+		WHERE school_id=$1 AND academic_year_id=$2
+		ORDER BY display_order,name,id`, schoolID, academicYearID)
+	if err != nil {
+		return nil, fmt.Errorf("list sections for timetable publication impact: %w", err)
+	}
+	sectionIDs := make([]int64, 0)
+	for sectionRows.Next() {
+		var id int64
+		if err := sectionRows.Scan(&id); err != nil {
+			sectionRows.Close()
+			return nil, fmt.Errorf("scan publication impact section: %w", err)
+		}
+		sectionIDs = append(sectionIDs, id)
+	}
+	if err := sectionRows.Err(); err != nil {
+		sectionRows.Close()
+		return nil, fmt.Errorf("iterate publication impact sections: %w", err)
+	}
+	sectionRows.Close()
+	if len(sectionIDs) == 0 {
+		return nil, ErrTimetableNotFound
+	}
+
+	snapshot := &TimetablePublicationImpactSnapshot{
+		Version: *version, Plan: *plan, EffectiveFrom: plan.Publication.EffectiveFrom,
+		EffectiveUntilExclusive: plan.EffectiveUntilExclusive,
+		AffectedDates: affectedDates, AffectedSections: make([]int64, 0),
+		AffectedTeachers: make([]int64, 0), AffectedRooms: make([]string, 0),
+		Selections: make([]TimetablePublicationImpactSelection, 0),
+		Entries: make([]TimetableEntry, 0), Conflicts: make([]TimetablePublicationDateConflict, 0),
+		Blockers: make([]TimetablePublicationOperationalBlocker, 0), Warnings: []string{}, Readiness: readiness,
+	}
+	selectedVersionIDs := map[int64]struct{}{candidate.VersionID: {}}
+	selectedByDate := make(map[string]map[int64]int64, len(affectedDates))
+	previousByDate := make(map[string]map[int64]int64, len(affectedDates))
+	changedByDate := make(map[string]map[int64]bool, len(affectedDates))
+	for _, date := range affectedDates {
+		bySection := make(map[int64]int64, len(sectionIDs))
+		previousBySection := make(map[int64]int64, len(sectionIDs))
+		changedSections := make(map[int64]bool, len(sectionIDs))
+		for _, sectionID := range sectionIDs {
+			selected, resolveErr := ResolveTimetablePublicationForDate(
+				publications, schoolID, academicYearID, sectionID, date, yearStart, yearEnd,
+			)
+			if resolveErr != nil {
+				return nil, fmt.Errorf("resolve candidate timetable for section %d on %s: %w", sectionID, date, resolveErr)
+			}
+			previous, previousErr := ResolveTimetablePublicationForDate(
+				existingPublications, schoolID, academicYearID, sectionID, date, yearStart, yearEnd,
+			)
+			if previousErr != nil {
+				return nil, fmt.Errorf("resolve existing timetable for section %d on %s: %w", sectionID, date, previousErr)
+			}
+			if selected == nil {
+				// No publication in either state means this section continues
+				// using its legacy timetable. This is expected when a section
+				// override is published before the school-default baseline.
+				bySection[sectionID] = 0
+				previousBySection[sectionID] = 0
+				changedSections[sectionID] = previous != nil
+				snapshot.Selections = append(snapshot.Selections, TimetablePublicationImpactSelection{
+					Date: date, SectionID: sectionID, ScopeType: "legacy",
+				})
+				continue
+			}
+			bySection[sectionID] = selected.TimetableVersionID
+			selectedVersionIDs[selected.TimetableVersionID] = struct{}{}
+			if previous != nil {
+				previousBySection[sectionID] = previous.TimetableVersionID
+				selectedVersionIDs[previous.TimetableVersionID] = struct{}{}
+			} else {
+				// No ledger publication means the legacy timetable is the
+				// before-state for this section/date.
+				previousBySection[sectionID] = 0
+			}
+			changedSections[sectionID] = previous == nil || previous.TimetableVersionID != selected.TimetableVersionID
+			snapshot.Selections = append(snapshot.Selections, TimetablePublicationImpactSelection{
+				Date: date, SectionID: sectionID, PublicationID: selected.ID,
+				VersionID: selected.TimetableVersionID, ScopeType: selected.ScopeType, Priority: selected.Priority,
+			})
+		}
+		selectedByDate[date] = bySection
+		previousByDate[date] = previousBySection
+		changedByDate[date] = changedSections
+	}
+
+	versionIDs := make([]int64, 0, len(selectedVersionIDs))
+	for id := range selectedVersionIDs {
+		versionIDs = append(versionIDs, id)
+	}
+	sort.Slice(versionIDs, func(i, j int) bool { return versionIDs[i] < versionIDs[j] })
+	entryRows, err := r.db.Query(ctx, `
+		SELECT `+timetableEntryColumns+`,te.timetable_version_id
+		FROM public.timetable_entries te
+		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
+		JOIN public.classes c ON c.id=s.class_id AND c.school_id=s.school_id
+		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
+		JOIN public.users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
+		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
+		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.timetable_version_id=ANY($3::bigint[])
+		ORDER BY te.day_of_week,p.period_number,s.display_order,s.name,te.id`,
+		schoolID, academicYearID, versionIDs)
+	if err != nil {
+		return nil, fmt.Errorf("load effective timetable entries for publication impact: %w", err)
+	}
+	for entryRows.Next() {
+		var item TimetableEntry
+		var entryVersionID int64
+		if err := entryRows.Scan(
+			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.SectionID, &item.SectionName,
+			&item.ClassName, &item.SubjectID, &item.SubjectName, &item.TeacherPrincipalID,
+			&item.TeacherUsername, &item.TeacherSubjectAssignmentID, &item.PeriodID,
+			&item.PeriodNumber, &item.PeriodName, &item.StartsAt, &item.EndsAt,
+			&item.DayOfWeek, &item.Room, &item.HasSubstitutionHistory,
+			&item.CreatedByPrincipalID, &item.UpdatedByPrincipalID, &item.CreatedAt,
+			&item.UpdatedAt, &entryVersionID,
+		); err != nil {
+			entryRows.Close()
+			return nil, fmt.Errorf("scan effective timetable entry: %w", err)
+		}
+		item.TimetableVersionID = &entryVersionID
+		snapshot.Entries = append(snapshot.Entries, item)
+	}
+	if err := entryRows.Err(); err != nil {
+		entryRows.Close()
+		return nil, fmt.Errorf("iterate effective timetable entries: %w", err)
+	}
+	entryRows.Close()
+
+	// Legacy timetable entries are the pre-publication effective schedule
+	// wherever the ledger has no selected publication yet. Include them only
+	// for before/after detachment analysis; post-publication resolution never
+	// selects legacy rows.
+	legacyRows, legacyErr := r.db.Query(ctx, `
+		SELECT `+timetableEntryColumns+`,NULL::bigint
+		FROM public.timetable_entries te
+		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
+		JOIN public.classes c ON c.id=s.class_id AND c.school_id=s.school_id
+		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
+		JOIN public.users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
+		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
+		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.timetable_version_id IS NULL
+		ORDER BY te.day_of_week,p.period_number,s.display_order,s.name,te.id
+	`, schoolID, academicYearID)
+	if legacyErr != nil {
+		return nil, fmt.Errorf("load legacy timetable entries for publication detachment: %w", legacyErr)
+	}
+	for legacyRows.Next() {
+		var item TimetableEntry
+		var legacyVersionID *int64
+		if err := legacyRows.Scan(
+			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.SectionID, &item.SectionName,
+			&item.ClassName, &item.SubjectID, &item.SubjectName, &item.TeacherPrincipalID,
+			&item.TeacherUsername, &item.TeacherSubjectAssignmentID, &item.PeriodID,
+			&item.PeriodNumber, &item.PeriodName, &item.StartsAt, &item.EndsAt,
+			&item.DayOfWeek, &item.Room, &item.HasSubstitutionHistory,
+			&item.CreatedByPrincipalID, &item.UpdatedByPrincipalID, &item.CreatedAt,
+			&item.UpdatedAt, &legacyVersionID,
+		); err != nil {
+			legacyRows.Close()
+			return nil, fmt.Errorf("scan legacy timetable entry: %w", err)
+		}
+		item.TimetableVersionID = legacyVersionID
+		snapshot.Entries = append(snapshot.Entries, item)
+	}
+	if err := legacyRows.Err(); err != nil {
+		legacyRows.Close()
+		return nil, fmt.Errorf("iterate legacy timetable entries: %w", err)
+	}
+	legacyRows.Close()
+
+	// Validate assignments for new candidate allocations and identify old
+	// effective entries that would be detached by the hypothetical append.
+	impactDates := make([]string, 0)
+	impactEntryIDs := make([]int64, 0)
+	futureImpactDates := make([]string, 0)
+	futureImpactEntryIDs := make([]int64, 0)
+	for _, date := range affectedDates {
+		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationDate(snapshot.Entries, selectedByDate[date], date)
+		if filterErr != nil { return nil, filterErr }
+		afterIDsBySection := make(map[int64]map[int64]struct{})
+		for _, entry := range effectiveEntries {
+			if afterIDsBySection[entry.SectionID] == nil { afterIDsBySection[entry.SectionID] = make(map[int64]struct{}) }
+			afterIDsBySection[entry.SectionID][entry.ID] = struct{}{}
+			if entry.TimetableVersionID == nil || *entry.TimetableVersionID != candidate.VersionID { continue }
+			impactDates = append(impactDates, date)
+			impactEntryIDs = append(impactEntryIDs, entry.ID)
+		}
+		previousEntries, previousErr := effectiveTimetableEntriesForPublicationDate(snapshot.Entries, previousByDate[date], date)
+		if previousErr != nil { return nil, previousErr }
+		for _, oldEntry := range previousEntries {
+			if !changedByDate[date][oldEntry.SectionID] { continue }
+			if _, stillPresent := afterIDsBySection[oldEntry.SectionID][oldEntry.ID]; stillPresent { continue }
+			if date >= schoolToday {
+				futureImpactDates = append(futureImpactDates, date)
+				futureImpactEntryIDs = append(futureImpactEntryIDs, oldEntry.ID)
+			}
+		}
+	}
+	// Assignment validation needs candidate entries, while detached future
+	// operational records can exist even when the candidate intentionally has
+	// no entries. Keep the shared guard open for either kind of impact.
+	if len(impactEntryIDs) > 0 || len(futureImpactEntryIDs) > 0 {
+		assignmentRows, queryErr := r.db.Query(ctx, `
+			SELECT impact.cover_date::text,impact.timetable_entry_id,te.section_id
+			FROM unnest($2::text[],$3::bigint[]) AS impact(cover_date,timetable_entry_id)
+			JOIN public.timetable_entries te
+			  ON te.id=impact.timetable_entry_id AND te.school_id=$1
+			LEFT JOIN public.teacher_subject_assignments a
+			  ON a.id=te.teacher_subject_assignment_id AND a.school_id=te.school_id
+			 AND a.academic_year_id=te.academic_year_id AND a.section_id=te.section_id
+			 AND a.subject_id=te.subject_id AND a.teacher_principal_id=te.teacher_principal_id
+			 AND a.revoked_at IS NULL AND a.effective_from<=impact.cover_date::date
+			 AND (a.effective_to IS NULL OR a.effective_to>=impact.cover_date::date)
+			LEFT JOIN public.staff_profiles sp
+			  ON sp.principal_id=te.teacher_principal_id AND sp.school_id=te.school_id
+			LEFT JOIN public.users u
+			  ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
+			WHERE a.id IS NULL OR sp.principal_id IS NULL
+			   OR sp.employment_status<>'active'
+			   OR (sp.employment_end_date IS NOT NULL AND sp.employment_end_date<impact.cover_date::date)
+			   OR u.status IS DISTINCT FROM 'active'
+			ORDER BY impact.cover_date,impact.timetable_entry_id`,
+			schoolID, impactDates, impactEntryIDs)
+		if queryErr != nil {
+			return nil, fmt.Errorf("validate effective teacher assignments for publication impact: %w", queryErr)
+		}
+		for assignmentRows.Next() {
+			var date string
+			var entryID, sectionID int64
+			if scanErr := assignmentRows.Scan(&date, &entryID, &sectionID); scanErr != nil {
+				assignmentRows.Close()
+				return nil, fmt.Errorf("scan publication assignment blocker: %w", scanErr)
+			}
+			snapshot.Blockers = append(snapshot.Blockers, TimetablePublicationOperationalBlocker{Date: date, EntryID: entryID, SectionID: sectionID, Kind: "teacher_assignment_ineligible", Code: "teacher_assignment_ineligible", Message: "The selected teacher is not eligible for this lesson on the effective date"})
+		}
+		if queryErr = assignmentRows.Err(); queryErr != nil {
+			assignmentRows.Close()
+			return nil, fmt.Errorf("iterate publication assignment blockers: %w", queryErr)
+		}
+		assignmentRows.Close()
+
+		if len(futureImpactEntryIDs) > 0 {
+		for _, kind := range []struct {
+			name string
+			table string
+			status string
+		}{
+			{name: "active_substitution", table: "staff_substitutions", status: "active"},
+			{name: "open_uncovered_period", table: "staff_substitution_uncovered_periods", status: "open"},
+		} {
+			query := fmt.Sprintf(`
+				SELECT impact.cover_date::text,impact.timetable_entry_id,te.section_id,record.id
+				FROM unnest($2::date[],$3::bigint[]) AS impact(cover_date,timetable_entry_id)
+				JOIN public.timetable_entries te
+				  ON te.id=impact.timetable_entry_id AND te.school_id=$1
+				JOIN public.%s record
+				  ON record.school_id=$1
+				 AND record.timetable_entry_id=impact.timetable_entry_id
+				 AND record.cover_date=impact.cover_date::date
+				 AND record.status=$4
+				ORDER BY impact.cover_date,impact.timetable_entry_id,record.id`, kind.table)
+			rows, blockerErr := r.db.Query(ctx, query, schoolID, futureImpactDates, futureImpactEntryIDs, kind.status)
+			if blockerErr != nil {
+				return nil, fmt.Errorf("load %s publication blockers: %w", kind.name, blockerErr)
+			}
+			for rows.Next() {
+				var date string
+				var entryID, sectionID, recordID int64
+				if scanErr := rows.Scan(&date, &entryID, &sectionID, &recordID); scanErr != nil {
+					rows.Close()
+					return nil, fmt.Errorf("scan %s publication blocker: %w", kind.name, scanErr)
+				}
+				snapshot.Blockers = append(snapshot.Blockers, TimetablePublicationOperationalBlocker{
+					Date: date, EntryID: entryID, SectionID: sectionID, Kind: kind.name, Code: kind.name,
+					OperationalRecordType: kind.table, OperationalRecordID: recordID,
+					Message: "An existing future operational cover record would be detached by this publication",
+				})
+			}
+			if blockerErr = rows.Err(); blockerErr != nil {
+				rows.Close()
+				return nil, fmt.Errorf("iterate %s publication blockers: %w", kind.name, blockerErr)
+			}
+			rows.Close()
+		}
+		}
+	}
+	for _, conflict := range snapshot.Conflicts {
+		snapshot.Blockers = append(snapshot.Blockers, TimetablePublicationOperationalBlocker{
+			Date: conflict.Date, EntryID: conflict.Conflict.FirstEntryID,
+			RelatedEntryID: conflict.Conflict.SecondEntryID,
+			Kind: "timetable_allocation_conflict", Code: "timetable_allocation_conflict",
+			Message: "The effective timetable contains overlapping teacher, section or room allocations",
+		})
+	}
+	sort.Slice(snapshot.Blockers, func(i, j int) bool {
+		if snapshot.Blockers[i].Date != snapshot.Blockers[j].Date {
+			return snapshot.Blockers[i].Date < snapshot.Blockers[j].Date
+		}
+		if snapshot.Blockers[i].EntryID != snapshot.Blockers[j].EntryID {
+			return snapshot.Blockers[i].EntryID < snapshot.Blockers[j].EntryID
+		}
+		return snapshot.Blockers[i].Kind < snapshot.Blockers[j].Kind
+	})
+
+	affectedSectionSet := make(map[int64]struct{})
+	affectedTeacherSet := make(map[int64]struct{})
+	affectedRoomSet := make(map[string]struct{})
+	for _, date := range affectedDates {
+		for sectionID, selectedVersionID := range selectedByDate[date] {
+			if selectedVersionID == candidate.VersionID {
+				affectedSectionSet[sectionID] = struct{}{}
+			}
+		}
+		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationDate(
+			snapshot.Entries, selectedByDate[date], date,
+		)
+		if filterErr != nil {
+			return nil, filterErr
+		}
+		if len(effectiveEntries) == 0 {
+			continue
+		}
+		dayConflicts, conflictErr := findTimetableAllocationConflicts(effectiveEntries)
+		if conflictErr != nil {
+			return nil, fmt.Errorf("evaluate effective timetable allocations on %s: %w", date, conflictErr)
+		}
+		for _, conflict := range dayConflicts {
+			snapshot.Conflicts = append(snapshot.Conflicts, TimetablePublicationDateConflict{Date: date, Conflict: conflict})
+		}
+		for _, entry := range effectiveEntries {
+			if entry.TimetableVersionID == nil || *entry.TimetableVersionID != candidate.VersionID {
+				continue
+			}
+			affectedTeacherSet[entry.TeacherPrincipalID] = struct{}{}
+			if entry.Room != nil && *entry.Room != "" {
+				affectedRoomSet[*entry.Room] = struct{}{}
+			}
+		}
+	}
+	for id := range affectedSectionSet { snapshot.AffectedSections = append(snapshot.AffectedSections, id) }
+	for id := range affectedTeacherSet { snapshot.AffectedTeachers = append(snapshot.AffectedTeachers, id) }
+	for room := range affectedRoomSet { snapshot.AffectedRooms = append(snapshot.AffectedRooms, room) }
+	sort.Slice(snapshot.AffectedSections, func(i,j int) bool { return snapshot.AffectedSections[i] < snapshot.AffectedSections[j] })
+	sort.Slice(snapshot.AffectedTeachers, func(i,j int) bool { return snapshot.AffectedTeachers[i] < snapshot.AffectedTeachers[j] })
+	sort.Strings(snapshot.AffectedRooms)
+	snapshot.CanPublish = len(snapshot.Conflicts) == 0 && len(snapshot.Blockers) == 0
+	return snapshot, nil
+}
+
+
+// LoadTimetablePublicationImpactForVersion resolves the academic year from
+// the school-scoped version row; clients never choose the publication year.
+func (r *AcademicRepository) LoadTimetablePublicationImpactForVersion(
+	ctx context.Context, actorID, schoolID, versionID int64, input TimetablePublicationImpactInput,
+) (*TimetablePublicationImpactSnapshot, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	// Authorize before resolving the version's academic year so callers without
+	// timetable access cannot use version IDs to distinguish existing resources.
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, err
+	}
+	var academicYearID int64
+	if err := r.db.QueryRow(ctx, `
+		SELECT academic_year_id FROM public.timetable_versions
+		WHERE id=$1 AND school_id=$2
+	`, versionID, schoolID).Scan(&academicYearID); err != nil {
+		return nil, timetableWriteError(err)
+	}
+	return r.LoadTimetablePublicationImpact(ctx, actorID, schoolID, academicYearID, versionID, input)
+}

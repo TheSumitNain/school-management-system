@@ -1,0 +1,126 @@
+.app-modal-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--color-overlay);overflow-y:auto}.app-modal{width:min(100%,560px);max-height:min(90vh,820px);overflow-y:auto;scroll-padding-top:104px;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface);color:var(--color-text);box-shadow:var(--shadow-md);animation:app-modal-in .16s ease-out}.app-modal-header{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 22px 16px;border-bottom:1px solid var(--color-border);background:var(--color-surface)}.app-modal-header h2{margin:0;color:var(--color-text);font:700 17px var(--font-heading)}.app-modal-header p{margin:6px 0 0;color:var(--color-text-muted);font-size:12px;line-height:1.5}.app-modal-close{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted)}.app-modal-close:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}.app-modal-close:disabled{opacity:.5;cursor:not-allowed}.app-modal-content{padding:20px 22px 22px}.app-modal-content form{display:grid;gap:var(--form-row-gap)}.app-modal-content form>label{display:grid;gap:var(--form-label-control-gap);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}.app-modal-content input,.app-modal-content select,.app-modal-content textarea{width:100%;min-width:0;min-height:var(--control-height,40px);padding:10px 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-input-bg);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}.app-modal-content input:focus-visible,.app-modal-content select:focus-visible,.app-modal-content textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);border-color:var(--color-focus)}.app-modal-content form>label small{color:var(--color-text-muted);font-size:var(--form-helper-font-size);font-weight:400;line-height:1.5}.app-modal-content .app-modal-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;padding-top:4px}.app-modal-content .app-field-error{color:var(--color-danger);font-size:var(--form-error-font-size);font-weight:500;line-height:1.45}.app-modal-content [aria-invalid=true]{border-color:var(--color-danger)}@keyframes app-modal-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}@media(max-width:600px){.app-modal-backdrop{align-items:flex-end;padding:0}.app-modal{width:100%;max-height:92dvh;border-radius:16px 16px 0 0}.app-modal-header{padding:18px 18px 14px}.app-modal-content{padding:18px}.app-modal-content .app-modal-actions>*{flex:1}}@media(prefers-reduced-motion:reduce){.app-modal{animation:none}}.app-modal-actions .app-modal-cancel,.app-modal-actions .app-modal-confirm{min-height:38px;padding:9px 14px;border:1px solid var(--color-border);border-radius:8px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}.app-modal-actions .app-modal-cancel{background:var(--color-surface);color:var(--color-text)}.app-modal-actions .app-modal-confirm{border-color:var(--color-danger);background:var(--color-danger);color:var(--color-on-brand)}.app-modal-actions button:disabled{opacity:.55;cursor:not-allowed}.app-modal-content .app-confirm-error{margin:0 0 14px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--color-danger) 35%,transparent);border-radius:8px;background:color-mix(in srgb,var(--color-danger) 7%,var(--color-surface));color:var(--color-danger);font-size:12px;line-height:1.5}
+
+/* All dialog action rows use one neutral secondary + primary button system. */
+.app-modal-content .app-modal-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap;padding-top:4px}
+.app-modal-content .app-modal-actions>button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:9px 14px;border-radius:8px;font:inherit;font-size:12px;font-weight:600;line-height:1.2;transition:background-color .15s,border-color .15s,color .15s}
+.app-modal-content .app-modal-actions>button:not(.primary):not(.app-modal-confirm){margin:0;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text)}
+.app-modal-content .app-modal-actions>button:not(.primary):not(.app-modal-confirm):hover:not(:disabled){border-color:var(--color-focus);background:var(--color-surface-muted,var(--color-background))}
+.app-modal-content .app-modal-actions>button.primary{min-height:38px;padding:9px 14px;font-size:12px}
+.app-modal-content .app-modal-actions>button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+@media(max-width:600px){.app-modal-content .app-modal-actions>*{flex:1}}
+/* Checkbox controls must not inherit the full-width text-input treatment. */
+.app-modal-content input[type="checkbox"]{width:16px;height:16px;min-height:16px;flex:0 0 16px;margin:0;padding:0;border:1px solid var(--color-border);border-radius:4px;accent-color:var(--color-primary)}
+.app-modal-content form>label.academic-check{display:flex;align-items:center;gap:9px;min-height:38px}
+
+/* Accessible custom checkbox control used by academic-year forms. */
+.app-modal-content .academic-check{display:flex;align-items:center;gap:9px;min-height:38px;color:var(--color-text);font-size:12px;font-weight:600}
+.app-modal-content .academic-check-control{display:grid;place-items:center;flex:0 0 18px;width:18px;height:18px;min-height:18px;margin:0;padding:0;border:1px solid var(--color-border);border-radius:4px;background:var(--color-surface);color:var(--color-on-brand);font-size:13px;font-weight:800;line-height:1;cursor:pointer}
+.app-modal-content .academic-check-control[aria-checked=true]{border-color:var(--color-brand);background:var(--color-brand)}
+.app-modal-content .academic-check-control:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 28%,transparent);outline-offset:2px}
+
+
+/* Student profile navigation lives inside shared modals; keep its styles with the modal shell. */
+.app-modal-content .student-address-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+  background: var(--color-surface-muted);
+}
+.app-modal-content .student-address-tabs > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+.app-modal-content .student-address-tabs > button:hover:not(:disabled) {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.app-modal-content .student-address-tabs > button.active,
+.app-modal-content .student-address-tabs > button[aria-pressed="true"] {
+  border-color: var(--color-brand-border);
+  background: var(--color-surface);
+  color: var(--color-brand);
+  box-shadow: var(--shadow-xs);
+}
+.app-modal-content .student-address-tabs > button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-focus) 30%, transparent);
+  outline-offset: 2px;
+}
+.app-modal-content .student-address-tabs > button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+@media (max-width: 600px) {
+  .app-modal-content .student-address-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-modal-content .student-address-tabs > button {
+    width: 100%;
+    white-space: normal;
+  }
+}
+
+/* Help tips are portalled to the document so scroll containers cannot clip them. */
+.app-modal{isolation:isolate}
+
+
+/* Keep modal chrome stationary; only the content region scrolls when it truly overflows. */
+.app-modal {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+.app-modal-header {
+  flex: 0 0 auto;
+}
+.app-modal-content {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 600px) {
+  .app-modal {
+    max-height: 92dvh;
+  }
+}
+
+
+/* Compact premium modal rhythm shared by every module; avoid oversized chrome. */
+.app-modal{border-radius:12px;box-shadow:var(--shadow-popover,var(--shadow-md))}
+.app-modal-header{gap:12px;padding:15px 18px 12px;background:color-mix(in srgb,var(--color-brand) 3%,var(--color-surface))}
+.app-modal-header h2{font-size:15px;line-height:1.35;letter-spacing:0}
+.app-modal-header p{margin-top:4px;font-size:11px;line-height:1.45}
+.app-modal-content{padding:16px 18px 18px;gap:var(--form-row-gap)}
+.app-modal-content form{gap:var(--form-row-gap)}
+.app-modal-content form>label{gap:var(--form-label-control-gap);font-size:var(--form-label-font-size);line-height:var(--form-label-line-height)}
+.app-modal-content input:not([type="checkbox"]):not([type="radio"]),.app-modal-content select,.app-modal-content textarea{padding:8px 10px;font-size:var(--form-control-font-size);line-height:var(--form-control-line-height)}
+.app-modal-content textarea{min-height:76px;resize:vertical}
+.app-modal-content form>label small{font-size:var(--form-helper-font-size)}
+.app-modal-content .app-modal-actions{gap:8px;padding-top:2px}
+.app-modal-content .app-modal-actions>button{min-height:34px;padding:7px 12px;font-size:11px}
+@media(max-width:600px){.app-modal-header{padding:13px 15px 11px}.app-modal-content{padding:14px 15px 16px}}
+
+
+/* Date-picker popovers inside dialogs use the modal as their local positioning context. */
+.app-modal{position:relative}

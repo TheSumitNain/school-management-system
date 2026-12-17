@@ -1,0 +1,533 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 2*time.Minute)
+	defer cancel()
+	_, schoolToday, err := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if err != nil {
+		t.Fatalf("resolve school-local today: %v", err)
+	}
+	today, err := time.Parse("2006-01-02", schoolToday)
+	if err != nil {
+		t.Fatalf("parse school-local today: %v", err)
+	}
+	daysUntilMonday := (8 - int(today.Weekday())) % 7
+	if daysUntilMonday == 0 {
+		daysUntilMonday = 7
+	}
+	effectiveFrom := today.AddDate(0, 0, daysUntilMonday).Format("2006-01-02")
+
+	var academicYearID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		INSERT INTO public.academic_years(school_id,name,starts_on,ends_on,status)
+		VALUES($1,'Publication impact active year', $2::date - 30, $2::date + 335,'active')
+		RETURNING id`, fixture.schoolID, schoolToday).Scan(&academicYearID); err != nil {
+		t.Fatalf("create active publication impact academic year: %v", err)
+	}
+
+	tx, err := fixture.pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin publication impact fixture: %v", err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	suffix := fmt.Sprint(time.Now().UnixNano())
+	var classID, sectionID, overrideSectionID, subjectID, teacherID, assignmentID, overrideAssignmentID, teacherRoleID int64
+	if err := tx.QueryRow(ctx, "INSERT INTO public.classes(school_id,name) VALUES($1,$2) RETURNING id", fixture.schoolID, "Impact Class "+suffix).Scan(&classID); err != nil {
+		t.Fatalf("create impact class: %v", err)
+	}
+	if err := tx.QueryRow(ctx, "INSERT INTO public.sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'A') RETURNING id", fixture.schoolID, academicYearID, classID).Scan(&sectionID); err != nil {
+		t.Fatalf("create impact section: %v", err)
+	}
+	if err := tx.QueryRow(ctx, "INSERT INTO public.sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'B') RETURNING id", fixture.schoolID, academicYearID, classID).Scan(&overrideSectionID); err != nil {
+		t.Fatalf("create override impact section: %v", err)
+	}
+	if err := tx.QueryRow(ctx, "INSERT INTO public.subjects(school_id,name) VALUES($1,$2) RETURNING id", fixture.schoolID, "Impact Subject "+suffix).Scan(&subjectID); err != nil {
+		t.Fatalf("create impact subject: %v", err)
+	}
+	if err := tx.QueryRow(ctx, "INSERT INTO public.users(school_id,username,password_hash,status) VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id", fixture.schoolID, "impact-"+suffix).Scan(&teacherID); err != nil {
+		t.Fatalf("create impact teacher user: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO public.staff_profiles
+		(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type,employment_status)
+		VALUES($1,$2,$3,'Impact Teacher','Teacher','9876543291','teaching','active')`,
+		teacherID, fixture.schoolID, "IM-"+suffix); err != nil {
+		t.Fatalf("create impact teacher profile: %v", err)
+	}
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.roles
+		WHERE school_id=$1 AND principal_type='staff' AND scope_type='school'
+		  AND role_key='teacher' AND is_system=TRUE`, fixture.schoolID).Scan(&teacherRoleID); err != nil {
+		t.Fatalf("load impact teacher role: %v", err)
+	}
+	if _, err := tx.Exec(ctx, "INSERT INTO public.principal_roles(principal_id,role_id,assigned_by) VALUES($1,$2,$3)", teacherID, teacherRoleID, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("assign impact teacher role: %v", err)
+	}
+	if err := tx.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
+		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
+		VALUES($1,$2,$3,$4,$5,$6,$7::date) RETURNING id`,
+		fixture.schoolID, academicYearID, sectionID, subjectID, teacherID, fixture.adminPrincipalID, schoolToday).Scan(&assignmentID); err != nil {
+		t.Fatalf("create impact teacher assignment: %v", err)
+	}
+	if err := tx.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
+		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
+		VALUES($1,$2,$3,$4,$5,$6,$7::date) RETURNING id`,
+		fixture.schoolID, academicYearID, overrideSectionID, subjectID, teacherID, fixture.adminPrincipalID, schoolToday).Scan(&overrideAssignmentID); err != nil {
+		t.Fatalf("create override impact teacher assignment: %v", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit publication impact fixture: %v", err)
+	}
+
+	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
+	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: academicYearID, ScopeType: "school_default",
+		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0, Name: "Impact Monday",
+	})
+	if err != nil {
+		t.Fatalf("create impact timetable version: %v", err)
+	}
+	set, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, "Impact clock", 1)
+	if err != nil {
+		t.Fatalf("create impact timing set: %v", err)
+	}
+	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, 1, "working", &set.ID); err != nil {
+		t.Fatalf("set impact Monday working: %v", err)
+	}
+	period, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, version.ID, set.ID, 1, "Impact Period", "09:00", "09:40", false)
+	if err != nil {
+		t.Fatalf("create impact period: %v", err)
+	}
+	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, version.ID, sectionID, assignmentID, period.ID, 1, nil); err != nil {
+		t.Fatalf("create impact timetable entry: %v", err)
+	}
+
+	// Seed a separately published section override for section B. The
+	// school-default candidate must affect section A without replacing B's
+	// independently selected override timetable.
+	overrideVersion, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: academicYearID, ScopeType: "section_override", SectionID: &overrideSectionID,
+		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 10, Name: "Impact Monday Override",
+	})
+	if err != nil { t.Fatalf("create section override timetable version: %v", err) }
+	overrideSet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, overrideVersion.ID, "Override clock", 1)
+	if err != nil { t.Fatalf("create override timing set: %v", err) }
+	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, overrideVersion.ID, 1, "working", &overrideSet.ID); err != nil {
+		t.Fatalf("set override Monday working: %v", err)
+	}
+	overridePeriod, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, overrideVersion.ID, overrideSet.ID, 1, "Override Period", "10:00", "10:40", false)
+	if err != nil { t.Fatalf("create override period: %v", err) }
+	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, overrideVersion.ID, overrideSectionID, overrideAssignmentID, overridePeriod.ID, 1, nil); err != nil {
+		t.Fatalf("create override timetable entry: %v", err)
+	}
+	if _, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, overrideVersion.ID, PublishTimetableVersionInput{
+		EffectiveFrom: effectiveFrom, Reason: "Existing section override",
+	}); err != nil {
+		t.Fatalf("publish existing section override: %v", err)
+	}
+
+	// An actor without timetable.manage must not learn whether a version ID
+	// exists by comparing the preview endpoint's resource lookup errors.
+	for _, requestedVersionID := range []int64{version.ID, version.ID + 1_000_000_000} {
+		if _, err := repo.LoadTimetablePublicationImpactForVersion(ctx, teacherID, fixture.schoolID, requestedVersionID, TimetablePublicationImpactInput{
+			EffectiveFrom: effectiveFrom, Reason: "Unauthorized preview probe",
+		}); !errors.Is(err, ErrTimetableAccessDenied) {
+			t.Fatalf("unauthorized publication preview for version %d error=%v; want ErrTimetableAccessDenied", requestedVersionID, err)
+		}
+	}
+
+	if _, err := repo.LoadTimetablePublicationImpactForVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, TimetablePublicationImpactInput{
+		EffectiveFrom: "not-a-date", Reason: "Invalid preview input",
+	}); !errors.Is(err, ErrInvalidTimetableInput) {
+		t.Fatalf("invalid preview date error=%v; want ErrInvalidTimetableInput", err)
+	}
+
+	snapshot, err := repo.LoadTimetablePublicationImpact(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, TimetablePublicationImpactInput{
+		EffectiveFrom: effectiveFrom, Reason: "Initial timetable publication impact integration",
+	})
+	if err != nil {
+		t.Fatalf("load timetable publication impact: %v", err)
+	}
+	if len(snapshot.AffectedDates) == 0 || len(snapshot.Selections) != len(snapshot.AffectedDates)*2 {
+		t.Fatalf("unexpected affected dates/selections: dates=%d selections=%d", len(snapshot.AffectedDates), len(snapshot.Selections))
+	}
+	if len(snapshot.Entries) != 2 || len(snapshot.Conflicts) != 0 || len(snapshot.Blockers) != 0 {
+		t.Fatalf("unexpected impact snapshot: entries=%d conflicts=%+v blockers=%+v", len(snapshot.Entries), snapshot.Conflicts, snapshot.Blockers)
+	}
+	if !snapshot.CanPublish || len(snapshot.AffectedSections) != 1 || snapshot.AffectedSections[0] != sectionID ||
+		len(snapshot.AffectedTeachers) != 1 || snapshot.AffectedTeachers[0] != teacherID ||
+		snapshot.EffectiveFrom != effectiveFrom || snapshot.EffectiveUntilExclusive == "" ||
+		snapshot.Version.ID != version.ID {
+		t.Fatalf("unexpected preview summary: can_publish=%v sections=%v teachers=%v effective=%s..%s version=%d",
+			snapshot.CanPublish, snapshot.AffectedSections, snapshot.AffectedTeachers,
+			snapshot.EffectiveFrom, snapshot.EffectiveUntilExclusive, snapshot.Version.ID)
+	}
+	for _, selection := range snapshot.Selections {
+		if selection.SectionID == sectionID && selection.VersionID != version.ID {
+			t.Fatalf("default candidate not selected for section A: %+v", selection)
+		}
+		if selection.SectionID == overrideSectionID && (selection.VersionID != overrideVersion.ID || selection.ScopeType != "section_override") {
+			t.Fatalf("section override was not preserved for section B: %+v", selection)
+		}
+	}
+	if snapshot.Plan.Publication.TimetableVersionID != version.ID || snapshot.Plan.Publication.EffectiveFrom != effectiveFrom {
+		t.Fatalf("unexpected hypothetical publication plan: %+v", snapshot.Plan.Publication)
+	}
+	var publicationCount int
+	if err := fixture.pool.QueryRow(ctx, "SELECT count(*) FROM public.timetable_publications WHERE school_id=$1 AND academic_year_id=$2", fixture.schoolID, academicYearID).Scan(&publicationCount); err != nil {
+		t.Fatalf("verify read-only impact left publication ledger unchanged: %v", err)
+	}
+	if publicationCount != 1 {
+		t.Fatalf("impact loader changed publication ledger count to %d; want existing override row only", publicationCount)
+	}
+
+
+	// Force an error after the immutable publication INSERT and version
+	// transition have run. The audit failure must roll the entire transaction
+	// back, leaving both the ledger and draft state untouched.
+	auditTrigger := "reject_timetable_publication_audit_" + suffix
+	auditFunction := auditTrigger + "_fn"
+	if _, err := fixture.pool.Exec(ctx, fmt.Sprintf(`
+		CREATE FUNCTION public.%s() RETURNS trigger LANGUAGE plpgsql AS $fn$
+		BEGIN
+			IF NEW.action='school.timetable.version.published'
+			   AND NEW.resource_type='timetable_publication' THEN
+				RAISE EXCEPTION 'forced publication audit failure' USING ERRCODE='P0001';
+			END IF;
+			RETURN NEW;
+		END
+		$fn$
+	`, auditFunction)); err != nil {
+		t.Fatalf("create forced publication audit failure function: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, fmt.Sprintf(`
+		CREATE TRIGGER %s BEFORE INSERT ON public.audit_events
+		FOR EACH ROW EXECUTE FUNCTION public.%s()
+	`, auditTrigger, auditFunction)); err != nil {
+		t.Fatalf("install forced publication audit failure trigger: %v", err)
+	}
+	_, rollbackErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
+		EffectiveFrom: effectiveFrom, Reason: "Verify atomic publication rollback",
+	})
+	if rollbackErr == nil {
+		t.Fatal("publication unexpectedly succeeded while audit insertion was forced to fail")
+	}
+	var rollbackLedgerCount int
+	if err := fixture.pool.QueryRow(ctx, "SELECT count(*) FROM public.timetable_publications WHERE school_id=$1 AND academic_year_id=$2", fixture.schoolID, academicYearID).Scan(&rollbackLedgerCount); err != nil {
+		t.Fatalf("verify publication rollback ledger: %v", err)
+	}
+	if rollbackLedgerCount != 1 {
+		t.Fatalf("failed publication changed ledger count to %d; want only the pre-existing override row", rollbackLedgerCount)
+	}
+	var rollbackStatus string
+	if err := fixture.pool.QueryRow(ctx, "SELECT status FROM public.timetable_versions WHERE id=$1 AND school_id=$2", version.ID, fixture.schoolID).Scan(&rollbackStatus); err != nil {
+		t.Fatalf("verify publication rollback version status: %v", err)
+	}
+	if rollbackStatus != "draft" {
+		t.Fatalf("failed publication left version status %q; want draft", rollbackStatus)
+	}
+	if _, err := fixture.pool.Exec(ctx, fmt.Sprintf("DROP TRIGGER %s ON public.audit_events", auditTrigger)); err != nil {
+		t.Fatalf("remove forced publication audit failure trigger: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, fmt.Sprintf("DROP FUNCTION public.%s()", auditFunction)); err != nil {
+		t.Fatalf("remove forced publication audit failure function: %v", err)
+	}
+
+	// Writer-first order: a real period edit owns timezone + schedule mutex,
+	// then waits on the period row. Both publishers must queue behind it.
+	legacyPeriod, err := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, 1, "Publication Race Period", "11:00", "11:40", false)
+	if err != nil { t.Fatalf("create legacy period for writer/publisher race: %v", err) }
+	writerBarrier, err := fixture.pool.Begin(ctx)
+	if err != nil { t.Fatalf("begin writer-first period row barrier: %v", err) }
+	defer func() { _ = writerBarrier.Rollback(context.Background()) }()
+	if err := writerBarrier.QueryRow(ctx, "SELECT id FROM public.timetable_periods WHERE id=$1 FOR UPDATE", legacyPeriod.ID).Scan(new(int64)); err != nil {
+		t.Fatalf("hold legacy period row for writer-first race: %v", err)
+	}
+	writerResult := make(chan error, 1)
+	go func() {
+		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Updated", "11:05", "11:45", false)
+		writerResult <- writeErr
+	}()
+	select {
+	case writeErr := <-writerResult:
+		t.Fatalf("schedule writer completed before the held period row was released: %v", writeErr)
+	case <-time.After(100 * time.Millisecond):
+	}
+	writerWaitQueries := waitForPublicationLockWait(t, ctx, writerBarrier, "", 1)
+	if !strings.Contains(strings.ToLower(strings.Join(writerWaitQueries, "\n")), "timetable_periods") {
+		t.Fatalf("schedule writer is waiting on an unexpected lock before the period row: %q", writerWaitQueries)
+	}
+
+	type publishResult struct {
+		publication *TimetablePublication
+		err         error
+	}
+	startPublishers := make(chan struct{})
+	results := make(chan publishResult, 2)
+	var publishers sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		publishers.Add(1)
+		go func() {
+			defer publishers.Done()
+			<-startPublishers
+			publication, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, PublishTimetableVersionInput{
+				EffectiveFrom: effectiveFrom, Reason: "Initial timetable publication atomic integration",
+			})
+			results <- publishResult{publication: publication, err: publishErr}
+		}()
+	}
+	close(startPublishers)
+	select {
+	case result := <-results:
+		t.Fatalf("publisher completed before the writer released the held period row: %v", result.err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	publisherWaitQueries := waitForSchoolScheduleMutexWaiters(t, ctx, writerBarrier, fixture.schoolID, 2)
+	if len(publisherWaitQueries) < 2 {
+		t.Fatalf("both publishers should be waiting on the school schedule mutex before the writer releases: %q", publisherWaitQueries)
+	}
+	if err := writerBarrier.Commit(ctx); err != nil { t.Fatalf("release writer-first period row barrier: %v", err) }
+	if err := <-writerResult; err != nil { t.Fatalf("schedule writer failed in writer-first race: %v", err) }
+	publishers.Wait()
+	close(results)
+	var published *TimetablePublication
+	successes, conflicts := 0, 0
+	for result := range results {
+		if result.err == nil {
+			successes++
+			published = result.publication
+			continue
+		}
+		if errors.Is(result.err, ErrTimetablePublicationConflict) {
+			conflicts++
+			continue
+		}
+		t.Fatalf("concurrent timetable publication returned unexpected error: %v", result.err)
+	}
+	if successes != 1 || conflicts != 1 || published == nil {
+		t.Fatalf("writer-first publication outcomes: successes=%d conflicts=%d publication=%+v; want one winner and one stable conflict", successes, conflicts, published)
+	}
+
+	if published.TimetableVersionID != version.ID || published.EffectiveFrom != effectiveFrom ||
+		published.EffectiveUntilExclusive == "" || published.PublishedAt == nil {
+		t.Fatalf("unexpected published ledger response: %+v", published)
+	}
+	var status string
+	if err := fixture.pool.QueryRow(ctx, "SELECT status FROM public.timetable_versions WHERE id=$1 AND school_id=$2", version.ID, fixture.schoolID).Scan(&status); err != nil {
+		t.Fatalf("read published timetable version status: %v", err)
+	}
+	if status != "published" {
+		t.Fatalf("version status=%q, want published", status)
+	}
+	if err := fixture.pool.QueryRow(ctx, `SELECT count(*) FROM public.audit_events
+		WHERE school_id=$1 AND actor_principal_id=$2
+		  AND action='school.timetable.version.published'
+		  AND resource_type='timetable_publication' AND resource_id=$3`,
+		fixture.schoolID, fixture.adminPrincipalID, fmt.Sprint(published.ID)).Scan(&publicationCount); err != nil {
+		t.Fatalf("verify atomic publication audit event: %v", err)
+	}
+	if publicationCount != 1 {
+		t.Fatalf("publication audit rows=%d, want exactly 1", publicationCount)
+	}
+
+	// Publisher-first order: hold the draft row so publication acquires the
+	// timezone SHARE lock and schedule mutex before it blocks inside V129.
+	// Then queue an exclusive timezone update ahead of a competing writer.
+	// PostgreSQL's row-lock queue makes the writer's SHARE request wait behind
+	// that exclusive request, proving it attempts the timezone lock before
+	// it can reach the schedule advisory mutex.
+	secondVersion, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: academicYearID, ScopeType: "school_default", DayScopeType: "selected_weekdays",
+		WeekdayMask: 1, Priority: 0, Name: "Impact Monday Second Revision",
+	})
+	if err != nil { t.Fatalf("create second revision for publisher-first race: %v", err) }
+	secondSet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, secondVersion.ID, "Second revision clock", 1)
+	if err != nil { t.Fatalf("create second revision timing set: %v", err) }
+	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, secondVersion.ID, 1, "working", &secondSet.ID); err != nil {
+		t.Fatalf("set second revision Monday working: %v", err)
+	}
+	secondPeriod, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, secondVersion.ID, secondSet.ID, 1, "Second revision P1", "09:00", "09:40", false)
+	if err != nil { t.Fatalf("create second revision period: %v", err) }
+	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, secondVersion.ID, sectionID, assignmentID, secondPeriod.ID, 1, nil); err != nil {
+		t.Fatalf("create second revision entry: %v", err)
+	}
+	firstEffectiveDate, err := time.Parse("2006-01-02", effectiveFrom)
+	if err != nil { t.Fatalf("parse first publication effective date: %v", err) }
+	secondEffectiveFrom := firstEffectiveDate.AddDate(0, 0, 7).Format("2006-01-02")
+
+	versionBarrier, err := fixture.pool.Begin(ctx)
+	if err != nil { t.Fatalf("begin publisher-first version row barrier: %v", err) }
+	defer func() { _ = versionBarrier.Rollback(context.Background()) }()
+	var versionBarrierPID int32
+	if err := versionBarrier.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&versionBarrierPID); err != nil {
+		t.Fatalf("read version barrier backend pid: %v", err)
+	}
+	if err := versionBarrier.QueryRow(ctx, "SELECT id FROM public.timetable_versions WHERE id=$1 FOR UPDATE", secondVersion.ID).Scan(new(int64)); err != nil {
+		t.Fatalf("hold second draft row for publisher-first race: %v", err)
+	}
+	publisherResult := make(chan error, 1)
+	go func() {
+		_, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, secondVersion.ID, PublishTimetableVersionInput{
+			EffectiveFrom: secondEffectiveFrom, Reason: "Publisher-first schedule writer race",
+		})
+		publisherResult <- publishErr
+	}()
+	// The publisher is blocked by the draft-row barrier only after it has
+	// acquired the school timezone SHARE lock and schedule mutex.
+	waitForPublicationLockWaitBlockedBy(t, ctx, versionBarrier, "", "transactionid", versionBarrierPID, publisherResult)
+
+	timezoneBarrier, err := fixture.pool.Begin(ctx)
+	if err != nil { t.Fatalf("begin publisher-first timezone row barrier: %v", err) }
+	defer func() { _ = timezoneBarrier.Rollback(context.Background()) }()
+	var timezoneBarrierPID int32
+	if err := timezoneBarrier.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&timezoneBarrierPID); err != nil {
+		t.Fatalf("read timezone barrier backend pid: %v", err)
+	}
+	timezoneBarrierResult := make(chan error, 1)
+	go func() {
+		timezoneBarrierResult <- timezoneBarrier.QueryRow(ctx, `
+			SELECT id FROM public.schools /* timetable-publication-timezone-row-barrier */
+			WHERE id=$1 FOR UPDATE
+		`, fixture.schoolID).Scan(new(int64))
+	}()
+	waitForBackendLockWaitChainedThrough(t, ctx, versionBarrier, timezoneBarrierPID, versionBarrierPID, timezoneBarrierResult)
+
+	secondWriterResult := make(chan error, 1)
+	go func() {
+		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Second Update", "11:10", "11:50", false)
+		secondWriterResult <- writeErr
+	}()
+	// The schedule writer must remain blocked somewhere in the PostgreSQL lock
+	// chain rooted at the publisher's draft-row barrier. PostgreSQL can report
+	// the direct blocker as the publisher or a queued timezone-row waiter, so
+	// assert the complete transitive chain rather than one direct blocker PID.
+	waitForPublicationLockChainCount(t, ctx, versionBarrier, versionBarrierPID, 3, secondWriterResult)
+	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
+	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
+	if err := <-timezoneBarrierResult; err != nil { t.Fatalf("timezone barrier failed after publisher commit: %v", err) }
+	if err := timezoneBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first timezone row barrier: %v", err) }
+	if err := <-secondWriterResult; err != nil { t.Fatalf("schedule writer failed after publisher-first commit: %v", err) }
+
+	// Two different ready drafts in the same publication chain and with the
+	// same effective date must not both append as successors of the same tip.
+	// This is distinct from the duplicate-request test above: each contender
+	// owns a different version row and can otherwise pass its own draft checks.
+	secondEffectiveDate, err := time.Parse("2006-01-02", secondEffectiveFrom)
+	if err != nil { t.Fatalf("parse second publication effective date: %v", err) }
+	nextDate := secondEffectiveDate.AddDate(0, 0, 7).Format("2006-01-02")
+	makeReadyCandidate := func(name string) (*TimetableVersion, error) {
+		candidate, createErr := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+			AcademicYearID: academicYearID, ScopeType: "school_default",
+			DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0, Name: name,
+		})
+		if createErr != nil { return nil, createErr }
+		candidateSet, setErr := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID,
+			academicYearID, candidate.ID, name+" clock", 1)
+		if setErr != nil { return nil, setErr }
+		if _, setErr = repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID,
+			academicYearID, candidate.ID, 1, "working", &candidateSet.ID); setErr != nil { return nil, setErr }
+		candidatePeriod, periodErr := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID,
+			0, academicYearID, candidate.ID, candidateSet.ID, 1, name+" P1", "09:00", "09:40", false)
+		if periodErr != nil { return nil, periodErr }
+		if _, entryErr := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0,
+			academicYearID, candidate.ID, sectionID, assignmentID, candidatePeriod.ID, 1, nil); entryErr != nil {
+			return nil, entryErr
+		}
+		return candidate, nil
+	}
+	contenders := make([]*TimetableVersion, 0, 2)
+	for _, name := range []string{"Competing successor A", "Competing successor B"} {
+		candidate, createErr := makeReadyCandidate(name)
+		if createErr != nil { t.Fatalf("create competing publication candidate %q: %v", name, createErr) }
+		contenders = append(contenders, candidate)
+	}
+
+	type competingResult struct {
+		versionID int64
+		publication *TimetablePublication
+		err error
+	}
+	competeStart := make(chan struct{})
+	competeResults := make(chan competingResult, len(contenders))
+	for _, candidate := range contenders {
+		candidate := candidate
+		go func() {
+			<-competeStart
+			publication, publishErr := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID,
+				candidate.ID, PublishTimetableVersionInput{
+					EffectiveFrom: nextDate, Reason: "Concurrent distinct-version successor proof",
+				})
+			competeResults <- competingResult{versionID: candidate.ID, publication: publication, err: publishErr}
+		}()
+	}
+	close(competeStart)
+	competingSuccesses, competingConflicts := 0, 0
+	var winningVersionID, winningPublicationID int64
+	for range contenders {
+		result := <-competeResults
+		if result.err == nil {
+			competingSuccesses++
+			if result.publication == nil { t.Fatal("successful competing publisher returned no publication") }
+			winningVersionID, winningPublicationID = result.versionID, result.publication.ID
+			continue
+		}
+		if errors.Is(result.err, ErrTimetablePublicationConflict) {
+			competingConflicts++
+			continue
+		}
+		t.Fatalf("distinct-version concurrent publication returned unexpected error: %v", result.err)
+	}
+	if competingSuccesses != 1 || competingConflicts != 1 || winningPublicationID <= 0 {
+		t.Fatalf("distinct-version successor outcomes: successes=%d conflicts=%d winner_version=%d publication=%d; want one winner and one conflict",
+			competingSuccesses, competingConflicts, winningVersionID, winningPublicationID)
+	}
+
+	var priorTipPublicationID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT id FROM public.timetable_publications
+		 WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3
+	`, fixture.schoolID, academicYearID, secondVersion.ID).Scan(&priorTipPublicationID); err != nil {
+		t.Fatalf("load prior publication chain tip: %v", err)
+	}
+	var successorCount int
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT count(*) FROM public.timetable_publications
+		 WHERE school_id=$1 AND academic_year_id=$2 AND supersedes_publication_id=$3
+	`, fixture.schoolID, academicYearID, priorTipPublicationID).Scan(&successorCount); err != nil {
+		t.Fatalf("count competing successors from prior tip: %v", err)
+	}
+	if successorCount != 1 {
+		t.Fatalf("publication chain tip has %d successors; want exactly one", successorCount)
+	}
+	for _, candidate := range contenders {
+		var status string
+		if err := fixture.pool.QueryRow(ctx, `
+			SELECT status FROM public.timetable_versions WHERE id=$1 AND school_id=$2
+		`, candidate.ID, fixture.schoolID).Scan(&status); err != nil {
+			t.Fatalf("read competing candidate %d status: %v", candidate.ID, err)
+		}
+		if candidate.ID == winningVersionID {
+			if status != "published" { t.Fatalf("winning candidate %d status=%q, want published", candidate.ID, status) }
+		} else if status != "draft" {
+			t.Fatalf("losing candidate %d status=%q, want draft", candidate.ID, status)
+		}
+	}
+	var winnerLedgerCount int
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT count(*) FROM public.timetable_publications
+		 WHERE id=$1 AND timetable_version_id=$2
+	`, winningPublicationID, winningVersionID).Scan(&winnerLedgerCount); err != nil {
+		t.Fatalf("verify winning publication ledger row: %v", err)
+	}
+	if winnerLedgerCount != 1 { t.Fatalf("winning publication ledger rows=%d, want exactly one", winnerLedgerCount) }
+
+}

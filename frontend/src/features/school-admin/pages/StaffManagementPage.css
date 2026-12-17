@@ -1,0 +1,964 @@
+.staff-management-page .staff-create-button{display:inline-flex;align-items:center;gap:8px}.staff-action-panel{max-width:760px;margin:0 0 18px;padding:20px 22px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px}.staff-action-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}.staff-action-heading h2{margin:0 0 5px;color:var(--color-text);font:700 15px var(--font-heading)}.staff-action-heading p{margin:0;color:var(--color-text-muted);font-size:11px}.staff-icon-button{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted)}.staff-action-panel form{display:grid;gap:15px;max-width:540px}.staff-action-panel label{display:grid;gap:7px;color:var(--color-text);font-size:11px;font-weight:600}.staff-action-panel input{width:100%;min-height:var(--control-height);padding:10px 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit}.staff-action-panel input:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);border-color:var(--color-focus)}.staff-action-panel label small{color:var(--color-text-muted);font-size:10px;font-weight:400;line-height:1.5}.staff-password-field{display:flex;align-items:center;gap:8px}.staff-password-field input{flex:1;min-width:0}.staff-password-field button{min-height:36px;padding:0 12px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-surface-muted,var(--color-background));color:var(--color-text);font-size:10px}.staff-form-actions{display:flex;align-items:center;gap:9px}.staff-form-actions .primary{display:inline-flex;align-items:center;justify-content:center;gap:8px}.staff-secondary-button,.staff-retry-button{padding:10px 13px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font-size:11px}.staff-feedback{margin:0 0 16px;padding:12px 14px;border:1px solid var(--color-border);border-radius:8px;font-size:11px;line-height:1.6}.staff-feedback.success{background:color-mix(in srgb,var(--color-success) 10%,var(--color-surface));color:var(--color-success)}.staff-feedback.error{background:color-mix(in srgb,var(--color-danger) 9%,var(--color-surface));color:var(--color-danger)}.staff-row-actions{display:flex;align-items:center;gap:5px}.staff-row-actions-desktop{display:flex;align-items:center;gap:5px}.staff-row-actions .staff-directory-actions-trigger{display:none}.staff-row-actions button{display:grid;place-items:center;width:31px;height:31px;border:1px solid var(--color-border);border-radius:7px;background:var(--color-surface);color:var(--color-primary)}.staff-row-actions button:hover{background:var(--color-background)}.staff-row-actions button.danger{color:var(--color-danger)}.staff-row-actions button:disabled{opacity:.5;cursor:not-allowed}.staff-id{display:block;margin-top:4px;color:var(--color-text-muted);font-size:9px}.staff-password-required{color:var(--color-warning);font-size:10px}.staff-security-note{display:flex;align-items:center;gap:8px;margin:14px 0 0;color:var(--color-text-muted);font-size:10px}.staff-management-page .table-scroll{max-width:100%}.staff-management-page td{vertical-align:middle}@media(max-width:700px){.staff-action-panel{padding:16px}.staff-management-page .toolbar{align-items:stretch}.staff-management-page .search,.staff-management-page .search input{width:100%}.staff-management-page table{min-width:760px}.staff-form-actions{flex-wrap:wrap}}
+.staff-row-actions button.selected{background:var(--color-accent);border-color:var(--color-focus);color:var(--color-primary)}.staff-role-expanded-row>td{padding:0 10px 12px;background:var(--color-surface)}
+
+/* Staff search uses the same compact shared dashboard search control. */
+.staff-management-page .toolbar {
+  gap: 12px;
+}
+.staff-management-page .search {
+  width: min(340px, 100%);
+  min-width: 220px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.staff-management-page .search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  font-size: 12px;
+}
+.staff-management-page .search:focus-within {
+  border-color: var(--color-border);
+  outline: 0;
+  box-shadow: none;
+}
+@media (max-width: 700px) {
+  .staff-management-page .search,
+  .staff-management-page .search input {
+    width: 100%;
+  }
+}
+
+
+/* Remove the browser's inner focus rectangle; keep focus on the shared wrapper. */
+.staff-management-page .search input,
+.staff-management-page .search input:focus,
+.staff-management-page .search input:focus-visible {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+.staff-management-page .search:focus-within {
+  border-color: var(--color-focus);
+  outline: 2px solid var(--color-focus) !important;
+  outline-offset: 2px;
+  box-shadow: none !important;
+}
+
+
+/* Staff workspace rebuild: compact navigation and data-backed overview. */
+.staff-workspace-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.staff-workspace-heading h1{margin:0;color:var(--color-text);font:700 22px var(--font-heading);letter-spacing:-.02em}
+.staff-workspace-heading p{margin:6px 0 0;color:var(--color-text-muted);font-size:12px;line-height:1.5}
+.staff-workspace-tabs{display:flex;gap:5px;overflow-x:auto;max-width:100%;padding:0 0 10px;margin:0 0 18px;border-bottom:1px solid var(--color-border);scrollbar-width:thin}
+.staff-workspace-tabs button{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;min-height:38px;padding:8px 11px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--color-text-muted);font-size:11px;font-weight:600;white-space:nowrap}
+.staff-workspace-tabs button.active{border-color:var(--color-border);background:var(--color-surface);color:var(--color-primary);box-shadow:0 1px 2px color-mix(in srgb,var(--color-text) 5%,transparent)}
+.staff-workspace-tabs button:focus-visible,.staff-overview-link:focus-visible,.staff-quick-actions button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-workspace-tabs button.upcoming{color:var(--color-text-muted);opacity:.62;cursor:not-allowed}
+.staff-workspace-tabs button.upcoming span{padding:2px 5px;border-radius:5px;background:var(--color-background);font-size:9px;font-weight:500}
+.staff-overview{display:grid;gap:16px}
+.staff-overview-intro{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.staff-overview-intro h2{margin:0;color:var(--color-text);font:700 15px var(--font-heading)}
+.staff-overview-intro p,.staff-overview-panel>p{margin:5px 0 0;color:var(--color-text-muted);font-size:11px;line-height:1.5}
+.staff-overview-link{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:var(--color-primary);font-size:11px;font-weight:600}
+.staff-overview-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.staff-overview-cards article,.staff-overview-panel{min-width:0;padding:16px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface)}
+.staff-overview-cards article>span{display:block;color:var(--color-text-muted);font-size:11px;font-weight:600}
+.staff-overview-cards article>strong{display:block;margin-top:9px;color:var(--color-text);font:700 26px var(--font-heading);font-variant-numeric:tabular-nums}
+.staff-overview-cards article>small{display:block;margin-top:5px;color:var(--color-text-muted);font-size:10px;line-height:1.45}
+.staff-overview-lower{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.staff-overview-panel h3{margin:0;color:var(--color-text);font:700 13px var(--font-heading)}
+.staff-quick-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.staff-quick-actions button{display:inline-flex;align-items:center;gap:7px;min-height:35px;padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);color:var(--color-text);font-size:10px;font-weight:600}
+.staff-readiness-list{display:grid;gap:0;margin:13px 0 0;padding:0;list-style:none}
+.staff-readiness-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--color-border);color:var(--color-text-muted);font-size:10px}
+.staff-readiness-list strong{color:var(--color-text);font-variant-numeric:tabular-nums}
+.staff-overview-error{margin:0;padding:10px 12px;border:1px solid var(--color-danger);border-radius:8px;color:var(--color-danger);font-size:11px}
+@media(max-width:900px){.staff-overview-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.staff-workspace-heading{align-items:stretch;flex-direction:column}.staff-workspace-heading .staff-create-button{align-self:flex-start}.staff-overview-lower{grid-template-columns:1fr}.staff-overview-intro{align-items:flex-start;flex-direction:column}.staff-overview-cards article{padding:13px}.staff-overview-cards article>strong{font-size:23px}}
+
+
+/* Four-step staff creation and one-time credential handoff. */
+.staff-wizard-progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 20px;padding:0 0 14px;border-bottom:1px solid var(--color-border)}
+.staff-wizard-progress>div{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:7px;min-width:0;color:var(--color-text-muted)}
+.staff-wizard-progress span{display:grid;place-items:center;width:27px;height:27px;border:1px solid var(--color-border);border-radius:50%;font-size:10px;font-weight:700}
+.staff-wizard-progress small{font-size:10px;line-height:1.3}
+.staff-wizard-progress .current{color:var(--color-primary);font-weight:700}
+.staff-wizard-progress .current span{border-color:var(--color-primary);background:var(--color-primary);color:var(--color-surface)}
+.staff-wizard-progress .complete span{border-color:var(--color-success);background:var(--color-success);color:var(--color-surface)}
+.staff-wizard-review h3{margin:0;color:var(--color-text);font:700 15px var(--font-heading)}
+.staff-wizard-review p,.staff-credential-handoff>p{color:var(--color-text-muted);font-size:11px;line-height:1.6}
+.staff-wizard-review ul{display:grid;gap:8px;margin:14px 0;padding-left:18px;color:var(--color-text);font-size:11px;line-height:1.5}
+.staff-wizard-review{margin:0 0 16px;padding:15px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-background)}
+.staff-credential-handoff dl{display:grid;gap:0;margin:14px 0;border:1px solid var(--color-border);border-radius:9px;overflow:hidden}
+.staff-credential-handoff dl>div{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px;padding:11px 13px;border-bottom:1px solid var(--color-border)}
+.staff-credential-handoff dl>div:last-child{border-bottom:0}
+.staff-credential-handoff dt{color:var(--color-text-muted);font-size:10px;font-weight:600}
+.staff-credential-handoff dd{margin:0;color:var(--color-text);font-size:11px;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:520px){.staff-wizard-progress{gap:4px}.staff-wizard-progress>div{grid-template-columns:24px minmax(0,1fr);gap:4px}.staff-wizard-progress span{width:23px;height:23px}.staff-wizard-progress small{font-size:9px}.staff-credential-handoff dl>div{grid-template-columns:1fr;gap:4px}}
+
+
+/* Staff profile workspace. */
+.staff-profile-tabs{display:flex;gap:5px;overflow-x:auto;padding:0 0 10px;margin:0 0 16px;border-bottom:1px solid var(--color-border);scrollbar-width:thin}
+.staff-profile-tabs button{flex:0 0 auto;min-height:35px;padding:7px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--color-text-muted);font-size:10px;font-weight:600;white-space:nowrap}
+.staff-profile-tabs button.active{border-color:var(--color-border);background:var(--color-background);color:var(--color-primary)}
+.staff-profile-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.staff-profile-overview>div,.staff-profile-section dl>div{display:grid;gap:5px;padding:12px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface)}
+.staff-profile-overview span,.staff-profile-section dt{color:var(--color-text-muted);font-size:10px;font-weight:600}
+.staff-profile-overview strong,.staff-profile-section dd{margin:0;color:var(--color-text);font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.staff-profile-overview>.primary{grid-column:1/-1;justify-self:start}
+.staff-profile-section h3,.staff-profile-placeholder h3{margin:0 0 10px;color:var(--color-text);font:700 14px var(--font-heading)}
+.staff-profile-section dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 14px}
+.staff-profile-section .primary{margin-top:2px}
+.staff-profile-placeholder{padding:18px;border:1px dashed var(--color-border);border-radius:10px;background:var(--color-background)}
+.staff-profile-placeholder p,.staff-profile-access>p{color:var(--color-text-muted);font-size:11px;line-height:1.65}
+.staff-profile-link{padding:0;border:0;background:transparent;color:var(--color-text);font-size:11px;font-weight:700;text-align:left}
+.staff-profile-link:hover{color:var(--color-primary);text-decoration:underline}
+.staff-profile-access{display:grid;gap:14px}
+@media(max-width:520px){.staff-profile-section dl{grid-template-columns:1fr}.staff-profile-overview{gap:7px}.staff-profile-overview>div{padding:10px}}
+
+.staff-wizard-review dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.staff-wizard-review dl>div{min-width:0;padding:10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface)}
+.staff-wizard-review dt{color:var(--color-text-muted);font-size:10px;font-weight:600}
+.staff-wizard-review dd{margin:5px 0 0;color:var(--color-text);font-size:11px;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:520px){.staff-wizard-review dl{grid-template-columns:1fr}}
+
+
+.staff-records-panel{display:grid;gap:20px;padding:4px 0}
+.staff-records-heading h3,.staff-record-group-heading h4,.staff-record-form-heading h4{margin:0}
+.staff-records-heading p{margin:5px 0 0;color:var(--color-text-muted);font-size:13px}
+.staff-record-group{display:grid;gap:10px}
+.staff-record-group-heading,.staff-record-form-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.staff-record-group-heading h4{font-size:14px;font-weight:650}
+.staff-record-empty{margin:0;padding:14px;border:1px dashed var(--color-border);border-radius:10px;color:var(--color-text-muted);font-size:13px}
+.staff-record-card{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface)}
+.staff-record-card>div{display:grid;gap:4px;min-width:0}
+.staff-record-card strong{font-size:14px}
+.staff-record-card span,.staff-record-card small{font-size:12px;color:var(--color-text-muted);overflow-wrap:anywhere}
+.staff-record-status{flex:0 0 auto;padding:3px 8px;border-radius:999px;background:var(--color-surface-muted);text-transform:capitalize}
+.staff-record-card{flex-wrap:wrap}
+.staff-record-card>div:first-child{flex:1 1 240px}
+.staff-record-status.is-verified,.staff-record-status.is-rejected,.staff-record-status.is-pending{border:1px solid var(--color-border);white-space:nowrap}
+.staff-record-verification-note,.staff-record-verification-meta{flex:1 1 100%;color:var(--color-text-muted);font-size:12px;overflow-wrap:anywhere}
+.staff-record-card>.staff-record-verification-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.staff-record-card .staff-text-button{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-height:34px;padding:0 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-action);font-family:inherit;font-size:12px;font-weight:600;line-height:1;white-space:nowrap}
+.staff-record-card .staff-text-button:hover:not(:disabled){background:var(--color-surface-muted)}
+.staff-record-card .staff-text-button:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 22%,transparent);outline-offset:2px}
+.staff-record-card .staff-text-button:disabled{cursor:not-allowed;opacity:.55}
+.staff-record-rejection-form{display:grid;gap:8px;flex:1 1 100%;padding:12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-muted)}
+.staff-record-rejection-form label{display:grid;gap:6px;color:var(--color-text);font-size:12px;font-weight:600}
+.staff-record-rejection-form textarea{width:100%;min-width:0;resize:vertical;padding:9px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:inherit;font:inherit;font-weight:400}
+.staff-record-rejection-form>div{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+
+.staff-record-error{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--color-danger);font-size:13px}
+.staff-record-error button,.staff-text-button{border:0;background:transparent;color:var(--color-action);cursor:pointer;font:inherit}
+.staff-record-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface-muted)}
+.staff-record-form-heading,.staff-record-form-actions{grid-column:1/-1}
+.staff-record-form label{display:grid;gap:6px;font-size:12px;font-weight:600;color:var(--color-text)}
+.staff-record-form input,.staff-record-form select,.staff-record-form textarea{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:inherit;font:inherit;font-weight:400}
+.staff-record-form .staff-record-checkbox{display:flex;align-items:center;gap:8px}
+.staff-record-form .staff-record-checkbox input{width:auto}
+.staff-record-form-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:4px}
+@media(max-width:640px){.staff-record-form{grid-template-columns:minmax(0,1fr)}.staff-record-card{padding:10px}.staff-record-form-actions{flex-wrap:wrap}.staff-record-form-actions button{flex:1}}
+
+.app-modal label[hidden]{display:none!important}
+
+.staff-academic-profile .staff-records-heading{align-items:flex-start;gap:12px;flex-wrap:wrap}.staff-assignment-summary{display:flex;gap:18px;flex-wrap:wrap;padding:10px 0;color:var(--color-text-muted);font-size:13px}.staff-assignment-summary strong{color:var(--color-text);font-size:16px}.staff-academic-profile .staff-record-status.inactive{white-space:normal;max-width:180px;text-align:right}
+
+.staff-history-list{display:grid;gap:12px}.staff-history-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:14px;border:1px solid var(--color-border);border-radius:12px}.staff-history-item p{margin:4px 0 0;color:var(--color-text-muted);font-size:13px}.staff-history-item time{color:var(--color-text-muted);font-size:12px;white-space:nowrap}.staff-history-item .staff-record-status{align-self:start}.staff-history-empty{padding:20px 12px;text-align:center;color:var(--color-text-muted)}@media(max-width:560px){.staff-history-item{grid-template-columns:1fr}.staff-history-item time{white-space:normal}}
+
+.staff-attendance-panel{display:grid;gap:18px;min-width:0;padding:20px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:16px}
+.staff-attendance-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:nowrap;min-width:0}.staff-attendance-heading>div:first-child{min-width:0;flex:1 1 auto}.staff-attendance-heading h2{margin:0 0 5px}.staff-attendance-heading p{margin:0;color:var(--color-text-muted);font-size:13px;max-width:650px}
+.staff-attendance-view-toggle{display:flex;flex:0 0 auto;gap:6px;padding:4px;border:1px solid var(--color-border);border-radius:12px;white-space:nowrap}.staff-attendance-view-toggle button{border:0;background:transparent;color:var(--color-text-muted);padding:8px 12px;border-radius:8px;font:inherit;cursor:pointer}.staff-attendance-view-toggle button.active{background:var(--color-surface-raised);color:var(--color-text);font-weight:600}
+.staff-attendance-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.staff-attendance-toolbar label{display:grid;gap:6px;min-width:190px}.staff-attendance-toolbar label>span{font-size:13px;font-weight:600}.staff-attendance-toolbar input[type=month]{min-height:40px;padding:8px 10px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface);color:var(--color-text);font:inherit}
+.staff-attendance-totals{display:flex;gap:10px;flex-wrap:wrap}.staff-attendance-totals span{padding:8px 11px;border:1px solid var(--color-border);border-radius:10px;color:var(--color-text-muted);font-size:13px}.staff-attendance-totals strong{margin-left:5px;color:var(--color-text);font-variant-numeric:tabular-nums}
+.staff-attendance-note{margin:0;padding:10px 12px;border-radius:9px;background:var(--color-surface-raised);color:var(--color-text-muted);font-size:13px}.staff-attendance-message{padding:24px 12px;text-align:center;color:var(--color-text-muted)}.staff-attendance-message.error{color:var(--color-danger)}
+.staff-attendance-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--color-border);border-radius:12px}.staff-attendance-table{width:100%;min-width:760px;border-collapse:collapse}.staff-attendance-table th,.staff-attendance-table td{padding:12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--color-border);font-size:13px}.staff-attendance-table th{background:var(--color-surface-raised);font-weight:650}.staff-attendance-table td strong,.staff-attendance-table td small{display:block}.staff-attendance-table td small{margin-top:4px;color:var(--color-text-muted)}.staff-attendance-table select,.staff-attendance-table input{width:100%;min-width:130px;min-height:38px;padding:7px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit}.staff-attendance-table button{padding:8px 13px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface-raised);color:var(--color-text);font:inherit;font-weight:600;cursor:pointer}.staff-attendance-table button:disabled{opacity:.55;cursor:not-allowed}.staff-attendance-table .staff-attendance-field-error{color:var(--color-danger)}.staff-attendance-table .staff-attendance-current{color:var(--color-text-muted)}.staff-attendance-table details{margin-top:7px;color:var(--color-text-muted)}.staff-attendance-table details summary{cursor:pointer}.staff-attendance-table details ul{padding-left:18px;margin:6px 0}.staff-attendance-table tr:last-child td{border-bottom:0}
+@media(max-width:640px){.staff-attendance-panel{padding:13px}.staff-attendance-heading{display:flex;flex-direction:row;align-items:flex-start;gap:8px}.staff-attendance-heading>div:first-child{flex:1 1 auto;min-width:0}.staff-attendance-view-toggle{width:auto;flex:0 0 auto}.staff-attendance-view-toggle button{flex:0 1 auto;padding:8px 6px}.staff-attendance-toolbar{align-items:stretch}.staff-attendance-toolbar label{min-width:0;flex:1}.staff-attendance-totals{gap:6px}.staff-attendance-totals span{padding:7px 8px}}
+
+.staff-attendance-table select[aria-invalid="true"]{border-color:var(--color-danger);outline-color:var(--color-danger)}
+
+.staff-attendance-bulk{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:13px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface-raised)}.staff-attendance-bulk label{display:grid;gap:6px;min-width:180px;flex:1}.staff-attendance-bulk label>span{font-size:13px;font-weight:600}.staff-attendance-bulk select,.staff-attendance-bulk input{width:100%;min-height:38px;padding:7px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit}.staff-attendance-bulk select[aria-invalid="true"]{border-color:var(--color-danger);outline-color:var(--color-danger)}.staff-attendance-bulk>div{display:grid;gap:5px}.staff-attendance-bulk>div small{color:var(--color-text-muted);font-size:11px}.staff-attendance-bulk button{min-height:38px;padding:8px 13px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-text);color:var(--color-surface);font:inherit;font-weight:650;cursor:pointer}.staff-attendance-bulk button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:640px){.staff-attendance-bulk{align-items:stretch}.staff-attendance-bulk label{min-width:100%;flex-basis:100%}.staff-attendance-bulk>div{width:100%}.staff-attendance-bulk button{width:100%}}
+
+.staff-attendance-calendar-note,.staff-attendance-context-warning{margin:10px 0;padding:9px 11px;border:1px solid var(--color-border);border-radius:8px;color:var(--color-text-muted);font-size:10px;line-height:1.5;background:var(--color-surface)}
+.staff-attendance-calendar-note strong{color:var(--color-text)}
+.staff-attendance-leave-context{display:block;margin-top:4px;color:var(--color-success);font-size:10px;font-weight:600}
+.staff-attendance-context-warning{color:var(--color-warning)}
+
+
+/* Keep Staff Management page navigation and heading aligned with the other school-admin pages. */
+.staff-workspace-heading{margin-bottom:27px}
+.staff-workspace-heading h1{font:800 27px var(--font-heading);letter-spacing:-1px;margin:8px 0 5px}
+.staff-workspace-heading p{font-size:12px;line-height:1.5}
+.staff-workspace-tabs{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--line);margin:20px 0 18px;padding:0;scrollbar-width:thin}
+.staff-workspace-tabs button{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;min-height:40px;padding:11px 14px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--muted);font-size:12px;font-weight:700;white-space:nowrap;box-shadow:none}
+.staff-workspace-tabs button.active{border-color:var(--color-brand);background:transparent;color:var(--color-text);box-shadow:none}
+.staff-workspace-tabs button.upcoming{color:var(--muted);opacity:.62}
+.staff-workspace-tabs button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+@media(max-width:650px){.staff-workspace-heading{align-items:flex-start;flex-direction:row}.staff-workspace-heading h1{font-size:23px}.staff-workspace-tabs{margin-top:16px}.staff-workspace-tabs button{padding:10px 11px;font-size:11px}}
+
+
+/* Staff directory filters stay grouped with search and wrap cleanly on narrow screens. */
+.staff-management-page .staff-directory-toolbar{align-items:flex-start;flex-wrap:wrap}
+.staff-management-page .staff-directory-controls{display:flex;flex:1 1 auto;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:nowrap;min-width:0}
+.staff-management-page .staff-directory-controls>.search{flex:0 1 340px;width:340px;min-width:220px}
+.staff-management-page .staff-directory-filter-row{display:flex;flex:0 0 100%;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.staff-management-page .staff-directory-filters{display:flex;gap:10px;flex-wrap:wrap}
+.staff-management-page .staff-directory-filters label{display:grid;gap:4px;min-width:135px;color:var(--color-text-muted);font-size:11px;font-weight:600}
+.staff-management-page .staff-directory-filters .app-select{width:100%}
+@media(max-width:700px){.staff-management-page .staff-directory-controls{flex-basis:100%;justify-content:stretch}.staff-management-page .staff-directory-controls>.search{width:100%;min-width:0}.staff-management-page .staff-directory-filters{width:100%}.staff-management-page .staff-directory-filters label{flex:1 1 145px}}
+.staff-management-page .staff-directory-advanced-toggle{display:inline-flex;min-height:var(--control-height-md);align-items:center;justify-content:center;gap:7px;padding:7px 11px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted);font:600 11px var(--font-family);white-space:nowrap;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.staff-management-page .staff-directory-advanced-toggle:hover:not(:disabled){border-color:var(--color-focus);color:var(--color-text)}
+.staff-management-page .staff-directory-advanced-toggle:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-management-page .staff-directory-advanced-toggle:disabled{opacity:.55;cursor:not-allowed}
+.staff-management-page .staff-directory-advanced-toggle span{display:inline-flex;min-width:18px;height:18px;align-items:center;justify-content:center;border-radius:10px;background:var(--color-accent);color:var(--color-text);font-size:10px}
+.staff-management-page .staff-directory-advanced-filters{justify-content:flex-start;padding-top:0}
+.staff-management-page .staff-directory-filter-row>.staff-clear-filters{margin-left:auto}
+@media(max-width:700px){.staff-management-page .staff-directory-controls{flex-basis:100%;justify-content:stretch;flex-wrap:wrap}.staff-management-page .staff-directory-controls>.search{flex:1 1 220px;width:auto;min-width:0}.staff-management-page .staff-directory-advanced-toggle{flex:0 0 auto;width:auto}.staff-management-page .staff-directory-filter-row{align-items:stretch}.staff-management-page .staff-directory-filter-row>.staff-directory-filters{flex:1 1 100%}.staff-management-page .staff-directory-advanced-filters{padding-top:0}.staff-management-page .staff-directory-filter-row>.staff-clear-filters{margin-left:0}}
+
+.staff-workload-panel{display:grid;gap:14px;min-width:0;padding:16px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface)}
+.staff-workload-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.staff-workload-summary article{box-sizing:border-box;display:grid;align-content:center;gap:3px;min-width:0;min-height:64px;padding:8px 10px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-background)}
+.staff-workload-summary span{color:var(--color-text-muted);font-size:10px;font-weight:600;line-height:1.2}
+.staff-workload-summary strong{color:var(--color-text);font-size:19px;line-height:1.15;font-variant-numeric:tabular-nums}
+.staff-workload-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--color-border);border-radius:9px}
+.staff-workload-table{width:100%;min-width:680px;border-collapse:collapse}
+.staff-workload-table th,.staff-workload-table td{padding:10px 12px;border-bottom:1px solid var(--color-border);text-align:left;font-size:11px;vertical-align:top}
+.staff-workload-table th{background:var(--color-background);color:var(--color-text-muted);font-weight:650}
+.staff-workload-table tr:last-child td{border-bottom:0}
+.staff-workload-note{margin:0;padding:10px 12px;border-radius:8px;background:var(--color-background);color:var(--color-text-muted);font-size:10px;line-height:1.55}
+@media(max-width:620px){.staff-workload-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.staff-workload-panel{padding:12px}}
+
+.staff-workload-grid-wrap{width:100%;overflow-x:auto;border:1px solid var(--color-border);border-radius:9px}
+.staff-workload-grid{width:100%;min-width:850px;border-collapse:collapse}
+.staff-workload-grid th,.staff-workload-grid td{min-width:94px;padding:9px 10px;border-right:1px solid var(--color-border);border-bottom:1px solid var(--color-border);text-align:left;vertical-align:top;font-size:10px}
+.staff-workload-grid thead th{background:var(--color-background);color:var(--color-text-muted);font-weight:650}
+.staff-workload-grid tbody th{min-width:130px;background:var(--color-background);font-weight:600}
+.staff-workload-grid tbody th strong,.staff-workload-grid tbody th small,.staff-workload-grid td strong,.staff-workload-grid td small{display:block}
+.staff-workload-grid tbody th small,.staff-workload-grid td small{margin-top:4px;color:var(--color-text-muted);font-size:9px;line-height:1.4}
+.staff-workload-grid td.scheduled{background:color-mix(in srgb,var(--color-success) 7%,var(--color-surface))}
+.staff-workload-grid td.unscheduled{color:var(--color-text-muted);background:var(--color-surface)}
+.staff-workload-grid td.break,.staff-workload-grid tr.break th{background:var(--color-background);color:var(--color-text-muted)}
+.staff-workload-grid tr:last-child th,.staff-workload-grid tr:last-child td{border-bottom:0}
+.staff-workload-grid th:last-child,.staff-workload-grid td:last-child{border-right:0}
+@media(max-width:620px){.staff-workload-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.staff-workload-summary .staff-workload-summary-text{font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.staff-workload-summary article small{color:var(--color-text-muted);font-size:9px;line-height:1.35}
+.staff-workload-report{display:grid;gap:8px;min-width:0}
+.staff-workload-report h4{margin:0;color:var(--color-text);font-size:12px;font-weight:700}
+.staff-workload-report>div:first-child p{margin:3px 0 0;color:var(--color-text-muted);font-size:10px}
+.staff-workload-table tfoot th,.staff-workload-table tfoot td{background:var(--color-background);font-weight:700}
+
+.staff-directory-export{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:6px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font-size:10px;font-weight:600;white-space:nowrap}
+.staff-directory-export:disabled{opacity:.5;cursor:not-allowed}
+.staff-management-page .staff-clear-filters{align-self:flex-end;min-height:32px;padding:6px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted);font-size:11px;font-weight:600;white-space:nowrap}.staff-management-page .staff-clear-filters:hover{background:var(--color-surface-muted);color:var(--color-text)}
+
+.staff-reports-workspace{display:grid;gap:14px;min-width:0}
+.staff-reports-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.staff-reports-heading h2{margin:0;color:var(--color-text);font-size:16px}
+.staff-reports-heading p,.staff-reports-note{margin:4px 0 0;color:var(--color-text-muted);font-size:11px;line-height:1.5}
+.staff-reports-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.staff-reports-summary article{display:grid;gap:5px;min-width:0;padding:13px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface)}
+.staff-reports-summary span{color:var(--color-text-muted);font-size:10px}
+.staff-reports-summary strong{color:var(--color-text);font-size:22px;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.staff-reports-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){.staff-reports-heading{flex-direction:column}.staff-reports-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.staff-management-page .staff-directory-pagination{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:14px 0;color:var(--color-text-muted);font-size:11px}.staff-management-page .staff-directory-pagination button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:480px){.staff-management-page .staff-directory-pagination{justify-content:space-between;flex-wrap:wrap}}
+
+/* Staff directory keeps the default list intentionally compact at every viewport. */
+.staff-management-page .staff-directory-table{width:100%;min-width:0;table-layout:fixed}
+.staff-management-page .staff-directory-table th,.staff-management-page .staff-directory-table td{overflow-wrap:anywhere}
+.staff-management-page .staff-directory-table th:first-child{width:32%}
+.staff-management-page .staff-directory-table th:nth-child(2){width:25%}
+.staff-management-page .staff-directory-table th:nth-child(3){width:17%}
+.staff-management-page .staff-directory-table th:nth-child(4){width:26%}
+.staff-directory-name{display:block;color:var(--color-text);font-size:12px;font-weight:650}
+.staff-directory-table .staff-id{font-size:10px}
+.staff-row-actions .staff-directory-view{display:inline-flex;align-items:center;justify-content:center;width:30px;min-width:30px;height:30px;padding:0;border-radius:7px}
+@media(max-width:520px){.staff-management-page .staff-directory-table th:first-child{width:48%}.staff-management-page .staff-directory-table th:nth-child(3){width:25%}.staff-management-page .staff-directory-table th:nth-child(4){width:27%}.staff-management-page .staff-directory-table .staff-directory-designation{display:none}.staff-management-page .staff-directory-table td{padding:9px 7px}.staff-management-page .staff-row-actions{justify-content:center}.staff-management-page .staff-row-actions-desktop{display:none}.staff-management-page .staff-row-actions .staff-directory-actions-trigger{display:grid}}
+
+
+/* History & Activity: compact outcomes and clearly aligned controls. */
+.staff-history-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.staff-history-heading>div{flex:1 1 auto;min-width:0}
+.staff-history-heading>.staff-secondary-button{flex:0 0 auto;align-self:flex-start}
+.staff-history-item .staff-record-status{padding:3px 7px;font-size:10px;line-height:1.3;font-weight:600;white-space:nowrap}
+.staff-history-item time{font-size:11px}
+.staff-history-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.staff-history-pagination>span{color:var(--color-text-muted);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:560px){
+  .staff-history-heading{gap:10px}
+  .staff-history-heading p{font-size:12px}
+  .staff-history-pagination{flex-wrap:wrap}
+  .staff-history-pagination .staff-secondary-button{flex:1 1 auto}
+  .staff-history-pagination>span{order:3;flex:1 0 100%;text-align:center}
+}
+
+
+/* Keep the staff profile workload refresh action aligned to the right. */
+.staff-workload-panel > .staff-workload-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.staff-workload-panel > .staff-workload-heading>div{flex:1 1 auto;min-width:0}
+.staff-workload-panel > .staff-workload-heading>.staff-secondary-button{flex:0 0 auto;margin-left:auto;white-space:nowrap}
+@media(max-width:560px){
+  .staff-workload-panel > .staff-workload-heading{gap:10px}
+  .staff-workload-panel > .staff-workload-heading>.staff-secondary-button{margin-left:auto}
+}
+
+
+/* Staff attendance workspace: align controls and hierarchy with the shared Staff UI. */
+.staff-attendance-panel{gap:20px;padding:24px}
+.staff-attendance-heading{align-items:center}
+.staff-attendance-heading h2{font-size:22px;line-height:1.25;letter-spacing:-.02em}
+.staff-attendance-heading p{max-width:720px;font-size:13px;line-height:1.55}
+.staff-attendance-view-toggle{flex:none;background:var(--color-surface-muted);padding:4px}
+.staff-attendance-view-toggle button{min-height:36px;padding:8px 14px;font-size:13px;font-weight:550}
+.staff-attendance-view-toggle button.active{background:var(--color-surface);box-shadow:var(--shadow-sm);color:var(--color-primary)}
+.staff-attendance-toolbar{display:grid;grid-template-columns:minmax(190px,.85fr) minmax(260px,1.35fr) minmax(190px,.9fr) auto;align-items:end;gap:14px}
+.staff-attendance-toolbar>label{display:grid;gap:7px;min-width:0}
+.staff-attendance-toolbar label>span,.staff-attendance-bulk label>span{color:var(--color-text);font-size:12px;font-weight:650;line-height:1.4}
+.staff-attendance-toolbar input:not([type=month]),.staff-attendance-toolbar input[type=month],.staff-attendance-bulk input,.staff-attendance-table input{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:9px 12px;border:1px solid var(--color-border);border-radius:var(--radius-md,9px);background:var(--color-surface);color:var(--color-text);font:inherit;font-size:13px;line-height:1.4}
+.staff-attendance-toolbar input:focus-visible,.staff-attendance-bulk input:focus-visible,.staff-attendance-table input:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-attendance-search-control{position:relative;min-width:0}
+.staff-attendance-search-control input{padding-left:12px}
+.staff-attendance-filter-field .app-select-trigger,.staff-attendance-bulk .app-select-trigger,.staff-attendance-table .app-select-trigger{min-height:42px;padding:9px 11px;font-size:13px}
+.staff-attendance-toolbar>.staff-secondary-button{min-height:42px;justify-content:center;white-space:nowrap}
+.staff-attendance-totals{display:flex;align-items:stretch;gap:8px}
+.staff-attendance-totals span{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:7px 12px;border-radius:9px;background:var(--color-surface-muted);font-size:12px;line-height:1.3}
+.staff-attendance-totals span:first-child{background:transparent;border-color:var(--color-border);font-weight:650}
+.staff-attendance-totals strong{margin:0;color:var(--color-text);font-size:13px}
+.staff-attendance-bulk{display:grid;grid-template-columns:minmax(190px,.9fr) minmax(230px,1.1fr) minmax(260px,1.35fr);align-items:end;gap:14px;padding:16px;background:var(--color-surface-muted);border-radius:12px}
+.staff-attendance-bulk label{display:grid;gap:7px;min-width:0}
+.staff-attendance-bulk>div{min-width:0;gap:6px}
+.staff-attendance-bulk button,.staff-attendance-table button.staff-attendance-save{min-height:42px;padding:9px 14px;border:1px solid var(--color-primary);border-radius:9px;background:var(--color-primary);color:var(--color-on-primary,var(--color-surface));font-size:13px;font-weight:650}
+.staff-attendance-bulk>div small{font-size:11px;line-height:1.45}
+.staff-attendance-table-wrap{border-radius:12px}
+.staff-attendance-table{min-width:800px}
+.staff-attendance-table th,.staff-attendance-table td{padding:13px 14px;font-size:12px;line-height:1.45}
+.staff-attendance-table th{font-size:11px;letter-spacing:.01em;color:var(--color-text-muted)}
+.staff-attendance-table td strong{font-size:13px;font-weight:650}
+.staff-attendance-table td small{font-size:11px;line-height:1.45}
+.staff-attendance-table .app-select{min-width:145px}
+.staff-attendance-table input{font-size:12px}
+.staff-attendance-table button.staff-attendance-save{min-height:36px;padding:7px 13px;font-size:12px}
+.staff-attendance-table .staff-attendance-field-error,.staff-attendance-bulk .staff-attendance-field-error{display:block;margin-top:5px;font-size:11px}
+.staff-attendance-note,.staff-attendance-calendar-note,.staff-attendance-context-warning{font-size:12px;line-height:1.55}
+.staff-attendance-message{font-size:13px;line-height:1.5}
+.staff-attendance-toolbar[aria-label$="pagination"]{display:flex;align-items:center;justify-content:flex-end;gap:9px}
+.staff-attendance-toolbar[aria-label$="pagination"]>span{margin-right:auto;color:var(--color-text-muted);font-size:11px;line-height:1.45}
+.staff-attendance-toolbar[aria-label$="pagination"] button{min-height:36px}
+@media(max-width:1050px){
+ .staff-attendance-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff-attendance-toolbar>.staff-secondary-button{width:max-content}
+ .staff-attendance-bulk{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff-attendance-bulk>div{grid-column:1/-1}
+}
+@media(max-width:640px){
+ .staff-attendance-panel{gap:16px;padding:14px}
+ .staff-attendance-heading{display:grid;gap:12px}
+ .staff-attendance-heading h2{font-size:19px}
+ .staff-attendance-toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:stretch}
+ .staff-attendance-toolbar label{min-width:0;width:100%}
+ .staff-attendance-toolbar>.staff-secondary-button{width:100%}
+ .staff-attendance-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff-attendance-totals span{justify-content:space-between;min-width:0}
+ .staff-attendance-totals span:first-child{grid-column:1/-1;justify-content:flex-start}
+ .staff-attendance-bulk{grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}
+ .staff-attendance-bulk>div{grid-column:auto}
+ .staff-attendance-toolbar[aria-label$="pagination"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .staff-attendance-toolbar[aria-label$="pagination"]>span{grid-column:1/-1;margin:0}
+ .staff-attendance-toolbar[aria-label$="pagination"] button{width:100%}
+ .staff-attendance-table-wrap{margin-inline:-1px}
+}
+
+
+/* Compact attendance status controls and optional remarks. */
+.staff-attendance-bulk{grid-template-columns:minmax(300px,1.35fr) minmax(210px,1fr) minmax(250px,1.1fr);background:var(--color-surface-muted);border:1px solid var(--color-border)}
+.staff-attendance-bulk-status,.staff-attendance-bulk-remarks{display:grid;gap:9px;min-width:0}
+.staff-attendance-bulk-status>span,.staff-attendance-bulk-remarks>span{color:var(--color-text);font-size:12px;font-weight:650;line-height:1.4}
+.staff-attendance-status-options{display:flex;align-items:stretch;gap:7px;flex-wrap:wrap}
+.staff-attendance-status-choice{display:inline-flex;min-width:58px;min-height:44px;align-items:center;justify-content:center;gap:2px;flex-direction:column;padding:5px 9px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface);color:var(--color-text-muted);cursor:pointer;transition:border-color .15s ease,background .15s ease,color .15s ease}
+.staff-attendance-status-choice strong{font-size:14px;line-height:1.1;font-weight:750}
+.staff-attendance-status-choice small{font-size:9px;line-height:1.2}
+.staff-attendance-status-choice:hover:not(:disabled){border-color:var(--color-focus);color:var(--color-text)}
+.staff-attendance-status-choice[aria-pressed=true]{border:2px solid var(--color-primary);padding:4px 8px;background:var(--color-surface);color:var(--color-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-primary) 10%,transparent)}
+.staff-attendance-status-choice:focus-visible,.staff-attendance-icon-button:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-attendance-status-choice:disabled{opacity:.5;cursor:not-allowed}
+.staff-attendance-status-cell,.staff-attendance-remark-cell{display:flex;align-items:center;gap:8px;min-width:0}
+.staff-attendance-current-status{min-width:0}
+.staff-attendance-status-pill{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:4px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface-muted);color:var(--color-text);white-space:nowrap}
+.staff-attendance-status-pill strong{font-size:12px;font-weight:800}
+.staff-attendance-status-pill>span{font-size:11px;font-weight:600}
+.staff-attendance-status-pill.status-present{border-color:var(--color-success);color:var(--color-success)}
+.staff-attendance-status-pill.status-absent{border-color:var(--color-danger);color:var(--color-danger)}
+.staff-attendance-status-pill.status-late{border-color:var(--color-warning);color:var(--color-warning)}
+.staff-attendance-status-pill.status-half_day{border-color:var(--color-info);color:var(--color-info)}
+.staff-attendance-unmarked,.staff-attendance-no-remark{color:var(--color-text-muted);font-size:11px}
+.staff-attendance-icon-button{display:inline-flex;flex:none;width:30px;height:30px;align-items:center;justify-content:center;padding:0;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted);cursor:pointer}
+.staff-attendance-icon-button:hover:not(:disabled){border-color:var(--color-focus);background:var(--color-surface-muted);color:var(--color-primary)}
+.staff-attendance-icon-button:disabled{opacity:.45;cursor:not-allowed}
+.staff-attendance-row-options{margin-top:8px}
+.staff-attendance-row-options .staff-attendance-status-choice{min-width:52px;min-height:40px}
+.staff-attendance-remark-preview{display:block;max-width:180px;overflow:hidden;color:var(--color-text-muted);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.staff-attendance-remark-editor{display:grid;gap:4px;margin-top:7px;min-width:180px}
+.staff-attendance-remark-editor textarea{box-sizing:border-box;width:100%;min-height:54px;padding:8px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit;font-size:11px;line-height:1.45;resize:vertical}
+.staff-attendance-remark-editor textarea:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-attendance-remark-editor small{color:var(--color-text-muted);font-size:10px}
+.staff-attendance-bulk-remarks input{min-height:42px}
+@media(max-width:1050px){.staff-attendance-bulk{grid-template-columns:repeat(2,minmax(0,1fr))}.staff-attendance-bulk>div:last-child{grid-column:1/-1}}
+@media(max-width:640px){.staff-attendance-bulk{grid-template-columns:minmax(0,1fr)}.staff-attendance-bulk>div:last-child{grid-column:auto}.staff-attendance-status-options{gap:6px}.staff-attendance-status-choice{flex:1 1 58px}}
+
+/* Ensure the shared table/bulk button defaults never override attendance chips or icon buttons. */
+.staff-attendance-bulk .staff-attendance-status-choice{min-height:44px;padding:5px 9px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface);color:var(--color-text-muted);font-size:inherit;font-weight:inherit}
+.staff-attendance-bulk .staff-attendance-status-choice[aria-pressed=true]{padding:4px 8px;border:2px solid var(--color-primary);background:var(--color-surface);color:var(--color-primary)}
+.staff-attendance-table .staff-attendance-icon-button{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted);font-weight:400}
+.staff-attendance-table .staff-attendance-status-choice{min-height:40px;padding:5px 8px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface);color:var(--color-text-muted);font-size:inherit;font-weight:inherit}
+.staff-attendance-table .staff-attendance-status-choice[aria-pressed=true]{padding:4px 7px;border:2px solid var(--color-primary);background:var(--color-surface);color:var(--color-primary)}
+
+
+/* Daily register: fixed-width compact status controls keep row geometry stable. */
+.staff-attendance-daily-table{table-layout:fixed}
+.staff-attendance-daily-table th:nth-child(1){width:30%}
+.staff-attendance-daily-table th:nth-child(2){width:30%}
+.staff-attendance-daily-table th:nth-child(3){width:24%}
+.staff-attendance-daily-table th:nth-child(4){width:16%}
+.staff-attendance-inline-status{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;min-width:0}
+.staff-attendance-inline-choice{display:inline-flex;flex:0 0 34px;width:34px;min-width:34px;height:34px;min-height:34px;align-items:center;justify-content:center;padding:0;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted);font-size:12px;font-weight:750;line-height:1;cursor:pointer;transition:border-color .15s,background-color .15s,color .15s}
+.staff-attendance-inline-choice:hover:not(:disabled){border-color:var(--color-focus);color:var(--color-text)}
+.staff-attendance-inline-choice[aria-pressed=true]{border:2px solid var(--color-primary);background:var(--color-surface-muted);color:var(--color-primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-primary) 10%,transparent)}
+.staff-attendance-inline-choice:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-attendance-inline-choice:disabled{opacity:.5;cursor:not-allowed}
+.staff-attendance-remark-cell{display:flex;align-items:center;gap:7px;min-width:0}
+.staff-attendance-remark-preview{display:block;min-width:0;max-width:100%;overflow:hidden;color:var(--color-text-muted);font-size:11px;line-height:1.4;text-overflow:ellipsis;white-space:nowrap}
+.staff-attendance-no-remark{color:var(--color-text-muted);font-size:11px}
+.staff-attendance-table .staff-attendance-icon-button{flex:0 0 30px;width:30px;min-width:30px;height:30px;min-height:30px;padding:0}
+@media(max-width:640px){.staff-attendance-daily-table{min-width:760px}.staff-attendance-inline-status{gap:4px}.staff-attendance-inline-choice{flex-basis:32px;width:32px;min-width:32px;height:32px;min-height:32px}}
+
+.staff-attendance-table .staff-attendance-inline-choice{flex:0 0 34px;width:34px;min-width:34px;height:34px;min-height:34px;padding:0;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted);font-size:12px;font-weight:750;line-height:1}
+.staff-attendance-table .staff-attendance-inline-choice[aria-pressed=true]{padding:0;border:2px solid var(--color-primary);background:var(--color-surface-muted);color:var(--color-primary)}
+.staff-attendance-table .staff-attendance-inline-choice:hover:not(:disabled){border-color:var(--color-focus);background:var(--color-surface);color:var(--color-text)}
+.staff-attendance-table .staff-attendance-inline-choice[aria-pressed=true]:hover:not(:disabled){border-color:var(--color-primary);background:var(--color-surface-muted);color:var(--color-primary)}
+@media(max-width:640px){.staff-attendance-table .staff-attendance-inline-choice{flex-basis:32px;width:32px;min-width:32px;height:32px;min-height:32px}}
+
+/* Mixed-status daily submit: default chips stay left, one batch action stays right. */
+.staff-attendance-bulk.staff-attendance-bulk-composer{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px}
+.staff-attendance-bulk-submit{display:grid;justify-items:end;gap:6px;min-width:230px}
+.staff-attendance-bulk-submit>strong{color:var(--color-text);font-size:12px;font-weight:650}
+.staff-attendance-bulk-submit>small{max-width:260px;color:var(--color-text-muted);font-size:11px;line-height:1.45;text-align:right}
+@media(max-width:640px){.staff-attendance-bulk.staff-attendance-bulk-composer{grid-template-columns:minmax(0,1fr)}.staff-attendance-bulk-submit{justify-items:stretch;min-width:0}.staff-attendance-bulk-submit>small{text-align:left;max-width:none}.staff-attendance-bulk-submit .staff-attendance-save{width:100%}}
+
+
+/* Attendance actions: clear individual marking and compact batch controls. */
+.staff-attendance-status-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.staff-attendance-reset{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:6px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text-muted);font-size:11px;font-weight:600;white-space:nowrap}
+.staff-attendance-reset:hover:not(:disabled){border-color:var(--color-focus);color:var(--color-primary)}
+.staff-attendance-reset:disabled{opacity:.45;cursor:not-allowed}
+.staff-attendance-bulk-submit-button{min-width:88px;min-height:36px!important;padding:7px 14px!important;font-size:12px!important}
+.staff-attendance-row-submit{display:grid;justify-items:start;gap:4px}
+.staff-attendance-row-submit .staff-attendance-save{min-height:32px!important;padding:6px 12px!important;font-size:11px!important}
+@media(max-width:640px){.staff-attendance-status-controls{align-items:stretch}.staff-attendance-reset{flex:0 0 auto}.staff-attendance-row-submit{justify-items:start}}
+
+
+/* Staff attendance daily register: reduce control-stack height so the roster is visible sooner. */
+.staff-attendance-panel{gap:11px;padding:15px}
+.staff-attendance-heading{gap:12px}
+.staff-attendance-heading h2{margin-bottom:3px;font-size:19px}
+.staff-attendance-heading p{font-size:11px;line-height:1.4}
+.staff-attendance-view-toggle{padding:3px;gap:4px;border-radius:9px}
+.staff-attendance-view-toggle button{min-height:30px;padding:6px 10px;font-size:11px}
+.staff-attendance-toolbar{grid-template-columns:minmax(155px,.8fr) minmax(220px,1.4fr) minmax(155px,.8fr) auto;gap:9px}
+.staff-attendance-toolbar label{gap:4px}
+.staff-attendance-toolbar label>span{font-size:11px}
+.staff-attendance-toolbar input:not([type=month]),.staff-attendance-toolbar input[type=month],.staff-attendance-toolbar>.staff-secondary-button{min-height:35px;padding-top:6px;padding-bottom:6px;font-size:11px}
+.staff-attendance-filter-field .app-select-trigger{min-height:35px;padding-top:6px;padding-bottom:6px;font-size:11px}
+.staff-attendance-totals{align-items:center;gap:3px 7px;flex-wrap:wrap}
+.staff-attendance-totals span{min-height:0;padding:3px 6px;border:0;border-radius:6px;background:transparent;font-size:10px;line-height:1.3}
+.staff-attendance-totals span:first-child{padding-left:0;background:transparent;font-size:10px}
+.staff-attendance-totals strong{font-size:11px}
+.staff-attendance-bulk.staff-attendance-bulk-composer{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:9px 11px;border-radius:10px}
+.staff-attendance-bulk-status{gap:5px}
+.staff-attendance-bulk-status>span{font-size:10px;line-height:1.25}
+.staff-attendance-status-controls{gap:7px}
+.staff-attendance-status-options{gap:5px}
+.staff-attendance-bulk .staff-attendance-status-choice{min-width:48px;min-height:34px;padding:3px 7px;border-radius:7px}
+.staff-attendance-bulk .staff-attendance-status-choice[aria-pressed=true]{padding:2px 6px}
+.staff-attendance-bulk .staff-attendance-status-choice strong{font-size:12px}
+.staff-attendance-bulk .staff-attendance-status-choice small{font-size:8px}
+.staff-attendance-reset{min-height:28px;padding:3px 8px;font-size:10px}
+.staff-attendance-bulk-submit{min-width:190px;gap:3px}
+.staff-attendance-bulk-submit>strong{font-size:10px}
+.staff-attendance-bulk-submit>small{max-width:220px;font-size:9px;line-height:1.3}
+.staff-attendance-bulk-submit-button{min-height:32px!important;padding:5px 12px!important;font-size:11px!important}
+.staff-attendance-table-wrap{margin-top:0}
+.staff-attendance-table th,.staff-attendance-table td{padding:9px 11px}
+@media(max-width:1050px){
+ .staff-attendance-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .staff-attendance-toolbar>.staff-secondary-button{width:max-content}
+ .staff-attendance-bulk.staff-attendance-bulk-composer{grid-template-columns:minmax(0,1fr) auto}
+ .staff-attendance-bulk-submit{min-width:170px}
+}
+@media(max-width:640px){
+ .staff-attendance-panel{gap:12px;padding:12px}
+ .staff-attendance-heading{display:flex;flex-direction:row;align-items:flex-start;gap:7px}
+ .staff-attendance-heading>div:first-child{flex:1 1 auto;min-width:0}
+ .staff-attendance-heading h2{font-size:17px}
+ .staff-attendance-heading p{font-size:10px}
+ .staff-attendance-view-toggle{flex:0 0 auto;max-width:48%;white-space:normal}
+ .staff-attendance-view-toggle button{padding:6px 5px;font-size:10px}
+ .staff-attendance-toolbar{grid-template-columns:minmax(0,1fr);gap:9px}
+ .staff-attendance-toolbar>.staff-secondary-button{width:100%}
+ .staff-attendance-totals{display:flex;gap:3px 7px}
+ .staff-attendance-totals span:first-child{flex-basis:100%}
+ .staff-attendance-bulk.staff-attendance-bulk-composer{grid-template-columns:minmax(0,1fr);gap:9px;padding:10px}
+ .staff-attendance-bulk-submit{min-width:0;justify-items:stretch}
+ .staff-attendance-bulk-submit>small{text-align:left;max-width:none}
+ .staff-attendance-bulk-submit .staff-attendance-save{width:100%}
+}
+
+
+/* Staff attendance toolbar controls share one compact 35px height. */
+.staff-attendance-toolbar .app-date-trigger{box-sizing:border-box;height:40px;min-height:40px;padding:6px 11px;font-size:11px;}
+.staff-attendance-toolbar .app-select-trigger{box-sizing:border-box;height:40px;min-height:40px;padding:6px 11px;font-size:11px;}
+.staff-attendance-reset:hover:not(:disabled){border-color:var(--color-focus);background:var(--color-surface-muted);color:var(--color-primary);}
+
+/* Keep Reset visually aligned with the compact attendance status chips. */
+.staff-attendance-bulk .staff-attendance-reset{min-height:30px;padding:4px 9px;align-self:center;}
+@media(max-width:640px){.staff-attendance-bulk .staff-attendance-reset{min-height:28px;padding:3px 8px;}}
+
+
+/* Monthly attendance: compact day-by-day register inspired by the calendar grid. */
+.staff-attendance-monthly-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.staff-attendance-monthly-table{width:max-content;min-width:max-content;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.staff-attendance-monthly-table th,.staff-attendance-monthly-table td{padding:7px 5px;text-align:center;white-space:nowrap}
+.staff-attendance-monthly-table .staff-attendance-monthly-group-heading{background:var(--color-surface-muted);font-size:10px;font-weight:750;text-align:center}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee-col{width:205px}.staff-attendance-monthly-table .staff-attendance-monthly-day-col{width:27px}.staff-attendance-monthly-table .staff-attendance-monthly-total-col{width:68px}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee-heading,.staff-attendance-monthly-table .staff-attendance-monthly-employee{position:sticky;left:0;z-index:2;width:205px;min-width:205px;max-width:205px;text-align:left;background:var(--color-surface)}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee-heading{z-index:3;background:var(--color-surface-muted)}
+.staff-attendance-monthly-table .staff-attendance-monthly-day-heading{width:27px;min-width:27px;padding:7px 2px;font-size:10px;text-align:center}
+.staff-attendance-monthly-table .staff-attendance-monthly-day-cell{width:27px;min-width:27px;padding:5px 2px}
+.staff-attendance-monthly-table .staff-attendance-monthly-total-heading,.staff-attendance-monthly-table .staff-attendance-monthly-total-cell{width:68px;min-width:68px;padding-inline:3px}
+.staff-attendance-monthly-table td.staff-attendance-monthly-total-cell,
+.staff-attendance-monthly-table td.staff-attendance-monthly-total-cell *{text-align:center!important}
+.staff-attendance-monthly-table .staff-attendance-monthly-total-heading{white-space:normal;line-height:1.25}
+.staff-attendance-monthly-table .staff-attendance-monthly-total-heading small{display:block;margin-top:3px;font-size:9px;font-weight:500;line-height:1.25}
+
+.staff-attendance-monthly-table .staff-attendance-monthly-total-cell strong,.staff-attendance-monthly-table .staff-attendance-monthly-total-cell small{display:block;line-height:1.35}
+.staff-attendance-monthly-table .staff-attendance-monthly-total-cell small{margin-top:2px;color:var(--color-text-muted);font-size:10px}
+.staff-attendance-monthly-status{display:inline-flex;width:23px;height:23px;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface-muted);color:var(--color-text);font-size:9px;font-weight:800;line-height:1}
+.staff-attendance-monthly-status.status-present{border-color:var(--color-success);background:color-mix(in srgb,var(--color-success) 10%,var(--color-surface));color:var(--color-success)}
+.staff-attendance-monthly-status.status-absent{border-color:var(--color-danger);background:color-mix(in srgb,var(--color-danger) 10%,var(--color-surface));color:var(--color-danger)}
+.staff-attendance-monthly-status.status-late{border-color:var(--color-warning);background:color-mix(in srgb,var(--color-warning) 12%,var(--color-surface));color:var(--color-warning)}
+.staff-attendance-monthly-status.status-half_day{border-color:var(--color-info);background:color-mix(in srgb,var(--color-info) 10%,var(--color-surface));color:var(--color-info)}
+.staff-attendance-monthly-status.is-unmarked{border-color:transparent;background:transparent;color:var(--color-text-muted);font-weight:500}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee strong{display:block;overflow-wrap:anywhere}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee small{display:block;overflow-wrap:anywhere}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee details{margin-top:5px;font-size:10px}
+.staff-attendance-monthly-table .staff-attendance-monthly-employee details summary{color:var(--color-primary);cursor:pointer}
+@media(max-width:640px){
+ .staff-attendance-monthly-table .staff-attendance-monthly-employee-heading,.staff-attendance-monthly-table .staff-attendance-monthly-employee{width:170px;min-width:170px;max-width:170px}
+ .staff-attendance-monthly-table th,.staff-attendance-monthly-table td{padding:6px 3px}
+ .staff-attendance-monthly-table .staff-attendance-monthly-day-heading,.staff-attendance-monthly-table .staff-attendance-monthly-day-cell{width:25px;min-width:25px}
+ .staff-attendance-monthly-status{width:22px;height:22px;font-size:9px}
+}
+
+.staff-attendance-monthly-legend{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;color:var(--color-text-muted);font-size:10px;line-height:1.4}
+.staff-attendance-monthly-legend span{display:inline-flex;align-items:center;gap:5px}
+.staff-attendance-monthly-legend strong{display:inline-flex;min-width:22px;min-height:20px;align-items:center;justify-content:center;padding:2px 4px;border:1px solid var(--color-border);border-radius:5px;background:var(--color-surface-muted);color:var(--color-text);font-size:9px;font-weight:800}
+
+
+/* Monthly attendance legend, calendar days and count/percentage totals. */
+.staff-attendance-monthly-legend{margin:2px 0 4px}
+.staff-attendance-monthly-legend .staff-attendance-monthly-percent-note{flex-basis:100%;font-size:10px}
+.staff-attendance-monthly-status.is-holiday{border-color:var(--color-warning);background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface));color:var(--color-warning)}
+.staff-attendance-monthly-status.is-exceptional{border-color:var(--color-info);background:color-mix(in srgb,var(--color-info) 14%,var(--color-surface));color:var(--color-info)}
+.staff-attendance-monthly-status.is-sunday{border-color:var(--color-border);background:var(--color-surface-muted);color:var(--color-text-muted)}
+.staff-attendance-monthly-table th small{display:block;margin-top:2px;font-size:9px;font-weight:500;color:var(--color-text-muted)}
+.staff-attendance-monthly-table .staff-attendance-monthly-total-cell{min-width:58px;padding:5px 3px}
+.staff-attendance-monthly-table .staff-attendance-monthly-total-cell strong{display:block;font-size:12px;line-height:1.2}
+.staff-attendance-monthly-table .staff-attendance-monthly-total-cell small{display:block;margin-top:2px;font-size:9px;color:var(--color-text-muted);line-height:1.2}
+
+/* Monthly attendance uses the shared calendar picker and content-sized actions. */
+.staff-attendance-monthly-toolbar{display:flex;align-items:flex-end;gap:9px;flex-wrap:wrap}
+.staff-attendance-month-picker{display:grid;gap:4px;min-width:240px;max-width:290px}
+.staff-attendance-month-picker>span{font-size:11px;font-weight:600;color:var(--color-text-muted)}
+.staff-attendance-month-picker .app-date-picker{width:100%}
+.staff-attendance-month-picker .app-date-trigger{box-sizing:border-box;width:100%;min-height:34px;padding:6px 12px;font-size:11px}
+.staff-attendance-monthly-download{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;width:max-content;min-width:0;min-height:34px;padding:6px 10px;font-size:10px;white-space:nowrap}
+.staff-attendance-monthly-refresh{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;width:max-content;min-width:0;min-height:34px;padding:6px 10px;font-size:11px;font-weight:600;white-space:nowrap}
+@media(max-width:640px){
+  .staff-attendance-monthly-toolbar{align-items:stretch;gap:8px}
+  .staff-attendance-month-picker{flex:1 1 100%;width:100%;max-width:none}
+  .staff-attendance-monthly-download{flex:0 0 auto;width:max-content;max-width:100%}
+  .staff-attendance-monthly-refresh{flex:0 0 auto;width:max-content}
+}
+
+/* Staff attendance leave selector */
+.staff-attendance-leave-form{display:grid;gap:16px}
+.staff-attendance-leave-type-field{display:grid;gap:8px;color:var(--color-text);font-size:12px;font-weight:700}
+.staff-attendance-leave-type-select{font-size:12px;font-weight:500}
+.staff-attendance-leave-duration-fieldset{min-width:0;margin:0;padding:0;border:0}
+.staff-attendance-leave-duration-fieldset legend{margin-bottom:8px;color:var(--color-text);font-size:12px;font-weight:700}
+.staff-attendance-leave-duration-options{display:flex;flex-wrap:wrap;gap:8px}
+.staff-attendance-duration-choice{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:3px 2px;border:0;border-radius:0;background:transparent;color:var(--color-text-muted);font:inherit;font-size:11px;font-weight:500;cursor:pointer}
+.staff-attendance-duration-check{display:grid;place-items:center;width:16px;height:16px;border:1px solid var(--color-border);border-radius:4px;color:transparent}
+.staff-attendance-duration-choice[aria-pressed=true]{border:0;background:transparent;color:var(--color-text)}
+.staff-attendance-duration-choice[aria-pressed=true] .staff-attendance-duration-check{border-color:var(--color-primary);background:var(--color-primary);color:var(--color-on-brand)}
+.staff-attendance-duration-choice:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-attendance-inline-leave-code strong{font-size:9px;letter-spacing:-.1px}
+.staff-attendance-leave-duration-detail{font-size:9px;font-weight:400;color:var(--color-text-muted)}
+
+.staff-attendance-status-pill.status-leave{border-color:var(--color-info);color:var(--color-info)}
+.staff-attendance-monthly-status.status-leave{border-color:var(--color-info);background:color-mix(in srgb,var(--color-info) 10%,var(--color-surface));color:var(--color-info)}
+
+/* Keep secondary attendance hints at one consistent compact size. */
+.staff-attendance-compact-hint{font-size:9px;font-weight:400;color:var(--color-text-muted)}
+
+/* Attendance leave session uses the smallest compact hint scale, unaffected by table cell rules. */
+.staff-attendance-table td small.staff-attendance-leave-duration-detail.staff-attendance-compact-hint{font-size:9px!important;font-weight:400!important;line-height:1.25;color:var(--color-text-muted)}
+
+
+/* Monthly attendance code legend: compact, keyboard-accessible disclosure. */
+.staff-attendance-monthly-legend-popover{position:relative;display:flex;justify-content:flex-end;z-index:4}
+.staff-attendance-monthly-legend-popover>summary{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-primary);font-size:11px;font-weight:650;line-height:1.2;cursor:pointer;list-style:none;user-select:none}
+.staff-attendance-monthly-legend-popover>summary::-webkit-details-marker{display:none}
+.staff-attendance-monthly-legend-popover>summary:hover{border-color:var(--color-focus);background:var(--color-surface-muted)}
+.staff-attendance-monthly-legend-popover>summary:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.staff-attendance-monthly-legend-popover[open]>summary{border-color:var(--color-focus);background:var(--color-surface-muted)}
+.staff-attendance-monthly-legend-popover>.staff-attendance-monthly-legend{position:absolute;top:calc(100% + 7px);right:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 16px;width:min(360px,calc(100vw - 40px));margin:0;padding:13px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface);box-shadow:0 10px 28px color-mix(in srgb,var(--color-text) 13%,transparent);color:var(--color-text);font-size:11px;line-height:1.35}
+.staff-attendance-monthly-legend-popover .staff-attendance-monthly-legend>span{display:flex;align-items:center;gap:7px;min-width:0}
+.staff-attendance-monthly-legend-popover .staff-attendance-monthly-legend strong{flex:0 0 27px;min-width:27px;min-height:23px;padding:3px 5px;border-radius:6px;font-size:10px}
+.staff-attendance-monthly-legend-popover .staff-attendance-monthly-percent-note{grid-column:1/-1;margin:3px 0 0;padding-top:9px;border-top:1px solid var(--color-border);color:var(--color-text-muted);font-size:10px;line-height:1.45}
+@media(max-width:420px){.staff-attendance-monthly-legend-popover>.staff-attendance-monthly-legend{grid-template-columns:minmax(0,1fr);gap:8px}.staff-attendance-monthly-legend-popover .staff-attendance-monthly-percent-note{grid-column:auto}}
+
+
+/* Monthly attendance calendar context: keep every record visible in a readable responsive list. */
+.staff-attendance-calendar-note{display:grid;gap:10px;font-size:12px;line-height:1.5}
+.staff-attendance-calendar-context-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;min-width:0}
+.staff-attendance-calendar-context-group{min-width:0;padding-top:9px;border-top:1px solid var(--color-border)}
+.staff-attendance-calendar-context-group h3{margin:0 0 7px;color:var(--color-text);font-size:12px;font-weight:700}
+.staff-attendance-calendar-context-message{margin:0;color:var(--color-text-muted);font-size:12px}
+.staff-attendance-calendar-context-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:5px 12px;margin:0;padding:0;list-style:none}
+.staff-attendance-calendar-context-list li{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;min-width:0;padding:5px 0;border-bottom:1px solid var(--color-border);color:var(--color-text);font-size:12px;line-height:1.45}
+.staff-attendance-calendar-context-list li span:first-child{font-weight:600}
+.staff-attendance-calendar-context-list time,.staff-attendance-calendar-context-date-range{color:var(--color-text-muted);font-variant-numeric:tabular-nums}
+@media(max-width:640px){.staff-attendance-calendar-context-grid{grid-template-columns:minmax(0,1fr)}.staff-attendance-calendar-context-list{grid-template-columns:minmax(0,1fr)}.staff-attendance-calendar-context-list li{font-size:12px}}
+
+
+/* Employment date/status fields are div-wrapped rather than direct form labels.
+   Keep their typography and spacing identical to the shared modal form contract. */
+.staff-employment-end-fields{display:contents}
+.app-modal-content .staff-employment-end-field[hidden]{display:none}
+.app-modal-content .staff-employment-end-field{display:grid;gap:var(--form-label-control-gap);min-width:0;color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.app-modal-content .staff-employment-end-label{display:block;margin:0;color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.app-modal-content .staff-employment-end-label small{display:inline;margin-left:3px;color:var(--color-text-muted);font-size:var(--form-helper-font-size);font-weight:400;line-height:1.5}
+.app-modal-content .staff-employment-end-help{display:block;margin:0;color:var(--color-text-muted);font-family:var(--font-family);font-size:var(--form-helper-font-size);font-weight:400;line-height:1.5}
+.app-modal-content .staff-employment-end-field .app-date-picker,.app-modal-content .staff-employment-end-field .app-select{width:100%;min-width:0}
+.app-modal-content .staff-employment-end-field .app-date-trigger,.app-modal-content .staff-employment-end-field .app-select-trigger{font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
+.app-select-popup:has(.app-select-options[aria-label="Employment status"]),.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]){font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight)}
+.app-select-popup:has(.app-select-options[aria-label="Employment status"]) .app-select-option,.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]) .app-select-option{font:inherit;font-size:inherit;font-weight:inherit}
+.app-select-popup:has(.app-select-options[aria-label="Employment status"]) .app-select-option[aria-selected="true"],.app-select-popup:has(.app-select-options[aria-label="Employment end reason"]) .app-select-option[aria-selected="true"]{font-weight:600}
+
+/* Staff profile, record and rejection forms use the shared form typography contract. */
+.staff-action-panel form > label,
+.staff-record-form > label,
+.staff-record-rejection-form > label,
+.staff-management-page .staff-directory-filters label,
+.staff-attendance-toolbar label > span,
+.staff-attendance-bulk label > span {
+  gap: var(--form-label-control-gap);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--form-label-font-size);
+  font-weight: var(--form-label-font-weight);
+  line-height: var(--form-label-line-height);
+}
+.staff-action-panel input:not([type="checkbox"]):not([type="radio"]),
+.staff-action-panel select,
+.staff-action-panel textarea,
+.staff-record-form input:not([type="checkbox"]):not([type="radio"]),
+.staff-record-form select,
+.staff-record-form textarea,
+.staff-record-rejection-form textarea {
+  box-sizing: border-box;
+  min-height: var(--control-height-md);
+  font-family: var(--font-family);
+  font-size: var(--form-control-font-size);
+  font-weight: var(--form-control-font-weight);
+  line-height: var(--form-control-line-height);
+}
+.staff-action-panel label small,
+.staff-record-form label small,
+.staff-record-rejection-form label small {
+  font-size: var(--form-helper-font-size);
+  line-height: 1.5;
+}
+
+
+/* Selected attendance marks communicate their meaning immediately, independent of the theme accent. */
+:root .staff-attendance-table .staff-attendance-inline-status>button.staff-attendance-inline-choice.status-present[aria-pressed="true"]{border:2px solid var(--color-success);background:color-mix(in srgb,var(--color-success) 13%,var(--color-surface));color:var(--color-success);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-success) 12%,transparent)}
+:root .staff-attendance-table .staff-attendance-inline-status>button.staff-attendance-inline-choice.status-absent[aria-pressed="true"]{border:2px solid var(--color-danger);background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface));color:var(--color-danger);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-danger) 11%,transparent)}
+:root .staff-attendance-table .staff-attendance-inline-status>button.staff-attendance-inline-choice.status-half_day[aria-pressed="true"],:root .staff-attendance-table .staff-attendance-inline-status>button.staff-attendance-inline-choice.status-leave[aria-pressed="true"]{border:2px solid var(--color-info);background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface));color:var(--color-info);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-info) 12%,transparent)}
+:root .staff-attendance-table .staff-attendance-inline-status>button.staff-attendance-inline-choice.status-late[aria-pressed="true"]{border:2px solid var(--color-warning);background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface));color:var(--color-warning);box-shadow:0 0 0 2px color-mix(in srgb,var(--color-warning) 12%,transparent)}
+
+/* Overview metrics and readiness counts communicate their state at a glance. */
+.staff-overview-card-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.staff-overview-card-heading>span:first-child{display:block;color:var(--color-text-muted);font-size:11px;font-weight:650}
+.staff-overview-card-icon{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:9px;background:color-mix(in srgb,var(--staff-metric-color) 10%,var(--color-surface));color:var(--staff-metric-color)}
+.staff-overview-cards article{border-left:3px solid var(--staff-metric-color);background:var(--color-surface)}
+.staff-overview-cards article.is-success{--staff-metric-color:var(--color-success)}
+.staff-overview-cards article.is-success>strong,.staff-readiness-list strong.is-success{color:var(--color-success)}
+.staff-overview-cards article.is-warning{--staff-metric-color:var(--color-warning)}
+.staff-overview-cards article.is-warning>strong,.staff-readiness-list strong.is-warning{color:var(--color-warning)}
+.staff-overview-cards article.is-danger{--staff-metric-color:var(--color-danger)}
+.staff-overview-cards article.is-danger>strong,.staff-readiness-list strong.is-danger{color:var(--color-danger)}
+.staff-overview-cards article.is-info{--staff-metric-color:var(--color-info)}
+.staff-overview-cards article.is-info>strong{color:var(--color-info)}
+.staff-overview-cards article.is-neutral{--staff-metric-color:var(--color-text-muted)}
+.staff-overview-attention{order:0}
+.staff-overview-lower>.staff-overview-panel:last-child{order:1}
+.staff-readiness-list strong.is-neutral{color:var(--color-text-muted)}
+.staff-readiness-list strong.is-success,.staff-readiness-list strong.is-warning,.staff-readiness-list strong.is-danger,.staff-readiness-list strong.is-neutral{font-weight:750}
+
+
+/* Remove the old oversized History & Activity rules; the modal-specific compact contract is in profile-shared.css. */
+.staff-management-page .staff-history-list{gap:7px}
+.staff-management-page .staff-history-item{gap:8px 14px;padding:9px 11px;border-radius:9px;background:var(--color-surface-raised)}
+.staff-management-page .staff-history-item .staff-history-event-main>strong{font-size:12px;line-height:1.35}
+.staff-management-page .staff-history-item .staff-history-event-main>p{font-size:10px;line-height:1.35}
+.staff-management-page .staff-history-item time{font-size:10px}
+.staff-management-page .staff-history-item .staff-record-status{font-size:9px;padding:2px 7px}
+
+
+/* Workload cards and empty timetable states stay informative even when all counts are zero. */
+.staff-workload-summary article[data-tone="info"]{
+  border-color:color-mix(in srgb,var(--color-info) 38%,var(--color-border));
+  border-left:3px solid var(--color-info);
+  background:color-mix(in srgb,var(--color-info) 6%,var(--color-surface));
+}
+.staff-workload-summary article[data-tone="info"]>strong{color:var(--color-info)}
+.staff-workload-summary article>span{display:flex;align-items:center;gap:6px;color:var(--color-info)}
+.staff-workload-summary article[data-tone="warning"]{border-left:3px solid var(--color-warning);background:color-mix(in srgb,var(--color-warning) 7%,var(--color-surface))}
+.staff-workload-summary article[data-tone="neutral"]{border-left:3px solid var(--color-border-strong,var(--color-border))}
+.staff-workload-table tbody td:nth-child(2) .staff-workload-count.is-scheduled{color:var(--color-success)}
+.staff-workload-count.is-context{color:var(--color-info)}
+.staff-workload-count.is-empty{color:var(--color-text-muted);font-weight:550}
+.staff-workload-empty-state{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid color-mix(in srgb,var(--color-info) 38%,var(--color-border));border-radius:9px;background:color-mix(in srgb,var(--color-info) 6%,var(--color-surface));color:var(--color-info)}
+.staff-workload-empty-state>div{display:grid;gap:3px;min-width:0}
+.staff-workload-empty-state strong{font-size:11px;font-weight:700}
+.staff-workload-empty-state span{color:var(--color-text-muted);font-size:10px;line-height:1.45}
+.staff-academic-profile-heading{align-items:flex-start;gap:16px}
+.staff-academic-profile-heading>div{flex:1 1 auto;min-width:0}
+.staff-academic-profile-heading .staff-navigation-button{margin-top:2px}
+@media(max-width:560px){.staff-academic-profile-heading{align-items:flex-start}.staff-academic-profile-heading .staff-navigation-button{margin-top:0}}
+
+/* Keep the monthly matrix content-sized; a 100% minimum width compresses the day and total columns. */
+.staff-management-page .staff-attendance-monthly-table{min-width:max-content}
+
+
+/* Attendance view switch uses the same plain navigation-button treatment as other Staff actions. */
+.staff-attendance-view-toggle{display:flex;flex:0 0 auto;align-items:center;padding:0;border:0;border-radius:0;background:transparent;white-space:nowrap}
+.staff-attendance-view-toggle .staff-attendance-view-button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 13px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit;font-size:12px;font-weight:600;line-height:1.3;cursor:pointer;box-shadow:none}
+.staff-attendance-view-toggle .staff-attendance-view-button:hover{background:var(--color-surface-muted);border-color:var(--color-focus)}
+.staff-attendance-view-toggle .staff-attendance-view-button:focus-visible{outline:3px solid color-mix(in srgb,var(--color-focus) 24%,transparent);outline-offset:2px}
+@media(max-width:640px){.staff-attendance-view-toggle{max-width:none}.staff-attendance-view-toggle .staff-attendance-view-button{min-height:34px;padding:7px 10px;font-size:11px;white-space:nowrap}}
+
+
+/* Monthly attendance calendar context follows the platform's compact information-panel pattern. */
+.staff-management-page .staff-attendance-calendar-note{
+  display:grid;
+  gap:14px;
+  margin:4px 0 0;
+  padding:16px;
+  border:1px solid var(--color-border);
+  border-radius:12px;
+  background:var(--color-surface);
+  color:var(--color-text);
+  font-size:12px;
+  line-height:1.5;
+}
+.staff-attendance-calendar-heading{display:flex;align-items:center;gap:11px;min-width:0}
+.staff-attendance-calendar-heading-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border:1px solid color-mix(in srgb,var(--color-info) 30%,var(--color-border));border-radius:9px;background:color-mix(in srgb,var(--color-info) 9%,var(--color-surface));color:var(--color-info)}
+.staff-attendance-calendar-heading-copy{display:grid;gap:3px;flex:1;min-width:0}
+.staff-attendance-calendar-heading-copy strong{color:var(--color-text);font-size:13px;font-weight:750}
+.staff-attendance-calendar-heading-copy>span{color:var(--color-text-muted);font-size:11px;line-height:1.45}
+.staff-attendance-calendar-exclusion{flex:0 0 auto;padding:4px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface-muted);color:var(--color-text-muted);font-size:9px;font-weight:700;white-space:nowrap}
+.staff-attendance-calendar-context-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.staff-attendance-calendar-context-group{display:grid;align-content:start;gap:9px;min-width:0;padding:12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-background)}
+.staff-attendance-calendar-group-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--color-border)}
+.staff-attendance-calendar-group-heading h3{margin:0;color:var(--color-text);font-size:11px;font-weight:750}
+.staff-attendance-calendar-group-heading>span{display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:var(--color-surface-muted);color:var(--color-text-muted);font-size:10px;font-weight:750;font-variant-numeric:tabular-nums}
+.staff-attendance-calendar-context-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.staff-attendance-calendar-context-list li{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 9px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface)}
+.staff-attendance-calendar-context-list li time{flex:0 0 auto;color:var(--color-text-muted);font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.staff-attendance-calendar-item-main{display:grid;gap:2px;flex:1;min-width:0}
+.staff-attendance-calendar-item-main strong,.staff-attendance-calendar-context-list li>strong{overflow-wrap:anywhere;color:var(--color-text);font-size:11px;font-weight:700}
+.staff-attendance-calendar-item-main>span{overflow-wrap:anywhere;color:var(--color-text-muted);font-size:10px}
+.staff-attendance-calendar-context-date-range{flex:0 0 auto;color:var(--color-text-muted);font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.staff-attendance-calendar-context-message{margin:0;padding:10px;border:1px dashed var(--color-border);border-radius:8px;color:var(--color-text-muted);font-size:10px;line-height:1.5}
+.staff-attendance-calendar-context-message.is-error{border-color:color-mix(in srgb,var(--color-danger) 35%,var(--color-border));color:var(--color-danger)}
+@media(max-width:700px){.staff-attendance-calendar-context-grid{grid-template-columns:1fr}.staff-attendance-calendar-note{padding:12px}}
+@media(max-width:480px){.staff-attendance-calendar-heading{align-items:flex-start;flex-wrap:wrap}.staff-attendance-calendar-exclusion{margin-left:45px}.staff-attendance-calendar-context-list li{flex-wrap:wrap}.staff-attendance-calendar-item-main{flex-basis:calc(100% - 8px)}}
+
+
+/* Clear semantic colour accents for leave and holiday context, using theme tokens only. */
+.staff-management-page .staff-attendance-calendar-note{border-color:var(--color-info-border,var(--color-border));background:color-mix(in srgb,var(--color-brand-subtle) 42%,var(--color-surface));box-shadow:var(--shadow-xs)}
+.staff-management-page .staff-attendance-calendar-heading{padding:11px 12px;border:1px solid var(--color-info-border,var(--color-border));border-radius:10px;background:var(--color-info-soft,var(--color-brand-subtle))}
+.staff-management-page .staff-attendance-calendar-heading-icon{border-color:var(--color-info-border,var(--color-border));background:var(--color-surface);color:var(--color-info,var(--color-brand))}
+.staff-management-page .staff-attendance-calendar-heading-copy strong{color:var(--color-primary)}
+.staff-management-page .staff-attendance-calendar-exclusion{border-color:var(--color-info-border,var(--color-border));background:var(--color-surface);color:var(--color-info,var(--color-primary))}
+.staff-management-page .staff-attendance-calendar-context-group.is-leave{border-color:color-mix(in srgb,var(--color-success) 28%,var(--color-border));background:color-mix(in srgb,var(--color-success-soft) 32%,var(--color-background))}
+.staff-management-page .staff-attendance-calendar-context-group.is-holiday{border-color:var(--color-info-border,var(--color-border));background:color-mix(in srgb,var(--color-brand-subtle) 28%,var(--color-background))}
+.staff-management-page .staff-attendance-calendar-context-group.is-leave .staff-attendance-calendar-group-heading h3{color:var(--color-success)}
+.staff-management-page .staff-attendance-calendar-context-group.is-leave .staff-attendance-calendar-group-heading>span{background:var(--color-success-soft);color:var(--color-success)}
+.staff-management-page .staff-attendance-calendar-context-group.is-holiday .staff-attendance-calendar-group-heading h3{color:var(--color-primary)}
+.staff-management-page .staff-attendance-calendar-context-group.is-holiday .staff-attendance-calendar-group-heading>span{background:var(--color-info-soft,var(--color-brand-subtle));color:var(--color-primary)}
+.staff-management-page .staff-attendance-calendar-context-list li{box-shadow:var(--shadow-xs)}
+.staff-management-page .staff-attendance-calendar-context-group.is-leave .staff-attendance-calendar-item-main>span{width:max-content;max-width:100%;padding:2px 7px;border-radius:5px;background:var(--color-success-soft);color:var(--color-success);font-weight:650}
+.staff-management-page .staff-attendance-calendar-context-list li time{padding:3px 7px;border-radius:5px;background:var(--color-info-soft,var(--color-brand-subtle));color:var(--color-info,var(--color-primary));font-weight:700}
+.staff-management-page .staff-attendance-calendar-context-date-range{padding:3px 6px;border-radius:5px;background:var(--color-info-soft,var(--color-brand-subtle));color:var(--color-info,var(--color-primary));font-weight:650}
+.staff-management-page .staff-attendance-calendar-context-group.is-holiday .staff-attendance-calendar-context-list li>strong{color:var(--color-primary);font-weight:750}
+
+/* Attendance monthly school-holiday calendar */
+.staff-attendance-holiday-period{margin:0 0 10px;color:var(--color-text-muted);font-size:10px;font-weight:600}
+.staff-attendance-holiday-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 12px}
+.staff-attendance-holiday-summary>div{display:flex;align-items:baseline;gap:6px;min-width:0;padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface)}
+.staff-attendance-holiday-summary strong{color:var(--color-primary);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.staff-attendance-holiday-summary span{color:var(--color-text-muted);font-size:10px}
+.staff-attendance-holiday-list{gap:6px}
+.staff-attendance-holiday-list>li{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface)}
+.staff-attendance-holiday-list>li.is-upcoming{border-left:1px solid var(--color-border);background:var(--color-surface)}
+.staff-attendance-holiday-list>li.is-past{opacity:.78}
+.staff-attendance-holiday-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.staff-attendance-holiday-date{display:flex;align-items:center;flex-wrap:wrap;gap:5px;color:var(--color-text);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.35}
+.staff-attendance-holiday-date time,.staff-attendance-holiday-date span{white-space:nowrap}
+.staff-attendance-holiday-date span{color:inherit;font-size:inherit;font-weight:inherit}
+.staff-attendance-holiday-status{display:inline-flex;align-items:center;flex:0 0 auto;padding:3px 7px;border-radius:5px;font-size:9px;font-weight:700;line-height:1.3;white-space:nowrap}
+.staff-attendance-holiday-description{display:grid;gap:4px;min-width:0}
+.staff-attendance-holiday-description>strong{color:var(--color-text);font-size:11px;font-weight:700}
+.staff-attendance-holiday-tags{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.staff-attendance-holiday-tags>span{display:inline-flex;align-items:center;min-height:19px;padding:2px 7px;border-radius:5px;font-size:9px;font-weight:600;line-height:1.3}
+.staff-attendance-holiday-category{color:var(--color-primary);background:var(--color-info-soft,var(--color-brand-subtle));border:1px solid var(--color-info-border,var(--color-border))}
+.staff-attendance-holiday-daytype{color:var(--color-text-muted);background:var(--color-background);border:1px solid var(--color-border)}
+.staff-attendance-holiday-status.is-upcoming{color:var(--color-success);background:color-mix(in srgb,var(--color-success) 12%,var(--color-surface))}
+.staff-attendance-holiday-status.is-past{color:var(--color-text-muted);background:var(--color-background);border:1px solid var(--color-border)}
+.staff-attendance-holiday-description p{margin:0;color:var(--color-text-muted);font-size:10px;line-height:1.4}
+.staff-attendance-holiday-footnote{margin:10px 0 0;color:var(--color-text-muted);font-size:9px;line-height:1.5}
+@media(max-width:520px){.staff-attendance-holiday-summary{gap:5px}.staff-attendance-holiday-summary>div{display:grid;gap:1px;padding:7px}.staff-attendance-holiday-topline{align-items:flex-start}.staff-attendance-holiday-date{font-size:10px;gap:4px}.staff-attendance-holiday-status{font-size:9px}}
+
+
+/* Approved leave is an informational notice, not an error or warning. */
+.staff-management-page .staff-attendance-approved-leave-note{
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  margin:10px 0;
+  padding:13px 15px;
+  border:1px solid var(--color-info-border,var(--color-border));
+  border-left:3px solid var(--color-info,var(--color-primary));
+  border-radius:10px;
+  background:var(--color-info-soft,var(--color-brand-subtle));
+  color:var(--color-text);
+}
+.staff-management-page .staff-attendance-approved-leave-icon{
+  display:grid;
+  flex:0 0 30px;
+  width:30px;
+  height:30px;
+  place-items:center;
+  border:1px solid var(--color-info-border,var(--color-border));
+  border-radius:8px;
+  background:var(--color-surface);
+  color:var(--color-info,var(--color-primary));
+}
+.staff-management-page .staff-attendance-approved-leave-copy{display:grid;min-width:0;gap:5px}
+.staff-management-page .staff-attendance-approved-leave-heading{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.staff-management-page .staff-attendance-approved-leave-heading strong{font-size:12px;font-weight:700;color:var(--color-text)}
+.staff-management-page .staff-attendance-approved-leave-heading span{padding:2px 7px;border:1px solid var(--color-info-border,var(--color-border));border-radius:999px;background:var(--color-surface);color:var(--color-info,var(--color-primary));font-size:9px;font-weight:750;letter-spacing:.45px}
+.staff-management-page .staff-attendance-approved-leave-copy p{margin:0;color:var(--color-text-muted);font-size:11px;line-height:1.55}
+@media(max-width:480px){.staff-management-page .staff-attendance-approved-leave-note{gap:9px;padding:11px 12px}}
+
+
+/* Make the attendance view switch look clearly enabled and actionable. */
+.staff-management-page .staff-attendance-view-toggle .staff-attendance-view-button{
+  border:1px solid var(--color-brand);
+  background:var(--color-brand);
+  color:var(--color-on-brand);
+  font-weight:700;
+  box-shadow:var(--shadow-sm);
+  transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+.staff-management-page .staff-attendance-view-toggle .staff-attendance-view-button:hover{
+  border-color:var(--color-brand-hover);
+  background:var(--color-brand-hover);
+  color:var(--color-on-brand);
+  box-shadow:var(--shadow-md,var(--shadow-sm));
+  transform:translateY(-1px);
+}
+.staff-management-page .staff-attendance-view-toggle .staff-attendance-view-button:active{transform:translateY(0)}
+.staff-management-page .staff-attendance-view-toggle .staff-attendance-view-button:focus-visible{
+  outline:3px solid var(--color-brand-border);
+  outline-offset:3px;
+}
+
+
+/* Keep Staff Directory and Attendance table headers consistent with Staff Leave. */
+.staff-management-page .staff-directory-table thead th,
+.staff-management-page .staff-attendance-table thead th {
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Keep verification actions in a single compact horizontal row. */
+.staff-management-page .staff-record-card > .staff-record-verification-actions{display:flex;flex-direction:row;align-items:center;}
+
+/* Prevent workload summary labels from increasing the height of every metric card. */
+.staff-workload-summary article>span,.staff-workload-summary article>small{white-space:nowrap;}
+
+/* Selected daily attendance statuses retain semantic colours regardless of the active accent palette. */
+.staff-attendance-table .staff-attendance-status-choice.status-present[aria-pressed=true]{border:2px solid var(--color-success);background:color-mix(in srgb,var(--color-success) 13%,var(--color-surface));color:var(--color-success);}
+.staff-attendance-table .staff-attendance-status-choice.status-absent[aria-pressed=true]{border:2px solid var(--color-danger);background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface));color:var(--color-danger);}
+.staff-attendance-table .staff-attendance-status-choice.status-half_day[aria-pressed=true],.staff-attendance-table .staff-attendance-status-choice.status-leave[aria-pressed=true]{border:2px solid var(--color-info);background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface));color:var(--color-info);}
+.staff-attendance-table .staff-attendance-status-choice.status-late[aria-pressed=true]{border:2px solid var(--color-warning);background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface));color:var(--color-warning);}
+
+
+/* Keep profile credential actions horizontal inside the shared modal content. */
+.app-modal-content .staff-record-verification-actions{display:flex!important;flex-direction:row;align-items:center;}
+
+/* Workload metrics use compact, single-line labels and fit the summary row. */
+.staff-management-page .staff-workload-summary article>span{font-size:10px;line-height:1.2;white-space:nowrap;}
+.staff-management-page .staff-workload-summary article>small{font-size:9px;line-height:1.2;white-space:nowrap;}
+
+/* Selected attendance controls always use their semantic status token. */
+.staff-management-page .staff-attendance-inline-choice.status-present[aria-pressed=true]{border-color:var(--color-success);color:var(--color-success);background:color-mix(in srgb,var(--color-success) 13%,var(--color-surface));}
+.staff-management-page .staff-attendance-inline-choice.status-absent[aria-pressed=true]{border-color:var(--color-danger);color:var(--color-danger);background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface));}
+.staff-management-page .staff-attendance-inline-choice.status-half_day[aria-pressed=true],.staff-management-page .staff-attendance-inline-choice.status-leave[aria-pressed=true]{border-color:var(--color-info);color:var(--color-info);background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface));}
+.staff-management-page .staff-attendance-inline-choice.status-late[aria-pressed=true]{border-color:var(--color-warning);color:var(--color-warning);background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface));}
+
+
+/* Employee profile dialogs render in a portal outside the Staff page root. */
+.staff-workload-summary{grid-auto-rows:64px;}
+.staff-workload-summary article{min-height:0;}
+.staff-workload-summary article>span{font-size:10px!important;line-height:1.2;white-space:nowrap;}
+.staff-workload-summary article>small{font-size:9px!important;line-height:1.2;white-space:nowrap;}
+
+/* Selected inline attendance marks must override the accent-colour base control rule. */
+:root .staff-attendance-inline-choice.status-present[aria-pressed="true"]{border-color:var(--color-success)!important;color:var(--color-success)!important;background:color-mix(in srgb,var(--color-success) 13%,var(--color-surface))!important;}
+:root .staff-attendance-inline-choice.status-absent[aria-pressed="true"]{border-color:var(--color-danger)!important;color:var(--color-danger)!important;background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface))!important;}
+:root .staff-attendance-inline-choice.status-half_day[aria-pressed="true"],:root .staff-attendance-inline-choice.status-leave[aria-pressed="true"]{border-color:var(--color-info)!important;color:var(--color-info)!important;background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface))!important;}
+:root .staff-attendance-inline-choice.status-late[aria-pressed="true"]{border-color:var(--color-warning)!important;color:var(--color-warning)!important;background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface))!important;}
+
+
+/* Portal workload cards and daily attendance status controls must retain semantic sizing and colours. */
+.staff-workload-summary article>strong{font-size:19px!important;line-height:1.15;}
+:root .staff-attendance-table .staff-attendance-inline-status>button.staff-attendance-inline-choice.status-present[aria-pressed="true"]{border:2px solid var(--color-success)!important;border-top-color:var(--color-success)!important;color:var(--color-success)!important;background:color-mix(in srgb,var(--color-success) 13%,var(--color-surface))!important;}
+:root .staff-attendance-table .staff-attendance-inline-status>button.staff-attendance-inline-choice.status-absent[aria-pressed="true"]{border:2px solid var(--color-danger)!important;border-top-color:var(--color-danger)!important;color:var(--color-danger)!important;background:color-mix(in srgb,var(--color-danger) 12%,var(--color-surface))!important;}
+:root .staff-attendance-table .staff-attendance-inline-status>button.staff-attendance-inline-choice.status-half_day[aria-pressed="true"],:root .staff-attendance-table .staff-attendance-inline-status>button.staff-attendance-inline-choice.status-leave[aria-pressed="true"]{border:2px solid var(--color-info)!important;border-top-color:var(--color-info)!important;color:var(--color-info)!important;background:color-mix(in srgb,var(--color-info) 13%,var(--color-surface))!important;}
+:root .staff-attendance-table .staff-attendance-inline-status>button.staff-attendance-inline-choice.status-late[aria-pressed="true"]{border:2px solid var(--color-warning)!important;border-top-color:var(--color-warning)!important;color:var(--color-warning)!important;background:color-mix(in srgb,var(--color-warning) 14%,var(--color-surface))!important;}

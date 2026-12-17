@@ -1,0 +1,534 @@
+package handlers
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"school-management-system/internal/middleware"
+	"school-management-system/internal/repository"
+
+	"github.com/gin-gonic/gin"
+)
+
+type timetableListEntriesTestService struct {
+	gotActor, gotSchool, gotYear, gotSection, gotTeacher int64
+	gotPeriodID int64
+	gotDirection string
+	gotMyCoverYear int64
+	gotMyCoverPage int
+	gotMyCoverSize int
+	gotLessonSearch string
+	gotLessonPage int
+	gotLessonSize int
+	gotLessonEntryID int64
+	gotVersionYearID int64
+	gotCreateVersion repository.CreateTimetableVersionInput
+	gotPublicationYearID int64
+	gotPublicationVersionID int64
+	gotImpactInput repository.TimetablePublicationImpactInput
+	gotPublishInput repository.PublishTimetableVersionInput
+}
+
+func (s *timetableListEntriesTestService) ListVersions(_ context.Context, actor, school, year int64) ([]repository.TimetableVersion, error) {
+	s.gotActor, s.gotSchool, s.gotVersionYearID = actor, school, year
+	return []repository.TimetableVersion{{ID: 501, AcademicYearID: year, ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127, RevisionNumber: 1, Status: "draft", Name: "Regular"}}, nil
+}
+func (s *timetableListEntriesTestService) CreateVersion(_ context.Context, actor, school int64, input repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error) {
+	s.gotActor, s.gotSchool, s.gotCreateVersion = actor, school, input
+	return &repository.TimetableVersion{ID: 502, AcademicYearID: input.AcademicYearID, ScopeType: input.ScopeType, DayScopeType: input.DayScopeType, WeekdayMask: input.WeekdayMask, RevisionNumber: 1, Status: "draft", Name: input.Name}, nil
+}
+func (s *timetableListEntriesTestService) PublicationImpact(_ context.Context, actor, school, version int64, input repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error) {
+	s.gotActor, s.gotSchool, s.gotPublicationYearID, s.gotPublicationVersionID, s.gotImpactInput = actor, school, 0, version, input
+	return &repository.TimetablePublicationImpactSnapshot{EffectiveFrom:"2026-12-21", AffectedDates: []string{"2026-12-21"}, AffectedSections:[]int64{8}, AffectedTeachers:[]int64{41}, AffectedRooms:[]string{"Lab"}, CanPublish:true, Conflicts: []repository.TimetablePublicationDateConflict{}, Blockers: []repository.TimetablePublicationOperationalBlocker{}}, nil
+}
+func (s *timetableListEntriesTestService) PublishVersion(_ context.Context, actor, school, version int64, input repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error) {
+	s.gotActor, s.gotSchool, s.gotPublicationYearID, s.gotPublicationVersionID, s.gotPublishInput = actor, school, 0, version, input
+	return &repository.TimetablePublication{ID: 77, SchoolID: school, AcademicYearID: 12, TimetableVersionID: version, EffectiveFrom: input.EffectiveFrom}, nil
+}
+
+func (s *timetableListEntriesTestService) CurrentYear(context.Context, int64, int64) (*repository.AcademicYear, error) {
+	return nil, nil
+}
+func (s *timetableListEntriesTestService) ListPeriods(context.Context, int64, int64, int64) ([]repository.TimetablePeriod, error) {
+	return nil, nil
+}
+func (s *timetableListEntriesTestService) SavePeriod(context.Context, int64, int64, int64, int64, int, string, string, string, bool) (*repository.TimetablePeriod, error) {
+	return nil, nil
+}
+func (s *timetableListEntriesTestService) ReorderPeriod(_ context.Context, actor, school, year, periodID int64, direction string) ([]repository.TimetablePeriod, error) {
+	s.gotActor, s.gotSchool, s.gotYear, s.gotPeriodID, s.gotDirection = actor, school, year, periodID, direction
+	return []repository.TimetablePeriod{{ID: periodID, PeriodNumber: 2}}, nil
+}
+func (s *timetableListEntriesTestService) SubstitutionLessonOptions(_ context.Context, actor, school, year int64, search string, page, pageSize int, entryID int64) (repository.TimetableEntryOptionsPage, error) {
+	s.gotActor, s.gotSchool, s.gotYear = actor, school, year
+	s.gotLessonSearch, s.gotLessonPage, s.gotLessonSize, s.gotLessonEntryID = search, page, pageSize, entryID
+	return repository.TimetableEntryOptionsPage{Items: []repository.TimetableEntry{{ID: 987}}, Total: 51}, nil
+}
+func (s *timetableListEntriesTestService) MySubstitutionCovers(_ context.Context, actor, school, year int64, page, pageSize int) (repository.StaffSubstitutionPage, error) {
+	s.gotActor, s.gotSchool, s.gotMyCoverYear, s.gotMyCoverPage, s.gotMyCoverSize = actor, school, year, page, pageSize
+	return repository.StaffSubstitutionPage{Items: []repository.StaffSubstitution{{ID: 123, SubstituteTeacherPrincipalID: actor}}, Total: 1}, nil
+}
+func (s *timetableListEntriesTestService) ListEntries(_ context.Context, actor, school, year, section, teacher int64) ([]repository.TimetableEntry, error) {
+	s.gotActor, s.gotSchool, s.gotYear, s.gotSection, s.gotTeacher = actor, school, year, section, teacher
+	return []repository.TimetableEntry{{ID: 99, HasSubstitutionHistory: true}}, nil
+}
+func (s *timetableListEntriesTestService) WorkloadReport(_ context.Context, actor, school, year int64) ([]repository.TeacherWorkloadReportRow, error) {
+	s.gotActor, s.gotSchool, s.gotYear = actor, school, year
+	return []repository.TeacherWorkloadReportRow{}, nil
+}
+func (s *timetableListEntriesTestService) SaveEntry(context.Context, int64, int64, int64, int64, int64, int64, int64, int64, int64, int, *string) (*repository.TimetableEntry, error) {
+	return nil, nil
+}
+func (s *timetableListEntriesTestService) DeleteEntry(context.Context, int64, int64, int64, int64) error {
+	return nil
+}
+
+func newTimetableListEntriesTestContext(query string) (*gin.Context, *httptest.ResponseRecorder) {
+	gin.SetMode(gin.TestMode)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest("GET", "/school/timetable/entries?"+query, nil)
+	ctx.Set(middleware.ContextPrincipalIDKey, int64(41))
+	ctx.Set(middleware.ContextSchoolIDKey, int64(7))
+	return ctx, recorder
+}
+
+func TestTimetableWorkloadReportPassesAcademicYearScope(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12")
+
+	handler.WorkloadReport(ctx)
+
+	if recorder.Code != 200 {
+		t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String())
+	}
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotYear != 12 {
+		t.Fatalf("unexpected workload scope: actor=%d school=%d year=%d", service.gotActor, service.gotSchool, service.gotYear)
+	}
+}
+
+func TestTimetableMySubstitutionCoversAreScopedToAuthenticatedTeacher(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&page=2&page_size=25")
+	handler.MySubstitutionCovers(ctx)
+	if recorder.Code != 200 { t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String()) }
+	if !strings.Contains(recorder.Body.String(), `"substitute_teacher_principal_id":41`) { t.Fatalf("own teacher cover missing: %s", recorder.Body.String()) }
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotMyCoverYear != 12 || service.gotMyCoverPage != 2 || service.gotMyCoverSize != 25 {
+		t.Fatalf("unexpected own-cover scope: %+v", service)
+	}
+}
+
+func TestTimetableMySubstitutionCoversRejectsInvalidPagination(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&page=0")
+	handler.MySubstitutionCovers(ctx)
+	if recorder.Code != 400 { t.Fatalf("expected status 400, got %d: %s", recorder.Code, recorder.Body.String()) }
+	if service.gotMyCoverYear != 0 { t.Fatal("service must not run with invalid pagination") }
+}
+
+
+func TestTimetableSubstitutionLessonOptionsPassesSearchPaginationAndExactEntryScope(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&search=%20math%20&page=3&page_size=25&entry_id=987")
+	handler.SubstitutionLessonOptions(ctx)
+	if recorder.Code != 200 { t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String()) }
+	if !strings.Contains(recorder.Body.String(), `"page_size":25`) || !strings.Contains(recorder.Body.String(), `"total":51`) || !strings.Contains(recorder.Body.String(), `"id":987`) {
+		t.Fatalf("expected bounded page metadata and lesson row: %s", recorder.Body.String())
+	}
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotYear != 12 || service.gotLessonSearch != "math" || service.gotLessonPage != 3 || service.gotLessonSize != 25 || service.gotLessonEntryID != 987 {
+		t.Fatalf("unexpected lesson lookup scope: %+v", service)
+	}
+}
+
+func TestTimetableSubstitutionLessonOptionsRejectsInvalidPaginationAndEntryID(t *testing.T) {
+	for _, query := range []string{"academic_year_id=12&page=0", "academic_year_id=12&page_size=101", "academic_year_id=12&entry_id=0"} {
+		service := &timetableListEntriesTestService{}
+		handler := NewTimetableHandler(service)
+		ctx, recorder := newTimetableListEntriesTestContext(query)
+		handler.SubstitutionLessonOptions(ctx)
+		if recorder.Code != 400 { t.Fatalf("query %q: expected status 400, got %d: %s", query, recorder.Code, recorder.Body.String()) }
+		if service.gotLessonPage != 0 { t.Fatalf("query %q: service must not run for invalid lookup arguments", query) }
+	}
+}
+
+func TestTimetableListEntriesPassesTeacherScope(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&section_id=8&teacher_principal_id=55")
+
+	handler.ListEntries(ctx)
+
+	if recorder.Code != 200 {
+		t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), `"has_substitution_history":true`) { t.Fatalf("history flag missing from timetable response: %s", recorder.Body.String()) }
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotYear != 12 || service.gotSection != 8 || service.gotTeacher != 55 {
+		t.Fatalf("unexpected scoped arguments: actor=%d school=%d year=%d section=%d teacher=%d",
+			service.gotActor, service.gotSchool, service.gotYear, service.gotSection, service.gotTeacher)
+	}
+}
+
+func TestTimetableReorderPeriodPassesScopedSwapRequest(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/periods/73/reorder", strings.NewReader(`{"academic_year_id":12,"direction":"up"}`))
+	ctx.Params = gin.Params{{Key:"periodID",Value:"73"}}
+	handler.ReorderPeriod(ctx)
+	if recorder.Code != 200 { t.Fatalf("expected status 200, got %d: %s",recorder.Code,recorder.Body.String()) }
+	if service.gotActor!=41 || service.gotSchool!=7 || service.gotYear!=12 || service.gotPeriodID!=73 || service.gotDirection!="up" {
+		t.Fatalf("unexpected reorder scope: %+v",service)
+	}
+}
+func TestTimetableReorderPeriodRejectsInvalidDirection(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/periods/73/reorder", strings.NewReader(`{"academic_year_id":12,"direction":"sideways"}`))
+	ctx.Params = gin.Params{{Key:"periodID",Value:"73"}}
+	handler.ReorderPeriod(ctx)
+	if recorder.Code != 400 { t.Fatalf("expected status 400, got %d: %s",recorder.Code,recorder.Body.String()) }
+	if service.gotPeriodID!=0 { t.Fatal("service must not be called for invalid reorder direction") }
+}
+
+func TestTimetableListEntriesRejectsInvalidTeacherScope(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&teacher_principal_id=0")
+
+	handler.ListEntries(ctx)
+
+	if recorder.Code != 400 {
+		t.Fatalf("expected status 400, got %d: %s", recorder.Code, recorder.Body.String())
+	}
+	if service.gotYear != 0 || service.gotTeacher != 0 {
+		t.Fatalf("service must not be called for invalid teacher filter: %+v", service)
+	}
+}
+
+func TestTimetableErrorExplainsSpecificSlotConflict(t *testing.T) {
+	tests := []struct {
+		name string
+		err error
+		code string
+		message string
+	}{
+		{
+			name: "teacher conflict",
+			err: repository.ErrTimetableTeacherConflict,
+			code: "timetable_teacher_conflict",
+			message: "This teacher is already scheduled in another class during the selected period. Choose another teacher or period.",
+		},
+		{
+			name: "section conflict",
+			err: repository.ErrTimetableSectionConflict,
+			code: "timetable_section_conflict",
+			message: "This section already has a class during the selected period. Choose another period.",
+		},
+		{
+			name: "active substitution protects period timing",
+			err: repository.ErrTimetableSubstitutionConflict,
+			code: "timetable_substitution_conflict",
+			message: "A current or future substitute assignment uses this timetable slot.",
+		},
+		{
+			name: "period is already at ordering boundary",
+			err: repository.ErrTimetablePeriodBoundary,
+			code: "timetable_period_boundary",
+			message: "This period is already at the edge of the period order.",
+		},
+		{
+			name: "occupied period cannot become break",
+			err: repository.ErrTimetablePeriodInUse,
+			code: "timetable_period_in_use",
+			message: "Move the scheduled classes to another teaching period before converting this period into a break.",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, recorder := newTimetableListEntriesTestContext("")
+			timetableError(ctx, tt.err, "Timetable entry")
+			if recorder.Code != 409 {
+				t.Fatalf("expected status 409, got %d: %s", recorder.Code, recorder.Body.String())
+			}
+			body := recorder.Body.String()
+			if !strings.Contains(body, tt.code) || !strings.Contains(body, tt.message) {
+				t.Fatalf("response does not explain the conflict: %s", body)
+			}
+		})
+	}
+}
+
+
+func TestTimetableHistoryProtectedDeletionReturnsConflict(t *testing.T) {
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	timetableError(ctx, repository.ErrTimetableHistoryProtected, "Timetable entry")
+	if recorder.Code != 409 {
+		t.Fatalf("expected status 409, got %d: %s", recorder.Code, recorder.Body.String())
+	}
+	body := recorder.Body.String()
+	if !strings.Contains(body, "timetable_history_protected") || !strings.Contains(body, "has substitution history and cannot be removed") {
+		t.Fatalf("history-protection response is unclear: %s", body)
+	}
+}
+
+
+func TestTimetableListVersionsUsesAuthenticatedSchoolAndYear(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=2027")
+	handler.ListVersions(ctx)
+	if recorder.Code != 200 { t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String()) }
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotVersionYearID != 2027 {
+		t.Fatalf("unexpected timetable version scope actor=%d school=%d year=%d", service.gotActor, service.gotSchool, service.gotVersionYearID)
+	}
+	if !strings.Contains(recorder.Body.String(), `"revision_number":1`) { t.Fatalf("version metadata missing: %s", recorder.Body.String()) }
+}
+
+func TestTimetableCreateVersionPassesDraftMetadata(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/versions", strings.NewReader(`{"academic_year_id":2027,"scope_type":"school_default","day_scope_type":"selected_weekdays","weekday_mask":63,"priority":10,"name":"Saturday pattern"}`))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	handler.CreateVersion(ctx)
+	if recorder.Code != 201 { t.Fatalf("expected status 201, got %d: %s", recorder.Code, recorder.Body.String()) }
+	got := service.gotCreateVersion
+	if service.gotActor != 41 || service.gotSchool != 7 || got.AcademicYearID != 2027 || got.ScopeType != "school_default" || got.DayScopeType != "selected_weekdays" || got.WeekdayMask != 63 || got.Priority != 10 || got.Name != "Saturday pattern" {
+		t.Fatalf("unexpected draft metadata passed to service: actor=%d school=%d input=%+v", service.gotActor, service.gotSchool, got)
+	}
+}
+
+func TestTimetableListVersionsRejectsMissingAcademicYear(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	handler.ListVersions(ctx)
+	if recorder.Code != 400 { t.Fatalf("expected status 400, got %d: %s", recorder.Code, recorder.Body.String()) }
+	if service.gotVersionYearID != 0 { t.Fatal("version service must not run without an academic year") }
+}
+
+
+func TestTimetablePublicationImpactPassesAuthenticatedScopeAndPreviewInput(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/versions/502/publication-preview", strings.NewReader(`{"effective_from":"2026-12-21"}`))
+	ctx.Params = gin.Params{{Key:"versionID", Value:"502"}}
+	handler.PublicationImpact(ctx)
+	if recorder.Code != 200 { t.Fatalf("expected status 200, got %d: %s", recorder.Code, recorder.Body.String()) }
+	if !strings.Contains(recorder.Body.String(), `"affected_dates":["2026-12-21"]`) || !strings.Contains(recorder.Body.String(), `"can_publish":true`) || !strings.Contains(recorder.Body.String(), `"affected_sections":[8]`) {
+		t.Fatalf("publication preview summary missing fields: %s", recorder.Body.String())
+	}
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotPublicationYearID != 0 || service.gotPublicationVersionID != 502 ||
+		service.gotImpactInput.EffectiveFrom != "2026-12-21" || service.gotImpactInput.Reason != "Publication impact preview" {
+		t.Fatalf("unexpected publication impact arguments: %+v", service)
+	}
+}
+
+func TestTimetablePublishVersionPassesAuthenticatedScopeAndReason(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/versions/502/publish", strings.NewReader(`{"effective_from":"2026-12-21","reason":"Approved timetable"}`))
+	ctx.Params = gin.Params{{Key:"versionID", Value:"502"}}
+	handler.PublishVersion(ctx)
+	if recorder.Code != 201 { t.Fatalf("expected status 201, got %d: %s", recorder.Code, recorder.Body.String()) }
+	if !strings.Contains(recorder.Body.String(), `"timetable_version_id":502`) { t.Fatalf("publication response missing version identity: %s", recorder.Body.String()) }
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotPublicationYearID != 0 || service.gotPublicationVersionID != 502 ||
+		service.gotPublishInput.EffectiveFrom != "2026-12-21" || service.gotPublishInput.Reason != "Approved timetable" {
+		t.Fatalf("unexpected publication arguments: %+v", service)
+	}
+}
+
+func TestTimetablePublishVersionAcceptsNonASCIISpaceReasonPerDatabaseContract(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest("POST", "/school/timetable/versions/502/publish", strings.NewReader(`{"effective_from":"2026-12-21","reason":"\u00a0"}`))
+	ctx.Params = gin.Params{{Key:"versionID", Value:"502"}}
+	handler.PublishVersion(ctx)
+	if recorder.Code != 201 {
+		t.Fatalf("expected status 201 for a non-ASCII whitespace reason accepted by PostgreSQL btrim contract, got %d: %s", recorder.Code, recorder.Body.String())
+	}
+	if service.gotPublishInput.Reason != "\u00a0" {
+		t.Fatalf("handler changed non-ASCII reason: got %q", service.gotPublishInput.Reason)
+	}
+}
+
+func TestTimetablePublicationEndpointsRejectInvalidPayloadBeforeService(t *testing.T) {
+	for _, tc := range []struct{name, path, body string; impact bool}{
+		{name:"preview missing effective date", path:"/school/timetable/versions/502/publication-preview", body:`{}`, impact:true},
+		{name:"publish malformed payload", path:"/school/timetable/versions/502/publish", body:`{"effective_from":"2026-12-21"}`},
+	} {
+		service := &timetableListEntriesTestService{}
+		handler := NewTimetableHandler(service)
+		ctx, recorder := newTimetableListEntriesTestContext("")
+		ctx.Request = httptest.NewRequest("POST", tc.path, strings.NewReader(tc.body))
+		ctx.Params = gin.Params{{Key:"versionID", Value:"502"}}
+		if tc.impact { handler.PublicationImpact(ctx) } else { handler.PublishVersion(ctx) }
+		if recorder.Code != 400 { t.Fatalf("%s: expected status 400, got %d: %s", tc.name, recorder.Code, recorder.Body.String()) }
+		if service.gotPublicationVersionID != 0 { t.Fatalf("%s: service ran for invalid payload", tc.name) }
+	}
+}
+
+
+func TestTimetablePublicationEndpointsRejectInvalidVersionPathBeforeService(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		path string
+		body string
+		impact bool
+		versionID string
+	}{
+		{name: "preview nonnumeric version", path: "/school/timetable/versions/not-a-number/publication-preview", body: `{"effective_from":"2026-12-21"}`, impact: true, versionID: "not-a-number"},
+		{name: "preview zero version", path: "/school/timetable/versions/0/publication-preview", body: `{"effective_from":"2026-12-21"}`, impact: true, versionID: "0"},
+		{name: "preview negative version", path: "/school/timetable/versions/-1/publication-preview", body: `{"effective_from":"2026-12-21"}`, impact: true, versionID: "-1"},
+		{name: "publish nonnumeric version", path: "/school/timetable/versions/not-a-number/publish", body: `{"effective_from":"2026-12-21","reason":"Approved timetable"}`, versionID: "not-a-number"},
+		{name: "publish zero version", path: "/school/timetable/versions/0/publish", body: `{"effective_from":"2026-12-21","reason":"Approved timetable"}`, versionID: "0"},
+		{name: "publish negative version", path: "/school/timetable/versions/-1/publish", body: `{"effective_from":"2026-12-21","reason":"Approved timetable"}`, versionID: "-1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &timetableListEntriesTestService{}
+			handler := NewTimetableHandler(service)
+			ctx, recorder := newTimetableListEntriesTestContext("")
+			ctx.Request = httptest.NewRequest("POST", tc.path, strings.NewReader(tc.body))
+			ctx.Params = gin.Params{{Key: "versionID", Value: tc.versionID}}
+			if tc.impact {
+				handler.PublicationImpact(ctx)
+			} else {
+				handler.PublishVersion(ctx)
+			}
+			if recorder.Code != http.StatusBadRequest {
+				t.Fatalf("expected status %d, got %d: %s", http.StatusBadRequest, recorder.Code, recorder.Body.String())
+			}
+			if service.gotPublicationVersionID != 0 {
+				t.Fatalf("publication service must not run for invalid version path %q", tc.versionID)
+			}
+		})
+	}
+}
+
+
+func TestTimetablePublicationEndpointsRequireAuthenticatedMiddlewareScope(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		path string
+		body string
+		impact bool
+	}{
+		{name: "preview", path: "/school/timetable/versions/502/publication-preview", body: `{"effective_from":"2026-12-21"}`, impact: true},
+		{name: "publish", path: "/school/timetable/versions/502/publish", body: `{"effective_from":"2026-12-21","reason":"Approved timetable"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &timetableListEntriesTestService{}
+			handler := NewTimetableHandler(service)
+			ctx, recorder := newTimetableListEntriesTestContext("")
+			ctx.Request = httptest.NewRequest("POST", tc.path, strings.NewReader(tc.body))
+			ctx.Params = gin.Params{{Key: "versionID", Value: "502"}}
+			ctx.Keys = nil
+			if tc.impact {
+				handler.PublicationImpact(ctx)
+			} else {
+				handler.PublishVersion(ctx)
+			}
+			if recorder.Code != http.StatusUnauthorized {
+				t.Fatalf("expected status %d, got %d: %s", http.StatusUnauthorized, recorder.Code, recorder.Body.String())
+			}
+			if service.gotPublicationVersionID != 0 {
+				t.Fatal("publication service must not run without authenticated middleware scope")
+			}
+		})
+	}
+}
+
+func TestTimetablePublicationAssertionFailureReturnsGenericForbidden(t *testing.T) {
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	timetableError(ctx, repository.ErrTimetablePublicationAuthorization, "Timetable")
+	if recorder.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusForbidden, recorder.Body.String())
+	}
+	body := recorder.Body.String()
+	if !strings.Contains(body, "timetable_publication_authorization_failed") ||
+		!strings.Contains(body, "not authorized to publish") {
+		t.Fatalf("generic publication authorization response missing: %s", body)
+	}
+	for _, secret := range []string{"sensitive verifier detail", "MAC", "nonce", "key bytes"} {
+		if strings.Contains(body, secret) {
+			t.Fatalf("response leaked verifier detail %q: %s", secret, body)
+		}
+	}
+}
+
+
+// Embedding the management interface keeps the handler's base dependency
+// satisfied while deliberately omitting the optional publication capability.
+type timetablePublicationUnavailableService struct {
+	TimetableManagementService
+}
+
+func TestTimetablePublicationEndpointsFailClosedWhenCapabilityIsUnavailable(t *testing.T) {
+	tests := []struct {
+		name   string
+		method func(*TimetableHandler, *gin.Context)
+		path   string
+		body   string
+	}{
+		{
+			name: "publication preview",
+			method: (*TimetableHandler).PublicationImpact,
+			path: "/school/timetable/versions/502/publication-preview",
+			body: `{"effective_from":"2026-12-21"}`,
+		},
+		{
+			name: "publish",
+			method: (*TimetableHandler).PublishVersion,
+			path: "/school/timetable/versions/502/publish",
+			body: `{"effective_from":"2026-12-21","reason":"Approved timetable"}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler := NewTimetableHandler(timetablePublicationUnavailableService{})
+			ctx, recorder := newTimetableListEntriesTestContext("")
+			ctx.Request = httptest.NewRequest(http.MethodPost, tt.path, strings.NewReader(tt.body))
+			ctx.Request.Header.Set("Content-Type", "application/json")
+			ctx.Params = gin.Params{{Key: "versionID", Value: "502"}}
+
+			tt.method(handler, ctx)
+
+			if recorder.Code != http.StatusServiceUnavailable {
+				t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusServiceUnavailable, recorder.Body.String())
+			}
+			if !strings.Contains(recorder.Body.String(), "Timetable publication") &&
+				!strings.Contains(recorder.Body.String(), "publication") {
+				t.Fatalf("response does not identify the unavailable capability: %s", recorder.Body.String())
+			}
+		})
+	}
+}
+
+
+func TestTimetablePublisherUnavailableReturnsServiceUnavailable(t *testing.T) {
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	timetableError(ctx, repository.ErrTimetablePublisherUnavailable, "Timetable publication")
+
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusServiceUnavailable, recorder.Body.String())
+	}
+	body := recorder.Body.String()
+	if !strings.Contains(body, `"code":"timetable_publisher_unavailable"`) {
+		t.Fatalf("stable publisher-unavailable code missing: %s", body)
+	}
+	if strings.Contains(body, "database") || strings.Contains(body, "connection") {
+		t.Fatalf("internal publisher connection details leaked: %s", body)
+	}
+}
