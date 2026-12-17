@@ -1,3 +1,11 @@
+## CURRENT STATUS — Assignment-end next-occurrence helper implemented (2026-12-17)
+
+- **IMPLEMENTED:** Added `nextTimetableEntryOccurrenceAfter` in `backend/internal/repository/timetable_publication_resolver.go`. It validates canonical dates and ISO weekday 1–7, computes the first weekly occurrence strictly after the inclusive assignment end date, and returns an explicit out-of-academic-year result when the next occurrence is at/after the exclusive academic-year end.
+- **TEST COVERAGE:** Added unit cases for same-weekday +7-day behavior, next weekday, month/year boundary, exclusive academic-year boundary, invalid dates, and invalid weekdays.
+- **VALIDATION:** Automatic Backend Push CI and Backend PR CI both passed for commit `c53c89da6c1b64c9a7898e733acd095b8da68da0`; automatic Frontend PR CI also passed. No manual rerun or dispatch.
+- **LIMITATION / NEXT:** This is a tested date primitive only; it is not yet wired into assignment preview/confirmation or the V90 database guard. Do not skip or mutate version-owned timetable rows until the database-side publication classifier and trigger enforce the same resolver contract. Next implementation batch remains the owner-controlled, fail-closed SQL classifier/guard, rollback, PostgreSQL integration coverage, then coordinated repository preview/confirmation changes.
+- **SAFETY:** No production DB, migrations, roles, secrets, ACLs, or deployment were changed.
+
 ## CURRENT STATUS — Publication resolver parity and assignment-end date contract (2026-12-17)
 
 - **RESOLVER PARITY (confirmed):** The Go source of truth is `ResolveTimetablePublicationForDate` in `backend/internal/repository/timetable_publication_resolver.go`. A database-side guard must match its full behavior, not merely select the latest publication: validate the complete append-only ledger and version states; validate single-predecessor chains; evaluate the target date's ISO weekday mask; select the latest eligible publication within each exact scope/day chain; apply section-override precedence as replacement (not merge); then apply priority, effective date, and publication ID tie-breaks. Publication chain identity includes scope type, section/scope key, day-scope type, and weekday mask; priority is a candidate ordering field, not a chain key.
