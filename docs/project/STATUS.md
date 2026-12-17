@@ -1,3 +1,14 @@
+## CURRENT STATUS — Unexpected HTTP Serve failures drain active handlers before pool close (2026-12-17)
+
+- **DONE (review):** Exact-head Backend CI [49956974482](https://github.com/TheSumitNain/school-management-system/actions/runs/49956974482) passed on `05d920c2a0af14481db84f4cda15d2279702ea59`. V133 migrations, publisher privilege/ownership audits, PostgreSQL integration tests, and `go vet` completed successfully.
+- **DONE (assertion review):** Existing coverage verifies canonical UTF-8 byte lengths, delimiters/multiline reason, null-vs-present predecessor, second-precision Unix timestamps, tampering, freshness, nonce replay/rollback, trusted key fingerprints, and bounded seven-day verify-only rotation. The live writer truncates issuance time to whole seconds before signing and SQL verification, so no speculative timestamp behavior change was made.
+- **DONE (resource-lifecycle review):** Found a real shutdown gap: if `http.Server.Serve` returned an unexpected listener error, `run` closed DB pools immediately even when accepted request handlers were still active.
+- **DONE (code):** Unexpected Serve errors now trigger bounded graceful shutdown; if draining exceeds the configured timeout, the server is force-closed. The original Serve error remains surfaced. Added a regression test that closes the listener while a request is active and proves the function waits for that handler before returning.
+- **VALIDATION:** Source change is committed; no CLI/CI run was started. Per the agreed policy, run Backend CI only if needed after this backend code change, and do not duplicate an existing exact-head run.
+- **BLOCKED / NOT APPROVED:** Production publisher-role provisioning, signing secrets/fingerprints, extension/ACL setup, and deployment activation still require separate explicit approval. No production database, local `school_management`, roles, grants, secrets, or deployment settings were changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ## CURRENT STATUS — Publication SECURITY DEFINER search_path hardening (2026-12-16)
 
 - **DONE (previous batch):** Publisher privilege audit checks every live public column for direct INSERT/UPDATE/REFERENCES, verifies the complete SELECT allowlist, and rejects unsafe table TRIGGER/REFERENCES and sequence privileges. Disposable PostgreSQL negative tests and exact-head CI passed on `2315bec010a3c6af7f08136d67ccc824d211e8fb`: Backend push [49839115026](https://github.com/TheSumitNain/school-management-system/actions/runs/49839115026), PR Backend [49839133976](https://github.com/TheSumitNain/school-management-system/actions/runs/49839133976), and PR Frontend [49839134042](https://github.com/TheSumitNain/school-management-system/actions/runs/49839134042).

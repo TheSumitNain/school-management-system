@@ -1681,17 +1681,59 @@ func TestServeHTTPUntilShutdownWaitsForActiveRequestBeforeReturning(t *testing.T
 }
 
 func TestServeHTTPUntilShutdownReturnsUnexpectedServeError(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-release
+		w.WriteHeader(http.StatusNoContent)
+	})}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
+	address := listener.Addr().String()
+	stop := make(chan os.Signal)
+	result := make(chan error, 1)
+	go func() {
+		result <- serveHTTPUntilShutdown(server, listener, stop, 2*time.Second)
+	}()
+
+	response := make(chan error, 1)
+	go func() {
+		resp, requestErr := http.Get("http://" + address)
+		if requestErr != nil {
+			response <- requestErr
+			return
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusNoContent {
+			response <- fmt.Errorf("unexpected status: %d", resp.StatusCode)
+			return
+		}
+		response <- nil
+	}()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("request did not reach handler")
+	}
+
+	// An unexpected listener failure must not let run close its pools while
+	// an already accepted request is still using them.
 	if err := listener.Close(); err != nil {
 		t.Fatalf("close listener: %v", err)
 	}
-	server := &http.Server{}
-	stop := make(chan os.Signal)
-	err = serveHTTPUntilShutdown(server, listener, stop, time.Second)
-	if err == nil || !strings.Contains(err.Error(), "HTTP server failed") {
-		t.Fatalf("expected wrapped Serve error, got %v", err)
+	select {
+	case err := <-result:
+		t.Fatalf("server returned before active request drained: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	if err := <-response; err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if err := <-result; err == nil || !strings.Contains(err.Error(), "HTTP server failed") {
+		t.Fatalf("expected wrapped Serve error after request drained, got %v", err)
 	}
 }

@@ -50,10 +50,23 @@ func serveHTTPUntilShutdown(server *http.Server, listener net.Listener, stop <-c
 
 	select {
 	case err := <-serverErr:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("HTTP server failed: %w", err)
+		if err == nil || errors.Is(err, http.ErrServerClosed) {
+			return nil
 		}
-		return nil
+
+		// Serve can fail while accepted connections are still running handlers.
+		// Drain those handlers before run closes the database pools.
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		shutdownErr := server.Shutdown(shutdownCtx)
+		cancel()
+		var closeErr error
+		if shutdownErr != nil {
+			closeErr = server.Close()
+		}
+		if shutdownErr != nil || closeErr != nil {
+			return fmt.Errorf("HTTP server failed: %w (shutdown: %v, force close: %v)", err, shutdownErr, closeErr)
+		}
+		return fmt.Errorf("HTTP server failed: %w", err)
 	case <-stop:
 	}
 
