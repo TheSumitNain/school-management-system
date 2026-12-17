@@ -232,8 +232,8 @@ GRANT SELECT (id,school_id,name) ON public.subjects TO school_timetable_publishe
 GRANT SELECT (id,school_id,academic_year_id,period_number,name,starts_at,ends_at) ON public.timetable_periods TO school_timetable_publisher;
 GRANT SELECT (id,school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,room,created_by_principal_id,updated_by_principal_id,created_at,updated_at,timetable_version_id) ON public.timetable_entries TO school_timetable_publisher;
 GRANT SELECT (id,school_id,academic_year_id,section_id,subject_id,teacher_principal_id,revoked_at,effective_from,effective_to) ON public.teacher_subject_assignments TO school_timetable_publisher;
-GRANT SELECT (school_id,timetable_entry_id,cover_date,status) ON public.staff_substitutions TO school_timetable_publisher;
-GRANT SELECT (school_id,timetable_entry_id,cover_date,status) ON public.staff_substitution_uncovered_periods TO school_timetable_publisher;
+GRANT SELECT (id,school_id,timetable_entry_id,cover_date,status) ON public.staff_substitutions TO school_timetable_publisher;
+GRANT SELECT (id,school_id,timetable_entry_id,cover_date,status) ON public.staff_substitution_uncovered_periods TO school_timetable_publisher;
 
 REVOKE ALL ON TABLE public.timetable_publication_signing_keys FROM PUBLIC,school_runtime,school_timetable_publisher;
 REVOKE ALL ON TABLE public.timetable_publication_assertion_nonces FROM PUBLIC,school_runtime,school_timetable_publisher;
