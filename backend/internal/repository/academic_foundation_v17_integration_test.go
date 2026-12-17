@@ -993,11 +993,11 @@ func TestAcademicFoundationAndStudentLifecyclePostgresIntegration(t *testing.T) 
 		apiYear.ID, apiSection.ID, apiSubject.ID, teacherPrincipalID); !errors.Is(err, ErrAcademicAccessDenied) {
 		t.Fatalf("forged foreign-school teacher assignment create error=%v; want access denied", err)
 	}
-	preview, previewErr := academicRepo.PreviewTeacherSubjectAssignmentDependencies(ctx, actorPrincipalID, schoolID, teacherAssignment.ID)
+	preview, previewErr := academicRepo.PreviewTeacherSubjectAssignmentDependencies(ctx, actorPrincipalID, schoolID, teacherAssignment.ID, teacherAssignment.EffectiveFrom)
 	if previewErr != nil || preview == nil || preview.AssignmentID != teacherAssignment.ID || len(preview.Dependencies) != 0 {
 		t.Fatalf("teacher assignment dependency preview mismatch: preview=%+v err=%v", preview, previewErr)
 	}
-	if _, previewErr := academicRepo.PreviewTeacherSubjectAssignmentDependencies(ctx, actorPrincipalID, otherSchoolID, teacherAssignment.ID); !errors.Is(previewErr, ErrAcademicAccessDenied) {
+	if _, previewErr := academicRepo.PreviewTeacherSubjectAssignmentDependencies(ctx, actorPrincipalID, otherSchoolID, teacherAssignment.ID, teacherAssignment.EffectiveFrom); !errors.Is(previewErr, ErrAcademicAccessDenied) {
 		t.Fatalf("forged foreign-school assignment dependency preview error=%v; want access denied", previewErr)
 	}
 	if err := academicRepo.RevokeTeacherSubjectAssignment(ctx, actorPrincipalID, otherSchoolID, teacherAssignment.ID); !errors.Is(err, ErrAcademicAccessDenied) {
