@@ -317,21 +317,45 @@ func (r *AcademicRepository) ListOperationalTimetableWeek(
 	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || academicYearID <= 0 || sectionID < 0 {
 		return nil, ErrInvalidTimetableInput
 	}
-	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.read"); err != nil { return nil, err }
-	teacherOnly, err := isTeacherWithoutSchoolAdmin(ctx, r.db, actorID, schoolID)
-	if err != nil { return nil, fmt.Errorf("check operational timetable teacher boundary: %w", err) }
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin operational timetable week read: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"); err != nil {
+		return nil, fmt.Errorf("set operational timetable snapshot isolation: %w", err)
+	}
+	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.read"); err != nil {
+		return nil, err
+	}
+	teacherOnly, err := isTeacherWithoutSchoolAdmin(ctx, tx, actorID, schoolID)
+	if err != nil {
+		return nil, fmt.Errorf("check operational timetable teacher boundary: %w", err)
+	}
 	if teacherOnly {
-		eligible, eligibilityErr := isActiveTeachingStaff(ctx, r.db, actorID, schoolID)
-		if eligibilityErr != nil { return nil, eligibilityErr }
-		if !eligible { return nil, ErrTimetableAccessDenied }
-		result, err := listOperationalTimetableWeek(ctx, r.db, schoolID, academicYearID, sectionID, weekOf)
-		if err != nil { return nil, err }
+		eligible, eligibilityErr := isActiveTeachingStaff(ctx, tx, actorID, schoolID)
+		if eligibilityErr != nil {
+			return nil, eligibilityErr
+		}
+		if !eligible {
+			return nil, ErrTimetableAccessDenied
+		}
+	}
+	result, err := listOperationalTimetableWeek(ctx, tx, schoolID, academicYearID, sectionID, weekOf)
+	if err != nil {
+		return nil, err
+	}
+	if teacherOnly {
 		filtered := result.Entries[:0]
 		for _, item := range result.Entries {
-			if item.TeacherPrincipalID == actorID { filtered = append(filtered, item) }
+			if item.TeacherPrincipalID == actorID {
+				filtered = append(filtered, item)
+			}
 		}
 		result.Entries = filtered
-		return result, nil
 	}
-	return listOperationalTimetableWeek(ctx, r.db, schoolID, academicYearID, sectionID, weekOf)
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit operational timetable week read: %w", err)
+	}
+	return result, nil
 }

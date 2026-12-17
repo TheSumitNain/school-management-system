@@ -431,11 +431,14 @@ func (r *AcademicRepository) ListPublishedTimetableEntriesForDate(
 		return items, ErrInvalidTimetableInput
 	}
 
-	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("begin resolved timetable read: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"); err != nil {
+		return nil, fmt.Errorf("set resolved timetable snapshot isolation: %w", err)
+	}
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.read"); err != nil {
 		return nil, err
 	}
