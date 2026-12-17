@@ -577,6 +577,12 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     setSaving(true); setFeedback(null);
     try {
       await revokeTeacherSubjectAssignment(target.id);
+      // Reflect the confirmed server mutation immediately; the refresh below
+      // then reconciles the full paginated list with the persisted state.
+      const revokedAt = new Date().toISOString();
+      setAssignments(current => current.map(item =>
+        item.id === target.id ? { ...item, revoked_at: revokedAt } : item
+      ));
       setSubjectToRevoke(null);
       setSubjectRevokeError("");
       notifyToast("success", "Subject assignment revoked. Its history has been retained.");
@@ -706,6 +712,10 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     setSaving(true); setFeedback(null);
     try {
       await revokeClassInchargeAssignment(target.id);
+      const revokedAt = new Date().toISOString();
+      setIncharges(current => current.map(item =>
+        item.id === target.id ? { ...item, revoked_at: revokedAt } : item
+      ));
       setInchargeToRevoke(null);
       setInchargeRevokeError("");
       notifyToast("success", "Class in-charge assignment revoked. Its history has been retained.");
