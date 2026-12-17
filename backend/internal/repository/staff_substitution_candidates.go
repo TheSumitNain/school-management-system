@@ -130,8 +130,7 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		       ON busy_period.id=busy.period_id AND busy_period.school_id=busy.school_id
 		      AND busy_period.academic_year_id=busy.academic_year_id
 		      WHERE busy.school_id=sel.school_id
-		        AND busy.academic_year_id=sel.academic_year_id
-		        AND busy.teacher_principal_id=sp.principal_id
+		        		        AND busy.teacher_principal_id=sp.principal_id
 		        AND busy.day_of_week=sel.day_of_week
 		        AND busy_period.starts_at < target_period.ends_at
 		        AND busy_period.ends_at > target_period.starts_at
@@ -148,8 +147,7 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		     SELECT 1 FROM public.staff_substitutions occupied
 		     JOIN public.timetable_periods occupied_period
 		       ON occupied_period.id=occupied.period_id AND occupied_period.school_id=occupied.school_id
-		      AND occupied_period.academic_year_id=sel.academic_year_id
-		      WHERE occupied.school_id=sel.school_id
+		      		      WHERE occupied.school_id=sel.school_id
 		        AND occupied.substitute_teacher_principal_id=sp.principal_id
 		        AND occupied_period.starts_at < target_period.ends_at
 		        AND occupied_period.ends_at > target_period.starts_at
