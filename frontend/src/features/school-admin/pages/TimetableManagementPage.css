@@ -193,3 +193,20 @@
 .timetable-version-entry-list li>div:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
 .timetable-version-entry-list li>div:first-child b{font-size:12px;color:var(--color-text)}
 @media(max-width:560px){.timetable-version-entry-list li{align-items:flex-start;flex-direction:column}}
+
+
+/* Published operational schedules use day-specific timing sets, so render
+   each day independently instead of forcing different periods into one grid. */
+.timetable-operational-week{display:grid;gap:12px;min-width:0}
+.timetable-operational-day{min-width:0;padding:12px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm)}
+.timetable-operational-day h3{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;color:var(--color-text);font-size:var(--font-size-md)}
+.timetable-operational-day h3 span{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:500}
+.timetable-operational-slots{display:grid;gap:8px}
+.timetable-operational-slot{display:grid;grid-template-columns:minmax(112px,160px) minmax(0,1fr);gap:10px;align-items:start;padding:8px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface-muted)}
+.timetable-operational-slot>div:first-child b,.timetable-operational-slot>div:first-child span{display:block}
+.timetable-operational-slot>div:first-child b{color:var(--color-text);font-size:var(--font-size-2sm)}
+.timetable-operational-slot>div:first-child span{margin-top:4px;color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.timetable-operational-slot.break-row{background:var(--color-surface-muted)}
+.timetable-operational-slot .timetable-entry{margin:0 0 6px}
+.timetable-operational-slot .timetable-entry:last-child{margin-bottom:0}
+@media(max-width:640px){.timetable-operational-slot{grid-template-columns:minmax(0,1fr);gap:6px}}
