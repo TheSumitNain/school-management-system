@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"testing"
 	"time"
 
@@ -233,8 +234,14 @@ func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observe
 				poolStats.MaxConns(), poolStats.AcquireCount()-acquireBaseline, poolStats.EmptyAcquireCount()-emptyAcquireBaseline,
 				poolStats.EmptyAcquireWaitTime(), poolStats.CanceledAcquireCount(),
 			)
-			t.Fatalf("timed out waiting for %d PostgreSQL lock-wait chains reaching blocker pid %d; observed %d chain queries=%q; writer pool=%s; all sessions=%q",
-				minimum, upstreamBlockerPID, waitingCount, waitingQueries, poolDiagnostic, allActivity)
+			// The PostgreSQL snapshot can show an acquired connection sitting
+			// idle while the writer goroutine is blocked in client-side code.
+			// Capture stacks only on failure to distinguish that case from a
+			// database lock wait without changing the production lock protocol.
+			goroutineStacks := make([]byte, 64*1024)
+			stackBytes := runtime.Stack(goroutineStacks, true)
+			t.Fatalf("timed out waiting for %d PostgreSQL lock-wait chains reaching blocker pid %d; observed %d chain queries=%q; writer pool=%s; all sessions=%q; goroutine stacks=%s",
+				minimum, upstreamBlockerPID, waitingCount, waitingQueries, poolDiagnostic, allActivity, goroutineStacks[:stackBytes])
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
