@@ -94,6 +94,8 @@ var _ timetablePublicationQueryer = (pgx.Tx)(nil)
 type OperationalTimetablePeriod struct {
 	TimetablePeriod
 	TimetableVersionID *int64 `json:"timetable_version_id,omitempty"`
+	DayOfWeek int `json:"day_of_week"`
+	EffectiveDate string `json:"effective_date"`
 }
 
 type OperationalTimetableEntry struct {
@@ -218,16 +220,17 @@ func listOperationalTimetableWeek(
 
 	periodRows, err := queryer.Query(ctx, `
 		WITH selected AS (
-			SELECT * FROM unnest($1::bigint[],$2::bigint[],$3::integer[])
-			 AS sel(section_id,version_id,iso_weekday)
+			SELECT * FROM unnest($1::bigint[],$2::bigint[],$3::integer[],$4::text[])
+			 AS sel(section_id,version_id,iso_weekday,operational_date)
 		)
 		SELECT DISTINCT p.id,p.school_id,p.academic_year_id,p.period_number,p.name,
 		       to_char(p.starts_at,'HH24:MI'),to_char(p.ends_at,'HH24:MI'),
-		       p.is_break,p.timing_set_id,NULLIF(sel.version_id,0),p.created_at,p.updated_at
+		       p.is_break,p.timing_set_id,NULLIF(sel.version_id,0),sel.iso_weekday,
+		       sel.operational_date,p.created_at,p.updated_at
 		FROM selected sel
 		JOIN LATERAL (
 			SELECT tp.* FROM public.timetable_periods tp
-			WHERE sel.version_id=0 AND tp.school_id=$4 AND tp.academic_year_id=$5
+			WHERE sel.version_id=0 AND tp.school_id=$5 AND tp.academic_year_id=$6
 			  AND tp.timing_set_id IS NULL
 			UNION ALL
 			SELECT tp.* FROM public.timetable_version_weekdays vwd
@@ -238,19 +241,19 @@ func listOperationalTimetableWeek(
 			JOIN public.timetable_periods tp
 			  ON tp.timing_set_id=ts.id AND tp.school_id=ts.school_id
 			 AND tp.academic_year_id=ts.academic_year_id
-			WHERE sel.version_id<>0 AND vwd.school_id=$4 AND vwd.academic_year_id=$5
+			WHERE sel.version_id<>0 AND vwd.school_id=$5 AND vwd.academic_year_id=$6
 			  AND vwd.timetable_version_id=sel.version_id
 			  AND vwd.iso_weekday=sel.iso_weekday AND vwd.day_state='working'
 		) p ON TRUE
 		ORDER BY p.period_number,p.id
-	`, sectionIDsArg, versionIDsArg, weekdaysArg, schoolID, academicYearID)
+	`, sectionIDsArg, versionIDsArg, weekdaysArg, datesArg, schoolID, academicYearID)
 	if err != nil { return nil, fmt.Errorf("list operational timetable periods: %w", err) }
 	for periodRows.Next() {
 		var item OperationalTimetablePeriod
 		if err := periodRows.Scan(
 			&item.ID,&item.SchoolID,&item.AcademicYearID,&item.PeriodNumber,&item.Name,
 			&item.StartsAt,&item.EndsAt,&item.IsBreak,&item.TimingSetID,&item.TimetableVersionID,
-			&item.CreatedAt,&item.UpdatedAt,
+			&item.DayOfWeek,&item.EffectiveDate,&item.CreatedAt,&item.UpdatedAt,
 		); err != nil {
 			periodRows.Close()
 			return nil, fmt.Errorf("scan operational timetable period: %w", err)

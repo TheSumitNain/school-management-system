@@ -410,6 +410,11 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if !periodIDs[period.ID] || !periodIDs[overridePeriod.ID] || !periodIDs[legacyPeriodID] || periodIDs[draftWednesdayPeriod.ID] {
 		t.Fatalf("operational period catalogue mismatch: periods=%+v", operationalWeek.Periods)
 	}
+	for _, item := range operationalWeek.Periods {
+		if item.DayOfWeek < 1 || item.DayOfWeek > 7 || item.EffectiveDate == "" {
+			t.Fatalf("operational period lost its selected weekday/date context: %+v", item)
+		}
+	}
 
 	previousWeekOf := timeMustAddDays(t, effectiveFrom, -7)
 	previousWeek, err := repo.ListOperationalTimetableWeek(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, 0, previousWeekOf)
