@@ -351,6 +351,7 @@ func TestValidateTimetablePublisherDatabaseCredentials(t *testing.T) {
 
 	valid.TimetablePublisherDBUser = "school_timetable_publisher"
 	valid.TimetablePublisherDBPassword = "dedicated-test-secret"
+	valid.TimetablePublisherDBMaxConns = 3
 	if err := valid.ValidateTimetablePublisherDatabase(); err != nil {
 		t.Fatalf("valid dedicated publisher credentials rejected: %v", err)
 	}
@@ -381,6 +382,7 @@ func TestLoadTimetablePublisherDatabaseCredentials(t *testing.T) {
 	const configuredPassword = "  publisher-secret \t"
 	t.Setenv("TIMETABLE_PUBLISHER_DB_USER", "school_timetable_publisher")
 	t.Setenv("TIMETABLE_PUBLISHER_DB_PASSWORD", configuredPassword)
+	t.Setenv("TIMETABLE_PUBLISHER_DB_MAX_CONNS", "3")
 	cfg := Load()
 	if cfg.TimetablePublisherDBUser != "school_timetable_publisher" {
 		t.Fatalf("publisher username not loaded")
