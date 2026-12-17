@@ -121,8 +121,8 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- V130 has two publication routines with different contracts: the
-    -- public signed wrapper and the private V129 implementation.
+    -- V130/V133 publication routines have distinct contracts. V133 pins
+    -- pg_temp last for all SECURITY DEFINER publication functions.
     SELECT pg_catalog.pg_get_userbyid(p.proowner),p.prosecdef,p.proconfig
       INTO actual_owner,actual_security_definer,actual_function_config
       FROM pg_catalog.pg_proc p
@@ -130,8 +130,8 @@ BEGIN
     IF NOT FOUND OR actual_owner IS DISTINCT FROM expected_owner OR NOT actual_security_definer THEN
         RAISE EXCEPTION 'V130 signed publication wrapper owner or SECURITY DEFINER boundary is invalid';
     END IF;
-    IF NOT ('search_path=pg_catalog, public' = ANY(COALESCE(actual_function_config, ARRAY[]::TEXT[]))) THEN
-        RAISE EXCEPTION 'V130 signed publication wrapper must pin search_path to pg_catalog, public';
+    IF NOT ('search_path=pg_catalog, public, pg_temp' = ANY(COALESCE(actual_function_config, ARRAY[]::TEXT[]))) THEN
+        RAISE EXCEPTION 'V133 signed publication wrapper must pin search_path to pg_catalog, public, pg_temp';
     END IF;
     IF has_function_privilege('school_runtime','public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
        OR NOT has_function_privilege('school_timetable_publisher','public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE') THEN
@@ -145,6 +145,9 @@ BEGIN
     IF NOT FOUND OR actual_owner IS DISTINCT FROM expected_owner OR NOT actual_security_definer THEN
         RAISE EXCEPTION 'private V129 publication writer owner or SECURITY DEFINER boundary is invalid';
     END IF;
+    IF NOT ('search_path=pg_catalog, public, pg_temp' = ANY(COALESCE(actual_function_config, ARRAY[]::TEXT[]))) THEN
+        RAISE EXCEPTION 'V133 private V129 writer must pin search_path to pg_catalog, public, pg_temp';
+    END IF;
     IF has_function_privilege('school_runtime','public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
        OR has_function_privilege('school_timetable_publisher','public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE') THEN
         RAISE EXCEPTION 'private V129 publication writer must not be executable by runtime or publisher';
@@ -156,6 +159,9 @@ BEGIN
      WHERE p.oid = 'public.consume_timetable_publication_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::pg_catalog.regprocedure;
     IF NOT FOUND OR actual_owner IS DISTINCT FROM expected_owner OR NOT actual_security_definer THEN
         RAISE EXCEPTION 'V130 assertion verifier owner or SECURITY DEFINER boundary is invalid';
+    END IF;
+    IF NOT ('search_path=pg_catalog, public, pg_temp' = ANY(COALESCE(actual_function_config, ARRAY[]::TEXT[]))) THEN
+        RAISE EXCEPTION 'V133 assertion verifier must pin search_path to pg_catalog, public, pg_temp';
     END IF;
     IF has_function_privilege('school_runtime','public.consume_timetable_publication_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
        OR has_function_privilege('school_timetable_publisher','public.consume_timetable_publication_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE') THEN
