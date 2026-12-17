@@ -252,6 +252,15 @@ func (h *TimetableHandler) OperationalWeek(c *gin.Context) {
 		}
 		sectionID = parsed
 	}
+	teacherID := int64(0)
+	if raw := strings.TrimSpace(c.Query("teacher_principal_id")); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || parsed <= 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid teacher_principal_id"})
+			return
+		}
+		teacherID = parsed
+	}
 	weekOf := strings.TrimSpace(c.Query("week_of"))
 	service, supported := h.service.(timetableOperationalWeekService)
 	if !supported {
@@ -262,6 +271,24 @@ func (h *TimetableHandler) OperationalWeek(c *gin.Context) {
 	if err != nil {
 		timetableError(c, err, "Operational timetable")
 		return
+	}
+	if teacherID > 0 {
+		entries := make([]repository.OperationalTimetableEntry, 0, len(result.Entries))
+		periodIDs := make(map[int64]struct{})
+		for _, entry := range result.Entries {
+			if entry.TeacherPrincipalID == teacherID {
+				entries = append(entries, entry)
+				periodIDs[entry.PeriodID] = struct{}{}
+			}
+		}
+		periods := make([]repository.OperationalTimetablePeriod, 0, len(periodIDs))
+		for _, period := range result.Periods {
+			if _, ok := periodIDs[period.ID]; ok {
+				periods = append(periods, period)
+			}
+		}
+		result.Entries = entries
+		result.Periods = periods
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "success", "timetable": result})
 }
