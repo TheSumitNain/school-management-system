@@ -4,6 +4,10 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   let createdPayload: Record<string, unknown> | null = null;
   let previewPayload: Record<string, unknown> | null = null;
   let publishPayload: Record<string, unknown> | null = null;
+  let reorderPayload: Record<string, unknown> | null = null;
+  const periodOne = { id: 901, school_id: 10, academic_year_id: 2026, period_number: 1, name: "Period 1", starts_at: "09:00", ends_at: "09:40", is_break: false, timing_set_id: 801 };
+  const periodTwo = { id: 902, school_id: 10, academic_year_id: 2026, period_number: 2, name: "Period 2", starts_at: "09:40", ends_at: "10:20", is_break: false, timing_set_id: 801 };
+  let versionPeriods = [periodOne, periodTwo];
   let published = false;
   const permissions = ["academic_years.read", "classes.read", "teacher_assignments.read", "timetable.read", "timetable.manage"];
 
@@ -55,7 +59,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       return;
     }
     if (path === "/school/timetable/timing-sets" && method === "GET") {
-      await route.fulfill({ json: { timing_sets: [] } });
+      await route.fulfill({ json: { timing_sets: [{ id: 801, school_id: 10, academic_year_id: 2026, timetable_version_id: 701, name: "Regular timings", sort_order: 1, created_at: "2026-12-15T06:00:00Z" }] } });
       return;
     }
     if (path === "/school/timetable/version-weekdays" && method === "GET") {
@@ -67,7 +71,16 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       return;
     }
     if (path === "/school/timetable/version-periods" && method === "GET") {
-      await route.fulfill({ json: { periods: [] } });
+      await route.fulfill({ json: { periods: versionPeriods } });
+      return;
+    }
+    if (path === "/school/timetable/versions/701/timing-sets/801/periods/901/reorder" && method === "POST") {
+      reorderPayload = request.postDataJSON() as Record<string, unknown>;
+      versionPeriods = [
+        { ...periodTwo, period_number: 1 },
+        { ...periodOne, period_number: 2 },
+      ];
+      await route.fulfill({ json: { periods: versionPeriods } });
       return;
     }
     if (path === "/school/timetable/version-entries" && method === "GET") {
@@ -126,6 +139,12 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(dialog).toContainText("All week · Priority 0 · draft");
   await dialog.getByRole("button", { name: "Configure weekdays" }).click();
   await expect(dialog.getByText("Configuration ready")).toBeVisible();
+  const versionPeriodRows = dialog.locator(".timetable-version-period-row");
+  await expect(versionPeriodRows).toHaveCount(2);
+  await versionPeriodRows.getByRole("button", { name: "Move Period 1 down" }).click();
+  await expect(versionPeriodRows.nth(0)).toContainText("Period 2");
+  await expect(versionPeriodRows.nth(1)).toContainText("Period 1");
+  expect(reorderPayload).toEqual({ academic_year_id: 2026, direction: "down" });
   await dialog.getByLabel("Effective from *").fill("2026-12-21");
   await dialog.getByRole("button", { name: "Preview publication impact" }).click();
   await expect(dialog).toContainText("Ready to publish");
