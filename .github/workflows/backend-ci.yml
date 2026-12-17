@@ -132,6 +132,25 @@ jobs:
           DB_PASSWORD: ci-publisher-only
         run: PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -v publisher_role="$DB_USER" -v runtime_role=school_runtime -f scripts/audit_timetable_publisher_db_privileges.sql
 
+      - name: Prove publisher privilege audit rejects inbound role membership
+        env:
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+        run: |
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "GRANT school_timetable_publisher TO school_runtime"
+          if audit_output="$(PGPASSWORD=ci-publisher-only psql -h "$DB_HOST" -p "$DB_PORT" -U school_timetable_publisher -d "$DB_NAME" -v ON_ERROR_STOP=1 -v publisher_role=school_timetable_publisher -v runtime_role=school_runtime -f backend/scripts/audit_timetable_publisher_db_privileges.sql 2>&1)"; then
+            PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "REVOKE school_timetable_publisher FROM school_runtime"
+            echo "publisher audit accepted an inbound role membership"
+            exit 1
+          fi
+          if ! printf '%s' "$audit_output" | grep -q "publisher role has role memberships in either direction"; then
+            PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "REVOKE school_timetable_publisher FROM school_runtime"
+            printf '%s\\n' "$audit_output"
+            echo "publisher audit failed for an unexpected reason during role-membership negative test"
+            exit 1
+          fi
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -c "REVOKE school_timetable_publisher FROM school_runtime"
+
       - name: Prove publisher privilege audit rejects trigger, reference, and sequence grants
         env:
           DB_USER: postgres
