@@ -147,10 +147,15 @@ func (r *AcademicRepository) CreateStaffSubstitution(ctx context.Context,actorID
 	if calendarErr != nil { return nil, calendarErr }
 	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
-	var periodID int64
-	err=tx.QueryRow(ctx,`SELECT period_id FROM timetable_entries
-		WHERE id=$1 AND school_id=$2 AND teacher_principal_id=$3 AND timetable_version_id IS NULL`,timetableEntryID,schoolID,originalTeacherID).Scan(&periodID)
-	if err!=nil{return nil,substitutionWriteError(err)}
+	operationalEntry, resolveErr := resolveOperationalTimetableEntryReference(ctx, tx, schoolID, timetableEntryID, coverDate)
+	if resolveErr != nil {
+		if resolveErr == ErrTimetableNotFound { return nil, ErrStaffSubstitutionNotFound }
+		return nil, resolveErr
+	}
+	if operationalEntry.TeacherPrincipalID != originalTeacherID {
+		return nil, ErrInvalidStaffSubstitution
+	}
+	periodID := operationalEntry.PeriodID
 	var id int64
 	err=tx.QueryRow(ctx,`INSERT INTO staff_substitutions
 		(school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,
