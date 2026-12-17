@@ -45,8 +45,10 @@ BEFORE INSERT OR UPDATE OF school_id,timetable_entry_id
 ON public.staff_substitution_uncovered_periods
 FOR EACH ROW EXECUTE FUNCTION public.guard_v127_substitution_version_scope();
 
-DROP FUNCTION IF EXISTS public.v135_timetable_entry_period_window(BIGINT,BIGINT,DATE);
 DROP FUNCTION IF EXISTS public.v135_timetable_entry_is_operational_on_date(BIGINT,BIGINT,DATE);
+
+REVOKE SELECT (id, school_id, academic_year_id, starts_at, ends_at)
+  ON TABLE public.timetable_periods FROM school_runtime;
 
 DO $v135_restore_grant$
 BEGIN
