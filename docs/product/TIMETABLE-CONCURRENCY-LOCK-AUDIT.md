@@ -1,3 +1,13 @@
+## 2026-12-17 — Operational timetable consumer cutover completed
+
+- **DONE:** The visible timetable now uses `GET /school/timetable/operational-week` for published schedules; the legacy editing path remains available when no publication is selected. Section/week changes refresh only the operational-week response. A selected section displays empty timing slots; the all-sections view stays compact because operational period rows do not carry section identity.
+- **DONE:** Staff profile Teaching Workload and the school-wide/My Workload report and CSV now use the date-effective operational workload APIs. These consumers share the publication resolver semantics: selected published versions are shown, draft/superseded versions are excluded, and legacy NULL-version rows are used only when no publication is selected.
+- **VALIDATION PASS:** Exact code head `7bd40feb`; Backend CI `49999323731` passed V136 migration ownership/configuration, disposable PostgreSQL integration, publisher fingerprint/revocation checks and `go vet`. Frontend CI `49999323808` passed TypeScript/Vite production build and all four Playwright shards. No manual rerun was needed.
+- **SUPERSEDES HISTORICAL NOTES:** Earlier entries in this audit correctly recorded that the visible grid and StaffWorkloadPanel were still on legacy endpoints at that time. They are historical snapshots, not the current state. The later V135 substitution/covers/uncovered implementation also resolves each operation by its own cover date; do not treat those flows as legacy-only.
+- **SAFETY:** No persistent database, migration execution, backfill, role/ACL, secret, publisher activation or deployment was performed. Production publisher activation remains separately gated on deployment capacity evidence and explicit approval.
+
+---
+
 ## 2026-12-16 — Publisher privilege audit CI correction
 
 - **CI FAILURE DIAGNOSED:** Backend run [49830041629](https://github.com/TheSumitNain/school-management-system/actions/runs/49830041629) failed in the new publisher audit step. PostgreSQL 18 grants database TEMP to PUBLIC by default; the audit had incorrectly treated this default TEMP privilege as a publisher-specific CREATE privilege. The publisher identity was not shown to have schema CREATE or database CREATE.
