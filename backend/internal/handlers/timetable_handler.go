@@ -55,6 +55,11 @@ type timetableMySubstitutionCoverService interface {
 	MySubstitutionCovers(context.Context, int64, int64, int64, int, int) (repository.StaffSubstitutionPage, error)
 }
 
+type timetableResolvedEntriesService interface {
+	ResolvedEntriesForDate(context.Context, int64, int64, int64, int64, string) ([]repository.TimetableEntry, error)
+}
+
+
 type timetableTimingSetPeriodReorderService interface {
  ReorderTimingSetPeriod(context.Context, int64, int64, int64, int64, int64, int64, string) ([]repository.TimetablePeriod, error)
 }
@@ -189,6 +194,34 @@ func (h *TimetableHandler) ReorderTimingSetPeriod(c *gin.Context) {
  items, err := service.ReorderTimingSetPeriod(timetableOperationContext(c), actor, school, req.AcademicYearID, versionID, timingSetID, periodID, req.Direction)
  if err != nil { timetableError(c, err, "Version timetable period"); return }
  c.JSON(http.StatusOK, gin.H{"status":"success","periods":items})
+}
+
+func (h *TimetableHandler) ResolvedEntriesForDate(c *gin.Context) {
+	actor, school, ok := h.ready(c)
+	if !ok {
+		return
+	}
+	yearID, yearOK := timetableQueryID(c, "academic_year_id")
+	sectionID, sectionOK := timetableQueryID(c, "section_id")
+	schoolLocalDate := strings.TrimSpace(c.Query("date"))
+	if !yearOK || !sectionOK || schoolLocalDate == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "academic_year_id, section_id and date are required"})
+		return
+	}
+	service, supported := h.service.(timetableResolvedEntriesService)
+	if !supported {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "error", "message": "Date-resolved timetable is unavailable"})
+		return
+	}
+	items, err := service.ResolvedEntriesForDate(timetableOperationContext(c), actor, school, yearID, sectionID, schoolLocalDate)
+	if err != nil {
+		timetableError(c, err, "Resolved timetable entry")
+		return
+	}
+	if items == nil {
+		items = []repository.TimetableEntry{}
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "success", "entries": items, "date": schoolLocalDate})
 }
 
 func(h *TimetableHandler) ListEntries(c *gin.Context){
