@@ -214,6 +214,8 @@ jobs:
         env:
           STAFF_SUBSTITUTION_RUNTIME_DB_USER: school_runtime
           STAFF_SUBSTITUTION_RUNTIME_DB_PASSWORD: ci-runtime-only
+          TIMETABLE_PUBLISHER_DB_USER: school_timetable_publisher
+          TIMETABLE_PUBLISHER_DB_PASSWORD: ci-publisher-only
         run: go test -count=1 -p 1 ./...
 
       - name: Exercise publication fingerprint provisioning and emergency revocation scripts
