@@ -283,6 +283,67 @@ type timetablePublicationQueryer interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
+// loadTimetablePublicationLedger validates and loads the complete immutable
+// ledger once so operational week reads can resolve many sections/dates from a
+// single consistent publication snapshot.
+func loadTimetablePublicationLedger(
+	ctx context.Context,
+	queryer timetablePublicationQueryer,
+	schoolID, academicYearID int64,
+) ([]TimetablePublication, error) {
+	if queryer == nil || schoolID <= 0 || academicYearID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	var unpublishedLedgerEntry bool
+	if err := queryer.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM public.timetable_publications publication
+			JOIN public.timetable_versions version
+			  ON version.id = publication.timetable_version_id
+			 AND version.school_id = publication.school_id
+			 AND version.academic_year_id = publication.academic_year_id
+			WHERE publication.school_id = $1
+			  AND publication.academic_year_id = $2
+			  AND version.status <> 'published'
+		)
+	`, schoolID, academicYearID).Scan(&unpublishedLedgerEntry); err != nil {
+		return nil, fmt.Errorf("verify publication ledger version states: %w", err)
+	}
+	if unpublishedLedgerEntry {
+		return nil, fmt.Errorf("publication ledger contains a version that is not published")
+	}
+	rows, err := queryer.Query(ctx, `
+		SELECT id, school_id, academic_year_id, scope_type, section_id,
+		       day_scope_type, weekday_mask, priority, timetable_version_id,
+		       to_char(effective_from, 'YYYY-MM-DD'), supersedes_publication_id
+		FROM public.timetable_publications
+		WHERE school_id = $1 AND academic_year_id = $2
+		ORDER BY scope_type, COALESCE(section_id, 0), day_scope_type,
+		         weekday_mask, effective_from, id
+	`, schoolID, academicYearID)
+	if err != nil {
+		return nil, fmt.Errorf("list timetable publication ledger: %w", err)
+	}
+	defer rows.Close()
+	publications := make([]TimetablePublication, 0)
+	for rows.Next() {
+		var item TimetablePublication
+		if err := rows.Scan(
+			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.ScopeType,
+			&item.SectionID, &item.DayScopeType, &item.WeekdayMask, &item.Priority,
+			&item.TimetableVersionID, &item.EffectiveFrom, &item.SupersedesPublicationID,
+		); err != nil {
+			return nil, fmt.Errorf("scan timetable publication ledger: %w", err)
+		}
+		publications = append(publications, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate timetable publication ledger: %w", err)
+	}
+	return publications, nil
+}
+
 // loadTimetablePublicationSnapshot reads the academic-year bounds, validates
 // the section and every publication version state, then loads the complete
 // append-only ledger. The caller owns the transaction/authorization boundary.
@@ -318,54 +379,9 @@ func loadTimetablePublicationSnapshot(
 		return "", "", nil, ErrTimetableNotFound
 	}
 
-	var unpublishedLedgerEntry bool
-	if err := queryer.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM public.timetable_publications publication
-			JOIN public.timetable_versions version
-			  ON version.id = publication.timetable_version_id
-			 AND version.school_id = publication.school_id
-			 AND version.academic_year_id = publication.academic_year_id
-			WHERE publication.school_id = $1
-			  AND publication.academic_year_id = $2
-			  AND version.status <> 'published'
-		)
-	`, schoolID, academicYearID).Scan(&unpublishedLedgerEntry); err != nil {
-		return "", "", nil, fmt.Errorf("verify publication ledger version states: %w", err)
-	}
-	if unpublishedLedgerEntry {
-		return "", "", nil, fmt.Errorf("publication ledger contains a version that is not published")
-	}
-
-	rows, err := queryer.Query(ctx, `
-		SELECT id, school_id, academic_year_id, scope_type, section_id,
-		       day_scope_type, weekday_mask, priority, timetable_version_id,
-		       to_char(effective_from, 'YYYY-MM-DD'), supersedes_publication_id
-		FROM public.timetable_publications
-		WHERE school_id = $1 AND academic_year_id = $2
-		ORDER BY scope_type, COALESCE(section_id, 0), day_scope_type,
-		         weekday_mask, effective_from, id
-	`, schoolID, academicYearID)
+	publications, err := loadTimetablePublicationLedger(ctx, queryer, schoolID, academicYearID)
 	if err != nil {
-		return "", "", nil, fmt.Errorf("list timetable publication ledger: %w", err)
-	}
-	defer rows.Close()
-
-	publications := make([]TimetablePublication, 0)
-	for rows.Next() {
-		var item TimetablePublication
-		if err := rows.Scan(
-			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.ScopeType,
-			&item.SectionID, &item.DayScopeType, &item.WeekdayMask, &item.Priority,
-			&item.TimetableVersionID, &item.EffectiveFrom, &item.SupersedesPublicationID,
-		); err != nil {
-			return "", "", nil, fmt.Errorf("scan timetable publication ledger: %w", err)
-		}
-		publications = append(publications, item)
-	}
-	if err := rows.Err(); err != nil {
-		return "", "", nil, fmt.Errorf("iterate timetable publication ledger: %w", err)
+		return "", "", nil, err
 	}
 	return academicYearStart, academicYearEndExclusive, publications, nil
 }
@@ -415,14 +431,11 @@ func (r *AcademicRepository) ListPublishedTimetableEntriesForDate(
 		return items, ErrInvalidTimetableInput
 	}
 
-	tx, err := r.db.Begin(ctx)
+	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return nil, fmt.Errorf("begin resolved timetable read: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"); err != nil {
-		return nil, fmt.Errorf("set resolved timetable snapshot isolation: %w", err)
-	}
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.read"); err != nil {
 		return nil, err
 	}

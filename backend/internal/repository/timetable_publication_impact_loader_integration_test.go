@@ -339,6 +339,86 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("publication audit rows=%d, want exactly 1", publicationCount)
 	}
 
+	// The operational weekly view must resolve each weekday independently:
+	// Monday uses the published school default/section override, Tuesday falls
+	// back to the legacy baseline, and an unpublished Wednesday draft stays hidden.
+	var legacyPeriodID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		INSERT INTO public.timetable_periods
+			(school_id,academic_year_id,period_number,name,starts_at,ends_at,is_break)
+		VALUES($1,$2,2,'Legacy Tuesday Period',TIME '11:00',TIME '11:40',FALSE)
+		RETURNING id
+	`, fixture.schoolID, academicYearID).Scan(&legacyPeriodID); err != nil {
+		t.Fatalf("create legacy fallback period: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, `
+		INSERT INTO public.timetable_entries
+			(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,
+			 teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,
+			 updated_by_principal_id,timetable_version_id)
+		VALUES($1,$2,$3,$4,$5,$6,$7,2,$8,$8,NULL)
+	`, fixture.schoolID, academicYearID, sectionID, subjectID, teacherID,
+		assignmentID, legacyPeriodID, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("create legacy Tuesday entry: %v", err)
+	}
+
+	draftWednesday, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: academicYearID, ScopeType: "school_default",
+		DayScopeType: "selected_weekdays", WeekdayMask: 4, Priority: 5, Name: "Unpublished Wednesday draft",
+	})
+	if err != nil { t.Fatalf("create unpublished Wednesday draft: %v", err) }
+	draftWednesdaySet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, draftWednesday.ID, "Draft Wednesday clock", 1)
+	if err != nil { t.Fatalf("create unpublished Wednesday timing set: %v", err) }
+	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, draftWednesday.ID, 3, "working", &draftWednesdaySet.ID); err != nil {
+		t.Fatalf("set unpublished Wednesday working: %v", err)
+	}
+	draftWednesdayPeriod, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, draftWednesday.ID, draftWednesdaySet.ID, 1, "Draft Wednesday Period", "12:00", "12:40", false)
+	if err != nil { t.Fatalf("create unpublished Wednesday period: %v", err) }
+	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, draftWednesday.ID, sectionID, assignmentID, draftWednesdayPeriod.ID, 3, nil); err != nil {
+		t.Fatalf("create unpublished Wednesday entry: %v", err)
+	}
+
+	operationalWeek, err := listOperationalTimetableWeek(ctx, fixture.pool, fixture.schoolID, academicYearID, 0, effectiveFrom)
+	if err != nil { t.Fatalf("load date-effective operational week: %v", err) }
+	if !operationalWeek.HasPublishedTimetable || len(operationalWeek.Entries) != 3 {
+		t.Fatalf("operational week published=%v entries=%d, want published=true and Monday default+override plus legacy Tuesday",
+			operationalWeek.HasPublishedTimetable, len(operationalWeek.Entries))
+	}
+	seenDefault, seenOverride, seenLegacy := false, false, false
+	seenDraft := false
+	for _, entry := range operationalWeek.Entries {
+		switch {
+		case entry.EffectiveDate == effectiveFrom && entry.SectionID == sectionID &&
+			entry.TimetableVersionID != nil && *entry.TimetableVersionID == version.ID:
+			seenDefault = true
+		case entry.EffectiveDate == effectiveFrom && entry.SectionID == overrideSectionID &&
+			entry.TimetableVersionID != nil && *entry.TimetableVersionID == overrideVersion.ID:
+			seenOverride = true
+		case entry.EffectiveDate == timeMustAddDays(t, effectiveFrom, 1) && entry.SectionID == sectionID &&
+			entry.TimetableVersionID == nil && entry.PeriodID == legacyPeriodID:
+			seenLegacy = true
+		case entry.TimetableVersionID != nil && *entry.TimetableVersionID == draftWednesday.ID:
+			seenDraft = true
+		}
+	}
+	if !seenDefault || !seenOverride || !seenLegacy || seenDraft {
+		t.Fatalf("operational week selection mismatch: default=%v override=%v legacy=%v draft=%v entries=%+v",
+			seenDefault, seenOverride, seenLegacy, seenDraft, operationalWeek.Entries)
+	}
+	periodIDs := make(map[int64]bool, len(operationalWeek.Periods))
+	for _, period := range operationalWeek.Periods { periodIDs[period.ID] = true }
+	if !periodIDs[period.ID] || !periodIDs[overridePeriod.ID] || !periodIDs[legacyPeriodID] || periodIDs[draftWednesdayPeriod.ID] {
+		t.Fatalf("operational period catalogue mismatch: periods=%+v", operationalWeek.Periods)
+	}
+
+	previousWeekOf := timeMustAddDays(t, effectiveFrom, -7)
+	previousWeek, err := listOperationalTimetableWeek(ctx, fixture.pool, fixture.schoolID, academicYearID, 0, previousWeekOf)
+	if err != nil { t.Fatalf("load pre-publication legacy week: %v", err) }
+	if previousWeek.HasPublishedTimetable || len(previousWeek.Entries) != 1 ||
+		previousWeek.Entries[0].TimetableVersionID != nil || previousWeek.Entries[0].PeriodID != legacyPeriodID {
+		t.Fatalf("pre-publication week should remain legacy-only: %+v", previousWeek)
+	}
+
 	// Publisher-first order: hold the draft row so publication acquires the
 	// timezone SHARE lock and schedule mutex before it blocks inside V129.
 	// Then queue an exclusive timezone update ahead of a competing writer.
@@ -530,4 +610,11 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	}
 	if winnerLedgerCount != 1 { t.Fatalf("winning publication ledger rows=%d, want exactly one", winnerLedgerCount) }
 
+}
+
+func timeMustAddDays(t *testing.T, date string, days int) string {
+	t.Helper()
+	parsed, err := time.Parse("2006-01-02", date)
+	if err != nil { t.Fatalf("parse fixture date %q: %v", date, err) }
+	return parsed.AddDate(0, 0, days).Format("2006-01-02")
 }
