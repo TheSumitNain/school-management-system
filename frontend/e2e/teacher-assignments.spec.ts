@@ -799,6 +799,11 @@ test("a delayed end preview cannot overwrite a newer revoke preview", async ({ p
   await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.one" }));
   await page.getByRole("button", { name: "End assignment", exact: true }).click();
   await expect.poll(() => firstPreviewCalls).toBe(1);
+  // The end dialog is modal, so close it before starting a newer lifecycle
+  // action. Its delayed preview may still resolve, but must not replace the
+  // subsequent revoke preview or reopen stale end state.
+  const endDialog = page.getByRole("dialog", { name: "End assignment" });
+  await endDialog.getByRole("button", { name: "Cancel" }).click();
 
   await openAssignmentRowMenu(subjectRows.filter({ hasText: "teacher.two" }));
   await page.getByRole("button", { name: "Revoke", exact: true }).click();
