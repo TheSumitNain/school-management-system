@@ -68,11 +68,13 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
   if summerP1 == winterP1 { t.Fatal("different timing sets unexpectedly shared a period ID") }
 
   // Adjacent half-open periods are valid within one timing set.
-  if _, err := fixture.pool.Exec(ctx, `
+  var summerP2 int64
+  if err := fixture.pool.QueryRow(ctx, `
     INSERT INTO public.timetable_periods
       (school_id,academic_year_id,timing_set_id,period_number,name,starts_at,ends_at)
-    VALUES($1,$2,$3,2,'Summer P2',TIME '09:40',TIME '10:20')`,
-    fixture.schoolID, yearID, timingA); err != nil {
+    VALUES($1,$2,$3,2,'Summer P2',TIME '09:40',TIME '10:20')
+    RETURNING id`,
+    fixture.schoolID, yearID, timingA).Scan(&summerP2); err != nil {
     t.Fatalf("adjacent Summer period should be accepted: %v", err)
   }
 
@@ -189,4 +191,37 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
     VALUES($1,$2,2,'Overlapping legacy P2',TIME '12:30',TIME '13:10')`,
     fixture.schoolID, yearID)
   requirePostgresSQLState(t, err, "23514")
+
+  // Repository reordering swaps only adjacent periods within the selected
+  // draft timing set, preserves linked entry identity, and rejects boundaries
+  // and period IDs owned by another timing set.
+  repo := NewAcademicRepository(fixture.pool)
+  reordered, err := repo.ReorderTimetableTimingSetPeriod(
+    ctx, fixture.adminPrincipalID, fixture.schoolID, yearID, versionA, timingA, summerP1, "down",
+  )
+  if err != nil { t.Fatalf("move Summer P1 down: %v", err) }
+  numbers := make(map[int64]int, len(reordered))
+  for _, period := range reordered { numbers[period.ID] = period.PeriodNumber }
+  if numbers[summerP1] != 2 || numbers[summerP2] != 1 {
+    t.Fatalf("adjacent swap did not reorder only the selected timing set: P1=%d P2=%d", numbers[summerP1], numbers[summerP2])
+  }
+  if _, err := repo.ReorderTimetableTimingSetPeriod(
+    ctx, fixture.adminPrincipalID, fixture.schoolID, yearID, versionA, timingA, summerP1, "down",
+  ); err != ErrTimetablePeriodBoundary {
+    t.Fatalf("moving last period down should hit boundary, got %v", err)
+  }
+  restored, err := repo.ReorderTimetableTimingSetPeriod(
+    ctx, fixture.adminPrincipalID, fixture.schoolID, yearID, versionA, timingA, summerP1, "up",
+  )
+  if err != nil { t.Fatalf("restore Summer P1 order: %v", err) }
+  numbers = make(map[int64]int, len(restored))
+  for _, period := range restored { numbers[period.ID] = period.PeriodNumber }
+  if numbers[summerP1] != 1 || numbers[summerP2] != 2 {
+    t.Fatalf("reverse adjacent swap did not restore original order: P1=%d P2=%d", numbers[summerP1], numbers[summerP2])
+  }
+  if _, err := repo.ReorderTimetableTimingSetPeriod(
+    ctx, fixture.adminPrincipalID, fixture.schoolID, yearID, versionA, timingA, winterP1, "up",
+  ); err != ErrTimetableNotFound {
+    t.Fatalf("period from another timing set should not be reorderable: %v", err)
+  }
 }
