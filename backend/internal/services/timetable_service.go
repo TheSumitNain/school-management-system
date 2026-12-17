@@ -42,6 +42,22 @@ type timetableOperationalWeekRepository interface {
 	ListOperationalTimetableWeek(context.Context, int64, int64, int64, int64, string) (*repository.OperationalTimetableWeek, error)
 }
 
+type timetableOperationalWorkloadRepository interface {
+	ListOperationalTeacherWorkloadReport(context.Context, int64, int64, int64, string) ([]repository.TeacherWorkloadReportRow, error)
+}
+
+func (s *TimetableService) OperationalWorkloadReport(ctx context.Context, actorID, schoolID, yearID int64, weekOf string) ([]repository.TeacherWorkloadReportRow, error) {
+	if s == nil || s.repository == nil {
+		return nil, repository.ErrTimetableAccessDenied
+	}
+	repo, ok := s.repository.(timetableOperationalWorkloadRepository)
+	if !ok {
+		return nil, repository.ErrTimetableAccessDenied
+	}
+	return repo.ListOperationalTeacherWorkloadReport(ctx, actorID, schoolID, yearID, weekOf)
+}
+
+
 func (s *TimetableService) OperationalWeek(ctx context.Context, actorID, schoolID, yearID, sectionID int64, weekOf string) (*repository.OperationalTimetableWeek, error) {
 	if s == nil || s.repository == nil {
 		return nil, repository.ErrTimetableAccessDenied

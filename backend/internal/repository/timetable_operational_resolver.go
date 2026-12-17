@@ -362,3 +362,149 @@ func (r *AcademicRepository) ListOperationalTimetableWeek(
 	}
 	return result, nil
 }
+
+// ListOperationalTeacherWorkloadReport aggregates only the effective timetable
+// selected for each school-local day in the requested week. Draft and
+// superseded version rows are excluded by the shared operational resolver;
+// legacy rows remain visible only on days without a selected publication.
+func (r *AcademicRepository) ListOperationalTeacherWorkloadReport(
+	ctx context.Context,
+	actorID, schoolID, academicYearID int64,
+	weekOf string,
+) ([]TeacherWorkloadReportRow, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || academicYearID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin operational teacher workload read: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"); err != nil {
+		return nil, fmt.Errorf("set operational workload snapshot isolation: %w", err)
+	}
+	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.read"); err != nil {
+		return nil, err
+	}
+	teacherOnly, err := isTeacherWithoutSchoolAdmin(ctx, tx, actorID, schoolID)
+	if err != nil {
+		return nil, fmt.Errorf("check operational workload teacher boundary: %w", err)
+	}
+	if teacherOnly {
+		eligible, eligibilityErr := isActiveTeachingStaff(ctx, tx, actorID, schoolID)
+		if eligibilityErr != nil {
+			return nil, eligibilityErr
+		}
+		if !eligible {
+			return nil, ErrTimetableAccessDenied
+		}
+	}
+	week, err := listOperationalTimetableWeek(ctx, tx, schoolID, academicYearID, 0, weekOf)
+	if err != nil {
+		return nil, err
+	}
+
+	type staffSummary struct {
+		principalID int64
+		name string
+		employeeCode string
+		designation string
+		employmentStatus string
+		loginStatus string
+	}
+	staffRows, err := tx.Query(ctx, `
+		SELECT sp.principal_id,sp.full_name,sp.employee_code,COALESCE(sp.designation,''),sp.employment_status,ap.status
+		FROM public.staff_profiles sp
+		JOIN public.users u ON u.principal_id=sp.principal_id AND u.school_id=sp.school_id
+		JOIN public.auth_principals ap ON ap.id=sp.principal_id AND ap.principal_type='staff'
+		WHERE sp.school_id=$1 AND (NOT $2 OR sp.principal_id=$3)
+		ORDER BY lower(sp.full_name),sp.principal_id
+	`, schoolID, teacherOnly, actorID)
+	if err != nil {
+		return nil, fmt.Errorf("list staff for operational workload report: %w", err)
+	}
+	staff := make([]staffSummary, 0)
+	staffByID := make(map[int64]staffSummary)
+	for staffRows.Next() {
+		var item staffSummary
+		if err := staffRows.Scan(&item.principalID, &item.name, &item.employeeCode, &item.designation, &item.employmentStatus, &item.loginStatus); err != nil {
+			staffRows.Close()
+			return nil, fmt.Errorf("scan operational workload staff: %w", err)
+		}
+		staff = append(staff, item)
+		staffByID[item.principalID] = item
+	}
+	if err := staffRows.Err(); err != nil {
+		staffRows.Close()
+		return nil, fmt.Errorf("iterate operational workload staff: %w", err)
+	}
+	staffRows.Close()
+
+	type workloadKey struct { teacherID int64; weekday int }
+	type workloadAccumulator struct {
+		row TeacherWorkloadReportRow
+		sections map[int64]struct{}
+		subjects map[int64]struct{}
+	}
+	accumulators := make(map[workloadKey]*workloadAccumulator)
+	for _, entry := range week.Entries {
+		if teacherOnly && entry.TeacherPrincipalID != actorID {
+			continue
+		}
+		person, exists := staffByID[entry.TeacherPrincipalID]
+		if !exists {
+			return nil, fmt.Errorf("operational timetable teacher %d has no same-school staff profile", entry.TeacherPrincipalID)
+		}
+		key := workloadKey{teacherID: entry.TeacherPrincipalID, weekday: entry.DayOfWeek}
+		acc := accumulators[key]
+		if acc == nil {
+			acc = &workloadAccumulator{
+				row: TeacherWorkloadReportRow{
+					TeacherPrincipalID: person.principalID, TeacherName: person.name,
+					EmployeeCode: person.employeeCode, Designation: person.designation,
+					EmploymentStatus: person.employmentStatus, LoginStatus: person.loginStatus,
+					DayOfWeek: entry.DayOfWeek,
+				},
+				sections: make(map[int64]struct{}), subjects: make(map[int64]struct{}),
+			}
+			accumulators[key] = acc
+		}
+		acc.row.ScheduledPeriods++
+		acc.sections[entry.SectionID] = struct{}{}
+		acc.subjects[entry.SubjectID] = struct{}{}
+		if acc.row.FirstPeriod == nil || entry.PeriodNumber < *acc.row.FirstPeriod {
+			n := entry.PeriodNumber
+			acc.row.FirstPeriod = &n
+		}
+		if acc.row.LastPeriod == nil || entry.PeriodNumber > *acc.row.LastPeriod {
+			n := entry.PeriodNumber
+			acc.row.LastPeriod = &n
+		}
+	}
+	result := make([]TeacherWorkloadReportRow, 0, len(staff))
+	for _, person := range staff {
+		hasWorkload := false
+		for weekday := 1; weekday <= 7; weekday++ {
+			acc := accumulators[workloadKey{teacherID: person.principalID, weekday: weekday}]
+			if acc == nil {
+				continue
+			}
+			acc.row.DistinctSections = len(acc.sections)
+			acc.row.DistinctSubjects = len(acc.subjects)
+			result = append(result, acc.row)
+			hasWorkload = true
+		}
+		if !hasWorkload {
+			result = append(result, TeacherWorkloadReportRow{
+				TeacherPrincipalID: person.principalID, TeacherName: person.name,
+				EmployeeCode: person.employeeCode, Designation: person.designation,
+				EmploymentStatus: person.employmentStatus, LoginStatus: person.loginStatus,
+				DayOfWeek: 0,
+			})
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit operational teacher workload read: %w", err)
+	}
+	return result, nil
+}

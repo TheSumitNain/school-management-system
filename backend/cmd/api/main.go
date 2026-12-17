@@ -468,6 +468,7 @@ func setupRouterWithHandlers(
 		router.POST("/school/timetable/periods/:periodID/reorder", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.ReorderPeriod)
 		router.GET("/school/timetable/my-substitution-covers", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.MySubstitutionCovers)
 		router.GET("/school/timetable/substitution-lesson-options", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.SubstitutionLessonOptions)
+		router.GET("/school/timetable/operational-workload-report", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.OperationalWorkloadReport)
 		router.GET("/school/timetable/operational-week", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.OperationalWeek)
 		router.GET("/school/timetable/resolved-entries", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ResolvedEntriesForDate)
 		router.GET("/school/timetable/entries", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListEntries)

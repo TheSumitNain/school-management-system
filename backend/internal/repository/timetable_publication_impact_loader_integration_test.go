@@ -420,6 +420,25 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("operational week selection mismatch: default=%v override=%v legacy=%v draft=%v entries=%+v",
 			seenDefault, seenOverride, seenLegacy, seenDraft, operationalWeek.Entries)
 	}
+	workloads, err := NewAcademicRepository(fixture.pool).ListOperationalTeacherWorkloadReport(
+		ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, effectiveFrom,
+	)
+	if err != nil { t.Fatalf("load date-effective operational workload report: %v", err) }
+	mondayWorkload, tuesdayWorkload := false, false
+	for _, workload := range workloads {
+		if workload.TeacherPrincipalID != teacherID { continue }
+		switch workload.DayOfWeek {
+		case 1:
+			mondayWorkload = workload.ScheduledPeriods == 2 && workload.DistinctSections == 2 && workload.DistinctSubjects == 1
+		case 2:
+			tuesdayWorkload = workload.ScheduledPeriods == 1 && workload.DistinctSections == 1 && workload.DistinctSubjects == 1
+		case 3:
+			t.Fatalf("unpublished Wednesday draft leaked into workload report: %+v", workload)
+		}
+	}
+	if !mondayWorkload || !tuesdayWorkload {
+		t.Fatalf("operational workload did not match published/default/override and legacy fallback entries: %+v", workloads)
+	}
 	periodIDs := make(map[int64]bool, len(operationalWeek.Periods))
 	for _, period := range operationalWeek.Periods { periodIDs[period.ID] = true }
 	if !periodIDs[period.ID] || !periodIDs[overridePeriod.ID] || !periodIDs[legacyPeriodID] || periodIDs[draftWednesdayPeriod.ID] {

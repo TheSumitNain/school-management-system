@@ -63,6 +63,11 @@ type timetableOperationalWeekService interface {
 	OperationalWeek(context.Context, int64, int64, int64, int64, string) (*repository.OperationalTimetableWeek, error)
 }
 
+type timetableOperationalWorkloadService interface {
+	OperationalWorkloadReport(context.Context, int64, int64, int64, string) ([]repository.TeacherWorkloadReportRow, error)
+}
+
+
 
 
 type timetableTimingSetPeriodReorderService interface {
@@ -199,6 +204,33 @@ func (h *TimetableHandler) ReorderTimingSetPeriod(c *gin.Context) {
  items, err := service.ReorderTimingSetPeriod(timetableOperationContext(c), actor, school, req.AcademicYearID, versionID, timingSetID, periodID, req.Direction)
  if err != nil { timetableError(c, err, "Version timetable period"); return }
  c.JSON(http.StatusOK, gin.H{"status":"success","periods":items})
+}
+
+func (h *TimetableHandler) OperationalWorkloadReport(c *gin.Context) {
+	actor, school, ok := h.ready(c)
+	if !ok {
+		return
+	}
+	yearID, yearOK := timetableQueryID(c, "academic_year_id")
+	if !yearOK {
+		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "academic_year_id is required"})
+		return
+	}
+	weekOf := strings.TrimSpace(c.Query("week_of"))
+	service, supported := h.service.(timetableOperationalWorkloadService)
+	if !supported {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "error", "message": "Operational workload report is unavailable"})
+		return
+	}
+	items, err := service.OperationalWorkloadReport(timetableOperationContext(c), actor, school, yearID, weekOf)
+	if err != nil {
+		timetableError(c, err, "Operational workload report")
+		return
+	}
+	if items == nil {
+		items = []repository.TeacherWorkloadReportRow{}
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "success", "workloads": items, "week_of": weekOf})
 }
 
 func (h *TimetableHandler) OperationalWeek(c *gin.Context) {
