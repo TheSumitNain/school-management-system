@@ -13,6 +13,16 @@ When the user says **SMS-CONTINUE** or **aage chalo**, treat it as an instructio
 
 This rule is permanent for subsequent SMS-CONTINUE/aage-chalo turns and applies together with all existing project safety, branch, testing, and commit rules.
 
+## CURRENT STATUS — Publisher deployment requirements handover documented (2026-12-17)
+
+- **DONE (docs):** Added `docs/product/TIMETABLE-PUBLISHER-DEPLOYMENT-REQUIREMENTS.md` as the single discovery/handover worksheet for deployment and DBA owners. It maps every required fact to its owner, exact repository config/script/migration/audit path, evidence requirement, capacity formula, and production safety gate.
+- **CONFIG PATHS VERIFIED:** Documented `TIMETABLE_PUBLISHER_DB_MAX_CONNS`, `TIMETABLE_PUBLISHER_DB_USER`, `TIMETABLE_PUBLISHER_DB_PASSWORD`, `TIMETABLE_PUBLICATION_SIGNING_KEY_ID`, and `TIMETABLE_PUBLICATION_SIGNING_KEY`, plus shared DB/TLS settings and API pool lifecycle files.
+- **IMPORTANT CAPACITY FACT:** `backend/scripts/provision_timetable_publisher_role.sql` currently enforces a role-wide connection limit of 8. This is not the per-process pool maximum; total publisher connections across all enabled API processes must fit the role and PostgreSQL budgets. If 8 must change, review the source contract and safety tests before provisioning.
+- **UNKNOWN / NOT GUESSED:** Deployment platform/configuration page, maximum simultaneous replicas including surge/autoscaling, PostgreSQL version/`max_connections` and reserved capacity, runtime pool ceilings, other client demand, and operations reserve remain TBD for platform/DBA owners.
+- **NEXT PENDING:** Collect those non-secret facts using the new worksheet, calculate/review the per-process publisher pool maximum, and only then plan deployment configuration. Do not set a guessed value.
+- **SAFETY:** Documentation-only commit `8fd7ceb999f90b3adc419e397f9e5da8098cf779`. No tests/CI rerun (docs-only), database, migration, role/ACL, secret, deployment, publisher activation or UI page was changed. School-admin publish flow remains one simple action.
+
+
 
 ## CURRENT STATUS — V135 runtime cover-creation integration correction (2026-12-17)
 
