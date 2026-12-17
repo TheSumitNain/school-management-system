@@ -480,3 +480,59 @@ func TestListPublishedTimetableEntriesForDatePostgresIntegration(t *testing.T) {
 		t.Fatalf("Tuesday entries=%d; want 0", len(empty))
 	}
 }
+
+
+func TestV136AssignmentEndOutOfYearLegacyDependencyPostgresIntegration(t *testing.T) {
+	f := newV134AssignmentEndFixture(t)
+	if _, err := f.pool.Exec(f.ctx, `
+		UPDATE public.academic_years
+		   SET ends_on = $2::date
+		 WHERE id = $1 AND school_id = $3
+	`, f.yearID, f.todayDate, f.schoolID); err != nil {
+		t.Fatalf("set academic-year end to the assignment end date: %v", err)
+	}
+	f.addLegacyEntry(t)
+
+	preview, err := NewAcademicRepository(f.pool).PreviewTeacherSubjectAssignmentDependencies(
+		f.ctx, f.actorID, f.schoolID, f.assignmentID, f.today,
+	)
+	if err != nil {
+		t.Fatalf("preview legacy dependency with no in-year future occurrence: %v", err)
+	}
+	if len(preview.Dependencies) != 1 ||
+		preview.Dependencies[0].DependencyKind != "out_of_year" ||
+		preview.Dependencies[0].RequiresResolution ||
+		preview.Dependencies[0].BlocksAssignmentEnd {
+		t.Fatalf("out-of-year legacy dependency preview = %+v; want retained, non-blocking dependency", preview.Dependencies)
+	}
+
+	result, err := NewAcademicRepository(f.pool).EndTeacherSubjectAssignmentWithResolutions(
+		f.ctx, f.actorID, f.schoolID, f.assignmentID, f.today, nil,
+	)
+	if err != nil {
+		t.Fatalf("end assignment when the next legacy occurrence is outside the academic year: %v", err)
+	}
+	if result.RemovedEntries != 0 || result.ReplacedEntries != 0 {
+		t.Fatalf("out-of-year legacy entry was changed: %+v", result)
+	}
+	var effectiveTo string
+	if err := f.pool.QueryRow(f.ctx, `
+		SELECT to_char(effective_to, 'YYYY-MM-DD')
+		FROM public.teacher_subject_assignments WHERE id = $1
+	`, f.assignmentID).Scan(&effectiveTo); err != nil {
+		t.Fatalf("verify assignment end date: %v", err)
+	}
+	if effectiveTo != f.todayDate {
+		t.Fatalf("assignment effective_to=%s; want %s", effectiveTo, f.todayDate)
+	}
+	var retained int
+	if err := f.pool.QueryRow(f.ctx, `
+		SELECT count(*) FROM public.timetable_entries
+		WHERE teacher_subject_assignment_id = $1
+	`, f.assignmentID).Scan(&retained); err != nil {
+		t.Fatalf("verify legacy timetable row retained: %v", err)
+	}
+	if retained != 1 {
+		t.Fatalf("retained legacy timetable rows=%d; want 1 unchanged row", retained)
+	}
+}

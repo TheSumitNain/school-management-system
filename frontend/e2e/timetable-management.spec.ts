@@ -99,7 +99,7 @@ test("published operational timetable renders date-effective periods and navigat
       return;
     }
     if (path === "/auth/me") {
-      await route.fulfill({ json: { principal_id: 112, principal_type: "staff", school_id: 10, username: "e2e-timetable-admin", permissions: ["timetable.read", "timetable.manage"] } });
+      await route.fulfill({ json: { principal_id: 112, principal_type: "staff", school_id: 10, username: "e2e-timetable-admin", permissions: ["timetable.read", "timetable.manage", "classes.read"] } });
       return;
     }
     if (path === "/school/timetable/current-year") {

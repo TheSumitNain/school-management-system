@@ -213,22 +213,33 @@ func classifyTeacherAssignmentTimetableEntries(
 	classifications := make(map[int64]string, len(entries))
 	hasVersionedEntry := false
 	for _, entry := range entries {
-		if entry.TimetableVersionID == nil {
-			classifications[entry.ID] = "legacy"
-			continue
+		if entry.TimetableVersionID != nil {
+			hasVersionedEntry = true
 		}
-		hasVersionedEntry = true
-	}
-	if !hasVersionedEntry {
-		return classifications, nil
 	}
 
-	yearStart, yearEndExclusive, publications, err := loadTimetablePublicationSnapshot(
-		ctx, tx, schoolID, yearID, sectionID,
-	)
-	if err != nil {
-		return nil, err
+	var yearStart, yearEndExclusive string
+	var publications []TimetablePublication
+	var err error
+	if hasVersionedEntry {
+		yearStart, yearEndExclusive, publications, err = loadTimetablePublicationSnapshot(
+			ctx, tx, schoolID, yearID, sectionID,
+		)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		err = tx.QueryRow(ctx, `
+			SELECT to_char(starts_on, 'YYYY-MM-DD'),
+			       to_char(ends_on + 1, 'YYYY-MM-DD')
+			FROM public.academic_years
+			WHERE id = $1 AND school_id = $2
+		`, yearID, schoolID).Scan(&yearStart, &yearEndExclusive)
+		if err != nil {
+			return nil, fmt.Errorf("load academic year for assignment dependency classification: %w", err)
+		}
 	}
+
 	endDate := effectiveTo.Format("2006-01-02")
 	parsedEnd, err := parseTimetablePublicationDate(endDate)
 	if err != nil {
@@ -245,11 +256,15 @@ func classifyTeacherAssignmentTimetableEntries(
 	if parsedEnd.Before(parsedYearStart) || !parsedEnd.Before(parsedYearEnd) {
 		return nil, ErrInvalidAcademicInput
 	}
-	// Validate the complete ledger even when every linked row is still a draft.
-	if _, err := ResolveTimetablePublicationForDate(
-		publications, schoolID, yearID, sectionID, endDate, yearStart, yearEndExclusive,
-	); err != nil {
-		return nil, fmt.Errorf("validate complete timetable publication ledger: %w", err)
+
+	if hasVersionedEntry {
+		// Validate the complete ledger even when every linked versioned row is
+		// still a draft or its next occurrence is outside the academic year.
+		if _, err := ResolveTimetablePublicationForDate(
+			publications, schoolID, yearID, sectionID, endDate, yearStart, yearEndExclusive,
+		); err != nil {
+			return nil, fmt.Errorf("validate complete timetable publication ledger: %w", err)
+		}
 	}
 
 	publicationVersions := make(map[int64]struct{}, len(publications))
@@ -258,8 +273,20 @@ func classifyTeacherAssignmentTimetableEntries(
 	}
 	for _, entry := range entries {
 		if entry.TimetableVersionID == nil {
+			_, inYear, occurrenceErr := nextTimetableEntryOccurrenceAfter(
+				endDate, yearEndExclusive, entry.DayOfWeek,
+			)
+			if occurrenceErr != nil {
+				return nil, fmt.Errorf("classify legacy timetable entry %d after assignment end: %w", entry.ID, occurrenceErr)
+			}
+			if inYear {
+				classifications[entry.ID] = "legacy"
+			} else {
+				classifications[entry.ID] = "out_of_year"
+			}
 			continue
 		}
+
 		versionID := *entry.TimetableVersionID
 		switch entry.VersionStatus {
 		case "draft":
@@ -272,14 +299,16 @@ func classifyTeacherAssignmentTimetableEntries(
 		default:
 			return nil, fmt.Errorf("linked timetable entry %d references an invalid timetable version state", entry.ID)
 		}
-		active, _, classifyErr := timetableEntryVersionIsSelectedAfterAssignmentEnd(
+		active, occurrence, classifyErr := timetableEntryVersionIsSelectedAfterAssignmentEnd(
 			publications, schoolID, yearID, entry.SectionID, versionID,
 			endDate, yearStart, yearEndExclusive, entry.DayOfWeek,
 		)
 		if classifyErr != nil {
 			return nil, fmt.Errorf("classify linked timetable entry %d after assignment end: %w", entry.ID, classifyErr)
 		}
-		if active {
+		if occurrence == "" {
+			classifications[entry.ID] = "out_of_year"
+		} else if active {
 			classifications[entry.ID] = "published_active"
 		} else {
 			classifications[entry.ID] = "published_superseded"
@@ -370,7 +399,7 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 			legacyIDs = append(legacyIDs, entry.ID)
 		case "published_active":
 			return nil, ErrTimetablePublishedVersionImmutable
-		case "published_superseded", "draft":
+		case "published_superseded", "draft", "out_of_year":
 			// Immutable historical rows and unpublished draft rows are retained.
 		default:
 			return nil, ErrAcademicImpactChanged
