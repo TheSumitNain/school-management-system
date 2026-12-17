@@ -366,6 +366,34 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 			t.Fatalf("end with selected published dependency error=%v; want ErrTimetablePublishedVersionImmutable",err)
 		}
 	})
+	t.Run("confirmation reclassifies publication changes after preview",func(t *testing.T){
+		f:=newV134AssignmentEndFixture(t)
+		linkedVersionID:=f.addVersionedEntry(t,false,false,false)
+		preview,err:=NewAcademicRepository(f.pool).PreviewTeacherSubjectAssignmentDependencies(
+			f.ctx,f.actorID,f.schoolID,f.assignmentID,f.today,
+		)
+		if err!=nil{t.Fatalf("preview active published dependency: %v",err)}
+		if len(preview.Dependencies)!=1 || preview.Dependencies[0].DependencyKind!="published_active" {
+			t.Fatalf("initial preview = %+v; want active published dependency",preview.Dependencies)
+		}
+
+		// A section override is published after the preview. Confirmation must
+		// resolve the current ledger under the schedule mutex rather than trust
+		// the earlier preview's active-publication classification.
+		f.addSectionOverridePublication(t,127)
+		if _,err:=NewAcademicRepository(f.pool).EndTeacherSubjectAssignmentWithResolutions(
+			f.ctx,f.actorID,f.schoolID,f.assignmentID,f.today,nil,
+		);err!=nil{
+			t.Fatalf("confirmation did not reclassify the superseded linked version: %v",err)
+		}
+		var retained int
+		if err:=f.pool.QueryRow(f.ctx,`SELECT count(*) FROM timetable_entries
+			WHERE teacher_subject_assignment_id=$1 AND timetable_version_id=$2`,
+			f.assignmentID,linkedVersionID).Scan(&retained);err!=nil{
+			t.Fatalf("verify immutable linked row retained: %v",err)
+		}
+		if retained!=1{t.Fatalf("linked immutable rows retained=%d; want 1",retained)}
+	})
 	t.Run("section override replaces the default publication",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
 		linkedVersionID:=f.addVersionedEntry(t,false,false,false)
