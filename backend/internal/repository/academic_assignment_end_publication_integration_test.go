@@ -59,8 +59,7 @@ func newV134AssignmentEndFixture(t *testing.T) *v134AssignmentEndFixture {
 	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil {
 		t.Fatalf("lock V134 fixture schedule: %v", err)
 	}
-	var yearID, classID, sectionID, subjectID, assignmentID int64
-	teacherID := actorID
+	var yearID, classID, sectionID, subjectID, assignmentID, teacherID int64
 	if err := tx.QueryRow(ctx, `INSERT INTO public.academic_years(school_id,name,starts_on,ends_on,status)
 		VALUES($1,$2,$3::date,$4::date,'active') RETURNING id`,
 		schoolID, "V134 Assignment End "+suffix, yearStart, yearEnd).Scan(&yearID); err != nil {
@@ -77,6 +76,28 @@ func newV134AssignmentEndFixture(t *testing.T) *v134AssignmentEndFixture {
 	if err := tx.QueryRow(ctx, `INSERT INTO public.subjects(school_id,name)
 		VALUES($1,$2) RETURNING id`, schoolID, "V134 Subject "+suffix).Scan(&subjectID); err != nil {
 		t.Fatalf("create V134 subject: %v", err)
+	}
+	mobileNumber := fmt.Sprintf("9%09d", time.Now().UnixNano()%1_000_000_000)
+	if err := tx.QueryRow(ctx, `INSERT INTO public.users(school_id,username,password_hash,status)
+		VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id`,
+		schoolID, "v134-teacher-"+suffix).Scan(&teacherID); err != nil {
+		t.Fatalf("create V134 teacher account: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO public.staff_profiles
+		(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type)
+		VALUES($1,$2,$3,'V134 Teacher','Teacher',$4,'teaching')`,
+		teacherID, schoolID, "V134-"+suffix, mobileNumber); err != nil {
+		t.Fatalf("create V134 teacher profile: %v", err)
+	}
+	var teacherRoleID int64
+	if err := tx.QueryRow(ctx, `SELECT id FROM public.roles WHERE school_id=$1
+		AND principal_type='staff' AND scope_type='school'
+		AND role_key='teacher' AND is_system=TRUE`, schoolID).Scan(&teacherRoleID); err != nil {
+		t.Fatalf("load Teacher role: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO public.principal_roles(principal_id,role_id,assigned_by)
+		VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, teacherID, teacherRoleID, actorID); err != nil {
+		t.Fatalf("grant Teacher role to V134 teacher: %v", err)
 	}
 	if err := tx.QueryRow(ctx, `INSERT INTO public.teacher_subject_assignments
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
