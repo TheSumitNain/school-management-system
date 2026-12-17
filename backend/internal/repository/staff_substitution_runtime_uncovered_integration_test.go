@@ -79,7 +79,7 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 
 	// Keep the generated username within the database 3–32 character guard.
 	suffix := time.Now().UnixNano()
-	var teacherID int64
+	var teacherID, substituteID int64
 	if err := tx.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status)
 		VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,
 		schoolID, fmt.Sprintf("ru-%x", suffix)).Scan(&teacherID); err != nil {
@@ -96,7 +96,23 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 		t.Fatalf("assign fixture Teacher role: %v", err)
 	}
 
-	var yearID, classID, sectionID, subjectID, periodID, assignmentID, entryID int64
+	if err := tx.QueryRow(ctx, `INSERT INTO users(school_id,username,password_hash,status)
+		VALUES($1,$2,'integration-test-password-hash','active') RETURNING principal_id`,
+		schoolID, fmt.Sprintf("rs-%x", suffix)).Scan(&substituteID); err != nil {
+		t.Fatalf("create fixture substitute principal: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO staff_profiles
+		(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type)
+		VALUES($1,$2,$3,'Runtime Uncovered Substitute','Teacher','9876543211','teaching')`,
+		substituteID, schoolID, fmt.Sprintf("RUS-%d", suffix)); err != nil {
+		t.Fatalf("create fixture substitute profile: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO principal_roles(principal_id,role_id,assigned_by)
+		VALUES($1,$2,$3)`, substituteID, teacherRoleID, actorID); err != nil {
+		t.Fatalf("assign fixture substitute Teacher role: %v", err)
+	}
+
+	var yearID, classID, sectionID, subjectID, periodID, assignmentID, substituteAssignmentID, entryID int64
 	if err := tx.QueryRow(ctx, `INSERT INTO academic_years(school_id,name,starts_on,ends_on,status)
 		VALUES($1,$2,DATE '2026-04-01',DATE '2027-03-31','active') RETURNING id`,
 		schoolID, fmt.Sprintf("Runtime Uncovered AY %d", suffix)).Scan(&yearID); err != nil {
@@ -126,6 +142,13 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 		schoolID, yearID, sectionID, subjectID, teacherID, actorID).Scan(&assignmentID); err != nil {
 		t.Fatalf("create fixture teacher-subject assignment: %v", err)
 	}
+
+	if err := tx.QueryRow(ctx, `INSERT INTO teacher_subject_assignments
+		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
+		VALUES($1,$2,$3,$4,$5,$6,DATE '2026-04-01') RETURNING id`,
+		schoolID, yearID, sectionID, subjectID, substituteID, actorID).Scan(&substituteAssignmentID); err != nil {
+		t.Fatalf("create fixture substitute teacher-subject assignment: %v", err)
+	}
 	if err := tx.QueryRow(ctx, `INSERT INTO timetable_entries
 		(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,
 		 teacher_subject_assignment_id,period_id,day_of_week,room,created_by_principal_id,updated_by_principal_id)
@@ -150,32 +173,100 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 
 	repo := NewAcademicRepository(runtimePool)
 	const coverDate = "2027-01-04" // Monday, inside the fixture Academic Year.
+
+	publicationRepo := newTimetablePublicationIntegrationRepository(t, ctx, setupPool)
+	publishedEntryID, _ := createRuntimeSubstitutionVersionedEntry(t, ctx, publicationRepo, setupPool,
+		actorID, schoolID, yearID, sectionID, subjectID, teacherID, assignmentID,
+		"Runtime Published Cover Entry", "10:00", coverDate, true)
+	draftEntryID, _ := createRuntimeSubstitutionVersionedEntry(t, ctx, publicationRepo, setupPool,
+		actorID, schoolID, yearID, sectionID, subjectID, teacherID, assignmentID,
+		"Runtime Draft Cover Entry", "12:00", coverDate, false)
+	successorDate := "2027-01-11"
+	successorEntryID, _ := createRuntimeSubstitutionVersionedEntry(t, ctx, publicationRepo, setupPool,
+		actorID, schoolID, yearID, sectionID, subjectID, teacherID, assignmentID,
+		"Runtime Successor Cover Entry", "11:00", successorDate, true)
 	assertRuntimeTriggerRejected(t,ctx,runtimePool,fmt.Sprintf(
 		`INSERT INTO public.staff_substitution_uncovered_periods
 			(school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
 			VALUES(%d,%d,DATE '%s','Direct mutex bypass probe',%d)`,
 			schoolID,entryID,coverDate,actorID),
 		"direct runtime uncovered INSERT without school mutex","55000")
-	created, err := repo.MarkStaffSubstitutionUncovered(ctx, actorID, schoolID, entryID, coverDate, "No eligible substitute available")
+	if _, err := repo.ListStaffSubstitutionCandidates(ctx, actorID, schoolID, entryID, 0, coverDate); !errors.Is(err, ErrStaffSubstitutionNotFound) {
+		t.Fatalf("legacy entry superseded by a selected publication should not be a candidate target: %v", err)
+	}
+	if _, err := repo.ListStaffSubstitutionCandidates(ctx, actorID, schoolID, draftEntryID, 0, coverDate); !errors.Is(err, ErrStaffSubstitutionNotFound) {
+		t.Fatalf("draft version entry should not be a candidate target: %v", err)
+	}
+	candidates, err := repo.ListStaffSubstitutionCandidates(ctx, actorID, schoolID, publishedEntryID, 0, coverDate)
+	if err != nil { t.Fatalf("list candidates for active published lesson: %v", err) }
+	if len(candidates) != 1 || candidates[0].PrincipalID != substituteID {
+		t.Fatalf("active published lesson should expose only the eligible substitute: %+v", candidates)
+	}
+	if _, err := repo.MarkStaffSubstitutionUncovered(ctx, actorID, schoolID, entryID, coverDate, "Superseded legacy lesson"); !errors.Is(err, ErrInvalidStaffSubstitution) {
+		t.Fatalf("superseded legacy entry should not be marked uncovered: %v", err)
+	}
+	if _, err := repo.MarkStaffSubstitutionUncovered(ctx, actorID, schoolID, draftEntryID, coverDate, "Draft lesson"); !errors.Is(err, ErrInvalidStaffSubstitution) {
+		t.Fatalf("draft version entry should not be marked uncovered: %v", err)
+	}
+
+	// A runtime session holding the established schedule mutex must still be
+	// rejected by V135 when it attempts to write an uncovered decision for a
+	// draft version row. This exercises the database trigger, not just Go checks.
+	draftTx, err := runtimePool.Begin(ctx)
+	if err != nil { t.Fatalf("begin direct draft uncovered probe: %v", err) }
+	if err := lockSchoolScheduleWrite(ctx, draftTx, schoolID); err != nil {
+		_ = draftTx.Rollback(ctx)
+		t.Fatalf("lock schedule for direct draft uncovered probe: %v", err)
+	}
+	_, directDraftErr := draftTx.Exec(ctx, `INSERT INTO public.staff_substitution_uncovered_periods
+		(school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
+		VALUES($1,$2,$3::date,'Direct draft version probe',$4)`,
+		schoolID, draftEntryID, coverDate, actorID)
+	_ = draftTx.Rollback(ctx)
+	requirePostgresSQLState(t, directDraftErr, "23514")
+
+	created, err := repo.MarkStaffSubstitutionUncovered(ctx, actorID, schoolID, publishedEntryID, coverDate, "No eligible substitute available")
 	if err != nil {
-		t.Fatalf("mark lesson uncovered as restricted runtime: %v", err)
+		t.Fatalf("mark active published lesson uncovered as restricted runtime: %v", err)
 	}
 	if created == nil || created.ID <= 0 || created.Status != "open" ||
-		created.TimetableEntryID != entryID || created.CoverDate != coverDate ||
+		created.TimetableEntryID != publishedEntryID || created.CoverDate != coverDate ||
 		created.OriginalTeacherPrincipalID != teacherID || created.OriginalTeacherName != "Runtime Uncovered Teacher" {
 		t.Fatalf("restricted runtime returned unexpected uncovered decision: %+v", created)
+	}
+	if _, err := repo.CreateStaffSubstitution(ctx, actorID, schoolID, publishedEntryID, teacherID, substituteID,
+		coverDate, nil, "Cover active published timetable lesson"); err != nil {
+		t.Fatalf("create substitution for active published lesson: %v", err)
+	}
+	if _, err := repo.ListStaffSubstitutionCandidates(ctx, actorID, schoolID, publishedEntryID, 0, coverDate); err == nil {
+		t.Fatal("candidate list should exclude a teacher already covering the selected lesson")
+	}
+	if _, err := repo.CreateStaffSubstitution(ctx, actorID, schoolID, publishedEntryID, teacherID, substituteID,
+		successorDate, nil, "Stale published lesson"); !errors.Is(err, ErrStaffSubstitutionNotFound) {
+		t.Fatalf("superseded published entry should not accept a future cover: %v", err)
+	}
+	if _, err := repo.ListStaffSubstitutionCandidates(ctx, actorID, schoolID, publishedEntryID, 0, successorDate); !errors.Is(err, ErrStaffSubstitutionNotFound) {
+		t.Fatalf("superseded published entry should not be a future candidate target: %v", err)
+	}
+	if _, err := repo.ListStaffSubstitutionCandidates(ctx, actorID, schoolID, successorEntryID, 0, successorDate); err != nil {
+		t.Fatalf("successor publication should be the candidate target on its effective date: %v", err)
+	}
+	covers, err := repo.ListMyTimetableSubstitutionCovers(ctx, substituteID, schoolID, yearID, 1, 50)
+	if err != nil { t.Fatalf("list published-entry cover for substitute: %v", err) }
+	if covers.Total != 1 || len(covers.Items) != 1 || covers.Items[0].TimetableEntryID != publishedEntryID {
+		t.Fatalf("cover history must resolve against the cover's own date after successor publication: %+v", covers)
 	}
 
 	page, err := repo.ListStaffSubstitutionUncoveredPage(ctx, actorID, schoolID, coverDate, coverDate, 1, 50)
 	if err != nil {
 		t.Fatalf("list uncovered history as restricted runtime: %v", err)
 	}
-	if page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != created.ID || page.Items[0].Status != "open" {
-		t.Fatalf("restricted runtime should read exactly its tenant's uncovered decision: %+v", page)
+	if page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != created.ID || page.Items[0].Status != "resolved" {
+		t.Fatalf("restricted runtime should read its resolved uncovered history: %+v", page)
 	}
 
-	if _, err := repo.MarkStaffSubstitutionUncovered(ctx, actorID, schoolID, entryID, coverDate, "Duplicate open declaration"); !errors.Is(err, ErrStaffSubstitutionUncoveredConflict) {
-		t.Fatalf("duplicate open declaration error=%v; want ErrStaffSubstitutionUncoveredConflict", err)
+	if _, err := repo.MarkStaffSubstitutionUncovered(ctx, actorID, schoolID, publishedEntryID, coverDate, "Duplicate resolved declaration"); !errors.Is(err, ErrStaffSubstitutionUncoveredConflict) {
+		t.Fatalf("duplicate uncovered declaration error=%v; want ErrStaffSubstitutionUncoveredConflict", err)
 	}
 	var markedAuditCount int
 	if err := setupPool.QueryRow(ctx, `SELECT count(*) FROM audit_events
@@ -195,4 +286,57 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 	assertRuntimeStatementDenied(t, ctx, runtimePool, `UPDATE public.audit_events SET outcome=outcome WHERE false`, "UPDATE audit history")
 	assertRuntimeStatementDenied(t, ctx, runtimePool, `DELETE FROM public.audit_events WHERE false`, "DELETE audit history")
 	assertRuntimeStatementDenied(t, ctx, runtimePool, `TRUNCATE TABLE public.audit_events`, "TRUNCATE audit history")
+}
+
+func createRuntimeSubstitutionVersionedEntry(
+	t *testing.T,
+	ctx context.Context,
+	repo *AcademicRepository,
+	pool *pgxpool.Pool,
+	actorID, schoolID, yearID, sectionID, subjectID, teacherID, assignmentID int64,
+	name, periodStart, effectiveFrom string,
+	publish bool,
+) (int64, int64) {
+	t.Helper()
+	version, err := repo.CreateTimetableVersion(ctx, actorID, schoolID, CreateTimetableVersionInput{
+		AcademicYearID: yearID, ScopeType: "school_default", DayScopeType: "selected_weekdays",
+		WeekdayMask: 1, Priority: 0, Name: name,
+	})
+	if err != nil { t.Fatalf("create %s version: %v", name, err) }
+	timingSet, err := repo.CreateTimetableTimingSet(ctx, actorID, schoolID, yearID, version.ID, name+" timings", 1)
+	if err != nil { t.Fatalf("create %s timing set: %v", name, err) }
+	for weekday := 1; weekday <= 7; weekday++ {
+		state := "non_working"
+		var timingSetID *int64
+		if weekday == 1 {
+			state = "working"
+			id := timingSet.ID
+			timingSetID = &id
+		}
+		if _, err := repo.SetTimetableVersionWeekday(ctx, actorID, schoolID, yearID, version.ID, weekday, state, timingSetID); err != nil {
+			t.Fatalf("configure %s weekday %d: %v", name, weekday, err)
+		}
+	}
+	var periodID int64
+	if err := pool.QueryRow(ctx, `INSERT INTO public.timetable_periods
+		(school_id,academic_year_id,timing_set_id,period_number,name,starts_at,ends_at)
+		VALUES($1,$2,$3,1,$4,$5::time,($5::time + INTERVAL '40 minutes')) RETURNING id`,
+		schoolID, yearID, timingSet.ID, name+" period", periodStart).Scan(&periodID); err != nil {
+		t.Fatalf("create %s timing-set period: %v", name, err)
+	}
+	var entryID int64
+	if err := pool.QueryRow(ctx, `INSERT INTO public.timetable_entries
+		(school_id,academic_year_id,timetable_version_id,section_id,subject_id,teacher_principal_id,
+		 teacher_subject_assignment_id,period_id,day_of_week,room,created_by_principal_id,updated_by_principal_id)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,'Runtime Versioned Room',$9,$9) RETURNING id`,
+		schoolID, yearID, version.ID, sectionID, subjectID, teacherID, assignmentID, periodID, actorID).Scan(&entryID); err != nil {
+		t.Fatalf("create %s versioned timetable entry: %v", name, err)
+	}
+	if publish {
+		if _, err := repo.PublishTimetableVersion(ctx, actorID, schoolID, version.ID,
+			PublishTimetableVersionInput{EffectiveFrom: effectiveFrom, Reason: "Operational substitution integration fixture"}); err != nil {
+			t.Fatalf("publish %s version: %v", name, err)
+		}
+	}
+	return entryID, version.ID
 }
