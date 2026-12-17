@@ -23,6 +23,14 @@ This rule is permanent for subsequent SMS-CONTINUE/aage-chalo turns and applies 
 
 
 
+## CURRENT STATUS — Publication race lock observer snapshot correction (2026-12-17)
+
+- **STACK EVIDENCE:** Backend run `50043155221` reproduced the timeout and emitted the new goroutine dump. The competing writer was not blocked in authorization or timezone lookup: its stack was waiting for the response to `lockSchoolScheduleWrite`'s `pg_advisory_xact_lock` call. The publisher remained in `publish_timetable_version`; the timezone barrier remained queued behind it. Pool metrics showed the writer had acquired a connection.
+- **ROOT-CAUSE HYPOTHESIS (TEST OBSERVABILITY):** The lock-chain polling helper queried `pg_stat_activity` through the deliberately long-lived `versionBarrier` transaction. PostgreSQL statistics views can retain a transaction-level snapshot, so repeated polling from that barrier may not observe the newly queued advisory-lock waiter. The apparently idle writer session in the stale sample and the writer goroutine waiting in the advisory-lock call are consistent with a stale observer snapshot. This points to a test observer defect, not evidence that the production lock protocol is wrong.
+- **TARGETED TEST FIX:** Commit `11a8d905712a69ff3d6788a9930d9090f9d4ca07` changes the lock-chain helper to sample through a fresh pool query rather than the open barrier transaction. Commit `a2c4fe30a2810b6a9c4a1fb2df8937567592b997` updates the call site. The three-chain assertion, test barriers, production code, and lock order are unchanged. The bounded goroutine stack capture remains available if a future timeout occurs.
+- **NEXT:** Let automatic exact-head Backend CI validate the fresh observer query. If the expected third waiter is now observed, continue through the remaining publication/security gates. If it still fails, inspect the new stack and fresh session snapshot before any production changes.
+- **SAFETY:** Test-only changes. No local or persistent database, migration, DB role/ACL, secret, publisher activation, or deployment was changed.
+
 ## CURRENT STATUS — Publication race client-side writer stack diagnostics (2026-12-17)
 
 - **EXACT-HEAD CI FAILURE:** Backend push run [50042371264](https://github.com/TheSumitNain/school-management-system/actions/runs/50042371264) failed in `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration` on code head `ad4316e2a1185cbb4600af67f1d839f8212899ba`. The PR backend run on docs head `707969bc554caa7633a0e16bc5a2052e7edbdab9` reproduced the same failure.
