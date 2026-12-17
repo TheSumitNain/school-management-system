@@ -18,6 +18,7 @@ var (
 	ErrTimetableConflict = errors.New("timetable slot conflicts with an existing entry")
 	ErrTimetableSubstitutionConflict = errors.New("cancel current or future dated substitutions before changing this recurring class")
 	ErrTimetableHistoryProtected = errors.New("this timetable class has substitution history and cannot be removed")
+	ErrTimetablePublishedVersionImmutable = errors.New("publish a revised timetable before changing an assignment linked to its published schedule")
 	ErrTimetablePeriodInUse = errors.New("a period with scheduled classes cannot be changed into a break")
 	ErrTimetablePeriodBoundary = errors.New("there is no period in that direction")
 	ErrTimetableTeacherConflict = errors.New("teacher is already scheduled in this period")
@@ -72,6 +73,9 @@ type TimetableEntry struct {
 func timetableWriteError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
+		if pgErr.Code == "55000" && strings.Contains(strings.ToLower(pgErr.Message), "published timetable content is immutable") {
+			return ErrTimetablePublishedVersionImmutable
+		}
 		if pgErr.Code == "23514" {
 			message := strings.ToLower(pgErr.Message)
 			if strings.Contains(message, "cancel current or future dated substitutions") {

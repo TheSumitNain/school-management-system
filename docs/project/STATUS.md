@@ -1,3 +1,15 @@
+## CURRENT STATUS — Published timetable assignment-end error handling (2026-12-17)
+
+- **DONE (code):** Timetable write-error translation recognizes only the V117 published-content immutability guard (SQLSTATE 55000 plus its specific message) and maps it to a dedicated domain conflict. Other 55000 conditions, including a missing schedule mutex, are not mislabeled.
+- **DONE (API):** Academic assignment-end requests return HTTP 409 with code `published_timetable_revision_required` and a clear instruction to publish a revised timetable before changing a recurring entry. The transaction still rolls back; no published content is modified.
+- **DONE (tests):** Added repository mapping tests for the immutable-version guard and unrelated 55000 errors, plus an API response test for the conflict contract.
+- **LIMITATION / NEXT:** This is safe fail-closed error handling, not the full date-effective dependency resolver. The dependency preview still needs to distinguish superseded historical version rows from the publication selected for each next school-local weekday occurrence before the assignment-end UX can be fully coordinated.
+- **CI POLICY:** Code change relies on automatic branch/PR CI. Do not manually rerun or dispatch workflows; inspect only exact-head automatic runs. Docs-only edits do not justify CI reruns.
+- **SAFETY:** No database, migration, role, secret, ACL, or deployment changes. Production remains untouched.
+- **NEXT:** Implement and test date-effective dependency filtering in the preview, then align confirmation so only operational future dependencies require schedule revision.
+
+---
+
 ## CURRENT STATUS — Concurrent publication assertion replay review (2026-12-17)
 
 - **DONE:** Reviewed the V130 nonce ledger and V131 rotation constraints alongside existing PostgreSQL integration coverage. Existing tests cover sequential replay rejection, nonce rollback, accepted/rejected freshness windows, verify-only overlap, seven-day maximum, no reactivation, and early retirement.

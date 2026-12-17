@@ -52,3 +52,13 @@ func TestTimetableWriteErrorMapsSubstitutionHistoryGuards(t *testing.T) {
 		})
 	}
 }
+
+func TestTimetableWriteErrorMapsPublishedVersionImmutability(t *testing.T) {
+	got := timetableWriteError(&pgconn.PgError{Code: "55000", Message: "published timetable content is immutable; create a new draft revision"})
+	if got != ErrTimetablePublishedVersionImmutable { t.Fatalf("got %v, want %v", got, ErrTimetablePublishedVersionImmutable) }
+}
+
+func TestTimetableWriteErrorDoesNotMislabelOtherObjectStateErrors(t *testing.T) {
+	got := timetableWriteError(&pgconn.PgError{Code: "55000", Message: "school schedule write mutex must be acquired before writing timetable_entries"})
+	if got == ErrTimetablePublishedVersionImmutable { t.Fatal("unrelated SQLSTATE 55000 was mislabelled as published-version immutability") }
+}
