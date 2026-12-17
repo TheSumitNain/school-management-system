@@ -19,6 +19,15 @@ This rule is permanent for subsequent SMS-CONTINUE/aage-chalo turns and applies 
 
 
 
+
+
+## CURRENT STATUS — Publication integration suite now uses the restricted publisher pool (2026-12-17)
+
+- **DONE (test infrastructure):** `newTimetablePublicationIntegrationRepository` now keeps the fixture pool for ordinary repository reads/setup but, when CI supplies the dedicated publisher credentials, opens a separate `school_timetable_publisher` pool for publication writes. The helper hard-guards the target database to exactly `school_management_test`, validates the exact login identity, pings the pool, and registers cleanup. Existing publication writer/concurrency integration cases that use this helper now exercise the real publisher identity instead of the same elevated fixture pool for both dependencies.
+- **CI INPUTS:** Backend CI supplies its disposable publisher login/password to the test process. The focused wrapper-boundary test additionally verifies wrapper access and direct verifier denial. Code commits: `db2bff0186dfe383db9b25f5431b09728cb1e3e2`, `3f9cd9456732ce5dbd1008621006196ddda8cdd2`, `b5e47dee7e9ddbbafab2373a64380f8e3534e5cf`; workflow commit: `15306e7b323e4b0ef2b533ee345ecbac8dc9878c`.
+- **VALIDATION:** Backend push CI `50031296940` is pending for code head `b5e47dee7e9ddbbafab2373a64380f8e3534e5cf`; PR Backend/Frontend runs `50031197575` / `50031197553` are in progress on the preceding PR head. Do not duplicate-dispatch. Final status must be read from the exact-head runs.
+- **REMAINING:** Confirm exact-head integration results and fix any missing least-privilege read/EXECUTE grants exposed by the dedicated-pool run. Full successful publication and concurrent writer behavior are now exercised through the dedicated login by the existing helper-based integration cases; local and production databases remain untouched.
+
 ## CURRENT STATUS — Dedicated publisher login wrapper-boundary integration test (2026-12-17)
 
 - **DONE (test):** Added `TestTimetablePublisherLoginCanOnlyInvokePublicationWrapperPostgresIntegration`. It opens a separate PostgreSQL pool using the dedicated publisher login, guards the database name to exactly `school_management_test`, verifies `session_user=current_user=school_timetable_publisher`, confirms malformed input reaches the SECURITY DEFINER publication wrapper and is rejected by assertion validation (SQLSTATE `PZ001`), and confirms direct invocation of the internal assertion-consumption helper is denied (SQLSTATE `42501`).
