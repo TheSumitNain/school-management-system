@@ -408,18 +408,6 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
       subjectEndLegacyDependencies.some(entry => entry.blocking_substitution_count > 0 || !endResolutions[String(entry.id)])
     ))
   );
-  const subjectEndDependencies = endPreview?.dependencies ?? [];
-  const subjectEndLegacyDependencies = subjectEndDependencies.filter(entry => entry.requires_resolution);
-  const subjectEndCannotConfirm = endTarget?.kind === "subject" && (
-    endPreviewLoading ||
-    !endPreview ||
-    subjectEndDependencies.some(entry => entry.dependency_kind === "published_active") ||
-    (subjectEndLegacyDependencies.length > 0 && (
-      !canManageTimetable ||
-      endDate !== today ||
-      subjectEndLegacyDependencies.some(entry => entry.blocking_substitution_count > 0 || !endResolutions[String(entry.id)])
-    ))
-  );
 
   useEffect(() => {
     if (loading || !canReadTeacherAssignments) return;
