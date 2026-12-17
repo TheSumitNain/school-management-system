@@ -161,7 +161,7 @@ func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observe
 				WHERE chain.depth < 8
 				  AND NOT next_blocker.pid = ANY(chain.path)
 			)
-			SELECT count(DISTINCT a.pid), COALESCE(array_agg(DISTINCT a.query), ARRAY[]::text[])
+			SELECT count(DISTINCT a.pid), COALESCE(array_agg(DISTINCT format('pid=%s wait=%s/%s blockers=%s query=%s', a.pid, a.wait_event_type, a.wait_event, pg_catalog.pg_blocking_pids(a.pid), left(a.query, 300))), ARRAY[]::text[])
 			FROM pg_catalog.pg_stat_activity a
 			WHERE a.datname=current_database()
 			  AND a.pid<>pg_backend_pid()
