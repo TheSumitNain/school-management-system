@@ -23,6 +23,15 @@ This rule is permanent for subsequent SMS-CONTINUE/aage-chalo turns and applies 
 
 
 
+## CURRENT STATUS — Publication race timeout diagnostics made actionable (2026-12-17)
+
+- **CI FAILURE REVIEWED:** Backend run [50035549493](https://github.com/TheSumitNain/school-management-system/actions/runs/50035549493) on diagnostic head `b6fe6d8770677373da803dd5c0b2780f01a64f7f` still failed in `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration`. The expanded session snapshot showed the publisher waiting on the held draft-version row and the timezone barrier queued behind the publisher, but did not show a third PostgreSQL backend for the competing writer. The writer's goroutine had started and remained pending; the existing timeout also sampled pgxpool acquire counters, but the long all-locks-per-session output could truncate the trailing pool diagnostic.
+- **DIAGNOSTIC FIX:** Commit `ad4316e2a1185cbb4600af67f1d839f8212899ba` puts the writer pool counters before the session dump and bounds each session to granted/pending lock counts, pending-lock summary, application/backend identity, wait state, blockers and a shorter query fragment. This preserves the 3-chain assertion and production lock order; it changes test observability only.
+- **NEXT:** Accept the automatic exact-head Backend CI result. If the failure recurs, use the now-visible `acquire_count_delta`, `empty_acquire_count_delta`, `empty_acquire_wait`, `total/acquired/idle/max` counters to distinguish pgxpool acquisition starvation from a writer that has not entered PostgreSQL. Do not weaken the expected chain count or alter production locking until the writer's state is established.
+- **SAFETY:** No local `school_management`, `school_runtime_lab`, persistent database, migration, role/ACL, secret, publisher activation, or deployment was changed. No manual workflow rerun was dispatched.
+
+---
+
 ## CURRENT STATUS — Publisher-first race CI diagnostic follow-up (2026-12-17)
 
 - **CI RESULT:** Backend run [50032262574](https://github.com/TheSumitNain/school-management-system/actions/runs/50032262574) failed on exact head `fd5b6cf5e0cf0d43fa386e9049504c41887ff125`; Frontend run [50032262580](https://github.com/TheSumitNain/school-management-system/actions/runs/50032262580) passed on the same head.
