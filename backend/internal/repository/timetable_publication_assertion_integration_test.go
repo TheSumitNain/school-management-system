@@ -1,16 +1,93 @@
-package repository
-
 import (
 	"bytes"
+	"context"
 	"errors"
+	"net"
+	"net/url"
+	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// TestTimetablePublisherLoginCanOnlyInvokePublicationWrapperPostgresIntegration
+// connects with the dedicated publisher login, not the privileged fixture pool.
+// It proves the wrapper EXECUTE path and the internal verifier denial at runtime.
+func TestTimetablePublisherLoginCanOnlyInvokePublicationWrapperPostgresIntegration(t *testing.T) {
+	if os.Getenv("RUN_POSTGRES_INTEGRATION_TESTS") != "1" {
+		t.Skip("set RUN_POSTGRES_INTEGRATION_TESTS=1 to run PostgreSQL integration tests")
+	}
+	user := strings.TrimSpace(os.Getenv("TIMETABLE_PUBLISHER_DB_USER"))
+	password := os.Getenv("TIMETABLE_PUBLISHER_DB_PASSWORD")
+	if user == "" || password == "" {
+		t.Skip("set TIMETABLE_PUBLISHER_DB_USER and TIMETABLE_PUBLISHER_DB_PASSWORD for publisher-login proof")
+	}
+	if user != "school_timetable_publisher" {
+		t.Fatalf("unsafe publisher test identity %q", user)
+	}
+	databaseName := envOrDefault("DB_NAME", "school_management_test")
+	if databaseName != "school_management_test" {
+		t.Fatalf("unsafe publisher test database %q; expected school_management_test", databaseName)
+	}
+	connectionURL := &url.URL{
+		Scheme: "postgres",
+		User: url.UserPassword(user, password),
+		Host: net.JoinHostPort(envOrDefault("DB_HOST", "127.0.0.1"), envOrDefault("DB_PORT", "5432")),
+		Path: "/" + databaseName,
+	}
+	query := connectionURL.Query()
+	query.Set("sslmode", envOrDefault("DB_SSLMODE", "disable"))
+	connectionURL.RawQuery = query.Encode()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, connectionURL.String())
+	if err != nil {
+		t.Fatalf("connect using dedicated publisher identity: %v", err)
+	}
+	defer pool.Close()
+	if err := pool.Ping(ctx); err != nil {
+		t.Fatalf("ping dedicated publisher database: %v", err)
+	}
+
+	var sessionUser, currentUser string
+	if err := pool.QueryRow(ctx, "SELECT session_user,current_user").Scan(&sessionUser, &currentUser); err != nil {
+		t.Fatalf("inspect publisher connection identity: %v", err)
+	}
+	if sessionUser != user || currentUser != user {
+		t.Fatalf("publisher identity mismatch: session_user=%q current_user=%q expected=%q", sessionUser, currentUser, user)
+	}
+
+	// Invalid assertion input must reach the SECURITY DEFINER wrapper and fail
+	// in its assertion verifier, rather than failing with permission denied.
+	_, err = pool.Exec(ctx, `
+		SELECT * FROM public.publish_timetable_version(
+			0::bigint,0::bigint,0::bigint,0::bigint,NULL::date,NULL::text,
+			NULL::bigint,NULL::text,NULL::bytea,NULL::bytea,NULL::timestamptz,NULL::bytea
+		)
+	`)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "PZ001" {
+		t.Fatalf("publisher wrapper invocation error=%v, want assertion rejection SQLSTATE PZ001 (not permission denied)", err)
+	}
+
+	// The publisher must not bypass the wrapper by calling the internal
+	// assertion/nonce-consumption helper directly.
+	_, err = pool.Exec(ctx, `
+		SELECT public.consume_timetable_publication_assertion(
+			NULL::text,NULL::bytea,NULL::bytea,NULL::timestamptz,NULL::bytea,
+			NULL::bigint,NULL::bigint,NULL::bigint,NULL::bigint,NULL::date,NULL::text,NULL::bigint
+		)
+	`)
+	if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+		t.Fatalf("direct assertion-helper invocation error=%v, want permission denied SQLSTATE 42501", err)
+	}
+}
 
 func consumeTimetablePublicationAssertionForTest(t *testing.T, fixture *staffLeaveIntegrationFixture, assertion TimetablePublicationAssertion, key []byte) error {
 	t.Helper()
