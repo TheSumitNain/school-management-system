@@ -10768,3 +10768,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **VALIDATION PENDING:** Automatic Backend CI for the two diagnostic commits must compile and run the PostgreSQL integration test. Interpret the new pool counters together with the all-session PostgreSQL snapshot before changing any production code. Do not dispatch a duplicate workflow.
 - **SAFETY:** Test-only observability changes. No local or production database, migration, role/ACL, secret, publisher activation, or deployment was changed.
 - **CI ATTEMPT:** Backend run `50038950583` and Frontend run `50038950641` were cancelled while the diagnostic source commits were being followed by the documentation-only update. They do not validate or fail the new diagnostics; a fresh exact-source-head automatic run is required after the final instrumentation adjustment below.
+
+
+## CURRENT STATUS — Publication lock-chain observer correction validated (2026-12-17)
+
+- **ROOT CAUSE (test observer):** The race test repeatedly sampled `pg_stat_activity` through a long-lived observer transaction. PostgreSQL statistics snapshots can remain transaction-scoped, so the polling loop could miss a newly waiting writer and report only two of the three expected lock chains even while the writer was blocked in `pg_advisory_xact_lock`.
+- **FIXED IN SOURCE:** The lock-chain polling helper now uses a fresh independent pool query for each sample rather than the long-lived barrier transaction. The three-chain assertion and timeout remain unchanged. Bounded goroutine-stack diagnostics are retained for future timeout investigation.
+- **BACKEND CI PASS:** PR run `50043909289` completed successfully on exact PR head `e4dacfc2802d3d1fbd94b7e5895d4ebaa7b579fc`. PostgreSQL integration tests, publisher lifecycle smoke checks and `go vet` all passed.
+- **FRONTEND CI PASS:** PR run `50043909161` completed successfully on the same exact head; TypeScript/Vite production build and all Playwright shards passed.
+- **NEXT:** Continue with the next source-level PENDING item in this status document. Production publisher pool sizing/activation remains deployment-gated until replica count, PostgreSQL connection budget and separate explicit approval are available.
+- **SAFETY:** CI used disposable PostgreSQL only. No local or production database, migration execution, persistent role/ACL, secret, publisher activation or deployment was changed. PR #8 remains open and draft.
