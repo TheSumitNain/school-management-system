@@ -13,6 +13,16 @@ When the user says **SMS-CONTINUE** or **aage chalo**, treat it as an instructio
 
 This rule is permanent for subsequent SMS-CONTINUE/aage-chalo turns and applies together with all existing project safety, branch, testing, and commit rules.
 
+
+
+## CURRENT STATUS — Publisher startup lifecycle documentation parity (2026-12-17)
+
+- **SOURCE CONFIRMED:** `backend/cmd/api/main.go` validates optional publisher credentials and signing-key configuration, calls `database.ConnectTimetablePublisher`, injects the resulting dedicated pool and active signing key into `NewAcademicRepositoryWithPublicationSecurity`, and closes the publisher pool independently during shutdown. The pool is opened only when the complete opt-in configuration is supplied; absent configuration leaves publishing disabled, and no runtime-credential fallback exists.
+- **CONFIG CONTRACT:** Publisher credentials must be paired, use `school_timetable_publisher`, and include an explicit positive `TIMETABLE_PUBLISHER_DB_MAX_CONNS`; signing-key ID and 32-byte active key must be valid. Partial/invalid configuration fails startup closed.
+- **DOCS FIXED:** Removed stale statements that API startup remains runtime-only / that the connector is not wired into startup. Updated `docs/product/STAFF-SUBSTITUTION-CURRENT-STATUS.md` in commit `c3c4a23c611010787a06613ae641c24dbbcc9d7b` to distinguish opt-in connection support from publisher activation and restricted-role end-to-end proof.
+- **PENDING:** Restricted publisher-role PostgreSQL integration proof and full assertion negative/replay/rollback/concurrency matrix remain separate validation gates. This review did not execute tests or change any database, role, grant, key, secret, or deployment setting.
+- **SAFETY:** Local publisher configuration was not enabled; `school_management` and `school_runtime_lab` were not changed or used.
+
 ## CURRENT STATUS — Publisher deployment requirements handover documented (2026-12-17)
 
 - **DONE (docs):** Added `docs/product/TIMETABLE-PUBLISHER-DEPLOYMENT-REQUIREMENTS.md` as the single discovery/handover worksheet for deployment and DBA owners. It maps every required fact to its owner, exact repository config/script/migration/audit path, evidence requirement, capacity formula, and production safety gate.
