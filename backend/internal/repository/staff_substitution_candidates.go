@@ -42,6 +42,22 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		parsedDate.Format("2006-01-02") != coverDate {
 		return nil, ErrInvalidStaffSubstitution
 	}
+	if excludeSubstitutionID > 0 {
+		var sourceMatches bool
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS (
+				SELECT 1
+				FROM public.staff_substitutions
+				WHERE id=$1 AND school_id=$2 AND timetable_entry_id=$3
+				  AND cover_date=$4::date AND status='active'
+			)
+		`, excludeSubstitutionID, schoolID, timetableEntryID, coverDate).Scan(&sourceMatches); err != nil {
+			return nil, fmt.Errorf("verify replacement source substitution: %w", err)
+		}
+		if !sourceMatches {
+			return nil, ErrStaffSubstitutionNotFound
+		}
+	}
 	selectedEntry, err := resolveOperationalTimetableEntryReference(ctx, tx, schoolID, timetableEntryID, coverDate)
 	if err != nil {
 		if err == ErrTimetableNotFound {

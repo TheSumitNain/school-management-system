@@ -10620,3 +10620,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **IMPLEMENTATION GATE:** do not ship a partial SQL function that merely selects the latest publication. The database classifier, trigger replacement, rollback, and PostgreSQL integration tests must land together. Until that complete set is ready, retain V90's broad fail-closed guard.
 - **CI POLICY:** audit-only update; no CI rerun. Automatic workflows will validate the eventual code/migration commit; no manual dispatch or rerun without a concrete failure/fix.
 - **SAFETY:** no migration execution, DB access, production role/secret/ACL changes, publisher activation, or deployment changes.
+
+## CURRENT STATUS — V135 substitution resolver CI correction (2026-12-17)
+
+- **FAILURE DIAGNOSED:** Backend CI run `49984073635` on head `be0aac2` failed four repository integration tests. Two restricted-runtime candidate workflows failed because the Go resolver queried `public.sections` directly, outside `school_runtime`'s intentionally narrow SELECT surface. The candidate replacement test also showed that a nonexistent exclusion ID was silently ignored. The V127 lifecycle test still expected the pre-V135 error text after the database guard began rejecting any non-operational date target.
+- **FIXED IN SOURCE:** Candidate eligibility now calls the existing owner-controlled `v135_timetable_entry_is_operational_on_date` SECURITY DEFINER helper, shared with the V127 database guard; no broad table grant or new migration is needed. Candidate replacement lookup now requires the excluded source cover to be active and match the same school, timetable entry and cover date. V127 integration assertions now expect the V135 non-operational-date rejection.
+- **VALIDATION:** The four exact failing tests are covered by the corrected paths; validation is pending the automatic Backend CI run for the new commit. No manual CI rerun or duplicate dispatch.
+- **SAFETY:** Source-only changes. No persistent/local database, migration execution, role/ACL, secret, publisher activation or deployment change.
+

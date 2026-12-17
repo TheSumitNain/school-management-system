@@ -69,20 +69,16 @@ func resolveOperationalTimetableEntryReference(
 	if item.DayOfWeek != isoWeekday {
 		return nil, ErrTimetableNotFound
 	}
-	yearStart, yearEndExclusive, publications, err := loadTimetablePublicationSnapshot(
-		ctx, queryer, schoolID, item.AcademicYearID, item.SectionID,
-	)
-	if err != nil {
-		return nil, err
+	// Use the same owner-controlled, fail-closed SQL resolver as the V127
+	// substitution guard. The restricted runtime deliberately has no direct
+	// SELECT access to sections or the full publication ledger.
+	var operational bool
+	if err := queryer.QueryRow(ctx, `
+		SELECT public.v135_timetable_entry_is_operational_on_date($1,$2,$3::date)
+	`, schoolID, timetableEntryID, schoolLocalDate).Scan(&operational); err != nil {
+		return nil, fmt.Errorf("resolve operational timetable entry date: %w", err)
 	}
-	selected, err := ResolveTimetablePublicationForDate(
-		publications, schoolID, item.AcademicYearID, item.SectionID,
-		schoolLocalDate, yearStart, yearEndExclusive,
-	)
-	if err != nil {
-		return nil, err
-	}
-	if !timetableEntryVersionIsOperational(item.TimetableVersionID, selected) {
+	if !operational {
 		return nil, ErrTimetableNotFound
 	}
 	return &item, nil

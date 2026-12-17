@@ -307,7 +307,7 @@ func TestTimetableVersionEntryRepositoryLifecyclePostgresIntegration(t *testing.
  if _,txErr=subTx.Exec(ctx,`INSERT INTO public.staff_substitutions
   (school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,substitute_teacher_principal_id,reason,created_by_principal_id)
   VALUES($1,$2,$3,'2027-01-04',$4,$5,'Draft version substitution must be blocked',$6)`,
-  fixture.schoolID,entry.ID,period.ID,teacherID,fixture.staffPrincipalID,fixture.adminPrincipalID);txErr==nil||!strings.Contains(txErr.Error(),"versioned timetable entries cannot receive substitutions before publication is effective"){
+  fixture.schoolID,entry.ID,period.ID,teacherID,fixture.staffPrincipalID,fixture.adminPrincipalID);txErr==nil||!strings.Contains(txErr.Error(),"timetable entry is not operational for the requested cover date"){
   _ = subTx.Rollback(ctx);t.Fatalf("V127 direct substitution guard error=%v",txErr)
  }
  _ = subTx.Rollback(ctx)
@@ -316,7 +316,7 @@ func TestTimetableVersionEntryRepositoryLifecyclePostgresIntegration(t *testing.
  if _,txErr=uncoveredTx.Exec(ctx,`INSERT INTO public.staff_substitution_uncovered_periods
   (school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
   VALUES($1,$2,'2027-01-04','Draft version uncovered decision must be blocked',$3)`,
-  fixture.schoolID,entry.ID,fixture.adminPrincipalID);txErr==nil||!strings.Contains(txErr.Error(),"versioned timetable entries cannot receive substitutions before publication is effective"){
+  fixture.schoolID,entry.ID,fixture.adminPrincipalID);txErr==nil||!strings.Contains(txErr.Error(),"timetable entry is not operational for the requested cover date"){
   _ = uncoveredTx.Rollback(ctx);t.Fatalf("V127 direct uncovered guard error=%v",txErr)
  }
  _ = uncoveredTx.Rollback(ctx)
