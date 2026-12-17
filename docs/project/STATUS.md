@@ -1,3 +1,12 @@
+## CURRENT STATUS — Go next-occurrence publication classifier implemented (2026-12-17)
+
+- **IMPLEMENTED:** Added `timetableEntryVersionIsSelectedAfterAssignmentEnd` in `timetable_publication_resolver.go`. It computes the next strictly-future ISO weekday after the inclusive assignment end date, returns non-blocking when that occurrence is outside the academic year, resolves the complete publication ledger for that occurrence, and classifies the linked version as active only when it is the selected publication.
+- **TESTS ADDED:** Selected version blocks; superseded version remains untouched; selected successor is active; section override replaces the default; selected override is active; malformed lineage fails closed; occurrence beyond academic-year end is non-blocking. Existing occurrence tests cover leap day and year boundary.
+- **SCOPE:** This is a pure Go classification primitive and test coverage only. It is not yet wired into assignment preview/confirmation or the V90 database trigger. It does not authorize ending an assignment until the database guard and transactional recheck use the same classification.
+- **NEXT:** Implement the owner-controlled V134 SQL resolver/trigger replacement and exact V90 rollback together with PostgreSQL integration tests. Ending uses the next occurrence after inclusive `effective_to`; revocation has no effective end date and therefore retains V90's conservative all-linked-row blocker until a separate, timezone-safe revocation contract is designed. Do not weaken V117 immutability or add runtime direct ledger access.
+- **CI POLICY:** Backend code/tests changed; rely on automatic CI from the code commit. No manual rerun/dispatch. Documentation-only updates do not require CI.
+- **SAFETY:** No migration executed; no production DB, publisher role, secret, ACL, or deployment changes.
+
 ## CURRENT STATUS — Assignment occurrence edge-date coverage and integration fixture confirmed (2026-12-17)
 
 - **TEST COVERAGE EXTENDED:** Added explicit last-in-academic-year occurrence and leap-day occurrence cases to `timetable_publication_resolver_test.go`. Existing cases already cover same weekday (+7 days), next weekday, month/year transitions, and an occurrence at/after the exclusive academic-year boundary.
