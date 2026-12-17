@@ -433,6 +433,17 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
       await route.fulfill({ json: { academic_year: { id: 2026, name: "2026–27", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true } } });
       return;
     }
+    if (path === "/school/timetable/operational-week" && method === "GET") {
+      const entry = {
+        id: 81, school_id: 10, academic_year_id: 2026, section_id: 301, section_name: "A", class_name: "Class 6",
+        subject_id: 9, subject_name: "Mathematics", teacher_principal_id: 501, teacher_username: "teacher.workload",
+        teacher_subject_assignment_id: 12, period_id: 4, period_number: 2, period_name: "Period 2",
+        starts_at: "09:40", ends_at: "10:20", day_of_week: 1, room: "Room 12", effective_date: "2026-12-14",
+      };
+      const periods = [1,2,3,4,5].map(day => ({ id: 4, school_id: 10, academic_year_id: 2026, period_number: 2, name: "Period 2", starts_at: "09:40", ends_at: "10:20", is_break: false, day_of_week: day, effective_date: "2026-12-14" }));
+      await route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods, entries: [entry], has_published_timetable: true } } });
+      return;
+    }
     if (path === "/school/timetable/periods" && method === "GET") {
       await route.fulfill({ json: { periods: [{ id: 4, school_id: 10, academic_year_id: 2026, period_number: 2, name: "Period 2", starts_at: "09:40", ends_at: "10:20", is_break: false }] } });
       return;
@@ -3651,6 +3662,30 @@ test("staff profile does not retain the previous employee's timetable while the 
   await page.route("**/api/school/timetable/current-year", async route => {
     await route.fulfill({ json: { academic_year: { id: 3, name: "2026–27", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true } } });
   });
+  await page.route("**/api/school/timetable/operational-week?*", async route => {
+    const teacherID = new URL(route.request().url()).searchParams.get("teacher_principal_id");
+    if (teacherID === "421") await new Promise(resolve => setTimeout(resolve, 500));
+    if (teacherID === "422") await new Promise(resolve => setTimeout(resolve, 300));
+    const first = {
+      id: 1, school_id: 10, academic_year_id: 3, section_id: 8, section_name: "A", class_name: "Class 8",
+      subject_id: 9, subject_name: "First Teacher Timetable Secret", teacher_principal_id: 421, teacher_username: "teacher.load.first",
+      teacher_subject_assignment_id: 1, period_id: 7, period_number: 1, period_name: "Period 1",
+      starts_at: "09:00", ends_at: "09:45", day_of_week: 1, effective_date: "2026-12-14",
+    };
+    const second = {
+      id: 2, school_id: 10, academic_year_id: 3, section_id: 9, section_name: "B", class_name: "Class 9",
+      subject_id: 10, subject_name: "Second Teacher Timetable", teacher_principal_id: 422, teacher_username: "teacher.load.second",
+      teacher_subject_assignment_id: 2, period_id: 7, period_number: 1, period_name: "Period 1",
+      starts_at: "09:00", ends_at: "09:45", day_of_week: 1, effective_date: "2026-12-14",
+    };
+    const entry = teacherID === "421" ? first : second;
+    const period = { id: 7, school_id: 10, academic_year_id: 3, period_number: 1, name: "Period 1", starts_at: "09:00", ends_at: "09:45", is_break: false, day_of_week: 1, effective_date: "2026-12-14" };
+    try {
+      await route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [period], entries: [entry], has_published_timetable: true } } });
+    } catch {
+      // The first employee's in-flight request is intentionally aborted on profile change.
+    }
+  });
   await page.route("**/api/school/timetable/periods?*", async route => {
     await route.fulfill({ json: { periods: [{ id: 7, school_id: 10, academic_year_id: 3, period_number: 1, name: "Period 1", starts_at: "09:00", ends_at: "09:45", is_break: false }] } });
   });
@@ -3673,7 +3708,7 @@ test("staff profile does not retain the previous employee's timetable while the 
   let dialog = page.getByRole("dialog", { name: "Workload First" });
   const firstTimetableRequest = page.waitForRequest(request => {
     const url = new URL(request.url());
-    return url.pathname.endsWith("/timetable/entries") && url.searchParams.get("teacher_principal_id") === "421";
+    return url.pathname.endsWith("/timetable/operational-week") && url.searchParams.get("teacher_principal_id") === "421";
   });
   await dialog.getByRole("button", { name: "Workload & Timetable" }).click();
   await firstTimetableRequest;
@@ -3682,7 +3717,7 @@ test("staff profile does not retain the previous employee's timetable while the 
   dialog = page.getByRole("dialog", { name: "Workload Second" });
   const secondTimetableRequest = page.waitForRequest(request => {
     const url = new URL(request.url());
-    return url.pathname.endsWith("/timetable/entries") && url.searchParams.get("teacher_principal_id") === "422";
+    return url.pathname.endsWith("/timetable/operational-week") && url.searchParams.get("teacher_principal_id") === "422";
   });
   await dialog.getByRole("button", { name: "Workload & Timetable" }).click();
   await secondTimetableRequest;
