@@ -627,7 +627,8 @@ func TestTeacherAssignmentEndFirstRejectsQueuedSubstitutionPostgresIntegration(t
 		var waiting int
 		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
 			WHERE wait_event_type='Lock'
-			  AND query ILIKE '%FROM timetable_entries te%'`).Scan(&waiting); err != nil {
+			  AND query ILIKE '%timetable_entries%'
+              AND query ILIKE '%teacher_subject_assignment_id%'`).Scan(&waiting); err != nil {
 			t.Fatalf("inspect assignment-end linked-entry waiter: %v", err)
 		}
 		if waiting == 1 { break }
