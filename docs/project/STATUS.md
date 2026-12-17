@@ -23,6 +23,14 @@ This rule is permanent for subsequent SMS-CONTINUE/aage-chalo turns and applies 
 
 
 
+## CURRENT STATUS — Publisher-first race CI diagnostic follow-up (2026-12-17)
+
+- **CI RESULT:** Backend run [50032262574](https://github.com/TheSumitNain/school-management-system/actions/runs/50032262574) failed on exact head `fd5b6cf5e0cf0d43fa386e9049504c41887ff125`; Frontend run [50032262580](https://github.com/TheSumitNain/school-management-system/actions/runs/50032262580) passed on the same head.
+- **FAILURE:** `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration` timed out in the publisher-first race while waiting for three PostgreSQL lock-wait chains rooted at the held draft-version row. It observed only two waiting backends; their query texts included `COMMIT` and the effective-role permission lookup (`principal_roles` / `role_permissions`). This is not evidence that the concurrency invariant itself failed; the test's lock-chain observation did not reach its expected count.
+- **DIAGNOSTIC CHANGE:** Updated `waitForPublicationLockChainCount` to report each waiting backend PID, wait event, direct blocker PIDs and a bounded query fragment on timeout, rather than query text alone. Commit: `477925c237e866362d3f29c19bfe5044dad6fad0`.
+- **NEXT:** Wait for the automatic Backend CI run on this diagnostic commit. Use the richer exact PID/blocker evidence to determine whether the third waiter is absent, waiting on a different lock chain, or omitted by the recursive observer query. Do not lower the expected waiter count or weaken the race assertion without proving the intended schedule-writer lock-order invariant by another direct assertion.
+- **SAFETY:** Source/test diagnostics only. No local `school_management`, `school_runtime_lab`, persistent DB, migration, role/ACL, secret, publisher activation, or production deployment was changed. No manual CI rerun was dispatched.
+
 ## CURRENT STATUS — Restricted publisher blocker resolver ACL gap and V137 fix (2026-12-17)
 
 - **CI FINDING:** Exact-head backend integration run `50031296940` failed only after the dedicated publisher connection was used by publication integration tests. Five affected integration cases reported `permission denied for table staff_substitutions` while the impact resolver selected `record.id` and ordered blockers by record ID. The earlier migration, publisher role provisioning, role-membership negative checks, and read-only privilege audit steps all passed.
