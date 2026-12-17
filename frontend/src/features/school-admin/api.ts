@@ -1035,7 +1035,7 @@ export type TeacherWorkloadReportRow = {
   first_period?:number|null; last_period?:number|null;
 };
 export function getTeacherWorkloadReport(academicYearID:number,signal?:AbortSignal){
-  return api<{workloads:TeacherWorkloadReportRow[]}>(`/school/timetable/workload-report?academic_year_id=${academicYearID}`,{signal});
+  return api<{workloads:TeacherWorkloadReportRow[]}>(`/school/timetable/operational-workload-report?academic_year_id=${academicYearID}`,{signal});
 }
 
 
