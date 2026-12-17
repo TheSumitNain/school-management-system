@@ -706,6 +706,18 @@ export function getTimetableSubstitutionLessonOptions(academicYearID:number,sear
   if(entryID>0)params.set("entry_id",String(entryID));
   return api<TimetableEntryOptionsPage>(`/school/timetable/substitution-lesson-options?${params.toString()}`,{signal});
 }
+export type OperationalTimetableWeek = {
+  week_start: string;
+  periods: Array<TimetablePeriod & { timetable_version_id?: number | null; day_of_week: number; effective_date: string }>;
+  entries: Array<TimetableEntry & { effective_date: string }>;
+  has_published_timetable: boolean;
+};
+export function getOperationalTimetableWeek(academicYearID: number, sectionID = 0, weekOf?: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ academic_year_id: String(academicYearID) });
+  if (sectionID > 0) params.set("section_id", String(sectionID));
+  if (weekOf) params.set("week_of", weekOf);
+  return api<{ timetable: OperationalTimetableWeek }>(`/school/timetable/operational-week?${params.toString()}`, { signal });
+}
 export function getTimetableEntries(academicYearID: number, sectionID = 0, signal?: AbortSignal, teacherPrincipalID?: number) {
   const params = new URLSearchParams({ academic_year_id: String(academicYearID) });
   if (sectionID > 0) params.set("section_id", String(sectionID));
