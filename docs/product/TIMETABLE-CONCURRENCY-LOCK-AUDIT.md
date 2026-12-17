@@ -128,6 +128,14 @@ This is a proposed design, not an implemented or approved security control. It r
 
 ---
 
+## 115. Explicit bounded publisher pool configuration (2026-12-17)
+
+- **DONE (code):** The dedicated publisher pool now requires `TIMETABLE_PUBLISHER_DB_MAX_CONNS` whenever publisher credentials are configured. The value must parse as a positive signed 32-bit integer; missing, zero, negative, fractional, malformed and overflow values fail startup before a publisher connection is opened.
+- **DONE (pool behavior):** The publisher connector applies this explicit value to `pgxpool.Config.MaxConns`. The ordinary runtime pool retains its existing pgxpool behavior; the new setting does not change runtime pool sizing. There is no guessed publisher default.
+- **SAFETY:** The numeric value is only a per-process ceiling, not a complete deployment budget. The deployment owner must still calculate replicas × per-process publisher limit alongside runtime pools, PostgreSQL `max_connections`, migration/operations reserve, and the publisher role connection limit. Do not populate the environment setting until that budget is reviewed and deployment activation is separately approved.
+- **VALIDATION:** Focused configuration/connector regression tests added; CI is expected to validate the source change. No CLI run, migration, local/persistent database, role, grant, secret, or deployment setting was changed.
+- **NEXT:** Reconcile the per-process value against real deployment topology and database capacity before setting it in any environment.
+
 ## 110. Opt-in publisher pool connector (2026-12-16)
 
 - Added `database.ConnectTimetablePublisher(ctx, cfg)`. With both dedicated credentials absent it returns `(nil, nil)` and opens no pool. Partial or invalid credentials fail before connection. A configured pair connects through `ConnectAs` using only the dedicated publisher username/password and the shared validated endpoint/SSL policy; there is no runtime identity fallback.

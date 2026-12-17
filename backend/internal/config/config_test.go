@@ -117,6 +117,7 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("PARENT_OTP_HMAC_KEY", "")
 	t.Setenv("TIMETABLE_PUBLISHER_DB_USER", "")
 	t.Setenv("TIMETABLE_PUBLISHER_DB_PASSWORD", "")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_MAX_CONNS", "")
 
 	cfg := Load()
 
@@ -389,5 +390,39 @@ func TestLoadTimetablePublisherDatabaseCredentials(t *testing.T) {
 	}
 	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
 		t.Fatalf("loaded publisher credentials rejected: %v", err)
+	}
+}
+
+
+func TestLoadTimetablePublisherMaxConns(t *testing.T) {
+	t.Setenv("TIMETABLE_PUBLISHER_DB_USER", "school_timetable_publisher")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_PASSWORD", "dedicated-test-secret")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_MAX_CONNS", "3")
+	cfg := Load()
+	if cfg.TimetablePublisherDBMaxConns != 3 {
+		t.Fatalf("publisher max conns = %d, want 3", cfg.TimetablePublisherDBMaxConns)
+	}
+	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
+		t.Fatalf("valid bounded publisher configuration rejected: %v", err)
+	}
+}
+
+func TestLoadTimetablePublisherMaxConnsRejectsInvalidValues(t *testing.T) {
+	for _, raw := range []string{"0", "-1", "1.5", "abc", "2147483648"} {
+		t.Setenv("TIMETABLE_PUBLISHER_DB_USER", "school_timetable_publisher")
+		t.Setenv("TIMETABLE_PUBLISHER_DB_PASSWORD", "dedicated-test-secret")
+		t.Setenv("TIMETABLE_PUBLISHER_DB_MAX_CONNS", raw)
+		if err := Load().ValidateTimetablePublisherDatabase(); err == nil {
+			t.Errorf("expected publisher max conns %q to be rejected", raw)
+		}
+	}
+}
+
+func TestValidateTimetablePublisherRequiresExplicitMaxConns(t *testing.T) {
+	cfg := validTestConfig()
+	cfg.TimetablePublisherDBUser = "school_timetable_publisher"
+	cfg.TimetablePublisherDBPassword = "dedicated-test-secret"
+	if err := cfg.ValidateTimetablePublisherDatabase(); err == nil {
+		t.Fatal("publisher credentials without an explicit pool limit were accepted")
 	}
 }

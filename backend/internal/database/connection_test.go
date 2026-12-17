@@ -74,3 +74,22 @@ func TestValidateDatabaseIdentityRejectsMissingCredentials(t *testing.T) {
 		})
 	}
 }
+
+
+func TestConnectTimetablePublisherRequiresExplicitMaxConns(t *testing.T) {
+	cfg := config.Config{
+		TimetablePublisherDBUser:     "school_timetable_publisher",
+		TimetablePublisherDBPassword: "dedicated-test-secret",
+	}
+	pool, err := ConnectTimetablePublisher(context.Background(), cfg)
+	if err == nil {
+		if pool != nil {
+			pool.Close()
+		}
+		t.Fatal("publisher pool opened without an explicit maximum connection count")
+	}
+	if pool != nil {
+		pool.Close()
+		t.Fatal("publisher pool returned despite missing maximum connection count")
+	}
+}

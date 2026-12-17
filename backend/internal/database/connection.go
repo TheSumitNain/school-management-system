@@ -31,12 +31,18 @@ func ConnectTimetablePublisher(ctx context.Context, cfg config.Config) (*pgxpool
 		cfg.TimetablePublisherDBPassword == "" {
 		return nil, nil
 	}
-	return ConnectAs(ctx, cfg, strings.TrimSpace(cfg.TimetablePublisherDBUser), cfg.TimetablePublisherDBPassword)
+	return connectAs(ctx, cfg, strings.TrimSpace(cfg.TimetablePublisherDBUser), cfg.TimetablePublisherDBPassword, cfg.TimetablePublisherDBMaxConns)
 }
 
 // ConnectAs opens a pool against the validated common database endpoint using
 // an explicitly supplied identity. It deliberately has no credential fallback.
 func ConnectAs(ctx context.Context, cfg config.Config, username, password string) (*pgxpool.Pool, error) {
+	return connectAs(ctx, cfg, username, password, 0)
+}
+
+// connectAs applies an explicit pool limit when maxConns is positive. A zero
+// value preserves pgxpool defaults for the ordinary runtime pool only.
+func connectAs(ctx context.Context, cfg config.Config, username, password string, maxConns int32) (*pgxpool.Pool, error) {
 	if err := cfg.ValidateDatabase(); err != nil {
 		return nil, err
 	}
@@ -55,7 +61,14 @@ func ConnectAs(ctx context.Context, cfg config.Config, username, password string
 	query.Set("sslmode", cfg.DBSSLMode)
 	u.RawQuery = query.Encode()
 
-	pool, err := pgxpool.New(ctx, u.String())
+	poolConfig, err := pgxpool.ParseConfig(u.String())
+	if err != nil {
+		return nil, fmt.Errorf("parse database pool configuration: %w", err)
+	}
+	if maxConns > 0 {
+		poolConfig.MaxConns = maxConns
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
 	if err != nil {
 		return nil, fmt.Errorf("create database pool: %w", err)
 	}
