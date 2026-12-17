@@ -379,6 +379,60 @@ func TestPrepareTimetablePublicationAppendRejectsYearZeroAcademicBoundaries(t *t
 	}
 }
 
+
+func TestTimetableEntryVersionIsSelectedAfterAssignmentEnd(t *testing.T) {
+	sectionID := int64(22)
+	defaultRoot := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	defaultSuccessor := publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-04-10")
+	supersede(&defaultSuccessor, defaultRoot.ID)
+	override := publication(3, 13, "section_override", &sectionID, "selected_weekdays", 1, -100, "2026-04-01")
+
+	tests := []struct {
+		name string
+		ledger []TimetablePublication
+		linkedVersionID int64
+		wantActive bool
+		wantOccurrence string
+	}{
+		{name: "selected published version blocks", ledger: []TimetablePublication{defaultRoot}, linkedVersionID: 11, wantActive: true, wantOccurrence: "2026-04-13"},
+		{name: "superseded version remains untouched", ledger: []TimetablePublication{defaultRoot, defaultSuccessor}, linkedVersionID: 11, wantActive: false, wantOccurrence: "2026-04-13"},
+		{name: "selected successor is active", ledger: []TimetablePublication{defaultRoot, defaultSuccessor}, linkedVersionID: 12, wantActive: true, wantOccurrence: "2026-04-13"},
+		{name: "section override replaces default", ledger: []TimetablePublication{defaultRoot, override}, linkedVersionID: 11, wantActive: false, wantOccurrence: "2026-04-13"},
+		{name: "selected override is active", ledger: []TimetablePublication{defaultRoot, override}, linkedVersionID: 13, wantActive: true, wantOccurrence: "2026-04-13"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			active, occurrence, err := timetableEntryVersionIsSelectedAfterAssignmentEnd(
+				tt.ledger, 1, 7, sectionID, tt.linkedVersionID,
+				"2026-04-06", "2026-04-01", "2027-04-01", 1,
+			)
+			if err != nil { t.Fatalf("classify next occurrence: %v", err) }
+			if active != tt.wantActive || occurrence != tt.wantOccurrence {
+				t.Fatalf("active=%v occurrence=%q; want active=%v occurrence=%q", active, occurrence, tt.wantActive, tt.wantOccurrence)
+			}
+		})
+	}
+}
+
+func TestTimetableEntryVersionIsSelectedAfterAssignmentEndFailsClosed(t *testing.T) {
+	root := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	broken := publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-08-01")
+	supersede(&broken, 99)
+	if _, _, err := timetableEntryVersionIsSelectedAfterAssignmentEnd(
+		[]TimetablePublication{root, broken}, 1, 7, 22, 11,
+		"2026-04-06", "2026-04-01", "2027-04-01", 1,
+	); err == nil {
+		t.Fatal("malformed publication lineage must fail closed")
+	}
+
+	active, occurrence, err := timetableEntryVersionIsSelectedAfterAssignmentEnd(
+		[]TimetablePublication{root}, 1, 7, 22, 11,
+		"2027-03-29", "2026-04-01", "2027-04-01", 1,
+	)
+	if err != nil { t.Fatalf("out-of-year occurrence: %v", err) }
+	if active || occurrence != "" { t.Fatalf("out-of-year classification active=%v occurrence=%q; want false and empty", active, occurrence) }
+}
+
 func TestNextTimetableEntryOccurrenceAfterUsesStrictlyFutureISOWeekday(t *testing.T) {
 	tests := []struct {
 		name string
