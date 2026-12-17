@@ -21,6 +21,16 @@ This rule is permanent for subsequent SMS-CONTINUE/aage-chalo turns and applies 
 
 
 
+
+
+## CURRENT STATUS — Restricted publisher blocker resolver ACL gap and V137 fix (2026-12-17)
+
+- **CI FINDING:** Exact-head backend integration run `50031296940` failed only after the dedicated publisher connection was used by publication integration tests. Five affected integration cases reported `permission denied for table staff_substitutions` while the impact resolver selected `record.id` and ordered blockers by record ID. The earlier migration, publisher role provisioning, role-membership negative checks, and read-only privilege audit steps all passed.
+- **ROOT CAUSE:** V130's publisher grants and the audit allowlist included `school_id,timetable_entry_id,cover_date,status` for substitution history tables but omitted `id`, even though the resolver reads `record.id` for both `staff_substitutions` and `staff_substitution_uncovered_periods`.
+- **FIX:** Kept applied migration V130 immutable (reverted the temporary edit) and added V137 `000137_grant_publisher_blocker_record_ids.up.sql` / `.down.sql`, granting/revoking only column-level SELECT on `id` for those two tables. Updated both exact expected-column sets in the publisher privilege audit to include the two IDs. This is a least-privilege extension, not table-wide SELECT.
+- **COMMITS:** Temporary V130 correction reverted in `8e5002d293249433ed0033069582f70ed75f873f`; V137 up/down files `b22c2e8799ecdeaaa62638fb18648fa1b65e62f8` / `60339775c3b3075eeb8c24098cd688555dc8bdaa`; audit allowlist update `c0d3a2f1695a9af593ade35d889fb83d10d8fbf7`.
+- **VALIDATION PENDING:** Automatic backend CI should now apply V137 and rerun the same dedicated-publisher integration suite. Do not manually rerun. Local `school_management`, `school_runtime_lab`, and production databases/roles/secrets were not touched.
+
 ## CURRENT STATUS — Publication integration suite now uses the restricted publisher pool (2026-12-17)
 
 - **DONE (test infrastructure):** `newTimetablePublicationIntegrationRepository` now keeps the fixture pool for ordinary repository reads/setup but, when CI supplies the dedicated publisher credentials, opens a separate `school_timetable_publisher` pool for publication writes. The helper hard-guards the target database to exactly `school_management_test`, validates the exact login identity, pings the pool, and registers cleanup. Existing publication writer/concurrency integration cases that use this helper now exercise the real publisher identity instead of the same elevated fixture pool for both dependencies.
