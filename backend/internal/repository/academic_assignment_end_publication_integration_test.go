@@ -434,3 +434,49 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 		requireV134CheckViolation(t,f.endAssignment())
 	})
 }
+
+func TestListPublishedTimetableEntriesForDatePostgresIntegration(t *testing.T) {
+	f := newV134AssignmentEndFixture(t)
+	versionID := f.addVersionedEntry(t, false, false, false)
+	parsedToday, err := time.Parse("2006-01-02", f.todayDate)
+	if err != nil {
+		t.Fatalf("parse fixture school-local date: %v", err)
+	}
+	daysUntilMonday := (8 - int(parsedToday.Weekday())) % 7
+	if daysUntilMonday == 0 {
+		daysUntilMonday = 7
+	}
+	monday := parsedToday.AddDate(0, 0, daysUntilMonday).Format("2006-01-02")
+
+	items, err := NewAcademicRepository(f.pool).ListPublishedTimetableEntriesForDate(
+		f.ctx, f.actorID, f.schoolID, f.yearID, f.sectionID, monday,
+	)
+	if err != nil {
+		t.Fatalf("list date-resolved published timetable entries: %v", err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("resolved Monday entries=%d; want 1: %+v", len(items), items)
+	}
+	if items[0].TimetableVersionID == nil || *items[0].TimetableVersionID != versionID {
+		t.Fatalf("resolved entry version=%v; want %d", items[0].TimetableVersionID, versionID)
+	}
+	if items[0].SectionID != f.sectionID || items[0].DayOfWeek != 1 {
+		t.Fatalf("resolved entry scope/day mismatch: %+v", items[0])
+	}
+
+	// An authorized school admin still receives an empty result for a date
+	// whose selected published version contains no entries on that weekday.
+	tuesday := parsedToday.AddDate(0, 0, (9-int(parsedToday.Weekday())+7)%7)
+	if tuesday.Format("2006-01-02") == monday {
+		tuesday = tuesday.AddDate(0, 0, 7)
+	}
+	empty, err := NewAcademicRepository(f.pool).ListPublishedTimetableEntriesForDate(
+		f.ctx, f.actorID, f.schoolID, f.yearID, f.sectionID, tuesday.Format("2006-01-02"),
+	)
+	if err != nil {
+		t.Fatalf("list date-resolved Tuesday timetable entries: %v", err)
+	}
+	if len(empty) != 0 {
+		t.Fatalf("Tuesday entries=%d; want 0", len(empty))
+	}
+}

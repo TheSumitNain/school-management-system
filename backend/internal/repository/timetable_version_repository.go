@@ -394,3 +394,108 @@ func (r *AcademicRepository) ResolvePublishedTimetableForDate(
 		schoolLocalDate, yearStart, yearEndExclusive,
 	)
 }
+
+// ListPublishedTimetableEntriesForDate returns the operational entries for one
+// section and school-local date, using the same immutable publication ledger
+// resolver as assignment lifecycle checks. A repeatable-read, read-only
+// transaction keeps the selected publication and its version-owned entries in
+// one database snapshot while a concurrent publication may append a successor.
+func (r *AcademicRepository) ListPublishedTimetableEntriesForDate(
+	ctx context.Context,
+	actorID, schoolID, academicYearID, sectionID int64,
+	schoolLocalDate string,
+) ([]TimetableEntry, error) {
+	items := make([]TimetableEntry, 0)
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 ||
+		academicYearID <= 0 || sectionID <= 0 {
+		return items, ErrInvalidTimetableInput
+	}
+	parsedDate, err := time.Parse("2006-01-02", schoolLocalDate)
+	if err != nil || parsedDate.Year() < 1 || parsedDate.Format("2006-01-02") != schoolLocalDate {
+		return items, ErrInvalidTimetableInput
+	}
+
+	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, fmt.Errorf("begin resolved timetable read: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.read"); err != nil {
+		return nil, err
+	}
+	teacherOnly, err := isTeacherWithoutSchoolAdmin(ctx, tx, actorID, schoolID)
+	if err != nil {
+		return nil, fmt.Errorf("check resolved timetable teacher boundary: %w", err)
+	}
+	if teacherOnly {
+		eligible, eligibilityErr := isActiveTeachingStaff(ctx, tx, actorID, schoolID)
+		if eligibilityErr != nil {
+			return nil, eligibilityErr
+		}
+		if !eligible {
+			return nil, ErrTimetableAccessDenied
+		}
+	}
+
+	yearStart, yearEndExclusive, publications, err := loadTimetablePublicationSnapshot(
+		ctx, tx, schoolID, academicYearID, sectionID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	publication, err := ResolveTimetablePublicationForDate(
+		publications, schoolID, academicYearID, sectionID, schoolLocalDate,
+		yearStart, yearEndExclusive,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if publication == nil {
+		if err := tx.Commit(ctx); err != nil {
+			return nil, fmt.Errorf("commit empty resolved timetable read: %w", err)
+		}
+		return items, nil
+	}
+
+	isoWeekday := int(parsedDate.Weekday())
+	if isoWeekday == 0 {
+		isoWeekday = 7
+	}
+	rows, err := tx.Query(ctx, `SELECT `+timetableEntryColumns+`,te.timetable_version_id
+		FROM public.timetable_entries te
+		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
+		JOIN public.classes c ON c.id=s.class_id AND c.school_id=s.school_id
+		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
+		JOIN public.users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
+		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
+		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.section_id=$3
+		  AND te.timetable_version_id=$4 AND te.day_of_week=$5
+		  AND (NOT $6 OR te.teacher_principal_id=$7)
+		ORDER BY p.period_number,te.id`,
+		schoolID, academicYearID, sectionID, publication.TimetableVersionID, isoWeekday, teacherOnly, actorID)
+	if err != nil {
+		return nil, fmt.Errorf("list resolved timetable entries: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var item TimetableEntry
+		if err := rows.Scan(
+			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.SectionID, &item.SectionName, &item.ClassName,
+			&item.SubjectID, &item.SubjectName, &item.TeacherPrincipalID, &item.TeacherUsername,
+			&item.TeacherSubjectAssignmentID, &item.PeriodID, &item.PeriodNumber, &item.PeriodName,
+			&item.StartsAt, &item.EndsAt, &item.DayOfWeek, &item.Room, &item.HasSubstitutionHistory,
+			&item.CreatedByPrincipalID, &item.UpdatedByPrincipalID, &item.CreatedAt, &item.UpdatedAt,
+			&item.TimetableVersionID,
+		); err != nil {
+			return nil, fmt.Errorf("scan resolved timetable entry: %w", err)
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate resolved timetable entries: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit resolved timetable read: %w", err)
+	}
+	return items, nil
+}
