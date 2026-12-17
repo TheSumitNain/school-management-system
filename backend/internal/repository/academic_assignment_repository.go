@@ -327,22 +327,28 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 		return nil, academicWriteError(err)
 	}
 
-	rows, err := tx.Query(ctx, `SELECT id FROM timetable_entries
-		WHERE school_id=$1 AND academic_year_id=$2
-		  AND teacher_subject_assignment_id=$3
-		ORDER BY id
-		FOR UPDATE`, schoolID, yearID, assignmentID)
+	rows, err := tx.Query(ctx, `SELECT te.id, te.section_id, te.day_of_week,
+			te.timetable_version_id, COALESCE(tv.status,'')
+		FROM timetable_entries te
+		LEFT JOIN timetable_versions tv
+		  ON tv.id=te.timetable_version_id
+		 AND tv.school_id=te.school_id
+		 AND tv.academic_year_id=te.academic_year_id
+		WHERE te.school_id=$1 AND te.academic_year_id=$2
+		  AND te.teacher_subject_assignment_id=$3
+		ORDER BY te.id
+		FOR UPDATE OF te`, schoolID, yearID, assignmentID)
 	if err != nil {
 		return nil, fmt.Errorf("lock linked timetable entries: %w", err)
 	}
-	liveIDs := make([]int64, 0)
+	liveEntries := make([]lockedTeacherAssignmentTimetableEntry, 0)
 	for rows.Next() {
-		var id int64
-		if scanErr := rows.Scan(&id); scanErr != nil {
+		var entry lockedTeacherAssignmentTimetableEntry
+		if scanErr := rows.Scan(&entry.ID, &entry.SectionID, &entry.DayOfWeek, &entry.TimetableVersionID, &entry.VersionStatus); scanErr != nil {
 			rows.Close()
 			return nil, scanErr
 		}
-		liveIDs = append(liveIDs, id)
+		liveEntries = append(liveEntries, entry)
 	}
 	if err = rows.Err(); err != nil {
 		rows.Close()
@@ -350,27 +356,6 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 	}
 	rows.Close()
 
-	liveEntries := make([]lockedTeacherAssignmentTimetableEntry, 0, len(liveIDs))
-	for _, entryID := range liveIDs {
-		var entry lockedTeacherAssignmentTimetableEntry
-		err = tx.QueryRow(ctx, `SELECT te.id, te.section_id, te.day_of_week,
-				te.timetable_version_id, COALESCE(tv.status,'')
-			FROM timetable_entries te
-			LEFT JOIN timetable_versions tv
-			  ON tv.id=te.timetable_version_id
-			 AND tv.school_id=te.school_id
-			 AND tv.academic_year_id=te.academic_year_id
-			WHERE te.id=$1 AND te.school_id=$2 AND te.academic_year_id=$3
-			  AND te.teacher_subject_assignment_id=$4`,
-			entryID, schoolID, yearID, assignmentID).Scan(
-			&entry.ID, &entry.SectionID, &entry.DayOfWeek,
-			&entry.TimetableVersionID, &entry.VersionStatus,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("load locked timetable entry dependency: %w", err)
-		}
-		liveEntries = append(liveEntries, entry)
-	}
 
 	classifications, err := classifyTeacherAssignmentTimetableEntries(
 		ctx, tx, schoolID, yearID, sectionID, effectiveTo, liveEntries,

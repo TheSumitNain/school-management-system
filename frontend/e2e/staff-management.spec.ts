@@ -3361,9 +3361,9 @@ test("academic assignment workspace creates and revokes subject and class in-cha
     if (subjectDependencies && method === "GET") {
       subjectDependencyPreviewCalls += 1;
       const dependencies = subjectDependencyPreviewCalls === 1
-        ? [{ id: 811, section_id: 301, section_name: "A", subject_id: 9, subject_name: "Mathematics", day_of_week: 1, period_id: 4, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45" }]
+        ? [{ id: 811, section_id: 301, section_name: "A", subject_id: 9, subject_name: "Mathematics", day_of_week: 1, period_id: 4, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45", dependency_kind: "legacy", requires_resolution: true, blocks_assignment_end: true }]
         : [];
-      await route.fulfill({ json: { preview: { assignment_id: Number(subjectDependencies[1]), academic_year_id: 2026, section_id: 301, subject_id: 9, teacher_principal_id: 501, dependencies } } });
+      await route.fulfill({ json: { preview: { assignment_id: Number(subjectDependencies[1]), effective_to: url.searchParams.get("effective_to"), academic_year_id: 2026, section_id: 301, subject_id: 9, teacher_principal_id: 501, dependencies } } });
       return;
     }
     if (path === "/school/teacher-assignments" && method === "GET") {
