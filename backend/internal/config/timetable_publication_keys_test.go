@@ -42,6 +42,7 @@ func TestValidateTimetablePublicationKeysRequiresDedicatedPublisherAndActiveKey(
 	valid := Config{
 		TimetablePublisherDBUser: "school_timetable_publisher",
 		TimetablePublisherDBPassword: "publisher-secret",
+		TimetablePublisherDBMaxConns: 3,
 		TimetablePublicationSigningKeyID: "pub-2026-01",
 		TimetablePublicationSigningKey: make([]byte, 32),
 	}

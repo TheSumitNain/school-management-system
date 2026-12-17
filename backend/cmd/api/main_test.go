@@ -1599,8 +1599,9 @@ func TestValidateTimetablePublisherStartupConfig(t *testing.T) {
 	}{
 		{name: "publisher disabled", cfg: config.Config{}},
 		{name: "dedicated publisher identity and signing key", cfg: config.Config{
-			TimetablePublisherDBUser: "school_timetable_publisher",
+				TimetablePublisherDBUser: "school_timetable_publisher",
 			TimetablePublisherDBPassword: "publisher-test-secret",
+			TimetablePublisherDBMaxConns: 3,
 			TimetablePublicationSigningKeyID: "test-publisher-2026",
 			TimetablePublicationSigningKey: []byte("0123456789abcdef0123456789abcdef"),
 		}},
