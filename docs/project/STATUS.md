@@ -1,3 +1,12 @@
+## CURRENT STATUS — Assignment occurrence edge-date coverage and integration fixture confirmed (2026-12-17)
+
+- **TEST COVERAGE EXTENDED:** Added explicit last-in-academic-year occurrence and leap-day occurrence cases to `timetable_publication_resolver_test.go`. Existing cases already cover same weekday (+7 days), next weekday, month/year transitions, and an occurrence at/after the exclusive academic-year boundary.
+- **POSTGRES FIXTURE CONFIRMED:** The existing `timetable_publication_resolver_integration_test.go` uses `newStaffLeaveIntegrationFixture(t)`; its shared fixture is defined in `staff_leave_workflow_v59_integration_test.go`. The fixture provides a disposable integration pool, School Admin actor, school calendar context, and academic-year record. Reuse this established fixture rather than introducing another database bootstrap.
+- **IMPORTANT FIXTURE DETAIL:** The shared fixture currently creates an AY with a future calendar-year range and provisions the school timezone for integration only. New tests must derive dates from the fixture's actual `academic_years` row and must not assume production dates or modify `school_management`.
+- **NEXT:** Add focused PostgreSQL trigger tests using the shared fixture for (1) legacy-row blocker, (2) selected active published-version blocker, (3) superseded immutable version row allowed and left untouched, and (4) malformed/inconsistent publication chain fails closed. Implement the SQL classifier, V90 replacement and exact rollback in the same migration batch as those tests; do not add a partial trigger-only migration.
+- **CI POLICY:** The edge-date test change is a backend code/test change; rely on automatic CI from the commit. No manual rerun or dispatch. Docs-only changes do not require CI.
+- **SAFETY:** No database migrations executed, no production DB/roles/secrets/ACL/deployment changes.
+
 ## CURRENT STATUS — Assignment-end next-occurrence helper implemented (2026-12-17)
 
 - **IMPLEMENTED:** Added `nextTimetableEntryOccurrenceAfter` in `backend/internal/repository/timetable_publication_resolver.go`. It validates canonical dates and ISO weekday 1–7, computes the first weekly occurrence strictly after the inclusive assignment end date, and returns an explicit out-of-academic-year result when the next occurrence is at/after the exclusive academic-year end.
