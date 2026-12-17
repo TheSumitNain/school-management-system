@@ -6,13 +6,16 @@ import (
 	"fmt"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration
-// proves the explicit uncovered-decision workflow through the restricted API
-// login. Fixture writes and assertions use the privileged setup connection;
-// only MarkStaffSubstitutionUncovered and ListStaffSubstitutionUncoveredPage
-// execute as school_runtime.
+// proves the date-effective substitution and uncovered workflow through the
+// restricted API login. It covers legacy fallback, active published entries,
+// superseded and draft entries, candidate selection, cover history and the
+// V135 database trigger. Fixture writes use the privileged disposable setup
+// connection; operational reads/writes execute as school_runtime.
 func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(t *testing.T) {
 	if testing.Short() || envOrDefault("RUN_POSTGRES_INTEGRATION_TESTS", "") != "1" {
 		t.Skip("set RUN_POSTGRES_INTEGRATION_TESTS=1 to run PostgreSQL integration tests")
@@ -299,8 +302,8 @@ func createRuntimeSubstitutionVersionedEntry(
 ) (int64, int64) {
 	t.Helper()
 	version, err := repo.CreateTimetableVersion(ctx, actorID, schoolID, CreateTimetableVersionInput{
-		AcademicYearID: yearID, ScopeType: "school_default", DayScopeType: "selected_weekdays",
-		WeekdayMask: 1, Priority: 0, Name: name,
+		AcademicYearID: yearID, ScopeType: "school_default", DayScopeType: "all_week",
+		WeekdayMask: 127, Priority: 0, Name: name,
 	})
 	if err != nil { t.Fatalf("create %s version: %v", name, err) }
 	timingSet, err := repo.CreateTimetableTimingSet(ctx, actorID, schoolID, yearID, version.ID, name+" timings", 1)
