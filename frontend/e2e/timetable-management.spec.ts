@@ -82,3 +82,73 @@ test("timetable period form validates every required field inline without browse
   await expect(page.locator("#timetable-period-start-error")).toBeVisible();
   await expect(page.locator("#timetable-period-end-error")).toBeVisible();
 });
+
+
+test("published operational timetable renders date-effective periods and navigates weeks", async ({ page }) => {
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\\/api/, "");
+    const method = request.method();
+    if (path === "/auth/refresh") {
+      await route.fulfill({ status: 401, json: { message: "No active session" } });
+      return;
+    }
+    if (path === "/auth/login" && method === "POST") {
+      await route.fulfill({ json: { access_token: "e2e-timetable-token", token_type: "Bearer", principal: { principal_id: 112, principal_type: "staff", status: "active", school_id: 10 } } });
+      return;
+    }
+    if (path === "/auth/me") {
+      await route.fulfill({ json: { principal_id: 112, principal_type: "staff", school_id: 10, username: "e2e-timetable-admin", permissions: ["timetable.read", "timetable.manage"] } });
+      return;
+    }
+    if (path === "/school/timetable/current-year") {
+      await route.fulfill({ json: { academic_year: { id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true } } });
+      return;
+    }
+    if (path === "/school/timetable/periods") {
+      await route.fulfill({ json: { periods: [] } });
+      return;
+    }
+    if (path === "/school/timetable/entries") {
+      await route.fulfill({ json: { entries: [] } });
+      return;
+    }
+    if (path === "/school/timetable/operational-week" && method === "GET") {
+      const nextWeek = url.searchParams.get("week_of") === "2026-12-21";
+      const weekStart = nextWeek ? "2026-12-21" : "2026-12-14";
+      const subject = nextWeek ? "Biology" : "Mathematics";
+      const periodID = nextWeek ? 21 : 11;
+      const day = nextWeek ? 2 : 1;
+      const entry = {
+        id: periodID + 100, school_id: 10, academic_year_id: 7, section_id: 301, section_name: "A", class_name: "Class 6",
+        subject_id: 9, subject_name: subject, teacher_principal_id: 41, teacher_username: "teacher.one",
+        teacher_subject_assignment_id: 12, period_id: periodID, period_number: 1, period_name: "Period 1",
+        starts_at: nextWeek ? "10:00" : "09:00", ends_at: nextWeek ? "10:40" : "09:40",
+        day_of_week: day, effective_date: weekStart,
+      };
+      const period = {
+        id: periodID, school_id: 10, academic_year_id: 7, period_number: 1, name: "Period 1",
+        starts_at: entry.starts_at, ends_at: entry.ends_at, is_break: false, day_of_week: day, effective_date: weekStart,
+      };
+      await route.fulfill({ json: { timetable: { week_start: weekStart, periods: [period], entries: [entry], has_published_timetable: true } } });
+      return;
+    }
+    await route.fulfill({ status: 404, json: { message: `No timetable fixture for ${method} ${path}.` } });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-timetable-admin");
+  await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
+  await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
+  await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
+  await expect(page.getByText("09:00–09:40")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next week" })).toBeVisible();
+  await page.getByRole("button", { name: "Next week" }).click();
+  await expect(page.getByText("Biology", { exact: true })).toBeVisible();
+  await expect(page.getByText("10:00–10:40")).toBeVisible();
+  await page.getByRole("button", { name: "Previous week" }).click();
+  await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
+});
