@@ -37,6 +37,10 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       await route.fulfill({ json: { periods: [] } });
       return;
     }
+    if (path === "/school/timetable/operational-week" && method === "GET") {
+      await route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
+      return;
+    }
     if (path === "/school/timetable/entries" && method === "GET") {
       await route.fulfill({ json: { entries: [] } });
       return;
