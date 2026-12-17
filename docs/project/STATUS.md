@@ -17,6 +17,15 @@ This rule is permanent for subsequent SMS-CONTINUE/aage-chalo turns and applies 
 
 
 
+
+
+## CURRENT STATUS — Dedicated publisher login wrapper-boundary integration test (2026-12-17)
+
+- **DONE (test):** Added `TestTimetablePublisherLoginCanOnlyInvokePublicationWrapperPostgresIntegration`. It opens a separate PostgreSQL pool using the dedicated publisher login, guards the database name to exactly `school_management_test`, verifies `session_user=current_user=school_timetable_publisher`, confirms malformed input reaches the SECURITY DEFINER publication wrapper and is rejected by assertion validation (SQLSTATE `PZ001`), and confirms direct invocation of the internal assertion-consumption helper is denied (SQLSTATE `42501`).
+- **CI WIRING:** Backend CI supplies only its disposable publisher credentials to the integration-test process; local tests skip this extra proof unless the explicit publisher test credentials are configured. Test commit: `db2bff0186dfe383db9b25f5431b09728cb1e3e2`; package declaration correction: `3f9cd9456732ce5dbd1008621006196ddda8cdd2`; CI wiring: `15306e7b323e4b0ef2b533ee345ecbac8dc9878c`.
+- **VALIDATION:** Automatic Backend CI is queued/in progress on head `15306e7b323e4b0ef2b533ee345ecbac8dc9878c` (runs `50031120276` and `50031115112`); Frontend CI `50031120291` is queued. Do not manually rerun or duplicate these workflows. The earlier workflow run on intermediate commit was cancelled by concurrency.
+- **REMAINING:** This boundary test proves publisher wrapper EXECUTE and verifier isolation, not a successful full timetable publication through the restricted login. Keep that as a separate end-to-end gate; no persistent local/production database or role changes were made.
+
 ## CURRENT STATUS — Publisher role-membership audit hardening (2026-12-17)
 
 - **FINDING:** The publisher privilege audit checked only memberships where the publisher was the member. PostgreSQL role grants can also make other roles members of the publisher role; those inbound memberships must be rejected so another login cannot inherit or SET ROLE into publisher capabilities.
