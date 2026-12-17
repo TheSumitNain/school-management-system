@@ -93,3 +93,36 @@ func TestConnectTimetablePublisherRequiresExplicitMaxConns(t *testing.T) {
 		t.Fatal("publisher pool returned despite missing maximum connection count")
 	}
 }
+
+
+func TestBuildPoolConfigAppliesExplicitMaxConns(t *testing.T) {
+	cfg := config.Config{
+		DBHost: "127.0.0.1", DBPort: "5432", DBName: "school_management",
+		DBUser: "runtime_user", DBPassword: "runtime-secret", DBSSLMode: "disable",
+	}
+	poolConfig, err := buildPoolConfig(cfg, "school_timetable_publisher", "publisher-secret", 3)
+	if err != nil {
+		t.Fatalf("buildPoolConfig returned error: %v", err)
+	}
+	if poolConfig.MaxConns != 3 {
+		t.Fatalf("publisher MaxConns = %d, want 3", poolConfig.MaxConns)
+	}
+	if poolConfig.ConnConfig.User != "school_timetable_publisher" {
+		t.Fatalf("pool user = %q, want dedicated publisher identity", poolConfig.ConnConfig.User)
+	}
+}
+
+func TestBuildPoolConfigLeavesRuntimeDefaultWhenNoLimitProvided(t *testing.T) {
+	cfg := config.Config{
+		DBHost: "127.0.0.1", DBPort: "5432", DBName: "school_management",
+		DBUser: "runtime_user", DBPassword: "runtime-secret", DBSSLMode: "disable",
+	}
+	poolConfig, err := buildPoolConfig(cfg, "runtime_user", "runtime-secret", 0)
+	if err != nil {
+		t.Fatalf("buildPoolConfig returned error: %v", err)
+	}
+	if poolConfig.MaxConns != 0 {
+		t.Fatalf("runtime MaxConns = %d, want pgxpool default sentinel 0", poolConfig.MaxConns)
+	}
+}
+
