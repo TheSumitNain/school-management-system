@@ -1958,7 +1958,7 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Update the SECURITY DEFINER trigger only through a reviewed migration that checks publication effective-date/scope selection without introducing a second lock family or a lock-order inversion. If a trigger cannot safely call the resolver under the current lock model, retain the hard rejection until the write repository has resolved and bound the effective version in the same serialized transaction; the trigger must still prevent bypass via direct runtime DML.
 - Add integration coverage for legacy and published recurring lessons across dates before/on/after `effective_from`, school-default and section-override precedence, inactive weekdays, and rejected draft/future publications. Assert both repository behavior and direct-runtime trigger behavior.
 
-**Status:** substitution and uncovered workflows are confirmed legacy-only, beyond the V127 guard itself. Publication rollout must include this integration slice; otherwise the new timetable could display correctly while substitutions, candidate lists, uncovered decisions and cover lists silently fail or omit published lessons. No code, migration, DB, role or grant changed; no tests run.
+**Status (2026-12-17):** substitution and uncovered workflows remain legacy-only, beyond the V127 guard itself. A shared exact-entry/date resolver helper now exists in `timetable_operational_resolver.go`, but it has not yet been wired into candidate/create, cover-list, uncovered paths or V127. Publication rollout must include this integration slice; otherwise the new timetable could display correctly while substitutions, candidate lists, uncovered decisions and cover lists silently fail or omit published lessons. No V127 migration or operational write-path cutover has occurred.
 ## 96. Legacy baseline backfill contract from V26/V116/V118/V121 (2026-12-15)
 
 ### What the schema supports
@@ -2018,7 +2018,7 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Version-aware period rendering must use the timing set selected by the resolved publication weekday. Legacy period endpoints must not silently return an empty catalogue after a compatibility backfill.
 - Add API/repository/UI integration tests for timetable display, staff workload, workload report, assignment dependency preview/end, and teacher-scoped authorization across legacy baseline, published default, section override, future-effective publication, and draft-only version cases.
 
-**Status:** source audit found additional operational consumers that are not date-aware. No consumer code, API, migration, database, role or grant changed; no tests run. Publication rollout remains gated until these contracts are implemented and tested.
+**Status (2026-12-17):** the read-only date-effective operational-week repository path and `GET /school/timetable/operational-week` route are now implemented. They resolve every section/day independently, return only the selected publication's timing-set periods/entries, preserve the legacy NULL-version baseline only when no publication is selected, and suppress draft/superseded rows. Period/entry payloads carry weekday/effective-date context. Disposable-PostgreSQL coverage verifies default publication, section override, legacy fallback and draft suppression; exact-head Backend CI `49981698924` and Frontend CI `49981698919` both passed on `bfe7358d6bc651f122f6257f79952a8d9bacbf34`. The existing visible weekly grid, StaffWorkloadPanel and workload report still use legacy endpoints; substitution/covers/uncovered remain legacy-only. This is an additive read path, not operational cutover. No persistent DB, migration execution, backfill, role, grant, publisher activation or deployment changed.
 ## 99. Assignment-end and period mutation paths are not publication-aware (2026-12-15)
 
 ### Assignment end transaction
@@ -2040,7 +2040,7 @@ Return `{ status: "success", preview: { version, effective_from, effective_until
 - Add version timing-set period reorder tests for first/last boundaries, adjacent swaps, uniqueness/overlap constraints, concurrent period edits and substitution writer lock order. Verify legacy reorder remains isolated to NULL-timing-set periods.
 - These are publication rollout gaps, not authorization to implement/activate publication. Existing legacy behavior remains unchanged until resolver, migration and runtime-evidence gates pass.
 
-**Status:** source audit only. No code, migration, database, role or grant changed; no tests run.
+**Status (2026-12-17):** V134 and the assignment-end repository/API/UI flow now implement the date-aware classification described above; see the current project status section for exact behavior and PostgreSQL coverage. The V120 timing-set period reorder is also implemented and validated. The remaining period/display and workload consumers still use legacy paths; no compatibility backfill or operational cutover has occurred.
 
 
 ## 100. Publication implementation boundary and dependency order revalidated (2026-12-15)
