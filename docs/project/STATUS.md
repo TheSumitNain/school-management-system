@@ -15,6 +15,15 @@ This rule is permanent for subsequent SMS-CONTINUE/aage-chalo turns and applies 
 
 
 
+
+
+## CURRENT STATUS — Publisher role-membership audit hardening (2026-12-17)
+
+- **FINDING:** The publisher privilege audit checked only memberships where the publisher was the member. PostgreSQL role grants can also make other roles members of the publisher role; those inbound memberships must be rejected so another login cannot inherit or SET ROLE into publisher capabilities.
+- **FIXED:** `backend/scripts/audit_timetable_publisher_db_privileges.sql` now rejects membership rows in either direction (`member=publisher OR roleid=publisher`) and emits an explicit failure. Code commit: `07095ffc570a7807e75f905bf4f01371df8d7c29`.
+- **REGRESSION GATE ADDED:** Backend CI now grants the publisher role to the runtime role in the disposable database, runs the audit through the real publisher login, requires the new rejection, and revokes the test membership. Workflow commit: `3fdc286c3f1039f3f94776b65b5cf07fd5f5651c`. Automatic CI should validate this exact code/workflow head; do not duplicate-dispatch it.
+- **REMAINING:** Actual publication-wrapper execution through the dedicated publisher login remains distinct from the read-only privilege audit and the current assertion tests (which use the shared elevated integration fixture pool). Continue reviewing the narrowest safe CI-only end-to-end proof. No local or production database/role/secret was changed.
+
 ## CURRENT STATUS — Publisher startup lifecycle documentation parity (2026-12-17)
 
 - **SOURCE CONFIRMED:** `backend/cmd/api/main.go` validates optional publisher credentials and signing-key configuration, calls `database.ConnectTimetablePublisher`, injects the resulting dedicated pool and active signing key into `NewAcademicRepositoryWithPublicationSecurity`, and closes the publisher pool independently during shutdown. The pool is opened only when the complete opt-in configuration is supplied; absent configuration leaves publishing disabled, and no runtime-credential fallback exists.
