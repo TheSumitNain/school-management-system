@@ -346,7 +346,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if err := fixture.pool.QueryRow(ctx, `
 		INSERT INTO public.timetable_periods
 			(school_id,academic_year_id,period_number,name,starts_at,ends_at,is_break)
-		VALUES($1,$2,2,'Legacy Tuesday Period',TIME '11:00',TIME '11:40',FALSE)
+		VALUES($1,$2,2,'Legacy Tuesday Period',TIME '12:00',TIME '12:40',FALSE)
 		RETURNING id
 	`, fixture.schoolID, academicYearID).Scan(&legacyPeriodID); err != nil {
 		t.Fatalf("create legacy fallback period: %v", err)
