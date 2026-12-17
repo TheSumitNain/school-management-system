@@ -422,7 +422,6 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 	})
 	t.Run("draft timetable entry is non-operational and retained",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
-		defer f.close()
 		versionID:=f.addVersionedEntry(t,false,false,true)
 		if err:=f.endAssignment();err!=nil{t.Fatalf("end assignment with a draft timetable row: %v",err)}
 		var retained int
