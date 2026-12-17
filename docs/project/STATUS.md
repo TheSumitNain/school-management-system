@@ -1,3 +1,11 @@
+## CURRENT STATUS — Assignment-end PostgreSQL fixture strategy confirmed (2026-12-17)
+
+- **FIXTURE FINDING:** The shared `newStaffLeaveIntegrationFixture(t)` intentionally creates a future-year leave calendar and must remain unchanged because other integration suites depend on those dates.
+- **TEST SETUP:** The V88 trigger requires a weekly timetable entry's assignment to be effective today with no `effective_to`. The assignment-end trigger tests will therefore create a separate Academic Year whose start is derived from the test's school-local date (for example, the established integration pattern uses school-local today minus 30 days through today plus 365 days). This avoids editing the shared fixture or bypassing V87/V88 validation.
+- **EXISTING PATTERN:** Reuse the disposable PostgreSQL integration connection, School Admin identity/role setup, school-calendar helper, and timetable entity creation pattern already present in `timetable_v26_integration_test.go` and assignment concurrency integration tests. No production/local database bootstrap is needed.
+- **IMPLEMENTATION GATE UNCHANGED:** Do not modify V90 until the V134 owner-controlled resolver, exact V90 rollback, and four focused PostgreSQL trigger tests are ready together. Preserve the broad blocker for revocation, legacy rows, and malformed ledger state; do not mutate superseded published rows.
+- **CI / SAFETY:** Documentation-only update; no CI rerun. No migrations executed and no local or production database, role, secret, ACL, or deployment changes.
+
 ## CURRENT STATUS — Go next-occurrence publication classifier implemented (2026-12-17)
 
 - **IMPLEMENTED:** Added `timetableEntryVersionIsSelectedAfterAssignmentEnd` in `timetable_publication_resolver.go`. It computes the next strictly-future ISO weekday after the inclusive assignment end date, returns non-blocking when that occurrence is outside the academic year, resolves the complete publication ledger for that occurrence, and classifies the linked version as active only when it is the selected publication.
