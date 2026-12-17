@@ -1,1 +1,0 @@
-DROP INDEX IF EXISTS public.ix_staff_leave_requests_school_created_id;
