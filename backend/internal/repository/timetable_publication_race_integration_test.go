@@ -201,20 +201,19 @@ func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observe
 			var allActivity []string
 			if activityErr := observer.QueryRow(ctx, `
 				SELECT COALESCE(array_agg(format(
-					'pid=%s state=%s wait=%s/%s blockers=%s locks=%s query=%s',
-					a.pid, a.state, a.wait_event_type, a.wait_event,
-					pg_catalog.pg_blocking_pids(a.pid),
-					COALESCE(locks.lock_summary, '-'),
-					left(a.query, 240)
+					'pid=%s app=%s backend=%s state=%s wait=%s/%s blockers=%s granted_locks=%s pending_locks=%s pending=%s query=%s',
+					a.pid, left(a.application_name, 40), a.backend_type, a.state,
+					a.wait_event_type, a.wait_event, pg_catalog.pg_blocking_pids(a.pid),
+					locks.granted_count, locks.pending_count,
+					COALESCE(locks.pending_summary, '-'), left(a.query, 180)
 				) ORDER BY a.pid), ARRAY[]::text[])
 				FROM pg_catalog.pg_stat_activity a
 				LEFT JOIN LATERAL (
-					SELECT string_agg(format('%s:%s:%s:%s:%s:%s:%s:%s',
-						l.locktype, l.mode, l.granted,
-						COALESCE(l.relation::regclass::text, '-'),
-						COALESCE(l.page::text, '-'), COALESCE(l.tuple::text, '-'),
-						COALESCE(l.transactionid::text, '-'),
-						COALESCE(l.classid::text || '/' || l.objid::text, '-')), ',') AS lock_summary
+					SELECT
+						count(*) FILTER (WHERE l.granted) AS granted_count,
+						count(*) FILTER (WHERE NOT l.granted) AS pending_count,
+						string_agg(format('%s:%s:%s', l.locktype, l.mode, COALESCE(l.relation::regclass::text, '-')), ',')
+							FILTER (WHERE NOT l.granted) AS pending_summary
 					FROM pg_catalog.pg_locks l WHERE l.pid=a.pid
 				) locks ON TRUE
 				WHERE a.datname=current_database() AND a.pid<>pg_backend_pid()
@@ -234,8 +233,8 @@ func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observe
 				poolStats.MaxConns(), poolStats.AcquireCount()-acquireBaseline, poolStats.EmptyAcquireCount()-emptyAcquireBaseline,
 				poolStats.EmptyAcquireWaitTime(), poolStats.CanceledAcquireCount(),
 			)
-			t.Fatalf("timed out waiting for %d PostgreSQL lock-wait chains reaching blocker pid %d; observed %d chain queries=%q; all sessions=%q; writer pool=%s",
-				minimum, upstreamBlockerPID, waitingCount, waitingQueries, allActivity, poolDiagnostic)
+			t.Fatalf("timed out waiting for %d PostgreSQL lock-wait chains reaching blocker pid %d; observed %d chain queries=%q; writer pool=%s; all sessions=%q",
+				minimum, upstreamBlockerPID, waitingCount, waitingQueries, poolDiagnostic, allActivity)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
