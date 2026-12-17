@@ -392,6 +392,8 @@ func TestNextTimetableEntryOccurrenceAfterUsesStrictlyFutureISOWeekday(t *testin
 		{name: "next weekday", end: "2026-04-06", weekday: 2, yearEnd: "2027-04-01", want: "2026-04-07", inYear: true},
 		{name: "month boundary", end: "2026-04-30", weekday: 5, yearEnd: "2027-04-01", want: "2026-05-01", inYear: true},
 		{name: "year boundary", end: "2026-12-31", weekday: 5, yearEnd: "2027-04-01", want: "2027-01-01", inYear: true},
+		{name: "last in-year occurrence", end: "2027-03-28", weekday: 1, yearEnd: "2027-04-01", want: "2027-03-29", inYear: true},
+		{name: "leap day occurrence", end: "2028-02-28", weekday: 2, yearEnd: "2028-04-01", want: "2028-02-29", inYear: true},
 		{name: "academic-year exclusive end", end: "2027-03-29", weekday: 1, yearEnd: "2027-04-01", inYear: false},
 	}
 	for _, tt := range tests {
