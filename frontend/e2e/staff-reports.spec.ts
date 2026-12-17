@@ -475,7 +475,7 @@ test("workload-only permission opens the workload report without loading staff d
       await route.fulfill({ json: { academic_year: { id: 2026, name: "2026-27" } } });
       return;
     }
-    if (path === "/school/timetable/workload-report" && request.method() === "GET") {
+    if (path === "/school/timetable/operational-workload-report" && request.method() === "GET") {
       workloadRequests.push(url.search);
       await route.fulfill({ json: { workloads: [{
         teacher_principal_id: 501, teacher_name: "Workload Teacher", employee_code: "EMP-501", designation: "Teacher",

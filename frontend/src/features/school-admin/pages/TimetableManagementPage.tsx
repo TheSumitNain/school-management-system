@@ -878,7 +878,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               .filter((period, position, all) => all.findIndex(item => item.id === period.id) === position)
               .sort((a, b) => a.period_number - b.period_number);
             const dayEntries = (operationalWeek.entries ?? []).filter(entry => entry.day_of_week === index + 1 && (!sectionID || entry.section_id === sectionID));
-            const slots = dayPeriods.filter(period => period.is_break || dayEntries.some(entry => entry.period_id === period.id));
+            const slots = dayPeriods;
             const date = new Date(operationalWeek.week_start + "T00:00:00Z");
             date.setUTCDate(date.getUTCDate() + index);
             const dateLabel = date.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });

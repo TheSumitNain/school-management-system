@@ -131,7 +131,11 @@ test("published operational timetable renders date-effective periods and navigat
         id: periodID, school_id: 10, academic_year_id: 7, period_number: 1, name: "Period 1",
         starts_at: entry.starts_at, ends_at: entry.ends_at, is_break: false, day_of_week: day, effective_date: weekStart,
       };
-      await route.fulfill({ json: { timetable: { week_start: weekStart, periods: [period], entries: [entry], has_published_timetable: true } } });
+      const openPeriod = {
+        id: periodID + 1, school_id: 10, academic_year_id: 7, period_number: 2, name: "Period 2",
+        starts_at: "11:00", ends_at: "11:40", is_break: false, day_of_week: day, effective_date: weekStart,
+      };
+      await route.fulfill({ json: { timetable: { week_start: weekStart, periods: [period, openPeriod], entries: [entry], has_published_timetable: true } } });
       return;
     }
     await route.fulfill({ status: 404, json: { message: `No timetable fixture for ${method} ${path}.` } });
@@ -145,6 +149,7 @@ test("published operational timetable renders date-effective periods and navigat
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
   await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
   await expect(page.getByText("09:00–09:40")).toBeVisible();
+  await expect(page.getByText("No scheduled class", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Next week" })).toBeVisible();
   await page.getByRole("button", { name: "Next week" }).click();
   await expect(page.getByText("Biology", { exact: true })).toBeVisible();

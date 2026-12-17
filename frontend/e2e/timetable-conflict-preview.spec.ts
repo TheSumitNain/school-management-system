@@ -25,6 +25,9 @@ test("timetable conflict preview checks the teacher across all sections despite 
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/api/, "");
+    if (path === "/school/timetable/operational-week" && request.method() === "GET") {
+      return route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
+    }
     const method = request.method();
 
     if (path === "/auth/refresh") {
@@ -433,6 +436,9 @@ test("timetable read-only permission exposes the schedule without mutation contr
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/api/, "");
+    if (path === "/school/timetable/operational-week" && request.method() === "GET") {
+      return route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
+    }
     if (path === "/auth/refresh") return route.fulfill({ status: 401, json: { message: "No active session" } });
     if (path === "/auth/login" && request.method() === "POST") return route.fulfill({ json: {
       access_token: "e2e-timetable-readonly-token", token_type: "Bearer",
@@ -479,6 +485,9 @@ test("timetable load error can be retried without leaving stale partial data", a
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/api/, "");
+    if (path === "/school/timetable/operational-week" && request.method() === "GET") {
+      return route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
+    }
     if (path === "/auth/refresh") return route.fulfill({ status: 401, json: { message: "No active session" } });
     if (path === "/auth/login" && request.method() === "POST") return route.fulfill({ json: {
       access_token: "e2e-timetable-retry-token", token_type: "Bearer",
@@ -530,6 +539,9 @@ test("timetable retry recovers when the initial academic-year request fails", as
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/api/, "");
+    if (path === "/school/timetable/operational-week" && request.method() === "GET") {
+      return route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
+    }
     if (path === "/auth/refresh") return route.fulfill({ status: 401, json: { message: "No active session" } });
     if (path === "/auth/login" && request.method() === "POST") return route.fulfill({ json: {
       access_token: "e2e-timetable-year-retry-token", token_type: "Bearer",
