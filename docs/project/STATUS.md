@@ -10628,3 +10628,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **VALIDATION:** The four exact failing tests are covered by the corrected paths; validation is pending the automatic Backend CI run for the new commit. No manual CI rerun or duplicate dispatch.
 - **SAFETY:** Source-only changes. No persistent/local database, migration execution, role/ACL, secret, publisher activation or deployment change.
 
+
+
+## CURRENT STATUS — V135 restricted-runtime resolver CI correction (2026-12-17)
+
+- **CI FAILURE CONFIRMED:** Backend PR run `49985089010` failed two PostgreSQL integration tests on head `852980e6`: (1) candidate listing directly selected `timetable_periods`, outside the intentionally narrow `school_runtime` SELECT surface; (2) the V135 SQL resolver returned NULL for a legacy row when a publication was selected, because SQL equality with a NULL version ID is unknown rather than FALSE.
+- **FIXED IN SOURCE:** Added owner-controlled, SECURITY DEFINER `v135_timetable_entry_period_window` to expose only the operational lesson's start/end clock times; candidate selection now uses that helper for target and busy recurring lessons, and uses immutable substitution period snapshots for occupied covers. The runtime receives EXECUTE only; no table grant was widened. Updated V135 resolver comparison to `IS NOT DISTINCT FROM`, preserving FALSE for a legacy row superseded by a selected publication. Updated V135 down migration to remove the helper.
+- **VALIDATION PENDING:** The automatic workflows triggered by the source commits must validate migration ownership/configuration, restricted-runtime candidate queries, legacy/superseded classification, and the existing substitution integration suite. Do not manually rerun CI or dispatch duplicates. Frontend-only in-progress run on the previous head is not evidence for these backend fixes.
+- **SAFETY:** Source-only GitHub changes. No migration execution, local/persistent/production database access, role/ACL changes, secrets, publisher activation, or deployment changes.
+- **UX / IMMUTABILITY:** No additional school-admin step. Published timetable content remains immutable; active selected entries are operational, superseded entries are excluded, and legacy entries are operational only when no publication is selected.
