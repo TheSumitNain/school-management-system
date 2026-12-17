@@ -283,8 +283,12 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 		coverDate, nil, "Cover active published timetable lesson"); err != nil {
 		t.Fatalf("create substitution for active published lesson: %v", err)
 	}
-	if _, err := repo.ListStaffSubstitutionCandidates(ctx, actorID, schoolID, publishedEntryID, 0, coverDate); err == nil {
-		t.Fatal("candidate list should exclude a teacher already covering the selected lesson")
+	remainingCandidates, err := repo.ListStaffSubstitutionCandidates(ctx, actorID, schoolID, publishedEntryID, 0, coverDate)
+	if err != nil {
+		t.Fatalf("list candidates after assigning the active cover: %v", err)
+	}
+	if len(remainingCandidates) != 0 {
+		t.Fatalf("candidate list should be empty after the only eligible teacher receives the active cover: %+v", remainingCandidates)
 	}
 	if _, err := repo.CreateStaffSubstitution(ctx, actorID, schoolID, publishedEntryID, teacherID, substituteID,
 		successorDate, nil, "Stale published lesson"); !errors.Is(err, ErrStaffSubstitutionNotFound) {
