@@ -161,7 +161,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       const [periodResult, entryResult, operationalResult] = await Promise.all([
         getTimetablePeriods(nextYearID, controller.signal),
         getTimetableEntries(nextYearID, 0, controller.signal),
-        getOperationalTimetableWeek(nextYearID, 0, undefined, controller.signal),
+        getOperationalTimetableWeek(nextYearID, sectionID, undefined, controller.signal),
       ]);
       if (controller.signal.aborted) return;
       setPeriods(periodResult.periods ?? []);
@@ -250,7 +250,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         const jobs: Promise<unknown>[] = [
           getTimetablePeriods(yearID, controller.signal),
           getTimetableEntries(yearID, 0, controller.signal),
-          getOperationalTimetableWeek(yearID, 0, undefined, controller.signal),
+          getOperationalTimetableWeek(yearID, sectionID, undefined, controller.signal),
         ];
         if (canReadSections && canManage) jobs.push(getSchoolSections(yearID, controller.signal));
         if (canReadAssignments && canManage) jobs.push(getTeacherSubjectAssignments({ academicYearID: yearID }, controller.signal));
@@ -285,7 +285,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       referenceRequestRef.current?.abort();
       referenceRequestRef.current = null;
     };
-  }, [yearID, canReadSections, canReadAssignments, canManage]);
+  }, [yearID, sectionID, canReadSections, canReadAssignments, canManage]);
 
   async function loadVersionConfiguration(version: TimetableVersion) {
     setSelectedVersionID(version.id);
