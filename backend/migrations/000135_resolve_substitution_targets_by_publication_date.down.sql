@@ -47,12 +47,11 @@ FOR EACH ROW EXECUTE FUNCTION public.guard_v127_substitution_version_scope();
 
 DROP FUNCTION IF EXISTS public.v135_timetable_entry_is_operational_on_date(BIGINT,BIGINT,DATE);
 
-REVOKE SELECT (id, school_id, academic_year_id, starts_at, ends_at)
-  ON TABLE public.timetable_periods FROM school_runtime;
-
 DO $v135_restore_grant$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='school_runtime') THEN
+    REVOKE SELECT (id, school_id, academic_year_id, starts_at, ends_at)
+      ON TABLE public.timetable_periods FROM school_runtime;
     GRANT EXECUTE ON FUNCTION public.guard_v127_substitution_version_scope() TO school_runtime;
   END IF;
 END;
