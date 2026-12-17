@@ -141,15 +141,16 @@ func waitForBackendLockWaitChainedThrough(t *testing.T, ctx context.Context, obs
 }
 
 
-func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observer interface {
-	QueryRow(context.Context, string, ...any) pgx.Row
-}, pool *pgxpool.Pool, writerStarted <-chan struct{}, acquireBaseline, emptyAcquireBaseline int64, upstreamBlockerPID int32, minimum int, result <-chan error) []string {
+func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, pool *pgxpool.Pool, writerStarted <-chan struct{}, acquireBaseline, emptyAcquireBaseline int64, upstreamBlockerPID int32, minimum int, result <-chan error) []string {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
+	// Use a fresh pool query for each pg_stat_activity sample. The version
+	// barrier transaction is intentionally long-lived and can retain a stale
+	// PostgreSQL statistics snapshot, hiding the writer that joins the lock chain.
 	for {
 		var waitingCount int
 		var waitingQueries []string
-		err := observer.QueryRow(ctx, `
+		err := pool.QueryRow(ctx, `
 			WITH RECURSIVE lock_chain(waiter_pid, blocker_pid, depth, path) AS (
 				SELECT a.pid, blocker.pid, 1, ARRAY[a.pid, blocker.pid]
 				FROM pg_catalog.pg_stat_activity a
@@ -200,7 +201,7 @@ func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observe
 		}
 		if time.Now().After(deadline) {
 			var allActivity []string
-			if activityErr := observer.QueryRow(ctx, `
+			if activityErr := pool.QueryRow(ctx, `
 				SELECT COALESCE(array_agg(format(
 					'pid=%s app=%s backend=%s state=%s wait=%s/%s blockers=%s granted_locks=%s pending_locks=%s pending=%s query=%s',
 					a.pid, left(a.application_name, 40), a.backend_type, a.state,
