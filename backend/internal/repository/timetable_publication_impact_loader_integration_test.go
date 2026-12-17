@@ -521,7 +521,10 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	waitForBackendLockWaitChainedThrough(t, ctx, versionBarrier, timezoneBarrierPID, versionBarrierPID, timezoneBarrierResult)
 
 	secondWriterResult := make(chan error, 1)
+	secondWriterStarted := make(chan struct{})
+	writerPoolEmptyAcquireBaseline := fixture.pool.Stat().EmptyAcquireCount()
 	go func() {
+		close(secondWriterStarted)
 		_, writeErr := repo.SaveTimetablePeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, legacyPeriod.ID, academicYearID, 1, "Publication Race Period Second Update", "11:10", "11:50", false)
 		secondWriterResult <- writeErr
 	}()
@@ -529,7 +532,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	// chain rooted at the publisher's draft-row barrier. PostgreSQL can report
 	// the direct blocker as the publisher or a queued timezone-row waiter, so
 	// assert the complete transitive chain rather than one direct blocker PID.
-	waitForPublicationLockChainCount(t, ctx, versionBarrier, versionBarrierPID, 3, secondWriterResult)
+	waitForPublicationLockChainCount(t, ctx, versionBarrier, fixture.pool, secondWriterStarted, writerPoolEmptyAcquireBaseline, versionBarrierPID, 3, secondWriterResult)
 	if err := versionBarrier.Commit(ctx); err != nil { t.Fatalf("release publisher-first version row barrier: %v", err) }
 	if err := <-publisherResult; err != nil { t.Fatalf("publisher failed in publisher-first race: %v", err) }
 	if err := <-timezoneBarrierResult; err != nil { t.Fatalf("timezone barrier failed after publisher commit: %v", err) }
