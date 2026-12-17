@@ -45,8 +45,11 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'publisher role has a prohibited elevated role attribute';
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members WHERE member=v_publisher_oid) THEN
-    RAISE EXCEPTION 'publisher role has role memberships; expected a standalone login';
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_auth_members
+     WHERE member=v_publisher_oid OR roleid=v_publisher_oid
+  ) THEN
+    RAISE EXCEPTION 'publisher role has role memberships in either direction; expected a standalone login';
   END IF;
   IF pg_catalog.has_schema_privilege(v_publisher,'public','CREATE')
      OR pg_catalog.has_database_privilege(v_publisher,current_database(),'CREATE') THEN
