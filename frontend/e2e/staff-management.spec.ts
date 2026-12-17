@@ -395,7 +395,7 @@ async function signInAndOpenStaff(page: Page, staffRows: Array<Record<string, un
       await route.fulfill({ json: { message: "Substitution cancelled" } });
       return;
     }
-    if (path === "/school/timetable/workload-report" && method === "GET") {
+    if (path === "/school/timetable/operational-workload-report" && method === "GET") {
       const workloads = staffRows.flatMap((item) => {
         const base = {
           teacher_principal_id: item.principal_id,
