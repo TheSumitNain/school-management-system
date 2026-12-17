@@ -195,9 +195,103 @@ func academicReplacementAssignmentError(err error) error {
 	return fmt.Errorf("validate replacement teacher assignment: %w", err)
 }
 
-// EndTeacherSubjectAssignmentWithResolutions resolves every linked weekly
-// timetable row and records the inclusive end date atomically. A stale or partial
-// preview cannot authorize a mutation: the live dependency set is locked and compared.
+type lockedTeacherAssignmentTimetableEntry struct {
+	ID int64
+	SectionID int64
+	DayOfWeek int
+	TimetableVersionID *int64
+	VersionStatus string
+}
+
+func classifyTeacherAssignmentTimetableEntries(
+	ctx context.Context,
+	tx pgx.Tx,
+	schoolID, yearID, sectionID int64,
+	effectiveTo time.Time,
+	entries []lockedTeacherAssignmentTimetableEntry,
+) (map[int64]string, error) {
+	classifications := make(map[int64]string, len(entries))
+	hasVersionedEntry := false
+	for _, entry := range entries {
+		if entry.TimetableVersionID == nil {
+			classifications[entry.ID] = "legacy"
+			continue
+		}
+		hasVersionedEntry = true
+	}
+	if !hasVersionedEntry {
+		return classifications, nil
+	}
+
+	yearStart, yearEndExclusive, publications, err := loadTimetablePublicationSnapshot(
+		ctx, tx, schoolID, yearID, sectionID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	endDate := effectiveTo.Format("2006-01-02")
+	parsedEnd, err := parseTimetablePublicationDate(endDate)
+	if err != nil {
+		return nil, ErrInvalidAcademicInput
+	}
+	parsedYearStart, err := parseTimetablePublicationDate(yearStart)
+	if err != nil {
+		return nil, fmt.Errorf("invalid academic-year start for assignment dependency classification: %w", err)
+	}
+	parsedYearEnd, err := parseTimetablePublicationDate(yearEndExclusive)
+	if err != nil {
+		return nil, fmt.Errorf("invalid academic-year end for assignment dependency classification: %w", err)
+	}
+	if parsedEnd.Before(parsedYearStart) || !parsedEnd.Before(parsedYearEnd) {
+		return nil, ErrInvalidAcademicInput
+	}
+	// Validate the complete ledger even when every linked row is still a draft.
+	if _, err := ResolveTimetablePublicationForDate(
+		publications, schoolID, yearID, sectionID, endDate, yearStart, yearEndExclusive,
+	); err != nil {
+		return nil, fmt.Errorf("validate complete timetable publication ledger: %w", err)
+	}
+
+	publicationVersions := make(map[int64]struct{}, len(publications))
+	for _, publication := range publications {
+		publicationVersions[publication.TimetableVersionID] = struct{}{}
+	}
+	for _, entry := range entries {
+		if entry.TimetableVersionID == nil {
+			continue
+		}
+		versionID := *entry.TimetableVersionID
+		switch entry.VersionStatus {
+		case "draft":
+			classifications[entry.ID] = "draft"
+			continue
+		case "published":
+			if _, exists := publicationVersions[versionID]; !exists {
+				return nil, fmt.Errorf("published timetable version %d is missing its publication ledger record", versionID)
+			}
+		default:
+			return nil, fmt.Errorf("linked timetable entry %d references an invalid timetable version state", entry.ID)
+		}
+		active, _, classifyErr := timetableEntryVersionIsSelectedAfterAssignmentEnd(
+			publications, schoolID, yearID, entry.SectionID, versionID,
+			endDate, yearStart, yearEndExclusive, entry.DayOfWeek,
+		)
+		if classifyErr != nil {
+			return nil, fmt.Errorf("classify linked timetable entry %d after assignment end: %w", entry.ID, classifyErr)
+		}
+		if active {
+			classifications[entry.ID] = "published_active"
+		} else {
+			classifications[entry.ID] = "published_superseded"
+		}
+	}
+	return classifications, nil
+}
+
+// EndTeacherSubjectAssignmentWithResolutions rechecks the complete publication
+// ledger in the same locked transaction. Only legacy weekly rows need explicit
+// replace/remove resolutions; active published versions block, while
+// superseded immutable and draft rows are retained unchanged.
 func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 	ctx context.Context, actorID, schoolID, assignmentID int64, effectiveTo time.Time,
 	resolutions []TeacherAssignmentTimetableResolution,
@@ -206,108 +300,191 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 		return nil, ErrInvalidAcademicInput
 	}
 	tx, err := r.db.Begin(ctx)
-	if err != nil { return nil, fmt.Errorf("begin teacher assignment resolution: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("begin teacher assignment resolution: %w", err)
+	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err = authorizeAcademic(ctx, tx, actorID, schoolID, "teacher_assignments.manage"); err != nil { return nil, err }
+	if err = authorizeAcademic(ctx, tx, actorID, schoolID, "teacher_assignments.manage"); err != nil {
+		return nil, err
+	}
 	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
-	if calendarErr != nil { return nil, calendarErr }
-	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
-	if err = lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
+	if calendarErr != nil {
+		return nil, calendarErr
+	}
+	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil {
+		return nil, err
+	}
+	if err = lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+		return nil, err
+	}
 
 	var yearID, sectionID, subjectID, teacherID int64
 	err = tx.QueryRow(ctx, `SELECT academic_year_id,section_id,subject_id,teacher_principal_id
 		FROM teacher_subject_assignments
 		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL AND effective_to IS NULL
-		FOR UPDATE`, assignmentID, schoolID).Scan(&yearID,&sectionID,&subjectID,&teacherID)
-	if err != nil { return nil, academicWriteError(err) }
-
-	rows, err := tx.Query(ctx, `SELECT id FROM timetable_entries
-		WHERE school_id=$1 AND academic_year_id=$2 AND teacher_subject_assignment_id=$3
-		ORDER BY id FOR UPDATE`, schoolID, yearID, assignmentID)
-	if err != nil { return nil, fmt.Errorf("lock linked timetable entries: %w", err) }
-	liveIDs := make([]int64,0)
-	for rows.Next() { var id int64; if scanErr:=rows.Scan(&id); scanErr!=nil { rows.Close(); return nil,scanErr }; liveIDs=append(liveIDs,id) }
-	if err=rows.Err(); err!=nil { rows.Close(); return nil,err }; rows.Close()
-	if len(liveIDs)>0 {
-		if effectiveTo.Format("2006-01-02")!=today{return nil,ErrTimetableAssignmentEndDateMustBeToday}
-		if err = authorizeAcademic(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
+		FOR UPDATE`, assignmentID, schoolID).Scan(&yearID, &sectionID, &subjectID, &teacherID)
+	if err != nil {
+		return nil, academicWriteError(err)
 	}
 
-	byID := make(map[int64]TeacherAssignmentTimetableResolution,len(resolutions))
+	rows, err := tx.Query(ctx, `SELECT te.id, te.section_id, te.day_of_week,
+			te.timetable_version_id, COALESCE(tv.status,'')
+		FROM timetable_entries te
+		LEFT JOIN timetable_versions tv
+		  ON tv.id=te.timetable_version_id
+		 AND tv.school_id=te.school_id
+		 AND tv.academic_year_id=te.academic_year_id
+		WHERE te.school_id=$1 AND te.academic_year_id=$2
+		  AND te.teacher_subject_assignment_id=$3
+		ORDER BY te.id
+		FOR UPDATE OF te`, schoolID, yearID, assignmentID)
+	if err != nil {
+		return nil, fmt.Errorf("lock linked timetable entries: %w", err)
+	}
+	liveEntries := make([]lockedTeacherAssignmentTimetableEntry, 0)
+	for rows.Next() {
+		var entry lockedTeacherAssignmentTimetableEntry
+		if scanErr := rows.Scan(&entry.ID, &entry.SectionID, &entry.DayOfWeek, &entry.TimetableVersionID, &entry.VersionStatus); scanErr != nil {
+			rows.Close()
+			return nil, scanErr
+		}
+		liveEntries = append(liveEntries, entry)
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+
+	classifications, err := classifyTeacherAssignmentTimetableEntries(
+		ctx, tx, schoolID, yearID, sectionID, effectiveTo, liveEntries,
+	)
+	if err != nil {
+		return nil, err
+	}
+	legacyIDs := make([]int64, 0, len(liveEntries))
+	for _, entry := range liveEntries {
+		switch classifications[entry.ID] {
+		case "legacy":
+			legacyIDs = append(legacyIDs, entry.ID)
+		case "published_active":
+			return nil, ErrTimetablePublishedVersionImmutable
+		case "published_superseded", "draft":
+			// Immutable historical rows and unpublished draft rows are retained.
+		default:
+			return nil, ErrAcademicImpactChanged
+		}
+	}
+	if len(legacyIDs) > 0 {
+		if effectiveTo.Format("2006-01-02") != today {
+			return nil, ErrTimetableAssignmentEndDateMustBeToday
+		}
+		if err = authorizeAcademic(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil {
+			return nil, err
+		}
+	}
+
+	byID := make(map[int64]TeacherAssignmentTimetableResolution, len(resolutions))
 	for _, resolution := range resolutions {
-		if resolution.TimetableEntryID<=0 || (resolution.Remove == (resolution.ReplacementAssignmentID != nil)) {
+		if resolution.TimetableEntryID <= 0 || (resolution.Remove == (resolution.ReplacementAssignmentID != nil)) {
 			return nil, ErrInvalidAcademicInput
 		}
-		if resolution.ReplacementAssignmentID != nil && (*resolution.ReplacementAssignmentID<=0 || *resolution.ReplacementAssignmentID==assignmentID) {
+		if resolution.ReplacementAssignmentID != nil && (*resolution.ReplacementAssignmentID <= 0 || *resolution.ReplacementAssignmentID == assignmentID) {
 			return nil, ErrInvalidAcademicInput
 		}
-		if _, exists:=byID[resolution.TimetableEntryID]; exists { return nil, ErrAcademicImpactChanged }
-		byID[resolution.TimetableEntryID]=resolution
+		if _, exists := byID[resolution.TimetableEntryID]; exists {
+			return nil, ErrAcademicImpactChanged
+		}
+		byID[resolution.TimetableEntryID] = resolution
 	}
-	if len(byID)!=len(liveIDs) { return nil, ErrAcademicImpactChanged }
-	for _, id := range liveIDs { if _,ok:=byID[id]; !ok { return nil,ErrAcademicImpactChanged } }
+	if len(byID) != len(legacyIDs) {
+		return nil, ErrAcademicImpactChanged
+	}
+	for _, id := range legacyIDs {
+		if _, ok := byID[id]; !ok {
+			return nil, ErrAcademicImpactChanged
+		}
+	}
 
-	result:=&EndTeacherSubjectAssignmentResult{AssignmentID:assignmentID,EffectiveTo:effectiveTo.Format("2006-01-02")}
-	for _, entryID := range liveIDs {
-		resolution:=byID[entryID]
+	result := &EndTeacherSubjectAssignmentResult{AssignmentID: assignmentID, EffectiveTo: effectiveTo.Format("2006-01-02")}
+	for _, entryID := range legacyIDs {
+		resolution := byID[entryID]
 		if resolution.Remove {
-			tag,deleteErr:=tx.Exec(ctx,`DELETE FROM timetable_entries
+			tag, deleteErr := tx.Exec(ctx, `DELETE FROM timetable_entries
 				WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND teacher_subject_assignment_id=$4`,
-				entryID,schoolID,yearID,assignmentID)
-			if deleteErr!=nil { return nil,timetableWriteError(deleteErr) }
-			if tag.RowsAffected()!=1 { return nil,ErrAcademicImpactChanged }
-			if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+				entryID, schoolID, yearID, assignmentID)
+			if deleteErr != nil {
+				return nil, timetableWriteError(deleteErr)
+			}
+			if tag.RowsAffected() != 1 {
+				return nil, ErrAcademicImpactChanged
+			}
+			if _, err = tx.Exec(ctx, `INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
 				VALUES($1,$2,'school.timetable.entry.deleted_for_assignment_end','timetable_entry',$3,'success',
-				jsonb_build_object('teacher_subject_assignment_id',$4::bigint))`,actorID,schoolID,fmt.Sprint(entryID),assignmentID);err!=nil {
-				return nil,fmt.Errorf("audit timetable removal for assignment end: %w",err)
+				jsonb_build_object('teacher_subject_assignment_id',$4::bigint))`, actorID, schoolID, fmt.Sprint(entryID), assignmentID); err != nil {
+				return nil, fmt.Errorf("audit timetable removal for assignment end: %w", err)
 			}
 			result.RemovedEntries++
 			continue
 		}
-		replacementID:=*resolution.ReplacementAssignmentID
+
+		replacementID := *resolution.ReplacementAssignmentID
 		var replacementTeacherID int64
-		err=tx.QueryRow(ctx,`SELECT a.teacher_principal_id
+		err = tx.QueryRow(ctx, `SELECT a.teacher_principal_id
 			FROM teacher_subject_assignments a
 			JOIN users u ON u.principal_id=a.teacher_principal_id AND u.school_id=a.school_id AND u.status='active'
 			JOIN auth_principals ap ON ap.id=a.teacher_principal_id AND ap.principal_type='staff' AND ap.status='active'
 			JOIN staff_profiles sp ON sp.principal_id=a.teacher_principal_id AND sp.school_id=a.school_id
 			WHERE a.id=$1 AND a.school_id=$2 AND a.academic_year_id=$3 AND a.section_id=$4 AND a.subject_id=$5
 			  AND a.revoked_at IS NULL AND a.effective_to IS NULL
-              AND a.effective_from<=$6::date
+			  AND a.effective_from<=$6::date
 			  AND sp.staff_type='teaching' AND sp.employment_status='active'
 			  AND EXISTS (SELECT 1 FROM principal_roles pr JOIN roles ro ON ro.id=pr.role_id
 				WHERE pr.principal_id=a.teacher_principal_id AND pr.revoked_at IS NULL
 				AND ro.school_id=a.school_id AND ro.scope_type='school' AND ro.principal_type='staff'
 				AND ro.role_key='teacher' AND ro.is_system=TRUE)
-			FOR UPDATE OF a`,replacementID,schoolID,yearID,sectionID,subjectID,today).Scan(&replacementTeacherID)
-		if err!=nil { return nil,academicReplacementAssignmentError(err) }
-		if replacementTeacherID==teacherID { return nil,ErrInvalidAcademicInput }
-		_,err=tx.Exec(ctx,`UPDATE timetable_entries
+			FOR UPDATE OF a`, replacementID, schoolID, yearID, sectionID, subjectID, today).Scan(&replacementTeacherID)
+		if err != nil {
+			return nil, academicReplacementAssignmentError(err)
+		}
+		if replacementTeacherID == teacherID {
+			return nil, ErrInvalidAcademicInput
+		}
+		tag, updateErr := tx.Exec(ctx, `UPDATE timetable_entries
 			SET teacher_principal_id=$1,teacher_subject_assignment_id=$2,updated_by_principal_id=$3,updated_at=NOW()
 			WHERE id=$4 AND school_id=$5 AND academic_year_id=$6 AND teacher_subject_assignment_id=$7`,
-			replacementTeacherID,replacementID,actorID,entryID,schoolID,yearID,assignmentID)
-		if err!=nil { return nil,timetableWriteError(err) }
-		if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+			replacementTeacherID, replacementID, actorID, entryID, schoolID, yearID, assignmentID)
+		if updateErr != nil {
+			return nil, timetableWriteError(updateErr)
+		}
+		if tag.RowsAffected() != 1 {
+			return nil, ErrAcademicImpactChanged
+		}
+		if _, err = tx.Exec(ctx, `INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
 			VALUES($1,$2,'school.timetable.entry.reassigned_for_assignment_end','timetable_entry',$3,'success',
 			jsonb_build_object('previous_assignment_id',$4::bigint,'replacement_assignment_id',$5::bigint,'previous_teacher_principal_id',$6::bigint,'replacement_teacher_principal_id',$7::bigint))`,
-			actorID,schoolID,fmt.Sprint(entryID),assignmentID,replacementID,teacherID,replacementTeacherID);err!=nil {
-			return nil,fmt.Errorf("audit timetable replacement for assignment end: %w",err)
+			actorID, schoolID, fmt.Sprint(entryID), assignmentID, replacementID, teacherID, replacementTeacherID); err != nil {
+			return nil, fmt.Errorf("audit timetable replacement for assignment end: %w", err)
 		}
 		result.ReplacedEntries++
 	}
 
-	_,err=tx.Exec(ctx,`UPDATE teacher_subject_assignments SET effective_to=$3
-		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL AND effective_to IS NULL`,assignmentID,schoolID,effectiveTo)
-	if err!=nil { return nil,academicWriteError(err) }
-	if _,err=tx.Exec(ctx,`INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+	_, err = tx.Exec(ctx, `UPDATE teacher_subject_assignments SET effective_to=$3
+		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL AND effective_to IS NULL`, assignmentID, schoolID, effectiveTo)
+	if err != nil {
+		return nil, academicWriteError(err)
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
 		VALUES($1,$2,'school.teacher_subject_assignment.ended','teacher_subject_assignment',$3,'success',
 		jsonb_build_object('academic_year_id',$4::bigint,'section_id',$5::bigint,'subject_id',$6::bigint,
 		'teacher_principal_id',$7::bigint,'effective_to',$8::date,'replaced_timetable_entries',$9::integer,'removed_timetable_entries',$10::integer))`,
-		actorID,schoolID,fmt.Sprint(assignmentID),yearID,sectionID,subjectID,teacherID,effectiveTo,result.ReplacedEntries,result.RemovedEntries);err!=nil {
-		return nil,fmt.Errorf("audit teacher assignment end: %w",err)
+		actorID, schoolID, fmt.Sprint(assignmentID), yearID, sectionID, subjectID, teacherID, effectiveTo, result.ReplacedEntries, result.RemovedEntries); err != nil {
+		return nil, fmt.Errorf("audit teacher assignment end: %w", err)
 	}
-	if err=tx.Commit(ctx);err!=nil { return nil,fmt.Errorf("commit teacher assignment resolution: %w",err) }
-	return result,nil
+	if err = tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit teacher assignment resolution: %w", err)
+	}
+	return result, nil
 }
 
 func (r *AcademicRepository) ListClassInchargeAssignments(ctx context.Context,actorID,schoolID,yearID int64)([]ClassInchargeAssignment,error){
