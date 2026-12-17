@@ -5,9 +5,9 @@ import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, updateTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, previewTimetableVersionPublication, publishTimetableVersion,
+  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, updateTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, previewTimetableVersionPublication, publishTimetableVersion,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
-  type TimetablePeriod, type TimetableEntry, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationPreview, type StaffSubstitution,
+  type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationPreview, type StaffSubstitution,
 } from "../api";
 import "./TimetableManagementPage.css";
 
@@ -30,6 +30,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [dayFilter, setDayFilter] = useState("all");
   const [periods, setPeriods] = useState<TimetablePeriod[]>([]);
   const [entries, setEntries] = useState<TimetableEntry[]>([]);
+  const [operationalWeek, setOperationalWeek] = useState<OperationalTimetableWeek | null>(null);
   const [assignments, setAssignments] = useState<TeacherSubjectAssignment[]>([]);
   const [mySubstitutionCovers, setMySubstitutionCovers] = useState<StaffSubstitution[]>([]);
   const [versionDialogOpen, setVersionDialogOpen] = useState(false);
@@ -157,13 +158,15 @@ export function TimetableManagementPage({ permissions }: Props) {
     setLoading(true);
     setError("");
     try {
-      const [periodResult, entryResult] = await Promise.all([
+      const [periodResult, entryResult, operationalResult] = await Promise.all([
         getTimetablePeriods(nextYearID, controller.signal),
         getTimetableEntries(nextYearID, 0, controller.signal),
+        getOperationalTimetableWeek(nextYearID, 0, undefined, controller.signal),
       ]);
       if (controller.signal.aborted) return;
       setPeriods(periodResult.periods ?? []);
       setEntries(entryResult.entries ?? []);
+      setOperationalWeek(operationalResult.timetable ?? null);
     } catch (reason) {
       if (!controller.signal.aborted) setError(errorText(reason));
     } finally {
@@ -231,6 +234,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       if (!yearID) {
         setPeriods([]);
         setEntries([]);
+        setOperationalWeek(null);
         setSections([]);
         setAssignments([]);
         setLoading(false);
@@ -246,6 +250,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         const jobs: Promise<unknown>[] = [
           getTimetablePeriods(yearID, controller.signal),
           getTimetableEntries(yearID, 0, controller.signal),
+          getOperationalTimetableWeek(yearID, 0, undefined, controller.signal),
         ];
         if (canReadSections && canManage) jobs.push(getSchoolSections(yearID, controller.signal));
         if (canReadAssignments && canManage) jobs.push(getTeacherSubjectAssignments({ academicYearID: yearID }, controller.signal));
@@ -255,12 +260,14 @@ export function TimetableManagementPage({ permissions }: Props) {
         const entryResult = results[1] as { entries: TimetableEntry[] };
         setPeriods(periodResult.periods ?? []);
         setEntries(entryResult.entries ?? []);
+        const operationalResult = results[2] as { timetable: OperationalTimetableWeek };
+        setOperationalWeek(operationalResult.timetable ?? null);
         if (canReadSections && canManage) {
-          const sectionResult = results[2] as { sections: StudentSection[] };
+          const sectionResult = results[3] as { sections: StudentSection[] };
           setSections((sectionResult.sections ?? []).filter(section => section.is_active));
         }
         if (canReadAssignments && canManage) {
-          const assignmentResult = results[canReadSections ? 3 : 2] as { assignments: TeacherSubjectAssignment[] };
+          const assignmentResult = results[canReadSections ? 4 : 3] as { assignments: TeacherSubjectAssignment[] };
           setAssignments(assignmentResult.assignments ?? []);
         }
       } catch (reason) {
@@ -850,6 +857,33 @@ export function TimetableManagementPage({ permissions }: Props) {
       {error ? <div className="timetable-state error" role="alert"><b>Could not load timetable</b><span>{error}</span><button type="button" onClick={() => yearID ? void loadSchedule(yearID) : setYearLoadAttempt(attempt => attempt + 1)}>Try again</button></div>
         : loading ? <div className="timetable-state" role="status" aria-live="polite"><span className="timetable-spinner" aria-hidden="true"/>Loading timetable…</div>
         : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
+        : operationalWeek?.has_published_timetable ? <div className="timetable-operational-week">
+          <p className="timetable-note">Published, date-effective timetable · read-only. To make changes, create and publish a revised timetable version.</p>
+          {visibleWeekdays.map(({ day, index }) => {
+            const dayPeriods = (operationalWeek.periods ?? []).filter(period => period.day_of_week === index + 1)
+              .filter((period, position, all) => all.findIndex(item => item.id === period.id) === position)
+              .sort((a, b) => a.period_number - b.period_number);
+            const dayEntries = (operationalWeek.entries ?? []).filter(entry => entry.day_of_week === index + 1 && (!sectionID || entry.section_id === sectionID));
+            const slots = dayPeriods.filter(period => period.is_break || dayEntries.some(entry => entry.period_id === period.id));
+            const date = new Date(operationalWeek.week_start + "T00:00:00Z");
+            date.setUTCDate(date.getUTCDate() + index);
+            const dateLabel = date.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+            return <section className="timetable-operational-day" key={day}>
+              <h3>{day} <span>{dateLabel}</span></h3>
+              {slots.length === 0 ? <p className="timetable-empty-slot-hint">No published classes for this day.</p> : <div className="timetable-operational-slots">
+                {slots.map(period => {
+                  const cell = dayEntries.filter(entry => entry.period_id === period.id);
+                  return <article className={period.is_break ? "timetable-operational-slot break-row" : "timetable-operational-slot"} key={period.id}>
+                    <div><b>{period.name}</b><span>{period.starts_at}–{period.ends_at}</span></div>
+                    <div>{period.is_break ? <span className="break-label">Break</span> : cell.length ? cell.map(entry => <article className="timetable-entry" key={entry.id}>
+                      <b>{entry.subject_name}</b><span>{entry.class_name} · {entry.section_name}</span><small>{entry.teacher_username}{entry.room ? " · " + entry.room : ""}</small>
+                    </article>) : <span className="timetable-empty-slot-hint">No scheduled class</span>}</div>
+                  </article>;
+                })}
+              </div>}
+            </section>;
+          })}
+        </div>
         : periods.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No periods configured</b><span>{canManage ? "Add the school's teaching periods and breaks to begin." : "The school has not configured timetable periods for this academic year yet."}</span></div>
         : !canManage && visibleEntries.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No classes scheduled yet</b><span>No timetable entries are assigned to your account for this academic year.</span></div>
         : <div className="timetable-table-wrap"><table className={"timetable-grid" + (dayFilter === "all" ? "" : " single-day")}>
