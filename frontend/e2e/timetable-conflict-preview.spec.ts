@@ -10,6 +10,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
     status: "active", is_current: false,
   };
   const entryQueries: string[] = [];
+  const operationalQueries: string[] = [];
   let createRequests = 0;
   const deleteRequests: string[] = [];
   let timetableEntryRemoved = false;
@@ -26,6 +27,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/api/, "");
     if (path === "/school/timetable/operational-week" && request.method() === "GET") {
+      operationalQueries.push(url.search);
       return route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
     }
     const method = request.method();
@@ -382,6 +384,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(page.getByRole("button", { name: "Move Period 1 down" })).toBeDisabled();
 
   const queryCountBeforeMobileNavigation = entryQueries.length;
+  const operationalQueryCountBeforeSectionFilter = operationalQueries.length;
   // Tablet portrait should use the focused day navigator too, rather than the
   // compressed seven-column grid.
   await page.setViewportSize({ width: 768, height: 1024 });
@@ -410,6 +413,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(page.locator(".timetable-section-empty").getByRole("button", { name: "Add first class" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add class to Tuesday, Period 1" })).toBeVisible();
   expect(entryQueries).toHaveLength(queryCountBeforeMobileNavigation);
+  expect(operationalQueries).toHaveLength(operationalQueryCountBeforeSectionFilter + 1);
 
   await mobileDayNav.getByRole("button", { name: "All" }).click();
   await page.locator(".timetable-filters").getByRole("button", { name: "Class / section" }).click();

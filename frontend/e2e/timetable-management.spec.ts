@@ -27,7 +27,7 @@ test("timetable period form validates every required field inline without browse
     if (path === "/auth/me") {
       await route.fulfill({ json: {
         principal_id: 112, principal_type: "staff", school_id: 10,
-        username: "e2e-timetable-admin", permissions: ["timetable.read", "timetable.manage"],
+        username: "e2e-timetable-admin", permissions: ["timetable.read", "timetable.manage", "classes.read"],
       } });
       return;
     }
@@ -106,6 +106,10 @@ test("published operational timetable renders date-effective periods and navigat
       await route.fulfill({ json: { academic_year: { id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true } } });
       return;
     }
+    if (path === "/school/sections") {
+      await route.fulfill({ json: { sections: [{ id: 301, class_name: "Class 6", name: "A", is_active: true }] } });
+      return;
+    }
     if (path === "/school/timetable/periods") {
       await route.fulfill({ json: { periods: [] } });
       return;
@@ -147,6 +151,8 @@ test("published operational timetable renders date-effective periods and navigat
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
+  await page.getByRole("button", { name: "Class / section" }).click();
+  await page.getByRole("option", { name: "Class 6 · Section A" }).click();
   await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
   await expect(page.getByText("09:00–09:40")).toBeVisible();
   await expect(page.getByText("No scheduled class", { exact: true })).toBeVisible();

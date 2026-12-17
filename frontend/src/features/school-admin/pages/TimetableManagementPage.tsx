@@ -68,6 +68,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [myCoversError, setMyCoversError] = useState("");
   const [myCoversRetry, setMyCoversRetry] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [operationalWeekLoading, setOperationalWeekLoading] = useState(true);
   const [yearLoadAttempt, setYearLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [reorderingPeriodID, setReorderingPeriodID] = useState<number | null>(null);
@@ -82,6 +83,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const referenceRequestRef = useRef<AbortController | null>(null);
+  const operationalWeekRequestRef = useRef<AbortController | null>(null);
   const [periodDraft, setPeriodDraft] = useState({ period_number: "", name: "", starts_at: "", ends_at: "", is_break: false });
   const [entryDraft, setEntryDraft] = useState({ section_id: "", assignment_id: "", period_id: "", day_of_week: "1", room: "" });
   const [assignmentSearch, setAssignmentSearch] = useState("");
@@ -114,6 +116,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const selectedYear = activeYears.find(year => year.id === yearID);
   const selectedSection = sections.find(section => section.id === sectionID);
   const publishedOperationalView = Boolean(operationalWeek?.has_published_timetable);
+  const timetableLoading = loading || operationalWeekLoading;
   const visibleEntries = useMemo(
     () => sectionID ? entries.filter(entry => entry.section_id === sectionID) : entries,
     [entries, sectionID],
@@ -159,6 +162,31 @@ export function TimetableManagementPage({ permissions }: Props) {
     setOperationalWeekOf(date.toISOString().slice(0, 10));
   }
 
+  async function loadOperationalWeek(nextYearID: number, nextSectionID: number, weekOf?: string) {
+    operationalWeekRequestRef.current?.abort();
+    if (!nextYearID) {
+      setOperationalWeek(null);
+      setOperationalWeekLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    operationalWeekRequestRef.current = controller;
+    setOperationalWeekLoading(true);
+    setOperationalWeek(null);
+    setError("");
+    try {
+      const result = await getOperationalTimetableWeek(nextYearID, nextSectionID, weekOf || undefined, controller.signal);
+      if (!controller.signal.aborted) setOperationalWeek(result.timetable ?? null);
+    } catch (reason) {
+      if (!controller.signal.aborted) setError(errorText(reason));
+    } finally {
+      if (!controller.signal.aborted) {
+        setOperationalWeekLoading(false);
+        if (operationalWeekRequestRef.current === controller) operationalWeekRequestRef.current = null;
+      }
+    }
+  }
+
   async function loadSchedule(nextYearID: number) {
     if (!nextYearID) return;
     referenceRequestRef.current?.abort();
@@ -167,15 +195,13 @@ export function TimetableManagementPage({ permissions }: Props) {
     setLoading(true);
     setError("");
     try {
-      const [periodResult, entryResult, operationalResult] = await Promise.all([
+      const [periodResult, entryResult] = await Promise.all([
         getTimetablePeriods(nextYearID, controller.signal),
         getTimetableEntries(nextYearID, 0, controller.signal),
-        getOperationalTimetableWeek(nextYearID, sectionID, operationalWeekOf || undefined, controller.signal),
       ]);
       if (controller.signal.aborted) return;
       setPeriods(periodResult.periods ?? []);
       setEntries(entryResult.entries ?? []);
-      setOperationalWeek(operationalResult.timetable ?? null);
     } catch (reason) {
       if (!controller.signal.aborted) setError(errorText(reason));
     } finally {
@@ -184,6 +210,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         if (referenceRequestRef.current === controller) referenceRequestRef.current = null;
       }
     }
+    if (!controller.signal.aborted) await loadOperationalWeek(nextYearID, sectionID, operationalWeekOf);
   }
 
   useEffect(() => {
@@ -243,7 +270,6 @@ export function TimetableManagementPage({ permissions }: Props) {
       if (!yearID) {
         setPeriods([]);
         setEntries([]);
-        setOperationalWeek(null);
         setSections([]);
         setAssignments([]);
         setLoading(false);
@@ -259,7 +285,6 @@ export function TimetableManagementPage({ permissions }: Props) {
         const jobs: Promise<unknown>[] = [
           getTimetablePeriods(yearID, controller.signal),
           getTimetableEntries(yearID, 0, controller.signal),
-          getOperationalTimetableWeek(yearID, sectionID, operationalWeekOf || undefined, controller.signal),
         ];
         if (canReadSections && canManage) jobs.push(getSchoolSections(yearID, controller.signal));
         if (canReadAssignments && canManage) jobs.push(getTeacherSubjectAssignments({ academicYearID: yearID }, controller.signal));
@@ -269,14 +294,12 @@ export function TimetableManagementPage({ permissions }: Props) {
         const entryResult = results[1] as { entries: TimetableEntry[] };
         setPeriods(periodResult.periods ?? []);
         setEntries(entryResult.entries ?? []);
-        const operationalResult = results[2] as { timetable: OperationalTimetableWeek };
-        setOperationalWeek(operationalResult.timetable ?? null);
         if (canReadSections && canManage) {
-          const sectionResult = results[3] as { sections: StudentSection[] };
+          const sectionResult = results[2] as { sections: StudentSection[] };
           setSections((sectionResult.sections ?? []).filter(section => section.is_active));
         }
         if (canReadAssignments && canManage) {
-          const assignmentResult = results[canReadSections ? 4 : 3] as { assignments: TeacherSubjectAssignment[] };
+          const assignmentResult = results[canReadSections ? 3 : 2] as { assignments: TeacherSubjectAssignment[] };
           setAssignments(assignmentResult.assignments ?? []);
         }
       } catch (reason) {
@@ -294,7 +317,12 @@ export function TimetableManagementPage({ permissions }: Props) {
       referenceRequestRef.current?.abort();
       referenceRequestRef.current = null;
     };
-  }, [yearID, sectionID, operationalWeekOf, canReadSections, canReadAssignments, canManage]);
+  }, [yearID, canReadSections, canReadAssignments, canManage]);
+
+  useEffect(() => {
+    void loadOperationalWeek(yearID, sectionID, operationalWeekOf);
+    return () => operationalWeekRequestRef.current?.abort();
+  }, [yearID, sectionID, operationalWeekOf]);
 
   async function loadVersionConfiguration(version: TimetableVersion) {
     setSelectedVersionID(version.id);
@@ -846,11 +874,11 @@ export function TimetableManagementPage({ permissions }: Props) {
           <Select ariaLabel="Class / section" value={String(sectionID || "")} placeholder="All sections" onChange={value => setSectionID(Number(value))} options={[{ value: "0", label: "All sections" }, ...sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))]} />
         </label>}
         {operationalWeek?.week_start && <div className="timetable-week-navigation" aria-label="Timetable week">
-          <button type="button" onClick={() => shiftOperationalWeek(-1)} disabled={loading} aria-label="Previous week">‹</button>
+          <button type="button" onClick={() => shiftOperationalWeek(-1)} disabled={timetableLoading} aria-label="Previous week">‹</button>
           <span>Week of {new Date(operationalWeek.week_start + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</span>
-          <button type="button" onClick={() => shiftOperationalWeek(1)} disabled={loading} aria-label="Next week">›</button>
+          <button type="button" onClick={() => shiftOperationalWeek(1)} disabled={timetableLoading} aria-label="Next week">›</button>
         </div>}
-        <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={loading}><RefreshCw size={15}/> Refresh</button>
+        <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={15}/> Refresh</button>
       </div>
 
       <nav className="timetable-mobile-day-nav" aria-label="Choose timetable day">
@@ -862,14 +890,14 @@ export function TimetableManagementPage({ permissions }: Props) {
         })}
       </nav>
 
-      {canManage && !publishedOperationalView && selectedSection && periods.length > 0 && visibleEntries.length === 0 && !loading && !error && <div className="timetable-section-empty" role="status">
+      {canManage && !publishedOperationalView && selectedSection && periods.length > 0 && visibleEntries.length === 0 && !timetableLoading && !error && <div className="timetable-section-empty" role="status">
         <div><b>No classes scheduled for {selectedSection.class_name} · Section {selectedSection.name}</b><span>Choose an empty period below or add the first class to start this section's weekly timetable.</span></div>
         <button type="button" className="timetable-secondary" onClick={() => openEntryDialog()}><Plus size={14}/> Add first class</button>
       </div>}
 
       {feedback && <div className={"timetable-feedback " + feedback.kind} role={feedback.kind === "error" ? "alert" : "status"}>{feedback.message}</div>}
       {error ? <div className="timetable-state error" role="alert"><b>Could not load timetable</b><span>{error}</span><button type="button" onClick={() => yearID ? void loadSchedule(yearID) : setYearLoadAttempt(attempt => attempt + 1)}>Try again</button></div>
-        : loading ? <div className="timetable-state" role="status" aria-live="polite"><span className="timetable-spinner" aria-hidden="true"/>Loading timetable…</div>
+        : timetableLoading ? <div className="timetable-state" role="status" aria-live="polite"><span className="timetable-spinner" aria-hidden="true"/>Loading timetable…</div>
         : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
         : operationalWeek?.has_published_timetable ? <div className="timetable-operational-week">
           <p className="timetable-note">Date-effective operational timetable. Published content is read-only; use Versions to create and publish a revision.</p>
@@ -878,7 +906,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               .filter((period, position, all) => all.findIndex(item => item.id === period.id) === position)
               .sort((a, b) => a.period_number - b.period_number);
             const dayEntries = (operationalWeek.entries ?? []).filter(entry => entry.day_of_week === index + 1 && (!sectionID || entry.section_id === sectionID));
-            const slots = dayPeriods;
+            const slots = sectionID ? dayPeriods : dayPeriods.filter(period => period.is_break || dayEntries.some(entry => entry.period_id === period.id));
             const date = new Date(operationalWeek.week_start + "T00:00:00Z");
             date.setUTCDate(date.getUTCDate() + index);
             const dateLabel = date.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
