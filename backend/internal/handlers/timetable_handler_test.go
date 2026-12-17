@@ -9,6 +9,7 @@ import (
 
 	"school-management-system/internal/middleware"
 	"school-management-system/internal/repository"
+	"school-management-system/internal/schooltime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -33,6 +34,7 @@ type timetableListEntriesTestService struct {
 	gotResolvedYearID int64
 	gotResolvedSectionID int64
 	gotResolvedDate string
+	gotDeleteTimezone string
 	gotOperationalYearID int64
 	gotOperationalSectionID int64
 	gotOperationalWeekOf string
@@ -112,7 +114,13 @@ func (s *timetableListEntriesTestService) WorkloadReport(_ context.Context, acto
 func (s *timetableListEntriesTestService) SaveEntry(context.Context, int64, int64, int64, int64, int64, int64, int64, int64, int64, int, *string) (*repository.TimetableEntry, error) {
 	return nil, nil
 }
-func (s *timetableListEntriesTestService) DeleteEntry(context.Context, int64, int64, int64, int64) error {
+func (s *timetableListEntriesTestService) DeleteEntry(ctx context.Context, actor, school, year, entry int64) error {
+	calendar, err := schooltime.CalendarFromContext(ctx)
+	if err != nil {
+		s.gotDeleteTimezone = ""
+		return nil
+	}
+	s.gotDeleteTimezone, _ = calendar.Timezone()
 	return nil
 }
 
@@ -124,6 +132,26 @@ func newTimetableListEntriesTestContext(query string) (*gin.Context, *httptest.R
 	ctx.Set(middleware.ContextPrincipalIDKey, int64(41))
 	ctx.Set(middleware.ContextSchoolIDKey, int64(7))
 	return ctx, recorder
+}
+
+
+func TestTimetableDeleteEntryPassesAuthenticatedSchoolCalendar(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12")
+	ctx.Request = httptest.NewRequest(http.MethodDelete, "/school/timetable/entries/99?academic_year_id=12", nil)
+	ctx.Params = gin.Params{{Key: "entryID", Value: "99"}}
+	ctx.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
+	ctx.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata")
+
+	handler.DeleteEntry(ctx)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	if service.gotDeleteTimezone != "Asia/Kolkata" {
+		t.Fatalf("delete operation timezone = %q, want Asia/Kolkata", service.gotDeleteTimezone)
+	}
 }
 
 func TestTimetableWorkloadReportPassesAcademicYearScope(t *testing.T) {
