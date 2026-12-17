@@ -35,6 +35,42 @@ func parseTimetablePublicationDate(value string) (time.Time, error) {
 	return parsed, nil
 }
 
+// nextTimetableEntryOccurrenceAfter returns the first ISO-weekday occurrence
+// strictly after an inclusive assignment end date. The academic-year end is
+// exclusive; an occurrence at or beyond it is not an operational dependency.
+func nextTimetableEntryOccurrenceAfter(
+	assignmentEnd, academicYearEndExclusive string,
+	isoWeekday int,
+) (string, bool, error) {
+	if isoWeekday < 1 || isoWeekday > 7 {
+		return "", false, fmt.Errorf("invalid timetable ISO weekday %d", isoWeekday)
+	}
+	endDate, err := parseTimetablePublicationDate(assignmentEnd)
+	if err != nil {
+		return "", false, fmt.Errorf("invalid assignment end date: %w", err)
+	}
+	yearEnd, err := parseTimetablePublicationDate(academicYearEndExclusive)
+	if err != nil {
+		return "", false, fmt.Errorf("invalid academic-year end date: %w", err)
+	}
+	if !endDate.Before(yearEnd) {
+		return "", false, fmt.Errorf("assignment end date is outside academic year")
+	}
+	currentWeekday := int(endDate.Weekday())
+	if currentWeekday == 0 {
+		currentWeekday = 7
+	}
+	daysUntilOccurrence := (isoWeekday - currentWeekday + 7) % 7
+	if daysUntilOccurrence == 0 {
+		daysUntilOccurrence = 7
+	}
+	occurrence := endDate.AddDate(0, 0, daysUntilOccurrence)
+	if !occurrence.Before(yearEnd) {
+		return "", false, nil
+	}
+	return occurrence.Format("2006-01-02"), true, nil
+}
+
 type timetablePublicationChainKey struct {
 	scopeType    string
 	sectionID    int64

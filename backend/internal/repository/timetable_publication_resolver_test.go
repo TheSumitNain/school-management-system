@@ -378,3 +378,45 @@ func TestPrepareTimetablePublicationAppendRejectsYearZeroAcademicBoundaries(t *t
 		})
 	}
 }
+
+func TestNextTimetableEntryOccurrenceAfterUsesStrictlyFutureISOWeekday(t *testing.T) {
+	tests := []struct {
+		name string
+		end string
+		weekday int
+		yearEnd string
+		want string
+		inYear bool
+	}{
+		{name: "same weekday advances seven days", end: "2026-04-06", weekday: 1, yearEnd: "2027-04-01", want: "2026-04-13", inYear: true},
+		{name: "next weekday", end: "2026-04-06", weekday: 2, yearEnd: "2027-04-01", want: "2026-04-07", inYear: true},
+		{name: "month boundary", end: "2026-04-30", weekday: 5, yearEnd: "2027-04-01", want: "2026-05-01", inYear: true},
+		{name: "year boundary", end: "2026-12-31", weekday: 5, yearEnd: "2027-04-01", want: "2027-01-01", inYear: true},
+		{name: "academic-year exclusive end", end: "2027-03-29", weekday: 1, yearEnd: "2027-04-01", inYear: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, inYear, err := nextTimetableEntryOccurrenceAfter(tt.end, tt.yearEnd, tt.weekday)
+			if err != nil { t.Fatalf("next occurrence: %v", err) }
+			if inYear != tt.inYear { t.Fatalf("inYear=%v, want %v (date=%s)", inYear, tt.inYear, got) }
+			if got != tt.want { t.Fatalf("occurrence=%q, want %q", got, tt.want) }
+		})
+	}
+}
+
+func TestNextTimetableEntryOccurrenceAfterRejectsInvalidDatesAndWeekdays(t *testing.T) {
+	tests := []struct { name, end, yearEnd string; weekday int }{
+		{name: "invalid weekday low", end: "2026-04-06", yearEnd: "2027-04-01", weekday: 0},
+		{name: "invalid weekday high", end: "2026-04-06", yearEnd: "2027-04-01", weekday: 8},
+		{name: "invalid assignment date", end: "2026-02-30", yearEnd: "2027-04-01", weekday: 1},
+		{name: "invalid year end", end: "2026-04-06", yearEnd: "2027-02-30", weekday: 1},
+		{name: "assignment end at exclusive year end", end: "2027-04-01", yearEnd: "2027-04-01", weekday: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, _, err := nextTimetableEntryOccurrenceAfter(tt.end, tt.yearEnd, tt.weekday); err == nil {
+				t.Fatal("expected validation error")
+			}
+		})
+	}
+}
