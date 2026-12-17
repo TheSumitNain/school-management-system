@@ -168,9 +168,44 @@ BEGIN
   IF v_selected_version_id IS NULL THEN
     RETURN v_entry.timetable_version_id IS NULL;
   END IF;
-  RETURN v_entry.timetable_version_id = v_selected_version_id;
+  RETURN v_entry.timetable_version_id IS NOT DISTINCT FROM v_selected_version_id;
 END;
 $v135_resolver$;
+
+-- Expose only the selected lesson's clock window to the restricted runtime.
+-- The SECURITY DEFINER boundary keeps timetable_periods outside its table grants.
+CREATE OR REPLACE FUNCTION public.v135_timetable_entry_period_window(
+  p_school_id BIGINT,
+  p_timetable_entry_id BIGINT,
+  p_operational_date DATE
+)
+RETURNS TABLE(starts_at TIME, ends_at TIME)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $v135_period_window$
+  SELECT tp.starts_at, tp.ends_at
+    FROM public.timetable_entries te
+    JOIN public.timetable_periods tp
+      ON tp.id = te.period_id
+     AND tp.school_id = te.school_id
+     AND tp.academic_year_id = te.academic_year_id
+   WHERE te.id = p_timetable_entry_id
+     AND te.school_id = p_school_id
+     AND public.v135_timetable_entry_is_operational_on_date(
+       p_school_id, p_timetable_entry_id, p_operational_date
+     )
+$v135_period_window$;
+
+ALTER FUNCTION public.v135_timetable_entry_period_window(BIGINT,BIGINT,DATE)
+  OWNER TO school_owner;
+ALTER FUNCTION public.v135_timetable_entry_period_window(BIGINT,BIGINT,DATE)
+  SECURITY DEFINER;
+ALTER FUNCTION public.v135_timetable_entry_period_window(BIGINT,BIGINT,DATE)
+  SET search_path = pg_catalog, public, pg_temp;
+REVOKE ALL ON FUNCTION public.v135_timetable_entry_period_window(BIGINT,BIGINT,DATE)
+  FROM PUBLIC;
 
 ALTER FUNCTION public.v135_timetable_entry_is_operational_on_date(BIGINT,BIGINT,DATE)
   OWNER TO school_owner;
@@ -233,6 +268,8 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.guard_v127_substitution_version_scope() TO school_runtime;
     GRANT EXECUTE ON FUNCTION public.v135_timetable_entry_is_operational_on_date(BIGINT,BIGINT,DATE)
       TO school_runtime;
+    GRANT EXECUTE ON FUNCTION public.v135_timetable_entry_period_window(BIGINT,BIGINT,DATE)
+      TO school_runtime;
   END IF;
 END;
 $v135_grants$;
@@ -261,13 +298,22 @@ BEGIN
      OR COALESCE(array_to_string(v_config, ','), '') NOT LIKE '%search_path=pg_catalog, public, pg_temp%' THEN
     RAISE EXCEPTION 'V135 operational timetable resolver security configuration is invalid';
   END IF;
+  SELECT pg_catalog.pg_get_userbyid(p.proowner), p.prosecdef, p.proconfig
+    INTO v_owner, v_security_definer, v_config
+    FROM pg_catalog.pg_proc p
+   WHERE p.oid = 'public.v135_timetable_entry_period_window(bigint,bigint,date)'::regprocedure;
+  IF v_owner <> 'school_owner' OR NOT v_security_definer
+     OR COALESCE(array_to_string(v_config, ','), '') NOT LIKE '%search_path=pg_catalog, public, pg_temp%' THEN
+    RAISE EXCEPTION 'V135 period-window helper security configuration is invalid';
+  END IF;
   IF EXISTS (
     SELECT 1
       FROM pg_catalog.pg_proc p,
            LATERAL pg_catalog.aclexplode(COALESCE(p.proacl, pg_catalog.acldefault('f', p.proowner))) acl
      WHERE p.oid IN (
        'public.guard_v127_substitution_version_scope()'::regprocedure,
-       'public.v135_timetable_entry_is_operational_on_date(bigint,bigint,date)'::regprocedure
+       'public.v135_timetable_entry_is_operational_on_date(bigint,bigint,date)'::regprocedure,
+       'public.v135_timetable_entry_period_window(bigint,bigint,date)'::regprocedure
      )
        AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
   ) THEN
@@ -275,7 +321,8 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='school_runtime')
      AND (NOT has_function_privilege('school_runtime','public.guard_v127_substitution_version_scope()','EXECUTE')
-       OR NOT has_function_privilege('school_runtime','public.v135_timetable_entry_is_operational_on_date(bigint,bigint,date)','EXECUTE')) THEN
+       OR NOT has_function_privilege('school_runtime','public.v135_timetable_entry_is_operational_on_date(bigint,bigint,date)','EXECUTE')
+       OR NOT has_function_privilege('school_runtime','public.v135_timetable_entry_period_window(bigint,bigint,date)','EXECUTE')) THEN
     RAISE EXCEPTION 'school_runtime must execute the V135 substitution guard and read-only resolver';
   END IF;
 END;
