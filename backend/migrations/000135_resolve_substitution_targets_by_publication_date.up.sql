@@ -277,6 +277,14 @@ BEGIN
     RAISE EXCEPTION 'V135 substitution guard/resolver must not grant PUBLIC EXECUTE';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='school_runtime')
+     AND (NOT has_column_privilege('school_runtime','public.timetable_periods','id','SELECT')
+       OR NOT has_column_privilege('school_runtime','public.timetable_periods','school_id','SELECT')
+       OR NOT has_column_privilege('school_runtime','public.timetable_periods','academic_year_id','SELECT')
+       OR NOT has_column_privilege('school_runtime','public.timetable_periods','starts_at','SELECT')
+       OR NOT has_column_privilege('school_runtime','public.timetable_periods','ends_at','SELECT')) THEN
+    RAISE EXCEPTION 'school_runtime requires only the declared timetable period columns for substitution candidate resolution';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='school_runtime')
      AND (NOT has_function_privilege('school_runtime','public.guard_v127_substitution_version_scope()','EXECUTE')
        OR NOT has_function_privilege('school_runtime','public.v135_timetable_entry_is_operational_on_date(bigint,bigint,date)','EXECUTE')) THEN
     RAISE EXCEPTION 'school_runtime must execute the V135 substitution guard and read-only resolver';
