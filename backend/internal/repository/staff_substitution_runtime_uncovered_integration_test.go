@@ -54,6 +54,31 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 	if _, err := setupPool.Exec(ctx, `GRANT INSERT ON TABLE staff_substitution_uncovered_periods TO school_runtime`); err != nil {
 		t.Fatalf("grant disposable runtime uncovered-decision insert: %v", err)
 	}
+	// The same workflow also creates a dated cover after proving that the
+	// published lesson is operational. Grant only INSERT (never UPDATE/DELETE)
+	// on the cover and append-only audit tables, plus the read dependencies
+	// used by the repository's exact-date resolver and candidate query.
+	if _, err := setupPool.Exec(ctx, `GRANT SELECT ON TABLE
+		timetable_entries,academic_years,timetable_periods,teacher_subject_assignments,
+		staff_leave_requests,staff_substitutions TO school_runtime`); err != nil {
+		t.Fatalf("grant disposable runtime substitution resolver read surface: %v", err)
+	}
+	if _, err := setupPool.Exec(ctx, `GRANT INSERT ON TABLE staff_substitutions,audit_events TO school_runtime`); err != nil {
+		t.Fatalf("grant disposable runtime substitution create surface: %v", err)
+	}
+	var canInsert, canUpdate, canDelete, canTruncate bool
+	if err := setupPool.QueryRow(ctx, `SELECT
+		has_table_privilege('school_runtime','public.staff_substitutions','INSERT'),
+		has_table_privilege('school_runtime','public.staff_substitutions','UPDATE'),
+		has_table_privilege('school_runtime','public.staff_substitutions','DELETE'),
+		has_table_privilege('school_runtime','public.staff_substitutions','TRUNCATE')`).Scan(
+		&canInsert,&canUpdate,&canDelete,&canTruncate); err != nil {
+		t.Fatalf("inspect disposable runtime substitution create grants: %v", err)
+	}
+	if !canInsert || canUpdate || canDelete || canTruncate {
+		t.Fatalf("runtime substitution create grants must be INSERT-only: insert=%v update=%v delete=%v truncate=%v",
+			canInsert,canUpdate,canDelete,canTruncate)
+	}
 
 	// The School Admin assignment is a privileged fixture seed. Disable triggers
 	// only for this single insert, then restore normal trigger execution before
