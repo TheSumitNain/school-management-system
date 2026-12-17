@@ -106,9 +106,9 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		                            AND ss.cover_date < date_trunc('week',$3::date)::date + 7
 		                            AND ss.status='active' THEN ss.id END)::integer
 		  FROM selected sel
-		  JOIN public.timetable_periods target_period
-		    ON target_period.id=sel.period_id AND target_period.school_id=sel.school_id
-		   AND target_period.academic_year_id=sel.academic_year_id
+		  CROSS JOIN LATERAL public.v135_timetable_entry_period_window(
+		    sel.school_id, sel.id, $3::date
+		  ) target_period
 		  JOIN public.staff_profiles sp
 		    ON sp.school_id=sel.school_id
 		   AND sp.staff_type='teaching'
@@ -142,16 +142,14 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		   ))
 		   AND NOT EXISTS (
 		     SELECT 1 FROM public.timetable_entries busy
-		     JOIN public.timetable_periods busy_period
-		       ON busy_period.id=busy.period_id AND busy_period.school_id=busy.school_id
-		      AND busy_period.academic_year_id=busy.academic_year_id
+		     CROSS JOIN LATERAL public.v135_timetable_entry_period_window(
+		       busy.school_id, busy.id, $3::date
+		     ) busy_period
 		      WHERE busy.school_id=sel.school_id
-		        		        AND busy.teacher_principal_id=sp.principal_id
+		        AND busy.teacher_principal_id=sp.principal_id
 		        AND busy.day_of_week=sel.day_of_week
 		        AND busy_period.starts_at < target_period.ends_at
 		        AND busy_period.ends_at > target_period.starts_at
-		        AND public.v135_timetable_entry_is_operational_on_date(busy.school_id,busy.id,$3::date)
-		   )
 		   AND NOT EXISTS (
 		     SELECT 1 FROM public.staff_leave_requests lr
 		      WHERE lr.school_id=sel.school_id
@@ -161,17 +159,14 @@ func (r *AcademicRepository) ListStaffSubstitutionCandidates(ctx context.Context
 		   )
 		   AND NOT EXISTS (
 		     SELECT 1 FROM public.staff_substitutions occupied
-		     JOIN public.timetable_periods occupied_period
-		       ON occupied_period.id=occupied.period_id AND occupied_period.school_id=occupied.school_id
-		      		      WHERE occupied.school_id=sel.school_id
+		      WHERE occupied.school_id=sel.school_id
 		        AND occupied.substitute_teacher_principal_id=sp.principal_id
-		        AND occupied_period.starts_at < target_period.ends_at
-		        AND occupied_period.ends_at > target_period.starts_at
+		        AND occupied.period_starts_at_snapshot < target_period.ends_at
+		        AND occupied.period_ends_at_snapshot > target_period.starts_at
 		        AND occupied.cover_date=$3::date
 		        AND occupied.status='active'
 		        AND occupied.id<>$4
 		        AND public.v135_timetable_entry_is_operational_on_date(occupied.school_id,occupied.timetable_entry_id,occupied.cover_date)
-		   )
 		 GROUP BY sp.principal_id, sp.full_name, sp.designation
 		 ORDER BY COUNT(DISTINCT CASE WHEN ss.cover_date=$3::date AND ss.status='active' THEN ss.id END),
 		          COUNT(DISTINCT CASE WHEN ss.cover_date >= date_trunc('week',$3::date)::date
