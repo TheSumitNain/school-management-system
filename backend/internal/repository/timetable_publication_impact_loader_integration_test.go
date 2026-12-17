@@ -343,12 +343,27 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	// Monday uses the published school default/section override, Tuesday falls
 	// back to the legacy baseline, and an unpublished Wednesday draft stays hidden.
 	var legacyPeriodID int64
+	var legacyStartsAt, legacyEndsAt string
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT to_char(slot::time,'HH24:MI'),to_char((slot + INTERVAL '00:40')::time,'HH24:MI')
+		FROM generate_series(TIMESTAMP '2000-01-01 07:00',TIMESTAMP '2000-01-01 18:00',INTERVAL '00:50') AS slot
+		WHERE NOT EXISTS (
+			SELECT 1 FROM public.timetable_periods existing
+			WHERE existing.school_id=$1 AND existing.academic_year_id=$2
+			  AND existing.timing_set_id IS NULL
+			  AND existing.starts_at < (slot + INTERVAL '00:40')::time
+			  AND existing.ends_at > slot::time
+		)
+		ORDER BY slot LIMIT 1
+	`, fixture.schoolID, academicYearID).Scan(&legacyStartsAt,&legacyEndsAt); err != nil {
+		t.Fatalf("find non-overlapping legacy fallback slot: %v", err)
+	}
 	if err := fixture.pool.QueryRow(ctx, `
 		INSERT INTO public.timetable_periods
 			(school_id,academic_year_id,period_number,name,starts_at,ends_at,is_break)
-		VALUES($1,$2,2,'Legacy Tuesday Period',TIME '12:00',TIME '12:40',FALSE)
+		VALUES($1,$2,2,'Legacy Tuesday Period',$3::time,$4::time,FALSE)
 		RETURNING id
-	`, fixture.schoolID, academicYearID).Scan(&legacyPeriodID); err != nil {
+	`, fixture.schoolID, academicYearID, legacyStartsAt, legacyEndsAt).Scan(&legacyPeriodID); err != nil {
 		t.Fatalf("create legacy fallback period: %v", err)
 	}
 	if _, err := fixture.pool.Exec(ctx, `
