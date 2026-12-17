@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func waitForPublicationLockWait(t *testing.T, ctx context.Context, observer interface {
@@ -141,7 +142,7 @@ func waitForBackendLockWaitChainedThrough(t *testing.T, ctx context.Context, obs
 
 func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observer interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
-}, upstreamBlockerPID int32, minimum int, result <-chan error) []string {
+}, pool *pgxpool.Pool, writerStarted <-chan struct{}, emptyAcquireBaseline int64, upstreamBlockerPID int32, minimum int, result <-chan error) []string {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
 	for {
@@ -220,8 +221,21 @@ func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observe
 			`).Scan(&allActivity); activityErr != nil {
 				allActivity = []string{fmt.Sprintf("unable to inspect all PostgreSQL sessions: %v", activityErr)}
 			}
-			t.Fatalf("timed out waiting for %d PostgreSQL lock-wait chains reaching blocker pid %d; observed %d chain queries=%q; all sessions=%q",
-				minimum, upstreamBlockerPID, waitingCount, waitingQueries, allActivity)
+			writerStartObserved := false
+			select {
+			case <-writerStarted:
+				writerStartObserved = true
+			default:
+			}
+			poolStats := pool.Stat()
+			poolDiagnostic := fmt.Sprintf(
+				"writer_call_started=%t total=%d acquired=%d idle=%d max=%d acquire_count=%d empty_acquire_count_delta=%d empty_acquire_wait=%s canceled_acquire_count=%d",
+				writerStartObserved, poolStats.TotalConns(), poolStats.AcquiredConns(), poolStats.IdleConns(),
+				poolStats.MaxConns(), poolStats.AcquireCount(), poolStats.EmptyAcquireCount()-emptyAcquireBaseline,
+				poolStats.EmptyAcquireWaitTime(), poolStats.CanceledAcquireCount(),
+			)
+			t.Fatalf("timed out waiting for %d PostgreSQL lock-wait chains reaching blocker pid %d; observed %d chain queries=%q; all sessions=%q; writer pool=%s",
+				minimum, upstreamBlockerPID, waitingCount, waitingQueries, allActivity, poolDiagnostic)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
