@@ -1,11 +1,15 @@
-## CURRENT STATUS — Publisher pool limit guardrail and fixture corrections validated (2026-12-17)
+## CURRENT STATUS — Publisher pool configuration test correction (2026-12-17)
 
-- **DONE (pool guardrail):** `TIMETABLE_PUBLISHER_DB_MAX_CONNS` is mandatory when dedicated publisher credentials are configured. Missing, malformed, non-positive, fractional, and out-of-range values fail closed; the publisher pgxpool receives the explicit maximum. Runtime pool sizing remains unchanged.
-- **DONE (test-fixture correction):** Three pre-existing publisher/startup test fixtures now include the mandatory max-connections setting, so they reach their intended assertions rather than failing on incomplete setup. No production behavior was weakened.
-- **DONE (exact-head CI):** Commit `cfd2b386614c0c7de31813b840b996fc85451f1c` passed Backend push [49958916296](https://github.com/TheSumitNain/school-management-system/actions/runs/49958916296), Backend PR [49958922705](https://github.com/TheSumitNain/school-management-system/actions/runs/49958922705), and Frontend PR [49958922688](https://github.com/TheSumitNain/school-management-system/actions/runs/49958922688). Frontend TypeScript/Vite build and all four Playwright shards passed. No manual CLI or duplicate CI run was started.
-- **PENDING (deployment budget):** Deployment replica count, PostgreSQL `max_connections`, runtime pool ceilings and operations reserve are not available in tracked repository evidence. Do not guess a publisher pool value.
-- **NEXT PENDING:** Obtain deployment-owned topology and connection-budget evidence, calculate aggregate runtime + publisher ceilings across replicas with migration/operations reserve and the publisher role connection limit, then prepare—but do not activate—any environment value until separately approved.
+- **DONE (code):** Extracted `buildPoolConfig` so tests can verify the effective pgxpool configuration without opening a database connection. A positive publisher limit is applied explicitly; the runtime pool continues to use the pgxpool default.
+- **FAILED / ROOT CAUSE:** The first new runtime-default test incorrectly expected `MaxConns == 0` after `pgxpool.ParseConfig`. Zero is the input sentinel; pgxpool v5 resolves its default to 4. The implementation was unchanged; only the incorrect test expectation was corrected.
+- **DONE (test correction):** Commit `872f9c3f9a3000ba9f9ca5bdfcd8eb47ba68db30` now asserts the effective runtime default of 4 and separately verifies an explicit publisher limit and dedicated identity.
+- **RUNNING:** Backend push CI [49960096524](https://github.com/TheSumitNain/school-management-system/actions/runs/49960096524) and Backend PR CI [49960102031](https://github.com/TheSumitNain/school-management-system/actions/runs/49960102031) are validating this exact commit, including PostgreSQL integration and `go vet`. Do not dispatch duplicate runs or claim a pass until both conclude.
+- **DONE (review):** Runtime and publisher pools use separate identities; publisher configuration fails closed for partial/invalid credentials; HTTP serving drains before pool cleanup.
+- **PENDING:** Accept exact-head Backend CI, then record the outcome. Deployment replica count, PostgreSQL `max_connections`, runtime pool ceilings and operational reserve remain unavailable; do not guess a publisher pool limit.
 - **BLOCKED / NOT APPROVED:** Production publisher-role provisioning, signing secrets/fingerprints, extension/ACL setup, pool environment configuration and deployment activation still require separate explicit approval. No production database, local `school_management`, roles, grants, secrets or deployment settings were changed. PR #8 remains OPEN + DRAFT; `main` untouched.
+
+---
+
 ---
 
 ## CURRENT STATUS — Publication SECURITY DEFINER search_path hardening (2026-12-16)
