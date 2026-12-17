@@ -77,7 +77,7 @@ export function StaffWorkloadReportWorkspace({permissions}:Props){
   if(!canRead)return <section className="staff-workload-report"><p role="alert">You do not have permission to view timetable workload.</p></section>;
   return <section className="staff-workload-report">
     <header className="staff-workload-report-heading">
-      <div><h2>{canReadSchoolStaff?"School-wide Workload Report":"My Workload"}</h2><p>{canReadSchoolStaff?"School-wide staff timetable":"Your timetable"} · {year?year.name:"Current academic year"} · Actual recurring timetable entries</p></div>
+      <div><h2>{canReadSchoolStaff?"School-wide Workload Report":"My Workload"}</h2><p>{canReadSchoolStaff?"School-wide staff timetable":"Your timetable"} · {year?year.name:"Current academic year"} · Date-effective timetable · current week</p></div>
       <div className="staff-workload-report-actions">
         <button type="button" className="staff-workload-report-export" onClick={()=>exportWorkloadCSV(filtered,year?.id??0,canReadSchoolStaff)} disabled={!year?.id||!reportQuery.isSuccess||reportQuery.isFetching||filtered.length===0}><Download size={14}/> {canReadSchoolStaff?"Export filtered CSV":"Export my workload CSV"}</button>
         <StaffRefreshButton className="staff-workload-report-refresh" onClick={()=>void (year?.id?reportQuery.refetch():yearQuery.refetch())} loading={reportQuery.isFetching||yearQuery.isFetching}/>
@@ -120,7 +120,7 @@ export function StaffWorkloadReportWorkspace({permissions}:Props){
         </div>
       </details>)}
     </div>
-    <p className="staff-workload-report-note">This report counts recurring scheduled lessons only. It does not infer working days, free-period availability or workload limits, and it excludes approved leave and dated substitute coverage.</p>
+    <p className="staff-workload-report-note">This report counts the effective scheduled lessons for the current week only. It does not infer working days, free-period availability or workload limits, and it excludes approved leave and dated substitute coverage.</p>
     </>}
   </section>;
 }
