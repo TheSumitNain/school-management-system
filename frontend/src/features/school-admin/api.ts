@@ -694,6 +694,12 @@ export function updateTimetablePeriod(periodID: number, input: {
 export function reorderTimetablePeriod(periodID:number,input:{academic_year_id:number;direction:"up"|"down"}) {
   return api<{periods:TimetablePeriod[]}>(`/school/timetable/periods/${periodID}/reorder`,{method:"POST",body:JSON.stringify(input)});
 }
+
+export function reorderTimetableTimingSetPeriod(versionID: number, timingSetID: number, periodID: number, input: { academic_year_id: number; direction: "up" | "down" }) {
+  return api<{ periods: TimetablePeriod[] }>(`/school/timetable/versions/${versionID}/timing-sets/${timingSetID}/periods/${periodID}/reorder`, {
+    method: "POST", body: JSON.stringify(input),
+  });
+}
 export type TimetableEntryOptionsPage = { entries: TimetableEntry[]; pagination: { page: number; page_size: number; total: number } };
 export function getTimetableSubstitutionLessonOptions(academicYearID:number,search:string,page=1,pageSize=50,entryID=0,signal?:AbortSignal){
   const params=new URLSearchParams({academic_year_id:String(academicYearID),search,page:String(page),page_size:String(pageSize)});
