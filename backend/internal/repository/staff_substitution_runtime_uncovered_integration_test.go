@@ -59,7 +59,7 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 	// on the cover and append-only audit tables, plus the read dependencies
 	// used by the repository's exact-date resolver and candidate query.
 	if _, err := setupPool.Exec(ctx, `GRANT SELECT ON TABLE
-		timetable_entries,academic_years,timetable_periods,teacher_subject_assignments,
+		timetable_entries,academic_years,teacher_subject_assignments,
 		staff_leave_requests,staff_substitutions TO school_runtime`); err != nil {
 		t.Fatalf("grant disposable runtime substitution resolver read surface: %v", err)
 	}
@@ -78,6 +78,23 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 	if !canInsert || canUpdate || canDelete || canTruncate {
 		t.Fatalf("runtime substitution create grants must be INSERT-only: insert=%v update=%v delete=%v truncate=%v",
 			canInsert,canUpdate,canDelete,canTruncate)
+	}
+	var periodTableSelect bool
+	var periodColumnGrants [5]bool
+	if err := setupPool.QueryRow(ctx, `SELECT
+		has_table_privilege('school_runtime','public.timetable_periods','SELECT'),
+		has_column_privilege('school_runtime','public.timetable_periods','id','SELECT'),
+		has_column_privilege('school_runtime','public.timetable_periods','school_id','SELECT'),
+		has_column_privilege('school_runtime','public.timetable_periods','academic_year_id','SELECT'),
+		has_column_privilege('school_runtime','public.timetable_periods','starts_at','SELECT'),
+		has_column_privilege('school_runtime','public.timetable_periods','ends_at','SELECT')`).Scan(
+		&periodTableSelect,&periodColumnGrants[0],&periodColumnGrants[1],&periodColumnGrants[2],&periodColumnGrants[3],&periodColumnGrants[4]); err != nil {
+		t.Fatalf("inspect V135 period-column privileges: %v", err)
+	}
+	if periodTableSelect || !periodColumnGrants[0] || !periodColumnGrants[1] ||
+		!periodColumnGrants[2] || !periodColumnGrants[3] || !periodColumnGrants[4] {
+		t.Fatalf("V135 runtime period access must be limited to five required columns: table_select=%v columns=%v",
+			periodTableSelect,periodColumnGrants)
 	}
 
 	// The School Admin assignment is a privileged fixture seed. Disable triggers
