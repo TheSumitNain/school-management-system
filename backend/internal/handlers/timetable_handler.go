@@ -55,6 +55,10 @@ type timetableMySubstitutionCoverService interface {
 	MySubstitutionCovers(context.Context, int64, int64, int64, int, int) (repository.StaffSubstitutionPage, error)
 }
 
+type timetableTimingSetPeriodReorderService interface {
+ ReorderTimingSetPeriod(context.Context, int64, int64, int64, int64, int64, int64, string) ([]repository.TimetablePeriod, error)
+}
+
 type TimetableHandler struct{service TimetableManagementService}
 func timetableOperationContext(c *gin.Context) context.Context {
 	ctx := c.Request.Context()
@@ -164,6 +168,27 @@ func (h *TimetableHandler) SubstitutionLessonOptions(c *gin.Context) {
 	svc,supported:=h.service.(timetableSubstitutionLessonOptionsService);if !supported{c.JSON(http.StatusForbidden,gin.H{"status":"error","message":"Timetable lesson lookup is unavailable"});return}
 	result,err:=svc.SubstitutionLessonOptions(timetableOperationContext(c),a,s,year,search,page,size,entryID);if err!=nil{timetableError(c,err,"Timetable lesson");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","entries":result.Items,"pagination":gin.H{"page":page,"page_size":size,"total":result.Total}})
+}
+
+func (h *TimetableHandler) ReorderTimingSetPeriod(c *gin.Context) {
+ actor, school, ok := h.ready(c)
+ if !ok { return }
+ versionID, valid := timetablePathID(c, "versionID")
+ if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"}); return }
+ timingSetID, valid := timetablePathID(c, "timingSetID")
+ if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timing set ID"}); return }
+ periodID, valid := timetablePathID(c, "periodID")
+ if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid period ID"}); return }
+ var req struct { AcademicYearID int64 `json:"academic_year_id"`; Direction string `json:"direction"` }
+ if c.ShouldBindJSON(&req) != nil || req.AcademicYearID <= 0 || (req.Direction != "up" && req.Direction != "down") {
+  c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A valid academic year and reorder direction are required"})
+  return
+ }
+ service, supported := h.service.(timetableTimingSetPeriodReorderService)
+ if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Version period ordering is unavailable"}); return }
+ items, err := service.ReorderTimingSetPeriod(timetableOperationContext(c), actor, school, req.AcademicYearID, versionID, timingSetID, periodID, req.Direction)
+ if err != nil { timetableError(c, err, "Version timetable period"); return }
+ c.JSON(http.StatusOK, gin.H{"status":"success","periods":items})
 }
 
 func(h *TimetableHandler) ListEntries(c *gin.Context){
