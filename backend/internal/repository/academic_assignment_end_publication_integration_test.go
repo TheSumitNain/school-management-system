@@ -84,8 +84,8 @@ func newV134AssignmentEndFixture(t *testing.T) *v134AssignmentEndFixture {
 		t.Fatalf("create V134 teacher account: %v", err)
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO public.staff_profiles
-		(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type)
-		VALUES($1,$2,$3,'V134 Teacher','Teacher',$4,'teaching')`,
+		(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type,employment_status)
+		VALUES($1,$2,$3,'V134 Teacher','Teacher',$4,'teaching','active')`,
 		teacherID, schoolID, "V134-"+suffix, mobileNumber); err != nil {
 		t.Fatalf("create V134 teacher profile: %v", err)
 	}
