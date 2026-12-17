@@ -429,6 +429,144 @@ func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID
 	return items,nil
 }
 
+
+ // ReorderTimetableTimingSetPeriod atomically swaps adjacent periods inside one draft version timing set.
+func (r *AcademicRepository) ReorderTimetableTimingSetPeriod(
+ ctx context.Context, actorID, schoolID, yearID, versionID, timingSetID, periodID int64, direction string,
+) ([]TimetablePeriod, error) {
+ if r == nil || r.db == nil { return nil, ErrTimetableAccessDenied }
+ if actorID <= 0 || schoolID <= 0 || yearID <= 0 || versionID <= 0 || timingSetID <= 0 || periodID <= 0 ||
+  (direction != "up" && direction != "down") {
+  return nil, ErrInvalidTimetableInput
+ }
+ tx, err := r.db.Begin(ctx)
+ if err != nil { return nil, fmt.Errorf("begin version timing-set period reorder: %w", err) }
+ defer func() { _ = tx.Rollback(ctx) }()
+ if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
+ timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+ if calendarErr != nil { return nil, calendarErr }
+ if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+ if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
+ if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return nil, err }
+
+ // Keep the same version/timing-set lock prefix as draft period create/edit.
+ var lockedVersionID int64
+ if err := tx.QueryRow(ctx, `SELECT v.id
+  FROM public.timetable_versions v
+  JOIN public.timetable_timing_sets ts
+    ON ts.timetable_version_id=v.id AND ts.school_id=v.school_id AND ts.academic_year_id=v.academic_year_id
+  WHERE v.id=$1 AND v.school_id=$2 AND v.academic_year_id=$3
+    AND v.status='draft' AND ts.id=$4
+  FOR UPDATE OF v,ts`, versionID, schoolID, yearID, timingSetID).Scan(&lockedVersionID); err != nil {
+  return nil, timetableWriteError(err)
+ }
+
+ var targetNumber int
+ if err := tx.QueryRow(ctx, `SELECT period_number FROM public.timetable_periods
+  WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id=$4`,
+  periodID, schoolID, yearID, timingSetID).Scan(&targetNumber); err != nil {
+  return nil, timetableWriteError(err)
+ }
+ operator, order := "<", "DESC"
+ if direction == "down" { operator, order = ">", "ASC" }
+ query := fmt.Sprintf(`SELECT id,period_number FROM public.timetable_periods
+  WHERE school_id=$1 AND academic_year_id=$2 AND timing_set_id=$3 AND period_number %s $4
+  ORDER BY period_number %s,id %s LIMIT 1`, operator, order, order)
+ var neighbourID int64
+ var neighbourNumber int
+ if err := tx.QueryRow(ctx, query, schoolID, yearID, timingSetID, targetNumber).Scan(&neighbourID, &neighbourNumber); err != nil {
+  if errors.Is(err, pgx.ErrNoRows) { return nil, ErrTimetablePeriodBoundary }
+  return nil, fmt.Errorf("find adjacent version timing-set period: %w", err)
+ }
+
+ // Lock dependent version entries before period rows, matching the existing
+ // period-edit and substitution writer lock order.
+ lockedEntries, lockErr := tx.Query(ctx, `SELECT id FROM public.timetable_entries
+  WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3
+    AND period_id=ANY($4::bigint[])
+  ORDER BY id FOR UPDATE`, schoolID, yearID, versionID, []int64{periodID, neighbourID})
+ if lockErr != nil { return nil, fmt.Errorf("lock version entries before period reorder: %w", lockErr) }
+ for lockedEntries.Next() {
+  var entryID int64
+  if scanErr := lockedEntries.Scan(&entryID); scanErr != nil {
+   lockedEntries.Close()
+   return nil, fmt.Errorf("scan version entry lock: %w", scanErr)
+  }
+ }
+ if lockErr = lockedEntries.Err(); lockErr != nil {
+  lockedEntries.Close()
+  return nil, fmt.Errorf("iterate version entry locks: %w", lockErr)
+ }
+ lockedEntries.Close()
+
+ rows, err := tx.Query(ctx, `SELECT id,period_number FROM public.timetable_periods
+  WHERE school_id=$1 AND academic_year_id=$2 AND timing_set_id=$3
+    AND id=ANY($4::bigint[])
+  ORDER BY id FOR UPDATE`, schoolID, yearID, timingSetID, []int64{periodID, neighbourID})
+ if err != nil { return nil, fmt.Errorf("lock version timing-set periods: %w", err) }
+ locked := map[int64]int{}
+ for rows.Next() {
+  var id int64
+  var number int
+  if err := rows.Scan(&id, &number); err != nil { rows.Close(); return nil, err }
+  locked[id] = number
+ }
+ if err := rows.Err(); err != nil { rows.Close(); return nil, err }
+ rows.Close()
+ if len(locked) != 2 || locked[periodID] != targetNumber || locked[neighbourID] != neighbourNumber {
+  return nil, ErrTimetableConflict
+ }
+
+ var hasActiveSubstitution bool
+ if err := tx.QueryRow(ctx, `SELECT EXISTS(
+  SELECT 1 FROM public.staff_substitutions ss
+  JOIN public.timetable_entries te
+    ON te.id=ss.timetable_entry_id AND te.school_id=ss.school_id
+  WHERE ss.school_id=$1 AND te.academic_year_id=$2
+    AND te.timetable_version_id=$3 AND te.period_id=ANY($4::bigint[])
+    AND ss.status='active' AND ss.cover_date >= $5::date
+ )`, schoolID, yearID, versionID, []int64{periodID, neighbourID}, today).Scan(&hasActiveSubstitution); err != nil {
+  return nil, fmt.Errorf("check active substitutions before version period reorder: %w", err)
+ }
+ if hasActiveSubstitution { return nil, ErrTimetableSubstitutionConflict }
+
+ var temporaryNumber int
+ if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(period_number),0)+1
+  FROM public.timetable_periods
+  WHERE school_id=$1 AND academic_year_id=$2 AND timing_set_id=$3`,
+  schoolID, yearID, timingSetID).Scan(&temporaryNumber); err != nil {
+  return nil, fmt.Errorf("allocate temporary version period number: %w", err)
+ }
+ if _, err := tx.Exec(ctx, `UPDATE public.timetable_periods
+  SET period_number=$5,updated_at=statement_timestamp()
+  WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id=$4`,
+  periodID, schoolID, yearID, timingSetID, temporaryNumber); err != nil {
+  return nil, timetableWriteError(err)
+ }
+ if _, err := tx.Exec(ctx, `UPDATE public.timetable_periods
+  SET period_number=$5,updated_at=statement_timestamp()
+  WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id=$4`,
+  neighbourID, schoolID, yearID, timingSetID, targetNumber); err != nil {
+  return nil, timetableWriteError(err)
+ }
+ if _, err := tx.Exec(ctx, `UPDATE public.timetable_periods
+  SET period_number=$5,updated_at=statement_timestamp()
+  WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id=$4`,
+  periodID, schoolID, yearID, timingSetID, neighbourNumber); err != nil {
+  return nil, timetableWriteError(err)
+ }
+ if _, err := tx.Exec(ctx, `INSERT INTO public.audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+  VALUES($1,$2,'school.timetable.timing_set_period.reordered','timetable_period',$3,'success',
+   jsonb_build_object('academic_year_id',$4::bigint,'version_id',$5::bigint,'timing_set_id',$6::bigint,
+    'swapped_with_period_id',$7::bigint,'from_period_number',$8::integer,'to_period_number',$9::integer,'direction',$10::text))`,
+  actorID, schoolID, fmt.Sprint(periodID), yearID, versionID, timingSetID, neighbourID, targetNumber, neighbourNumber, direction); err != nil {
+  return nil, fmt.Errorf("audit version timing-set period reorder: %w", err)
+ }
+ if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit version timing-set period reorder: %w", err) }
+ return r.ListTimetableVersionPeriods(ctx, actorID, schoolID, yearID, versionID)
+}
+
+
 const timetableEntryColumns = `te.id,te.school_id,te.academic_year_id,te.section_id,s.name,c.name,
 	te.subject_id,sub.name,te.teacher_principal_id,u.username,te.teacher_subject_assignment_id,
 	te.period_id,p.period_number,p.name,to_char(p.starts_at,'HH24:MI'),to_char(p.ends_at,'HH24:MI'),
