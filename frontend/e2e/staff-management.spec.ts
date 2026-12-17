@@ -3326,7 +3326,7 @@ test("staff experience rejects end dates before start dates without an API reque
 test("academic assignment workspace creates and revokes subject and class in-charge assignments", async ({ page }) => {
   const teacherAssignments: Array<Record<string, unknown>> = [];
   const inchargeAssignments: Array<Record<string, unknown>> = [];
-  let subjectDependencyPreviewCalls = 0;
+  let includeSubjectLegacyDependency = false;
   await signInAndOpenStaff(page, [], undefined, [
     "teacher_assignments.read", "teacher_assignments.manage",
     "class_incharge_assignments.read", "class_incharge_assignments.manage",
@@ -3359,11 +3359,7 @@ test("academic assignment workspace creates and revokes subject and class in-cha
     }
     const subjectDependencies = path.match(/^\/school\/teacher-assignments\/(\d+)\/dependencies$/);
     if (subjectDependencies && method === "GET") {
-      subjectDependencyPreviewCalls += 1;
-      // React Strict Mode may issue and abort an initial preview request.
-      // Keep the actionable fixture available to the request that actually
-      // populates the end dialog; the later revoke preview is intentionally empty.
-      const dependencies = subjectDependencyPreviewCalls <= 2
+      const dependencies = includeSubjectLegacyDependency
         ? [{ id: 811, section_id: 301, section_name: "A", subject_id: 9, subject_name: "Mathematics", day_of_week: 1, period_id: 4, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45", dependency_kind: "legacy", requires_resolution: true, blocks_assignment_end: true }]
         : [];
       await route.fulfill({ json: { preview: { assignment_id: Number(subjectDependencies[1]), effective_to: url.searchParams.get("effective_to"), academic_year_id: 2026, section_id: 301, subject_id: 9, teacher_principal_id: 501, dependencies } } });
@@ -3458,6 +3454,7 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   const subjectRow = page.getByRole("row").filter({ hasText: "Mathematics" });
   await expect(subjectRow).toContainText("teacher.alpha");
   await expect(subjectRow).toContainText("Active");
+  includeSubjectLegacyDependency = true;
   await subjectRow.locator(".assignment-row-menu > summary").click();
   await subjectRow.locator(".assignment-row-menu-popover").getByRole("button", { name: "End assignment" }).click();
   const endDialog = page.getByRole("dialog", { name: "End assignment" });
@@ -3465,6 +3462,7 @@ test("academic assignment workspace creates and revokes subject and class in-cha
   await expect(page.locator(".app-select-popup").getByRole("option", { name: "Replace with teacher.beta" })).toBeVisible();
   await page.keyboard.press("Escape");
   await endDialog.getByRole("button", { name: "Cancel" }).click();
+  includeSubjectLegacyDependency = false;
   await subjectRow.locator(".assignment-row-menu > summary").click();
   await subjectRow.locator(".assignment-row-menu-popover").getByRole("button", { name: "Revoke" }).click();
   const subjectConfirm = page.getByRole("dialog", { name: "Revoke subject assignment?" });
