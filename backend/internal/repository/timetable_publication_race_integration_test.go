@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -196,8 +197,31 @@ func waitForPublicationLockChainCount(t *testing.T, ctx context.Context, observe
 		default:
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %d PostgreSQL lock-wait chains reaching blocker pid %d; observed %d queries=%q",
-				minimum, upstreamBlockerPID, waitingCount, waitingQueries)
+			var allActivity []string
+			if activityErr := observer.QueryRow(ctx, `
+				SELECT COALESCE(array_agg(format(
+					'pid=%s state=%s wait=%s/%s blockers=%s locks=%s query=%s',
+					a.pid, a.state, a.wait_event_type, a.wait_event,
+					pg_catalog.pg_blocking_pids(a.pid),
+					COALESCE(locks.lock_summary, '-'),
+					left(a.query, 240)
+				) ORDER BY a.pid), ARRAY[]::text[])
+				FROM pg_catalog.pg_stat_activity a
+				LEFT JOIN LATERAL (
+					SELECT string_agg(format('%s:%s:%s:%s:%s:%s:%s:%s',
+						l.locktype, l.mode, l.granted,
+						COALESCE(l.relation::regclass::text, '-'),
+						COALESCE(l.page::text, '-'), COALESCE(l.tuple::text, '-'),
+						COALESCE(l.transactionid::text, '-'),
+						COALESCE(l.classid::text || '/' || l.objid::text, '-')), ',') AS lock_summary
+					FROM pg_catalog.pg_locks l WHERE l.pid=a.pid
+				) locks ON TRUE
+				WHERE a.datname=current_database() AND a.pid<>pg_backend_pid()
+			`).Scan(&allActivity); activityErr != nil {
+				allActivity = []string{fmt.Sprintf("unable to inspect all PostgreSQL sessions: %v", activityErr)}
+			}
+			t.Fatalf("timed out waiting for %d PostgreSQL lock-wait chains reaching blocker pid %d; observed %d chain queries=%q; all sessions=%q",
+				minimum, upstreamBlockerPID, waitingCount, waitingQueries, allActivity)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
