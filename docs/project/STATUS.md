@@ -10732,3 +10732,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TESTS PASS:** PostgreSQL integration coverage checks preview, confirmation, trigger enforcement, and retention of an out-of-year legacy timetable row. Existing active-published, superseded, draft, section-override, weekday-scope, malformed-ledger, and revocation guards remain intact.
 - **SAFETY:** CI applied migrations only to disposable PostgreSQL. No local or production database, role/ACL, secret, publisher activation, or deployment was changed. Production changes remain separately gated.
 - **NEXT PENDING (deployment-gated):** Finalize production publisher connection-pool sizing only after deployment replica count and PostgreSQL connection budget are provided, then obtain separate explicit approval for production role/secret/migration/deployment actions. Until then, keep publisher activation disabled and continue no production DB/deployment actions.
+
+
+## CURRENT STATUS — Publisher-first writer pool diagnostics (2026-12-17)
+
+- **NEW TEST DIAGNOSTICS:** The publisher-first lock-chain timeout now reports the ordinary fixture pool's total/acquired/idle/max connections, acquisition count, empty-acquire count delta, empty-acquire wait duration, and canceled acquisitions. The competing writer goroutine also signals immediately before entering `SaveTimetablePeriod`.
+- **WHY THIS POOL:** Publication writes use the dedicated restricted publisher pool, but the competing legacy schedule writer uses the repository's ordinary fixture pool. Instrumenting the publisher pool alone would not diagnose a writer waiting before it reaches PostgreSQL.
+- **ASSERTION PRESERVED:** The test still requires all three PostgreSQL lock-wait chains to reach the draft-version barrier. No timeout was relaxed, no waiter count reduced, and no production lock order or repository behavior changed.
+- **VALIDATION PENDING:** Automatic Backend CI for the two diagnostic commits must compile and run the PostgreSQL integration test. Interpret the new pool counters together with the all-session PostgreSQL snapshot before changing any production code. Do not dispatch a duplicate workflow.
+- **SAFETY:** Test-only observability changes. No local or production database, migration, role/ACL, secret, publisher activation, or deployment was changed.
