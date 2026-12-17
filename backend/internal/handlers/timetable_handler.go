@@ -339,7 +339,7 @@ func(h *TimetableHandler) SaveEntry(c *gin.Context){
 func(h *TimetableHandler) DeleteEntry(c *gin.Context){
 	a,s,ok:=h.ready(c);if !ok{return};id,valid:=timetablePathID(c,"entryID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable entry ID"});return}
 	year,valid:=timetableQueryID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"academic_year_id is required"});return}
-	if err:=h.service.DeleteEntry(c.Request.Context(),a,s,year,id);err!=nil{timetableError(c,err,"Timetable entry");return}
+	if err:=h.service.DeleteEntry(timetableOperationContext(c),a,s,year,id);err!=nil{timetableError(c,err,"Timetable entry");return}
 	c.JSON(http.StatusOK,gin.H{"status":"success","message":"Timetable entry deleted"})
 }
 
