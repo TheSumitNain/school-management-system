@@ -23,6 +23,15 @@ This rule is permanent for subsequent SMS-CONTINUE/aage-chalo turns and applies 
 
 
 
+## CURRENT STATUS — Publication race client-side writer stack diagnostics (2026-12-17)
+
+- **EXACT-HEAD CI FAILURE:** Backend push run [50042371264](https://github.com/TheSumitNain/school-management-system/actions/runs/50042371264) failed in `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration` on code head `ad4316e2a1185cbb4600af67f1d839f8212899ba`. The PR backend run on docs head `707969bc554caa7633a0e16bc5a2052e7edbdab9` reproduced the same failure.
+- **NEW EVIDENCE:** Both runs observed only two of the expected three lock-wait chains. The competing writer goroutine had started; its ordinary pgxpool showed `total=3, acquired=3, max=4`, one acquisition, one empty acquisition and only about 12.2–12.7 ms accumulated empty-acquire wait. PostgreSQL showed an additional client session idle in `ClientRead` with last query `commit`, not queued on a database lock. Pool starvation is therefore not established; the writer may be blocked in client-side code after acquiring a connection, or the session/participant mapping needs further evidence.
+- **DIAGNOSTIC CHANGE:** Commit `ade1ab80e29e37a52bdd62522cd3d98d2165d19c` adds a bounded all-goroutine runtime stack snapshot to the timeout failure, alongside the existing pool and PostgreSQL session diagnostics. Stack collection occurs only on the failing test path. No production lock order, writer behavior, or expected three-chain assertion is changed.
+- **NEXT:** Use the new stack snapshot from automatic exact-head Backend CI to identify the writer goroutine's actual blocking call. Only then fix the test orchestration or the specific production call if evidence demonstrates a production defect. Keep the three-chain assertion; do not weaken it or increase pool limits to mask the issue.
+- **CI:** The PR Frontend build passed on `707969bc554caa7633a0e16bc5a2052e7edbdab9`; all four Playwright shards were still running when this note was added. The new diagnostic code commit should trigger automatic exact-head workflows; do not manually rerun.
+- **SAFETY:** The change is test-only. No local `school_management`, `school_runtime_lab`, persistent database, migration, role/ACL, secret, publisher activation, or deployment was changed.
+
 ## CURRENT STATUS — Publication race timeout diagnostics made actionable (2026-12-17)
 
 - **CI FAILURE REVIEWED:** Backend run [50035549493](https://github.com/TheSumitNain/school-management-system/actions/runs/50035549493) on diagnostic head `b6fe6d8770677373da803dd5c0b2780f01a64f7f` still failed in `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration`. The expanded session snapshot showed the publisher waiting on the held draft-version row and the timezone barrier queued behind the publisher, but did not show a third PostgreSQL backend for the competing writer. The writer's goroutine had started and remained pending; the existing timeout also sampled pgxpool acquire counters, but the long all-locks-per-session output could truncate the trailing pool diagnostic.
