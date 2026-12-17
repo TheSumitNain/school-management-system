@@ -19,6 +19,17 @@ type timetableRepository interface {
 
 type timetableSubstitutionLessonOptionsRepository interface { ListTimetableEntryOptions(context.Context,int64,int64,int64,string,int,int,int64)(repository.TimetableEntryOptionsPage,error) }
 
+type timetableTimingSetPeriodReorderRepository interface {
+ ReorderTimetableTimingSetPeriod(context.Context, int64, int64, int64, int64, int64, int64, string) ([]repository.TimetablePeriod, error)
+}
+
+func (s *TimetableService) ReorderTimingSetPeriod(ctx context.Context, actorID, schoolID, yearID, versionID, timingSetID, periodID int64, direction string) ([]repository.TimetablePeriod, error) {
+ if s == nil || s.repository == nil { return nil, repository.ErrTimetableAccessDenied }
+ repo, ok := s.repository.(timetableTimingSetPeriodReorderRepository)
+ if !ok { return nil, repository.ErrTimetableAccessDenied }
+ return repo.ReorderTimetableTimingSetPeriod(ctx, actorID, schoolID, yearID, versionID, timingSetID, periodID, direction)
+}
+
 type timetableMySubstitutionCoverRepository interface {
 	ListMyTimetableSubstitutionCovers(context.Context, int64, int64, int64, int, int) (repository.StaffSubstitutionPage, error)
 }
