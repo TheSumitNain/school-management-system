@@ -33,6 +33,9 @@ type timetableListEntriesTestService struct {
 	gotResolvedYearID int64
 	gotResolvedSectionID int64
 	gotResolvedDate string
+	gotOperationalYearID int64
+	gotOperationalSectionID int64
+	gotOperationalWeekOf string
 }
 
 func (s *timetableListEntriesTestService) ListVersions(_ context.Context, actor, school, year int64) ([]repository.TimetableVersion, error) {
@@ -73,6 +76,10 @@ func (s *timetableListEntriesTestService) SubstitutionLessonOptions(_ context.Co
 func (s *timetableListEntriesTestService) MySubstitutionCovers(_ context.Context, actor, school, year int64, page, pageSize int) (repository.StaffSubstitutionPage, error) {
 	s.gotActor, s.gotSchool, s.gotMyCoverYear, s.gotMyCoverPage, s.gotMyCoverSize = actor, school, year, page, pageSize
 	return repository.StaffSubstitutionPage{Items: []repository.StaffSubstitution{{ID: 123, SubstituteTeacherPrincipalID: actor}}, Total: 1}, nil
+}
+func (s *timetableListEntriesTestService) OperationalWeek(_ context.Context, actor, school, year, section int64, weekOf string) (*repository.OperationalTimetableWeek, error) {
+	s.gotActor, s.gotSchool, s.gotOperationalYearID, s.gotOperationalSectionID, s.gotOperationalWeekOf = actor, school, year, section, weekOf
+	return &repository.OperationalTimetableWeek{WeekStart: "2026-12-21", Periods: []repository.OperationalTimetablePeriod{}, Entries: []repository.OperationalTimetableEntry{}}, nil
 }
 func (s *timetableListEntriesTestService) ResolvedEntriesForDate(_ context.Context, actor, school, year, section int64, date string) ([]repository.TimetableEntry, error) {
 	s.gotActor, s.gotSchool, s.gotResolvedYearID, s.gotResolvedSectionID, s.gotResolvedDate = actor, school, year, section, date
@@ -567,5 +574,35 @@ func TestTimetableResolvedEntriesRejectsMissingDate(t *testing.T) {
 	}
 	if service.gotResolvedYearID != 0 {
 		t.Fatal("resolved timetable service must not run without a requested school-local date")
+	}
+}
+
+func TestTimetableOperationalWeekPassesOptionalSectionAndWeekAnchor(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&section_id=8&week_of=2026-12-23")
+	handler.OperationalWeek(ctx)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), `"week_start":"2026-12-21"`) {
+		t.Fatalf("operational week response missing: %s", recorder.Body.String())
+	}
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotOperationalYearID != 12 ||
+		service.gotOperationalSectionID != 8 || service.gotOperationalWeekOf != "2026-12-23" {
+		t.Fatalf("unexpected operational week scope: %+v", service)
+	}
+}
+
+func TestTimetableOperationalWeekRejectsInvalidSection(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&section_id=-1")
+	handler.OperationalWeek(ctx)
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusBadRequest, recorder.Body.String())
+	}
+	if service.gotOperationalYearID != 0 {
+		t.Fatal("operational week service must not run with an invalid section filter")
 	}
 }

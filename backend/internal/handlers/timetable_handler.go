@@ -59,6 +59,11 @@ type timetableResolvedEntriesService interface {
 	ResolvedEntriesForDate(context.Context, int64, int64, int64, int64, string) ([]repository.TimetableEntry, error)
 }
 
+type timetableOperationalWeekService interface {
+	OperationalWeek(context.Context, int64, int64, int64, int64, string) (*repository.OperationalTimetableWeek, error)
+}
+
+
 
 type timetableTimingSetPeriodReorderService interface {
  ReorderTimingSetPeriod(context.Context, int64, int64, int64, int64, int64, int64, string) ([]repository.TimetablePeriod, error)
@@ -194,6 +199,39 @@ func (h *TimetableHandler) ReorderTimingSetPeriod(c *gin.Context) {
  items, err := service.ReorderTimingSetPeriod(timetableOperationContext(c), actor, school, req.AcademicYearID, versionID, timingSetID, periodID, req.Direction)
  if err != nil { timetableError(c, err, "Version timetable period"); return }
  c.JSON(http.StatusOK, gin.H{"status":"success","periods":items})
+}
+
+func (h *TimetableHandler) OperationalWeek(c *gin.Context) {
+	actor, school, ok := h.ready(c)
+	if !ok {
+		return
+	}
+	yearID, yearOK := timetableQueryID(c, "academic_year_id")
+	if !yearOK {
+		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "academic_year_id is required"})
+		return
+	}
+	sectionID := int64(0)
+	if raw := strings.TrimSpace(c.Query("section_id")); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || parsed < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid section_id"})
+			return
+		}
+		sectionID = parsed
+	}
+	weekOf := strings.TrimSpace(c.Query("week_of"))
+	service, supported := h.service.(timetableOperationalWeekService)
+	if !supported {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "error", "message": "Operational timetable is unavailable"})
+		return
+	}
+	result, err := service.OperationalWeek(timetableOperationContext(c), actor, school, yearID, sectionID, weekOf)
+	if err != nil {
+		timetableError(c, err, "Operational timetable")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "success", "timetable": result})
 }
 
 func (h *TimetableHandler) ResolvedEntriesForDate(c *gin.Context) {

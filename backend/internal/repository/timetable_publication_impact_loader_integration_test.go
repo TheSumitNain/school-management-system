@@ -378,7 +378,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("create unpublished Wednesday entry: %v", err)
 	}
 
-	operationalWeek, err := listOperationalTimetableWeek(ctx, fixture.pool, fixture.schoolID, academicYearID, 0, effectiveFrom)
+	operationalWeek, err := repo.ListOperationalTimetableWeek(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, 0, effectiveFrom)
 	if err != nil { t.Fatalf("load date-effective operational week: %v", err) }
 	if !operationalWeek.HasPublishedTimetable || len(operationalWeek.Entries) != 3 {
 		t.Fatalf("operational week published=%v entries=%d, want published=true and Monday default+override plus legacy Tuesday",
@@ -412,7 +412,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	}
 
 	previousWeekOf := timeMustAddDays(t, effectiveFrom, -7)
-	previousWeek, err := listOperationalTimetableWeek(ctx, fixture.pool, fixture.schoolID, academicYearID, 0, previousWeekOf)
+	previousWeek, err := repo.ListOperationalTimetableWeek(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, 0, previousWeekOf)
 	if err != nil { t.Fatalf("load pre-publication legacy week: %v", err) }
 	if previousWeek.HasPublishedTimetable || len(previousWeek.Entries) != 1 ||
 		previousWeek.Entries[0].TimetableVersionID != nil || previousWeek.Entries[0].PeriodID != legacyPeriodID {
