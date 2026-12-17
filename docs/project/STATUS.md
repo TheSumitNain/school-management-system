@@ -1,3 +1,16 @@
+## CURRENT STATUS — Date-effective assignment dependency guard design gate (2026-12-17)
+
+- **CI PASS:** Commit `76ec954b570d5525c58a7954eb8933cb6bab9ccc` passed Backend Push run `49962704722`, Backend PR run `49962712505`, and Frontend PR run `49962712582`; TypeScript/Vite build and all four Playwright shards passed.
+- **CONFIRMED DATABASE GUARD:** V90 `guard_v90_teacher_assignment_end_dependencies()` blocks ending/revoking an assignment whenever *any* linked `timetable_entries` row exists. It does not distinguish legacy rows, draft version rows, active published rows, or superseded historical published rows.
+- **CONFIRMED IMMUTABILITY:** V117 prevents mutating published version content. Therefore filtering superseded rows only in the Go preview/confirmation would still leave the V90 trigger blocking the assignment update; mutating or deleting old published rows is not an option.
+- **DESIGN GATE:** Do not implement a Go-only historical-row filter and do not weaken/remove the V90 guard. The next design must provide one date-effective publication-selection rule that both the Go preview/confirmation and the database end-dependency guard can enforce consistently. The occurrence date is the next school-local occurrence strictly after the inclusive assignment end date; section override/day-scope/priority/chain semantics must match `ResolveTimetablePublicationForDate`.
+- **API CONTRACT:** Preview currently has no requested end-date input, while linked timetable dependencies force the end date to today during confirmation. Any new preview contract must make the same date assumption explicit or receive the date from the caller, and confirmation must revalidate under the same transaction/locks.
+- **NEXT:** Design the database-side resolver/guard contract and parity tests first. Only then implement the Go preview + confirmation and a forward migration together. Preserve legacy dependencies and active published dependencies as blockers; allow immutable superseded history to remain linked only when the database can prove it is not selected for the next occurrence.
+- **CI POLICY:** No CI rerun for this documentation-only update. For future code/migration commits, rely on automatic exact-head workflows; do not manually dispatch or rerun without a concrete failure/fix.
+- **SAFETY:** Source/documentation review only. No database, migration execution, role, secret, ACL, publisher activation, or deployment changes. Production remains separately gated.
+
+---
+
 ## CURRENT STATUS — Published timetable assignment-end error handling (2026-12-17)
 
 - **DONE (code):** Timetable write-error translation recognizes only the V117 published-content immutability guard (SQLSTATE 55000 plus its specific message) and maps it to a dedicated domain conflict. Other 55000 conditions, including a missing schedule mutex, are not mislabeled.
