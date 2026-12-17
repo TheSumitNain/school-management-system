@@ -872,7 +872,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         : loading ? <div className="timetable-state" role="status" aria-live="polite"><span className="timetable-spinner" aria-hidden="true"/>Loading timetable…</div>
         : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
         : operationalWeek?.has_published_timetable ? <div className="timetable-operational-week">
-          <p className="timetable-note">Published, date-effective timetable · read-only. To make changes, create and publish a revised timetable version.</p>
+          <p className="timetable-note">Date-effective operational timetable. Published content is read-only; use Versions to create and publish a revision.</p>
           {visibleWeekdays.map(({ day, index }) => {
             const dayPeriods = (operationalWeek.periods ?? []).filter(period => period.day_of_week === index + 1)
               .filter((period, position, all) => all.findIndex(item => item.id === period.id) === position)
