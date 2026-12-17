@@ -1,3 +1,12 @@
+## CURRENT STATUS — Concurrent publication assertion replay review (2026-12-17)
+
+- **DONE:** Reviewed the V130 nonce ledger and V131 rotation constraints alongside existing PostgreSQL integration coverage. Existing tests cover sequential replay rejection, nonce rollback, accepted/rejected freshness windows, verify-only overlap, seven-day maximum, no reactivation, and early retirement.
+- **ADDED:** PostgreSQL integration coverage now races two independent consumers using the same signed nonce and requires exactly one success, one fail-closed replay rejection (PZ001), and one durable ledger row. This explicitly exercises the unique-key concurrency boundary.
+- **CI POLICY:** Wait for automatic CI on this code commit; do not manually rerun or dispatch duplicate workflows. Docs/review-only work does not justify a CI run.
+- **PENDING (deployment only):** Deployment replica count, PostgreSQL max_connections, runtime pool ceilings and operational reserve are still needed before publisher pool sizing. No production provisioning or deployment activation.
+- **SAFETY:** No local or production database was accessed or changed; no migration, role, secret, ACL, or deployment action was performed.
+- **NEXT:** Review CI result for this exact commit, then continue only with any concrete remaining security gap.
+
 ## CURRENT STATUS — Publisher pool configuration test correction (2026-12-17)
 
 - **DONE (code):** Extracted `buildPoolConfig` so tests can verify the effective pgxpool configuration without opening a database connection. A positive publisher limit is applied explicitly; the runtime pool continues to use the pgxpool default.

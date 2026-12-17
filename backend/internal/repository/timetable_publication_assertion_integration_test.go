@@ -3,6 +3,7 @@ package repository
 import (
 	"bytes"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -289,5 +290,83 @@ func TestV130PublicationAssertionNonceConsumptionRollsBackWithTransaction(t *tes
 	}
 	if count != 0 {
 		t.Fatalf("rolled-back assertion nonce remains in ledger: count=%d", count)
+	}
+}
+
+
+func TestV130PublicationAssertionConcurrentReplayAllowsExactlyOneConsumerPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	_ = newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
+
+	nonce, err := NewTimetablePublicationAssertionNonce()
+	if err != nil {
+		t.Fatalf("generate assertion nonce: %v", err)
+	}
+	assertion := TimetablePublicationAssertion{
+		KeyID: timetablePublicationIntegrationKeyID,
+		ActorPrincipalID: fixture.adminPrincipalID,
+		SchoolID: fixture.schoolID,
+		AcademicYearID: fixture.academicYearID,
+		TimetableVersionID: 1,
+		EffectiveFrom: "2027-04-01",
+		Reason: "concurrent replay integration",
+		IssuedAt: time.Now().UTC().Truncate(time.Second),
+		Nonce: nonce,
+	}
+	_, signature, err := SignTimetablePublicationAssertion(assertion, timetablePublicationIntegrationKey)
+	if err != nil {
+		t.Fatalf("sign assertion: %v", err)
+	}
+
+	const callers = 2
+	start := make(chan struct{})
+	results := make(chan error, callers)
+	var ready sync.WaitGroup
+	ready.Add(callers)
+	for i := 0; i < callers; i++ {
+		go func() {
+			ready.Done()
+			<-start
+			_, execErr := fixture.pool.Exec(fixture.ctx, `
+				SELECT public.consume_timetable_publication_assertion(
+					$1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11,$12
+				)
+			`,
+				assertion.KeyID, timetablePublicationIntegrationKey, signature,
+				assertion.IssuedAt, assertion.Nonce[:], assertion.ActorPrincipalID,
+				assertion.SchoolID, assertion.AcademicYearID, assertion.TimetableVersionID,
+				assertion.EffectiveFrom, assertion.Reason, assertion.ExpectedPredecessorID,
+			)
+			results <- execErr
+		}()
+	}
+	ready.Wait()
+	close(start)
+
+	successes, replayRejections := 0, 0
+	for i := 0; i < callers; i++ {
+		err := <-results
+		if err == nil {
+			successes++
+			continue
+		}
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "PZ001" {
+			t.Fatalf("concurrent assertion consumer error=%v, want success or SQLSTATE PZ001", err)
+		}
+		replayRejections++
+	}
+	if successes != 1 || replayRejections != 1 {
+		t.Fatalf("concurrent nonce consumption: successes=%d replay_rejections=%d, want 1 each", successes, replayRejections)
+	}
+
+	var count int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT COUNT(*) FROM public.timetable_publication_assertion_nonces WHERE nonce=$1
+	`, nonce[:]).Scan(&count); err != nil {
+		t.Fatalf("count consumed nonce: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("concurrent nonce ledger rows=%d, want exactly 1", count)
 	}
 }
