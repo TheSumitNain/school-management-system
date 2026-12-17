@@ -1,3 +1,20 @@
+## SMS-CONTINUE — Continuous execution rule (2026-12-17)
+
+When the user says **SMS-CONTINUE** or **aage chalo**, treat it as an instruction to keep executing the next pending project work continuously—not as a request for a status-only update.
+
+- **CONTINUE WITHOUT PAUSING:** Work through meaningful, logically related implementation batches. After completing one batch, immediately move to the next eligible PENDING item in the authoritative project docs. Do not stop after a tiny inspection, routine audit, or a progress note when actionable work remains.
+- **IMPLEMENT, DON'T NARRATE:** Prefer actual code, database-definition (without executing protected migrations), UI, test, and existing-document changes. Do not substitute repeated plans, promises, summaries, or speculative progress for implementation.
+- **NO UNNECESSARY CHECKPOINTS:** Do not ask for confirmation for routine in-scope code work. Ask only when a genuine blocker, missing decision, destructive action, or separately gated operation requires it.
+- **BATCH AND VERIFY:** Group related changes into coherent batches; inspect only what is needed, make the changes, run only relevant validation, and verify the resulting diff/commit before moving on. Do not redo work already marked DONE; use existing RUNNING results rather than starting duplicates; take the next PENDING item only.
+- **NO PROGRESS-ONLY INTERRUPTIONS:** Do not send repeated “working” messages or stop to report trivial findings. Report a meaningful verified outcome when a batch is complete, including what changed, what remains, and any real blocker. If work cannot proceed, state the precise blocker honestly—never claim unperformed work.
+- **CI / CL DISCIPLINE:** Never rerun or dispatch CI/CL without a concrete reason. First inspect the existing exact-commit run/result and let an already-running workflow finish. Docs-only/review-only changes do not need CI. For code changes, rely on the automatic workflow; rerun only after a specific failure has been diagnosed and fixed, or when a required check demonstrably did not run. Never duplicate-dispatch the same commit.
+- **SAFETY GATES REMAIN:** Continuous execution does not authorize production database access or changes, migration execution, role/ACL/secret changes, publisher activation, or deployment. These still require the user's separate explicit approval. Do not use `school_runtime_lab`; do not alter `school_management` without explicit approval.
+- **SIMPLE USER FLOW:** Keep the product and workflow easy to use. Avoid unnecessary steps, extra controls, repeated prompts, and avoidable manual work.
+
+This rule is permanent for subsequent SMS-CONTINUE/aage-chalo turns and applies together with all existing project safety, branch, testing, and commit rules.
+
+---
+
 ## CURRENT STATUS — Assignment-end PostgreSQL fixture strategy confirmed (2026-12-17)
 
 - **FIXTURE FINDING:** The shared `newStaffLeaveIntegrationFixture(t)` intentionally creates a future-year leave calendar and must remain unchanged because other integration suites depend on those dates.
