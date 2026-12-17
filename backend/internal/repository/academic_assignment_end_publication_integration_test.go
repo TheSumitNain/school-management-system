@@ -157,7 +157,7 @@ func (f *v134AssignmentEndFixture) addLegacyEntry(t *testing.T) {
 	if err:=tx.Commit(f.ctx);err!=nil{t.Fatalf("commit legacy entry fixture: %v",err)}
 }
 
-func (f *v134AssignmentEndFixture) addVersionedEntry(t *testing.T, successor bool, malformedDraftLedger bool) int64 {
+func (f *v134AssignmentEndFixture) addVersionedEntry(t *testing.T, successor bool, malformedDraftLedger bool, draftOnly bool) int64 {
 	t.Helper()
 	tx, err := f.pool.Begin(f.ctx)
 	if err != nil { t.Fatalf("begin versioned entry fixture: %v", err) }
@@ -203,11 +203,13 @@ func (f *v134AssignmentEndFixture) addVersionedEntry(t *testing.T, successor boo
 		f.schoolID,f.yearID,linkedVersionID,f.sectionID,subjectID,teacherID,f.assignmentID,periodID,f.actorID);err!=nil{t.Fatalf("create linked versioned entry: %v",err)}
 
 	var firstPublicationID int64
-	if err:=tx.QueryRow(f.ctx,`INSERT INTO timetable_publications
-		(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,priority,timetable_version_id,effective_from,supersedes_publication_id,published_by_principal_id,reason)
-		VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,NULL,$5,'V134 integration root')
-		RETURNING id`,f.schoolID,f.yearID,linkedVersionID,f.yearStart,f.actorID).Scan(&firstPublicationID);err!=nil{t.Fatalf("insert linked publication: %v",err)}
-	if _,err:=tx.Exec(f.ctx,`UPDATE timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp() WHERE id=$1`,linkedVersionID,f.actorID);err!=nil{t.Fatalf("publish linked version fixture: %v",err)}
+	if !draftOnly {
+		if err:=tx.QueryRow(f.ctx,`INSERT INTO timetable_publications
+			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,priority,timetable_version_id,effective_from,supersedes_publication_id,published_by_principal_id,reason)
+			VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,NULL,$5,'V134 integration root')
+			RETURNING id`,f.schoolID,f.yearID,linkedVersionID,f.yearStart,f.actorID).Scan(&firstPublicationID);err!=nil{t.Fatalf("insert linked publication: %v",err)}
+		if _,err:=tx.Exec(f.ctx,`UPDATE timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp() WHERE id=$1`,linkedVersionID,f.actorID);err!=nil{t.Fatalf("publish linked version fixture: %v",err)}
+	}
 
 	if successor {
 		successorVersionID,_,_:=createVersion("V134 successor","all_week",127)
@@ -218,7 +220,7 @@ func (f *v134AssignmentEndFixture) addVersionedEntry(t *testing.T, successor boo
 			f.schoolID,f.yearID,successorVersionID,successorDate,firstPublicationID,f.actorID);err!=nil{t.Fatalf("insert successor publication: %v",err)}
 		if _,err:=tx.Exec(f.ctx,`UPDATE timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp() WHERE id=$1`,successorVersionID,f.actorID);err!=nil{t.Fatalf("publish successor version fixture: %v",err)}
 	}
-	if malformedDraftLedger {
+	if malformedDraftLedger && !draftOnly {
 		draftVersionID,_,_:=createVersion("V134 malformed draft ledger","selected_weekdays",2)
 		if _,err:=tx.Exec(f.ctx,`INSERT INTO timetable_publications
 			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,priority,timetable_version_id,effective_from,supersedes_publication_id,published_by_principal_id,reason)
@@ -417,6 +419,15 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 		var retained int
 		if err:=f.pool.QueryRow(f.ctx,`SELECT count(*) FROM timetable_entries WHERE teacher_subject_assignment_id=$1 AND timetable_version_id=$2`,f.assignmentID,versionID).Scan(&retained);err!=nil{t.Fatalf("verify superseded row retained: %v",err)}
 		if retained!=1{t.Fatalf("superseded row count=%d; want 1",retained)}
+	})
+	t.Run("draft timetable entry is non-operational and retained",func(t *testing.T){
+		f:=newV134AssignmentEndFixture(t)
+		defer f.close()
+		versionID:=f.addVersionedEntry(t,false,false,true)
+		if err:=f.endAssignment();err!=nil{t.Fatalf("end assignment with a draft timetable row: %v",err)}
+		var retained int
+		if err:=f.pool.QueryRow(f.ctx,`SELECT count(*) FROM timetable_entries WHERE teacher_subject_assignment_id=$1 AND timetable_version_id=$2`,f.assignmentID,versionID).Scan(&retained);err!=nil{t.Fatalf("verify draft row retained: %v",err)}
+		if retained!=1{t.Fatalf("draft timetable rows retained=%d; want 1 unchanged row",retained)}
 	})
 	t.Run("inconsistent publication ledger fails closed",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
