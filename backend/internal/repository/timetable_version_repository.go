@@ -491,6 +491,7 @@ func (r *AcademicRepository) ListPublishedTimetableEntriesForDate(
 		}
 		items = append(items, item)
 	}
+	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate resolved timetable entries: %w", err)
 	}
