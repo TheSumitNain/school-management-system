@@ -69,6 +69,21 @@ func TestV130PublicationAssertionEnforcesSignatureFreshnessReplayAndRotationPost
 		assertSQLState("replayed nonce", err, "PZ001")
 	}
 
+	// Accept assertions comfortably inside both freshness boundaries. Keep
+	// a margin from the exact edge because statement_timestamp() is evaluated
+	// by PostgreSQL after the Go timestamp is created.
+	recent := newAssertion(timetablePublicationIntegrationKeyID)
+	recent.IssuedAt = time.Now().UTC().Add(-110 * time.Second).Truncate(time.Second)
+	if err := consumeTimetablePublicationAssertionForTest(t, fixture, recent, timetablePublicationIntegrationKey); err != nil {
+		t.Fatalf("recent assertion inside the two-minute window rejected: %v", err)
+	}
+
+	nearFuture := newAssertion(timetablePublicationIntegrationKeyID)
+	nearFuture.IssuedAt = time.Now().UTC().Add(20 * time.Second).Truncate(time.Second)
+	if err := consumeTimetablePublicationAssertionForTest(t, fixture, nearFuture, timetablePublicationIntegrationKey); err != nil {
+		t.Fatalf("slightly future assertion inside the 30-second skew allowance rejected: %v", err)
+	}
+
 	stale := newAssertion(timetablePublicationIntegrationKeyID)
 	stale.IssuedAt = time.Now().UTC().Add(-3 * time.Minute).Truncate(time.Second)
 	if err := consumeTimetablePublicationAssertionForTest(t, fixture, stale, timetablePublicationIntegrationKey); err == nil {
