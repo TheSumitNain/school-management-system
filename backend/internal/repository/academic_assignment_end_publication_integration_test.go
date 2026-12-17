@@ -330,7 +330,7 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 	})
 	t.Run("selected published version remains a blocker",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
-		f.addVersionedEntry(t,false,false)
+		f.addVersionedEntry(t,false,false,false)
 		requireV134DependencyConstraint(t,f.endAssignment())
 	})
 	t.Run("revocation retains the conservative broad blocker",func(t *testing.T){
@@ -343,7 +343,7 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 	})
 	t.Run("superseded published version is retained unchanged",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
-		versionID:=f.addVersionedEntry(t,true,false)
+		versionID:=f.addVersionedEntry(t,true,false,false)
 		if err:=f.endAssignment();err!=nil{t.Fatalf("end assignment with a superseded immutable row: %v",err)}
 		var retained int
 		if err:=f.pool.QueryRow(f.ctx,`SELECT count(*) FROM timetable_entries WHERE teacher_subject_assignment_id=$1 AND timetable_version_id=$2`,f.assignmentID,versionID).Scan(&retained);err!=nil{t.Fatalf("verify superseded row retained: %v",err)}
@@ -351,7 +351,7 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 	})
 	t.Run("repository preview and confirmation block the selected published version",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
-		f.addVersionedEntry(t,false,false)
+		f.addVersionedEntry(t,false,false,false)
 		preview,err:=NewAcademicRepository(f.pool).PreviewTeacherSubjectAssignmentDependencies(
 			f.ctx,f.actorID,f.schoolID,f.assignmentID,f.today,
 		)
@@ -368,7 +368,7 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 	})
 	t.Run("section override replaces the default publication",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
-		linkedVersionID:=f.addVersionedEntry(t,false,false)
+		linkedVersionID:=f.addVersionedEntry(t,false,false,false)
 		f.addSectionOverridePublication(t,127)
 		preview,err:=NewAcademicRepository(f.pool).PreviewTeacherSubjectAssignmentDependencies(
 			f.ctx,f.actorID,f.schoolID,f.assignmentID,f.today,
@@ -386,7 +386,7 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 	})
 	t.Run("nonmatching selected-weekday override does not supersede the default",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
-		f.addVersionedEntry(t,false,false)
+		f.addVersionedEntry(t,false,false,false)
 		f.addSectionOverridePublication(t,2) // Tuesday only; linked entry is Monday.
 		preview,err:=NewAcademicRepository(f.pool).PreviewTeacherSubjectAssignmentDependencies(
 			f.ctx,f.actorID,f.schoolID,f.assignmentID,f.today,
@@ -404,7 +404,7 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 	})
 	t.Run("repository preview and confirmation retain superseded immutable rows",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
-		versionID:=f.addVersionedEntry(t,true,false)
+		versionID:=f.addVersionedEntry(t,true,false,false)
 		preview,err:=NewAcademicRepository(f.pool).PreviewTeacherSubjectAssignmentDependencies(
 			f.ctx,f.actorID,f.schoolID,f.assignmentID,f.today,
 		)
@@ -431,7 +431,7 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 	})
 	t.Run("inconsistent publication ledger fails closed",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
-		f.addVersionedEntry(t,false,true)
+		f.addVersionedEntry(t,false,true,false)
 		requireV134CheckViolation(t,f.endAssignment())
 	})
 }
