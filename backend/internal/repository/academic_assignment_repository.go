@@ -627,6 +627,10 @@ type TeacherAssignmentTimetableDependency struct {
 	Room *string `json:"room,omitempty"`
 	HasSubstitutionHistory bool `json:"has_substitution_history"`
 	BlockingSubstitutionCount int `json:"blocking_substitution_count"`
+	TimetableVersionID *int64 `json:"timetable_version_id,omitempty"`
+	DependencyKind string `json:"dependency_kind"`
+	RequiresResolution bool `json:"requires_resolution"`
+	BlocksAssignmentEnd bool `json:"blocks_assignment_end"`
 }
 
 // TeacherAssignmentTimetableResolution is an explicit decision for one linked
@@ -646,6 +650,7 @@ type EndTeacherSubjectAssignmentResult struct {
 
 type TeacherSubjectAssignmentDependencyPreview struct {
 	AssignmentID int64 `json:"assignment_id"`
+	EffectiveTo string `json:"effective_to"`
 	AcademicYearID int64 `json:"academic_year_id"`
 	SectionID int64 `json:"section_id"`
 	SubjectID int64 `json:"subject_id"`
@@ -655,8 +660,12 @@ type TeacherSubjectAssignmentDependencyPreview struct {
 
 // PreviewTeacherSubjectAssignmentDependencies performs one school-scoped read
 // for the selected assignment and all linked weekly timetable entries.
-func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(ctx context.Context, actorID, schoolID, assignmentID int64) (*TeacherSubjectAssignmentDependencyPreview, error) {
-	if r == nil || r.db == nil || assignmentID <= 0 {
+func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(
+	ctx context.Context,
+	actorID, schoolID, assignmentID int64,
+	effectiveTo time.Time,
+) (*TeacherSubjectAssignmentDependencyPreview, error) {
+	if r == nil || r.db == nil || assignmentID <= 0 || effectiveTo.IsZero() {
 		return nil, ErrAcademicAccessDenied
 	}
 	tx, err := r.db.Begin(ctx)
@@ -668,17 +677,26 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(ctx con
 		return nil, err
 	}
 	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
-	if calendarErr != nil { return nil, calendarErr }
+	if calendarErr != nil {
+		return nil, calendarErr
+	}
 	// The blocking-substitution count is date-sensitive. Keep the school
-	// timezone stable until both preview queries have completed.
+	// timezone stable until both preview queries and publication resolution end.
 	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil {
+		return nil, err
+	}
+	// Publication and timetable writers share this mutex. Holding it through
+	// the complete preview prevents a mixed ledger snapshot while a revision
+	// is being published.
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
 		return nil, err
 	}
 	var preview TeacherSubjectAssignmentDependencyPreview
 	preview.Dependencies = make([]TeacherAssignmentTimetableDependency, 0)
+	preview.EffectiveTo = effectiveTo.Format("2006-01-02")
 	err = tx.QueryRow(ctx, `SELECT id, academic_year_id, section_id, subject_id, teacher_principal_id
 		FROM teacher_subject_assignments
-		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL`, assignmentID, schoolID).Scan(
+		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL AND effective_to IS NULL`, assignmentID, schoolID).Scan(
 		&preview.AssignmentID, &preview.AcademicYearID, &preview.SectionID, &preview.SubjectID, &preview.TeacherPrincipalID)
 	if err != nil {
 		return nil, academicWriteError(err)
@@ -690,32 +708,60 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(ctx con
 			WHERE ss.school_id=te.school_id AND ss.timetable_entry_id=te.id),
 		(SELECT COUNT(*)::int FROM staff_substitutions ss
 			WHERE ss.school_id=te.school_id AND ss.timetable_entry_id=te.id
-			  AND ss.status='active' AND ss.cover_date >= $3::date)
+			  AND ss.status='active' AND ss.cover_date >= $4::date),
+		te.timetable_version_id, COALESCE(tv.status,'')
 		FROM timetable_entries te
+		LEFT JOIN timetable_versions tv
+		  ON tv.id=te.timetable_version_id
+		 AND tv.school_id=te.school_id
+		 AND tv.academic_year_id=te.academic_year_id
 		JOIN sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
 		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
 		JOIN subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
 		JOIN timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
-		WHERE te.school_id=$1 AND te.teacher_subject_assignment_id=$2
-		ORDER BY te.section_id, te.day_of_week, p.period_number, te.id`, schoolID, assignmentID, today)
+		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.teacher_subject_assignment_id=$3
+		ORDER BY te.section_id, te.day_of_week, p.period_number, te.id`,
+		schoolID, preview.AcademicYearID, assignmentID, today)
 	if err != nil {
 		return nil, fmt.Errorf("preview teacher assignment timetable dependencies: %w", err)
 	}
-	defer rows.Close()
+	entries := make([]lockedTeacherAssignmentTimetableEntry, 0)
 	for rows.Next() {
 		var item TeacherAssignmentTimetableDependency
+		var entry lockedTeacherAssignmentTimetableEntry
 		if err := rows.Scan(&item.ID, &item.SectionID, &item.SectionName, &item.ClassName,
 			&item.SubjectID, &item.SubjectName, &item.DayOfWeek, &item.PeriodID,
 			&item.PeriodNumber, &item.PeriodName, &item.StartsAt, &item.EndsAt, &item.Room,
-			&item.HasSubstitutionHistory, &item.BlockingSubstitutionCount); err != nil {
+			&item.HasSubstitutionHistory, &item.BlockingSubstitutionCount,
+			&item.TimetableVersionID, &entry.VersionStatus); err != nil {
+			rows.Close()
 			return nil, fmt.Errorf("scan teacher assignment timetable dependency: %w", err)
 		}
+		entry.ID = item.ID
+		entry.SectionID = item.SectionID
+		entry.DayOfWeek = item.DayOfWeek
+		entry.TimetableVersionID = item.TimetableVersionID
+		entries = append(entries, entry)
 		preview.Dependencies = append(preview.Dependencies, item)
 	}
 	if err := rows.Err(); err != nil {
+		rows.Close()
 		return nil, fmt.Errorf("iterate teacher assignment timetable dependencies: %w", err)
 	}
 	rows.Close()
+
+	classifications, err := classifyTeacherAssignmentTimetableEntries(
+		ctx, tx, schoolID, preview.AcademicYearID, preview.SectionID, effectiveTo, entries,
+	)
+	if err != nil {
+		return nil, err
+	}
+	for i := range preview.Dependencies {
+		item := &preview.Dependencies[i]
+		item.DependencyKind = classifications[item.ID]
+		item.RequiresResolution = item.DependencyKind == "legacy"
+		item.BlocksAssignmentEnd = item.DependencyKind == "legacy" || item.DependencyKind == "published_active"
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("commit teacher assignment dependency preview: %w", err)
 	}

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type TimetableVersion struct {
@@ -272,45 +274,52 @@ func (r *AcademicRepository) GetTimetableVersionReadiness(ctx context.Context,ac
 }
 
  
-// ResolvePublishedTimetableForDate loads the complete immutable publication
-// ledger for one school/year and resolves the schedule for a school-local
-// calendar date. Callers must pass the date in the school's secured timezone.
-func (r *AcademicRepository) ResolvePublishedTimetableForDate(
+// timetablePublicationQueryer is implemented by both pgx transactions and
+// pools. Keeping the ledger loader on this narrow interface lets assignment
+// preview and confirmation resolve publications inside their existing locked
+// transaction instead of taking a second, inconsistent database snapshot.
+type timetablePublicationQueryer interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+// loadTimetablePublicationSnapshot reads the academic-year bounds, validates
+// the section and every publication version state, then loads the complete
+// append-only ledger. The caller owns the transaction/authorization boundary.
+func loadTimetablePublicationSnapshot(
 	ctx context.Context,
-	actorID, schoolID, academicYearID, sectionID int64,
-	schoolLocalDate string,
-) (*TimetablePublication, error) {
-	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || academicYearID <= 0 || sectionID <= 0 {
-		return nil, ErrInvalidTimetableInput
-	}
-	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.read"); err != nil {
-		return nil, err
+	queryer timetablePublicationQueryer,
+	schoolID, academicYearID, sectionID int64,
+) (string, string, []TimetablePublication, error) {
+	if queryer == nil || schoolID <= 0 || academicYearID <= 0 || sectionID <= 0 {
+		return "", "", nil, ErrInvalidTimetableInput
 	}
 
 	var academicYearStart, academicYearEndExclusive string
-	err := r.db.QueryRow(ctx, `
+	if err := queryer.QueryRow(ctx, `
 		SELECT to_char(starts_on, 'YYYY-MM-DD'),
 		       to_char(ends_on + 1, 'YYYY-MM-DD')
 		FROM public.academic_years
 		WHERE id = $1 AND school_id = $2
-	`, academicYearID, schoolID).Scan(&academicYearStart, &academicYearEndExclusive)
-	if err != nil {
-		return nil, timetableWriteError(err)
+	`, academicYearID, schoolID).Scan(&academicYearStart, &academicYearEndExclusive); err != nil {
+		return "", "", nil, timetableWriteError(err)
 	}
+
 	var sectionExists bool
-	if err := r.db.QueryRow(ctx, `
+	if err := queryer.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM public.sections
 			WHERE id = $1 AND school_id = $2 AND academic_year_id = $3
 		)
 	`, sectionID, schoolID, academicYearID).Scan(&sectionExists); err != nil {
-		return nil, fmt.Errorf("verify timetable resolver section scope: %w", err)
+		return "", "", nil, fmt.Errorf("verify timetable resolver section scope: %w", err)
 	}
 	if !sectionExists {
-		return nil, ErrTimetableNotFound
+		return "", "", nil, ErrTimetableNotFound
 	}
+
 	var unpublishedLedgerEntry bool
-	if err := r.db.QueryRow(ctx, `
+	if err := queryer.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1
 			FROM public.timetable_publications publication
@@ -323,13 +332,13 @@ func (r *AcademicRepository) ResolvePublishedTimetableForDate(
 			  AND version.status <> 'published'
 		)
 	`, schoolID, academicYearID).Scan(&unpublishedLedgerEntry); err != nil {
-		return nil, fmt.Errorf("verify publication ledger version states: %w", err)
+		return "", "", nil, fmt.Errorf("verify publication ledger version states: %w", err)
 	}
 	if unpublishedLedgerEntry {
-		return nil, fmt.Errorf("publication ledger contains a version that is not published")
+		return "", "", nil, fmt.Errorf("publication ledger contains a version that is not published")
 	}
 
-	rows, err := r.db.Query(ctx, `
+	rows, err := queryer.Query(ctx, `
 		SELECT id, school_id, academic_year_id, scope_type, section_id,
 		       day_scope_type, weekday_mask, priority, timetable_version_id,
 		       to_char(effective_from, 'YYYY-MM-DD'), supersedes_publication_id
@@ -339,7 +348,7 @@ func (r *AcademicRepository) ResolvePublishedTimetableForDate(
 		         weekday_mask, effective_from, id
 	`, schoolID, academicYearID)
 	if err != nil {
-		return nil, fmt.Errorf("list timetable publication ledger: %w", err)
+		return "", "", nil, fmt.Errorf("list timetable publication ledger: %w", err)
 	}
 	defer rows.Close()
 
@@ -351,16 +360,37 @@ func (r *AcademicRepository) ResolvePublishedTimetableForDate(
 			&item.SectionID, &item.DayScopeType, &item.WeekdayMask, &item.Priority,
 			&item.TimetableVersionID, &item.EffectiveFrom, &item.SupersedesPublicationID,
 		); err != nil {
-			return nil, fmt.Errorf("scan timetable publication ledger: %w", err)
+			return "", "", nil, fmt.Errorf("scan timetable publication ledger: %w", err)
 		}
 		publications = append(publications, item)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate timetable publication ledger: %w", err)
+		return "", "", nil, fmt.Errorf("iterate timetable publication ledger: %w", err)
 	}
+	return academicYearStart, academicYearEndExclusive, publications, nil
+}
 
+// ResolvePublishedTimetableForDate loads and resolves the complete immutable
+// publication ledger for one school/year and school-local calendar date.
+func (r *AcademicRepository) ResolvePublishedTimetableForDate(
+	ctx context.Context,
+	actorID, schoolID, academicYearID, sectionID int64,
+	schoolLocalDate string,
+) (*TimetablePublication, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || academicYearID <= 0 || sectionID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.read"); err != nil {
+		return nil, err
+	}
+	yearStart, yearEndExclusive, publications, err := loadTimetablePublicationSnapshot(
+		ctx, r.db, schoolID, academicYearID, sectionID,
+	)
+	if err != nil {
+		return nil, err
+	}
 	return ResolveTimetablePublicationForDate(
 		publications, schoolID, academicYearID, sectionID,
-		schoolLocalDate, academicYearStart, academicYearEndExclusive,
+		schoolLocalDate, yearStart, yearEndExclusive,
 	)
 }

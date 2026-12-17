@@ -89,7 +89,7 @@ test("subject teacher assignment validates fields, maps server errors and preser
       await route.fulfill({ status: 201, json: { assignment: assignments[0] } }); return;
     }
     if (path === "/school/teacher-assignments/91/dependencies" && method === "GET") {
-      await route.fulfill({ json: { preview: { assignment_id: 91, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 32, dependencies: hasDependencies ? [{ id: 501, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", day_of_week: 1, period_id: 3, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45" }] : [] } } }); return;
+      await route.fulfill({ json: { preview: { assignment_id: 91, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 32, effective_to: url.searchParams.get("effective_to"), dependencies: hasDependencies ? [{ id: 501, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", day_of_week: 1, period_id: 3, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45", dependency_kind: "legacy", requires_resolution: true, blocks_assignment_end: true }] : [] } } }); return;
     }
     if (path === "/school/teacher-assignments/91" && method === "DELETE") {
       deleteCalls += 1;
@@ -370,6 +370,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   let inchargeEndCalls = 0;
   let candidatePageCalls = 0;
   const candidateSubjectFilters: Array<string | null> = [];
+  const previewEndDates: string[] = [];
   await page.route("**/api/**", async route => {
     const request=route.request(); const url=new URL(request.url()); const path=url.pathname.replace(/^\/api/,""); const method=request.method();
     if(path==="/auth/refresh"){await route.fulfill({status:401,json:{message:"No active session"}});return;}
@@ -388,8 +389,8 @@ test("ends subject teacher and class in-charge assignments with retained effecti
       await route.fulfill({json:{assignments:[subjectRow,{...subject,id:92,teacher_principal_id:32,teacher_username:"teacher.two",effective_to:null}]}});return;
     }
     if(path==="/school/class-incharge-assignments"&&method==="GET"){await route.fulfill({json:{assignments:[inchargeRow]}});return;}
-    if(path==="/school/teacher-assignments/91/dependencies"){await route.fulfill({json:{preview:{assignment_id:91,academic_year_id:7,section_id:19,subject_id:21,teacher_principal_id:31,dependencies:[{id:701,section_id:19,section_name:"A",class_name:"Class 4",subject_id:21,subject_name:"Mathematics",day_of_week:1,period_id:1,period_number:1,period_name:"Period 1",starts_at:"09:00",ends_at:"09:40",has_substitution_history:true,blocking_substitution_count:0},{id:702,section_id:19,section_name:"A",class_name:"Class 4",subject_id:21,subject_name:"Mathematics",day_of_week:3,period_id:1,period_number:1,period_name:"Period 1",starts_at:"09:00",ends_at:"09:40",has_substitution_history:false,blocking_substitution_count:0}]}}});return;}
-    if(path==="/school/teacher-assignments/92/dependencies"){await route.fulfill({json:{preview:{assignment_id:92,academic_year_id:7,section_id:19,subject_id:21,teacher_principal_id:32,dependencies:[]}}});return;}
+    if(path==="/school/teacher-assignments/91/dependencies"){previewEndDates.push(url.searchParams.get("effective_to")??"");await route.fulfill({json:{preview:{assignment_id:91,effective_to:url.searchParams.get("effective_to"),academic_year_id:7,section_id:19,subject_id:21,teacher_principal_id:31,dependencies:[{id:701,section_id:19,section_name:"A",class_name:"Class 4",subject_id:21,subject_name:"Mathematics",day_of_week:1,period_id:1,period_number:1,period_name:"Period 1",starts_at:"09:00",ends_at:"09:40",has_substitution_history:true,blocking_substitution_count:0,dependency_kind:"legacy",requires_resolution:true,blocks_assignment_end:true},{id:702,section_id:19,section_name:"A",class_name:"Class 4",subject_id:21,subject_name:"Mathematics",day_of_week:3,period_id:1,period_number:1,period_name:"Period 1",starts_at:"09:00",ends_at:"09:40",has_substitution_history:false,blocking_substitution_count:0,dependency_kind:"legacy",requires_resolution:true,blocks_assignment_end:true}]}}});return;}
+    if(path==="/school/teacher-assignments/92/dependencies"){await route.fulfill({json:{preview:{assignment_id:92,effective_to:url.searchParams.get("effective_to"),academic_year_id:7,section_id:19,subject_id:21,teacher_principal_id:32,dependencies:[]}}});return;}
     if(path==="/school/teacher-assignments/91/end"&&method==="POST"){subjectEndCalls++;const body=request.postDataJSON() as {effective_to:string;resolutions:Array<{timetable_entry_id:number;replacement_assignment_id?:number;remove?:boolean}>};expect(body.resolutions).toEqual([{timetable_entry_id:701,replacement_assignment_id:92},{timetable_entry_id:702,remove:true}]);subjectRow={...subjectRow,effective_to:body.effective_to};await route.fulfill({json:{message:"Teacher assignment ended",result:{assignment_id:91,effective_to:body.effective_to,replaced_entries:1,removed_entries:1}}});return;}
     if(path==="/school/class-incharge-assignments/51/end"&&method==="POST"){inchargeEndCalls++;const body=request.postDataJSON() as {effective_to:string};inchargeRow={...inchargeRow,effective_to:body.effective_to};await route.fulfill({json:{message:"Class in-charge assignment ended",effective_to:body.effective_to}});return;}
     await route.fulfill({status:404,json:{message:`Unmocked E2E API request: ${method} ${path}`}});
@@ -403,7 +404,16 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await page.getByRole("button",{name:"End assignment"}).click();
   const subjectDialog=page.getByRole("dialog",{name:"End assignment"});
   const endTodayIST=getISTDateISO();
+  await expect.poll(() => previewEndDates.length).toBe(1);
+  const tomorrowDate = new Date(endTodayIST + "T00:00:00Z");
+  tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1);
+  const tomorrowIST = tomorrowDate.toISOString().slice(0,10);
+  await chooseDate(subjectDialog, "Assignment Effective To", tomorrowIST);
+  await expect.poll(() => previewEndDates.length).toBe(2);
+  expect(previewEndDates[1]).toBe(tomorrowIST);
   await chooseDate(subjectDialog, "Assignment Effective To", endTodayIST);
+  await expect.poll(() => previewEndDates.length).toBe(3);
+  expect(previewEndDates[2]).toBe(endTodayIST);
   await subjectDialog.getByLabel("Resolve timetable entry 701").click();
   await expect(page.getByRole("option",{name:"Remove this weekly timetable entry"})).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -578,7 +588,7 @@ test("requires timetable management permission before resolving linked entries",
     if (path === "/school/class-incharge-assignments") { await route.fulfill({ json: { assignments: [] } }); return; }
     if (path === "/school/teacher-assignments/95/dependencies" && method === "GET") {
       previewCalls += 1;
-      await route.fulfill({ json: { preview: { assignment_id: 95, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 31, dependencies: [{ id: 951, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", day_of_week: 1, period_id: 3, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45" }] } } }); return;
+      await route.fulfill({ json: { preview: { assignment_id: 95, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 31, effective_to: url.searchParams.get("effective_to"), dependencies: [{ id: 951, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", day_of_week: 1, period_id: 3, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:45", dependency_kind: "legacy", requires_resolution: true, blocks_assignment_end: true }] } } }); return;
     }
     if (path === "/school/teacher-assignments/95/end" && method === "POST") {
       endCalls += 1;
@@ -598,7 +608,7 @@ test("requires timetable management permission before resolving linked entries",
   await openAssignmentRowMenu(assignmentRow);
   await page.getByRole("button", { name: "End assignment" }).click();
   const dialog = page.getByRole("dialog", { name: "End assignment" });
-  await expect(dialog.getByText("Timetable management permission is required to resolve these entries.")).toBeVisible();
+  await expect(dialog.getByText("Timetable management permission is required to resolve legacy entries.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "End assignment" })).toBeDisabled();
   expect(previewCalls).toBe(1);
   expect(candidatePageCalls).toBe(0);
@@ -633,7 +643,7 @@ test("read-only assignment users cannot see lifecycle actions or request depende
     if (path === "/school/eligible-teachers" && method === "GET") { eligibleTeacherCalls += 1; await route.fulfill({ json: { teachers: [] } }); return; }
     if (path === "/school/teacher-assignments" && method === "GET") { await route.fulfill({ json: { assignments: [assignment] } }); return; }
     if (path === "/school/class-incharge-assignments" && method === "GET") { await route.fulfill({ json: { assignments: [] } }); return; }
-    if (path === "/school/teacher-assignments/96/dependencies" && method === "GET") { previewCalls += 1; await route.fulfill({ json: { preview: { assignment_id: 96, dependencies: [] } } }); return; }
+    if (path === "/school/teacher-assignments/96/dependencies" && method === "GET") { previewCalls += 1; await route.fulfill({ json: { preview: { assignment_id: 96, effective_to: url.searchParams.get("effective_to"), dependencies: [] } } }); return; }
     if (path === "/school/teacher-assignments/96/end" && method === "POST") { endCalls += 1; await route.fulfill({ json: {} }); return; }
     if (path === "/school/teacher-assignments/96/revoke" && method === "POST") { revokeCalls += 1; await route.fulfill({ json: {} }); return; }
     await route.fulfill({ status: 404, json: { message: `Unmocked E2E API request: ${method} ${path}` } });
@@ -767,13 +777,13 @@ test("a delayed end preview cannot overwrite a newer revoke preview", async ({ p
       firstPreviewCalls += 1;
       await new Promise(resolve => setTimeout(resolve, 700));
       try {
-        await route.fulfill({ json: { preview: { assignment_id: 101, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 31, dependencies: [] } } });
+        await route.fulfill({ json: { preview: { assignment_id: 101, effective_to: url.searchParams.get("effective_to"), academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 31, dependencies: [] } } });
       } catch { /* The browser may already have cancelled this stale request. */ }
       return;
     }
     if (path === "/school/teacher-assignments/102/dependencies" && method === "GET") {
       secondPreviewCalls += 1;
-      await route.fulfill({ json: { preview: { assignment_id: 102, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 32, dependencies: [{ id: 902, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", day_of_week: 3, period_id: 2, period_number: 2, period_name: "Period 2", starts_at: "09:45", ends_at: "10:30" }] } } }); return;
+      await route.fulfill({ json: { preview: { assignment_id: 102, effective_to: url.searchParams.get("effective_to"), academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 32, dependencies: [{ id: 902, section_id: 19, section_name: "A", class_name: "Class 4", subject_id: 21, subject_name: "Mathematics", day_of_week: 3, period_id: 2, period_number: 2, period_name: "Period 2", starts_at: "09:45", ends_at: "10:30", dependency_kind: "legacy", requires_resolution: true, blocks_assignment_end: true }] } } }); return;
     }
     await route.fulfill({ status: 404, json: { message: `Unmocked E2E API request: ${method} ${path}` } });
   });
@@ -832,7 +842,7 @@ test("scheduled subject assignment uses cancellation wording and retains history
       await route.fulfill({ json: { assignments: [row], pagination: { limit: 50, offset: 0, total: 1 } } }); return;
     }
     if (path === "/school/teacher-assignments/111/dependencies" && method === "GET") {
-      await route.fulfill({ json: { preview: { assignment_id: 111, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 31, dependencies: [] } } }); return;
+      await route.fulfill({ json: { preview: { assignment_id: 111, effective_to: url.searchParams.get("effective_to"), academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 31, dependencies: [] } } }); return;
     }
     if (path === "/school/teacher-assignments/111" && method === "DELETE") {
       revokeCalls += 1;
@@ -901,7 +911,7 @@ test("subject revoke can be retried after a dependency preview failure", async (
       if (previewCalls === 1) {
         await route.fulfill({ status: 503, json: { message: "Temporary timetable preview failure." } });
       } else {
-        await route.fulfill({ json: { preview: { assignment_id: 118, academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 31, dependencies: [] } } });
+        await route.fulfill({ json: { preview: { assignment_id: 118, effective_to: url.searchParams.get("effective_to"), academic_year_id: 7, section_id: 19, subject_id: 21, teacher_principal_id: 31, dependencies: [] } } });
       }
       return;
     }

@@ -881,23 +881,36 @@ func (h *AcademicHandler) SaveStudentEnrollmentSubjects(c *gin.Context) {
 // entries in one read so the admin can review impact before ending an assignment.
 func (h *AcademicHandler) PreviewTeacherSubjectAssignmentDependencies(c *gin.Context) {
 	actor, school, ok := h.ready(c)
-	if !ok { return }
+	if !ok {
+		return
+	}
 	id, valid := academicID(c, "assignmentID")
 	if !valid {
-		c.JSON(http.StatusBadRequest, gin.H{"status":"error", "message":"Invalid assignment ID"})
+		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid assignment ID"})
+		return
+	}
+	effectiveTo, err := parseEnrollmentDate(strings.TrimSpace(c.Query("effective_to")))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"status": "error",
+			"message": "Effective To is required and must be a valid date",
+			"field_errors": gin.H{"effective_to": "Select a valid end date."},
+		})
 		return
 	}
 	previewer, ok := h.service.(interface {
-		PreviewTeacherSubjectAssignmentDependencies(context.Context, int64, int64, int64) (*repository.TeacherSubjectAssignmentDependencyPreview, error)
+		PreviewTeacherSubjectAssignmentDependencies(context.Context, int64, int64, int64, time.Time) (*repository.TeacherSubjectAssignmentDependencyPreview, error)
 	})
 	if !ok {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error", "message":"Assignment dependency preview is unavailable"})
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "error", "message": "Assignment dependency preview is unavailable"})
 		return
 	}
-	preview, err := previewer.PreviewTeacherSubjectAssignmentDependencies(academicOperationContext(c), actor, school, id)
+	preview, err := previewer.PreviewTeacherSubjectAssignmentDependencies(
+		academicOperationContext(c), actor, school, id, effectiveTo,
+	)
 	if err != nil {
 		academicError(c, err, "Teacher assignment")
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"status":"success", "preview":preview})
+	c.JSON(http.StatusOK, gin.H{"status": "success", "preview": preview})
 }

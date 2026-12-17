@@ -209,6 +209,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const [endDate,setEndDate]=useState("");
   const [endError,setEndError]=useState("");
   const [endPreview,setEndPreview]=useState<TeacherSubjectAssignmentDependencyPreview|null>(null);
+  const [endPreviewLoading,setEndPreviewLoading]=useState(false);
   const [endResolutions,setEndResolutions]=useState<Record<string,string>>({});
   const [replaceInchargeTarget,setReplaceInchargeTarget]=useState<ClassInchargeAssignment|null>(null);
   const [replacementTeacherID,setReplacementTeacherID]=useState("");
@@ -291,6 +292,77 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   useEffect(() => () => lifecyclePreviewControllerRef.current?.abort(), []);
 
   useEffect(() => {
+    if (!endTarget || endTarget.kind !== "subject" || !endDate) {
+      setEndPreviewLoading(false);
+      return;
+    }
+    const item = endTarget.item;
+    const controller = new AbortController();
+    lifecyclePreviewControllerRef.current?.abort();
+    lifecyclePreviewControllerRef.current = controller;
+    setEndPreviewLoading(true);
+    setEndPreview(null);
+    setAssignmentCandidates([]);
+    setEndResolutions({});
+    previewTeacherSubjectAssignmentDependencies(item.id, endDate, controller.signal)
+      .then(async result => {
+        if (controller.signal.aborted) return;
+        const actionable = result.preview.dependencies.filter(entry => entry.requires_resolution);
+        const availableCandidates: TeacherSubjectAssignment[] = [];
+        if (actionable.length > 0 && canManageTimetable) {
+          const firstPage = await getTeacherSubjectAssignments({
+            academicYearID: item.academic_year_id,
+            sectionID: item.section_id,
+            subjectID: item.subject_id,
+            limit: 100,
+            offset: 0,
+          }, controller.signal);
+          if (controller.signal.aborted) return;
+          availableCandidates.push(...(firstPage.assignments ?? []));
+          const total = firstPage.pagination?.total ?? availableCandidates.length;
+          for (let offset = availableCandidates.length; offset < total; offset += 100) {
+            const page = await getTeacherSubjectAssignments({
+              academicYearID: item.academic_year_id,
+              sectionID: item.section_id,
+              subjectID: item.subject_id,
+              limit: 100,
+              offset,
+            }, controller.signal);
+            if (controller.signal.aborted) return;
+            const nextPage = page.assignments ?? [];
+            if (nextPage.length === 0) break;
+            availableCandidates.push(...nextPage);
+          }
+        }
+        if (controller.signal.aborted) return;
+        setAssignmentCandidates(availableCandidates);
+        const candidates = availableCandidates.filter(candidate =>
+          candidate.id !== item.id &&
+          candidate.teacher_principal_id !== item.teacher_principal_id &&
+          candidate.academic_year_id === item.academic_year_id &&
+          candidate.section_id === item.section_id &&
+          candidate.subject_id === item.subject_id &&
+          !candidate.revoked_at &&
+          candidate.effective_from.slice(0, 10) <= today &&
+          (!candidate.effective_to || candidate.effective_to.slice(0, 10) >= today) &&
+          teachers.some(teacher => teacher.principal_id === candidate.teacher_principal_id)
+        );
+        const defaultChoice = candidates.length === 1 ? String(candidates[0].id) : "";
+        setEndResolutions(Object.fromEntries(actionable.map(entry => [String(entry.id), defaultChoice])));
+        setEndPreview(result.preview);
+      })
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        notifyToast("error", error instanceof Error ? error.message : "Unable to check timetable dependencies.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setEndPreviewLoading(false);
+      });
+    return () => controller.abort();
+  }, [endTarget, endDate, canManageTimetable, today, teachers]);
+
+
+  useEffect(() => {
     if (!subjectDialogOpen || !teacherID || !subjectID) {
       setQualificationReview(null);
       setQualificationReviewLoading(false);
@@ -324,6 +396,30 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
   const selectedListYearID = listYearSelection === "current" ? currentYearID : listYearSelection === "all" ? "" : listYearSelection;
   const visibleAssignments = assignments;
   const visibleIncharges = incharges;
+  const subjectEndDependencies = endPreview?.dependencies ?? [];
+  const subjectEndLegacyDependencies = subjectEndDependencies.filter(entry => entry.requires_resolution);
+  const subjectEndCannotConfirm = endTarget?.kind === "subject" && (
+    endPreviewLoading ||
+    !endPreview ||
+    subjectEndDependencies.some(entry => entry.dependency_kind === "published_active") ||
+    (subjectEndLegacyDependencies.length > 0 && (
+      !canManageTimetable ||
+      endDate !== today ||
+      subjectEndLegacyDependencies.some(entry => entry.blocking_substitution_count > 0 || !endResolutions[String(entry.id)])
+    ))
+  );
+  const subjectEndDependencies = endPreview?.dependencies ?? [];
+  const subjectEndLegacyDependencies = subjectEndDependencies.filter(entry => entry.requires_resolution);
+  const subjectEndCannotConfirm = endTarget?.kind === "subject" && (
+    endPreviewLoading ||
+    !endPreview ||
+    subjectEndDependencies.some(entry => entry.dependency_kind === "published_active") ||
+    (subjectEndLegacyDependencies.length > 0 && (
+      !canManageTimetable ||
+      endDate !== today ||
+      subjectEndLegacyDependencies.some(entry => entry.blocking_substitution_count > 0 || !endResolutions[String(entry.id)])
+    ))
+  );
 
   useEffect(() => {
     if (loading || !canReadTeacherAssignments) return;
@@ -471,7 +567,7 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     setSubjectRevokeError("");
     setSubjectDependencyPreview(null);
     try {
-      const result = await previewTeacherSubjectAssignmentDependencies(item.id, controller.signal);
+      const result = await previewTeacherSubjectAssignmentDependencies(item.id, defaultAssignmentEndDate(item), controller.signal);
       if (controller.signal.aborted) return;
       setSubjectDependencyPreview(result.preview);
       setSubjectToRevoke(item);
@@ -518,52 +614,14 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     return !today ? "" : today > earliest ? today : earliest;
   }
 
-  async function requestEndSubject(item: TeacherSubjectAssignment) {
+  function requestEndSubject(item: TeacherSubjectAssignment) {
     lifecyclePreviewControllerRef.current?.abort();
-    const controller = new AbortController();
-    lifecyclePreviewControllerRef.current = controller;
-    setEndError(""); setEndPreview(null); setAssignmentCandidates([]);
-    try {
-      const result = await previewTeacherSubjectAssignmentDependencies(item.id, controller.signal);
-      if (controller.signal.aborted) return;
-      const availableCandidates: TeacherSubjectAssignment[] = [];
-      if (result.preview.dependencies.length > 0 && canManageTimetable) {
-        const firstCandidatePage = await getTeacherSubjectAssignments({
-          academicYearID: item.academic_year_id,
-          sectionID: item.section_id,
-          subjectID: item.subject_id,
-          limit: 100,
-          offset: 0,
-        }, controller.signal);
-        if (controller.signal.aborted) return;
-        availableCandidates.push(...(firstCandidatePage.assignments ?? []));
-        const candidateTotal = firstCandidatePage.pagination?.total ?? availableCandidates.length;
-        for (let offset = availableCandidates.length; offset < candidateTotal; offset += 100) {
-          const candidatePage = await getTeacherSubjectAssignments({
-            academicYearID: item.academic_year_id,
-            sectionID: item.section_id,
-            subjectID: item.subject_id,
-            limit: 100,
-            offset,
-          }, controller.signal);
-          if (controller.signal.aborted) return;
-          const nextPage = candidatePage.assignments ?? [];
-          if (nextPage.length === 0) break;
-          availableCandidates.push(...nextPage);
-        }
-      }
-      const nextDate=item.effective_to?.slice(0,10) ?? defaultAssignmentEndDate(item);
-      setAssignmentCandidates(availableCandidates);
-      const candidates=availableCandidates.filter(candidate=>candidate.id!==item.id && candidate.teacher_principal_id!==item.teacher_principal_id && candidate.academic_year_id===item.academic_year_id && candidate.section_id===item.section_id && candidate.subject_id===item.subject_id && !candidate.revoked_at && candidate.effective_from.slice(0,10)<=today && (!candidate.effective_to || candidate.effective_to.slice(0,10)>=today) && teachers.some(teacher=>teacher.principal_id===candidate.teacher_principal_id));
-      const defaultChoice=candidates.length===1?String(candidates[0].id):"";
-      setEndResolutions(Object.fromEntries(result.preview.dependencies.map(entry=>[String(entry.id),defaultChoice])));
-      setEndPreview(result.preview);
-      setEndTarget({kind:"subject",item});
-      setEndDate(nextDate);
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      notifyToast("error", error instanceof Error ? error.message : "Unable to check timetable dependencies.");
-    }
+    setEndError("");
+    setEndPreview(null);
+    setEndResolutions({});
+    setAssignmentCandidates([]);
+    setEndTarget({kind:"subject",item});
+    setEndDate(item.effective_to?.slice(0,10) ?? defaultAssignmentEndDate(item));
   }
 
   function requestEndIncharge(item: ClassInchargeAssignment) {
@@ -578,29 +636,37 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
     if (endDate < item.effective_from.slice(0,10)) { setEndError("End date cannot be before Effective From."); return; }
     const assignmentYearEnd = years.find(year=>year.id===item.academic_year_id)?.ends_on.slice(0,10);
     if (assignmentYearEnd && endDate > assignmentYearEnd) { setEndError("End date must be within the assignment's academic year."); return; }
-    if (endTarget.kind === "subject" && endPreview?.dependencies.length) {
-      if (!canManageTimetable) { setEndError("You need timetable management permission to resolve linked weekly entries."); return; }
-      if (endPreview.dependencies.some(entry=>entry.blocking_substitution_count>0)) {
-        setEndError("Cancel current or future dated substitutions for every linked timetable entry, then close and reopen this preview before ending the assignment.");
+    if (endTarget.kind === "subject") {
+      if (endPreviewLoading || !endPreview) { setEndError("Timetable impact is still being checked. Please wait."); return; }
+      if (endPreview.dependencies.some(entry=>entry.dependency_kind==="published_active")) {
+        setEndError("This assignment is still selected by a published timetable. Publish a revised timetable before ending the assignment.");
         return;
       }
-      if (endDate !== today) { setEndError("Because weekly timetable entries have no occurrence dates, a linked assignment can only end effective today. Choose today's date to resolve these entries."); return; }
-      const unresolved=endPreview.dependencies.filter(entry=>!endResolutions[String(entry.id)]);
-      if (unresolved.length) { setEndError("Choose a replacement teacher assignment or explicitly remove every linked timetable entry."); return; }
+      const legacyDependencies=endPreview.dependencies.filter(entry=>entry.requires_resolution);
+      if (legacyDependencies.length) {
+        if (!canManageTimetable) { setEndError("You need timetable management permission to resolve legacy weekly entries."); return; }
+        if (legacyDependencies.some(entry=>entry.blocking_substitution_count>0)) {
+          setEndError("Cancel current or future dated substitutions for the legacy timetable entries before resolving them.");
+          return;
+        }
+        if (endDate !== today) { setEndError("Legacy weekly entries have no calendar dates and can only be resolved when the assignment ends effective today."); return; }
+        const unresolved=legacyDependencies.filter(entry=>!endResolutions[String(entry.id)]);
+        if (unresolved.length) { setEndError("Choose a replacement teacher assignment or explicitly remove every legacy timetable entry."); return; }
+      }
     }
     if (lifecycleActionInFlightRef.current) return;
     lifecycleActionInFlightRef.current = true;
     setSaving(true); setEndError("");
     try {
       if (endTarget.kind === "subject") {
-        const resolutions:TeacherAssignmentTimetableResolution[]=(endPreview?.dependencies??[]).map(entry=>{
+        const resolutions:TeacherAssignmentTimetableResolution[]=(endPreview?.dependencies??[]).filter(entry=>entry.requires_resolution).map(entry=>{
           const choice=endResolutions[String(entry.id)];
           return choice==="remove"?{timetable_entry_id:entry.id,remove:true}:{timetable_entry_id:entry.id,replacement_assignment_id:Number(choice)};
         });
         await endTeacherSubjectAssignment(item.id,endDate,resolutions);
       }
       else await endClassInchargeAssignment(item.id,endDate);
-      setEndTarget(null); setEndPreview(null); setEndResolutions({});
+      setEndTarget(null); setEndPreview(null); setEndPreviewLoading(false); setEndResolutions({});
       notifyToast("success","Assignment end date saved. Its history has been retained.");
       if (endTarget.kind === "subject") setSubjectRefreshKey(value => value + 1);
       else setInchargeRefreshKey(value => value + 1);
@@ -757,29 +823,34 @@ export function TeacherAssignmentsPage({ permissions }: Props) {
           <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>setInchargeDialogOpen(false)} disabled={saving}>Cancel</button><button className="primary" type="submit" disabled={saving||loading||inchargeLoadError||inchargePrerequisitesMissing||!teachers.length||!activeYears.length}>{saving?"Assigning…":"Assign in-charge"}</button></div>
         </form>
       </Modal>
-      <Modal open={endTarget !== null} title="End assignment" description="Set the last date this responsibility remains effective. Assignment history will be retained." onClose={()=>{if(!saving){setEndTarget(null);setEndPreview(null);setEndResolutions({});setAssignmentCandidates([]);setEndError("");}}} closeDisabled={saving}>
+      <Modal open={endTarget !== null} title="End assignment" description="Set the last date this responsibility remains effective. Assignment history will be retained." onClose={()=>{if(!saving){setEndTarget(null);setEndPreview(null);setEndPreviewLoading(false);setEndResolutions({});setAssignmentCandidates([]);setEndError("");}}} closeDisabled={saving}>
         {endTarget && <>
           <div className="assignment-form">
             <p className="assignment-record-context">This will end <strong>{endTarget.item.teacher_username}</strong>’s {endTarget.kind === "subject" ? <>subject assignment for <strong>{endTarget.item.class_name} · {endTarget.item.section_name} · {endTarget.item.subject_name}</strong></> : <>class in-charge responsibility for <strong>{endTarget.item.class_name} · {endTarget.item.section_name}</strong></>} in Academic Year <strong>{years.find(year=>year.id===endTarget.item.academic_year_id)?.name ?? "—"}</strong>, currently effective from <strong>{formatAssignmentDate(endTarget.item.effective_from)}</strong>. Assignment history will be retained.</p>
             <label><FieldLabel label="Effective To" required/><DatePicker ariaLabel="Assignment Effective To" value={endDate} onChange={value=>{setEndDate(value);setEndError("");}} min={endTarget.item.effective_from.slice(0,10)} max={years.find(year=>year.id===endTarget.item.academic_year_id)?.ends_on.slice(0,10)} withinModal /></label>
-            {endTarget.kind === "subject" && endPreview?.dependencies.length ? <div className="assignment-dependency-resolution">
-              <p>This assignment is used by {endPreview.dependencies.length} weekly timetable {endPreview.dependencies.length===1?"entry":"entries"}. Choose a replacement assignment or explicitly remove each entry.</p>
-              <p>These are recurring weekly entries without calendar dates, so the assignment end date must be today ({today}) when resolving them.</p>
-              <p>Entries with substitution history cannot be removed. Current or future dated substitutions must be cancelled before a linked entry can be replaced.</p>
-              {!canManageTimetable && <p className="academic-feedback error" role="alert">Timetable management permission is required to resolve these entries.</p>}
-              {endPreview.dependencies.map(entry=>{
-                const candidates=assignmentCandidates.filter(candidate=>candidate.id!==endTarget.item.id && candidate.teacher_principal_id!==endTarget.item.teacher_principal_id && candidate.academic_year_id===endTarget.item.academic_year_id && candidate.section_id===entry.section_id && candidate.subject_id===entry.subject_id && !candidate.revoked_at && candidate.effective_from.slice(0,10)<=today && (!candidate.effective_to || candidate.effective_to.slice(0,10)>=today) && teachers.some(teacher=>teacher.principal_id===candidate.teacher_principal_id));
-                return <label key={entry.id}>
-                  <FieldLabel label={"Day "+entry.day_of_week+" · "+entry.period_name+" · "+entry.section_name} status="none"/>
-                  {entry.blocking_substitution_count>0 && <p className="academic-feedback error" role="alert">This entry has {entry.blocking_substitution_count} current or future dated {entry.blocking_substitution_count===1?"substitution":"substitutions"}. Cancel them first, then reopen this preview.</p>}
-                  {entry.has_substitution_history && entry.blocking_substitution_count===0 && <p className="assignment-record-context">Substitution history is retained, so this timetable entry cannot be removed. Choose a replacement teacher assignment.</p>}
-                  <Select ariaLabel={"Resolve timetable entry "+entry.id} value={endResolutions[String(entry.id)]??""} disabled={entry.blocking_substitution_count>0} onChange={value=>{setEndResolutions(current=>({...current,[String(entry.id)]:value}));setEndError("");}} options={[{value:"",label:entry.blocking_substitution_count>0?"Cancel active substitutions first":"Choose resolution"},...candidates.map(candidate=>({value:String(candidate.id),label:"Replace with "+candidate.teacher_username})),...(!entry.has_substitution_history?[{value:"remove",label:"Remove this weekly timetable entry"}]:[])]} />
-                </label>;
-              })}
-            </div> : null}
+            {endTarget.kind === "subject" && endPreviewLoading && <p className="assignment-dependency-empty" role="status">Checking timetable impact for {formatAssignmentDate(endDate)}…</p>}
+            {endTarget.kind === "subject" && endPreview && endPreview.dependencies.length > 0 && <div className="assignment-dependency-resolution">
+              {endPreview.dependencies.some(entry=>entry.requires_resolution) && <p>This assignment has {endPreview.dependencies.filter(entry=>entry.requires_resolution).length} legacy weekly timetable {endPreview.dependencies.filter(entry=>entry.requires_resolution).length===1?"entry":"entries"} that need an explicit resolution.</p>}
+              {endPreview.dependencies.some(entry=>entry.dependency_kind==="published_active") && <p className="academic-feedback error" role="alert">A published timetable version is still selected after this end date. Publish a revised timetable before ending this assignment. Published timetable entries cannot be edited here.</p>}
+              {endPreview.dependencies.some(entry=>entry.dependency_kind==="published_superseded") && <p className="assignment-record-context">{endPreview.dependencies.filter(entry=>entry.dependency_kind==="published_superseded").length} superseded published timetable {endPreview.dependencies.filter(entry=>entry.dependency_kind==="published_superseded").length===1?"entry will":"entries will"} be retained unchanged.</p>}
+              {endPreview.dependencies.some(entry=>entry.dependency_kind==="draft") && <p className="assignment-record-context">{endPreview.dependencies.filter(entry=>entry.dependency_kind==="draft").length} draft-version {endPreview.dependencies.filter(entry=>entry.dependency_kind==="draft").length===1?"entry is":"entries are"} not operational publications and will be retained.</p>}
+              {endPreview.dependencies.some(entry=>entry.requires_resolution) && <>
+                <p>Legacy weekly entries have no calendar dates, so their assignment end date must be today ({today}). Current or future dated substitutions must be cancelled before a legacy entry can be replaced or removed.</p>
+                {!canManageTimetable && <p className="academic-feedback error" role="alert">Timetable management permission is required to resolve legacy entries.</p>}
+                {endPreview.dependencies.filter(entry=>entry.requires_resolution).map(entry=>{
+                  const candidates=assignmentCandidates.filter(candidate=>candidate.id!==endTarget.item.id && candidate.teacher_principal_id!==endTarget.item.teacher_principal_id && candidate.academic_year_id===endTarget.item.academic_year_id && candidate.section_id===entry.section_id && candidate.subject_id===entry.subject_id && !candidate.revoked_at && candidate.effective_from.slice(0,10)<=today && (!candidate.effective_to || candidate.effective_to.slice(0,10)>=today) && teachers.some(teacher=>teacher.principal_id===candidate.teacher_principal_id));
+                  return <label key={entry.id}>
+                    <FieldLabel label={"Day "+entry.day_of_week+" · "+entry.period_name+" · "+entry.section_name} status="none"/>
+                    {entry.blocking_substitution_count>0 && <p className="academic-feedback error" role="alert">This entry has {entry.blocking_substitution_count} current or future dated {entry.blocking_substitution_count===1?"substitution":"substitutions"}. Cancel them before resolving this entry.</p>}
+                    {entry.has_substitution_history && entry.blocking_substitution_count===0 && <p className="assignment-record-context">Substitution history is retained, so this timetable entry cannot be removed. Choose a replacement teacher assignment.</p>}
+                    <Select ariaLabel={"Resolve timetable entry "+entry.id} value={endResolutions[String(entry.id)]??""} disabled={entry.blocking_substitution_count>0} onChange={value=>{setEndResolutions(current=>({...current,[String(entry.id)]:value}));setEndError("");}} options={[{value:"",label:entry.blocking_substitution_count>0?"Cancel active substitutions first":"Choose resolution"},...candidates.map(candidate=>({value:String(candidate.id),label:"Replace with "+candidate.teacher_username})),...(!entry.has_substitution_history?[{value:"remove",label:"Remove this weekly timetable entry"}]:[])]} />
+                  </label>;
+                })}
+              </>}
+            </div>}
             {endTarget.kind === "subject" && endPreview && endPreview.dependencies.length === 0 && <p className="assignment-dependency-empty">No linked weekly timetable entries. Assignment history will be retained.</p>}
             {endError && <p className="academic-feedback error" role="alert">{endError}</p>}
-            <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>{setEndTarget(null);setEndPreview(null);setEndError("");setAssignmentCandidates([]);}} disabled={saving}>Cancel</button><button className="primary assignment-end-confirm" type="button" onClick={()=>void confirmEndAssignment()} disabled={!configured || saving || (endTarget.kind==="subject" && Boolean(endPreview?.dependencies.length) && (!canManageTimetable || endDate!==today || Boolean(endPreview?.dependencies.some(entry=>entry.blocking_substitution_count>0 || !endResolutions[String(entry.id)]))))}>{saving?"Saving…":"End assignment"}</button></div>
+            <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={()=>{setEndTarget(null);setEndPreview(null);setEndPreviewLoading(false);setEndError("");setEndResolutions({});setAssignmentCandidates([]);}} disabled={saving}>Cancel</button><button className="primary assignment-end-confirm" type="button" onClick={()=>void confirmEndAssignment()} disabled={!configured || saving || subjectEndCannotConfirm}>{saving?"Saving…":"End assignment"}</button></div>
           </div>
         </>}
       </Modal>
