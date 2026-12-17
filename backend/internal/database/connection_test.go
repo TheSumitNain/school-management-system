@@ -121,8 +121,9 @@ func TestBuildPoolConfigLeavesRuntimeDefaultWhenNoLimitProvided(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildPoolConfig returned error: %v", err)
 	}
-	if poolConfig.MaxConns != 0 {
-		t.Fatalf("runtime MaxConns = %d, want pgxpool default sentinel 0", poolConfig.MaxConns)
+	// pgxpool v5 defaults MaxConns to 4; zero is only the input sentinel.
+	if poolConfig.MaxConns != 4 {
+		t.Fatalf("runtime MaxConns = %d, want unchanged pgxpool default 4", poolConfig.MaxConns)
 	}
 }
 
