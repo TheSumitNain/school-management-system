@@ -71,6 +71,39 @@ func nextTimetableEntryOccurrenceAfter(
 	return occurrence.Format("2006-01-02"), true, nil
 }
 
+ 
+// timetableEntryVersionIsSelectedAfterAssignmentEnd classifies whether a
+// version-owned weekly entry remains operational after an inclusive assignment
+// end date. It resolves the publication on the entry's next strictly-future
+// school-local occurrence; superseded and out-of-year rows remain untouched.
+func timetableEntryVersionIsSelectedAfterAssignmentEnd(
+	publications []TimetablePublication,
+	schoolID, academicYearID, sectionID, linkedVersionID int64,
+	assignmentEnd, academicYearStart, academicYearEndExclusive string,
+	isoWeekday int,
+) (bool, string, error) {
+	if linkedVersionID <= 0 {
+		return false, "", fmt.Errorf("invalid linked timetable version")
+	}
+	occurrence, inYear, err := nextTimetableEntryOccurrenceAfter(
+		assignmentEnd, academicYearEndExclusive, isoWeekday,
+	)
+	if err != nil {
+		return false, "", err
+	}
+	if !inYear {
+		return false, "", nil
+	}
+	selected, err := ResolveTimetablePublicationForDate(
+		publications, schoolID, academicYearID, sectionID,
+		occurrence, academicYearStart, academicYearEndExclusive,
+	)
+	if err != nil {
+		return false, occurrence, fmt.Errorf("resolve timetable publication for next entry occurrence: %w", err)
+	}
+	return selected != nil && selected.TimetableVersionID == linkedVersionID, occurrence, nil
+}
+
 type timetablePublicationChainKey struct {
 	scopeType    string
 	sectionID    int64
