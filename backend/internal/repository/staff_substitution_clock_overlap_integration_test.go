@@ -64,7 +64,7 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 			principal_id,school_id,employee_code,full_name,designation,
 			mobile_number,staff_type,employment_status
 		) VALUES($1,$2,$3,'Clock Overlap Original','Teacher','9876543212','teaching','active')
-	`, originalPrincipalID, fixture.schoolID, "CLOCK-ORIGINAL-"+suffix); err != nil {
+	`, originalPrincipalID, fixture.schoolID, "CO-"+suffix); err != nil {
 		t.Fatalf("create original teacher profile: %v", err)
 	}
 	if _, err := tx.Exec(ctx, `
