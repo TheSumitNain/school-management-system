@@ -1,5 +1,7 @@
 # Current Status — School Management System
 
+- **2026-12-18 substitution clock-overlap guard (RUNNING):** source review found the candidate query used half-open clock-time overlap across published timing sets while the final database trigger still compared only period IDs. Added V138 to preserve V114 assignment-date/lock behavior and reject overlapping operational timetable intervals through the V135 publication-date resolver; added a rollback migration and a PostgreSQL integration regression covering overlapping different-timing-set periods plus a non-overlap control. Commits: `ed55abcb128a4c5655bb76f6d21fc33f6b2f1bda`, `ed5a8caf08b614ba4b9f1a628271afe1bcb8d7f6`, `c39e9eabf08f4d3b1dbd9abd36f76d34b72b71f5`. **Tests NOT EXECUTED locally; Backend CI run 50306824638 pending.** No migration applied and no live database touched. Next: inspect exact-head CI result, correct any fixture/build failures, then update this status with evidence.
+
 - **Verified branch:** `feature/academic-assignment-lifecycle`
 - **PR #8:** **OPEN + DRAFT**, base `work`, head branch `feature/academic-assignment-lifecycle`. Read the live branch/PR head from GitHub at the start of each continuation; do not treat a commit hash recorded in this rolling status file as the current head.
 - Staff Substitution UI/business flow remains closed for redesign; current engineering focus is timetable publication correctness, authorization boundaries and shared schedule-writer concurrency.
