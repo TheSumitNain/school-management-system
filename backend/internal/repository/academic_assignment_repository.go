@@ -903,7 +903,8 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(
 	preview.EffectiveTo = effectiveTo.Format("2006-01-02")
 	err = tx.QueryRow(ctx, `SELECT id, academic_year_id, section_id, subject_id, teacher_principal_id
 		FROM teacher_subject_assignments
-		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL AND effective_to IS NULL`, assignmentID, schoolID).Scan(
+		WHERE id=$1 AND school_id=$2 AND revoked_at IS NULL
+		  AND (effective_to IS NULL OR effective_to >= $3::date)`, assignmentID, schoolID, effectiveTo).Scan(
 		&preview.AssignmentID, &preview.AcademicYearID, &preview.SectionID, &preview.SubjectID, &preview.TeacherPrincipalID)
 	if err != nil {
 		return nil, academicWriteError(err)
