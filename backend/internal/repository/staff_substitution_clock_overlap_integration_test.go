@@ -35,18 +35,20 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 	`, fixture.schoolID).Scan(&teacherRoleID); err != nil {
 		t.Fatalf("load Teacher role: %v", err)
 	}
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO public.principal_roles(principal_id,role_id,assigned_by)
-		VALUES($1,$2,$3) ON CONFLICT DO NOTHING
-	`, fixture.staffPrincipalID, teacherRoleID, fixture.adminPrincipalID); err != nil {
-		t.Fatalf("assign Teacher role to substitute: %v", err)
-	}
+	// The role guard requires the staff profile to be active Teaching staff
+	// before the Teacher role can be granted.
 	if _, err := tx.Exec(ctx, `
 		UPDATE public.staff_profiles
 		SET staff_type='teaching', employment_status='active', employment_end_date=NULL
 		WHERE principal_id=$1 AND school_id=$2
 	`, fixture.staffPrincipalID, fixture.schoolID); err != nil {
 		t.Fatalf("ensure substitute is active teaching staff: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO public.principal_roles(principal_id,role_id,assigned_by)
+		VALUES($1,$2,$3) ON CONFLICT DO NOTHING
+	`, fixture.staffPrincipalID, teacherRoleID, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("assign Teacher role to substitute: %v", err)
 	}
 
 	var originalPrincipalID int64
