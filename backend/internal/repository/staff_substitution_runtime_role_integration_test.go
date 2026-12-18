@@ -374,7 +374,7 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 		"schools","academic_years","classes","sections","subjects","timetable_periods",
 		"timetable_versions","timetable_timing_sets","timetable_version_weekdays","timetable_publications",
 		"timetable_entries","staff_profiles","users","teacher_subject_assignments",
-		"auth_principals","principal_roles","staff_leave_requests",
+		"class_incharge_assignments","auth_principals","principal_roles","staff_leave_requests",
 	} {
 		var canInsert,canUpdate,canDelete,canTruncate bool
 		if err=runtimePool.QueryRow(ctx,`SELECT
@@ -509,6 +509,10 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	assertRuntimeStatementDenied(t,ctx,runtimePool,`UPDATE public.staff_leave_requests SET status=status WHERE false`,"UPDATE protected staff leave lifecycle")
 	assertRuntimeStatementDenied(t,ctx,runtimePool,`UPDATE public.timetable_entries SET room=room WHERE false`,"UPDATE protected recurring timetable")
 	assertRuntimeStatementDenied(t,ctx,runtimePool,`UPDATE public.teacher_subject_assignments SET revoked_at=revoked_at WHERE false`,"UPDATE protected teacher assignments")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`INSERT INTO public.class_incharge_assignments(school_id,academic_year_id,section_id,teacher_principal_id,assigned_by_principal_id,effective_from) VALUES(1,1,1,1,1,DATE '2026-04-01')`,"INSERT protected class in-charge assignments")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`UPDATE public.class_incharge_assignments SET revoked_at=revoked_at WHERE false`,"UPDATE protected class in-charge assignments")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`DELETE FROM public.class_incharge_assignments WHERE false`,"DELETE protected class in-charge assignments")
+	assertRuntimeStatementDenied(t,ctx,runtimePool,`TRUNCATE TABLE public.class_incharge_assignments`,"TRUNCATE protected class in-charge assignments")
 
 	var schoolTimezone string
 	if err=setupPool.QueryRow(ctx,`SELECT timezone FROM schools WHERE id=$1`,schoolID).Scan(&schoolTimezone);err!=nil { t.Fatalf("load authenticated fixture school timezone: %v",err) }
