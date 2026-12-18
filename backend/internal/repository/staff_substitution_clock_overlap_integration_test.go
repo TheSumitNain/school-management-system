@@ -16,6 +16,9 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 		coverDay = coverDay.AddDate(0, 0, 1)
 	}
 	coverDate := coverDay.Format("2006-01-02")
+	// Weekly timetable entries require an ongoing assignment effective today,
+	// even when the academic year itself is scheduled to start in the future.
+	assignmentStartDate := time.Now().In(fixture.fixtureLocation).Format("2006-01-02")
 	suffix := fmt.Sprint(time.Now().UnixNano())
 
 	tx, err := fixture.pool.Begin(ctx)
@@ -190,7 +193,7 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 			assigned_by_principal_id,effective_from
 		) VALUES($1,$2,$3,$4,$5,$6,$7::date) RETURNING id
 	`, fixture.schoolID, fixture.academicYearID, targetSectionID, targetSubjectID,
-		originalPrincipalID, fixture.adminPrincipalID, fixture.fixtureDate(1, 1)).Scan(&originalTargetAssignmentID); err != nil {
+		originalPrincipalID, fixture.adminPrincipalID, assignmentStartDate).Scan(&originalTargetAssignmentID); err != nil {
 		t.Fatalf("assign original target teacher: %v", err)
 	}
 	if err := tx.QueryRow(ctx, `
@@ -199,7 +202,7 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 			assigned_by_principal_id,effective_from
 		) VALUES($1,$2,$3,$4,$5,$6,$7::date) RETURNING id
 	`, fixture.schoolID, fixture.academicYearID, targetSectionID, targetSubjectID,
-		fixture.staffPrincipalID, fixture.adminPrincipalID, fixture.fixtureDate(1, 1)).Scan(&substituteTargetAssignmentID); err != nil {
+		fixture.staffPrincipalID, fixture.adminPrincipalID, assignmentStartDate).Scan(&substituteTargetAssignmentID); err != nil {
 		t.Fatalf("assign substitute to target subject: %v", err)
 	}
 	if err := tx.QueryRow(ctx, `
@@ -208,7 +211,7 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 			assigned_by_principal_id,effective_from
 		) VALUES($1,$2,$3,$4,$5,$6,$7::date) RETURNING id
 	`, fixture.schoolID, fixture.academicYearID, busySectionID, busySubjectID,
-		fixture.staffPrincipalID, fixture.adminPrincipalID, fixture.fixtureDate(1, 1)).Scan(&substituteBusyAssignmentID); err != nil {
+		fixture.staffPrincipalID, fixture.adminPrincipalID, assignmentStartDate).Scan(&substituteBusyAssignmentID); err != nil {
 		t.Fatalf("assign substitute to their existing busy lesson: %v", err)
 	}
 
