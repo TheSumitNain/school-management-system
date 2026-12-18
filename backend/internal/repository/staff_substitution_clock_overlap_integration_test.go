@@ -11,14 +11,18 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 	ctx := fixture.ctx
 	repo := NewAcademicRepository(fixture.pool)
 
-	coverDay := fixture.fixtureOffsetDate(0)
+	today := time.Now().In(fixture.fixtureLocation)
+	coverDay := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, fixture.fixtureLocation)
 	for coverDay.Weekday() != time.Monday {
 		coverDay = coverDay.AddDate(0, 0, 1)
 	}
 	coverDate := coverDay.Format("2006-01-02")
-	// Weekly timetable entries require an ongoing assignment effective today,
-	// even when the academic year itself is scheduled to start in the future.
-	assignmentStartDate := time.Now().In(fixture.fixtureLocation).Format("2006-01-02")
+	// This test needs both an assignment effective today and a cover date inside
+	// the academic year. The shared leave fixture normally creates a future AY,
+	// so move its otherwise-empty AY boundary to the current calendar year.
+	assignmentStartDate := today.Format("2006-01-02")
+	academicYearStartDate := time.Date(today.Year(), time.January, 1, 0, 0, 0, 0, fixture.fixtureLocation).Format("2006-01-02")
+	academicYearEndDate := time.Date(today.Year(), time.December, 31, 0, 0, 0, 0, fixture.fixtureLocation).Format("2006-01-02")
 	suffix := fmt.Sprint(time.Now().UnixNano())
 
 	tx, err := fixture.pool.Begin(ctx)
@@ -28,6 +32,13 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := lockAcademicScheduleWrite(ctx, tx, fixture.schoolID); err != nil {
 		t.Fatalf("lock schedule writer for clock-overlap fixture: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE public.academic_years
+		SET starts_on=$3::date,ends_on=$4::date
+		WHERE id=$1 AND school_id=$2
+	`, fixture.academicYearID, fixture.schoolID, academicYearStartDate, academicYearEndDate); err != nil {
+		t.Fatalf("align empty fixture academic year to current calendar year: %v", err)
 	}
 
 	var teacherRoleID int64
