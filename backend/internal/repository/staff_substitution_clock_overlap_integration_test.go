@@ -56,7 +56,7 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 		INSERT INTO public.users(school_id,username,password_hash,status)
 		VALUES($1,$2,'integration-password-hash','active')
 		RETURNING principal_id
-	`, fixture.schoolID, "clock-overlap-original-"+suffix).Scan(&originalPrincipalID); err != nil {
+	`, fixture.schoolID, "co-original-"+suffix).Scan(&originalPrincipalID); err != nil {
 		t.Fatalf("create original teacher account: %v", err)
 	}
 	if _, err := tx.Exec(ctx, `
