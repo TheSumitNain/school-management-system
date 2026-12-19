@@ -10848,3 +10848,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (source):** Removed explicit semantic/brand border colours from cards that already use tinted info/success/danger or surface backgrounds. Cards retain their base neutral outline, background distinction, status text colours and spacing; internal structural dividers remain neutral.
 - **SCOPE:** Timetable Versions modal CSS and this status note only. No workflow, API, backend, SQL, migration, role/ACL or database changes.
 - **VALIDATION:** CSS source update only; no automated tests/build or live browser visual confirmation run.
+
+
+## CURRENT STATUS — Timetable version weekday card accent cleanup (2026-12-19)
+
+- **DONE (source):** Removed the coloured left strip, card outline and shadow from the Monday–Sunday weekday configuration rows. Their existing semantic background and readable status text remain; layout and weekday configuration behaviour are unchanged.
+- **SCOPE:** Timetable Version modal weekday rows only. No other slot-review cards or timetable workflows changed; no API, backend, SQL, migration, role/ACL or database changes.
+- **VALIDATION:** CSS and status-document source update only; no automated tests/build or live browser visual confirmation run.
