@@ -528,3 +528,11 @@ The proposal defines:
 - Replaced one-pixel border declarations with `--border-width-thin` and two-pixel keyboard focus outlines with `--border-width-strong`; retained the spinner's distinct two-pixel ring and layout-specific dimensions.
 - No markup, behavior, API, data, database, migration or test changes.
 - Validation: source-level token scan confirms no remaining `.15s`, `1px solid` or hard-coded two-pixel focus-outline declarations in the timetable stylesheet. CI remains running for the current branch head; visual acceptance in the local app remains pending.
+
+
+### Timetable UI — tablet filter density (2026-12-19)
+
+- Reworked the filter panel at tablet widths (561–820px) into a balanced two-column grid so academic year and class/section controls share a row, with week navigation and refresh aligned below.
+- Kept phone widths (≤560px) as a single-column stack with full-width week navigation and refresh; the existing compact mobile weekday navigation remains unchanged.
+- CSS-only presentation change; no filter state, responsive behavior outside the panel, timetable data, API, database, migration or tests changed.
+- Validation: source review confirms tablet and phone breakpoints are explicit. Browser visual acceptance remains pending.
