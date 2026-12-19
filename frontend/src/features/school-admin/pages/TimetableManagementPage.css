@@ -276,5 +276,6 @@
 
 .timetable-entry-lock-note{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-medium)}
 
+.timetable-config-progress{margin:0;padding:var(--space-2) var(--space-3);border-left:3px solid var(--color-info);border-radius:var(--radius-sm);background:var(--color-info-soft);color:var(--color-text-muted);font-size:var(--font-size-sm);line-height:var(--line-height-normal)}
 .timetable-config-empty{margin:0;padding:var(--space-3);border:var(--border-width-thin) dashed var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface-muted);color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
 .timetable-config-empty.compact{padding:var(--space-2)}
