@@ -591,3 +591,8 @@ The proposal defines:
 - Marked the previous/current/next week controls as a labelled control group instead of relying on an aria-label on a generic container.
 - Marked the displayed week-start date as a polite, atomic live region so screen-reader users are informed when the week changes.
 - No visual styling, navigation logic, timetable data, API, database, migration or test behavior changed. Source review confirms the group label and live announcement are present; browser/screen-reader acceptance remains pending.
+
+### Timetable forms — keyboard focus treatment (2026-12-19)
+
+- Scoped the timetable form and assignment-search input focus outlines to `:focus-visible`, matching the keyboard-focused treatment used by the page's action controls and shared modal fields.
+- Mouse clicks no longer leave a prominent keyboard ring on these inputs; keyboard navigation retains a visible focus indicator. No form behavior, data, API, database, migration or tests changed. Source-level selector check completed; browser keyboard acceptance remains pending.
